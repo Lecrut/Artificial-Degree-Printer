@@ -13,6 +13,23 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from adk.tools.building.thesis_layout import (
+    THESIS_LEVELS,
+    PAPER_LEVELS,
+    _abstract_parts,
+    _bibliography,
+    _body_headings,
+    _bracket_citations,
+    _chapter_title,
+    _escape_latex_prose,
+    _figure_block,
+    _inline_figures,
+    _markdown_tables,
+    _placed_figures,
+    _results_table,
+    _short_title,
+)
+
 if TYPE_CHECKING:
     from adk.benchmarks.tasks import BenchmarkTaskSpec
 
@@ -202,70 +219,6 @@ def _read_csv_rows(csv_path: Path) -> tuple[list[str], list[dict[str, str]]]:
     return headers, rows
 
 
-def _escape_latex_prose(text: str) -> str:
-    """Safely convert Markdown inline formatting and escape bare _, &, %, # in LaTeX prose without altering math or LaTeX commands."""
-    if not text:
-        return ""
-    placeholders: dict[str, str] = {}
-
-    def repl_tag(m: re.Match[str]) -> str:
-        token = f"LATEXTOKEN{len(placeholders)}END"
-        placeholders[token] = m.group(0)
-        return token
-
-    s = text
-
-    # 0. Convert Markdown fenced code blocks ```...``` into safe LaTeX verbatim blocks first
-    def repl_codeblock(m: re.Match[str]) -> str:
-        body = m.group(1).strip()
-        token = f"LATEXTOKEN{len(placeholders)}END"
-        placeholders[token] = f"\\begin{{verbatim}}\n{body}\n\\end{{verbatim}}"
-        return token
-
-    s = re.sub(r"```[a-zA-Z0-9_-]*\n([\s\S]*?)```", repl_codeblock, s)
-
-    # 1. Protect LaTeX equation/math/table/figure environments first so nothing inside them is altered
-    s = re.sub(
-        r"\\begin\{(equation\*?|align\*?|math|displaymath|tabular|tikzpicture|verbatim)\}.*?\\end\{\1\}",
-        repl_tag,
-        s,
-        flags=re.DOTALL,
-    )
-    # 2. Protect display math $$...$$ and \[...\] and inline math $...$ and \(...\)
-    s = re.sub(r"\$\$[\s\S]+?\$\$", repl_tag, s)
-    s = re.sub(r"\\\[[\s\S]+?\\\]", repl_tag, s)
-    s = re.sub(r"\$[^$\n]+\$", repl_tag, s)
-    s = re.sub(r"\\\([\s\S]+?\\\)", repl_tag, s)
-
-    # 3. Protect symbolic pointers, citations, labels, refs, and environment boundaries whose arguments must not be escaped
-    s = re.sub(
-        r"\\(?:ref_ast|ref_csv|ref_fig|cite|ref|eqref|label|begin|end|includegraphics|bibliography|bibliographystyle)\{[^}]*\}",
-        repl_tag,
-        s,
-    )
-    # 4. Protect square-bracketed citations or optional args if any, e.g. [1], [htbp]
-    s = re.sub(r"\[[0-9a-zA-Z,\s\-=.]+\]", repl_tag, s)
-
-    # Convert Markdown headings and inline formatting (escaping special chars inside their arguments via step below)
-    s = re.sub(r"^####+\s+(.+?)\s*$", r"\\paragraph{\1}", s, flags=re.MULTILINE)
-    s = re.sub(r"^###\s+(.+?)\s*$", r"\\subsection{\1}", s, flags=re.MULTILINE)
-    s = re.sub(r"^##\s+(.+?)\s*$", r"\\section{\1}", s, flags=re.MULTILINE)
-    s = re.sub(r"\*\*([^*\n]+)\*\*", r"\\textbf{\1}", s)
-    s = re.sub(r"`([^`\n]+)`", r"\\texttt{\1}", s)
-
-    # In remaining prose (including inside \texttt{...}, \textbf{...}, \subsection{...}), escape unescaped _, &, %, #, and stray $ or ^
-    s = re.sub(r"(?<!\\)_", r"\\_", s)
-    s = re.sub(r"(?<!\\)&", r"\\&", s)
-    s = re.sub(r"(?<!\\)%", r"\\%", s)
-    s = re.sub(r"(?<!\\)#", r"\\#", s)
-    s = re.sub(r"(?<!\\)\$", r"\\$", s)
-    s = re.sub(r"(?<!\\)\^", r"\\textasciicircum{}", s)
-
-    for token, orig in reversed(list(placeholders.items())):
-        s = s.replace(token, orig)
-    return s
-
-
 def _thesis_chapters(workspace_dir: Path) -> list[tuple[str, str]]:
     """The chapters exactly as the agents wrote them: every `## ` section of thesis.md, in order. Nothing is
     filled in from the task spec or from fixtures (2026-11-18: missing chapters of live theses were taken from the
@@ -315,32 +268,9 @@ def render_template_latex(
     headers, rows = _read_csv_rows(workspace_dir / "results.csv")
     chapters = _thesis_chapters(workspace_dir) or [("Rozdział 1", "")]
 
-    # LaTeX table for CSV metrics
-    if headers and rows:
-        col_spec = "l" + "r" * (len(headers) - 1)
-        header_line = " & ".join(f"\\textbf{{{h.replace('_', ' ')}}}" for h in headers) + " \\\\"
-        data_lines = []
-        for r in rows:
-            vals = [str(r.get(h, "")).replace("_", "\\_") for h in headers]
-            data_lines.append(" & ".join(vals) + " \\\\")
-        csv_table_tex = "\n".join(
-            [
-                "\\begin{table}[htbp]",
-                "\\centering",
-                f"\\caption{{Porównanie empiryczne metod (źródło: \\texttt{{results.csv}}) --- {_escape_latex_prose(spec.title_en)}}}",
-                f"\\begin{{tabular}}{{{col_spec}}}",
-                "\\toprule",
-                header_line,
-                "\\midrule",
-                *data_lines,
-                "\\bottomrule",
-                "\\end{tabular}",
-                "\\label{tab:empirical_results}",
-                "\\end{table}",
-            ]
-        )
-    else:
-        csv_table_tex = "% Brak danych CSV"
+    results_table_tex = _results_table(rows, english=chosen_template != "thesis_plodz") if headers else ""
+    bib_text = bib_path.read_text(encoding="utf-8", errors="ignore") if bib_path.exists() else ""
+    bib_keys = set(re.findall(r"@\w+\{([^,\s]+),", bib_text))
 
     # Determine which chapter hosts the empirical results CSV table & comparison chart
     results_idx = -1
@@ -353,7 +283,11 @@ def render_template_latex(
         results_idx = max(0, len(chapters) - 2) if len(chapters) >= 3 else len(chapters) - 1
 
     figures = _figure_files(workspace_dir)
-    esc_abstract_pl = esc_abstract_en = _escape_latex_prose(abstract)
+    placed = _placed_figures("\n".join(body for _, body in chapters))
+    unplaced_figures = [fig for fig in figures if Path(fig).stem not in placed]
+    parts = _abstract_parts(workspace_dir, abstract)
+    esc_abstract_pl, esc_abstract_en = _escape_latex_prose(parts["pl"]), _escape_latex_prose(parts["en"])
+    esc_keywords_pl, esc_keywords_en = _escape_latex_prose(parts["keywords_pl"]), _escape_latex_prose(parts["keywords_en"])
 
     t_type = (thesis_type or getattr(spec, "thesis_type", "engineering")).strip().lower()
     if t_type in ("magisterska", "master", "msc"):
@@ -367,17 +301,14 @@ def render_template_latex(
         # Politechnika Łódzka ThesisPLodz template with dynamic N chapters
         rendered_chapters: list[str] = []
         for i, (c_title, c_body) in enumerate(chapters):
-            esc_t = _escape_latex_prose(c_title)
-            esc_b = _escape_latex_prose(c_body)
+            esc_t = _escape_latex_prose(_chapter_title(c_title))
+            body = _inline_figures(_bracket_citations(_body_headings(c_body, THESIS_LEVELS), bib_keys), figures, "0.86\\textwidth")
+            body = _markdown_tables(body, "\\textwidth")
+            esc_b = _escape_latex_prose(body)
             c_parts = [f"\\chapter{{{esc_t}}}\n{esc_b}"]
             if i == results_idx:
-                c_parts.append(csv_table_tex)
-                c_parts += [
-                    "\\begin{figure}[htbp]\n\\centering\n"
-                    f"\\includegraphics[width=0.86\\textwidth,keepaspectratio]{{{fig}}}\n"
-                    f"\\caption{{Wynik eksperymentu: \\texttt{{{_escape_latex_prose(fig)}}}.}}\n\\end{{figure}}"
-                    for fig in figures
-                ]
+                c_parts += [results_table_tex] if results_table_tex else []
+                c_parts += [_figure_block(fig, "0.86\\textwidth") for fig in unplaced_figures]
             rendered_chapters.append("\n\n".join(c_parts))
         chapters_body_tex = "\n\n".join(rendered_chapters)
 
@@ -390,7 +321,7 @@ def render_template_latex(
 \\boldauthorinbib{{ADK, N.-S.}}
 
 \\thesistitle{{{_escape_latex_prose(spec.title_pl)}}}
-\\thesisshorttitle{{{_escape_latex_prose(spec.title_en[:45])}}}
+\\thesisshorttitle{{{_escape_latex_prose(_short_title(spec.title_en))}}}
 
 \\degreename{{{deg_val}}}
 \\fieldofstudy{{Sztuczna Inteligencja i Uczenie Maszynowe}}
@@ -402,12 +333,12 @@ def render_template_latex(
 \\abstract{{
 {esc_abstract_pl}
 }}
-\\keywords{{sztuczna inteligencja, uczenie maszynowe, neuro-symbolic, weryfikacja empiryczna}}
+\\keywords{{{esc_keywords_pl}}}
 
 \\abstractsecondary{{
 {esc_abstract_en}
 }}
-\\keywordssecondary{{artificial intelligence, machine learning, neuro-symbolic systems, empirical verification}}
+\\keywordssecondary{{{esc_keywords_en}}}
 
 \\renewcommand{{\\texttt}}[1]{{\\ifmmode\\mathtt{{#1}}\\else{{\\normalfont\\ttfamily #1}}\\fi}}
 \\DeclareFontShape{{OMS}}{{cmsy}}{{m}}{{n}}{{<-> cmsy10}}{{}}
@@ -419,9 +350,7 @@ def render_template_latex(
 
 {chapters_body_tex}
 
-\\nocite{{*}}
-\\bibliographystyle{{plain}}
-\\bibliography{{references}}
+{_bibliography(chapters_body_tex, "plain")}
 
 \\symbolslist{{
   $\\mathcal{{L}}$ -- funkcja straty \\\\
@@ -446,17 +375,13 @@ def render_template_latex(
         # IEEEtran Scientific Paper template with dynamic N sections
         rendered_sections: list[str] = []
         for i, (c_title, c_body) in enumerate(chapters):
-            esc_t = _escape_latex_prose(c_title)
-            esc_b = _escape_latex_prose(c_body)
+            esc_t = _escape_latex_prose(_chapter_title(c_title))
+            body = _inline_figures(_bracket_citations(_body_headings(c_body, PAPER_LEVELS), bib_keys), figures, "\\columnwidth")
+            esc_b = _escape_latex_prose(_markdown_tables(body, "\\columnwidth"))
             s_parts = [f"\\section{{{esc_t}}}\n{esc_b}"]
             if i == results_idx:
-                s_parts.append(csv_table_tex)
-                s_parts += [
-                    "\\begin{figure}[htbp]\n\\centering\n"
-                    f"\\includegraphics[width=\\columnwidth,keepaspectratio]{{{fig}}}\n"
-                    f"\\caption{{Experiment output: \\texttt{{{_escape_latex_prose(fig)}}}.}}\n\\end{{figure}}"
-                    for fig in figures
-                ]
+                s_parts += [results_table_tex] if results_table_tex else []
+                s_parts += [_figure_block(fig, "\\columnwidth") for fig in unplaced_figures]
             rendered_sections.append("\n\n".join(s_parts))
         sections_body_tex = "\n\n".join(rendered_sections)
 
@@ -517,14 +442,12 @@ Domain: {_escape_latex_prose(spec.domain)}}}}}
 \\end{{abstract}}
 
 \\begin{{IEEEkeywords}}
-neuro-symbolic systems, empirical verification, abstract syntax tree, automated thesis synthesis, machine learning
+{esc_keywords_en}
 \\end{{IEEEkeywords}}
 
 {sections_body_tex}
 
-\\nocite{{*}}
-\\bibliographystyle{{IEEEtran}}
-\\bibliography{{references}}
+{_bibliography(sections_body_tex, "IEEEtran")}
 
 \\end{{document}}
 """

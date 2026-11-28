@@ -1,0 +1,227 @@
+"""What the writer is given by the chapter's role, what code checks in the text it writes, and how its figures,
+tables and abstract are typeset (§XLI.5 B1–B4; the thesis of 02 of 27.11 had no table, invented its results and
+described file names)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from adk.hypergraph import build_from_plan
+from adk.orchestration.building.writer_context import results_view, writer_material
+from adk.orchestration.planning.outline import outline_violations
+from adk.orchestration.verification.thesis_checks import abstract_findings, typed_number_findings
+from adk.tools.building.thesis_layout import _abstract_parts, _inline_figures, _markdown_tables
+from adk.tools.verification.literal_numbers import project_values, typed_project_numbers
+from tests.support.planned_projects import with_plan
+
+_RESULTS = (
+    "method,metric,value,std_dev,n_runs\n"
+    "random_subspace,auc_roc,0.8367806122448979,0.10112031652828664,10\n"
+    "zscore,auc_roc,0.8161479591836734,0.08235822406351646,10\n"
+    "random_subspace,f1_score,0.7163241671985305,0.09428285030475331,10\n"
+    "zscore,f1_score,0.021957671957671957,0.0496974412912161,10\n"
+)
+_DETECTOR = (
+    '"""Detector."""\n\nWINDOW_SIZE = 50\nN_REPETITIONS = 10\n\n\n'
+    "def detect(signal: list[float]) -> list[bool]:\n"
+    '    """Flags the samples whose z-score in a sliding window exceeds the threshold."""\n    ...\n'
+)
+_CHAPTERS = [
+    {"index": 1, "title": "Wstęp", "focus": "cel", "role": "introduction"},
+    {"index": 2, "title": "Metoda", "focus": "detektor", "role": "method"},
+    {"index": 3, "title": "Wyniki", "focus": "porównanie", "role": "experiments"},
+    {"index": 4, "title": "Wnioski", "focus": "teza", "role": "conclusions"},
+]
+
+
+def _project(tmp_path: Path):
+    from tests.support.orchestrator_sandbox import _orch
+
+    orch = _orch(tmp_path)
+    h = with_plan(orch, {"detector.py": _DETECTOR}, "detector.py:detect", [], _CHAPTERS, ["auc_roc", "f1_score"])
+    (orch.workspace_dir / "detector.py").write_text(_DETECTOR, encoding="utf-8")
+    (orch.workspace_dir / "results.csv").write_text(_RESULTS, encoding="utf-8")
+    return orch, h
+
+
+def test_the_writer_sees_the_results_compared_by_code():
+    """02 claimed "istotnie wyższe AUC i mniejszy rozrzut": the AUC difference is within the spread, the F1 one is not."""
+    import tempfile
+
+    ws = Path(tempfile.mkdtemp())
+    (ws / "results.csv").write_text(_RESULTS, encoding="utf-8")
+    comparisons = {c["metric"]: c for c in results_view(ws, ["results.csv"])["results"]["comparisons"]}
+    assert comparisons["auc_roc"]["within_spread"] is True and comparisons["auc_roc"]["difference"] == "0.021"
+    assert comparisons["f1_score"]["within_spread"] is False and comparisons["f1_score"]["higher"] == "random_subspace"
+
+
+def test_each_role_gets_its_own_material(tmp_path: Path):
+    orch, h = _project(tmp_path)
+    blueprint = json.loads(orch.blueprint_path.read_text(encoding="utf-8"))
+    material = {role: writer_material(orch.workspace_dir, h, blueprint, role, ["results.csv"], []) for role in ("introduction", "method", "experiments", "conclusions")}
+    assert material["introduction"] == {}
+    assert "sliding window" in material["method"]["method_concepts"]["detector.py"] and "results" not in material["method"]
+    assert {"pointer": "\\ref_ast{detector.py:WINDOW_SIZE}", "value": "50"} in material["method"]["constants"]
+    assert "results" in material["experiments"] and "constants" in material["experiments"]
+    assert "results" in material["conclusions"] and "method_concepts" not in material["conclusions"]
+    assert h.edges["N:thesis.md#ch3"].spec["role"] == "experiments" and h.edges["N:thesis.md#ch3"].spec["uses_results"]
+
+
+def test_an_outline_chapter_without_a_role_goes_back_to_its_author():
+    outline = {"modules": [{"file": "run.py", "purpose": "p", "depends_on": [], "provides": ["run() -> None"]}],
+               "entrypoint": "run.py:run", "plots": "",
+               "academic_blueprint": {"metrics": ["m"], "planned_chapters": [{"index": 1, "title": "Wstęp"}]}}
+    assert any("chapter 1 has role None" in f for f in outline_violations(outline, {}, True))
+
+
+def test_a_value_of_the_project_typed_into_the_text_is_reported_with_its_pointer(tmp_path: Path):
+    orch, _h = _project(tmp_path)
+    values = project_values(orch.workspace_dir)
+    text = (
+        "Okno miało 50 próbek, a AUC wyniosło 0,84 (83.7%). W rozdziale 3 i na rysunku 2 pokazano wyniki z 2024 roku.\n"
+        "1. Pierwszy punkt listy.\n"
+        "Według \\cite{smith2020} metoda osiąga 50 punktów.\n"
+        "\\begin{tikzpicture}\\node at (0,50) {x};\\end{tikzpicture}\n"
+        "Porównano dwie metody na 10 powtórzeniach.\n"
+    )
+    found = typed_project_numbers(text, values)
+    assert any(f.startswith("50 (= \\ref_ast{detector.py:WINDOW_SIZE})") for f in found)
+    assert any(f.startswith("0,84 (= \\ref_csv{results.csv:random_subspace+auc_roc:value}") for f in found)
+    assert any(f.startswith("83.7%") for f in found)
+    assert any(f.startswith("10 (=") and "N_REPETITIONS" in f for f in found)
+    assert len(found) == 4  # chapter and figure numbers, the year, the list mark, the cited and the drawn 50 stay
+
+
+def test_the_chapter_of_the_task_is_checked_and_the_conclusions_need_the_abstract(tmp_path: Path):
+    orch, h = _project(tmp_path)
+    (orch.workspace_dir / "thesis.md").write_text(
+        "## Rozdział 3: Wyniki\nOkno miało 50 próbek.\n\n## Rozdział 4: Wnioski\nTeza się potwierdza.\n", encoding="utf-8"
+    )
+    [finding] = typed_number_findings(orch.workspace_dir, "thesis.md#ch3")
+    assert "TYPED_PROJECT_NUMBER [thesis.md, Chapter 3]" in finding and typed_number_findings(orch.workspace_dir, "thesis.md#ch4") == []
+    assert "ABSTRACT_MISSING" in abstract_findings(orch.workspace_dir, h, "thesis.md#ch4")[0]
+    assert abstract_findings(orch.workspace_dir, h, "thesis.md#ch3") == []
+    abstract = {"pl": "Streszczenie.", "en": "Abstract.", "keywords_pl": ["detekcja"], "keywords_en": ["detection"]}
+    orch._materialize_workspace_artifact(
+        "thesis.md#ch4",
+        {"section_title": "Rozdział 4: Wnioski", "section_content": "Teza się potwierdza.", "abstract": abstract},
+        writer={"agent": "seed_writer", "task_id": "T4"},
+    )
+    assert abstract_findings(orch.workspace_dir, h, "thesis.md#ch4") == []
+    parts = _abstract_parts(orch.workspace_dir, "teza")
+    assert parts["en"] == "Abstract." and parts["keywords_pl"] == "detekcja"
+
+
+def test_a_placed_figure_and_a_markdown_table_are_typeset_where_the_text_puts_them():
+    body = _inline_figures("Tekst.\n![AUC obu metod w kolejnych powtórzeniach](figures/auc.png)\nDalej.", ["figures/auc.pdf"], "\\textwidth")
+    assert "\\includegraphics[width=\\textwidth,keepaspectratio]{figures/auc.pdf}" in body
+    assert "\\caption{AUC obu metod w kolejnych powtórzeniach}" in body and "\\label{fig:auc}" in body
+    assert _inline_figures("![x](figures/missing.png)", ["figures/auc.pdf"], "\\textwidth").strip() == ""
+    table = _markdown_tables(
+        "Tabela: Porównanie podejść {#tab:podejscia}\n| Podejście | Wada |\n|---|---|\n| z_score | ignoruje korelacje |\n", "\\textwidth"
+    )
+    assert "\\caption{Porównanie podejść}" in table and "\\label{tab:podejscia}" in table
+    assert "z\\_score & ignoruje korelacje \\\\" in table and "|---|" not in table
+
+
+_PAPERS = [
+    {"key": "smith2015compression", "title": "Fast compression", "methodology": "A dictionary coder.",
+     "claims": [{"id": 1, "number": "30%", "sentence": "It reduces the size to 30% of the input."}]},
+    {"key": "lee2020survey", "title": "A survey", "claims": []},
+]
+
+
+def test_a_paper_card_keeps_the_numbers_its_abstract_reports_and_invents_nothing():
+    from adk.tools.building.literature_engine import extract_paper_card_from_abstract, paper_claims
+
+    claims = paper_claims("In 2015 we proposed a coder. It reduces the size to 30% and runs 2.5x faster. Accuracy reaches 0.91.")
+    assert [c["number"] for c in claims] == ["30%", "2.5x", "0.91"] and claims[0]["sentence"].startswith("It reduces")
+    card = extract_paper_card_from_abstract("A title", "We study graphs.", ["Ann Smith"])
+    assert card["reported_metrics"] == "" and card["dataset"] == "" and card["abstract"] == "We study graphs."
+
+
+def test_a_result_pointer_prints_a_percentage_on_request(tmp_path: Path):
+    from adk.tools.verification.ref_compiler import compile_symbolic_references
+
+    (tmp_path / "results.csv").write_text(_RESULTS, encoding="utf-8")
+    for suffix, expected in ((".tex", "AUC 83.7\\% oraz 0.837."), (".md", "AUC 83.7% oraz 0.837.")):
+        doc = tmp_path / f"thesis{suffix}"
+        doc.write_text("AUC \\ref_csv{results.csv:random_subspace+auc_roc:value:pct} oraz \\ref_csv{results.csv:random_subspace+auc_roc:value}.", encoding="utf-8")
+        comp = compile_symbolic_references(doc, tmp_path, write_compiled=False)
+        assert comp["status"] == "PASS" and expected in comp["compiled_text"]
+
+
+def test_only_the_research_parameters_are_values_of_the_project(tmp_path: Path):
+    """§XLI.11: "150 punktów na cal" was reported because of `FIGURE_DPI = 150` in the figures module."""
+    (tmp_path / "config.py").write_text("N_EPISODES = 500\n", encoding="utf-8")
+    (tmp_path / "figures.py").write_text("FIGURE_DPI = 150\n", encoding="utf-8")
+    values = project_values(tmp_path, "config.py")
+    assert typed_project_numbers("Rysunki mają 150 punktów na cal.", values) == []
+    assert typed_project_numbers("Agent uczył się przez 500 epizodów.", values) == ["500 (= \\ref_ast{config.py:N_EPISODES})"]
+
+
+def test_a_claim_is_a_result_not_a_name_or_a_place_of_the_paper():
+    from adk.tools.building.literature_engine import paper_claims
+
+    claims = paper_claims("We fine-tune ResNet-50 and GPT-4 on COVID-19 scans. Accuracy improves by 12.5% over 3 baselines in Section 4.")
+    assert [c["number"] for c in claims] == ["12.5%", "3"]
+
+
+def test_a_sentence_with_only_a_literature_pointer_types_no_other_number():
+    from adk.tools.verification.literal_numbers import literature_numbers_without_pointer
+
+    found = literature_numbers_without_pointer("Metoda osiąga \\ref_lit{smith2015compression:1} przy 0.42 s na plik.")
+    assert len(found) == 1 and found[0].startswith("0.42")
+
+
+def test_a_number_of_the_literature_is_the_papers_own_claim(tmp_path: Path):
+    from adk.tools.building.literature_engine import LITERATURE_FILE
+    from adk.tools.verification.literal_numbers import literature_numbers_without_pointer
+    from adk.tools.verification.ref_compiler import compile_symbolic_references
+
+    (tmp_path / LITERATURE_FILE).write_text(json.dumps(_PAPERS), encoding="utf-8")
+    (tmp_path / "thesis.tex").write_text("Rozmiar zmniejszono do \\ref_lit{smith2015compression:1}. Zob. \\ref_lit{smith2015compression:9}.", encoding="utf-8")
+    comp = compile_symbolic_references(tmp_path / "thesis.tex", tmp_path, write_compiled=False)
+    assert "Rozmiar zmniejszono do 30\\%~\\cite{smith2015compression}." in comp["compiled_text"]
+    assert any("no such claim" in e and "1=30%" in e for e in comp["errors"])
+    typed = literature_numbers_without_pointer("Smith \\cite{smith2015compression} uzyskał 30% w 2015 roku. Inni \\cite{lee2020survey} \\ref_lit{smith2015compression:1}.")
+    assert len(typed) == 1 and typed[0].startswith("30%")
+
+
+def test_the_baseline_names_a_paper_the_planner_read():
+    outline = {"modules": [{"file": "run.py", "purpose": "p", "depends_on": [], "provides": ["run() -> None"]}],
+               "entrypoint": "run.py:run", "plots": "",
+               "academic_blueprint": {"metrics": ["m"], "planned_chapters": [{"index": 1, "title": "Wstęp", "role": "introduction"}]}}
+    keys = {"smith2015compression"}
+    assert any("baseline_source" in f for f in outline_violations(outline, {}, True, keys))
+    for source in ("smith2015compression", "none: no paper reproduces on tabular data"):
+        outline["academic_blueprint"]["baseline_source"] = source
+        assert not any("baseline_source" in f for f in outline_violations(outline, {}, True, keys))
+
+
+def test_the_outline_names_the_home_of_the_research_parameters():
+    outline = {"modules": [{"file": "run.py", "purpose": "p", "depends_on": [], "provides": ["run() -> None"]}],
+               "entrypoint": "run.py:run", "plots": "",
+               "academic_blueprint": {"metrics": ["m"], "planned_chapters": [{"index": 1, "title": "Wstęp", "role": "introduction"}]}}
+    assert any("academic_blueprint.parameters" in f for f in outline_violations(outline, {}, True))
+    outline["academic_blueprint"]["parameters"] = "run.py"
+    assert not any("academic_blueprint.parameters" in f for f in outline_violations(outline, {}, True))
+    assert not any("parameters" in f for f in outline_violations({**outline, "academic_blueprint": {}}, {}, False))  # no thesis
+
+
+def test_each_role_reads_the_papers_it_needs(tmp_path: Path):
+    from adk.orchestration.building.writer_context import papers_view
+    from adk.tools.building.literature_engine import LITERATURE_FILE
+
+    (tmp_path / LITERATURE_FILE).write_text(json.dumps(_PAPERS), encoding="utf-8")
+    literature = papers_view(tmp_path, "literature", "")["papers"]
+    assert {p["key"] for p in literature} == {"smith2015compression", "lee2020survey"} and literature[0]["methodology"]
+    assert papers_view(tmp_path, "method", "smith2015compression")["papers"][0]["key"] == "smith2015compression"
+    assert papers_view(tmp_path, "experiments", "")["papers"] == [{"key": "smith2015compression", "title": "Fast compression", "claims": _PAPERS[0]["claims"]}]
+
+
+def test_the_hypergraph_keeps_the_old_guess_only_for_a_plan_without_roles():
+    h, _ = build_from_plan({}, None, [], [{"index": 1, "title": "Wyniki", "focus": "x"}, {"index": 2, "title": "Wyniki", "focus": "x", "role": "introduction"}], [])
+    assert h.edges["N:thesis.md#ch1"].spec["uses_results"] is True and "role" not in h.edges["N:thesis.md#ch1"].spec
+    assert h.edges["N:thesis.md#ch2"].spec["uses_results"] is False

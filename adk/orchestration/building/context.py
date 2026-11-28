@@ -14,6 +14,7 @@ from adk.hypergraph import Hypergraph
 from adk.hypergraph.observe import planned_module_for_test
 from adk.hypergraph.oracles import is_stub
 from adk.orchestration.building.interface_view import interface_for_test, interfaces_for_coder
+from adk.orchestration.building.writer_context import writer_material
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S
 from adk.tools.building.thesis_publisher import _parse_bibtex_items
 
@@ -100,6 +101,11 @@ class ContextMixin:
         elif v.kind == "chapter":
             context.update(self._document_context_slice(h))
             context["chapter"] = h.edges[f"N:{vertex}"].spec
+            outputs = sorted({m for e in h.edges.values() if e.type == "R" for m, role in e.members.items() if role == "O"})
+            context.update(writer_material(
+                self.workspace_dir, h, blueprint if isinstance(blueprint, dict) else {}, context["chapter"].get("role"),
+                outputs, context["may_cite"]["available_figures"],
+            ))
         elif v.kind in ("research", "bib"):
             context.update(self._literature_slice())
         if v.history:
@@ -166,7 +172,7 @@ class ContextMixin:
                 "available_csv_rows": rows,
                 "available_figures": figures,
             },
-            "planned_chapters": [{"title": c.get("title"), "focus": c.get("focus")} for c in chapters],
+            "planned_chapters": [{k: c[k] for k in ("title", "focus", "role") if c.get(k)} for c in chapters],
             # What the chapters have to say, as approved in the plan: the introduction states the thesis, the experiments
             # compare with the baseline on these metrics, the conclusions settle the thesis (§XXXVIII.3).
             **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "metrics") if blueprint.get(k)},

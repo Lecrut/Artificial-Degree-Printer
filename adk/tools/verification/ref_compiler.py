@@ -10,6 +10,38 @@ from adk.core.models import resolve_adk_path
 from adk.tools.verification.test_runner import iter_workspace_python_files
 
 
+_CSV_POINTER = r"\\ref_csv\{([^:}\n{]+):([^}\n{]+)\}"
+
+
+def _literature_claims(workspace: Path) -> dict[str, dict[str, str]]:
+    """key -> {claim id -> the number the paper reports} from the run's paper cards (§XLI.5 A3)."""
+    import json
+
+    from adk.tools.building.literature_engine import LITERATURE_FILE
+
+    path = workspace / LITERATURE_FILE
+    try:
+        papers = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+    except (OSError, ValueError):
+        papers = []
+    return {
+        str(p.get("key")): {str(c.get("id")): str(c.get("number")) for c in p.get("claims") or [] if isinstance(c, dict)}
+        for p in papers if isinstance(p, dict) and p.get("key")
+    }
+
+
+def format_number(value: Any) -> str:
+    """A result as a thesis prints it: an integer stays whole, a fraction gets three decimals, a tiny one two
+    significant digits (02 of 27.11 printed `0.8367806122448979`). Anything that is not a number is returned as is."""
+    try:
+        x = float(str(value).strip())
+    except ValueError:
+        return str(value)
+    if x.is_integer() and abs(x) < 1e9:
+        return str(int(x))
+    return f"{x:.3f}" if abs(x) >= 0.01 else f"{x:.2g}"
+
+
 def _lookup_ast_value(py_file: Path, symbol_name: str) -> tuple[bool, Any]:
     """Extract constant value or function/class signature from a Python file's AST."""
     # `is_file`, not `exists`: a pointer like `ref_ast{src:evaluation.py:f}` names the DIRECTORY `src`, and reading
@@ -264,6 +296,23 @@ def compile_symbolic_references(
             return str(val).replace("_", "\\_")
         return str(val)
 
+    def _replace_csv_value(match: re.Match[str]) -> str:
+        # `:pct` prints a fraction as a percentage (0.837 -> 83.7%): the writer cannot type it, the pointer formats it.
+        target = match.group(2).strip()
+        percent = target.endswith(":pct")
+        if percent:
+            match = re.match(_CSV_POINTER, f"\\ref_csv{{{match.group(1)}:{target.removesuffix(':pct')}}}") or match
+        value = _replace_csv(match)
+        if value.startswith("\\ref_csv"):
+            return value
+        if not percent:
+            return format_number(value)
+        try:
+            shown = f"{float(str(value).replace(chr(92), '')) * 100:.1f}"
+        except ValueError:
+            return format_number(value)
+        return f"{shown}\\%" if d_path.suffix == ".tex" else f"{shown}%"
+
     def _replace_csv(match: re.Match[str]) -> str:
         rel_file = match.group(1).strip()
         col = match.group(2).strip()
@@ -307,15 +356,35 @@ def compile_symbolic_references(
             return key
         resolved[key] = val
         if d_path.suffix == ".tex":
-            stem = Path(fig_target).stem
-            if stem in ("comparison_chart", "figure", "arch_tikz"):
-                return f"\\ref{{fig:{stem}}}"
-            return str(val).replace("_", "\\_")
+            # Every figure the publisher places carries `fig:<stem>`: the prose gets its number, not its path (02 of
+            # 27.11: "Na rysunku figures/performance_comparison.png").
+            return f"\\ref{{fig:{Path(fig_target).stem}}}"
         return str(val)
 
     compiled_text = re.sub(r"\\ref_ast\{([^:}\n{]+):([^}\n{]+)\}", _replace_ast, text)
-    compiled_text = re.sub(r"\\ref_csv\{([^:}\n{]+):([^}\n{]+)\}", _replace_csv, compiled_text)
+    compiled_text = re.sub(_CSV_POINTER, _replace_csv_value, compiled_text)
+    claims = _literature_claims(w_dir) if "\\ref_lit{" in text else {}
+
+    def _replace_lit(match: re.Match[str]) -> str:
+        # A number from the literature is the paper's own: `\ref_lit{key:id}` -> that number and its citation.
+        key, _, claim = match.group(1).strip().partition(":")
+        number = claims.get(key, {}).get(claim.strip())
+        if number is None:
+            known = ", ".join(f"{i}={n}" for i, n in claims.get(key, {}).items()) or "none"
+            errors.append(f"\\ref_lit{{{match.group(1)}}}: no such claim of the paper '{key}' (its claims: {known}).")
+            return match.group(0)
+        resolved[match.group(0)] = number
+        if d_path.suffix == ".tex":
+            return f"{number.replace('%', chr(92) + '%')}~\\cite{{{key}}}"
+        return f"{number} [{key}]"
+
+    compiled_text = re.sub(r"\\ref_lit\{([^}\n]+)\}", _replace_lit, compiled_text)
     compiled_text = re.sub(r"\\ref_fig\{([^}]+)\}", _replace_fig, compiled_text)
+    # A placed figure (`![caption](figures/x.png)`, §XLI.5 B3) names a file the experiment produced, like `\ref_fig`.
+    for image in re.finditer(r"!\[[^\]]*\]\(([^)\s]+)\)", text):
+        ok, val = _lookup_fig_value(w_dir, text, image.group(1).strip())
+        if not ok:
+            errors.append(f"![…]({image.group(1).strip()}): {val}")
 
 
     # A tag that is not closed on its line would swallow the paragraphs up to the next `}` (§XXXVII.5).

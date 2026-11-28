@@ -34,11 +34,47 @@ def _canonical_path(raw: str) -> str:
     return rel
 
 
+# What a task works on, as a role an agent can be specialised in (split children and created specialists declare
+# `roles` in the registry). A chapter's role comes from the plan (`role` of the chapter, §XLI.5 B1).
+_ROLE_OF_KIND = {"code": "module", "entry": "experiment", "test": "test", "research": "research"}
+
+
+def _active_successor(agents: dict[str, dict[str, Any]], agent_id: str, role: str | None) -> str | None:
+    """The agent if it is active (or an active specialist made from it whose `roles` cover `role`); else its active
+    descendant (split children, recursively) whose `roles` cover `role`, else any active descendant. None for an
+    unknown agent or one with no active descendant."""
+    meta = agents.get(agent_id)
+    if meta is None:
+        return None
+    if meta.get("active", True):
+        specialists = [
+            c for c, m in agents.items()
+            if m.get("base_agent") == agent_id and m.get("active", True) and role and role in (m.get("roles") or [])
+        ]
+        return specialists[0] if specialists else agent_id
+    found = [s for c, m in agents.items() if m.get("parent_agent") == agent_id and (s := _active_successor(agents, c, role))]
+    covering = [s for s in found if role and role in (agents[s].get("roles") or [])]
+    return (covering or found or [None])[0]
+
+
 class RoutingMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
-    def _resolve_active_agent(self, preferred: Any, fallback: str = "seed_coder") -> str:
-        """Resolve an agent ID to an active registered agent (handling split parent agents, dict payloads, or unknown LLM names)."""
+    def _task_role(self, task: dict[str, Any]) -> str | None:
+        """The role of what the task works on, from H: a chapter's planned role, else the kind of its vertex."""
+        h = self._project_h()
+        vertex = self._task_vertex(task) if h is not None else None
+        if vertex is None or vertex not in h.vertices:
+            return None
+        kind = h.vertices[vertex].kind
+        if kind == "chapter":
+            edge = h.edges.get(f"N:{vertex}")
+            return (str(edge.spec.get("role") or "") or None) if edge else None
+        return _ROLE_OF_KIND.get(kind, kind)
+
+    def _resolve_active_agent(self, preferred: Any, fallback: str = "seed_coder", role: str | None = None) -> str:
+        """Resolve an agent ID to an active registered agent (handling split parent agents, dict payloads, or unknown LLM names).
+        After a split the task goes to the descendant whose `roles` cover the task's `role` (it went to the first child)."""
         if isinstance(preferred, dict):
             preferred = preferred.get("agent_id") or preferred.get("name") or preferred.get("agent") or preferred.get("id") or ""
         pref_str = str(preferred or "").strip()
@@ -50,18 +86,9 @@ class RoutingMixin:
             if self.registry_path.exists()
             else {}
         )
-        if pref_str in reg_agents:
-            if reg_agents[pref_str].get("active", True):
-                return pref_str
-            for cand_id, cand_meta in reg_agents.items():
-                if cand_meta.get("parent_agent") == pref_str and cand_meta.get("active", True):
-                    return cand_id
-        if fallback in reg_agents:
-            if reg_agents[fallback].get("active", True):
-                return fallback
-            for cand_id, cand_meta in reg_agents.items():
-                if cand_meta.get("parent_agent") == fallback and cand_meta.get("active", True):
-                    return cand_id
+        for candidate in (pref_str, fallback):
+            if successor := _active_successor(reg_agents, candidate, role):
+                return successor
         for cand_id, cand_meta in reg_agents.items():
             if cand_meta.get("active", True) and (
                 cand_meta.get("domain") == "building" or cand_meta.get("layer") == "building"
@@ -87,7 +114,14 @@ class RoutingMixin:
             if len(tok) >= 3 and tok not in ("testing", "agent", "seed")
         ]
 
+        registry = read_json_state(self.registry_path).get("agents", {}) if self.registry_path.exists() else {}
+
         def _pick_child(task_obj: dict[str, Any]) -> str:
+            # The child whose declared `roles` cover what the task works on; words of the description only without roles.
+            role = self._task_role(task_obj)
+            covering = [c for c in created_agents if role and role in (registry.get(c, {}).get("roles") or [])]
+            if covering:
+                return covering[0]
             desc_lower = str(task_obj.get("description", "")).lower()
             if secondary_tokens and any(tok in desc_lower for tok in secondary_tokens):
                 return secondary_child

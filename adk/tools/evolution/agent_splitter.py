@@ -1,3 +1,10 @@
+"""Splitting an overloaded agent into narrower ones that keep everything the parent knew.
+
+Until 2026-11-28 every child got one fixed template with the tester's answer schema (`test_file`, `test_code`) and
+only the parent's learned rules: a split writer would have answered with a test file. Now a child is the parent's
+whole prompt (its rules, its answer schema) plus a section that narrows its scope; its `roles` in the registry decide
+which tasks it gets (`routing._resolve_active_agent`)."""
+
 from __future__ import annotations
 
 import re
@@ -6,16 +13,46 @@ from typing import Any
 
 from adk.core.models import read_json_state, resolve_adk_path, write_json_state
 
+LEARNED_RULES = "## LEARNED RULES AND CONSTRAINTS"
+
+
+def _scope_section(child_id: str, parent_id: str, spec: str, roles: list[str], siblings: list[str]) -> str:
+    on_roles = f" — the tasks of the roles {', '.join(f'`{r}`' for r in roles)}" if roles else ""
+    return (
+        "## SCOPE AFTER SPLIT\n"
+        f"You are `{child_id}`, one of the agents `{parent_id}` was split into. Everything above still holds. Your narrow "
+        f"specialization is **{spec}**{on_roles}; the other tasks of `{parent_id}` go to {', '.join(f'`{s}`' for s in siblings)}.\n\n"
+    )
+
+
+def _fallback_prompt(child_id: str, parent_id: str, domain: str, spec: str) -> str:
+    """Only when the parent's prompt file is missing: a minimal prompt that does not invent an answer schema."""
+    return (
+        f"# ROLE: Specialized Sub-Agent `{child_id}` (split from `{parent_id}` — `{domain}` Domain)\n\n"
+        f"Narrow specialization: **{spec}**. Answer in the JSON shape your task payload asks for.\n\n"
+        f"{LEARNED_RULES}\n"
+    )
+
+
+def _with_scope(parent_text: str, scope: str) -> str:
+    """The parent's prompt with the scope section before its learned rules (the mutator appends rules at the end)."""
+    if LEARNED_RULES in parent_text:
+        head, tail = parent_text.split(LEARNED_RULES, 1)
+        return f"{head.rstrip()}\n\n{scope}{LEARNED_RULES}{tail}"
+    return f"{parent_text.rstrip()}\n\n{scope}"
+
 
 def split_agent(
     agent_id: str,
-    sub_specializations: list[str] | tuple[str, str] = ("unit_testing", "edge_case_testing"),
+    sub_specializations: list[str] | tuple[str, ...] = ("unit_testing", "edge_case_testing"),
     registry_path: str | Path = "state/agent_registry.json",
     agents_root: str | Path = "agents",
+    roles: dict[str, list[str]] | None = None,
 ) -> dict[str, Any]:
-    """Archive an overly broad agent and split it into two narrower specialized .md agents."""
-    if len(sub_specializations) != 2:
-        raise ValueError("split_agent requires exactly two target sub_specializations.")
+    """Archive an overly broad agent and split it into two or more narrower agents. `roles` maps a specialization to
+    the task roles its agent takes (see `routing._task_role`); a child without roles gets what no sibling covers."""
+    if len(sub_specializations) < 2:
+        raise ValueError("split_agent requires at least two target sub_specializations.")
 
     a_root = resolve_adk_path(agents_root)
     registry_data = read_json_state(registry_path)
@@ -31,70 +68,32 @@ def split_agent(
     domain = parent_meta.get("domain", "building")
     parent_rel_path = parent_meta.get("path", f"agents/{domain}/{agent_id}.md")
     parent_full_path = a_root.parent / parent_rel_path if not (a_root / parent_rel_path).exists() else (a_root / parent_rel_path)
+    parent_text = parent_full_path.read_text(encoding="utf-8") if parent_full_path.exists() else None
 
-    inherited_tail = (
-        "## CONSOLIDATED EVOLUTIONARY INVARIANTS\n"
-        f"- **INVARIANT (Inherited from `{agent_id}`)**: Maintain strict determinism, AST validity, and CSV artifact freshness.\n\n"
-        "## LEARNED RULES AND CONSTRAINTS\n"
-    )
-    if parent_full_path.exists():
-        parent_text = parent_full_path.read_text(encoding="utf-8")
-        if "## CONSOLIDATED EVOLUTIONARY INVARIANTS" in parent_text:
-            inherited_tail = "## CONSOLIDATED EVOLUTIONARY INVARIANTS" + parent_text.split(
-                "## CONSOLIDATED EVOLUTIONARY INVARIANTS", 1
-            )[1]
-        elif "## LEARNED RULES AND CONSTRAINTS" in parent_text:
-            inherited_tail = (
-                "## CONSOLIDATED EVOLUTIONARY INVARIANTS\n"
-                f"- **INVARIANT (Inherited from `{agent_id}`)**: Maintain strict determinism and AST validity.\n\n"
-                "## LEARNED RULES AND CONSTRAINTS"
-                + parent_text.split("## LEARNED RULES AND CONSTRAINTS", 1)[1]
-            )
-
+    slugs = {spec: re.sub(r"[^a-z0-9_]+", "_", spec.lower()).strip("_") for spec in sub_specializations}
+    child_ids = {spec: f"{agent_id}_{slug}" for spec, slug in slugs.items()}
 
     parent_meta["active"] = False
-    parent_meta["archived_reason"] = f"Split into {sub_specializations[0]} and {sub_specializations[1]}"
+    parent_meta["archived_reason"] = f"Split into {', '.join(sub_specializations)}"
 
     created_agents: list[str] = []
     for spec in sub_specializations:
-        slug = re.sub(r"[^a-z0-9_]+", "_", spec.lower()).strip("_")
-        child_id = f"{agent_id}_{slug}"
-        rel_path = f"agents/{domain}/{child_id}.md"
+        child_id = child_ids[spec]
+        child_roles = list((roles or {}).get(spec) or [])
+        siblings = [c for s, c in child_ids.items() if s != spec]
         full_path = a_root / domain / f"{child_id}.md"
         full_path.parent.mkdir(parents=True, exist_ok=True)
-
-        md_content = (
-            f"# ROLE: Specialized Sub-Agent `{child_id}` (split from `{agent_id}` — `{domain}` Domain)\n\n"
-            f"You are a focused specialist sub-agent (`{child_id}`) created by splitting `{agent_id}` in the **Artificial-Degree-Printer**.\n"
-            f"Narrow Specialization: **{spec}**.\n\n"
-            f"---\n\n"
-            f"## 1. SCOPE OF RESPONSIBILITY\n"
-            f"1. Focus exclusively on atomic tasks within the `{spec}` specialization.\n"
-            f"2. Enforce strict Python 3.12+ AST syntax validity, deterministic execution, and hypergraph consistency.\n"
-            f"3. Preserve symbolic grounding (`\\ref_ast{{file:symbol}}`, `\\ref_csv{{file:row:column}}`) and artifact freshness (`mtime`).\n\n"
-            f"---\n\n"
-            f"## 2. REQUIRED JSON OUTPUT SCHEMA\n"
-            f"Return strictly a valid JSON object matching this schema:\n"
-            f"```json\n"
-            f"{{\n"
-            f'  "ast_edits": [],\n'
-            f'  "test_file": "tests/test_<module>.py",\n'
-            f'  "test_code": "<the pytest source of the test file>",\n'
-            f'  "summary": "Executed specialized {spec} task."\n'
-            f"}}\n"
-            f"```\n"
-            f"Do not output conversational text or markdown wrappers outside the JSON.\n\n"
-            f"---\n\n"
-            f"{inherited_tail.strip()}\n"
-        )
+        scope = _scope_section(child_id, agent_id, spec, child_roles, siblings)
+        md_content = _with_scope(parent_text, scope) if parent_text is not None else _fallback_prompt(child_id, agent_id, domain, spec)
         full_path.write_text(md_content, encoding="utf-8")
 
         agents[child_id] = {
             "domain": domain,
-            "path": rel_path,
+            "path": f"agents/{domain}/{child_id}.md",
             "specialization": spec,
             "parent_agent": agent_id,
             "active": True,
+            **({"roles": child_roles} if child_roles else {}),
         }
         created_agents.append(child_id)
 

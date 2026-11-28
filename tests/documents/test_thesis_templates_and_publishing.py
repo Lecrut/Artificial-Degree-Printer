@@ -90,7 +90,7 @@ def test_paper_ieee_template_rendering_and_compilation(tmp_path: Path):
     assert "\\title{" in content
     assert "\\IEEEauthorblockN{" in content
     assert "\\begin{IEEEkeywords}" in content
-    assert "\\bibliographystyle{IEEEtran}" in content
+    assert "\\bibliographystyle" not in content  # no thesis.md, no citation: only cited works are listed (§XLI D)
     assert "\\pagestyle{plain}" in content
     assert "\\thispagestyle{plain}" in content
     assert "figures/comparison_chart.png" in content
@@ -312,9 +312,9 @@ def test_dynamic_arbitrary_chapter_counts_in_latex_rendering(tmp_path: Path):
     assert tex_10.exists()
     tex_10_content = tex_10.read_text(encoding="utf-8")
 
-    # Must contain all 10 \chapter directives!
+    # Must contain all 10 \chapter directives (the class numbers them: no "Rozdział N:" in the title)
     for i in range(1, 11):
-        assert f"\\chapter{{Rozdział {i}: Dziedzinowa sekcja numer {i}}}" in tex_10_content
+        assert f"\\chapter{{Dziedzinowa sekcja numer {i}}}" in tex_10_content
 
     # Verify symbolic compilation passes
     comp_10 = compile_symbolic_references(tex_10, ws_10, write_compiled=True)
@@ -339,8 +339,8 @@ def test_dynamic_arbitrary_chapter_counts_in_latex_rendering(tmp_path: Path):
 
     # Must contain all 4 \section directives and no phantom sections
     for i in range(1, 5):
-        assert f"\\section{{Section {i}: Focused Paper Segment {i}}}" in tex_4_content
-    assert "\\section{Section 5" not in tex_4_content
+        assert f"\\section{{Focused Paper Segment {i}}}" in tex_4_content
+    assert "\\section{Focused Paper Segment 5" not in tex_4_content
 
     comp_4 = compile_symbolic_references(tex_4, ws_4, write_compiled=True)
     assert comp_4["status"] == "PASS"
@@ -399,3 +399,47 @@ def test_thesis_publisher_generates_pdf_tex_html_and_runner(tmp_path: Path):
     assert compiled_tex.exists() and "\\ref_ast{" not in compiled_tex.read_text(encoding="utf-8")
     assert html_file.exists() and "data:image/png;base64," in html_file.read_text(encoding="utf-8")
     assert runner_file.exists()
+
+
+def test_the_typeset_thesis_reads_like_a_thesis(tmp_path: Path) -> None:
+    """§XLI D (02 of 27.11): "Rozdział 1 Rozdział 1: Wstęp", `\\subsection{1.1 …}` under a chapter, `[key]` printed as
+    text, the raw CSV with 16 digits, "Na rysunku figures/x.png", every found paper in the bibliography."""
+    spec = get_benchmark_task("01_rl_tictactoe")
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "config.py").write_text("".join(code for _, code in fx.TICTACTOE_CONFIG_AST_NODES), encoding="utf-8")
+    (ws / "results.csv").write_text(
+        "method,metric,value,std_dev,n_runs\nproposed,win_rate,0.8367806122448979,0.10112031652828664,10\n"
+        "baseline,win_rate,0.5,0.05,10\n",
+        encoding="utf-8",
+    )
+    (ws / "references.bib").write_text(fx.TICTACTOE_BIBTEX, encoding="utf-8")
+    (ws / "figures").mkdir()
+    (ws / "figures" / "win_rate.png").write_bytes(b"png")
+    key = next(line.split("{", 1)[1].rstrip(",") for line in fx.TICTACTOE_BIBTEX.splitlines() if line.startswith("@"))
+    (ws / "thesis.md").write_text(
+        "## Rozdział 1: Wstęp\n### 1.1 Cel pracy\nJak pokazano w [" + key + "], metoda działa.\n\n"
+        "## Rozdział 2: Wyniki\nSkuteczność wyniosła `\\ref_csv{results.csv:proposed+win_rate:value}`, "
+        "co widać na rysunku \\ref_fig{figures/win_rate.png}.\n",
+        encoding="utf-8",
+    )
+
+    tex = render_template_latex(spec=spec, workspace_dir=ws, template_name="thesis_plodz")
+    comp = compile_symbolic_references(tex, ws, write_compiled=True)
+    text = (ws / "thesis.compiled.tex").read_text(encoding="utf-8")
+
+    assert comp["status"] == "PASS"
+    assert "\\chapter{Wstęp}" in text and "\\section{Cel pracy}" in text and "Rozdział 1:" not in text
+    assert f"\\cite{{{key}}}" in text and "\\nocite" not in text and "\\bibliography{references}" in text
+    assert "0.837 $\\pm$ 0.101" in text and "\\label{tab:results}" in text and "0.8367806122448979" not in text
+    assert "wyniosła 0.837," in text  # the value is prose: rounded, no code font
+    assert "rysunku \\ref{fig:win_rate}" in text and "\\label{fig:win_rate}" in text
+
+
+def test_the_paper_keeps_its_title_and_loses_only_a_pasted_one() -> None:
+    """03 of 27.11 (IEEE): every `\\maketitle` was stripped, the template's own too, and the paper had no title."""
+    from adk.tools.building.thesis_publisher import _sanitize_unresolved_latex_tags
+
+    tex = "\\documentclass{IEEEtran}\n\\begin{document}\n\\title{T}\n\\maketitle\n\\section{A}\nx\n\\maketitle\ny\n\\end{document}\n"
+    out = _sanitize_unresolved_latex_tags(tex)
+    assert out.count("\\maketitle") == 1 and out.index("\\maketitle") < out.index("\\section{A}")

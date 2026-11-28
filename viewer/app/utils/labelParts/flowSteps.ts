@@ -129,6 +129,11 @@ export const flowSteps: Record<string, FlowText> = {
     label: 'Kompilacja PDF',
     note: 'Po zaliczonej obronie harness buduje PDF. Jeśli się nie zbuduje, działa to jak porażka obrony: audyt i nowa kolejka.',
   },
+  d_review: {
+    label: 'Recenzja przyjęta?',
+    note: 'Koniec pętli: recenzent przyjął pracę, runda nic nie zmieniła (te same uwagi) albo minęło 5 rund.',
+  },
+  j_review: { ...queue, label: '↩ Uwagi recenzji do kolejki' },
   s_hitl: {
     label: 'Bramka 3: zatwierdzenie pracy',
     note: 'W trybie interaktywnym końcowe zatwierdzenie daje człowiek.',

@@ -256,8 +256,9 @@ class SpecGateMixin:
             refusals = self._change_spec(h, api_rels, reason)
             violations = self._spec_violations(touched)
         if not violations:
+            before = {path.resolve(): content for path, content in originals.items()}
             for rel in sorted(touched):
-                violations += static_defects(self.workspace_dir, rel, h)
+                violations += static_defects(self.workspace_dir, rel, h, previous=before.get((self.workspace_dir / rel).resolve()))
         if not violations:
             # Φ_I.4: a new or changed test must be a valid test of the stubs before it may judge any implementation.
             for rel in sorted(r for r in touched if Path(r).name.startswith("test_")):

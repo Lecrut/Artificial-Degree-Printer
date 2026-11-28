@@ -10,7 +10,7 @@ from typing import Any
 
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.run.routing import _canonical_path
-from adk.hypergraph.build import spec_from_stub
+from adk.hypergraph.build import CHAPTER_ROLES, spec_from_stub
 from adk.tools.verification.contract_check import is_contract_module
 
 _NAME = re.compile(r"[A-Za-z_][\w.]*")
@@ -164,9 +164,12 @@ def _declared_call(outline: dict[str, Any], field: str) -> list[str]:
     return []
 
 
-def outline_violations(outline: dict[str, Any], existing: dict[str, str], need_chapters: bool) -> list[str]:
+def outline_violations(
+    outline: dict[str, Any], existing: dict[str, str], need_chapters: bool, literature_keys: set[str] | None = None
+) -> list[str]:
     """Every reason the outline cannot become a plan, found by code (each once). `need_chapters`: the run writes a
-    thesis, so the outline declares its chapters and metrics."""
+    thesis, so the outline declares its chapters and metrics. `literature_keys`: the papers the planner read; the
+    baseline then names the one whose method it reproduces, or says why none fits (§XLI.5 A2)."""
     files = module_files(outline)
     if not files:
         return [texts.OUTLINE_NO_MODULES]
@@ -197,6 +200,16 @@ def outline_violations(outline: dict[str, Any], existing: dict[str, str], need_c
         found.append(texts.OUTLINE_NO_METRICS)
     if need_chapters and not blueprint.get("planned_chapters"):
         found.append(texts.OUTLINE_NO_CHAPTERS)
+    parameters = str(blueprint.get("parameters") or "").strip()
+    if need_chapters and files and parameters not in files:  # the one home of the research parameters (§XLI.11)
+        found.append(texts.outline_parameters_module(parameters))
+    source = str(blueprint.get("baseline_source") or "").strip()
+    if need_chapters and literature_keys and source not in literature_keys and not source.lower().startswith("none:"):
+        found.append(texts.outline_baseline_source(source, sorted(literature_keys)))
+    for i, ch in enumerate(blueprint.get("planned_chapters") or [] if need_chapters else [], 1):
+        role = ch.get("role") if isinstance(ch, dict) else None
+        if role not in CHAPTER_ROLES:
+            found.append(texts.outline_chapter_role(ch.get("index", i) if isinstance(ch, dict) else i, role, CHAPTER_ROLES))
     return list(dict.fromkeys(found))
 
 

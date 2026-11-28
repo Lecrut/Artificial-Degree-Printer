@@ -15,6 +15,7 @@ from typing import Any
 
 from adk.hypergraph.build import spec_from_stub
 from adk.hypergraph.model import Violation, module_import_path
+from adk.hypergraph.oracles import magic_number_detail, magic_numbers
 from adk.tools.verification.contract_check import stub_source
 
 
@@ -143,6 +144,10 @@ def code_violations(
             specs[rel] = spec_from_stub(rel, source, modules)
         except SyntaxError as exc:
             found.append(Violation("INTERFACE_DOES_NOT_PARSE", str(exc), rel, rel))
+            continue
+        # §XLI.5 B2: a default value of a parameter is a decision too; it gets a constant in the interface.
+        if not Path(rel).name.startswith("test_") and (magic := magic_numbers(source)):
+            found.append(Violation("MAGIC_NUMBER", magic_number_detail(magic), rel, rel))
     planned_tops = {dotted.split(".")[0] for dotted in modules}
     for rel, spec in specs.items():
         for producer, names in spec["uses"].items():

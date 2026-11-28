@@ -2,97 +2,106 @@
   "modules": [
     {
       "file": "config.py",
-      "purpose": "Stores experiment constants (seed, grid size, density) and baseline parameters; kept as-is from existing_files.",
+      "purpose": "Holds all research parameters (grid size, obstacle density, repetitions, seeds, weights) and re-exports constants from the existing seed-based config.",
       "depends_on": [],
       "provides": [
-        "SEED: int",
         "GRID_SIZE: int",
-        "OBSTACLE_DENSITY: float"
+        "OBSTACLE_DENSITY: float",
+        "SEED: int",
+        "REPETITIONS: int",
+        "A_STAR_WEIGHT: float",
+        "OCTILE_DIST_SCALE: float",
+        "SIZES: list[int]",
+        "DENSITIES: list[float]"
       ]
     },
     {
-      "file": "core.py",
-      "purpose": "Provides the obstacle grid generator and the baseline Dijkstra pathfinding implementation on 8-connected grids.",
+      "file": "grid_generator.py",
+      "purpose": "Wraps the existing obstacle grid generation logic to produce valid start/goal pairs on free cells.",
       "depends_on": [
         "config.py"
       ],
       "provides": [
-        "generate_obstacle_grid(size: int, density: float, seed: int) -> list[list[int]]",
-        "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]"
+        "generate_grid(size: int, density: float, seed_offset: int) -> tuple[list[list[int]], tuple[int, int], tuple[int, int]]"
       ]
     },
     {
-      "file": "heuristics.py",
-      "purpose": "Implements the octile distance heuristic function required for the Weighted A* algorithm.",
+      "file": "base_solver.py",
+      "purpose": "Provides the baseline Dijkstra implementation (from existing core.py) for pathfinding on the grid.",
       "depends_on": [],
       "provides": [
-        "octile_distance(pos1: tuple[int, int], pos2: tuple[int, int]) -> float"
+        "dijkstra_search(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]"
       ]
     },
     {
-      "file": "weighted_a_star.py",
-      "purpose": "Implements the proposed Weighted A* algorithm using the octile heuristic.",
+      "file": "weighted_solver.py",
+      "purpose": "Implements the proposed Weighted Octile A* algorithm using the octile distance heuristic.",
       "depends_on": [
-        "heuristics.py"
+        "config.py"
       ],
       "provides": [
-        "search_weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]"
+        "weighted_a_star(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]"
       ]
     },
     {
       "file": "experiment.py",
-      "purpose": "Runs the comparative experiment between Dijkstra and Weighted A* across multiple seeds, grid configurations, and weights, saving results to CSV.",
+      "purpose": "Runs the experiment loop over configurations and seeds, aggregating results into a CSV file.",
       "depends_on": [
         "config.py",
-        "core.py",
-        "weighted_a_star.py"
+        "grid_generator.py",
+        "base_solver.py",
+        "weighted_solver.py"
       ],
       "provides": [
         "run_experiment() -> None"
       ]
     },
     {
-      "file": "figures.py",
-      "purpose": "Reads results.csv and generates comparative plots (nodes expanded, path cost, suboptimality gap) for the paper.",
+      "file": "plot_results.py",
+      "purpose": "Reads results.csv and generates comparative figures for the IEEE paper, relying on consistent column names.",
       "depends_on": [],
       "provides": [
-        "generate_figures() -> None"
+        "plot_results() -> None"
       ]
     }
   ],
   "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:generate_figures",
+  "plots": "plot_results.py:plot_results",
   "academic_blueprint": {
     "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
-    "thesis_statement": "Algorytm Weighted A* z heurystyką oktylową rozwija istotnie mniej węzłów niż klasyczny algorytm Dijkstry na losowych siatkach z przeszkodami, zachowując akceptowalny spadek optymalności ścieżki (suboptimality gap) przy odpowiednio dobranej wadzie heurystyki.",
-    "baseline_comparison": "Porównanie własnej implementacji algorytmu Dijkstry (z istniejącego projektu) z proponowanym Weighted A* na tym samym generatorze siatek i zestawie ziaren losowości, badane w funkcji różnych wag heurystyki.",
+    "thesis_statement": "Ważony algorytm A* z heurystyką oktylną rozwija istotnie mniej węzłów niż algorytm Dijkstry przy tym samym koszcie ścieżki (optymalności) w siatkach o umiarkowanej gęstości przeszkód; jeśli optymalność jest kompromisowana, wzrost kosztu ścieżki jest proporcjonalny do spadku liczby rozwinętych węzłów.",
+    "baseline_comparison": "Algorytm Dijkstry (bazowa implementacja z core.py) porównywany bezpośrednio z proponowanym ważonym A* na tych samych siatkach i parach start/koniec.",
+    "baseline_source": "none: The prompt explicitly requires comparison with the existing baseline implementation ('porównywać się z nią samą, a nie z jej ponowną implementacją'), and no literature paper provides a standard Dijkstra implementation for this specific grid domain that fits the time limit better than reusing the existing code.",
+    "parameters": "config.py",
     "metrics": [
-      "avg_expanded_nodes",
-      "std_expanded_nodes",
-      "path_cost_dijkstra",
-      "path_cost_astar",
-      "suboptimality_gap"
+      "avg_nodes_expanded",
+      "avg_path_cost",
+      "optimality_gap"
     ],
     "planned_chapters": [
       {
         "index": 1,
-        "title": "Wprowadzenie i tło teoretyczne",
-        "focus": "Przegląd algorytmów Dijkstry i A*, definicja heurystyki oktylowej oraz uzasadnienie wyboru wagi."
+        "title": "Wprowadzenie",
+        "focus": "Problem wyszukiwania ścieżki na siatkach z przeszkodami, ograniczenia algorytmów przeszukiwania niekierowanego (Dijkstra) i korzyści heurystyk, teza artykułu.",
+        "role": "introduction"
       },
       {
         "index": 2,
-        "title": "Konfiguracja eksperymentu",
-        "focus": "Opis generatora siatek, doboru parametrów (rozmiar, gęstość, liczba powtórzeń) oraz metryk oceny."
+        "title": "Metodyka",
+        "focus": "Opis algorytmu Dijkstry (bazowego), opis proponowanego ważonego A* z heurystyką oktylną, definicja metryk (liczba rozwinętych węzłów, koszt ścieżki, odchylenie od optymalności).",
+        "role": "method"
       },
       {
         "index": 3,
-        "title": "Wyniki i analiza",
-        "focus": "Prezentacja wykresów porównawczych liczby rozwiniętych węzłów, kosztu ścieżki oraz suboptimality gap; dyskusja nad kompromisem między wydajnością a optymalnością."
+        "title": "Eksperymenty i Wyniki",
+        "focus": "Konfiguracja eksperymentu (rozmiamy siatek, gęstości), analiza wyników statystycznych, wykresy porównawcze wpływającej wagi heurystyki na wydajność.",
+        "role": "experiments"
       },
       {
         "index": 4,
         "title": "Wnioski",
-        "focus": "Podsumowanie skuteczności Weighted A* w kontekście badanego problemu oraz kierunki dalszych prac."
+        "focus": "Podsumowanie skuteczności ważonej heurystyki oktywnej w kontekście kompromisu między szybkością a optymalnością.",
+        "role": "conclusions"
       }
     ]
   }

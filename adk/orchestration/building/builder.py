@@ -109,7 +109,7 @@ class BuildingMixin:
     def _execute_builder_step(self, task: dict[str, Any], model_tier: str) -> dict[str, Any]:
         """Invoke Layer 2 builder agent and apply deterministic Python AST / doc tools."""
         registry = read_json_state(self.registry_path).get("agents", {})
-        agent_id = self._resolve_active_agent(task.get("assigned_agent"), fallback="seed_coder")
+        agent_id = self._resolve_active_agent(task.get("assigned_agent"), fallback="seed_coder", role=self._task_role(task))
         task["assigned_agent"] = agent_id
 
         agent_meta = registry.get(agent_id, {})
@@ -219,7 +219,9 @@ class BuildingMixin:
                 return texts.done_when_test(node_path)
             return texts.done_when_module(node_path, list(payload.get("tested_by") or []))
         if _is_document(node_path):
-            return texts.done_when_document(bool((payload.get("may_cite") or {}).get("available_csv_rows")))
+            return texts.done_when_document(
+                bool((payload.get("may_cite") or {}).get("available_csv_rows")), (payload.get("chapter") or {}).get("role")
+            )
         return []
 
     def _failing_test_sources(self, limit: int = 12, budget: int = 60000) -> dict[str, dict[str, str]]:

@@ -39,7 +39,8 @@ def test_an_unreadable_outline_goes_back_to_its_author_and_the_queue_is_derived(
     orch = _setup_test_orchestrator(tmp_path)
     captured: list[tuple[str, dict]] = []
     plan = {**SPEC, "thesis_type": "inzynierska",
-            "academic_blueprint": {"thesis_title": "Badanie RL", "metrics": ["win_rate"], "planned_chapters": [{"index": 1, "title": "Wstęp"}]}}
+            "academic_blueprint": {"thesis_title": "Badanie RL", "metrics": ["win_rate"], "baseline_source": "none: a test of the outline stage", "parameters": "config.py",
+                                   "planned_chapters": [{"index": 1, "title": "Wstęp", "role": "introduction"}]}}
     starved = {"thesis_type": "inzynierska", "academic_blueprint": {"thesis_title": "Badanie RL"}}
 
     with patch("adk.orchestrator.call_agent", side_effect=_staged_agents(plan, captured, [starved])):
@@ -339,7 +340,7 @@ def test_the_tasks_follow_from_the_outline_and_the_interfaces() -> None:
     assert targets.index(("src/mod_a.py", "seed_coder")) + 1 == targets.index(("tests/test_mod_a.py", "seed_tester"))
     assert "Chapter 2" in tasks[-1]["description"]  # results after the code
     method = {**outline, "academic_blueprint": {**outline["academic_blueprint"], "planned_chapters": [
-        {"index": 1, "title": "Wstęp i cel"}, {"index": 2, "title": "Metoda i architektura"}, {"index": 3, "title": "Przegląd literatury"}]}}
+        {"index": 1, "title": "Wstęp i cel", "role": "introduction"}, {"index": 2, "title": "Metoda i architektura", "role": "method"}, {"index": 3, "title": "Przegląd literatury", "role": "literature"}]}}
     order = [" ".join(t["description"].split()[:2]) for t in planned_tasks(method, plan["interfaces"], "paper", True, set())]
     assert order[:3] == ["Literature review", "Chapter 1", "Chapter 3"] and order[-1] == "Chapter 2"  # a chapter on the method waits for the code
     assert [t["assigned_agent"] for t in planned_tasks(outline, plan["interfaces"], "magisterska", True, set())][:2] == [

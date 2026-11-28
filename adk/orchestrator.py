@@ -43,6 +43,7 @@ from adk.orchestration.recovery.generations import RecoveryMixin
 from adk.orchestration.run.resume import ResumeMixin
 from adk.orchestration.run.snapshots import SnapshotMixin
 from adk.orchestration.recovery.repair import RepairMixin
+from adk.orchestration.verification.thesis_review import ThesisReviewMixin
 
 __all__ = [
     "NeuroSymbolicOrchestrator",
@@ -77,6 +78,7 @@ class NeuroSymbolicOrchestrator(
     SchedulerMixin,
     ResumeMixin,
     SnapshotMixin,
+    ThesisReviewMixin,
 ):
     """Main control loop for the Python-only Neuro-Symbolic Harness.
 
@@ -219,6 +221,10 @@ class NeuroSymbolicOrchestrator(
                 stop = self._next_generation(state, final_report)
                 if stop is not None:
                     return stop
+                continue
+
+            # The whole thesis read with its values (§XLI.5 C): its findings send sections or the method back.
+            if self._review_thesis(state):
                 continue
 
             if not self._check_hitl_gate(

@@ -1,0 +1,60 @@
+"""Checks of the thesis text by code, for the chapter of a task (§XLI.5): numbers of the project typed instead of
+pointed at (B2), and the abstract the writer of the conclusions returns (B4)."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from adk.hypergraph import Hypergraph
+from adk.orchestration import agent_texts as texts
+from adk.orchestration.verification.factual_audit import _chapter_number
+from adk.tools.building.thesis_layout import ABSTRACT_FILE
+from adk.tools.verification.literal_numbers import literature_numbers_without_pointer, project_values, typed_project_numbers
+
+_CHAPTER_HEADING = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
+
+
+def chapter_sections(thesis_text: str) -> dict[int, str]:
+    """Chapter number -> its text (from its `## ` heading to the next one)."""
+    heads = list(_CHAPTER_HEADING.finditer(thesis_text))
+    sections: dict[int, str] = {}
+    for i, m in enumerate(heads):
+        number = _chapter_number(m.group(1))
+        if number is not None:
+            sections[number] = thesis_text[m.end(): heads[i + 1].start() if i + 1 < len(heads) else len(thesis_text)]
+    return sections
+
+
+def typed_number_findings(workspace: Path, target_node: str, whole_thesis: bool = False, parameters: str | None = None) -> list[str]:
+    """Findings for the chapter of `target_node` (`thesis.md#chN`), or for every chapter at the final gate; the values
+    are those of the research parameters module (`parameters`) and of the results."""
+    thesis = workspace / "thesis.md"
+    if not thesis.is_file():
+        return []
+    sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
+    _, _, anchor = target_node.partition("#ch")
+    wanted = sorted(sections) if whole_thesis else [int(anchor)] if anchor.isdigit() else []
+    values = project_values(workspace, parameters) if wanted else {}
+    found: list[str] = []
+    for number in wanted:
+        if number in sections and (typed := typed_project_numbers(sections[number], values)):
+            found.append(texts.typed_project_numbers(number, typed))
+        if number in sections and (cited := literature_numbers_without_pointer(sections[number])):
+            found.append(texts.literature_numbers_without_pointer(number, cited))
+    return found
+
+
+def abstract_findings(workspace: Path, h: Hypergraph | None, target_node: str) -> list[str]:
+    """The conclusions chapter's task is done with the abstract in both languages and the keywords (B4)."""
+    edge = h.edges.get(f"N:{target_node}") if h is not None else None
+    if edge is None or edge.spec.get("role") != "conclusions":
+        return []
+    path = workspace / ABSTRACT_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except (OSError, ValueError):
+        data = {}
+    missing = [k for k in ("pl", "en", "keywords_pl", "keywords_en") if not (data.get(k) if isinstance(data, dict) else None)]
+    return [texts.abstract_missing(target_node, missing)] if missing else []

@@ -229,6 +229,12 @@ class RepairMixin:
                             "occurrences": len(hits),
                             "tasks": sorted(hits),
                             "examples": list(hits.values())[:3],
+                            # What each task works on: a split by role needs to see where the failures concentrate.
+                            "roles": {
+                                str(t.get("task_id")): role
+                                for t in state.tasks
+                                if t.get("task_id") in hits and (role := self._task_role(t))
+                            },
                         },
                         "validation_report": {
                             "status": "FAIL",
@@ -388,7 +394,7 @@ class RepairMixin:
             # A writer is never sent to edit code; an unnamed agent gets the default for the file.
             if not requested or ("writer" in requested and not _is_document(st_file)):
                 requested = default_agent
-            stask["assigned_agent"] = self._resolve_active_agent(requested, fallback=default_agent)
+            stask["assigned_agent"] = self._resolve_active_agent(requested, fallback=default_agent, role=self._task_role(stask))
             stask.setdefault("task_id", f"{failed_id}_FIX")
             stask["repair_of"] = failed_id
             if _is_document(st_file) and context and context[:30].lower() not in str(stask.get("description", "")).lower():

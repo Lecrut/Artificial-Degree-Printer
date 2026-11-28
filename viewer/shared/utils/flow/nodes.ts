@@ -73,6 +73,10 @@ export const FLOW_NODES: FlowNode[] = [
   node('j_queue3', 'jump', -2, 24),
   node('e_gaps2', 'end', -1, 25),
   node('s_pdf', 'step', 0, 25),
-  node('s_hitl', 'step', 0, 26),
-  node('end', 'end', 0, 27),
+  // The final review (§XLI.5 C): the whole thesis read with its values; findings send a chapter or the method back.
+  node('thesis_reviewer', 'agent', 0, 26),
+  node('d_review', 'decision', 0, 27),
+  node('j_review', 'jump', 1, 27),
+  node('s_hitl', 'step', 0, 28),
+  node('end', 'end', 0, 29),
 ]

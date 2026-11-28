@@ -25,11 +25,12 @@ def test_lightweight_planning_payload_and_blueprint_persistence(tmp_path: Path) 
             "thesis_title": "Badanie RL",
             "thesis_statement": "Q-learning osiąga zbieżność",
             "metrics": ["win_rate"],
+            "baseline_source": "none: a test of the blueprint", "parameters": "config.py",
             "planned_chapters": [
-                {"index": 1, "title": "Wstęp i Cel Pracy"},
-                {"index": 2, "title": "Przegląd Literatury"},
-                {"index": 3, "title": "Implementacja i Wyniki"},
-                {"index": 4, "title": "Wnioski"},
+                {"index": 1, "title": "Wstęp i Cel Pracy", "role": "introduction"},
+                {"index": 2, "title": "Przegląd Literatury", "role": "literature"},
+                {"index": 3, "title": "Implementacja i Wyniki", "role": "experiments"},
+                {"index": 4, "title": "Wnioski", "role": "conclusions"},
             ],
         },
     }
@@ -55,11 +56,11 @@ def test_dynamic_chapter_planning_adapts_to_custom_structure(tmp_path: Path) -> 
     orch = _setup_test_orchestrator(tmp_path)
 
     custom_chapters = [
-        {"index": 1, "title": "Introduction", "focus": "Background and thesis"},
-        {"index": 2, "title": "Related Work", "focus": "2023-2026 competitors"},
-        {"index": 3, "title": "Methodology", "focus": "Core mathematical algorithm"},
-        {"index": 4, "title": "Experiments", "focus": "Comparative benchmarks"},
-        {"index": 5, "title": "Conclusion", "focus": "Future research directions"},
+        {"index": 1, "title": "Introduction", "focus": "Background and thesis", "role": "introduction"},
+        {"index": 2, "title": "Related Work", "focus": "2023-2026 competitors", "role": "literature"},
+        {"index": 3, "title": "Methodology", "focus": "Core mathematical algorithm", "role": "method"},
+        {"index": 4, "title": "Experiments", "focus": "Comparative benchmarks", "role": "experiments"},
+        {"index": 5, "title": "Conclusion", "focus": "Future research directions", "role": "conclusions"},
     ]
     plan = {
         **SPEC,
@@ -67,6 +68,7 @@ def test_dynamic_chapter_planning_adapts_to_custom_structure(tmp_path: Path) -> 
         "academic_blueprint": {
             "thesis_title": "Efficient Reinforcement Learning in Discrete State Spaces",
             "metrics": ["win_rate"],
+            "baseline_source": "none: a test of custom chapters", "parameters": "config.py",
             "planned_chapters": custom_chapters,
         },
     }

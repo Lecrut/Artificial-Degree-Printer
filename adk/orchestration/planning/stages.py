@@ -151,13 +151,15 @@ class PlanStagesMixin:
                 fb = [texts.OUTLINE_NO_MODULES]
                 self.logger.log_event("PLAN_OUTLINE_CHECKED", attempt=attempt, modules=[], problems=fb, critic=[])
                 continue
-            problems = outline_violations(candidate, existing, bool(self.include_docs))
+            literature_keys = {str(p.get("key")) for p in plan_payload.get("literature") or [] if p.get("key")}
+            problems = outline_violations(candidate, existing, bool(self.include_docs), literature_keys)
             critic: list[str] = []
             if not problems and critic_left and attempt < OUTLINE_ROUNDS:
                 verdict = self._critic_review("outline_critic_guard.md", {
                     "user_prompt": plan_payload.get("user_prompt", ""), "outline": outline_view(candidate),
                     "structure": structure_facts(candidate), "existing_files": sorted(existing), "review_history": history,
                     **{k: plan_payload.get(k) for k in _CRITIC_KEYS},
+                    **({"literature": plan_payload["literature"]} if plan_payload.get("literature") else {}),  # judges the baseline
                 }, plan_targets(module_files(candidate)))
                 critic = verdict[0] if verdict else []
                 if critic:

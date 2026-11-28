@@ -137,13 +137,18 @@ def done_when_module(node_path: str, tests: list[str]) -> list[str]:
     ]
 
 
-def done_when_document(has_results: bool) -> list[str]:
+def done_when_document(has_results: bool, role: str | None = None) -> list[str]:
     done = [
-        "Every \\ref_ast / \\ref_csv / \\ref_fig pointer names a target listed in 'may_cite' "
-        "(the symbolic audit checks this)."
+        "Every \\ref_ast / \\ref_csv / \\ref_fig pointer names a target listed in 'may_cite' and every placed figure "
+        "`![caption](figures/<file>)` names a file in 'may_cite.available_figures' (the symbolic audit checks this).",
+        "No value of the project is typed into the text: a number equal to a constant of the code or a cell of the "
+        "results is written as its pointer (checked against every constant and result).",
+        "A number from a paper is \\ref_lit{<key>:<claim id>} of a claim in 'papers'; a sentence with \\cite types no number.",
     ]
     if not has_results:
         done.append("There are no results yet ('may_cite.available_csv_rows' is empty): no \\ref_csv; describe the planned measurement without numbers.")
+    if role == "conclusions":
+        done.append("The answer carries `abstract` with `pl`, `en`, `keywords_pl` and `keywords_en`.")
     return done
 
 
@@ -292,9 +297,74 @@ def critic_finding(where: str, problem: str, fix: str, affects: list[str] | None
 OUTLINE_NO_MODULES = "OUTLINE [modules]: the outline lists no code modules; list every module with `file`, `purpose`, `depends_on`, `provides`."
 OUTLINE_NO_METRICS = "OUTLINE [academic_blueprint.metrics]: declare the metrics the experiment reports in results.csv."
 OUTLINE_NO_CHAPTERS = (
-    "OUTLINE [academic_blueprint.planned_chapters]: the thesis has the chapters you plan, with `index`, `title` and "
-    "`focus` for each; the harness does not invent a table of contents."
+    "OUTLINE [academic_blueprint.planned_chapters]: the thesis has the chapters you plan, with `index`, `title`, "
+    "`focus` and `role` for each; the harness does not invent a table of contents."
 )
+
+
+def typed_project_numbers(chapter: int, typed: list[str]) -> str:
+    return (
+        f"TYPED_PROJECT_NUMBER [thesis.md, Chapter {chapter}]: these numbers are values of the project typed into the text: "
+        f"{'; '.join(typed)}. Write the pointer given after each instead of the number: a redesign changes the value and "
+        "a typed number goes stale. A number that is not the project's (a count of things, a literature value with its "
+        "\\cite) is written as a word or kept with its citation."
+    )
+
+
+def review_section_task(target: str, findings: list[str]) -> str:
+    return (
+        f"Revise {target} after the final review of the whole thesis. The reviewer read the compiled thesis with its values "
+        "and found: " + " | ".join(findings) + ". Rewrite the sections these findings are about, keep what is right, "
+        "and keep every rule of your prompt (pointers, no file names, figures, tables)."
+    )
+
+
+def review_method_issue(kind: str, problem: str, fix: str) -> str:
+    return (
+        f"FINAL_REVIEW [{kind}]: the reviewer of the whole thesis found that the work cannot support its claim as built: "
+        f"{problem} What is needed: {fix}"
+    )
+
+
+def literature_numbers_without_pointer(chapter: int, cited: list[str]) -> str:
+    return (
+        f"LITERATURE_NUMBER [thesis.md, Chapter {chapter}]: a sentence that cites a paper types a number: {'; '.join(cited)}. "
+        "A number from a paper is written as \\ref_lit{<key>:<claim id>} from that paper's `claims` in `papers` (it prints "
+        "the paper's own number with its citation); a paper without that claim is described in words."
+    )
+
+
+def abstract_missing(target: str, missing: list[str]) -> str:
+    return (
+        f"ABSTRACT_MISSING [{target}]: the conclusions chapter also returns `abstract` with {', '.join(missing)}: "
+        "`pl` and `en` (the same abstract in Polish and in English, 150–250 words: problem, method, main result, "
+        "conclusion), `keywords_pl` and `keywords_en` (4–6 terms of the research, not of the tooling)."
+    )
+
+
+def outline_parameters_module(parameters: str) -> str:
+    return (
+        f"OUTLINE [academic_blueprint.parameters]: {parameters or 'nothing'!r} is not a module of the outline. Name the one "
+        "module that holds the parameters of the research — every setting the thesis reports and a redesign may change "
+        "(steps, repetitions, seeds, sizes, hyperparameters) as named constants that the other modules import; technical "
+        "constants (figure style, numeric tolerances) stay in their own modules."
+    )
+
+
+def outline_baseline_source(source: str, keys: list[str]) -> str:
+    return (
+        f"OUTLINE [academic_blueprint.baseline_source]: {source!r} is not a paper of `literature`. Name the key of the "
+        "paper whose method the experiment reproduces as the baseline on the same data, so the thesis compares its method "
+        "with published work; or write `none: <why no paper of the list fits>`. Keys: " + ", ".join(keys[:40]) + "."
+    )
+
+
+def outline_chapter_role(index: Any, role: Any, roles: tuple[str, ...]) -> str:
+    return (
+        f"OUTLINE [academic_blueprint.planned_chapters]: chapter {index} has role {role!r}; give each chapter one of "
+        f"{', '.join(roles)} (what its writer is given depends on it: results for `experiments` and `conclusions`, "
+        "the code's concepts for `method`, the papers for `literature`)."
+    )
 MODULE_NO_SKETCH = "MODULE: the answer declared nothing: return the sketch of the module (`functions`, `classes` or `constants`)."
 
 

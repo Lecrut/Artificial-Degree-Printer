@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 
+import json
 from pathlib import Path
 from typing import Any, Callable
+
+from adk.tools.building.literature_engine import LITERATURE_FILE, planner_view
 
 from adk.core.models import read_json_state, write_json_state
 from adk.tools.building.template_manager import (
@@ -85,6 +88,7 @@ class PlanningMixin:
             user_prompt, thesis_type=detected_thesis_type
         )
         initial_recon.pop("verified_bibtex", None)  # written once, from the planned recon below
+        found_papers = initial_recon.pop("papers", [])  # the planner reads them (§XLI.5 A2); the cards go to disk below
         # Only what was detected about the request; domain, metrics, baselines and chapters are the plan's (§XIII F3).
         domain_summary = {
             "detected_thesis_type": detected_thesis_type,
@@ -113,6 +117,8 @@ class PlanningMixin:
             "available_packages": sorted(available_package_imports().values()),
             "existing_files": _existing_code(self.workspace_dir),
             "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S,
+            # The papers found for the topic: the baseline is a method of one of them, reproduced on our data (§XLI.5 A2).
+            **({"literature": planner_view(found_papers)} if found_papers and self.include_docs else {}),
         }
         # Planning in stages (§XVI): outline, then each module's interface, then the tasks, then the whole plan under
         # the main critic. A finding reopens only the part it is about; an unexecutable plan stops the run.
@@ -155,9 +161,11 @@ class PlanningMixin:
         blueprint_raw["interfaces"] = interfaces
         # The verified bibliography goes to disk, not into every prompt; the recon keeps only the keys.
         verified_bibtex = str(recon_report.pop("verified_bibtex", "") or "")
+        papers = recon_report.pop("papers", [])
         if verified_bibtex.strip():
             self.workspace_dir.mkdir(parents=True, exist_ok=True)
             (self.workspace_dir / "references.bib").write_text(verified_bibtex.strip() + "\n", encoding="utf-8")
+            (self.workspace_dir / LITERATURE_FILE).write_text(json.dumps(papers, ensure_ascii=False, indent=1), encoding="utf-8")
             print(
                 f"  [LITERATURA] {recon_report.get('citation_source')}: {len(recon_report.get('available_citation_keys') or [])} zweryfikowanych pozycji "
                 "zapisanych w references.bib.",

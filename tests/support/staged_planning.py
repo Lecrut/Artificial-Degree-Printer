@@ -54,8 +54,11 @@ def _base_plan() -> dict:
         "entrypoint": _ENTRY,
         "plots": "src/figures.py:plots",
         "academic_blueprint": {
-            "thesis_statement": "A+B=3", "metrics": ["score"],
-            "planned_chapters": [{"index": 1, "title": "Wstęp"}, {"index": 2, "title": "Wyniki eksperymentu"}],
+            "thesis_statement": "A+B=3", "metrics": ["score"], "parameters": "src/mod_a.py",
+            "planned_chapters": [
+                {"index": 1, "title": "Wstęp", "role": "introduction"},
+                {"index": 2, "title": "Wyniki eksperymentu", "role": "experiments"},
+            ],
         },
     }
 

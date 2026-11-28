@@ -1,0 +1,194 @@
+"""What a chapter's writer is given beyond what it may cite, by the chapter's role (§XLI.5 B1).
+
+A thesis describes the concept behind the code, how it was tested and what came out: the writer of 27.11 had only the
+names of symbols and pointers, so it described names ("w pliku env.py") and interpreted results it never saw. Each
+role gets what it needs and no more, each part capped, so one writer is not drowned (and can be split by role).
+Values are read-only: the thesis writes every number of the project as a pointer, because a redesign changes them."""
+
+from __future__ import annotations
+
+import ast
+import csv
+import json
+import sys
+from itertools import combinations
+from pathlib import Path
+from typing import Any
+
+from adk.hypergraph import Hypergraph
+from adk.orchestration.building.interface_view import interface_view
+from adk.tools.building.literature_engine import LITERATURE_FILE
+from adk.tools.verification.ref_compiler import format_number
+
+CONCEPTS_CHARS = 9000  # all module interfaces together (docstrings carry the concept)
+TESTS_CHARS = 5000
+FIGURE_SOURCE_CHARS = 4000
+PAPER_FIELD_CHARS = 240  # each text field of a card for the literature chapter (40 papers stay readable)
+CLAIMS_PER_PAPER = 6  # the ids stay the paper's, so `\ref_lit{key:id}` resolves whatever is shown
+RESULTS_ROLES = ("experiments", "conclusions")
+_CARD_FIELDS = ("key", "title", "author", "year", "methodology", "dataset", "reported_metrics", "limitation", "claims")
+
+
+def results_view(workspace: Path, outputs: list[str]) -> dict[str, Any]:
+    """The rows of the tidy results files with their current values, and per metric every pair of methods compared by
+    code: which is higher, by how much, and whether the difference is within the larger standard deviation."""
+    rows: list[dict[str, str]] = []
+    for rel in outputs:
+        path = workspace / rel
+        if path.is_file() and path.suffix == ".csv":
+            with path.open(encoding="utf-8", newline="") as handle:
+                rows += [{**r, "file": rel} for r in csv.DictReader(handle) if r.get("method") and r.get("metric")]
+    if not rows:
+        return {}
+    shown = [
+        {k: format_number(r[k]) if k in ("value", "std_dev") else r[k] for k in ("file", "method", "metric", "value", "std_dev", "n_runs") if r.get(k)}
+        for r in rows
+    ]
+    comparisons = []
+    for metric in dict.fromkeys(r["metric"] for r in rows):
+        of_metric = [r for r in rows if r["metric"] == metric]
+        for a, b in combinations(of_metric, 2):
+            try:
+                va, vb = float(a["value"]), float(b["value"])
+                spread = max(float(a.get("std_dev") or 0), float(b.get("std_dev") or 0))
+            except ValueError:
+                continue
+            high, low = (a, b) if va >= vb else (b, a)
+            comparisons.append({
+                "metric": metric, "higher": high["method"], "lower": low["method"],
+                "difference": format_number(abs(va - vb)),
+                "within_spread": bool(spread) and abs(va - vb) <= spread,
+            })
+    return {"results": {"rows": shown, "comparisons": comparisons}}
+
+
+def concepts_view(interfaces: dict[str, str], h: Hypergraph) -> dict[str, Any]:
+    """What each module does, in the words of its planned interface (signatures and docstrings, bodies as `...`)."""
+    parts: dict[str, str] = {}
+    budget = CONCEPTS_CHARS
+    for rel in sorted(rel for rel in interfaces if f"I:{rel}" in h.edges and not Path(rel).name.startswith("test_")):
+        view = interface_view(interfaces[rel])[:budget]
+        if not view:
+            break
+        parts[rel] = view
+        budget -= len(view)
+    return {"method_concepts": parts} if parts else {}
+
+
+def tests_view(workspace: Path, h: Hypergraph) -> dict[str, Any]:
+    """How the code was tested: every test by name with its docstring (the edge cases it checks)."""
+    cases: list[dict[str, str]] = []
+    for rel in sorted(v for v, vertex in h.vertices.items() if vertex.kind == "test"):
+        path = workspace / rel
+        if not path.is_file():
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+                cases.append({"test": node.name, **({"checks": doc} if (doc := ast.get_docstring(node)) else {})})
+    shown, size = [], 0
+    for case in cases:
+        size += len(str(case))
+        if size > TESTS_CHARS:
+            break
+        shown.append(case)
+    return {"test_cases": shown} if shown else {}
+
+
+def libraries_view(workspace: Path, h: Hypergraph) -> dict[str, Any]:
+    """The external packages the project's code imports (what the work was built with)."""
+    planned = {Path(rel).stem for rel in h.vertices} | {rel.split("/")[0] for rel in h.vertices}
+    found: set[str] = set()
+    for rel, vertex in h.vertices.items():
+        path = workspace / rel
+        if vertex.kind not in ("code", "entry") or not path.is_file():
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
+            found |= {n.split(".")[0] for n in names}
+    external = sorted(n for n in found if n not in planned and n not in sys.stdlib_module_names)
+    return {"libraries": external} if external else {}
+
+
+def constants_view(workspace: Path, h: Hypergraph, parameters: str = "") -> dict[str, Any]:
+    """Every research parameter (the constants of the `parameters` module; without one, of every module) with its
+    current value, read-only: the thesis cites it with the pointer."""
+    found: list[dict[str, str]] = []
+    for e in h.edges.values():
+        if e.type != "I":
+            continue
+        rel = e.id.removeprefix("I:")
+        if parameters and rel != parameters:
+            continue
+        path = workspace / rel
+        consts = [n for n, s in e.spec.get("symbols", {}).items() if s.get("kind") == "const"]
+        if not consts or not path.is_file():
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError:
+            continue
+        for stmt in tree.body:
+            target = stmt.targets[0] if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 else stmt.target if isinstance(stmt, ast.AnnAssign) else None
+            if isinstance(target, ast.Name) and target.id in consts and stmt.value is not None:
+                found.append({"pointer": f"\\ref_ast{{{rel}:{target.id}}}", "value": ast.unparse(stmt.value)[:120]})
+    return {"constants": found} if found else {}
+
+
+def figures_view(workspace: Path, figures: list[str], plots: str) -> dict[str, Any]:
+    """The figures with the source of the function that draws them, so a caption says what a figure shows."""
+    if not figures:
+        return {}
+    file, _, func = plots.partition(":")
+    source = ""
+    path = workspace / file if file else None
+    if path is not None and path.is_file():
+        try:
+            tree = ast.parse(text := path.read_text(encoding="utf-8", errors="replace"))
+            node = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == func), None)
+            source = (ast.get_source_segment(text, node) or "")[:FIGURE_SOURCE_CHARS] if node else ""
+        except SyntaxError:
+            source = ""
+    return {"figures": {"files": figures, **({"drawn_by": source} if source else {})}}
+
+
+def papers_view(workspace: Path, role: str | None, baseline_source: str) -> dict[str, Any]:
+    """The paper cards, by role (§XLI.5 A1/A3): the literature and the introduction read what each paper does and
+    reports; the method reads the paper its baseline reproduces; experiments and conclusions read the numbers the
+    papers report, to set our results beside them. Every number of a paper is cited as `\\ref_lit{key:id}`."""
+    path = workspace / LITERATURE_FILE
+    try:
+        papers = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+    except (OSError, ValueError):
+        papers = []
+    papers = [p for p in papers if isinstance(p, dict) and p.get("key")]
+    if role in ("literature", "introduction"):
+        shown = [{k: (v[:CLAIMS_PER_PAPER] if k == "claims" else str(v)[:PAPER_FIELD_CHARS]) for k, v in p.items() if k in _CARD_FIELDS and v} for p in papers]
+    elif role == "method":
+        shown = [{k: v for k, v in p.items() if k in _CARD_FIELDS and v} for p in papers if p["key"] == baseline_source]
+    elif role in RESULTS_ROLES:
+        shown = [{"key": p["key"], "title": p.get("title"), "claims": p["claims"][:CLAIMS_PER_PAPER]} for p in papers if p.get("claims")]
+    else:
+        shown = []
+    return {"papers": shown} if shown else {}
+
+
+def writer_material(workspace: Path, h: Hypergraph, blueprint: dict[str, Any], role: str | None, outputs: list[str], figures: list[str]) -> dict[str, Any]:
+    """The material of one chapter's writer, by its role. A chapter without a role gets none of it (a plan before roles)."""
+    interfaces = blueprint.get("interfaces") or {}
+    parameters = str(blueprint.get("parameters") or "")
+    material: dict[str, Any] = {}
+    if role == "method":
+        material |= concepts_view(interfaces, h) | tests_view(workspace, h) | libraries_view(workspace, h) | constants_view(workspace, h, parameters)
+    if role in RESULTS_ROLES:
+        material |= results_view(workspace, outputs) | figures_view(workspace, figures, str(blueprint.get("plots") or ""))
+    if role == "experiments":
+        material |= constants_view(workspace, h, parameters)
+    return material | papers_view(workspace, role, str(blueprint.get("baseline_source") or ""))

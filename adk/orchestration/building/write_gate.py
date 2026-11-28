@@ -4,6 +4,7 @@ from __future__ import annotations
 
 
 import ast
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from adk.tools.building import (
 )
 from adk.tools.building.ast_editor import MODULE_ALIASES, declared_names, split_existing_symbols, whole_module_loss
 from adk.tools.building.doc_editor import split_section_title
+from adk.tools.building.thesis_layout import ABSTRACT_FILE, ABSTRACT_KEYS
 from adk.orchestration.common import (
     _normalized_files,
     _agent_for_path,
@@ -353,6 +355,14 @@ class WriteGateMixin:
                         _remember(doc_target)
                         edit_document_section(doc_target, str(title), body)
                         materialized_any = True
+
+            # The abstract and keywords, written with the conclusions (§XLI.5 B4): the publisher printed the thesis
+            # statement as the abstract, the same Polish text as the English one, and generic template keywords.
+            abstract = llm_output.get("abstract")
+            if isinstance(abstract, dict) and any(str(abstract.get(k) or "").strip() for k in ABSTRACT_KEYS):
+                kept = {k: abstract[k] for k in ABSTRACT_KEYS if abstract.get(k)}
+                (self.workspace_dir / ABSTRACT_FILE).write_text(json.dumps(kept, ensure_ascii=False, indent=2), encoding="utf-8")
+                materialized_any = True
 
         # An agent that returned content which landed nowhere has not done its task. Saying nothing here made a
         # discarded fix indistinguishable from an applied one.

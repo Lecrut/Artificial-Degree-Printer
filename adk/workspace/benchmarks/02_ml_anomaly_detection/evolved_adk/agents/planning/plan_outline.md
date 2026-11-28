@@ -14,6 +14,7 @@ Names written as `<...>` below are placeholders for your own decisions, never va
 - `existing_files`: code already in the workspace (path → source), empty for a new project. Building on an existing module is right: list it under its own path. With `provides` naming only what its source defines, the harness keeps that code as it is. Promise more only when the research requires changing that module; it is then extended, keeping every name it has. New behaviour belongs in new modules.
 - `detected_template`: the document type. `domain_context` and `agent_registry` (the active agents) come only with the first planning, not in a redesign.
 - `include_docs`: when false the run produces code and results only, with no thesis: `planned_chapters` is empty.
+- `literature` (when the run writes a thesis): the papers found for the topic, each with `key`, `title`, `year`, `methodology` and `reported_metrics`.
 - `missing_agent_specialization`: a specialist the caller asks for (or null). When it is set, repeat it in your answer, and the specialist implements the modules.
 - `current_outline` + `feedback` (only when correcting): see CORRECTING.
 - `revision` (only when the project is already built and failed): see REVISING.
@@ -24,7 +25,7 @@ Names written as `<...>` below are placeholders for your own decisions, never va
   - Shared data or environment code lives in its own module.
   - The experiment entrypoint lives in a module that imports what it runs.
   - **Prefer a layered, modular design.** A module imports few others (about three at most). Where two modules have to work together (an environment and an agent, data and a model), give that interplay its own module (a trainer, an evaluator) that imports both, so the entrypoint module only calls the stages in order and does not wire everything itself: if an environment, an agent and a baseline never meet anywhere but in the entrypoint, all their wiring ends up in the entrypoint and it becomes the project. This is a preference, not a rule: add a layer only where it has a job of its own, never a module for its own sake.
-  - Every experiment setting is a named module-level constant in a module of your choice, so the thesis can cite it.
+  - **One module holds the research parameters** (`academic_blueprint.parameters`): every setting the thesis reports and a redesign may change — steps, episodes, repetitions, seeds, sizes, rates, thresholds of the method — is a named constant there, and the other modules import it. Technical constants (figure size and resolution, numeric tolerances) stay in the module that uses them. The code has no unnamed numbers at all: the harness rejects them.
   - Test files are not modules: the harness plans a unit-test task for every module with logic.
 - For each module:
   - `file`: its workspace-relative path;
@@ -39,9 +40,11 @@ Names written as `<...>` below are placeholders for your own decisions, never va
 - `academic_blueprint`:
   - `thesis_title` — Polish;
   - `thesis_statement` — the claim and its success criterion;
-  - `baseline_comparison`;
+  - `parameters` — the path of the module that holds the research parameters (one of your modules);
+  - `baseline_comparison` — the method the proposed one is compared with, on the same data and metrics;
+  - `baseline_source` (with `literature`) — the `key` of the paper whose method the baseline reproduces, so the thesis compares the proposed method with published work on our own data; choose a paper whose method can be reimplemented within the experiment's time and packages, and plan that reimplementation as the baseline module. When no paper of the list fits, write `none: <why>` and use a classic method;
   - `metrics` — the names reported in `results.csv`, chosen so they decide the claim;
-  - `planned_chapters` — `index`, `title`, `focus` for every chapter, sized to the document type. Titles are Polish, because they appear in the thesis.
+  - `planned_chapters` — `index`, `title`, `focus` and `role` for every chapter, sized to the document type. Titles are Polish, because they appear in the thesis. `role` is one of `introduction` (problem, thesis statement, goals, scope), `literature` (the state of the art from the papers), `method` (the concept, the algorithm, how it was tested, the tools), `experiments` (protocol and results), `conclusions` (whether the claim holds, limitations); it decides what the chapter's writer is given. Titles carry no "Rozdział N:" prefix: the template numbers the chapters.
 - `missing_agent_specialization` (optional): a specialization no registered agent has, if the project truly needs one. Layer 4 creates the specialist, who then implements the modules.
 
 ## CORRECTING (`current_outline` + `feedback`)
@@ -94,8 +97,10 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
     "thesis_title": "<tytuł pracy>",
     "thesis_statement": "<teza i kryterium sukcesu>",
     "baseline_comparison": "<metoda odniesienia i sposób porównania>",
+    "baseline_source": "<key of a paper in literature> | none: <why no paper fits>",
+    "parameters": "<path>.py",
     "metrics": ["<metryka_1>", "<metryka_2>"],
-    "planned_chapters": [{"index": 1, "title": "<Rozdział 1: ...>", "focus": "<zakres rozdziału>"}]
+    "planned_chapters": [{"index": 1, "title": "<tytuł rozdziału>", "focus": "<zakres rozdziału>", "role": "introduction | literature | method | experiments | conclusions"}]
   },
   "revision": {
     "modules": {"<path>.py": {"status": "keep | change | new | remove", "why": "<one sentence>"}},

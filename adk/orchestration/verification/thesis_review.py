@@ -1,0 +1,167 @@
+"""The final review of the thesis (§XLI.5 C): a reviewer reads the compiled thesis with its values, as a supervisor
+would, and its findings send the work back — a section to the writer, a method or an experiment to the planner.
+
+Every chapter passed its own checks, and still the theses of 27.11 read as nonsense: conclusions contradicting the
+results, an introduction that did not fit them, no table, no comparison with the literature. Only a reader of the
+whole document sees that. The reviewer may find as much as it sees; the loop stops when it accepts, when a round
+changed nothing it asked for, or after `MAX_REVIEW_ROUNDS`."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from adk.core.models import read_json_state
+from adk.orchestration import agent_texts as texts
+from adk.orchestration.common import THESIS_FILE, _RunState
+from adk.orchestration.verification.thesis_checks import chapter_sections
+from adk.tools.building.literature_engine import planner_view
+from adk.tools.building.thesis_layout import ABSTRACT_FILE
+from adk.tools.verification.ref_compiler import compile_symbolic_references
+
+MAX_REVIEW_ROUNDS = 5
+METHOD_CHANGE_ROUNDS = 2  # a new experiment or method only from the first readings; later ones edit text
+REVIEW_PAYLOAD_CHARS = 60_000  # ~18k tokens: room in a 32k window for the instructions and the answer
+CONDENSED_CHARS = 1500  # of each chapter's opening and close, for the reading of the whole in parts
+FINDING_TYPES = ("edit_section", "missing_literature", "new_experiment", "change_method")
+_SECTION_TYPES = ("edit_section", "missing_literature")
+_CHAPTER = re.compile(r"(?:thesis\.md)?#?ch(?:apter)?\s*(\d+)", re.IGNORECASE)
+
+
+def review_findings(output: Any, chapters: set[int], modules: set[str]) -> tuple[bool, list[dict[str, str]]]:
+    """(accepted, the usable findings): a finding names its type, a place that exists (a chapter, or a module for a
+    change of the method), the problem and the fix; anything else is dropped, as with the planning critics."""
+    out = output if isinstance(output, dict) else {}
+    accepted = str(out.get("verdict") or "").upper() == "ACCEPT"
+    usable: list[dict[str, str]] = []
+    for raw in out.get("findings") or []:
+        if not isinstance(raw, dict):
+            continue
+        kind, where = str(raw.get("type") or ""), str(raw.get("where") or "").strip()
+        problem, fix = str(raw.get("problem") or "").strip(), str(raw.get("fix") or "").strip()
+        if kind not in FINDING_TYPES or not problem or not fix:
+            continue
+        if kind in _SECTION_TYPES:
+            m = _CHAPTER.search(where)
+            if not m or int(m.group(1)) not in chapters:
+                continue
+            where = f"{THESIS_FILE}#ch{int(m.group(1))}"
+        elif where not in modules:
+            where = ""  # the experiment as a whole: its entrypoint
+        usable.append({"type": kind, "where": where, "problem": problem, "fix": fix})
+    return accepted, usable
+
+
+class ThesisReviewMixin:
+    """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
+
+    def _review_thesis(self, state: _RunState) -> bool:
+        """One round of the final review. True when it sent work back (the run loop goes on), False when the thesis
+        stands: accepted, nothing usable found, the same findings as the round before, or the rounds spent."""
+        thesis = self.workspace_dir / THESIS_FILE
+        if not self.include_docs or not thesis.is_file():
+            return False
+        rounds = getattr(self, "_review_rounds", 0)
+        if rounds >= MAX_REVIEW_ROUNDS:
+            self.logger.log_event("THESIS_ACCEPTED_OVER_REVIEW", rounds=rounds)
+            return False
+        h = self._project_h()
+        sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
+        modules = {v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")}
+        method_allowed = rounds < METHOD_CHANGE_ROUNDS
+        accepted, findings = self._read_thesis(sections, modules, method_allowed)
+        if not method_allowed and (late := [f for f in findings if f["type"] not in _SECTION_TYPES]):
+            # A late change of the method would rebuild a verified experiment right before the end (§XLI.11).
+            self.logger.log_event("THESIS_REVIEW_METHOD_TOO_LATE", round=rounds + 1, findings=late)
+            findings = [f for f in findings if f["type"] in _SECTION_TYPES]
+        self._review_rounds = rounds + 1
+        self.logger.log_event("THESIS_REVIEWED", round=rounds + 1, accepted=accepted, findings=findings)
+        print(f"  [RECENZJA {rounds + 1}/{MAX_REVIEW_ROUNDS}] {'przyjęta' if accepted else f'{len(findings)} uwag'}", flush=True)
+        if accepted or not findings:
+            return False
+        # The places, not the wording: a model rephrases the same finding every round, and "no progress" never matched.
+        signature = sorted({(f["type"], f["where"]) for f in findings})
+        if signature == getattr(self, "_review_signature", None):
+            self.logger.log_event("THESIS_REVIEW_NO_PROGRESS", round=rounds + 1)
+            return False
+        self._review_signature = signature
+        self._send_back(state, findings, rounds + 1)
+        return True
+
+    def _read_thesis(self, sections: dict[int, str], modules: set[str], method_allowed: bool) -> tuple[bool, list[dict[str, str]]]:
+        """One reading of the whole thesis when it fits the model's context; otherwise every chapter on its own and the
+        whole condensed (each chapter's opening and close), merged: accepted only when every part is (§XLI.11: a long
+        thesis overflowed the 32k window, and the provider cuts the *start* of the prompt — the reviewer's instructions)."""
+        payload = {**self._review_payload(sections), "can_change_method": method_allowed}
+        prompt = self.agents_dir / "verification" / "thesis_reviewer.md"
+        if len(json.dumps(payload, ensure_ascii=False)) <= REVIEW_PAYLOAD_CHARS:
+            parts = [payload]
+        else:
+            compiled = chapter_sections(payload["thesis"])
+            condensed = "\n\n".join(
+                f"## Chapter {n}\n{text[:CONDENSED_CHARS]}\n[…]\n{text[-CONDENSED_CHARS:]}" if len(text) > 2 * CONDENSED_CHARS else f"## Chapter {n}\n{text}"
+                for n, text in sorted(compiled.items())
+            )
+            parts = [{**payload, "thesis": text, "part": f"chapter {n}"} for n, text in sorted(compiled.items())]
+            parts.append({**payload, "thesis": condensed, "part": "whole thesis, each chapter condensed to its opening and close"})
+            self.logger.log_event("THESIS_REVIEW_IN_PARTS", parts=len(parts))
+        accepted, findings = True, []
+        for part in parts:
+            answer = self._call_agent(prompt, part)
+            ok, found = review_findings(answer.get("output") if answer.get("status") == "ok" else None, set(sections), modules)
+            accepted = accepted and ok
+            findings += [f for f in found if f not in findings]
+        return accepted and not findings, findings
+
+    def _review_payload(self, sections: dict[int, str]) -> dict[str, Any]:
+        """The thesis as its reader sees it: the pointers resolved to their values, and what it promised."""
+        compiled = compile_symbolic_references(self.workspace_dir / THESIS_FILE, self.workspace_dir, write_compiled=False)
+        blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
+        blueprint = blueprint if isinstance(blueprint, dict) else {}
+        h = self._project_h()
+        chapters = [e.spec for e in (h.edges.values() if h else []) if e.type == "N"]
+        papers = self._literature_cards()
+        return {
+            "thesis": compiled.get("compiled_text") or "",
+            "chapters": [{k: c[k] for k in ("title", "role") if c.get(k)} for c in chapters],
+            "words_per_chapter": {n: len(text.split()) for n, text in sorted(sections.items())},
+            "results": (self.workspace_dir / "results.csv").read_text(encoding="utf-8") if (self.workspace_dir / "results.csv").is_file() else "",
+            "abstract": (self.workspace_dir / ABSTRACT_FILE).read_text(encoding="utf-8") if (self.workspace_dir / ABSTRACT_FILE).is_file() else "",
+            "figures": sorted(p.name for p in (self.workspace_dir / "figures").glob("*")) if (self.workspace_dir / "figures").is_dir() else [],
+            **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "baseline_source", "metrics", "thesis_type") if blueprint.get(k)},
+            **({"literature": planner_view(papers)} if papers else {}),
+            "modules": sorted(v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")),
+        }
+
+    def _literature_cards(self) -> list[dict[str, Any]]:
+        from adk.tools.building.literature_engine import LITERATURE_FILE
+
+        path = self.workspace_dir / LITERATURE_FILE
+        try:
+            papers = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+        except (OSError, ValueError):
+            papers = []
+        return [p for p in papers if isinstance(p, dict)]
+
+    def _send_back(self, state: _RunState, findings: list[dict[str, str]], round_no: int) -> None:
+        """A section's findings become one writer task per chapter; a finding about the method or the experiment
+        fails that module with the finding in its history, and the re-plan takes it from there."""
+        by_chapter: dict[str, list[dict[str, str]]] = {}
+        for f in findings:
+            if f["type"] in _SECTION_TYPES:
+                by_chapter.setdefault(f["where"], []).append(f)
+        for i, (target, items) in enumerate(sorted(by_chapter.items()), 1):
+            state.tasks.append({
+                "task_id": f"V{round_no}_{i}", "target_node": target, "assigned_agent": "seed_writer", "status": "TODO",
+                "description": texts.review_section_task(target, [f"{f['problem']} — {f['fix']}" for f in items]),
+                "review_round": round_no,
+            })
+        for i, f in enumerate((f for f in findings if f["type"] not in _SECTION_TYPES), 1):
+            module = f["where"] or self._entry_file() or ""
+            task = {"task_id": f"V{round_no}_M{i}", "target_node": module}
+            issue = texts.review_method_issue(f["type"], f["problem"], f["fix"])
+            self._remember_verdict(module, task["task_id"], [issue])
+            self._mark_failed({"failed_file": module, "issues": [issue]}, task)
+        self.logger.log_event("THESIS_SENT_BACK", round=round_no, chapters=sorted(by_chapter),
+                              modules=sorted({f["where"] or "experiment" for f in findings if f["type"] not in _SECTION_TYPES}))

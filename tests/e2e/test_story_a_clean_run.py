@@ -44,7 +44,7 @@ def test_the_story_of_a_clean_run_is_told_by_its_events_in_order(tmp_path: Path)
     2. H is built from it;
     3. every task is started, judged and done, and a snapshot is taken after each;
     4. the experiment produces the results once its modules exist;
-    5. the final defense judges the whole work and the run completes."""
+    5. the final defense judges the whole work, a reviewer reads the whole thesis and accepts it, and the run completes."""
     import json
 
     from adk.mocks import install_simulated_agents
@@ -63,7 +63,8 @@ def test_the_story_of_a_clean_run_is_told_by_its_events_in_order(tmp_path: Path)
     assert places == sorted(set(places)), f"the chapters are out of order: {dict(zip(chapters, places))}"
     assert kinds.count("TASK_START") == kinds.count("TASK_DONE") == kinds.count("SNAPSHOT_SAVED") > 0
     assert "TASK_FAILED" not in kinds and "REDESIGN_STARTED" not in kinds  # nothing went wrong, so nothing was repaired or redesigned
-    assert kinds[-1] == "VERDICT" and kinds.index("DATA_PRODUCED") < len(kinds) - 1  # the defense is the last word
+    # the defense, then the reader of the whole thesis (§XLI.5 C), who accepts it
+    assert kinds[-2:] == ["VERDICT", "THESIS_REVIEWED"] and kinds.index("DATA_PRODUCED") < len(kinds) - 2
     h = orch._project_h()
     assert {v.state for v in h.vertices.values() if v.kind in ("code", "entry", "test")} == {"verified"}
     assert (orch.workspace_dir / "results.csv").is_file()

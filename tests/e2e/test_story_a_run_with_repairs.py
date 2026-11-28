@@ -30,7 +30,7 @@ _E2E_IFACES = {"src/config.py": "N_GAMES: int = 3\nSEEDS: list[int] = [0, 1]\n",
 
 _E2E_IMPL = {
     "src/config.py": _E2E_IFACES["src/config.py"],
-    "src/game.py": 'from src.config import N_GAMES\n\n\ndef play(seed: int) -> int:\n    """Wins."""\n    return (seed + N_GAMES) % 2\n',
+    "src/game.py": 'from src.config import N_GAMES\n\nPLAYERS = 2\n\n\ndef play(seed: int) -> int:\n    """Wins."""\n    return (seed + N_GAMES) % PLAYERS\n',
     # The experiment writes results.csv: a clean exit without it measured nothing (§XL.2).
     "src/experiment.py": (
         'from src.config import SEEDS\nfrom src.game import play\n\n\ndef run_experiment() -> list[int]:\n    """Wins."""\n'

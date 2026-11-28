@@ -37,6 +37,17 @@ def _with_keyword(promise: str) -> str:
     return f"class {promise}: <Class>" if promise[:1].isupper() else f"def {promise}() -> None"
 
 
+def _chapter_role(index: int, count: int) -> str:
+    """The role a simulated planner gives a chapter by its place: framing first, results and conclusions last."""
+    if index == 1:
+        return "introduction"
+    if index == count:
+        return "conclusions"
+    if index == count - 1:
+        return "experiments"
+    return "literature" if index == 2 else "method"
+
+
 def _first_answer(payload: dict[str, Any]) -> bool:
     """The agent's first attempt at a task: no rejected answer, no repair, no planner feedback."""
     task = payload.get("task") if isinstance(payload.get("task"), dict) else {}
@@ -108,6 +119,13 @@ class SimulatedAgents:
         if agent in ("code_auditor", "symbolic_auditor", "redteam_critic_guard"):
             issues = list(payload.get("issues", []))
             return {"status": "FAIL" if issues else "PASS", "issues": issues}
+        if agent == "thesis_reviewer":
+            # Accepts; with `reviewer_sends_back` the first reading returns the last chapter once (§XLI.5 C).
+            last = max((int(n) for n in payload.get("words_per_chapter") or {}), default=0)
+            if last and self._flaw("reviewer_sends_back"):
+                finding = {"type": "edit_section", "where": f"thesis.md#ch{last}", "problem": "The conclusions repeat the analysis.", "fix": "Settle the thesis statement."}
+                return {"verdict": "REVISE", "findings": [finding], "summary": "One chapter to revise."}
+            return {"verdict": "ACCEPT", "findings": [], "summary": "The thesis can be defended."}
         if agent.endswith("researcher"):
             return self._researcher(agent)
         return self._builder(payload)
@@ -118,7 +136,7 @@ class SimulatedAgents:
         """The plan a good planner would make for the scenario (answered stage by stage through `staged_answer`)."""
         sc = self.scenario
         chapters = [
-            {"index": i, "title": title, "focus": title.partition(":")[2].strip() or title}
+            {"index": i, "title": title, "focus": title.partition(":")[2].strip() or title, "role": _chapter_role(i, len(sc.thesis_chapters))}
             for i, (title, _body) in enumerate(sc.thesis_chapters, 1)
         ]
         return {
@@ -130,13 +148,16 @@ class SimulatedAgents:
                 "thesis_title": str(payload.get("user_prompt", ""))[:80],
                 "thesis_statement": sc.thesis_statement,
                 "baseline_comparison": "The proposed method against the baseline on the declared metrics.",
+                # The baseline reproduces the first paper found (§XLI.5 A2); without papers, a classic method.
+                "parameters": next((rel for rel in sc.interfaces() if rel.endswith("config.py")), ENTRYPOINT.partition(":")[0]),
+                "baseline_source": next((p["key"] for p in payload.get("literature") or [] if p.get("key")), "none: no papers were found"),
                 "metrics": list(sc.metrics),
                 "planned_chapters": chapters if sc.name != "default" else [
-                    {"index": 1, "title": "Wstęp i formalizacja problemu"},
-                    {"index": 2, "title": "Przegląd literatury i stan wiedzy"},
-                    {"index": 3, "title": "Architektura i implementacja algorytmu"},
-                    {"index": 4, "title": "Ewaluacja empiryczna i analiza porównawcza wyników"},
-                    {"index": 5, "title": "Wnioski i podsumowanie badań"},
+                    {"index": 1, "title": "Wstęp i formalizacja problemu", "role": "introduction"},
+                    {"index": 2, "title": "Przegląd literatury i stan wiedzy", "role": "literature"},
+                    {"index": 3, "title": "Architektura i implementacja algorytmu", "role": "method"},
+                    {"index": 4, "title": "Ewaluacja empiryczna i analiza porównawcza wyników", "role": "experiments"},
+                    {"index": 5, "title": "Wnioski i podsumowanie badań", "role": "conclusions"},
                 ],
             },
             "missing_agent_specialization": self.scenario.missing_specialization,
@@ -313,8 +334,15 @@ class SimulatedAgents:
             title, body = chapters[int(match.group(1)) - 1]
             if first and self._flaw("writer_bad_pointer"):
                 body = body + "\n\nZob. \\ref_ast{core.py:no_such_symbol}."
-            return {"section_title": title, "section_content": body, "summary": f"Wrote {title}."}
-        return {
-            "sections": [{"section_title": t, "section_content": c} for t, c in chapters],
-            "summary": f"Wrote {len(chapters)} chapter(s).",
-        }
+            answer: dict[str, Any] = {"section_title": title, "section_content": body, "summary": f"Wrote {title}."}
+        else:
+            answer = {
+                "sections": [{"section_title": t, "section_content": c} for t, c in chapters],
+                "summary": f"Wrote {len(chapters)} chapter(s).",
+            }
+        if (payload.get("chapter") or {}).get("role") == "conclusions":  # the conclusions carry the abstract (§XLI.5 B4)
+            answer["abstract"] = {
+                "pl": sc.thesis_statement, "en": sc.thesis_statement,
+                "keywords_pl": ["eksperyment", "metoda bazowa"], "keywords_en": ["experiment", "baseline"],
+            }
+        return answer

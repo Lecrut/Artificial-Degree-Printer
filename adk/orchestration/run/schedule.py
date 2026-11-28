@@ -68,7 +68,8 @@ class SchedulerMixin:
                 if task.get("status") not in _OPEN:
                     continue
                 vertex = self._task_vertex(task)
-                if vertex and h is not None and h.vertices[vertex].attempts >= VERTEX_BUDGET:
+                # A finding of the final review is a new request, not one more repair (its rounds are capped there).
+                if vertex and h is not None and h.vertices[vertex].attempts >= VERTEX_BUDGET and not task.get("review_round"):
                     task["status"] = "FAILED"
                     self.logger.log_event("VERTEX_BUDGET_SPENT", vertex=vertex, task_id=task.get("task_id"))
                     continue

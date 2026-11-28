@@ -8,6 +8,7 @@ from typing import Any
 from adk.orchestration.verification.attribution import _is_test, _neighbour_behind_plan, _pytest_culprits, _suspect_test, _traceback_culprit, _traceback_files
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.verification.factual_audit import thesis_missing_chapters
+from adk.orchestration.verification.thesis_checks import abstract_findings, typed_number_findings
 from adk.core.models import ValidationReport, read_json_state, write_json_state
 from adk.hypergraph import Hypergraph
 from adk.tools.verification import (
@@ -218,6 +219,10 @@ class VerificationMixin:
                         ref_errors.extend(comp["errors"])
                     # §XXXII P2: a control character (a JSON-eaten backslash) fails the PDF with no line to repair.
                     ref_errors.extend(texts.control_character_in_document(doc_file.name, *c) for c in control_characters(doc_file))
+                # §XLI.5 B2: a value of the project typed into the text instead of its pointer goes stale on a redesign.
+                parameters = str(blueprint_now.get("parameters") or "") if isinstance(blueprint_now, dict) else ""
+                ref_errors.extend(typed_number_findings(self.workspace_dir, str(target_node), is_final_gate, parameters or None))
+                ref_errors.extend(abstract_findings(self.workspace_dir, h, str(target_node)))
 
                 if is_final_gate and getattr(self, "multi_cycle_waves", False):
                     md_thesis = self.workspace_dir / "thesis.md"

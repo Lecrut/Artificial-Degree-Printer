@@ -136,7 +136,11 @@ def _sanitize_unresolved_latex_tags(tex_text: str) -> str:
         body = re.sub(r"\\usepackage(\[[^\]]*\])?\{[^}]*\}", "", body)
         body = re.sub(r"\\usetikzlibrary\{[^}]*\}", "", body)
         body = re.sub(r"\\begin\{document\}", "", body)
-        body = re.sub(r"\\maketitle", "", body)
+        # Only a pasted one, inside the chapters: the template's own `\maketitle` precedes them (03 of 27.11, an IEEE
+        # paper, lost its title because every `\maketitle` was removed).
+        first = re.search(r"\\(?:chapter|section)\*?\{", body)
+        cut = first.start() if first else len(body)
+        body = body[:cut] + re.sub(r"\\maketitle", "", body[cut:])
         s = preamble + "\n" + body
 
     # 2. Fix invalid backslash before digits (e.g. \10 -> 10, \1 -> 1) which XeTeX rejects
@@ -182,7 +186,7 @@ def _sanitize_unresolved_latex_tags(tex_text: str) -> str:
     # Fix accidental line break before bracketed text or citations (e.g. \\[cite] or \\ [cite]) which XeTeX misparses as \\[dimen]
     s = re.sub(r"\\\\(?:\s*|\n\s*)\[", r"\\\\ \\relax [", s)
 
-    s = re.sub(r"\\ref_(?:ast|csv|fig)\{([^}]+)\}", _repl, s)
+    s = re.sub(r"\\ref_(?:ast|csv|fig|lit)\{([^}]+)\}", _repl, s)
     s = re.sub(r"\\(texttt|textbf|textit|section|subsection|subsubsection|chapter|paragraph)\{([^{}]*)\}", _esc_macro, s)
     s = re.sub(r"\\{2,}_", r"\\_", s)
     s = re.sub(

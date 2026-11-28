@@ -212,3 +212,54 @@ def test_dependency_manager_is_gone():
     import importlib.util
 
     assert importlib.util.find_spec("adk.tools.evolution.dependency_manager") is None
+
+
+def test_a_split_writer_keeps_its_prompt_and_each_child_takes_its_roles(tmp_path: Path) -> None:
+    """§XLI.5: a child was a fixed template with the tester's answer schema; a split writer answered with test files."""
+    from adk.orchestration.run.routing import _active_successor
+
+    adk_dir = _clone_adk_env(tmp_path)
+    reg_path = adk_dir / "state" / "agent_registry.json"
+    parent_text = (adk_dir / "agents" / "building" / "seed_writer.md").read_text(encoding="utf-8")
+
+    res = split_agent(
+        agent_id="seed_writer",
+        sub_specializations=("framing_writer", "technical_writer"),
+        registry_path=reg_path,
+        agents_root=adk_dir / "agents",
+        roles={"framing_writer": ["introduction", "literature", "conclusions"], "technical_writer": ["method", "experiments"]},
+    )
+
+    agents = json.loads(reg_path.read_text(encoding="utf-8"))["agents"]
+    technical = "seed_writer_technical_writer"
+    child_text = (adk_dir / agents[technical]["path"]).read_text(encoding="utf-8")
+    assert '"section_title"' in child_text and '"test_code"' not in child_text  # the writer's answer schema
+    assert parent_text.split("## LEARNED RULES AND CONSTRAINTS")[0].strip() in child_text  # the whole parent prompt
+    assert child_text.index("## SCOPE AFTER SPLIT") < child_text.index("## LEARNED RULES AND CONSTRAINTS")
+    assert agents[technical]["roles"] == ["method", "experiments"]
+    assert _active_successor(agents, "seed_writer", "method") == technical
+    assert _active_successor(agents, "seed_writer", "introduction") == "seed_writer_framing_writer"
+    assert _active_successor(agents, "seed_writer", None) in res["created_agents"]
+
+
+def test_a_specialist_made_from_the_writer_answers_like_a_writer_and_takes_its_role(tmp_path: Path) -> None:
+    """§XLI.5: a created agent always got the `ast_edits` schema, so no writer could be created."""
+    from adk.orchestration.run.routing import _active_successor
+
+    adk_dir = _clone_adk_env(tmp_path)
+    reg_path = adk_dir / "state" / "agent_registry.json"
+    created = create_specialized_agent(
+        specialization="method_chapter_writing",
+        registry_path=reg_path,
+        agents_root=adk_dir / "agents",
+        base_agent="seed_writer",
+        roles=["method"],
+    )
+
+    text = (adk_dir / created["path"]).read_text(encoding="utf-8")
+    agents = json.loads(reg_path.read_text(encoding="utf-8"))["agents"]
+    assert '"section_title"' in text and '"ast_edits"' not in text and "## SPECIALIZATION" in text
+    assert agents[created["agent_id"]]["base_agent"] == "seed_writer"
+    assert created["status"] == "created" and agents[created["agent_id"]]["base_agent"] == "seed_writer"
+    assert _active_successor(agents, "seed_writer", "method") == created["agent_id"]
+    assert _active_successor(agents, "seed_writer", "introduction") == "seed_writer"  # the base keeps the other roles

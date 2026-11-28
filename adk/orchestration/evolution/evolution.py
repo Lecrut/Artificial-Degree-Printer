@@ -25,6 +25,7 @@ from adk.orchestration.common import (
 # Planners that are not in the agent registry but whose prompt may still learn (rules from the planning critics).
 _PLANNING_AUTHORS = ("task_planner", "plan_outline", "plan_module")
 AGENT_PROMPT_CHARS = 12000
+MAX_SPLIT_CHILDREN = 5  # one agent per chapter role at most (introduction … conclusions)
 
 # Role words every prompt may use; naming them is not naming a file of this project.
 _GENERIC_NAMES = {"__init__", "main", "test", "tests", "config", "core", "utils", "init", "setup"}
@@ -152,6 +153,8 @@ class EvolutionMixin:
                 domain=str(decision_out.get("domain") or decision_out.get("layer") or "building"),
                 registry_path=self.registry_path,
                 agents_root=self.agents_dir,
+                base_agent=_extract_agent_str(decision_out.get("base_agent"), "") or None,
+                roles=[str(r) for r in decision_out.get("roles") or [] if str(r).strip()],
             )
             new_agent_id = created["agent_id"]
             target_task_id = enriched_payload.get("target_task_id")
@@ -186,13 +189,18 @@ class EvolutionMixin:
             raw_sub_specs = decision_out.get("sub_specializations") or enriched_payload.get(
                 "sub_specializations", ("unit_testing", "edge_case_testing")
             )
+            # A sub-specialization is a name, or {name, roles}: the task roles its agent takes (§XLI.5).
+            split_roles: dict[str, list[str]] = {}
             if isinstance(raw_sub_specs, (list, tuple)) and len(raw_sub_specs) >= 2:
                 clean_subs = []
-                for idx_s, s_item in enumerate(raw_sub_specs[:2]):
+                for idx_s, s_item in enumerate(raw_sub_specs[:MAX_SPLIT_CHILDREN]):
+                    item_roles = s_item.get("roles") if isinstance(s_item, dict) else None
                     if isinstance(s_item, dict):
                         s_item = s_item.get("name") or s_item.get("specialization") or f"sub_{idx_s + 1}"
                     clean_s = re.sub(r"[^a-zA-Z0-9_]", "_", str(s_item)).strip("_").lower() or f"sub_{idx_s + 1}"
                     clean_subs.append(clean_s)
+                    if isinstance(item_roles, list):
+                        split_roles[clean_s] = [str(r) for r in item_roles if str(r).strip()]
                 sub_specs: tuple[str, ...] | list[str] = clean_subs
             else:
                 sub_specs = ("unit_testing", "edge_case_testing")
@@ -201,6 +209,7 @@ class EvolutionMixin:
                 sub_specializations=sub_specs,
                 registry_path=self.registry_path,
                 agents_root=self.agents_dir,
+                roles=split_roles or None,
             )
             self._reassign_tasks_after_split(
                 parent_agent=target_agent,

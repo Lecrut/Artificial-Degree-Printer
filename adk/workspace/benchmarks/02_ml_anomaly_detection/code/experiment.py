@@ -1,87 +1,77 @@
-"""Runs the full experiment loop over multiple repetitions for anomaly detection evaluation using synthetic data, comparing baseline and proposed detectors via AUC-ROC and F1 score metrics."""
+"""Module responsible for orchestrating the full anomaly detection experiment: running data generation, detection via baseline and proposed methods, computing metrics across repetitions, and persisting results to CSV."""
 import numpy as np
 import pandas as pd
-from sklearn.metrics import f1_score, roc_auc_score
-from data_generator import generate_dataset
-from baseline_zscore import ZScoreDetector
-from method_random_subspace import RandomSubspaceDetector
-N_REPETITIONS: int = 10
-DURATION: int = 1000
-N_CHANNELS: int = 5
-ANOMALY_RATE: float = 0.02
-NOISE_STD: float = 0.1
-WINDOW_SIZE: int = 50
-N_SUBSPACES: int = 10
-SUBSPACE_DIM: int = 3
+from params import NUM_REPETITIONS, RANDOM_SEEDS, SUBSPACE_SIZE_RATIO
+from data_generator import generate_signal
+from detector_baseline import detect_zscore
+from detector_proposed import detect_subspace_ensemble
+from metrics import compute_metrics
 
 def run_experiment() -> None:
-    """Executes the complete experiment loop for robust anomaly detection comparison and writes results to CSV.
+    """Executes the full experiment loop. For each of NUM_REPETITIONS repetitions, iterates over every seed in RANDOM_SEEDS: generates synthetic telemetry using generate_signal(seed); applies baseline (detect_zscore) and proposed (detect_subspace_ensemble with n_estimators=len(RANDOM_SEEDS)) detectors; computes metrics via compute_metrics. Aggregates results across all runs (total = NUM_REPETITIONS * len(RANDOM_SEEDS)) and writes results.csv in the workspace root. The CSV contains columns: method ('baseline', 'proposed'), metric ('F1_score', 'Precision', 'Recall'), value (mean), std_dev (std dev), n_runs (total count). Each combination of method and metric appears exactly once."""
+    METRIC_NAMES: list[str] = ['f1_score', 'precision', 'recall']
+    CSV_METRIC_MAP: dict[str, str] = {
+        'f1_score': 'F1_score',
+        'precision': 'Precision',
+        'recall': 'Recall'
+    }
 
-    For each of N_REPETITIONS repetitions:
-    1. Creates a deterministic `rng` using `np.random.default_rng(repetition + 42)`.
-    2. Calls `generate_dataset(n_channels=N_CHANNELS, duration=DURATION, anomaly_rate=ANOMALY_RATE, noise_std=NOISE_STD, rng=rng)` to obtain synthetic telemetry data and ground truth labels.
-    3. Initializes the baseline `ZScoreDetector` with `WINDOW_SIZE`. Calls `predict(data)` which returns a continuous numpy array of shape (duration,) representing the maximum absolute Z-score across all channels for each time step.
-    4. Computes binary predictions for the baseline using a fixed threshold of 3.0 on these Z-scores (anomaly if max_Z > 3.0). Computes AUC-ROC using the continuous Z-scores against the ground truth labels.
-    5. Initializes `RandomSubspaceDetector` with `N_SUBSPACES` and `SUBSPACE_DIM`. Calls `fit(data)` to train on the telemetry data, then `predict(data)` to obtain a continuous anomaly score array of shape (duration,).
-    6. Computes binary predictions for the Random Subspace detector using a fixed rule-based threshold: `mean(scores) + 2 * std(scores)`. Anomaly if score > threshold. Computes F1 score using these binary predictions against ground truth.
-    7. Aggregates `auc_roc` and `f1_score` across repetitions into a pandas DataFrame with columns: `method`, `metric`, `value`, `std_dev`, `n_runs`. The `method` column contains 'zscore' and 'random_subspace'. The `metric` column contains 'auc_roc' and 'f1_score'.
-    8. Writes the DataFrame to 'results.csv' in the current working directory.
+    all_baseline_metrics: dict[str, list[float]] = {k: [] for k in METRIC_NAMES}
+    all_proposed_metrics: dict[str, list[float]] = {k: [] for k in METRIC_NAMES}
 
-    Edge cases:
-    - If a metric cannot be computed (e.g., only one class present in predictions), it is omitted or recorded as NaN/0 depending on sklearn defaults.
-    - Fixed thresholds ensure consistent interface usage and avoid oracle cheating."""
-    all_results: list[dict[str, str | float]] = []
-    for rep_idx in range(N_REPETITIONS):
-        rng: np.random.Generator = np.random.default_rng(rep_idx + 42)
-        data: np.ndarray
-        anomaly_mask: np.ndarray
-        data, anomaly_mask = generate_dataset(n_channels=N_CHANNELS, duration=DURATION, anomaly_rate=ANOMALY_RATE, noise_std=NOISE_STD, rng=rng)
-        if not anomaly_mask.any():
-            continue
-        zscore_detector: ZScoreDetector = ZScoreDetector(window_size=WINDOW_SIZE)
-        zscore_pred_bool: np.ndarray
-        max_z_scores: np.ndarray
-        zscore_pred_bool, max_z_scores = zscore_detector.predict(data)
-        try:
-            auc_roc_z: float = roc_auc_score(anomaly_mask, max_z_scores)
-        except ValueError:
-            auc_roc_z = 0.0
-        f1_z: float = 0.0
-        if anomaly_mask.sum() > 0 and zscore_pred_bool.sum() > 0:
-            try:
-                f1_z = f1_score(anomaly_mask, zscore_pred_bool)
-            except ValueError:
-                f1_z = 0.0
-        all_results.append({'method': 'zscore', 'metric': 'auc_roc', 'value': auc_roc_z})
-        all_results.append({'method': 'zscore', 'metric': 'f1_score', 'value': f1_z})
-        rsub_detector: RandomSubspaceDetector = RandomSubspaceDetector(n_subspaces=N_SUBSPACES, subspace_dim=SUBSPACE_DIM)
-        rsub_detector.fit(data)
-        rsub_scores: np.ndarray = rsub_detector.predict(data)
-        k: float = 2.0
-        mean_score: float = np.mean(rsub_scores)
-        std_score: float = np.std(rsub_scores)
-        if std_score > 1e-08:
-            threshold_val: float = mean_score + k * std_score
-            rsub_pred_binary: np.ndarray = np.array(rsub_scores > threshold_val, dtype=bool)
-        else:
-            rsub_pred_binary = np.zeros(DURATION, dtype=bool)
-        try:
-            auc_roc_rs: float = roc_auc_score(anomaly_mask, rsub_scores)
-        except ValueError:
-            auc_roc_rs = 0.0
-        f1_rs: float = 0.0
-        if anomaly_mask.sum() > 0 and rsub_pred_binary.sum() > 0:
-            try:
-                f1_rs = f1_score(anomaly_mask, rsub_pred_binary)
-            except ValueError:
-                f1_rs = 0.0
-        all_results.append({'method': 'random_subspace', 'metric': 'auc_roc', 'value': auc_roc_rs})
-        all_results.append({'method': 'random_subspace', 'metric': 'f1_score', 'value': f1_rs})
-    df: pd.DataFrame = pd.DataFrame(all_results)
-    if not df.empty:
-        grouped: pd.DataFrame = df.groupby(['method', 'metric'])['value'].agg(['mean', 'std', 'count']).reset_index()
-        grouped.columns = ['method', 'metric', 'value', 'std_dev', 'n_runs']
-        grouped['std_dev'] = grouped['std_dev'].fillna(0.0)
-        grouped.to_csv('results.csv', index=False)
-    else:
-        pd.DataFrame(columns=['method', 'metric', 'value', 'std_dev', 'n_runs']).to_csv('results.csv', index=False)
+    # n_estimators for the proposed method is derived from the number of seeds 
+    # to ensure consistent ensemble size relative to experimental design.
+    N_ESTIMATORS: int = len(RANDOM_SEEDS)
+
+    for _ in range(NUM_REPETITIONS):
+        for seed in RANDOM_SEEDS:
+            # Generate synthetic data with specific seed
+            signal: np.ndarray
+            gt_mask: np.ndarray
+            signal, gt_mask = generate_signal(random_state=seed)
+
+            # 1. Baseline Detection
+            pred_baseline: np.ndarray = detect_zscore(signal=signal)
+            metrics_baseline: dict[str, float] = compute_metrics(gt_mask=gt_mask, pred_mask=pred_baseline)
+            
+            for metric_name in METRIC_NAMES:
+                all_baseline_metrics[metric_name].append(metrics_baseline[metric_name])
+
+            # 2. Proposed Detection
+            pred_proposed: np.ndarray = detect_subspace_ensemble(
+                signal=signal, 
+                n_estimators=N_ESTIMATORS
+            )
+            metrics_proposed: dict[str, float] = compute_metrics(gt_mask=gt_mask, pred_mask=pred_proposed)
+            
+            for metric_name in METRIC_NAMES:
+                all_proposed_metrics[metric_name].append(metrics_proposed[metric_name])
+
+    # Aggregation and Persistence
+    n_runs: int = NUM_REPETITIONS * len(RANDOM_SEEDS)
+    data_rows: list[list[str | float]] = []
+
+    for method_name, values in [('baseline', all_baseline_metrics), ('proposed', all_proposed_metrics)]:
+        for metric_name in METRIC_NAMES:
+            vals: list[float] = values[metric_name]
+            mean_val: float = float(np.mean(vals))
+            # Use ddof=1 for sample standard deviation if n_runs > 1, else 0.0
+            std_val: float = float(np.std(vals, ddof=1)) if n_runs > 1 else 0.0
+            
+            csv_metric_name: str = CSV_METRIC_MAP[metric_name]
+            
+            data_rows.append([
+                method_name,
+                csv_metric_name,
+                mean_val,
+                std_val,
+                n_runs
+            ])
+
+    df: pd.DataFrame = pd.DataFrame(
+        data_rows, 
+        columns=['method', 'metric', 'value', 'std_dev', 'n_runs']
+    )
+    
+    # Write to results.csv in the workspace root
+    df.to_csv('results.csv', index=False)

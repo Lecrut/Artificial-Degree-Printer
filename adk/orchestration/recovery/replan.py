@@ -339,7 +339,9 @@ class FragmentReplanMixin:
                     open_tasks[vertex]["force_ready"] = True
                 updated.append(vertex)
                 continue
-            task["assigned_agent"] = self._resolve_active_agent(task["assigned_agent"], fallback=_agent_for_path(vertex.partition("#")[0]))
+            task["assigned_agent"] = self._resolve_active_agent(
+                task["assigned_agent"], fallback=_agent_for_path(vertex.partition("#")[0]), role=self._task_role(task)
+            )
             open_tasks[vertex] = task
             tasks.append(task)
         tasks.sort(key=lambda t: not t.get("force_ready"))

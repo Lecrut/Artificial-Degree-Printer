@@ -19,7 +19,7 @@ from tests.support.tictactoe_interface import ENV_INTERFACE
 
 def _plan_of(interfaces: dict) -> dict:
     return {"interfaces": interfaces, "entrypoint": _ENTRY, "plots": _ENTRY,
-            "academic_blueprint": {"metrics": ["f1"], "planned_chapters": [{"index": 1, "title": "Wstęp"}]}}
+            "academic_blueprint": {"metrics": ["f1"], "parameters": "src/config.py", "planned_chapters": [{"index": 1, "title": "Wstęp", "role": "introduction"}]}}
 
 
 _AGENT = (

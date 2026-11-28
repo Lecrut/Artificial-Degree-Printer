@@ -69,6 +69,9 @@ export const FLOW_EDGES: FlowEdge[] = [
   edge('s_rebuild', 'j_queue3', 'budget'),
   edge('s_rebuild', 'e_gaps2', 'spent'),
   edge('d_defense', 's_pdf', 'yes'),
-  edge('s_pdf', 's_hitl'),
+  edge('s_pdf', 'thesis_reviewer'),
+  edge('thesis_reviewer', 'd_review'),
+  edge('d_review', 's_hitl', 'yes'),
+  edge('d_review', 'j_review', 'no'),
   edge('s_hitl', 'end'),
 ]

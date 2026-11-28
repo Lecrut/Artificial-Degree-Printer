@@ -32,7 +32,7 @@ def _game_with_test(tmp_path: Path, test_body: str) -> NeuroSymbolicOrchestrator
         [{"task_id": "T10", "target_node": "tests/test_game.py", "description": "tests", "assigned_agent": "seed_tester"}],
     )
     orch._materialize_workspace_artifact(
-        "game.py", {"files": [{"filename": "game.py", "content": '"""Game."""\n\n\ndef size() -> int:\n    """Board size."""\n    return 9\n'}]},
+        "game.py", {"files": [{"filename": "game.py", "content": '"""Game."""\n\nBOARD_SIZE = 9\n\n\ndef size() -> int:\n    """Board size."""\n    return BOARD_SIZE\n'}]},
         writer={"agent": "seed_coder", "task_id": "T5"},
     )
     orch._materialize_workspace_artifact(

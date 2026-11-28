@@ -9,14 +9,34 @@ from adk.core.models import read_json_state, resolve_adk_path, write_json_state
 ALLOWED_AGENT_DOMAINS = {"building", "verification"}
 
 
+def _from_base(base_text: str, agent_id: str, base_agent: str, specialization: str, roles: list[str]) -> str:
+    """A specialist made from a working agent: its whole prompt (rules, answer schema) plus a section that narrows it
+    (2026-11-28: a created agent always got the `ast_edits` schema, so no writer or reviewer could be created)."""
+    on_roles = f" — the tasks of the roles {', '.join(f'`{r}`' for r in roles)}" if roles else ""
+    section = (
+        "## SPECIALIZATION\n"
+        f"You are `{agent_id}`, a specialist made from `{base_agent}`. Everything above still holds; you work only on "
+        f"**{specialization}**{on_roles}.\n\n"
+    )
+    marker = "## LEARNED RULES AND CONSTRAINTS"
+    if marker in base_text:
+        head, tail = base_text.split(marker, 1)
+        return f"{head.rstrip()}\n\n{section}{marker}{tail}"
+    return f"{base_text.rstrip()}\n\n{section}"
+
+
 def create_specialized_agent(
     specialization: str,
     domain: str = "building",
     instructions: str | None = None,
     registry_path: str | Path = "state/agent_registry.json",
     agents_root: str | Path = "agents",
+    base_agent: str | None = None,
+    roles: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Check agent_registry.json for an active specialization; if absent, create a new .md agent and register it."""
+    """Check agent_registry.json for an active specialization; if absent, create a new .md agent and register it.
+    With `base_agent` (a registered agent with a prompt file) the new agent is that agent narrowed to the
+    specialization and takes its domain; `roles` are the task roles it takes (`routing._task_role`)."""
     normalized_domain = (
         "building"
         if domain in ("building", "layer2_builders")
@@ -28,6 +48,13 @@ def create_specialized_agent(
     a_root = resolve_adk_path(agents_root)
     registry_data = read_json_state(registry_path)
     agents: dict[str, dict[str, Any]] = registry_data.setdefault("agents", {})
+    base_meta = agents.get(base_agent or "")
+    base_path = None
+    if base_meta is not None:
+        rel = str(base_meta.get("path") or "")
+        base_path = next((p for p in (a_root / rel, a_root.parent / rel) if rel and p.is_file()), None)
+    if base_path is not None:
+        normalized_domain = str(base_meta.get("domain") or normalized_domain)
 
     for agent_id, meta in agents.items():
         if meta.get("specialization") == specialization and meta.get("active", True):
@@ -65,7 +92,8 @@ def create_specialized_agent(
             '}'
         )
 
-    body = instructions or (
+    from_base = _from_base(base_path.read_text(encoding="utf-8"), agent_id, str(base_agent), specialization, list(roles or [])) if base_path else None
+    body = instructions or from_base or (
         f"# ROLE: Dynamic Specialist Agent — `{agent_id}` (`{normalized_domain}` Domain)\n\n"
         f"You are a dynamically synthesized specialist agent (`{agent_id}`) in the **Artificial-Degree-Printer (Neuro-Symbolic Harness)**.\n"
         f"Assigned Specialization: **{specialization}**.\n\n"
@@ -94,6 +122,8 @@ def create_specialized_agent(
         "path": rel_md_path,
         "specialization": specialization,
         "active": True,
+        **({"base_agent": base_agent} if base_path else {}),
+        **({"roles": list(roles)} if roles else {}),
     }
     write_json_state(registry_path, registry_data)
 

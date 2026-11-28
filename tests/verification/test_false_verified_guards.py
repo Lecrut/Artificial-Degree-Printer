@@ -7,6 +7,7 @@ from pathlib import Path
 from adk.hypergraph.oracles import (
     assertionless_tests,
     functions_without_return,
+    magic_numbers,
     static_defects,
 )
 from adk.hypergraph.validate import code_violations
@@ -161,3 +162,55 @@ def test_static_defects_ignore_a_file_that_does_not_parse(tmp_path: Path):
     orch, h = _planned(tmp_path)
     (orch.workspace_dir / "config.py").write_text("def f(:\n", encoding="utf-8")
     assert static_defects(orch.workspace_dir, "config.py", h) == []
+
+
+_MAGIC = '''import math
+
+N_STEPS = 10_000
+SEEDS = [0, 1, 2]
+WEIGHTS: tuple[float, ...] = (1.0, 1.5)
+
+
+class Agent:
+    GAMMA = 0.95
+
+    def learn(self, steps: int = 500) -> float:
+        total = 0.0
+        for step in range(N_STEPS):
+            total += math.sqrt(step) ** 2 - 1 + step ** 0.5
+        return round(total * 0.1, 3)
+'''
+
+
+def test_every_number_in_project_code_has_a_name():
+    """§XLI.5 B2: whether an agent learns in 10 steps or in 10 000 is a decision the thesis cites and a redesign may
+    change. Constants (also lists, tuples, class constants), 0, 1, -1 and the exponents 2 and 0.5 stay; the rest is reported."""
+    assert magic_numbers(_MAGIC) == ["line 11: 500", "line 15: 0.1", "line 15: 3"]
+
+
+def test_a_module_with_magic_numbers_is_refused_and_a_test_is_not(tmp_path: Path):
+    orch, h = _planned(tmp_path)
+    (orch.workspace_dir / "config.py").write_text("ALPHA = 0.5\n\n\ndef scaled(x: float) -> float:\n    return x * 7\n", encoding="utf-8")
+    [finding] = static_defects(orch.workspace_dir, "config.py", h)
+    assert finding.rule == "MAGIC_NUMBER" and "line 5: 7" in finding.detail
+    test_rel = next(v for v, vertex in h.vertices.items() if vertex.kind == "test")
+    (orch.workspace_dir / test_rel).parent.mkdir(parents=True, exist_ok=True)
+    (orch.workspace_dir / test_rel).write_text("def test_x():\n    assert 2 * 7 == 14\n", encoding="utf-8")
+    assert static_defects(orch.workspace_dir, test_rel, h) == []
+
+
+def test_a_partial_edit_is_not_refused_for_numbers_it_did_not_write(tmp_path: Path):
+    """The baseline of task 03 has `2.0` in its code: a coder extending one function was refused for it."""
+    orch, h = _planned(tmp_path)
+    before = "def heuristic(a, b):\n    return (a + b) / 2.0\n"
+    (orch.workspace_dir / "config.py").write_text(before + "\n\ndef scaled(x):\n    return x\n", encoding="utf-8")
+    assert static_defects(orch.workspace_dir, "config.py", h, previous=before) == []
+    (orch.workspace_dir / "config.py").write_text(before + "\n\ndef scaled(x):\n    return x * 7\n", encoding="utf-8")
+    [finding] = static_defects(orch.workspace_dir, "config.py", h, previous=before)
+    assert "line 6: 7" in finding.detail and "2.0" not in finding.detail
+
+
+def test_a_planned_signature_with_a_literal_default_breaks_the_plan():
+    interfaces = {"run.py": '"""Runs."""\n\n\ndef run(steps: int = 500) -> None:\n    """Runs the steps."""\n    ...\n'}
+    _specs, found = code_violations(interfaces, "run.py:run")
+    assert any(v.rule == "MAGIC_NUMBER" and v.culprit == "run.py" for v in found)

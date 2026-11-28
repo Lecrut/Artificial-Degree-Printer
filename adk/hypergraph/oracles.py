@@ -10,12 +10,55 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from collections import Counter
 from pathlib import Path
 
 from adk.hypergraph.model import Hypergraph, Violation
 from adk.tools.verification.contract_check import stub_source
 
 _ALLOWED_ON_STUBS = ("NotImplementedError",)
+
+# §XLI.5 B2: a number in project code is a named module (or class) constant. Whether an agent learns in 10 steps or in
+# 10 000 is a decision of the research: it must have a name the thesis can point at and a redesign can change.
+_PLAIN_NUMBERS = {0, 1}  # and -1, which is `-` applied to 1
+_PLAIN_EXPONENTS = {2, 0.5}
+MAGIC_LISTED = 40  # every place in one message: a figures module has dozens, and a short list cost one retry per page
+
+
+def _is_constant_name(target: ast.AST) -> bool:
+    names = [target] if isinstance(target, ast.Name) else list(target.elts) if isinstance(target, ast.Tuple) else []
+    return bool(names) and all(isinstance(n, ast.Name) and n.id.isupper() for n in names)
+
+
+def magic_numbers(source: str) -> list[str]:
+    """`line N: value` of every number that is not a named constant: allowed are 0, 1, -1, the exponents `** 2` and
+    `** 0.5`, booleans, and any value assigned to an UPPER_CASE name at module or class level (`SEEDS = [0, 1, 2]`)."""
+    nodes = sorted(magic_number_nodes(ast.parse(source)), key=lambda n: (n.lineno, n.col_offset))
+    return list(dict.fromkeys(f"line {node.lineno}: {node.value}" for node in nodes))
+
+
+def magic_number_nodes(tree: ast.Module) -> list[ast.Constant]:
+    """The number constants of `tree` that `magic_numbers` reports."""
+    exempt: set[int] = set()
+    scopes = [tree.body] + [node.body for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]
+    for body in scopes:
+        for stmt in body:
+            targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target] if isinstance(stmt, ast.AnnAssign) else []
+            if targets and stmt.value is not None and all(_is_constant_name(t) for t in targets):
+                exempt.update(id(n) for n in ast.walk(stmt.value))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow) and isinstance(node.right, ast.Constant):
+            if node.right.value in _PLAIN_EXPONENTS:
+                exempt.add(id(node.right))
+    found: list[ast.Constant] = []  # `-1` is `USub(1)`: its constant is the plain 1
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Constant) or id(node) in exempt:
+            continue
+        value = node.value
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value in _PLAIN_NUMBERS:
+            continue
+        found.append(node)
+    return found
 
 
 def _empty_body(node: ast.AST) -> bool:
@@ -115,13 +158,34 @@ def functions_without_return(source: str) -> list[str]:
     return found
 
 
-def static_defects(workspace: str | Path, rel: str, h: Hypergraph) -> list[Violation]:
+def _new_magic(source: str, previous: str | None) -> list[str]:
+    """The magic numbers this write added: a number already in the file before it (a baseline the task gave, an
+    earlier version) is not the author's, so a partial edit is not refused for code it did not write."""
+    found = magic_numbers(source)
+    if not previous:
+        return found
+    try:
+        before = Counter(f.split(": ", 1)[1] for f in magic_numbers(previous))
+    except SyntaxError:
+        return found
+    kept: list[str] = []
+    for finding in found:
+        value = finding.split(": ", 1)[1]
+        if before[value] > 0:
+            before[value] -= 1
+        else:
+            kept.append(finding)
+    return kept
+
+
+def static_defects(workspace: str | Path, rel: str, h: Hypergraph, previous: str | None = None) -> list[Violation]:
     """Φ_I.5: a test without a single check, a function that promises a value and never returns one. Both pass
     pytest, so only the write gate can stop them from becoming `verified`."""
     vertex = h.vertices.get(rel)
     path = Path(workspace) / rel
     if vertex is None or not path.is_file():
         return []
+    magic: list[str] = []
     try:
         source = path.read_text(encoding="utf-8")
         if vertex.kind == "test":
@@ -130,11 +194,25 @@ def static_defects(workspace: str | Path, rel: str, h: Hypergraph) -> list[Viola
         elif vertex.kind in ("code", "entry"):
             names = functions_without_return(source)
             rule, detail = "FUNCTION_NEVER_RETURNS", "the annotation promises a value, the body has no `return <value>` (is the answer cut off?): "
+            magic = _new_magic(source, previous)
         else:
             return []
     except SyntaxError:
         return []  # syntax is judged by ruff and pytest, with better messages
-    return [Violation(rule, detail + ", ".join(names), rel, rel)] if names else []
+    found = [Violation(rule, detail + ", ".join(names), rel, rel)] if names else []
+    if magic:
+        found.append(Violation("MAGIC_NUMBER", magic_number_detail(magic), rel, rel))
+    return found
+
+
+def magic_number_detail(magic: list[str]) -> str:
+    """The finding for numbers without a name: where they are and what to do (§XLI.5 B2)."""
+    listed = ", ".join(magic[:MAGIC_LISTED]) + (f" and {len(magic) - MAGIC_LISTED} more" if len(magic) > MAGIC_LISTED else "")
+    return (
+        f"numbers without a name ({listed}): give each value a module-level UPPER_CASE constant and use the name "
+        "(a default parameter too: `steps: int = N_STEPS`); only 0, 1, -1 and the exponents `** 2`, `** 0.5` stay plain, "
+        "because every number is a decision of the research the thesis points at"
+    )
 
 
 def is_stub(source: str) -> bool:

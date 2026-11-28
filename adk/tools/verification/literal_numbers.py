@@ -1,0 +1,110 @@
+"""Numbers of the project typed into the thesis instead of pointed at (§XLI.5 B2).
+
+Every value the research decided (a constant of the code) or measured (a cell of the results) changes when the code
+is redesigned; typed into the text it silently goes stale, a pointer does not. A number in the text that equals such
+a value at its own precision (`0.84` for 0.8367, `83.7%` for 0.837, `0,84` with a Polish comma) is reported."""
+
+from __future__ import annotations
+
+import ast
+import csv
+import re
+from pathlib import Path
+
+_POINTER = re.compile(r"\\(?:ref_ast|ref_csv|ref_fig|ref_lit|cite|ref|label|eqref)\{[^}]*\}")
+_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_HEADING = re.compile(r"^#+\s.*$", re.MULTILINE)
+_LIST_MARK = re.compile(r"^\s*\d+[.)]\s+", re.MULTILINE)
+# The numbers of a drawing are its layout (coordinates, distances), and `[...]` holds options of a LaTeX command.
+_DRAWING = re.compile(r"\\begin\{tikzpicture\}.*?\\end\{tikzpicture\}", re.DOTALL)
+_OPTIONS = re.compile(r"(?<=[\w}])\[[^\]\n]*\]")
+# "rozdział 3", "rys. 2", "tabela 1", "Section 4", "eq. 2": numbers that name a place of the document
+_PLACE = re.compile(r"(?:rozdzia\w*|podrozdzia\w*|rysun\w*|rys\.|tabel\w*|tab\.|sekcj\w*|wz[oó]r\w*|r[oó]wnani\w*|chapter|figure|fig\.|table|section|eq\.|equation)\s*~?\s*\d+(?:\.\d+)*", re.IGNORECASE)
+_NUMBER = re.compile(r"(?<![\w.,\\])(\d+(?:[.,]\d+)?)(\s*%)?(?![\w])")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")  # not the point of `83.7`: a sentence ends before a space
+_YEAR = range(1900, 2101)
+SENTENCE_SHOWN = 160
+_PLAIN = {0.0, 1.0}
+
+
+def project_values(workspace: Path, parameters: str | None = None) -> dict[float, list[str]]:
+    """value -> the pointers it comes from, for every scalar constant of the research parameters module (`parameters`;
+    without one, of all the project's code but tests) and every number of the tidy results files (several constants
+    can share a value; the writer picks the one it means). Technical constants (a figure's DPI) are not values of the
+    research: "150 punktów na cal" was reported because of `FIGURE_DPI = 150` (§XLI.11)."""
+    values: dict[float, list[str]] = {}
+    for path in sorted(workspace.rglob("*.py")) if workspace.is_dir() else []:
+        rel = path.relative_to(workspace).as_posix()
+        if path.name.startswith("test_") or "tests" in path.parts or any(p.startswith(".") for p in path.parts):
+            continue
+        if parameters and rel != parameters:
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError:
+            continue
+        for stmt in tree.body:
+            target = stmt.targets[0] if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 else stmt.target if isinstance(stmt, ast.AnnAssign) else None
+            value = stmt.value.value if isinstance(getattr(stmt, "value", None), ast.Constant) else None
+            if isinstance(target, ast.Name) and target.id.isupper() and isinstance(value, (int, float)) and not isinstance(value, bool):
+                values.setdefault(float(value), []).append(f"\\ref_ast{{{rel}:{target.id}}}")
+    for path in sorted(workspace.glob("*.csv")) if workspace.is_dir() else []:
+        with path.open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                for column in ("value", "std_dev", "n_runs"):
+                    try:
+                        number = float(str(row.get(column) or "").strip())
+                    except ValueError:
+                        continue
+                    values.setdefault(number, []).append(f"\\ref_csv{{{path.name}:{row.get('method')}+{row.get('metric')}:{column}}}")
+    return {v: src for v, src in values.items() if v not in _PLAIN}
+
+
+def _matches(typed: str, percent: bool, value: float) -> bool:
+    text = typed.replace(",", ".")
+    number = float(text)
+    decimals = len(text.partition(".")[2])
+    if not decimals and not percent:  # a whole number in prose is a count: only an equal whole value is it
+        return value.is_integer() and number == value
+    candidates = [value * 100] if percent else [value]
+    return any(abs(number - c) <= 0.5 * 10 ** -decimals + 1e-12 for c in candidates)
+
+
+def literature_numbers_without_pointer(text: str) -> list[str]:
+    """Sentences that cite a paper and still type a number (§XLI.5 A3): a number of the literature is written as
+    `\\ref_lit{key:id}`, the paper's own claim, never recalled. Places of the document, years and list marks aside."""
+    clean = _LIST_MARK.sub(" ", _HEADING.sub(" ", _IMAGE.sub(" ", _OPTIONS.sub(" ", _DRAWING.sub(" ", text)))))
+    found: list[str] = []
+    for sentence in _SENTENCE_END.split(clean):
+        if "\\cite{" not in sentence and "\\ref_lit{" not in sentence:  # the project check skips both kinds of sentence
+            continue
+        rest = _PLACE.sub(" ", _POINTER.sub(" ", sentence))
+        typed = [
+            m.group(0).strip() for m in _NUMBER.finditer(rest)
+            if (n := float(m.group(1).replace(",", "."))) not in _PLAIN and not (n.is_integer() and int(n) in _YEAR and not m.group(2))
+        ]
+        if typed:
+            found.append(f"{', '.join(typed)} in “{sentence.strip()[:SENTENCE_SHOWN]}”")
+    return found
+
+
+def typed_project_numbers(text: str, values: dict[float, list[str]]) -> list[str]:
+    """`<number> (= <pointer>)` for every number of the text that is a project value: the pointer to write instead.
+    Places of the document, years, sentences that cite a paper (their numbers are the paper's) are left alone."""
+    if not values:
+        return []
+    clean = _LIST_MARK.sub(" ", _HEADING.sub(" ", _IMAGE.sub(" ", _OPTIONS.sub(" ", _DRAWING.sub(" ", text)))))
+    found: list[str] = []
+    for sentence in _SENTENCE_END.split(clean):
+        if "\\cite{" in sentence or "\\ref_lit{" in sentence:
+            continue
+        rest = _PLACE.sub(" ", _POINTER.sub(" ", sentence))
+        for m in _NUMBER.finditer(rest):
+            typed, percent = m.group(1), bool(m.group(2))
+            number = float(typed.replace(",", "."))
+            if number in _PLAIN or (number.is_integer() and int(number) in _YEAR and not percent):
+                continue
+            hits = [src for value, sources in values.items() if _matches(typed, percent, value) for src in sources]
+            if hits:
+                found.append(f"{typed}{'%' if percent else ''} (= {' or '.join(dict.fromkeys(hits))})")
+    return list(dict.fromkeys(found))

@@ -12,6 +12,9 @@ from adk.hypergraph.model import Edge, Hypergraph, Vertex, Violation, check_inva
 
 _RESEARCH_AGENTS = {"background_researcher", "discoverer_researcher", "sota_researcher"}
 RESULTS_WORDS = re.compile(r"wynik|eksperyment|ewaluac|dyskusj|wniosk|result|experiment|evaluat|discussion|conclusion", re.I)
+# The role of a chapter, declared by the outline (§XLI.5 B1): what the writer is given and which writer gets it.
+CHAPTER_ROLES = ("introduction", "literature", "method", "experiments", "conclusions")
+RESULT_ROLES = ("experiments", "conclusions")
 RESULTS_FILE = "results.csv"
 BIB_FILE = "references.bib"
 
@@ -203,16 +206,21 @@ def build_from_plan(
         index = int(ch.get("index") or i) if isinstance(ch, dict) else i
         title = str(ch.get("title", "")) if isinstance(ch, dict) else str(ch)
         focus = str(ch.get("focus", "")) if isinstance(ch, dict) else ""
-        uses_results = bool(ch.get("uses_results")) if isinstance(ch, dict) and "uses_results" in ch else bool(
-            RESULTS_WORDS.search(f"{title} {focus}")
-        )
+        role = str(ch.get("role") or "") if isinstance(ch, dict) else ""
+        if role in CHAPTER_ROLES:  # the planned role decides; the words of the title only for a plan without roles
+            uses_results = role in RESULT_ROLES
+        elif isinstance(ch, dict) and "uses_results" in ch:
+            uses_results = bool(ch.get("uses_results"))
+        else:
+            uses_results = bool(RESULTS_WORDS.search(f"{title} {focus}"))
         cid = f"thesis.md#ch{index}"
         vertices[cid] = Vertex(cid, "chapter", "writer", "spec", f"{title} — {focus}".strip(" —"))
         members = {cid: "X", BIB_FILE: "C", **{r: "C" for r in research}}
         if uses_results and "R:run" in edges:
             members[RESULTS_FILE] = "C"
             order.append(("R:run", f"N:{cid}"))
-        edges[f"N:{cid}"] = Edge(f"N:{cid}", "N", members, {"title": title, "focus": focus, "uses_results": uses_results})
+        spec = {"title": title, "focus": focus, "uses_results": uses_results, **({"role": role} if role in CHAPTER_ROLES else {})}
+        edges[f"N:{cid}"] = Edge(f"N:{cid}", "N", members, spec)
 
     h = Hypergraph(vertices, edges, sorted(set(order)))
     return h, dropped + check_invariants(h)

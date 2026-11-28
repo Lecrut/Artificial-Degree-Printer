@@ -1,0 +1,419 @@
+{
+  "failed": [
+    "plot_results.py"
+  ],
+  "files": {
+    "config.py": {
+      "file": "config.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py",
+        "grid_generator.py",
+        "weighted_solver.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 12,
+      "fingerprint": "5b05a12cc0b7c8bf69263716e57be8704ab1ea85307d2b632f44cd7b173e8163",
+      "imports": [
+        "from typing import List"
+      ],
+      "constants": [
+        "SEED",
+        "REPETITIONS",
+        "A_STAR_WEIGHT",
+        "OCTILE_DIST_SCALE",
+        "GRID_SIZE",
+        "OBSTACLE_DENSITY",
+        "SIZES",
+        "DENSITIES"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": true,
+        "suspicious": [
+          "Module-level state mutability: Constants (SEED, GRID_SIZE, etc.) are defined as mutable global variables; if experiment.py or grid_generator.py reassigns them, all subsequent modules reading from config.py will see inconsistent values unless explicitly copied."
+        ]
+      }
+    },
+    "grid_generator.py": {
+      "file": "grid_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "config.py": [
+          "SEED"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_grid_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 28,
+      "fingerprint": "51c1b7d80acdebe2424750d7bc23da289f5ccb2c4a709ec408fa34b5fbdf4e00",
+      "imports": [
+        "import random",
+        "from config import SEED, GRID_SIZE, OBSTACLE_DENSITY"
+      ],
+      "constants": [
+        "CELL_FREE",
+        "CELL_OBSTACLE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_grid",
+          "signature": "generate_grid(size: int, density: float, seed_offset: int) -> list[list[int]]",
+          "docstring": "Generates a square grid of size `size` x `size` containing obstacles. The grid is represented as a 2D list of integers where CELL_FREE (0) r",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "get_free_cells",
+          "signature": "get_free_cells(grid: list[list[int]]) -> list[tuple[int, int]]",
+          "docstring": "Scans the provided grid and returns a list of coordinates for all free cells (cells with value CELL_FREE). Each coordinate is a tuple (row, ",
+          "calls": [
+            "free_cells.append",
+            "len",
+            "range"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_grid": "Initializes a random number generator seeded by `SEED` plus `seed_offset`. It creates an NxN grid where each cell is set to `CELL_OBSTACLE` (1) if the random value is less than `density`, otherwise `CELL_FREE` (0). Returns the list of lists.",
+          "get_free_cells": "Iterates through every row and column index of the input `grid`. For each coordinate, it checks if the cell value equals `CELL_FREE` (0). If true, it appends the (row, col) tuple to a result list and returns that list."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "generate_grid: Imports and uses GRID_SIZE and OBSTACLE_DENSITY from config but ignores them, relying solely on function arguments.",
+          "generate_grid: The docstring claims to wrap logic for start/goal pairs, but the function only returns a raw grid array with no start/goal data.",
+          "get_free_cells: Returns a list of tuples; callers expecting a specific object type or structure defined in other plans may fail."
+        ]
+      }
+    },
+    "base_solver.py": {
+      "file": "base_solver.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_base_solver.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 92,
+      "fingerprint": "055fddf740c5b8d9a79252f098897e54852faf93905c8617413ef6a7fb95e61b",
+      "imports": [
+        "import heapq",
+        "import math",
+        "from typing import Tuple, List"
+      ],
+      "constants": [
+        "_COST_ORTHOGONAL",
+        "_COST_DIAGONAL"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "dijkstra_search",
+          "signature": "dijkstra_search(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Finds the shortest path on a grid using Dijkstra's algorithm.",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "dijkstra_search": "The function first validates that the grid is non-empty and that both start and goal coordinates lie within bounds and correspond to free space (0); invalid inputs return (float('inf'), 0). If start equals goal, it immediately returns (0.0, 1), counting the start node as expanded. Otherwise, it runs a standard Dijkstra loop using a min-heap for open nodes and a dictionary for best-known costs, exp"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "dijkstra_search: 'nodes_expanded' counts nodes popped (expanded), whereas many A* diagnostics count visited or enqueued nodes; callers expecting expansion count might be confused by this specific definition.",
+          "dijkstra_search: Returns exactly 1 for 'nodes_expanded' when start equals goal, implying the start node is counted as expanded immediately without being processed in the loop logic."
+        ]
+      }
+    },
+    "weighted_solver.py": {
+      "file": "weighted_solver.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "config.py": [
+          "OCTILE_DIST_SCALE"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_solver.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 67,
+      "fingerprint": "f0a7406e0485e4075e0e52ebdfff4b896186dcee199d1d889124c69071c2e3f3",
+      "imports": [
+        "import heapq",
+        "import math",
+        "from typing import Tuple",
+        "from config import A_STAR_WEIGHT, OCTILE_DIST_SCALE"
+      ],
+      "constants": [
+        "CELL_FREE",
+        "ZERO",
+        "ONE",
+        "TWO"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_octile_distance",
+          "signature": "_octile_distance(r1: int, c1: int, r2: int, c2: int) -> float",
+          "docstring": "Calculates the octile distance between two grid coordinates.",
+          "calls": [
+            "abs",
+            "float",
+            "math.sqrt",
+            "max",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "weighted_a_star",
+          "signature": "weighted_a_star(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]",
+          "docstring": "Finds the path from `start` to `goal` on `grid` using Weighted Octile A*.",
+          "calls": [
+            "_octile_distance",
+            "abs",
+            "float",
+            "g_score.get",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "math.sqrt"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_octile_distance": "Takes four integer coordinates and returns a float representing the octile distance by computing max(dr, dc) plus (sqrt(2)-1) times min(dr, dc). It uses `math.sqrt` to calculate the constant term for diagonal movement costs.",
+          "weighted_a_star": "Initializes an open set with the start node's weighted heuristic cost and returns `(inf, 0)` if the grid is empty. It expands nodes by popping from the heap, updating g-scores for adjacent free cells (cost 1 or sqrt(2)), and pushing neighbors with f-score = tentative_g + weight * heuristic. It returns `(g_score[goal], nodes_expanded)` upon finding the goal, or `(inf, nodes_expanded)` if the queue "
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "weighted_a_star: The function imports A_STAR_WEIGHT but ignores it, using the explicit `weight` argument instead, which may confuse callers relying on global configuration.",
+          "weighted_a_star: The docstring states f-cost is `g_cost + weight * octile_distance * OCTILE_DIST_SCALE`, but the code computes `tentative_g + weight * (OCTILE_DIST_SCALE * _octile_distance(...))`, effectively multiplying weight only against the heuristic, not the total cost.",
+          "weighted_a_star: The variable name `nodes_expanded` is incremented on pop, but the docstring implies it counts expansion; usually 'expanded' means neighbors processed, while 'popped' means nodes visited. This might mismatch caller expectations if they define expansion differently.",
+          "weighted_a_star: Returns `(float('inf'), nodes_expanded)` when no path exists, which matches the plan's promise for unreachable pairs, but `nodes_expanded` reflects the full search effort, not just relevant nodes."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "config.py": [
+          "A_STAR_WEIGHT",
+          "DENSITIES",
+          "GRID_SIZE",
+          "OBSTACLE_DENSITY",
+          "OCTILE_DIST_SCALE",
+          "REPETITIONS",
+          "SEED",
+          "SIZES"
+        ],
+        "grid_generator.py": [
+          "generate_grid",
+          "get_free_cells"
+        ],
+        "base_solver.py": [
+          "dijkstra_search"
+        ],
+        "weighted_solver.py": [
+          "weighted_a_star"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "The experiment did not produce results.csv: the entrypoint must compute the declared metrics and write them to results.csv in the workspace root"
+      ],
+      "parses": true,
+      "lines": 104,
+      "fingerprint": "ddf71cd8c07893ad1a398ebf45a119cb3a86c8529177280c8c1d58d92a3a2db8",
+      "imports": [
+        "import csv",
+        "import math",
+        "import random",
+        "from typing import List, Dict, Tuple",
+        "from config import SEED, REPETITIONS, A_STAR_WEIGHT, OCTILE_DIST_SCALE, SIZES, DENSITIES",
+        "from grid_generator import generate_grid, get_free_cells",
+        "from base_solver import dijkstra_search",
+        "from weighted_solver import weighted_a_star"
+      ],
+      "constants": [
+        "RESULTS_PATH",
+        "NUM_METRICS",
+        "DEFAULT_OPTIMALITY_GAP"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Executes the full experiment loop over grid sizes, obstacle densities, and seeds defined in `config`. For each configuration: generates a gr",
+          "calls": [
+            "config_cost_a.append",
+            "config_cost_d.append",
+            "config_gaps.append",
+            "config_nodes_a.append",
+            "config_nodes_d.append",
+            "csv.DictWriter",
+            "csv_rows.append",
+            "dijkstra_search",
+            "float",
+            "generate_grid",
+            "get_free_cells",
+            "len"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "It iterates over all combinations of grid sizes from `config.SIZES` and obstacle densities from `config.DENSITIES`. For each combination, it runs `REPETITIONS` trials: generating a grid, selecting random start/goal pairs via a local RNG seeded by the loop index plus config seed, running `dijkstra_search` and `weighted_a_star`, and computing optimality gaps. It aggregates metrics per configuration "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_experiment: Computes weighted A* cost but does not write per-repetition raw data; only aggregated averages are persisted, potentially hiding variance or outlier performance.",
+          "run_experiment: Aggregates costs excluding infinity (`valid_costs_d`), meaning paths that failed in some repetitions are silently excluded from the average cost calculation rather than raising an error or marking them as failed runs.",
+          "run_experiment: Uses `rep_seed + SEED` for the internal RNG, which may cause seed collision if `SEED` is 0 and multiple repetitions use identical base seeds, reducing randomness across trials."
+        ]
+      }
+    },
+    "plot_results.py": {
+      "file": "plot_results.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 7,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "Traceback (most recent call last):\nFile \"<string>\", line 61, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"plot_results.py\", line 53, in plot_results\ndf.dropna(subset=['method', 'metric'], inplace=True)\n~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+      ],
+      "parses": true,
+      "lines": 121,
+      "fingerprint": "92dfd69b4adf526361c153b1820df58b44c5f4d9077b0ff380dbab77cc59cc55",
+      "imports": [
+        "import os",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import pandas as pd",
+        "import seaborn as sns"
+      ],
+      "constants": [
+        "FIGURES_DIR",
+        "RESULTS_PATH",
+        "DEFAULT_PLOT_WIDTH_IN",
+        "DEFAULT_PLOT_HEIGHT_IN",
+        "SAVE_FIGURE_DPI",
+        "PLOT_LINE_WIDTH",
+        "PLOT_MARKERSIZE",
+        "PLOT_XTICK_STEP",
+        "METHOD_COLORS",
+        "METHOD_LINE_STYLES"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "plot_results",
+          "signature": "plot_results() -> None",
+          "docstring": "Reads `results.csv` from the workspace root and saves comparison figures into `figures/`. It generates plots comparing Dijkstra and Weighted",
+          "calls": [
+            "METRICS_CONFIG.items",
+            "agg_df['metric'].unique",
+            "agg_df[agg_df['metric'] == metric_key].copy",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "df.dropna",
+            "df.groupby",
+            "df.groupby(['method', 'metric', 'grid_size', 'obstacle_densi",
+            "fig.savefig",
+            "metric_data['grid_size'].unique"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "plot_results": "Reads `results.csv` and coerces specific columns (`grid_size`, `obstacle_density`, `value`) to numeric types, treating parsing errors as NA values. It drops rows where 'method' or 'metric' is missing, then groups the remaining data by method, metric, grid size, and obstacle density to compute the mean value."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "plot_results: The verification error `KeyError` implies that either `method` or `metric` columns are missing from the input CSV or were removed by prior coercion steps (e.g., if 'value' is not present, but more likely if column names differ from plan assumptions like 'avg_nodes_expanded'), causing a"
+        ]
+      }
+    }
+  }
+}

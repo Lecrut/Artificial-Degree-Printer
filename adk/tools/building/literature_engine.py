@@ -14,6 +14,38 @@ from typing import Any
 PaperSource = Callable[[str, "str | None"], list[dict[str, Any]]]
 _PAPER_SOURCE: tuple[str, PaperSource] | None = None
 
+LITERATURE_FILE = "literature.json"  # the cards of the run's papers in the workspace (§XLI.5 A1)
+ABSTRACT_CHARS = 1500
+PLANNER_FIELD_CHARS = 200  # the planner reads every paper briefly; the writer reads the whole card
+CLAIM_SENTENCE_CHARS = 300
+# A number a paper reports, with its unit when it has one (`30%`, `2.5x`, `0.91`); years are dates, not results.
+# Not a number glued to a name (`ResNet-50`, `GPT-4`, `COVID-19`, `2D`) and not a place of the paper (`Section 4`).
+_CLAIM_NUMBER = re.compile(r"(?<![\w.\-])(\d+(?:\.\d+)?)(\s*(?:%|x|×|-fold|times)\b|%)?(?![\w\-])", re.IGNORECASE)
+_PAPER_PLACE = re.compile(r"\b(?:section|sec\.|table|figure|fig\.|eq\.|equation|chapter|appendix)\s+\d+", re.IGNORECASE)
+_YEARS = range(1900, 2101)
+
+
+def planner_view(papers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """What the planner reads of each paper to choose the baseline: what it does and what it reports, briefly."""
+    return [
+        {k: str(p[k])[:PLANNER_FIELD_CHARS] for k in ("key", "title", "year", "methodology", "reported_metrics") if p.get(k)}
+        for p in papers
+    ]
+
+
+def paper_claims(text: str) -> list[dict[str, Any]]:
+    """The numbers a paper's abstract reports, each with an id and its sentence: what `\\ref_lit{key:id}` points at
+    (§XLI.5 A3), so a number from the literature in the thesis is the paper's own, never one the writer recalls."""
+    claims: list[dict[str, Any]] = []
+    for sentence in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", str(text or "")).strip()):
+        for m in _CLAIM_NUMBER.finditer(_PAPER_PLACE.sub(" ", sentence)):
+            value = float(m.group(1))
+            if value.is_integer() and int(value) in _YEARS and not m.group(2):
+                continue
+            number = m.group(1) + (m.group(2) or "").strip()
+            claims.append({"id": len(claims) + 1, "number": number, "sentence": sentence[:CLAIM_SENTENCE_CHARS]})
+    return claims
+
 
 def set_paper_source(name: str | None, source: PaperSource | None = None) -> None:
     """Install where papers come from (`None`: arXiv). Offline simulations install a catalog here."""
@@ -122,7 +154,8 @@ def extract_paper_card_from_abstract(
         for s in sentences
         if any(kw in s.lower() for kw in ("dataset", "benchmark", "evaluated on", "experiments on", "grid", "corpus", "telemetry", "clients"))
     ]
-    dataset = (ds_candidates[0][:140] if ds_candidates else "Standard empirical benchmark datasets and simulation environments")
+    # No sentence about it: nothing is claimed (a stock phrase stood in for every paper without one, §XLI.5 A1).
+    dataset = ds_candidates[0][:140] if ds_candidates else ""
 
     # 3. Extract Reported Metrics
     metric_candidates = [
@@ -130,11 +163,7 @@ def extract_paper_card_from_abstract(
         for s in sentences
         if re.search(r"(\d+(?:\.\d+)?\s*%|\bf1\b|\bauc\b|\baccuracy\b|\bspeedup\b|\bregret\b|\bconvergence\b|\boutperform)", s, re.IGNORECASE)
     ]
-    reported_metrics = (
-        metric_candidates[0][:160]
-        if metric_candidates
-        else "Demonstrates competitive empirical performance over classical baselines"
-    )
+    reported_metrics = metric_candidates[0][:160] if metric_candidates else ""
 
     # 4. Extract Limitation / Research Gap
     lim_candidates = [
@@ -158,6 +187,9 @@ def extract_paper_card_from_abstract(
         "dataset": dataset,
         "reported_metrics": reported_metrics,
         "limitation": limitation,
+        # The writer and the planner read what the paper says, not only its title (§XLI.5 A1).
+        **({"abstract": abs_clean[:ABSTRACT_CHARS]} if abs_clean else {}),
+        "claims": paper_claims(abs_clean),
     }
 
 
