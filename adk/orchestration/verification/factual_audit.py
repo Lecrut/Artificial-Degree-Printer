@@ -19,6 +19,30 @@ from adk.orchestration.verification.failure_kinds import _collect_report_issues
 
 
 _ROMAN = {"i": 1, "v": 5, "x": 10}
+_TEX_ERROR = re.compile(r"(thesis\.compiled\.tex):(\d+):\s*(.+)")
+_TEX_SECTIONING = re.compile(r"^\\(?:chapter|section)\{")
+_MD_CHAPTER = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
+LINE_SHOWN = 200
+
+
+def pdf_error_location(log_text: str, workspace: Path) -> str:
+    """The first LaTeX error as a place the writer can fix: the chapter of `thesis.md` it is in and the offending
+    line. The k-th chapter heading of the compiled TeX is the k-th `## ` chapter of thesis.md. Empty when the log
+    names no line of the thesis (§XLII.3.3)."""
+    m = _TEX_ERROR.search(log_text)
+    tex = workspace / "thesis.compiled.tex"
+    if not m or not tex.is_file():
+        return ""
+    lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()
+    number = int(m.group(2))
+    shown = lines[number - 1].strip()[:LINE_SHOWN] if 0 < number <= len(lines) else ""
+    heading_index = sum(1 for line in lines[: max(number - 1, 0)] if _TEX_SECTIONING.match(line))
+    md = workspace / "thesis.md"
+    headings = _MD_CHAPTER.findall(md.read_text(encoding="utf-8", errors="replace")) if md.is_file() else []
+    if heading_index == 0 or heading_index > len(headings):
+        return texts.pdf_error_outside_chapters(shown, m.group(3).strip())
+    chapter = _chapter_number(headings[heading_index - 1]) or heading_index
+    return texts.pdf_error_in_chapter(chapter, shown, m.group(3).strip())
 
 
 def _chapter_number(heading: str) -> int | None:
@@ -168,9 +192,8 @@ class FactualAuditMixin:
         if compiled and pdf_path.exists() and pdf_path.read_bytes()[:5] == b"%PDF-":
             return None
         log_path = self.workspace_dir / "logs" / "tectonic.log"
-        log_text = (
-            log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
-            if log_path.exists()
-            else texts.NO_TECTONIC_LOG
-        )
-        return {"status": "FAIL", "issues": [f"{texts.PDF_FAILED}.\n{log_text}"]}
+        full_log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+        located = pdf_error_location(full_log, self.workspace_dir)
+        log_text = full_log[-4000:] if full_log else texts.NO_TECTONIC_LOG
+        # §XLII.3.3: the place first — three rebuilds of 02 (28.11) got only the tail of the log and changed nothing.
+        return {"status": "FAIL", "issues": [f"{texts.PDF_FAILED}.{' ' + located if located else ''}\n{log_text}"]}

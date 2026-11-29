@@ -146,7 +146,8 @@ def code_violations(
             found.append(Violation("INTERFACE_DOES_NOT_PARSE", str(exc), rel, rel))
             continue
         # §XLI.5 B2: a default value of a parameter is a decision too; it gets a constant in the interface.
-        if not Path(rel).name.startswith("test_") and (magic := magic_numbers(source)):
+        # The figures module is checked at the end of the run, not in its plan (§XLII.3.5).
+        if not Path(rel).name.startswith("test_") and rel != (plots or "").partition(":")[0] and (magic := magic_numbers(source)):
             found.append(Violation("MAGIC_NUMBER", magic_number_detail(magic), rel, rel))
     planned_tops = {dotted.split(".")[0] for dotted in modules}
     for rel, spec in specs.items():

@@ -1,72 +1,99 @@
 {
   "modules": [
     {
-      "file": "environment.py",
-      "purpose": "Provides a custom Tic-Tac-Toe Gymnasium environment with a correct, collision-free integer state hash for Q-table indexing and deterministic opponent moves.",
+      "file": "params.py",
+      "purpose": "Central configuration for all experiment parameters, hyperparameters, and constants.",
       "depends_on": [],
       "provides": [
-        "TicTacToeEnv: class(gym.Env)",
-        "TicTacToeEnv.reset(seed) -> dict",
-        "TicTacToeEnv.step(action) -> tuple",
-        "TicTacToeEnv.get_state_hash(state) -> int"
+        "RANDOM_SEEDS: list[int]",
+        "N_RUNS: int",
+        "N_EPISODES: int",
+        "GAMMA: float",
+        "ALPHA: float",
+        "EPSILON_START: float",
+        "EPSILON_END: float",
+        "EPSILON_DECAY: float",
+        "BOARD_SIZE: int"
       ]
     },
     {
-      "file": "q_agent.py",
-      "purpose": "Implements the tabular Q-Learning agent with epsilon-greedy exploration, dynamic Q-table expansion, and correct default hyperparameters.",
+      "file": "environment.py",
+      "purpose": "Implements the Tic-Tac-Toe game environment including state representation, valid moves, and win detection.",
       "depends_on": [
-        "environment.py"
+        "params.py"
       ],
       "provides": [
-        "QAgent: class",
-        "QAgent.__init__(n_states, n_actions) -> None",
-        "QAgent.choose_action(state_hash, possible_moves) -> int",
-        "QAgent.update(state_hash, action, reward, next_state_hash, done) -> None",
-        "QAgent.save_q_table(filepath) -> None",
-        "QAgent.load_q_table(filepath) -> None"
+        "TicTacToeEnv: class",
+        "TicTacToeEnv.reset(seed: int | None = None) -> dict[str, numpy.ndarray]",
+        "TicTacToeEnv.step(action: int) -> tuple[dict[str, Any], float, bool, bool, dict]",
+        "TicTacToeEnv.get_valid_actions() -> list[int]"
       ]
     },
     {
-      "file": "baseline_agent.py",
-      "purpose": "Implements the random baseline player using standard library `random` module for deterministic reproducibility.",
+      "file": "baseline.py",
+      "purpose": "Implements the random baseline agent and the minimax opponent for evaluation, with robust error handling for invalid states.",
       "depends_on": [
-        "environment.py"
+        "params.py"
       ],
       "provides": [
         "RandomAgent: class",
-        "RandomAgent.choose_action(state_hash, possible_moves) -> int"
+        "RandomAgent.__init__(board_size: int) -> None",
+        "RandomAgent.act(state: dict, valid_actions: list[int]) -> int",
+        "MinimaxAgent: class",
+        "MinimaxAgent.__init__(board_size: int) -> None",
+        "MinimaxAgent.act(state: dict, valid_actions: list[int]) -> int"
+      ]
+    },
+    {
+      "file": "qlearner.py",
+      "purpose": "Implements the Tabular Q-Learning agent with epsilon-greedy exploration and utilities for policy derivation.",
+      "depends_on": [
+        "params.py"
+      ],
+      "provides": [
+        "QLearningAgent: class",
+        "QLearningAgent.__init__(board_size: int, alpha: float, gamma: float) -> None",
+        "QLearningAgent.act(state_key: str, valid_actions: list[int]) -> int",
+        "QLearningAgent.update(state_key: str, action: int, reward: float, next_state_key: str) -> None",
+        "QLearningAgent.get_q_values(state_key: str) -> dict[int, float]",
+        "QLearningAgent.get_normalized_q_values() -> float",
+        "QLearningAgent.get_current_policy() -> dict[str, int]"
       ]
     },
     {
       "file": "trainer.py",
-      "purpose": "Manages the training loop for the Q-Learning agent against a random baseline.",
+      "purpose": "Orchestrates the training loop, running episodes between the Q-learning agent and the random baseline.",
       "depends_on": [
-        "environment.py",
-        "q_agent.py",
-        "baseline_agent.py"
+        "params.py",
+        "qlearner.py",
+        "baseline.py",
+        "environment.py"
       ],
       "provides": [
-        "train_episode(env, q_agent, epsilon, lr, gamma) -> tuple",
-        "train_policy(n_episodes, env_params, agent_params) -> dict"
+        "run_training(n_episodes: int, seed: int) -> tuple[list[float], QLearningAgent]"
       ]
     },
     {
       "file": "evaluator.py",
-      "purpose": "Evaluates trained agents (Q-Agent and Baseline) against each other using deterministic seeds.",
+      "purpose": "Runs evaluation episodes to determine win/loss/draw rates of the trained agent against the random baseline.",
       "depends_on": [
-        "environment.py",
-        "q_agent.py",
-        "baseline_agent.py"
+        "params.py",
+        "qlearner.py",
+        "baseline.py",
+        "environment.py"
       ],
       "provides": [
-        "evaluate_match(agent_a, agent_b, n_matches, seed) -> dict",
-        "compute_metrics(win_rate, draw_rate, loss_rate, n_matches) -> dict"
+        "evaluate_against_random(agent: QLearningAgent, n_games: int) -> dict"
       ]
     },
     {
       "file": "experiment.py",
-      "purpose": "Entrypoint that orchestrates training, evaluation across repetitions, and saves results to CSV.",
+      "purpose": "The main entrypoint that executes the full experimental protocol (training and evaluation across seeds), aggregates results, and writes results.csv.",
       "depends_on": [
+        "params.py",
+        "environment.py",
+        "qlearner.py",
+        "baseline.py",
         "trainer.py",
         "evaluator.py"
       ],
@@ -75,52 +102,59 @@
       ]
     },
     {
-      "file": "figures.py",
-      "purpose": "Reads results.csv and generates plots for the thesis.",
+      "file": "plots.py",
+      "purpose": "Generates visualizations (learning curves, outcome distribution) from results.csv.",
       "depends_on": [],
       "provides": [
-        "generate_plots() -> None"
+        "plot_results() -> None"
       ]
     }
   ],
   "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:generate_plots",
+  "plots": "plots.py:plot_results",
   "academic_blueprint": {
-    "thesis_title": "Tabelaryczne Q-Learning w grach skończonych na przykładzie kółka i krzyżyka",
-    "thesis_statement": "Agent uczący się metodą tabelarycznego Q-Learningu osiąga wynik równy grze losowej lub lepszy po zakończeniu treningu przeciwko przeciwnikowi losowemu w grze w kółko i krzyżyk, co potwierdzają metryki wygranej i zremisowanej.",
-    "baseline_comparison": "Wyniki agenta Q-Learning są porównywane z wynikami losowego gracza (Random Agent) w serii meczów 'agent vs random'.",
+    "thesis_title": "Tabelaryczne uczenie Q w grach skończonych: optymalizacja polityki na przykładzie kółka i krzyżyka",
+    "thesis_statement": "Agenty stosujące tabelaryczne Q-Learning potrafią nauczyć się strategii bliskiej optymalnej (minimalizującej przegrane) przeciwko przeciwnikowi losowemu, przy czym ich skuteczność rośnie wraz z liczbą epok treningowych, co potwierdza tezę o efektywności metod model-free w małych przestrzeniach stanów.",
+    "baseline_comparison": "Losowy agent (Random Agent) wybierający ruchy jednolicie losowo z dostępnych; porównanie dokonywane poprzez liczbę wygranych, zremisowanych i przegranych gier w identycznych warunkach środowiska.",
+    "baseline_source": "none: brak publikacji w dostarczonej literaturze dotyczących bezpośredniego benchmarku Q-Learning na Tic-Tac-Toe; porównanie z bazową heurystyką losową jest standardem akademickim dla tej domeny o niskiej złożoności.",
+    "parameters": "params.py",
     "metrics": [
-      "agent_win_rate",
-      "agent_draw_rate",
-      "agent_loss_rate",
-      "avg_episode_reward",
-      "baseline_win_rate"
+      "win_rate_vs_random",
+      "draw_rate_vs_random",
+      "loss_rate_vs_random",
+      "avg_q_norm",
+      "convergence_steps"
     ],
     "planned_chapters": [
       {
         "index": 1,
-        "title": "Wprowadzenie do Uczenia ze Wzmocnieniem",
-        "focus": "Podstawowe pojęcia: agent, środowisko, nagroda, stan. Cel pracy i zakres tematu."
+        "title": "Wprowadzenie",
+        "focus": "Problem uczenia ze wzmocnieniem w grach o pełnej informacji, cel pracy i zakres.",
+        "role": "introduction"
       },
       {
         "index": 2,
-        "title": "Teoretyczne podstawy Q-Learningu",
-        "focus": "Równanie Bellmana, aktualizacja wag Q, eksploracja a eksploatacja (epsilon-greedy)."
+        "title": "Teoretyczne podstawy uczenia ze wzmocnieniem",
+        "focus": "MDP, równanie Bellmana, algorytm Q-Learning i zagadnienie eksploracji versus eksploatacji.",
+        "role": "literature"
       },
       {
         "index": 3,
-        "title": "Modelowanie gry w kółko i krzyżyk",
-        "focus": "Opis stanu gry, akcji, nagród. Dlaczego ta gra jest odpowiednia dla metody tabelarycznej."
+        "title": "Modelowanie gry w kółko i krzyżyk jako problemu RL",
+        "focus": "Definicja stanu, akcji, nagrody, oraz wybór agenta bazowego.",
+        "role": "method"
       },
       {
         "index": 4,
-        "title": "Przebieg eksperymentu",
-        "focus": "Parametry uczenia, konfiguracja środowiska, procedura ewaluacji i zestawienie metryk."
+        "title": "Przebieg eksperymentu i wyniki",
+        "focus": "Uzasadnienie parametrów, opis procedury treningowej, wykresy konwergencji oraz analiza statystyczna wyników kontra losowy przeciwnik.",
+        "role": "experiments"
       },
       {
         "index": 5,
-        "title": "Wyniki i dyskusja",
-        "focus": "Prezentacja wykresów konwergencji, porównanie z baseline'em, wnioski o skuteczności metody."
+        "title": "Wnioski",
+        "focus": "Podsumowanie osiągnięć, ograniczenia metody tabelarycznej i perspektywy rozszerzenia.",
+        "role": "conclusions"
       }
     ]
   }

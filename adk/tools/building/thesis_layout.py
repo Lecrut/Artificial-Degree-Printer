@@ -41,6 +41,24 @@ def _abstract_parts(workspace_dir: Path, statement: str) -> dict[str, str]:
     }
 
 
+# LaTeX of the template that a writer must not type into a chapter (§XLII.3.4); the verification reports it, and the
+# publisher removes it so that one pasted abstract cannot stop the PDF.
+FRONT_MATTER = re.compile(
+    r"\\(?:begin|end)\{(?:abstract|otherlanguage|document|titlepage)\}|\\(?:documentclass|usepackage|maketitle|"
+    r"tableofcontents|selectlanguage|title|author|date)\b"
+)
+_FRONT_ENVIRONMENT = re.compile(r"\\begin\{(abstract|otherlanguage|titlepage)\}(?:\{[^}]*\})?.*?\\end\{\1\}", re.DOTALL)
+_FRONT_LINE = re.compile(
+    r"^[ \t]*\\(?:documentclass|usepackage|maketitle|tableofcontents|selectlanguage|title|author|date|begin\{document\}|end\{document\}).*$",
+    re.MULTILINE,
+)
+
+
+def _strip_front_matter(body: str) -> str:
+    """A chapter without template LaTeX: abstract and language environments, title-page and preamble lines."""
+    return _FRONT_LINE.sub("", _FRONT_ENVIRONMENT.sub("", body))
+
+
 _CHAPTER_PREFIX = re.compile(r"^(?:Rozdzia[łl]|Chapter|Section|Sekcja)\s+[0-9IVXLC]+\s*[:.\-–—]?\s*", re.IGNORECASE)
 _MANUAL_NUMBER = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
 THESIS_LEVELS = ("section", "subsection", "subsubsection")  # `###`, `####`, deeper, under a `\chapter`

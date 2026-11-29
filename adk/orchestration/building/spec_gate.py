@@ -12,8 +12,9 @@ import re
 from adk.hypergraph import Hypergraph, Vertex, Violation, diff, load, observe, save
 from adk.hypergraph.build import spec_from_stub
 from adk.hypergraph.observe import absorbable
-from adk.hypergraph.oracles import run_fingerprint, static_defects, stub_functions, validate_test_on_stubs
+from adk.hypergraph.oracles import run_fingerprint, static_defects, stub_functions, vacuous_tests, validate_test_on_stubs
 from adk.orchestration import agent_texts as texts
+from adk.orchestration.building.writer_context import results_view
 from adk.orchestration.common import MaterializationError
 from adk.orchestration.verification.failure_kinds import _PYTEST_E_LINE
 from adk.hypergraph.model import module_import_path
@@ -177,6 +178,37 @@ class SpecGateMixin:
         for vertex, role in h.edges["R:run"].members.items():
             if role == "O":
                 self._set_vertex_state(vertex, "verified", by="DATA_PRODUCED")
+        self._stale_chapters_on_new_conclusions(h)
+
+    def _conclusions(self, h: Hypergraph) -> str:
+        """What the results say, in the words a chapter can claim: per metric which method is higher, or `≈` when the
+        difference is within the spread. Values may change freely (the text points at them); this may not."""
+        outputs = [v for v, r in h.edges["R:run"].members.items() if r == "O"]
+        found = []
+        for c in results_view(self.workspace_dir, outputs).get("results", {}).get("comparisons", []):
+            pair = " ≈ ".join(sorted((c["higher"], c["lower"]))) if c["within_spread"] else f"{c['higher']} > {c['lower']}"
+            found.append(f"{c['metric']}: {pair}")
+        return "; ".join(sorted(found))
+
+    def _results_cited_by(self, h: Hypergraph, vertex: str) -> bool:
+        edge = h.edges.get(f"N:{vertex}")
+        run = h.edges.get("R:run")
+        return edge is not None and run is not None and any(run.members.get(m) == "O" for m, r in edge.members.items() if r == "C")
+
+    def _record_conclusions(self, h: Hypergraph, vertex: str) -> None:
+        """A results chapter just verified: remember the conclusions it was written against (in its N edge)."""
+        if h.vertices[vertex].kind == "chapter" and self._results_cited_by(h, vertex):
+            h.edges[f"N:{vertex}"].fingerprint = self._conclusions(h) or None
+
+    def _stale_chapters_on_new_conclusions(self, h: Hypergraph) -> None:
+        """New results that change a conclusion make every verified chapter written against the old one stale; the
+        scheduler sends its task back (`_requeue_stale_chapters`). New values alone change nothing."""
+        now = self._conclusions(h)
+        for vertex in [v for v, x in h.vertices.items() if x.kind == "chapter" and x.state == "verified"]:
+            was = h.edges[f"N:{vertex}"].fingerprint if self._results_cited_by(h, vertex) else None
+            if was is not None and was != now:
+                self.__dict__.setdefault("_conclusions_changed", {})[vertex] = (was, now)
+                self._set_vertex_state(vertex, "stale", by="CONCLUSIONS_CHANGED", was=was, now=now)
 
     def _mark_results(self, state: str, by: str, only: str | None = None) -> None:
         """The results the experiment writes (`O` of `R:run`) go to `state` (all, or only those in state `only`):
@@ -263,6 +295,10 @@ class SpecGateMixin:
             # Φ_I.4: a new or changed test must be a valid test of the stubs before it may judge any implementation.
             for rel in sorted(r for r in touched if Path(r).name.startswith("test_")):
                 violations += validate_test_on_stubs(self.workspace_dir, rel, h)
+        if not violations:
+            # §XLII.3.2: and it must tell the implementation from one that does nothing.
+            for rel in sorted(r for r in touched if Path(r).name.startswith("test_")):
+                violations += vacuous_tests(self.workspace_dir, rel, h)
         if not violations and not refusals:
             self._absorb(h, touched)
             return

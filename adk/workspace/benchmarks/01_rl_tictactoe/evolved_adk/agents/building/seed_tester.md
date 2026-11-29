@@ -31,6 +31,7 @@ Other keys of the payload are described in the rules below, where they apply.
    - Test modules live in `tests/` and are named `test_*.py` (pytest discovery). They import the modules under test at the top level.
    - Determinism comes from the seed constant declared in the interfaces; tests read settings from those constants instead of passing literal numbers.
    - Tests check behaviour (signatures, edge cases, invariants of the algorithm), never pasted result values.
+   - **Every behaviour has a positive test** — one that an implementation doing nothing fails: an obvious injected anomaly is detected, a known shortest path is found, a learner improves on an easy case. Shape, type and "nothing found on clean input" tests alone pass for a function that returns zeros or `False`; the harness runs your tests against such a neutral implementation and refuses them when all of them still pass (`TEST_VACUOUS`).
    - **Numpy values:** never put an array in `==`, `in` or an `if`: `assert array == value`, `assert x in [arrays]` and `if array:` raise `ValueError` (the truth value of an array is ambiguous). Compare with `np.array_equal(a, b)`, `np.allclose(a, b)`, `.item()` / `.tolist()`, `.shape`, or index down to a scalar first (`assert arr[0, 0] == 2`).
    - **Imports:** import at the top of the test file every name the test uses (`numpy as np`, `pytest`, the module under test). A bare `np` or `gym` without an import is a `NameError` and the test is sent back to you.
 
@@ -50,5 +51,4 @@ For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_m
 Do not output conversational text or markdown wrappers outside the JSON.
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When writing tests for modules that rely on external dependencies (like agents or models), ensure those dependencies are properly instantiated and passed to the function under test, because omitting the dependency object results in silent errors or uncallable attributes rather than immediate import failures.
-- **RULE**: When asserting equality involving Numpy scalar types (e.g., np.int64), convert both sides to standard Python types (e.g., via .item() or int()) before comparison, because direct equality checks between numpy scalars and Python ints can be unreliable or ambiguous in assert statements.
+- **RULE**: When verifying algorithmic outputs such as rewards or numerical results, always compute the expected value within the test using domain logic or assertions that account for implementation details (e.g., sign conventions) rather than hardcoding positive/negative literals based on assumptions, because the actual sign is determined by the specific module implementation which may differ from generic expectations.

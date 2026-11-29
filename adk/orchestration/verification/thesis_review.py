@@ -71,6 +71,13 @@ class ThesisReviewMixin:
         modules = {v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")}
         method_allowed = rounds < METHOD_CHANGE_ROUNDS
         accepted, findings = self._read_thesis(sections, modules, method_allowed)
+        # The red team's findings from the defense join this round (§XLII.3.7): same routes, same rounds, same stop.
+        redteam = [f for f in getattr(self, "_redteam_findings", []) if f not in findings]
+        self._redteam_findings = []
+        if redteam:
+            self.logger.log_event("REDTEAM_FINDINGS_HEARD", round=rounds + 1, findings=redteam)
+            findings += redteam
+            accepted = False
         if not method_allowed and (late := [f for f in findings if f["type"] not in _SECTION_TYPES]):
             # A late change of the method would rebuild a verified experiment right before the end (§XLI.11).
             self.logger.log_event("THESIS_REVIEW_METHOD_TOO_LATE", round=rounds + 1, findings=late)
@@ -88,6 +95,15 @@ class ThesisReviewMixin:
         self._review_signature = signature
         self._send_back(state, findings, rounds + 1)
         return True
+
+    def _usable_redteam_findings(self, redteam_output: Any) -> list[dict[str, str]]:
+        """The red team's answer at the defense as review findings with a real place (chapters of thesis.md, code
+        modules of H); an answer in the old shape (`issues` only) gives none."""
+        thesis = self.workspace_dir / THESIS_FILE
+        sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")) if thesis.is_file() else {}
+        h = self._project_h()
+        modules = {v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")}
+        return review_findings(redteam_output, set(sections), modules)[1]
 
     def _read_thesis(self, sections: dict[int, str], modules: set[str], method_allowed: bool) -> tuple[bool, list[dict[str, str]]]:
         """One reading of the whole thesis when it fits the model's context; otherwise every chapter on its own and the

@@ -10,6 +10,7 @@ from adk.core.models import write_json_state
 from adk.hypergraph import save
 from adk.hypergraph.oracles import is_stub
 from adk.hypergraph.schedule import CONTENT_STATE, readiness, vertex_of
+from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE, _RunState
 
 VERTEX_BUDGET = 8  # tasks (first build + repairs) on one vertex in one run, over all queue generations
@@ -40,6 +41,33 @@ class SchedulerMixin:
             write_json_state(self.task_queue_path, state.tasks)
         return again
 
+    def _requeue_stale_chapters(self, state: _RunState) -> list[str]:
+        """Chapters made stale by new conclusions (`_stale_chapters_on_new_conclusions`): the last task that wrote each
+        goes back to TODO with what changed. Before, 02 of 2026-11-28 ended claiming the proposed method wins while
+        its F1 had fallen to 0.0 after the chapter was verified."""
+        changed: dict[str, tuple[str, str]] = self.__dict__.get("_conclusions_changed") or {}
+        open_vertices = {self._task_vertex(t) for t in state.tasks if t.get("status") in _OPEN}
+        again: list[str] = []
+        for vertex, (was, now) in list(changed.items()):
+            changed.pop(vertex)
+            if vertex in open_vertices:
+                continue
+            task = next((t for t in reversed(state.tasks) if t.get("status") == "DONE" and self._task_vertex(t) == vertex), None)
+            if task is None:  # written by a task that named no single chapter: a new one, named so it maps to the vertex
+                number = vertex.rpartition("#ch")[2]
+                task = {"task_id": f"RC{len(state.tasks) + 1}_ch{number}", "target_node": THESIS_FILE, "assigned_agent": "seed_writer",
+                        "description": f"Chapter {number}: bring the text in line with the current results."}
+                state.tasks.append(task)
+            base = str(task.setdefault("results_base_description", task.get("planned_description") or task.get("description") or ""))
+            task.update({"status": "TODO", "repair_attempts": 0, "description": base + texts.results_conclusions_changed(was, now)})
+            if "planned_description" in task:
+                task["planned_description"] = task["description"]
+            self.logger.log_event("TASK_REQUEUED", task_id=task.get("task_id"), node=vertex, by="CONCLUSIONS_CHANGED")
+            again.append(str(task.get("task_id")))
+        if again:
+            write_json_state(self.task_queue_path, state.tasks)
+        return again
+
     def _task_vertex(self, task: dict[str, Any]) -> str | None:
         h = self._project_h()
         if h is None:
@@ -54,6 +82,8 @@ class SchedulerMixin:
         if h is None or vertex not in h.vertices or h.vertices[vertex].state == state:
             return
         h.vertices[vertex].state = state
+        if state == "verified":
+            self._record_conclusions(h, vertex)
         save(h, self.hypergraph_path)
         self.logger.log_event("VERTEX_STATE", vertex=vertex, state=state, **why)
 

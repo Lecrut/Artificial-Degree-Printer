@@ -143,6 +143,46 @@ def test_a_failed_figures_run_fails_the_task_of_the_plots_module(tmp_path: Path)
     assert report["status"] == "FAIL" and "boom" in json.dumps(report)
 
 
+def test_metrics_that_measure_nothing_fail_any_module_the_experiment_runs_and_the_defense(tmp_path: Path) -> None:
+    """02 of 28.11: the detector's repair turned the proposed method's scores into zeros after the entrypoint was
+    verified; only the entrypoint's task checked, and the defense did not (§XLII.3.1)."""
+    orch, h = _planned(tmp_path)
+    orch.include_docs = False
+    (orch.workspace_dir / "config.py").write_text(config_source(fx.TICTACTOE_CONFIG_AST_NODES), encoding="utf-8")
+    (orch.workspace_dir / "core.py").write_text(fx.TICTACTOE_CORE_CODE, encoding="utf-8")
+    (orch.workspace_dir / "results.csv").write_text("method,metric,value,std_dev,n_runs\nproposed,win_rate,0.0,0.0,400\n", encoding="utf-8")
+    orch._call_agent = lambda _md, *_a, **_k: {"status": "ok", "output": {"status": "PASS", "issues": []}}
+    assert h.edges["R:run"].members.get("config.py") in ("P", "C")
+    module = orch._run_verification_step({"task_id": "R5_1", "target_node": "config.py"}, include_docs=False)
+    assert module["status"] == "FAIL" and "measures nothing" in json.dumps(module)
+    defense = orch._run_verification_step({"task_id": "FINAL", "target_node": "core.py"}, include_docs=False, is_final_gate=True)
+    assert defense["status"] == "FAIL" and defense["failed_file"] == "core.py"
+
+
+def test_a_repair_about_code_goes_to_the_coder_even_when_it_targets_the_thesis(tmp_path: Path) -> None:
+    """02 of 28.11: `R5_1_FIX_3` "Remove the unused ERROR_COLOR parameter from plots.py" was sent to the writer on
+    thesis.md, and the writer pasted LaTeX into the thesis (§XLII.3.6)."""
+    orch, _h = _planned(tmp_path)
+    (orch.workspace_dir / "plot_results.py").write_text("def generate_plots() -> None:\n    pass\n", encoding="utf-8")
+    (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1: Wstęp\nTekst.\n", encoding="utf-8")
+    proposed = {"tasks": [
+        {"task_id": "R5_1_FIX_3", "target_node": "thesis.md", "assigned_agent": "seed_writer",
+         "description": "Remove the unused ERROR_COLOR parameter from plot_results.py to eliminate lint warnings."},
+        {"task_id": "R5_1_FIX_4", "target_node": "thesis.md", "assigned_agent": "seed_writer",
+         "description": "Rewrite chapter 1 so that it cites plot_results.py figures."},
+    ]}
+    built: list[dict] = []
+    orch._call_agent = lambda _md, _payload, **_kw: {"status": "ok", "output": proposed}
+    orch._execute_builder_step = lambda task, *_a, **_k: built.append(dict(task)) or {"status": "ok", "output": {}}
+    orch._materialize_workspace_artifact = lambda *_a, **_k: None
+    task = {"task_id": "R5_1", "target_node": "core.py", "description": "Implement core.py", "assigned_agent": "seed_coder"}
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[task])
+    orch._repair_cycle(state, {"status": "FAIL", "issues": ["x"]}, task, "core.py", "do it", "fallback")
+    routed = {t["task_id"]: (t["target_node"], t["assigned_agent"]) for t in built}
+    assert routed["R5_1_FIX_3"] == ("plot_results.py", "seed_coder")
+    assert routed["R5_1_FIX_4"][1] == "seed_writer"  # about the text: stays with the writer
+
+
 def test_pointer_findings_stay_with_the_writer_while_results_exist(tmp_path: Path):
     fixed = RecoveryMixin._pointer_fix_is_writers
     me = SimpleNamespace(workspace_dir=tmp_path)

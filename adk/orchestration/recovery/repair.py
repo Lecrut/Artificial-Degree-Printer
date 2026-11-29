@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from adk.orchestration import agent_texts as texts
@@ -30,8 +31,20 @@ from adk.orchestration.verification.failure_kinds import (
 )
 
 
+_PROSE_FILE = re.compile(r"(?<![\w/.-])([\w./-]+\.py)\b")
+_ABOUT_THE_TEXT = re.compile(r"thesis|chapter|rozdzia|\.md\b|section|abstract|streszcz|citation|\\ref_", re.IGNORECASE)
+
+
 class RepairMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
+
+    def _code_file_of_description(self, description: str) -> str | None:
+        """The code file a repair task is about when its description names workspace `.py` files and nothing of the
+        thesis (§XLII.3.6); None when it is about the text or names no existing code file."""
+        if _ABOUT_THE_TEXT.search(description):
+            return None
+        named = [f for f in dict.fromkeys(m.group(1) for m in _PROSE_FILE.finditer(description)) if (self.workspace_dir / f).is_file()]
+        return named[0] if named else None
 
     def _planned_interface(self, modules: list[str]) -> str:
         """The full planned interfaces (annotations and docstrings) of the modules a test review involves: the
@@ -388,6 +401,12 @@ class RepairMixin:
             if self._pointer_fix_is_writers(report, st_file):
                 stask["assigned_agent"] = ""
                 st_node, st_file = self._resolve_target_node(node_id, task=stask, fallback=node_id)
+            elif _is_document(st_file) and (code_file := self._code_file_of_description(str(stask.get("description", "")))):
+                # §XLII.3.6: "Remove the unused ERROR_COLOR parameter from plots.py" went to the writer on thesis.md in 02
+                # (28.11), and the writer, with nothing to do, pasted LaTeX into the thesis.
+                stask["assigned_agent"] = ""
+                st_node, st_file = self._resolve_target_node(code_file, task=stask, fallback=code_file)
+                self.logger.log_event("REPAIR_RETARGETED", task_id=stask.get("task_id"), to=code_file)
             stask["target_node"] = st_node
             default_agent = _agent_for_path(st_file)
             requested = str(stask.get("assigned_agent") or "").strip()

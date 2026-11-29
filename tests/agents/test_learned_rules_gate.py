@@ -33,6 +33,31 @@ def test_a_way_of_working_passes_but_its_near_copy_does_not() -> None:
     assert "repeats" in str(rule_rejection_reason(near_copy, set(), [GOOD]))
 
 
+_BASELINE_RULE = (
+    "When a module's purpose is to integrate an existing baseline or utility, explicitly verify that `depends_on` "
+    "references it and import its specific functions directly in the public interface; never design a new function "
+    "signature for logic that already exists elsewhere, because re-implementation violates the constraint against "
+    "redundancy and breaks the experiment's comparison contract."
+)
+
+
+def test_the_same_rule_in_other_words_is_rejected_a_rule_on_another_topic_is_not() -> None:
+    """03 of 28.11: nine paraphrases of "use the existing baseline" entered `plan_module` (Jaccard under 0.6, §XLII.3.8)."""
+    paraphrase = (
+        "When a dependency already contains the implementation required by the module's purpose (e.g., an existing "
+        "baseline algorithm), treat that dependency's interface as the source of truth and import its functions directly "
+        "rather than designing new stubs, because comparing against or wrapping existing code requires reusing the actual "
+        "implementation contract."
+    )
+    other_topic = (
+        "When constructing logic that operates on external data structures such as CSV results or DataFrames, validate "
+        "that every referenced column name exists in the source before attempting groupby or drop operations, because "
+        "assuming column presence without checking leads to failures when the input format varies or is incomplete."
+    )
+    assert "repeats" in str(rule_rejection_reason(paraphrase, set(), [_BASELINE_RULE]))
+    assert rule_rejection_reason(other_topic, set(), [_BASELINE_RULE]) is None
+
+
 def test_plain_words_are_not_project_identifiers() -> None:
     """§VI.9 P3: a module named model.py or agent.py must not ban the words "model"/"agent" from rules."""
     from adk.orchestration.evolution.evolution import _looks_like_identifier

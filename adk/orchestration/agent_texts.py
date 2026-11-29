@@ -334,6 +334,14 @@ def literature_numbers_without_pointer(chapter: int, cited: list[str]) -> str:
     )
 
 
+def front_matter_in_chapter(chapter: int, hits: list[str]) -> str:
+    return (
+        f"FRONT_MATTER_IN_CHAPTER [thesis.md, Chapter {chapter}]: the chapter contains LaTeX of the template: "
+        f"{', '.join(hits)}. Remove it: a chapter is Markdown, math and figures; the title page, the abstract, the "
+        "languages and the packages are made by the template (the abstract goes in the answer's `abstract` field)."
+    )
+
+
 def abstract_missing(target: str, missing: list[str]) -> str:
     return (
         f"ABSTRACT_MISSING [{target}]: the conclusions chapter also returns `abstract` with {', '.join(missing)}: "
@@ -489,6 +497,18 @@ def pointer_mismatch(task_id: Any, node_id: str) -> str:
 
 
 PDF_FAILED = "PDF compilation failed"
+
+
+def pdf_error_in_chapter(chapter: int, line: str, error: str) -> str:
+    return (
+        f"The LaTeX error '{error}' is in thesis.md#ch{chapter} (Chapter {chapter}), at the text that compiles to: "
+        f"«{line}». Fix that passage of the chapter: write Markdown and math only; no preamble or front-matter "
+        "commands (abstract, language switches, \\documentclass, \\usepackage, \\title)."
+    )
+
+
+def pdf_error_outside_chapters(line: str, error: str) -> str:
+    return f"The LaTeX error '{error}' is outside the chapters (title page, abstract or bibliography), at: «{line}»."
 NO_THESIS_FOR_PDF = "There is no thesis.md, nothing to compile to PDF."
 NO_TECTONIC_LOG = "no logs/tectonic.log"
 
@@ -522,6 +542,16 @@ def replan_failed_instruction(failed: list[str], uncovered: list[str] | None = N
 def replan_latest_errors(errors: list[str]) -> str:
     """Appended by the harness to a re-planned task: the findings it has to clear, whatever the planner wrote."""
     return "\n\nThe last verification of this file reported (all of it must be fixed):\n- " + "\n- ".join(errors)
+
+
+def results_conclusions_changed(was: str, now: str) -> str:
+    """Appended by the harness to a results chapter sent back because the experiment's comparisons changed after it
+    was written (02 of 2026-11-28: the text kept 'the proposed method wins' while its F1 had fallen to 0.0)."""
+    return (
+        "\n\nThe results changed after this text was written. The comparisons it was written against: "
+        f"{was or '(none)'}. The comparisons now: {now or '(none)'}. Rewrite every sentence that compares the methods "
+        "or judges the thesis so it says what `results.comparisons` says now; keep the pointers."
+    )
 
 
 def replan_exhausted(failed: list[str]) -> str:

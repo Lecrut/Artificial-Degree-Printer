@@ -1,78 +1,77 @@
-"""Entrypoint module that orchestrates the full training and evaluation experiment pipeline for a Q-Learning agent playing Tic-Tac-Toe."""
-import csv
-import math
-import os
-from typing import Any, Dict, List, Tuple
-from trainer import train_policy
-from evaluator import evaluate_match, compute_metrics, compute_baseline_stats
-from q_agent import QAgent
-from baseline_agent import RandomAgent
-RESULTS_FILENAME: str = 'results.csv'
-FIGURES_DIRNAME: str = 'figures'
-N_EPISODES: int = 5000
-REPETITIONS: int = 5
-INITIAL_EPSILON: float = 1.0
-FINAL_EPSILON: float = 0.05
-LEARNING_RATE: float = 0.1
-GAMMA: float = 0.95
-N_MATCHES_PER_EVAL: int = 200
-BASELINE_N_MATCHES: int = 1000
-SEED_OFFSET: int = 42
+"""The main entrypoint for the experiment that executes the full protocol (training and evaluation across multiple seeds), aggregates results, and writes `results.csv`."""
+import numpy as np
+import pandas as pd
+from params import RANDOM_SEEDS, N_EPISODES, N_RUNS, BOARD_SIZE, GAMMA, ALPHA
+from trainer import run_training
+from evaluator import evaluate_against_random
+from qlearner import QLearningAgent
+N_STEPS_WINDOW: int = 1000
+CONVERGENCE_TOLERANCE: float = 0.05
+METRICS_LIST: list[str] = ['win_rate_vs_random', 'draw_rate_vs_random', 'loss_rate_vs_random', 'avg_q_norm', 'final_avg_reward']
+METHOD_NAME: str = 'Q-Learning'
 
-def _epsilon_decay_fn(episode: int) -> float:
-    """Linearly decays epsilon from INITIAL_EPSILON to FINAL_EPSILON over N_EPISODES. Returns the current epsilon value for the given episode index (0-indexed). If episode >= N_EPISODES, returns FINAL_EPSILON."""
-    if episode >= N_EPISODES:
-        return FINAL_EPSILON
-    progress: float = episode / (N_EPISODES - 1)
-    return INITIAL_EPSILON + progress * (FINAL_EPSILON - INITIAL_EPSILON)
+def _calculate_convergence_steps(rewards: list[float]) -> int:
+    """Calculates the convergence step based on reward stabilization.
+
+    Args:
+        rewards: A list of total rewards per episode.
+
+    Returns:
+        The index (episode number) where the moving average of rewards stabilizes,
+        or the last index if no clear convergence is found within tolerance.
+    """
+    n: int = len(rewards)
+    for i in range(N_STEPS_WINDOW, n):
+        window_slice: list[float] = rewards[i - N_STEPS_WINDOW:i]
+        if not window_slice:
+            continue
+        if max(window_slice) - min(window_slice) < CONVERGENCE_TOLERANCE:
+            return i
+    return n
 
 def run_experiment() -> None:
-    """Runs the complete experiment: training, evaluation, and saving results to CSV.
-
-    Executes `train_policy` for `REPETITIONS` times with different seeds to generate trained agents and training stats. For each repetition:
-    1. Trains a QAgent using `trainer.train_policy` against a Random Baseline.
-    2. Evaluates the trained agent against a `RandomAgent` using `evaluator.evaluate_match`.
-    3. Computes metrics using `evaluator.compute_metrics`.
-
-    Aggregates the resulting metrics (agent_win_rate, agent_draw_rate, agent_loss_rate, avg_episode_reward) across repetitions. Computes mean and standard deviation where applicable.
-
-    Writes these rows to `results.csv` in the current working directory with headers: method, metric, value, std_dev, n_runs. The 'method' column distinguishes between 'q_agent' (trained agent) and 'baseline' (random self-play). Creates the `figures/` directory if it does not exist."""
-    from evaluator import compute_baseline_stats
-    metric_values: Dict[str, List[float]] = {'avg_episode_reward': [], 'agent_win_rate': [], 'agent_draw_rate': [], 'agent_loss_rate': []}
-    for i in range(REPETITIONS):
-        rep_seed: int = SEED_OFFSET + i
-        training_stats: Dict[str, Any] = train_policy(n_episodes=N_EPISODES, env_seed=rep_seed)
-        final_avg_reward: float = training_stats.get('avg_reward_window', 0.0)
-        trained_agent: QAgent = training_stats['trained_agent']
-        eval_counts: Dict[str, int] = evaluate_match(agent_a=trained_agent, agent_b_class=RandomAgent, n_matches=N_MATCHES_PER_EVAL, seed=rep_seed)
-        metrics: Dict[str, float] = compute_metrics(wins=eval_counts['wins_agent_a'], losses=eval_counts['losses_agent_a'], draws=eval_counts['draws'], n_matches=N_MATCHES_PER_EVAL)
-        metric_values['avg_episode_reward'].append(final_avg_reward)
-        metric_values['agent_win_rate'].append(metrics['win_rate'])
-        metric_values['agent_draw_rate'].append(metrics['draw_rate'])
-        metric_values['agent_loss_rate'].append(metrics['loss_rate'])
-    baseline_metrics: Dict[str, float] = compute_baseline_stats(n_matches=BASELINE_N_MATCHES, seed=SEED_OFFSET + REPETITIONS)
-    baseline_win_rate: float = baseline_metrics.get('win_rate', 0.0)
-    metric_values['baseline_win_rate'] = [baseline_win_rate]
-
-    def calc_stats(values: List[float]) -> Tuple[float, float, int]:
-        n: int = len(values)
-        if n == 0:
-            return (0.0, 0.0, 0)
-        mean_val: float = sum(values) / n
-        if n < 2:
-            std_val: float = 0.0
+    """Executes the full experimental protocol. For each seed in `params.RANDOM_SEEDS`: initializes a Q-Learning agent, TicTacToe environment, and random opponent; runs training via `trainer.run_training` with `N_EPISODES`; evaluates the trained agent against the random baseline via `evaluator.evaluate_against_random`. Computes the average normalized Q-values at the end of training. Aggregates results across all seeds to compute mean and standard deviation for each metric. Writes a tidy CSV file named `results.csv` in the workspace root with columns `method,metric,value,std_dev,n_runs`, one row per method (`Q-Learning`) and metric (`win_rate_vs_random`, `draw_rate_vs_random`, `loss_rate_vs_random`, `avg_q_norm`, `final_avg_reward`). Prints final summary to stdout."""
+    results_list: list[dict[str, float]] = []
+    for seed in RANDOM_SEEDS:
+        np.random.seed(seed)
+        episode_rewards: list[float] = []
+        trained_agent: QLearningAgent | None = None
+        try:
+            episode_rewards, trained_agent = run_training(n_episodes=N_EPISODES, seed=seed)
+        except Exception as e:
+            print(f'Error during training for seed {seed}: {e}')
+            continue
+        if trained_agent is None:
+            continue
+        eval_metrics: dict[str, int] = evaluate_against_random(agent=trained_agent, n_games=N_RUNS)
+        avg_q_norm: float = trained_agent.get_normalized_q_values()
+        if len(episode_rewards) > N_STEPS_WINDOW:
+            final_avg_reward: float = sum(episode_rewards[-N_STEPS_WINDOW:]) / N_STEPS_WINDOW
         else:
-            variance: float = sum(((x - mean_val) ** 2 for x in values)) / (n - 1)
-            std_val: float = math.sqrt(variance)
-        return (mean_val, std_val, n)
-    rows: List[List[Any]] = []
-    for metric_name, values in metric_values.items():
-        mean_val, std_val, n_runs = calc_stats(values)
-        method_type: str = 'q_agent' if metric_name != 'baseline_win_rate' else 'baseline'
-        rows.append([method_type, metric_name, mean_val, std_val, n_runs])
-    with open(RESULTS_FILENAME, mode='w', newline='') as file:
-        writer = csv.writer(file)
-        writer.writerow(['method', 'metric', 'value', 'std_dev', 'n_runs'])
-        for row in rows:
-            writer.writerow(row)
-    os.makedirs(FIGURES_DIRNAME, exist_ok=True)
+            final_avg_reward: float = sum(episode_rewards) / len(episode_rewards) if episode_rewards else 0.0
+        total_games: int = eval_metrics.get('wins', 0) + eval_metrics.get('draws', 0) + eval_metrics.get('losses', 0)
+        win_rate: float = eval_metrics.get('wins', 0) / N_RUNS if N_RUNS > 0 else 0.0
+        draw_rate: float = eval_metrics.get('draws', 0) / N_RUNS if N_RUNS > 0 else 0.0
+        loss_rate: float = eval_metrics.get('losses', 0) / N_RUNS if N_RUNS > 0 else 0.0
+        results_list.append({'win_rate_vs_random': win_rate, 'draw_rate_vs_random': draw_rate, 'loss_rate_vs_random': loss_rate, 'avg_q_norm': avg_q_norm, 'final_avg_reward': final_avg_reward})
+    if not results_list:
+        print('No successful runs to aggregate.')
+        df: pd.DataFrame = pd.DataFrame(columns=['method', 'metric', 'value', 'std_dev', 'n_runs'])
+        df.to_csv('results.csv', index=False)
+        return
+    n_seeds: int = len(results_list)
+    aggregated: dict[str, object] = {}
+    for metric in METRICS_LIST:
+        values: list[float] = [r[metric] for r in results_list]
+        mean_val: float = sum(values) / len(values)
+        std_dev_val: float = np.std(values, ddof=1) if n_seeds > 1 else 0.0
+        aggregated[f'{metric}_mean'] = mean_val
+        aggregated[f'{metric}_std'] = std_dev_val
+    rows: list[list[object]] = []
+    for metric_name in METRICS_LIST:
+        mean_key: str = f'{metric_name}_mean'
+        std_key: str = f'{metric_name}_std'
+        rows.append([METHOD_NAME, metric_name, aggregated[mean_key], aggregated[std_key], n_seeds])
+    df: pd.DataFrame = pd.DataFrame(rows, columns=['method', 'metric', 'value', 'std_dev', 'n_runs'])
+    df.to_csv('results.csv', index=False)
+    print('Experiment completed. Results written to results.csv')

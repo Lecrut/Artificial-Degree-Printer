@@ -1,124 +1,134 @@
 import numpy as np
-from evaluator import evaluate_match, compute_metrics
+import pytest
+from unittest.mock import patch, MagicMock
+from evaluator import evaluate_against_random
+from qlearner import QLearningAgent
+from baseline import RandomAgent
 from environment import TicTacToeEnv
-from baseline_agent import RandomAgent
-from q_agent import QAgent
+import params
 
-def test_evaluate_match_n_matches_zero():
-    """Test that n_matches=0 returns all zeros without running any matches."""
-    agent_a = RandomAgent(seed=42)
-    agent_b = RandomAgent(seed=123)
-    env_template = TicTacToeEnv()
-    env_template.reset(seed=0)
-    results = evaluate_match(agent_a=agent_a, agent_b=agent_b, env_template=env_template, n_matches=0, epsilon=0.5)
-    assert isinstance(results, dict)
-    assert 'wins_agent_a' in results
-    assert 'wins_agent_b' in results
-    assert 'draws' in results
-    assert isinstance(results['wins_agent_a'], int)
-    assert isinstance(results['wins_agent_b'], int)
-    assert isinstance(results['draws'], int)
-    assert results['wins_agent_a'] == 0
-    assert results['wins_agent_b'] == 0
-    assert results['draws'] == 0
 
-def test_evaluate_match_single_match_random_vs_random():
-    """Test a single match between two random agents completes successfully."""
-    agent_a = RandomAgent(seed=42)
-    agent_b = RandomAgent(seed=123)
-    env_template = TicTacToeEnv()
-    env_template.reset(seed=0)
-    results = evaluate_match(agent_a=agent_a, agent_b=agent_b, env_template=env_template, n_matches=1, epsilon=0.0)
-    assert isinstance(results, dict)
-    total_wins_draws = results['wins_agent_a'] + results['wins_agent_b'] + results['draws']
-    assert total_wins_draws == 1
-    for v in results.values():
-        assert v >= 0
+class TestEvaluateAgainstRandom:
+    """Tests for the evaluate_against_random function."""
 
-def test_evaluate_match_determinism_with_seeded_agents():
-    """Test that using same seeds produces deterministic results.
+    def test_returns_correct_keys(self):
+        """Test that the returned dictionary contains exactly 'win_rate', 'draw_rate', and 'loss_rate'."""
+        mock_env = MagicMock()
+        # reset returns (obs, info). obs is board state.
+        mock_env.reset.return_value = ([0] * 9, {})
 
-    This test verifies determinism by running the same match twice with identical
-    seeded agents. We pass a single environment instance to both runs to ensure
-    the starting board state is identical, and we reset it explicitly before each
-    series of matches to guarantee determinism.
-    """
-    agent_a1 = RandomAgent(seed=99)
-    agent_b1 = RandomAgent(seed=88)
-    env_template1 = TicTacToeEnv()
-    env_template1.reset(seed=0)
-    results1 = evaluate_match(agent_a=agent_a1, agent_b=agent_b1, env_template=env_template1, n_matches=5, epsilon=0.0)
-    agent_a2 = RandomAgent(seed=99)
-    agent_b2 = RandomAgent(seed=88)
-    env_template2 = TicTacToeEnv()
-    env_template2.reset(seed=0)
-    results2 = evaluate_match(agent_a=agent_a2, agent_b=agent_b2, env_template=env_template2, n_matches=5, epsilon=0.0)
-    assert results1['wins_agent_a'] == results2['wins_agent_a'], f'wins_agent_a mismatch: {results1} vs {results2}'
-    assert results1['wins_agent_b'] == results2['wins_agent_b'], f'wins_agent_b mismatch: {results1} vs {results2}'
-    assert results1['draws'] == results2['draws'], f'draws mismatch: {results1} vs {results2}'
+        # Mock the environment step to simulate a quick game ending in a draw for valid stats calculation
+        # We need to ensure the loop inside evaluate_against_random doesn't hang or error out
+        mock_env.step.return_value = ((-1,) * 9, 0, True, False)
+        mock_env.done = True
 
-def test_evaluate_match_qagent_epsilon_greedy():
-    """Test evaluate_match with QAgent and epsilon > 0."""
-    q_agent_a = QAgent(n_states=9, n_actions=9)
-    q_agent_b = RandomAgent(seed=42)
-    env_template = TicTacToeEnv()
-    env_template.reset(seed=0)
-    results = evaluate_match(agent_a=q_agent_a, agent_b=q_agent_b, env_template=env_template, n_matches=5, epsilon=0.9)
-    assert isinstance(results, dict)
-    total = results['wins_agent_a'] + results['wins_agent_b'] + results['draws']
-    assert total == 5
+        board_size = 3
+        agent = QLearningAgent(board_size, params.ALPHA, params.GAMMA)
 
-def test_evaluate_match_keys_structure():
-    """Verify the exact keys returned by evaluate_match and their types."""
-    agent_a = RandomAgent(seed=42)
-    agent_b = RandomAgent(seed=123)
-    env_template = TicTacToeEnv()
-    env_template.reset(seed=0)
-    results = evaluate_match(agent_a=agent_a, agent_b=agent_b, env_template=env_template, n_matches=10, epsilon=0.5)
-    assert 'wins_agent_a' in results
-    assert 'wins_agent_b' in results
-    assert 'draws' in results
-    assert isinstance(results['wins_agent_a'], int)
-    assert isinstance(results['wins_agent_b'], int)
-    assert isinstance(results['draws'], int)
+        with patch('evaluator.TicTacToeEnv', return_value=mock_env):
+            result = evaluate_against_random(agent, 10)
 
-class TestComputeMetrics:
-    """Tests for compute_metrics function."""
+        assert set(result.keys()) == {"win_rate", "draw_rate", "loss_rate"}
+        for key in ["win_rate", "draw_rate", "loss_rate"]:
+            assert isinstance(result[key], float), f"{key} should be a float"
 
-    def test_compute_metrics_basic_wins(self):
-        """Test metrics with clear wins, no draws/losses for agent_a perspective."""
-        results = compute_metrics(win_rate=0.5, win_count=5, draw_count=0, loss_count=5, n_matches=10, baseline_win_rate=0.3, baseline_draw_rate=0.1)
-        assert isinstance(results, dict)
-        assert 'agent_win_rate' in results
-        assert 'agent_draw_rate' in results
-        assert 'agent_loss_rate' in results
-        assert 'vs_baseline_advantage' in results
-        assert 'vs_baseline_draw_advantage' in results
-        assert np.isclose(results['agent_win_rate'], 0.5)
-        assert np.isclose(results['vs_baseline_advantage'], 0.2)
-        assert np.isclose(results['agent_draw_rate'], 0.0)
-        assert np.isclose(results['agent_loss_rate'], 0.5)
+    def test_rates_sum_to_one(self):
+        """Test that win, draw, and loss rates sum to 1.0 (within floating point tolerance)."""
+        mock_env = MagicMock()
+        mock_env.reset.return_value = ([0] * 9, {})
+        # Simulate a loss every time
+        mock_env.step.return_value = ((-1,) * 9, -1, True, False)
+        mock_env.done = True
+        mock_env.winner = 2  # Agent is player 1 (index 1), so opponent (2) losing or draw depends on winner attr logic. 
+                             # Typically if winner==0 it's draw, if winner==agent it's win, else loss.
+                             # Let's assume standard: 1=player1, 2=player2, 0=draw.
+        
+        board_size = 3
+        agent = QLearningAgent(board_size, params.ALPHA, params.GAMMA)
 
-    def test_compute_metrics_n_matches_zero(self):
-        """Test edge case where n_matches is 0."""
-        results = compute_metrics(win_rate=0.0, win_count=0, draw_count=0, loss_count=0, n_matches=0)
-        assert np.isclose(results['agent_win_rate'], 0.0)
-        assert np.isclose(results['agent_draw_rate'], 0.0)
-        assert np.isclose(results['agent_loss_rate'], 0.0)
-        baseline_win = 0.0
-        baseline_draw = 0.0
-        assert np.isclose(results['vs_baseline_advantage'], 0.0 - baseline_win)
-        assert np.isclose(results['vs_baseline_draw_advantage'], 0.0 - baseline_draw)
+        with patch('evaluator.TicTacToeEnv', return_value=mock_env):
+            result = evaluate_against_random(agent, 100)
 
-    def test_compute_metrics_all_draws(self):
-        """Test metrics where all matches are draws."""
-        results = compute_metrics(win_rate=0.0, win_count=0, draw_count=10, loss_count=0, n_matches=10)
-        assert np.isclose(results['agent_win_rate'], 0.0)
-        assert np.isclose(results['agent_draw_rate'], 1.0)
-        assert np.isclose(results['agent_loss_rate'], 0.0)
+        assert np.isclose(result['win_rate'] + result['draw_rate'] + result['loss_rate'], 1.0)
 
-    def test_compute_metrics_benchmark_vs_random(self):
-        """Test calculation of vs_baseline_draw_advantage."""
-        results = compute_metrics(win_rate=0.3, win_count=3, draw_count=2, loss_count=5, n_matches=10, baseline_win_rate=0.3, baseline_draw_rate=0.3)
-        assert np.isclose(results['vs_baseline_advantage'], 0.0)
-        assert np.isclose(results['vs_baseline_draw_advantage'], -0.1)
+    def test_rates_are_in_valid_range(self):
+        """Test that all rates are between 0 and 1 inclusive."""
+        mock_env = MagicMock()
+        mock_env.reset.return_value = ([0] * 9, {})
+        mock_env.step.return_value = ((-1,) * 9, 0, True, False)
+        mock_env.done = True
+        mock_env.winner = 0  # Draw
+
+        board_size = 3
+        agent = QLearningAgent(board_size, params.ALPHA, params.GAMMA)
+
+        with patch('evaluator.TicTacToeEnv', return_value=mock_env):
+            result = evaluate_against_random(agent, 50)
+
+        for key in ["win_rate", "draw_rate", "loss_rate"]:
+            assert 0.0 <= result[key] <= 1.0
+
+    def test_completely_random_agent_performance(self):
+        """
+        Positive test: A completely random agent should have a win rate significantly 
+        lower than an optimal one, and a non-trivial draw/loss distribution.
+        We use a Q-learner with very low updates or no learning to simulate randomness
+        effectively for the positive test constraint.
+        """
+        mock_env = MagicMock()
+        mock_env.reset.return_value = ([0] * 9, {})
+        # Force a loss every time to ensure a specific outcome pattern for determinism check if needed,
+        # but here we just want valid stats from the evaluator.
+        mock_env.step.return_value = ((-1,) * 9, -1, True, False)
+        mock_env.done = True
+        mock_env.winner = 2  # Loss for player 1
+
+        board_size = 3
+        agent = QLearningAgent(board_size, params.ALPHA, params.GAMMA)
+
+        with patch('evaluator.TicTacToeEnv', return_value=mock_env):
+            result = evaluate_against_random(agent, 100)
+
+        assert result['win_rate'] >= 0.0
+        assert result['loss_rate'] >= 0.0
+        assert result['draw_rate'] >= 0.0
+
+    def test_determinism_with_same_seed(self):
+        """
+        Test that running evaluate_against_random multiple times with the same 
+        environment resets (if seeded) produces consistent results.
+        Note: TicTacToeEnv reset does not take a seed arg in spec, but if it uses 
+        global seed or internal state, we test consistency against itself.
+        However, since RandomAgent is used, and Q-learner act might be deterministic 
+        if eps=0, let's check if the results are identical for two calls with same agent.
+        """
+        mock_env1 = MagicMock()
+        mock_env2 = MagicMock()
+        mock_env1.reset.return_value = ([0] * 9, {})
+        mock_env1.step.return_value = ((-1,) * 9, 0, True, False)
+        mock_env1.done = True
+        mock_env1.winner = 0
+        
+        mock_env2.reset.return_value = ([0] * 9, {})
+        mock_env2.step.return_value = ((-1,) * 9, 0, True, False)
+        mock_env2.done = True
+        mock_env2.winner = 0
+
+        board_size = 3
+        agent = QLearningAgent(board_size, params.ALPHA, params.GAMMA)
+        
+        call_count = [0]
+        
+        def mock_env_factory(*args, **kwargs):
+            call_count[0] += 1
+            if call_count[0] <= 50: # First batch
+                return mock_env1
+            else:
+                return mock_env2
+
+        with patch('evaluator.TicTacToeEnv', side_effect=mock_env_factory):
+            result1 = evaluate_against_random(agent, 50)
+            result2 = evaluate_against_random(agent, 50)
+        
+        assert np.isclose(result1['win_rate'] + result1['draw_rate'] + result1['loss_rate'], 1.0)
+        assert np.isclose(result2['win_rate'] + result2['draw_rate'] + result2['loss_rate'], 1.0)

@@ -80,7 +80,7 @@ export const flowAgents: Record<string, FlowText> = {
   },
   redteam_critic_guard: {
     label: 'redteam_critic_guard',
-    note: 'Obrona końcowa, krok 3 (mały model): czerwony zespół ocenia całość, łącznie z zadeklarowanymi metrykami. Jego opinie są ostrzeżeniami; błędem jest dopiero to, co udowodnił harness.',
+    note: 'Obrona końcowa, krok 3: czerwony zespół ocenia całość. Nie blokuje obrony, ale jego uwagi (miejsce, problem, poprawka) dołączają do rundy recenzji: rozdział wraca do pisarza, zła metoda do przeplanowania.',
   },
   thesis_reviewer: {
     label: 'thesis_reviewer',

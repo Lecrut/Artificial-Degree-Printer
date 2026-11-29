@@ -1,146 +1,83 @@
-"""Provides a custom Tic-Tac-Toe Gymnasium environment where observations are integer state hashes compatible with direct Q-table indexing and deterministic opponent moves."""
-import gymnasium as gym
-from gymnasium import spaces
+"""Implements the Tic-Tac-Toe game environment including state representation, valid moves, and win detection."""
 import numpy as np
-from typing import Tuple, Dict, Any, Optional
-BOARD_SIZE: int = 3
-NUM_ACTIONS: int = 9
-PLAYER_X: int = 1
-PLAYER_O: int = -1
-DRAW_REWARD: float = 0.5
-WIN_REWARD: float = 1.0
-LOSS_REWARD: float = -1.0
+from params import BOARD_SIZE
 
-class TicTacToeEnv(gym.Env):
-    """A Tic-Tac-Toe environment implementing the Gymnasium API.
+class TicTacToeEnv:
+    """A finite-horizon, zero-sum Tic-Tac-Toe environment. Uses a flat board representation (0=empty, 1=X, -1=O) and supports valid move checking and win detection."""
+    board: np.ndarray
+    current_player: int
+    done: bool
+    winner: int
 
-    The environment manages a 3x3 board. The agent plays as Player X (value 1). Actions are indices 0-8 corresponding to empty cells. The observation is an integer hash of the board state, suitable for direct Q-table indexing. Empty cells are 0, Player X is 1, and Player O is represented by base-3 digit 2 in the hash calculation."""
-    observation_space: spaces.Discrete
-    action_space: spaces.Discrete
+    def __init__(self, board_size: int=BOARD_SIZE) -> None:
+        """Initializes the environment with a specific board size. Validates that board_size matches params.BOARD_SIZE and sets up the initial empty board state."""
+        self.board_size: int = board_size
+        self.reset()
 
-    def __init__(self) -> None:
-        """Initializes the environment. Sets up observation and action spaces."""
-        super().__init__()
-        self.observation_space = spaces.Discrete(pow(3, BOARD_SIZE * BOARD_SIZE))
-        self.action_space = spaces.Discrete(NUM_ACTIONS)
-        self.board: np.ndarray = np.zeros((BOARD_SIZE, BOARD_SIZE), dtype=int)
-
-    def reset(self, seed: Optional[int]=None) -> Tuple[int, Dict[str, Any]]:
-        """Resets the environment to the initial empty board state.
-
-    Args:
-        seed: Optional random seed for reproducibility.
-
-    Returns:
-        tuple: A tuple containing the initial observation (integer hash of empty board) and an info dict."""
-        super().reset(seed=seed)
-        self.board = np.zeros((BOARD_SIZE, BOARD_SIZE), dtype=int)
+    def reset(self, seed: int | None=None) -> dict:
+        """Resets the board to an empty state, sets current_player to 1, done to False, and winner to 0. If seed is provided, initializes the environment's random number generator with it for reproducibility. Returns a `dict` containing the key 'observation' mapped to the flat numpy array representation of the empty board."""
         if seed is not None:
-            self.np_random = np.random.default_rng(seed)
-        return (self.get_state_hash(self.board), {})
+            np.random.seed(seed)
+        self.board = np.zeros(self.board_size ** 2, dtype=int)
+        self.current_player = 1
+        self.done = False
+        self.winner = 0
+        return {'observation': self.board.copy()}
 
-    def step(self, action: int) -> Tuple[int, float, bool, bool, Dict[str, Any]]:
-        """Processes one time step.
+    def step(self, action: int) -> tuple[dict, float, bool, bool, dict]:
+        """Executes the given action (index 0 to board_size**2 - 1) if valid. Updates state, checks for win/draw conditions, and switches player. Returns a tuple: `(info_dict, reward, done, truncated, info)` where `info_dict` contains 'observation' of the new state, and `info` contains metadata like 'valid_moves' (list of int indices)."""
+        if self.done:
+            raise RuntimeError('Environment is already finished. Call reset() first.')
+        if not isinstance(action, int) or action < 0 or action >= self.board_size ** 2:
+            raise ValueError(f'Invalid action: {action}. Must be an integer in [0, {self.board_size ** 2 - 1}].')
+        if self.board[action] != 0:
+            raise ValueError(f'Cell {action} is already occupied.')
+        self.board[action] = self.current_player
+        info: dict = {}
+        reward: float = 0.0
+        done: bool = False
+        truncated: bool = False
+        winner: int = 0
+        if self._check_win(action):
+            winner = self.current_player
+            reward = 1.0 if self.current_player == winner else -1.0
+            done = True
+        elif np.all(self.board != 0):
+            winner = 0
+            reward = 0.0
+            done = True
+            truncated = True
+        if not done:
+            self.current_player *= -1
+        self.winner = winner
+        info_dict: dict = {'observation': self.board.copy()}
+        metadata: dict = {'valid_moves': [i for i, s in enumerate(self.board) if s == 0], 'winner': self.winner, 'done': done}
+        return (info_dict, reward, done, truncated, metadata)
 
-    Args:
-        action: An integer 0-8 representing the chosen cell.
+    def get_valid_actions(self) -> list[int]:
+        """Returns a list of valid move indices for the current state. A move is valid if the corresponding cell on the board is empty (value 0). Returns an empty list if the game is already done."""
+        if self.done:
+            return []
+        return [i for i, s in enumerate(self.board) if s == 0]
 
-    Returns:
-        tuple: (observation, reward, terminated, truncated, info)
-            - observation: The integer hash of the new board state.
-            - reward: Reward for the agent (+1 if win, -1 if loss, +0.5 if draw, 0 otherwise).
-            - terminated: True if the game ended by win/loss/draw.
-            - truncated: Always False (no time limit within an episode).
-            - info: Dict containing 'valid_move' and 'winner' information."""
-        valid_moves: list = self.get_valid_moves()
-        if not isinstance(action, int) or action < 0 or action >= NUM_ACTIONS or (action not in valid_moves):
-            obs: int = self.get_state_hash(self.board)
-            return (obs, 0.0, False, False, {'valid_move': False})
-        row: int = action // BOARD_SIZE
-        col: int = action % BOARD_SIZE
-        self.board[row, col] = PLAYER_X
-        winner: Optional[int] = self._check_winner()
-        if winner is not None:
-            reward: float = WIN_REWARD if winner == PLAYER_X else LOSS_REWARD
-            if winner == 0:
-                reward = DRAW_REWARD
-            return (self.get_state_hash(self.board), reward, True, False, {'valid_move': True, 'winner': winner})
-        opp_moves: list = self._get_available_moves()
-        if not opp_moves:
-            return (self.get_state_hash(self.board), DRAW_REWARD, True, False, {'valid_move': True, 'winner': 0})
-        try:
-            if hasattr(self, 'np_random') and self.np_random is not None:
-                opp_action: int = int(self.np_random.choice(opp_moves))
-            else:
-                import random
-                opp_action: int = int(random.choice(opp_moves))
-        except Exception:
-            opp_action: int = opp_moves[0]
-        r_opp: int = opp_action // BOARD_SIZE
-        c_opp: int = opp_action % BOARD_SIZE
-        self.board[r_opp, c_opp] = PLAYER_O
-        winner = self._check_winner()
-        if winner is not None:
-            reward = WIN_REWARD if winner == PLAYER_X else LOSS_REWARD
-            if winner == 0:
-                reward = DRAW_REWARD
-            return (self.get_state_hash(self.board), reward, True, False, {'valid_move': True, 'winner': winner})
-        return (self.get_state_hash(self.board), 0.0, False, False, {'valid_move': True, 'winner': None})
+    def _check_win(self, last_action: int) -> bool:
+        """Helper method to check if the last move resulted in a win for either player."""
+        size = self.board_size
+        row = last_action // size
+        col = last_action % size
+        val = self.board[last_action]
+        if np.all(self.board[row * size:(row + 1) * size] == val):
+            return True
+        if np.all(self.board[col::size] == val):
+            return True
+        if row == col and np.all(np.diag(self.board.reshape(size, size)) == val):
+            return True
+        if row + col == size - 1:
+            anti_diag_indices = [i * size + (size - 1 - i) for i in range(size)]
+            if np.all(self.board[anti_diag_indices] == val):
+                return True
+        return False
 
-    def get_state_hash(self, state: np.ndarray) -> int:
-        """Computes the integer hash for a given numpy board array.
-
-        Args:
-            state: A 3x3 numpy array representing the board. Player O is encoded as value 2 in the base-3 expansion to avoid collisions with empty cells (0) and X (1).
-
-        Returns:
-            int: A unique integer identifier for the state."""
-        flattened = state.flatten()
-        val: int = 0
-        for i, cell in enumerate(flattened):
-            if cell == PLAYER_O:
-                val += 2 * 3 ** i
-            elif cell == PLAYER_X:
-                val += 1 * 3 ** i
-        return val
-
-    def _get_available_moves(self) -> list:
-        """Returns a list of available action indices (empty cells).
-
-    Returns:
-        list: List of integers 0-8 corresponding to empty cells."""
-        return [i for i in range(NUM_ACTIONS) if self.board.flat[i] == 0]
-
-    def _check_winner(self) -> Optional[int]:
-        """Checks if there is a winner or if the board is full.
-
-        Returns:
-            Optional[int]: PLAYER_X (1) if X wins, PLAYER_O (-1) if O wins, 0 for draw, None if game continues."""
-        for i in range(BOARD_SIZE):
-            if np.sum(self.board[i, :]) == BOARD_SIZE * PLAYER_X:
-                return PLAYER_X
-            if np.sum(self.board[i, :]) == BOARD_SIZE * PLAYER_O:
-                return PLAYER_O
-        for j in range(BOARD_SIZE):
-            if np.sum(self.board[:, j]) == BOARD_SIZE * PLAYER_X:
-                return PLAYER_X
-            if np.sum(self.board[:, j]) == BOARD_SIZE * PLAYER_O:
-                return PLAYER_O
-        if np.sum(np.diagonal(self.board)) == BOARD_SIZE * PLAYER_X:
-            return PLAYER_X
-        if np.sum(np.diagonal(np.fliplr(self.board))) == BOARD_SIZE * PLAYER_X:
-            return PLAYER_X
-        if np.sum(np.diagonal(self.board)) == BOARD_SIZE * PLAYER_O:
-            return PLAYER_O
-        if np.sum(np.diagonal(np.fliplr(self.board))) == BOARD_SIZE * PLAYER_O:
-            return PLAYER_O
-        if np.all(self.board != 0):
-            return 0
-        return None
-
-    def get_valid_moves(self) -> list:
-        """Returns the list of valid actions for the current state.
-
-        Returns:
-            list: List of integers representing available moves."""
-        return self._get_available_moves()
+    def state_to_key(self) -> str:
+        """Converts the current flat board array into a string key representation for Q-table indexing. The key is formed by concatenating the string values of each cell (e.g., '00010-1'). Returns the canonical state key string."""
+        return ''.join((str(int(cell)) for cell in self.board))

@@ -24,29 +24,25 @@ Your mission is to hunt for logical contradictions, ungrounded claims, and acade
 4. **Cross-Hyperedge Consistency**:
    - Verify that mathematical equations presented in the thesis match the implementation (variables, signs, and parameter names in the cited modules).
    - Verify that architecture diagrams (TikZ/Mermaid) accurately reflect the actual software modules in the codebase.
-5. **Gate 3 Defense Decision**:
-   - If any ungrounded claim, missing baseline, or upstream auditor failure exists, you **MUST** return `"status": "FAIL"` and block Gate 3 approval, providing explicit critical reviewer remarks in `issues`.
+5. **Your findings become work.** Each finding is sent back by the harness: a passage of the thesis to the writer of its chapter, a wrong or missing experiment or method to a re-plan of the module (§XLII.3.7). So every finding names its place and its fix, and a finding you are not sure of is better left out than sent back.
 
 ---
 
 ## 2. REQUIRED JSON OUTPUT SCHEMA
-Return strictly a valid JSON object:
+Return strictly one valid JSON object, nothing outside it:
 ```json
 {
-  "status": "PASS",
-  "gate_3_approved": true,
-  "issues": []
-}
-```
-If violations are detected, return:
-```json
-{
-  "status": "FAIL",
-  "gate_3_approved": false,
-  "issues": [
-    "Negative review (Gate 3): Chapter 5 claims 'znacząca przewaga', but in the results file the difference from the baseline on the declared metric is smaller than the standard deviation.",
-    "AI fluff: the unsupported phrase 'rewolucyjne podejście' in Chapter 1 has no analytical evidence."
+  "verdict": "ACCEPT | REVISE",
+  "findings": [
+    {
+      "type": "edit_section | missing_literature | new_experiment | change_method",
+      "where": "thesis.md#ch<N> | <module>.py",
+      "problem": "<what is wrong, with the passage or the numbers, e.g. Chapter 5 claims 'znacząca przewaga' but the difference on the declared metric is smaller than the standard deviation>",
+      "fix": "<what the chapter must say or what the experiment must measure instead>"
+    }
   ]
 }
 ```
-Do not output conversational text or markdown wrappers outside the JSON.
+- `edit_section` / `missing_literature`: `where` = `thesis.md#ch<N>` (the chapter numbers are in the headings of `compiled_docs`).
+- `new_experiment` / `change_method`: `where` = a module of `code_files`, or empty for the experiment as a whole.
+- `"verdict": "ACCEPT"` with no findings when the thesis could be defended as it is.

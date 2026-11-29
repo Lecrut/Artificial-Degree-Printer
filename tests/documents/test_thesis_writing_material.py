@@ -161,6 +161,38 @@ def test_only_the_research_parameters_are_values_of_the_project(tmp_path: Path):
     assert typed_project_numbers("Agent uczył się przez 500 epizodów.", values) == ["500 (= \\ref_ast{config.py:N_EPISODES})"]
 
 
+def test_template_latex_in_a_chapter_is_reported_and_never_reaches_the_pdf(tmp_path: Path):
+    """02 of 28.11: an abstract with `otherlanguage` pasted into a chapter stopped the PDF three times (§XLII.3.4)."""
+    from adk.orchestration.verification.thesis_checks import front_matter_findings
+    from adk.tools.building.thesis_layout import _strip_front_matter
+
+    body = (
+        "Wnioski są takie.\n\n\\begin{abstract}\nStreszczenie.\n\\end{abstract}\n\n"
+        "\\begin{otherlanguage}{english}\n\\begin{abstract}\nAbstract.\n\\end{abstract}\n\\end{otherlanguage}\n"
+        "\\maketitle\nKoniec $x^2$.\n"
+    )
+    (tmp_path / "thesis.md").write_text("## Rozdział 5: Wnioski\n" + body, encoding="utf-8")
+    [finding] = front_matter_findings(tmp_path, "thesis.md#ch5")
+    assert "FRONT_MATTER_IN_CHAPTER [thesis.md, Chapter 5]" in finding and "\\begin{otherlanguage}" in finding
+    stripped = _strip_front_matter(body)
+    assert "abstract" not in stripped and "otherlanguage" not in stripped and "maketitle" not in stripped
+    assert "Wnioski są takie." in stripped and "Koniec $x^2$." in stripped
+
+
+def test_a_latex_error_is_located_in_its_chapter(tmp_path: Path):
+    """02 of 28.11: three rebuilds got the tail of the tectonic log and changed nothing (§XLII.3.3)."""
+    from adk.orchestration.verification.factual_audit import pdf_error_location
+
+    (tmp_path / "thesis.md").write_text("## Rozdział 1: Wstęp\nA.\n\n## Rozdział 5: Wnioski\nB.\n", encoding="utf-8")
+    tex = ["\\documentclass{x}", "\\begin{document}", "\\chapter{Wstęp}", "A.", "\\chapter{Wnioski}", "B.",
+           "\\begin{otherlanguage}{english}", "\\end{document}"]
+    (tmp_path / "thesis.compiled.tex").write_text("\n".join(tex), encoding="utf-8")
+    located = pdf_error_location("x\nerror: thesis.compiled.tex:7: Not loaded\ny", tmp_path)
+    assert "thesis.md#ch5" in located and "Not loaded" in located and "otherlanguage" in located
+    assert "outside the chapters" in pdf_error_location("error: thesis.compiled.tex:1: Undefined", tmp_path)
+    assert pdf_error_location("no error line here", tmp_path) == ""
+
+
 def test_a_claim_is_a_result_not_a_name_or_a_place_of_the_paper():
     from adk.tools.building.literature_engine import paper_claims
 

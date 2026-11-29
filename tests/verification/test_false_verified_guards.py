@@ -199,6 +199,50 @@ def test_a_module_with_magic_numbers_is_refused_and_a_test_is_not(tmp_path: Path
     assert static_defects(orch.workspace_dir, test_rel, h) == []
 
 
+_DETECTOR_IFACE = '"""Detector."""\n\nTHRESHOLD = 3.0\n\n\ndef detect(signal: list[float]) -> list[bool]:\n    """Flags the samples above THRESHOLD."""\n    ...\n\n\ndef log(signal: list[float]) -> None:\n    """Prints the signal."""\n    ...\n'
+_DETECTOR = '"""Detector."""\n\nTHRESHOLD = 3.0\n\n\ndef detect(signal: list[float]) -> list[bool]:\n    """Flags the samples above THRESHOLD."""\n    return [x > THRESHOLD for x in signal]\n\n\ndef log(signal: list[float]) -> None:\n    """Prints the signal."""\n    print(signal)\n'
+
+
+def test_tests_that_pass_for_an_implementation_doing_nothing_are_refused(tmp_path: Path):
+    """02 of 28.11: nine tests of the proposed detector checked shape, type and clean input only; a detector returning
+    `False` everywhere passed them all and scored 0 (§XLII.3.2)."""
+    from adk.hypergraph.oracles import vacuous_tests
+    from tests.support.orchestrator_sandbox import _orch
+    from tests.support.planned_projects import with_plan
+
+    orch = _orch(tmp_path)
+    tasks = [{"task_id": "T2", "target_node": "tests/test_detector.py", "description": "tests", "assigned_agent": "seed_tester"}]
+    h = with_plan(orch, {"detector.py": _DETECTOR_IFACE}, None, tasks)
+    (orch.workspace_dir / "detector.py").write_text(_DETECTOR, encoding="utf-8")
+    (orch.workspace_dir / "tests").mkdir(exist_ok=True)
+    test = orch.workspace_dir / "tests" / "test_detector.py"
+    header = "from detector import detect, log\n\n\n"
+    shape_only = "def test_shape():\n    assert len(detect([1.0, 9.0])) == 2\n\n\ndef test_clean():\n    assert not any(detect([0.0, 0.5]))\n"
+    test.write_text(header + shape_only, encoding="utf-8")
+    [finding] = vacuous_tests(orch.workspace_dir, "tests/test_detector.py", h)
+    assert finding.rule == "TEST_VACUOUS" and "detector.py" in finding.detail
+    test.write_text(header + shape_only + "\n\ndef test_spike():\n    assert detect([0.0, 9.0]) == [False, True]\n", encoding="utf-8")
+    assert vacuous_tests(orch.workspace_dir, "tests/test_detector.py", h) == []
+    test.write_text(header + "def test_log():\n    assert log([1.0]) is None\n", encoding="utf-8")
+    assert vacuous_tests(orch.workspace_dir, "tests/test_detector.py", h) == []  # nothing was neutralized: no verdict
+
+
+def test_the_figures_module_is_checked_for_magic_numbers_only_at_the_end(tmp_path: Path):
+    """02 and 03 of 28.11 spent 19 refusals on the figures modules' style numbers (§XLII.3.5, decision of the user)."""
+    from adk.hypergraph.oracles import figures_magic_numbers
+    from tests.support.orchestrator_sandbox import _orch
+    from tests.support.planned_projects import SPEC, with_plan
+
+    orch = _orch(tmp_path)
+    h = with_plan(orch, SPEC["interfaces"], SPEC["entrypoint"], [], [], [], SPEC["plots"])
+    plots = h.edges["R:run"].spec.get("plots", "").partition(":")[0]
+    assert plots == "plot_results.py"
+    (orch.workspace_dir / plots).write_text("def generate_plots() -> None:\n    width = 6.5\n    print(width * 180)\n", encoding="utf-8")
+    assert static_defects(orch.workspace_dir, plots, h) == []  # not at write time
+    [finding] = figures_magic_numbers(orch.workspace_dir, {"plots": f"{plots}:generate_plots"})  # at the end
+    assert finding.rule == "MAGIC_NUMBER" and finding.culprit == plots and "6.5" in finding.detail
+
+
 def test_a_partial_edit_is_not_refused_for_numbers_it_did_not_write(tmp_path: Path):
     """The baseline of task 03 has `2.0` in its code: a coder extending one function was refused for it."""
     orch, h = _planned(tmp_path)

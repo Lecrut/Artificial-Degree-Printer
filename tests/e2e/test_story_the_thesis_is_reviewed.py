@@ -69,6 +69,28 @@ def test_a_long_thesis_is_read_in_parts_and_a_late_reading_does_not_change_the_m
     assert all(p["can_change_method"] is False for p in seen)
 
 
+def test_the_red_team_is_heard_its_finding_sends_the_chapter_back(tmp_path: Path) -> None:
+    """02 of 28.11: the red team said five times that the proposed method scores 0 while the thesis calls it better;
+    as a warning nobody acted on it (§XLII.3.7). Its finding now joins the review round, even when the reviewer accepts."""
+    from adk.orchestration.common import _RunState
+    from tests.support.failed_vertex_project import _planned
+
+    orch, _h = _planned(tmp_path)
+    (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1: Wstęp\nMetoda jest lepsza.\n", encoding="utf-8")
+    redteam_answer = {"verdict": "REVISE", "findings": [
+        {"type": "edit_section", "where": "thesis.md#ch1", "problem": "Claims superiority; the method scores 0.", "fix": "Report the zeros and their cause."},
+        {"type": "edit_section", "where": "thesis.md#ch9", "problem": "p", "fix": "f"},  # no such chapter: dropped
+    ]}
+    orch._redteam_findings = orch._usable_redteam_findings(redteam_answer)
+    assert [f["where"] for f in orch._redteam_findings] == ["thesis.md#ch1"]
+    orch._call_agent = lambda *_a, **_k: {"status": "ok", "output": {"verdict": "ACCEPT", "findings": []}}
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[])
+    assert orch._review_thesis(state) is True
+    [task] = state.tasks
+    assert task["target_node"] == "thesis.md#ch1" and task["assigned_agent"] == "seed_writer" and "scores 0" in task["description"]
+    assert orch._redteam_findings == []  # heard once
+
+
 def test_a_finding_is_usable_only_with_a_place_a_problem_and_a_fix():
     output = {"verdict": "REVISE", "findings": [
         {"type": "edit_section", "where": "chapter 3", "problem": "p", "fix": "f"},

@@ -12,6 +12,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 from adk.hypergraph.model import Hypergraph, Violation
 from adk.tools.verification.contract_check import stub_source
@@ -194,7 +195,7 @@ def static_defects(workspace: str | Path, rel: str, h: Hypergraph, previous: str
         elif vertex.kind in ("code", "entry"):
             names = functions_without_return(source)
             rule, detail = "FUNCTION_NEVER_RETURNS", "the annotation promises a value, the body has no `return <value>` (is the answer cut off?): "
-            magic = _new_magic(source, previous)
+            magic = [] if rel == _figures_file(h) else _new_magic(source, previous)  # the figures module: at the end
         else:
             return []
     except SyntaxError:
@@ -203,6 +204,26 @@ def static_defects(workspace: str | Path, rel: str, h: Hypergraph, previous: str
     if magic:
         found.append(Violation("MAGIC_NUMBER", magic_number_detail(magic), rel, rel))
     return found
+
+
+def _figures_file(h: Hypergraph) -> str:
+    """The declared figures module (`plots` of R:run), checked for magic numbers only at the end (§XLII.3.5)."""
+    run = h.edges.get("R:run")
+    return str(run.spec.get("plots") or "").partition(":")[0] if run is not None else ""
+
+
+def figures_magic_numbers(workspace: str | Path, blueprint: Any) -> list[Violation]:
+    """The final defense's check of the figures module (§XLII.3.5, decision of the user): its style numbers are not
+    refused at every write — 02 and 03 of 28.11 spent 19 refusals on them — but the delivered module names them."""
+    plots = str((blueprint or {}).get("plots") or "").partition(":")[0] if isinstance(blueprint, dict) else ""
+    path = Path(workspace) / plots if plots else None
+    if path is None or not path.is_file():
+        return []
+    try:
+        magic = magic_numbers(path.read_text(encoding="utf-8"))
+    except SyntaxError:
+        return []
+    return [Violation("MAGIC_NUMBER", magic_number_detail(magic) + " (the figures module is checked at the end)", plots, plots)] if magic else []
 
 
 def magic_number_detail(magic: list[str]) -> str:
@@ -267,6 +288,125 @@ def validate_test_on_stubs(workspace: str | Path, test_rel: str, h: Hypergraph, 
         "TEST_INVALID_ON_STUBS",
         "against the stubs a test may fail only with NotImplementedError; these fail for a reason of their own: "
         + "; ".join(problems[:6]),
+        test_rel, test_rel,
+    )]
+
+
+# §XLII.3.2: appended to the module under test in a copy of the workspace. Every public function and method returns a
+# neutral value of what it really computed (zeros of the same shape, False, 0, the same length); a marker file says that
+# a neutral value differed from a real one at least once (else the tests could not have told them apart anyway).
+_NEUTRALIZER = '''
+
+# --- harness check: the neutral implementation (adk §XLII.3.2) ---
+def _adk_neutral(value):
+    try:
+        import numpy as _adk_np
+    except ImportError:
+        _adk_np = None
+    if _adk_np is not None and isinstance(value, _adk_np.ndarray):
+        return _adk_np.zeros_like(value)
+    if _adk_np is not None and isinstance(value, _adk_np.generic):
+        return type(value)(0)
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return type(value)(0)
+    if isinstance(value, list):
+        return [_adk_neutral(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_adk_neutral(v) for v in value)
+    if isinstance(value, dict):
+        return {k: _adk_neutral(v) for k, v in value.items()}
+    return value
+
+
+def _adk_changed(before, after):
+    try:
+        import numpy as _adk_np
+        if isinstance(before, _adk_np.ndarray):
+            return bool(_adk_np.any(before != after))
+    except Exception:
+        pass
+    try:
+        return bool(before != after)
+    except Exception:
+        return False
+
+
+def _adk_wrap(fn):
+    import functools
+    import os
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        value = fn(*args, **kwargs)
+        neutral = _adk_neutral(value)
+        if _adk_changed(value, neutral):
+            open(os.environ["ADK_NEUTRAL_MARK"], "a").close()
+        return neutral
+    return wrapper
+
+
+import inspect as _adk_inspect
+
+for _adk_name, _adk_obj in list(globals().items()):
+    if _adk_name.startswith("_"):
+        continue
+    if _adk_inspect.isfunction(_adk_obj) and _adk_obj.__module__ == __name__:
+        globals()[_adk_name] = _adk_wrap(_adk_obj)
+    elif _adk_inspect.isclass(_adk_obj) and _adk_obj.__module__ == __name__:
+        for _adk_m, _adk_f in list(vars(_adk_obj).items()):
+            if not _adk_m.startswith("_") and _adk_inspect.isfunction(_adk_f):
+                setattr(_adk_obj, _adk_m, _adk_wrap(_adk_f))
+'''
+
+
+def vacuous_tests(workspace: str | Path, test_rel: str, h: Hypergraph, timeout: int = 120) -> list[Violation]:
+    """§XLII.3.2: the tests of a module pass even when every function of the module returns a neutral value of what it
+    computed (zeros of the same shape, False, 0): they check the shape and the type, never the result. 02 of 28.11: nine
+    tests of an anomaly detector passed for a detector that returned `False` everywhere, and its scores were 0.
+    Judged only once the module has an implementation, and only when a neutral value really differed from a real one."""
+    root = Path(workspace)
+    module = h.tested_module(test_rel)
+    module_file = root / module if module else None
+    if module_file is None or not module_file.is_file() or is_stub(module_file.read_text(encoding="utf-8")):
+        return []
+    with tempfile.TemporaryDirectory(prefix="adk_neutral_") as tmp:
+        sandbox = Path(tmp)
+        for path in root.rglob("*.py"):
+            if "__pycache__" in path.parts:
+                continue
+            rel = path.relative_to(root).as_posix()
+            target = sandbox / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source = path.read_text(encoding="utf-8")
+            target.write_text(source + _NEUTRALIZER if rel == module else source, encoding="utf-8")
+        for extra in ("conftest.py", "pytest.ini", "pyproject.toml"):
+            if (root / extra).is_file() and not (sandbox / extra).exists():
+                shutil.copy2(root / extra, sandbox / extra)
+        report, mark = sandbox / "_junit.xml", sandbox / "_neutral_mark"
+        env = {**os.environ, "PYTHONPATH": str(sandbox), "ADK_NEUTRAL_MARK": str(mark)}
+        try:
+            subprocess.run(
+                [sys.executable, "-m", "pytest", test_rel, "-q", "-p", "no:cacheprovider", "--import-mode=importlib",
+                 f"--junitxml={report}", "--tb=no"],
+                cwd=str(sandbox), env=env, capture_output=True, text=True, timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return []  # a hang is judged by the real run
+        if not report.exists() or not mark.exists():
+            return []
+        cases = list(ET.parse(report).getroot().iter("testcase"))
+        failed = [c for c in cases if c.findall("failure") or c.findall("error")]
+        skipped = [c for c in cases if c.findall("skipped")]
+    if not cases or failed or len(skipped) == len(cases):
+        return []
+    return [Violation(
+        "TEST_VACUOUS",
+        f"every test passes when each function of {module} returns a neutral value of its result (zeros of the same "
+        "shape, False, 0): the tests check the shape and the type, never what the code computes. Add a test of each "
+        "behaviour that an implementation doing nothing fails (an obvious injected anomaly is detected, a known shortest "
+        "path is found, a known value is returned for a known input)",
         test_rel, test_rel,
     )]
 

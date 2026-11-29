@@ -8,9 +8,10 @@ from typing import Any
 from adk.orchestration.verification.attribution import _is_test, _neighbour_behind_plan, _pytest_culprits, _suspect_test, _traceback_culprit, _traceback_files
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.verification.factual_audit import thesis_missing_chapters
-from adk.orchestration.verification.thesis_checks import abstract_findings, typed_number_findings
+from adk.orchestration.verification.thesis_checks import abstract_findings, front_matter_findings, typed_number_findings
 from adk.core.models import ValidationReport, read_json_state, write_json_state
 from adk.hypergraph import Hypergraph
+from adk.hypergraph.oracles import figures_magic_numbers as _figures_magic_numbers
 from adk.tools.verification import (
     check_entrypoint_parameters,
     check_parameter_closure,
@@ -126,6 +127,8 @@ class VerificationMixin:
             self._spec_violations(scope_paths)
             + self._unimplemented(None if is_final_gate else {node_path})
         ) if code_checked else []
+        if is_final_gate and code_checked:
+            spec_found += _figures_magic_numbers(self.workspace_dir, blueprint_now)
         contract_violations += [str(v) for v in spec_found]
         if code_checked:
             test_res["errors"] = self._without_stub_failures(list(test_res.get("errors") or []))
@@ -171,6 +174,13 @@ class VerificationMixin:
                 test_res["errors"] += missing + extra + (degenerate if not missing else [])
                 test_res["status"] = "FAIL"
                 self._mark_results("stale", "METRICS_FAILED", only="verified")  # the file exists but is not what the plan declared (§XXXVII.2)
+        # A module the experiment runs is judged on metrics that measure nothing too: the change of 02 (28.11) that
+        # turned the proposed method's scores into zeros was in the detector, verified long after the entrypoint (§XLII.3.1).
+        elif not is_final_gate and h is not None and (run := h.edges.get("R:run")) is not None and run.members.get(node_path) in ("P", "C"):
+            if degenerate := _degenerate_metrics(self.workspace_dir):
+                test_res["errors"] += degenerate
+                test_res["status"] = "FAIL"
+                self._mark_results("stale", "METRICS_FAILED", only="verified")
 
         if is_doc_scope and not is_final_gate:
             code_audit = {
@@ -223,6 +233,7 @@ class VerificationMixin:
                 parameters = str(blueprint_now.get("parameters") or "") if isinstance(blueprint_now, dict) else ""
                 ref_errors.extend(typed_number_findings(self.workspace_dir, str(target_node), is_final_gate, parameters or None))
                 ref_errors.extend(abstract_findings(self.workspace_dir, h, str(target_node)))
+                ref_errors.extend(front_matter_findings(self.workspace_dir, str(target_node), is_final_gate))
 
                 if is_final_gate and getattr(self, "multi_cycle_waves", False):
                     md_thesis = self.workspace_dir / "thesis.md"
@@ -353,9 +364,14 @@ class VerificationMixin:
         # too, against the docstring of `_declared_vs_measured_metrics`).
         unmeasured = {texts.metric_not_measured(m) for m in declared_metrics}
         metric_errors = [f for f in metric_findings if f in unmeasured] if is_final_gate else []
+        if is_final_gate:  # and metrics that measure nothing (§XLII.3.1: 02 defended a method scoring 0 in every run)
+            metric_errors += _degenerate_metrics(self.workspace_dir)
         if is_final_gate:
-            # The red team's own findings are warnings; the defense is blocked by code, pointers (above) and by
-            # metrics declared in the plan that the results do not contain (counted by the harness).
+            # The defense is blocked by code, pointers (above) and metrics (counted by the harness). The red team does
+            # not block it, but it is heard (§XLII.3.7: in 02 of 28.11 it said five times "the proposed method scores 0,
+            # the thesis calls it better" and nobody acted): its findings join the next round of the thesis review,
+            # which sends a chapter to its writer or a module to a re-plan.
+            self._redteam_findings = self._usable_redteam_findings(redteam_audit)
             opinion_warnings += [str(i) for i in (redteam_audit.get("issues") or [])]
             redteam_audit["issues"] = metric_errors
             redteam_audit["status"] = "FAIL" if metric_errors else "PASS"

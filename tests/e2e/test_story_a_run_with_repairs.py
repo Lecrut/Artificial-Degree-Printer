@@ -58,7 +58,7 @@ def _e2e(tmp_path: Path, implement_entry: bool = True) -> tuple[dict, list[str],
         target = str(payload.get("target_file") or "")
         built.append(target)
         if target.startswith("tests/"):
-            return {"test_code": "from src.game import play\n\n\ndef test_play():\n    assert play(0) >= 0\n", "test_file": target}
+            return {"test_code": "from src.game import play\n\n\ndef test_play():\n    assert play(0) == 1  # (0 + N_GAMES) % PLAYERS: a check of the result, not of its type\n", "test_file": target}
         if target in _E2E_IMPL:
             source = _E2E_IMPL[target] if implement_entry or target != "src/experiment.py" else _E2E_EXPERIMENT
             return {"files": [{"filename": target, "content": source}], "summary": "impl"}

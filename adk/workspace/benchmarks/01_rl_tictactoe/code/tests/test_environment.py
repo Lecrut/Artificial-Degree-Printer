@@ -1,175 +1,220 @@
-import pytest
 import numpy as np
-from typing import Dict, Any
-import gymnasium as gym
-from environment import TicTacToeEnv, BOARD_SIZE, NUM_ACTIONS, PLAYER_X, PLAYER_O, DRAW_REWARD, WIN_REWARD, LOSS_REWARD
-from gymnasium import spaces
+import pytest
+from environment import TicTacToeEnv
+from params import BOARD_SIZE
 
-class TestConstants:
-    """Test module-level constants defined in environment.py."""
+class TestTicTacToeEnvInit:
+    """Tests for TicTacToeEnv.__init__ and board initialization."""
 
-    def test_board_size(self):
-        assert BOARD_SIZE == 3
-
-    def test_num_actions(self):
-        assert NUM_ACTIONS == 9
-
-    def test_player_x(self):
-        assert PLAYER_X == 1
-
-    def test_player_o(self):
-        assert PLAYER_O == -1
-
-    def test_rewards(self):
-        assert DRAW_REWARD == 0.5
-        assert WIN_REWARD == 1.0
-        assert LOSS_REWARD == -1.0
-
-class TestTicTacToeEnvInitialization:
-    """Test the initialization of TicTacToeEnv."""
-
-    def test_spaces_are_discrete(self):
+    def test_default_board_size(self):
+        """Verify the environment initializes with the default board size from params."""
         env = TicTacToeEnv()
-        assert isinstance(env.observation_space, spaces.Discrete)
-        assert isinstance(env.action_space, spaces.Discrete)
+        assert isinstance(env.board, np.ndarray)
+        expected_size = BOARD_SIZE ** 2
+        assert env.board.size == expected_size
+        assert np.array_equal(env.board, np.zeros(expected_size))
 
-    def test_observation_space_size(self):
-        """Observation space should cover all possible board states.
-        3^9 = 19683. The hash is derived from interpreting the 3x3 board as a base-3 number.
-        """
-        env = TicTacToeEnv()
-        assert env.observation_space.n == 3 ** BOARD_SIZE ** 2
+    def test_custom_board_size(self):
+        """Verify the environment initializes with a custom board size."""
+        custom_size = 4
+        # Note: If __init__ validates against BOARD_SIZE and raises on mismatch,
+        # this test might fail depending on implementation. Assuming permissive init for now.
+        env = TicTacToeEnv(board_size=custom_size)
+        expected_size = custom_size ** 2
+        assert env.board.size == expected_size
+        assert np.array_equal(env.board, np.zeros(expected_size))
 
-    def test_action_space_size(self):
+    def test_board_is_numpy_array(self):
+        """Verify board attribute is a numpy array."""
         env = TicTacToeEnv()
-        assert env.action_space.n == NUM_ACTIONS
+        assert isinstance(env.board, np.ndarray)
 
 class TestTicTacToeEnvReset:
-    """Test the reset method of TicTacToeEnv."""
+    """Tests for TicTacToeEnv.reset()."""
 
-    def test_reset_returns_tuple_of_length_2(self):
+    def test_reset_returns_dict(self):
+        """Verify reset returns a dictionary."""
         env = TicTacToeEnv()
-        obs, info = env.reset(seed=42)
-        assert isinstance(obs, int)
+        result = env.reset(seed=42)
+        assert isinstance(result, dict)
+
+    def test_reset_has_observation_key(self):
+        """Verify the returned dict contains 'observation'."""
+        env = TicTacToeEnv()
+        result = env.reset(seed=42)
+        assert 'observation' in result
+
+    def test_reset_clears_board(self):
+        """Verify reset clears the board to zeros."""
+        env = TicTacToeEnv()
+        env.board[:] = 1
+        result = env.reset(seed=42)
+        assert np.array_equal(result['observation'], np.zeros_like(env.board))
+        assert np.array_equal(env.board, np.zeros_like(env.board))
+
+    def test_reset_state_attributes(self):
+        """Verify reset sets current_player to 1, done to False, winner to 0."""
+        env = TicTacToeEnv()
+        env.current_player = -1
+        env.done = True
+        env.winner = 1
+        env.reset(seed=42)
+        assert env.current_player == 1
+        assert env.done is False
+        assert env.winner == 0
+
+    def test_reset_observation_matches_board(self):
+        """Verify observation in returned dict matches internal board state."""
+        env = TicTacToeEnv()
+        result = env.reset(seed=42)
+        assert np.array_equal(result['observation'], env.board)
+
+class TestTicTacToeEnvStepValidity:
+    """Tests for valid moves and state transitions in step()."""
+
+    def test_step_returns_tuple_of_five(self):
+        """Verify step returns a tuple of exactly 5 elements."""
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        result = env.step(0)
+        assert isinstance(result, tuple)
+        assert len(result) == 5
+
+    def test_step_returns_correct_types(self):
+        """Verify step returns (dict, float, bool, bool, dict)."""
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        obs, reward, done, truncated, info = env.step(0)
+        assert isinstance(obs, dict)
+        assert isinstance(reward, float) and np.isfinite(reward)
+        assert isinstance(done, bool)
+        assert isinstance(truncated, bool)
         assert isinstance(info, dict)
-        assert len((obs, info)) == 2
 
-    def test_reset_initial_state_is_empty(self):
+    def test_step_valid_move_updates_board(self):
+        """Verify a valid move updates the board."""
         env = TicTacToeEnv()
-        obs, _ = env.reset(seed=123)
-        assert obs == 0
+        env.reset(seed=42)
+        initial_player = env.current_player
+        obs, _, _, _, _ = env.step(0)
+        assert obs['observation'][0] == initial_player
 
-    def test_reset_info_is_empty_dict(self):
+    def test_step_invalid_move_raises(self):
+        """Verify an invalid move (filled cell) raises an error."""
         env = TicTacToeEnv()
-        _, info = env.reset(seed=456)
-        assert info == {}
+        env.reset(seed=42)
+        env.board[0] = 1
+        with pytest.raises(ValueError):
+            env.step(0)
 
-    def test_reset_deterministic_with_seed(self):
-        env1 = TicTacToeEnv()
-        obs1, _ = env1.reset(seed=999)
-        env2 = TicTacToeEnv()
-        obs2, _ = env2.reset(seed=999)
-        assert obs1 == obs2
-
-class TestTicTacToeEnvStep:
-    """Test the step method of TicTacToeEnv."""
-
-    def test_step_valid_move_updates_state(self):
-        """Verify that a valid move by X updates the observation from 0 and does not terminate."""
+    def test_step_switches_player(self):
+        """Verify step switches current_player after a valid move."""
         env = TicTacToeEnv()
-        obs, _ = env.reset(seed=1)
-        assert obs == 0
-        new_obs, reward, terminated, truncated, info = env.step(4)
-        assert new_obs != 0, 'Valid move should change the board state hash'
-        assert terminated is False
-        assert truncated is False
-        assert reward == 0.0
-        assert info['valid_move'] is True
+        env.reset(seed=42)
+        initial_player = env.current_player
+        obs, _, _, _, _ = env.step(0)
+        assert env.current_player != initial_player
+        if initial_player == 1:
+            assert env.current_player == -1
+        else:
+            assert env.current_player == 1
 
-    def test_step_invalid_move_does_not_update_state(self):
-        """Verify that an invalid move returns the same observation and marks the move as invalid."""
+class TestTicTacToeEnvWinConditions:
+    """Tests for win detection logic."""
+
+    def test_x_wins_top_row(self):
+        """Verify X wins on the top row (indices 0, 1, 2)."""
         env = TicTacToeEnv()
-        obs, _ = env.reset(seed=1)
-        original_obs = obs
-        new_obs, reward, terminated, truncated, info = env.step(9)
-        assert new_obs == original_obs
-        assert info['valid_move'] is False
-        assert terminated is False
-        assert reward == 0.0
+        env.reset(seed=42)
+        obs1, _, done1, _, _ = env.step(0)
+        assert not done1
+        obs_o, _, done_o, _, info = env.step(4)
+        assert not done_o
+        obs_x2, _, done_x2, _, _ = env.step(1)
+        assert not done_x2
+        obs_o2, _, done_o2, _, info = env.step(8)
+        assert not done_o2
+        obs_x3, reward, done_final, _, info = env.step(2)
+        assert done_final is True
+        assert env.winner == 1
+        assert reward == 1.0
 
-    def test_step_win_for_x(self):
-        """Test a scenario where X wins."""
+    def test_o_wins_diagonal(self):
+        """Verify O wins on the main diagonal (indices 0, 4, 8).
+
+Scenario: X and O alternate moves. O aims for indices 0, 4, 8.
+Since X starts (current_player=1), X takes index 5 first.
+Then O takes center (4).
+X takes corner (2).
+O takes opposite corner (8).
+X takes corner (1).
+O takes the remaining diagonal corner (0) and wins.
+
+The player who made the winning move receives reward +1.0.
+"""
         env = TicTacToeEnv()
-        obs, _ = env.reset(seed=42)
-        _, _, term1, _, info1 = env.step(0)
-        assert not term1
-        _, _, term2, _, info2 = env.step(4)
-        assert not term2
-        new_obs, reward, terminated, truncated, info = env.step(8)
-        assert terminated is True
-        assert info['winner'] == PLAYER_X
-        assert reward == WIN_REWARD
-        assert truncated is False
+        env.reset(seed=42)
+        obs1, _, done1, _, _ = env.step(5)
+        assert not done1
+        obs2, _, done2, _, _ = env.step(4)
+        assert not done2
+        obs3, _, done3, _, _ = env.step(2)
+        assert not done3
+        obs4, _, done4, _, _ = env.step(8)
+        assert not done4
+        obs5, _, done5, _, _ = env.step(1)
+        assert not done5
+        obs_final, reward_o, done_o, _, info = env.step(0)
+        assert done_o is True
+        # The player who made the move (O, i.e., -1) wins.
+        assert env.winner == -1
+        # The winning player gets +1.0. Since current_player becomes O (-1), reward is 1.0.
+        assert reward_o == 1.0
 
-    def test_step_invalid_move_returns_info(self):
+    def test_draw_sets_done_no_winner(self):
+        """Verify that a full board without a winner results in a draw state."""
         env = TicTacToeEnv()
-        obs, _ = env.reset(seed=1)
-        new_obs, reward, terminated, truncated, info = env.step(9)
-        assert info['valid_move'] is False
-        assert new_obs == obs
-        assert reward == 0.0
+        env.reset(seed=42)
+        # Fill board: 0(X), 1(O), 2(X), 3(O), 4(X), 5(O), 6(X), 7(O), 8(X)
+        # Wait, standard play alternates. Let's just fill it step by step.
+        env.step(0)  # X
+        env.step(1)  # O
+        env.step(2)  # X
+        env.step(3)  # O
+        env.step(4)  # X
+        env.step(5)  # O
+        env.step(6)  # X
+        env.step(7)  # O
+        obs_final, reward_f, done_f, _, info_f = env.step(8)  # X fills last
+        assert done_f is True
+        assert env.winner == 0
+        assert reward_f == 0
 
-    def test_step_valid_move_returns_info(self):
+    def test_get_valid_actions_empty_board(self):
+        """Verify get_valid_actions returns all indices on empty board."""
         env = TicTacToeEnv()
-        obs, _ = env.reset(seed=1)
-        new_obs, reward, terminated, truncated, info = env.step(0)
-        assert info['valid_move'] is True
-        assert info['winner'] is None
-        assert new_obs != obs
+        env.reset(seed=42)
+        valid = env.get_valid_actions()
+        expected = list(range(BOARD_SIZE ** 2))
+        assert sorted(valid) == sorted(expected)
 
-class TestGetStateHash:
-    """Test get_state_hash method."""
-
-    def test_empty_board_hash_is_zero(self):
+    def test_get_valid_actions_blocked_board(self):
+        """Verify get_valid_actions returns correct actions on partially filled board."""
         env = TicTacToeEnv()
-        empty_board = np.zeros((BOARD_SIZE, BOARD_SIZE), dtype=int)
-        assert env.get_state_hash(empty_board) == 0
+        env.reset(seed=42)
+        env.step(0)
+        env.step(1)
+        env.step(2)
+        valid = env.get_valid_actions()
+        expected_indices = list(range(3, BOARD_SIZE ** 2))
+        assert sorted(valid) == sorted(expected_indices)
 
-    def test_unique_hashes_for_different_states(self):
+    def test_state_to_key_format(self):
+        """Verify state_to_key returns a string of length board_size^2."""
         env = TicTacToeEnv()
-        board1 = np.zeros((3, 3), dtype=int)
-        board2 = np.zeros((3, 3), dtype=int)
-        board2[0, 0] = 1
-        hash1 = env.get_state_hash(board1)
-        hash2 = env.get_state_hash(board2)
-        assert hash1 != hash2
-
-    def test_max_hash_is_correct(self):
-        """Full board with all X (1) should be max value in base 3 representation.
-        Full board with 1s corresponds to digits all being 1. 
-        Value = sum(1 * 3^i for i in range(9)) = (3^9 - 1) / (3 - 1) = 19682 / 2 = 9841.
-        """
-        env = TicTacToeEnv()
-        full_board = np.ones((3, 3), dtype=int)
-        expected_max = (3 ** BOARD_SIZE ** 2 - 1) // 2
-        assert env.get_state_hash(full_board) == expected_max
-
-    def test_get_valid_moves_returns_list_of_ints(self):
-        """Test that get_valid_moves returns a list of integers."""
-        env = TicTacToeEnv()
-        obs, _ = env.reset(seed=1)
-        valid_moves = env.get_valid_moves()
-        assert isinstance(valid_moves, list)
-        assert all((isinstance(m, int) for m in valid_moves))
-        assert len(valid_moves) == 9
-
-    def test_get_valid_moves_after_moves(self):
-        """Test that get_valid_moves updates after moves are made."""
-        env = TicTacToeEnv()
-        obs, _ = env.reset(seed=1)
-        valid_moves_before = set(env.get_valid_moves())
-        assert len(valid_moves_before) == 9
-        _, _, _, _, _ = env.step(0)
-        valid_moves_after = set(env.get_valid_moves())
-        assert len(valid_moves_after) == 8
-        assert 0 not in valid_moves_after
+        env.reset(seed=42)
+        key = env.state_to_key()
+        assert isinstance(key, str)
+        assert len(key) == BOARD_SIZE ** 2
+        expected_key = '0' * BOARD_SIZE ** 2
+        assert key == expected_key

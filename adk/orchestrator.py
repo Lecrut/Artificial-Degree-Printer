@@ -187,8 +187,9 @@ class NeuroSymbolicOrchestrator(
                     return replanned["stop"]
                 continue
 
-            # A task that failed for another vertex's fault runs once more when that vertex has been repaired (§XXXII P1).
-            if self._requeue_blamed(state):
+            # A task that failed for another vertex's fault runs once more when that vertex has been repaired (§XXXII P1);
+            # a chapter whose results changed their conclusion after it was verified is written again (§XLII.5).
+            if self._requeue_blamed(state) + self._requeue_stale_chapters(state):
                 continue
 
             # A failed task leaves the workspace in an unknown state: audit it before defending the thesis.
@@ -221,6 +222,9 @@ class NeuroSymbolicOrchestrator(
                 stop = self._next_generation(state, final_report)
                 if stop is not None:
                     return stop
+                continue
+
+            if self._requeue_stale_chapters(state):  # the defense may have run the experiment again (Φ_R) and changed a conclusion
                 continue
 
             # The whole thesis read with its values (§XLI.5 C): its findings send sections or the method back.

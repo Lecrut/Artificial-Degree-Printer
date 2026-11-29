@@ -38,6 +38,29 @@ def _similarity(a: str, b: str) -> float:
     return len(ta & tb) / len(ta | tb) if ta and tb else 0.0
 
 
+# §XLII.3.8: the same rule in other words. 03 of 28.11 gave `plan_module` nine paraphrases of "use the existing baseline"
+# (Jaccard 0.25-0.35, under the 0.6 bar). The stems of the words that carry the meaning, without the words every rule
+# has, and their overlap with the shorter rule: paraphrases scored 0.32-0.52 on the rules of 02 and 03, rules on other
+# topics at most 0.23.
+PARAPHRASE_OVERLAP = 0.3
+_STEM_CHARS = 6
+_GENERIC_WORDS = set(
+    "when that with this from because module modules rather than must should explicitly ensure verify strictly which "
+    "their there into such like also each every other about across before after while where your they them those these "
+    "then only same used uses using designing design defining define interface interfaces function functions planned "
+    "plan code data value values make sure always never instead does will would could".split()
+)
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:_STEM_CHARS] for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in _GENERIC_WORDS}
+
+
+def _paraphrase_overlap(a: str, b: str) -> float:
+    sa, sb = _stems(a), _stems(b)
+    return len(sa & sb) / min(len(sa), len(sb)) if sa and sb else 0.0
+
+
 def rule_rejection_reason(rule: str, forbidden_names: set[str], existing_rules: list[str]) -> str | None:
     """Why a proposed learned rule must not enter a prompt, or None when it may (§IV.6.3 B).
 
@@ -52,7 +75,7 @@ def rule_rejection_reason(rule: str, forbidden_names: set[str], existing_rules: 
     if _HARNESS_TOPICS.search(rule):
         return "concerns what the harness enforces (syntax, answer shape, imports)"
     for old in existing_rules:
-        if _similarity(rule, old) >= 0.6:
+        if _similarity(rule, old) >= 0.6 or _paraphrase_overlap(rule, old) >= PARAPHRASE_OVERLAP:
             return f"repeats an existing rule: {old[:80]}"
     return None
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from adk.hypergraph import Hypergraph
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.verification.factual_audit import _chapter_number
-from adk.tools.building.thesis_layout import ABSTRACT_FILE
+from adk.tools.building.thesis_layout import ABSTRACT_FILE, FRONT_MATTER
 from adk.tools.verification.literal_numbers import literature_numbers_without_pointer, project_values, typed_project_numbers
 
 _CHAPTER_HEADING = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
@@ -43,6 +43,23 @@ def typed_number_findings(workspace: Path, target_node: str, whole_thesis: bool 
             found.append(texts.typed_project_numbers(number, typed))
         if number in sections and (cited := literature_numbers_without_pointer(sections[number])):
             found.append(texts.literature_numbers_without_pointer(number, cited))
+    return found
+
+
+def front_matter_findings(workspace: Path, target_node: str, whole_thesis: bool = False) -> list[str]:
+    """LaTeX that belongs to the template typed into a chapter (§XLII.3.4: 02 of 28.11 pasted `\\begin{abstract}` and
+    `\\begin{otherlanguage}{english}` into the thesis; the PDF failed three times and ended the run)."""
+    thesis = workspace / "thesis.md"
+    if not thesis.is_file():
+        return []
+    sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
+    _, _, anchor = target_node.partition("#ch")
+    wanted = sorted(sections) if whole_thesis else [int(anchor)] if anchor.isdigit() else []
+    found: list[str] = []
+    for number in wanted:
+        hits = sorted(set(FRONT_MATTER.findall(sections.get(number, ""))))
+        if hits:
+            found.append(texts.front_matter_in_chapter(number, hits))
     return found
 
 

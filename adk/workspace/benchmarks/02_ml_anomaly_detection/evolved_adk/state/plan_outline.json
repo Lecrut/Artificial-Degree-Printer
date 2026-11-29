@@ -1,135 +1,132 @@
 {
   "modules": [
     {
-      "file": "params.py",
-      "purpose": "Central configuration module holding all research parameters, experimental settings, and random seed management.",
+      "file": "parameters.py",
+      "purpose": "Central module holding all research parameters (channels, noise levels, anomaly rates, ensemble size, repetitions) and random seeds.",
       "depends_on": [],
       "provides": [
-        "RANDOM_SEEDS: list[int]",
-        "NUM_REPETITIONS: int",
-        "CHANNEL_COUNT: int",
-        "SEQUENCE_LENGTH: int",
-        "NORMAL_MEAN: float",
-        "NORMAL_STD: float",
+        "N_CHANNELS: int",
+        "SEQ_LENGTH: int",
         "NOISE_STD: float",
-        "SUBSPACE_SIZE_RATIO: float",
-        "NUM_EIGEN_DECOMPOSITIONS: int",
-        "Z_THRESHOLD: float",
         "ANOMALY_RATE: float",
-        "ANOMALY_MAGNITUDE: float"
+        "ANOMALY_AMPLITUDE: float",
+        "SUBSPACE_DIM: int",
+        "N_ESTIMATORS: int",
+        "N_REPETITIONS: int",
+        "RANDOM_SEEDS: list[int]"
       ]
     },
     {
-      "file": "data_generator.py",
-      "purpose": "Generates synthetic multi-channel physiological telemetry data with ground-truth anomaly locations.",
+      "file": "data_generation.py",
+      "purpose": "Generates synthetic multi-channel physiological telemetry data with injected anomalies for training and testing.",
       "depends_on": [
-        "params.py"
+        "parameters.py"
       ],
       "provides": [
-        "generate_signal(random_state: int) -> tuple[np.ndarray, np.ndarray]"
+        "generate_dataset(n_samples: int, n_channels: int, seq_length: int) -> tuple[np.ndarray, np.ndarray]"
       ]
     },
     {
-      "file": "detector_baseline.py",
-      "purpose": "Implements the static univariate Z-score anomaly detector serving as the baseline comparison.",
+      "file": "baseline_zscore.py",
+      "purpose": "Implements the static univariate Z-score anomaly detector used as the baseline method.",
       "depends_on": [
-        "params.py"
+        "parameters.py"
       ],
       "provides": [
-        "detect_zscore(signal: np.ndarray) -> np.ndarray"
+        "ZScoreDetector: class",
+        "ZScoreDetector.__init__(self, threshold: float)",
+        "ZScoreDetector.fit(self, X_train: np.ndarray) -> None",
+        "ZScoreDetector.predict_scores(self, X_test: np.ndarray) -> np.ndarray"
       ]
     },
     {
-      "file": "detector_proposed.py",
-      "purpose": "Implements the random subspace ensemble anomaly detector with robust normalization and shape handling.",
+      "file": "ensemble_rsd.py",
+      "purpose": "Implements the Random Subspace Detector ensemble, aggregating multiple subspace-based detectors.",
       "depends_on": [
-        "params.py"
+        "parameters.py"
       ],
       "provides": [
-        "detect_subspace_ensemble(signal: np.ndarray, n_estimators: int) -> np.ndarray"
+        "RSDetector: class",
+        "RSDetector.__init__(self, subspace_dim: int, n_estimators: int)",
+        "RSDetector.fit(self, X_train: np.ndarray) -> None",
+        "RSDetector.predict_scores(self, X_test: np.ndarray) -> np.ndarray"
       ]
     },
     {
-      "file": "metrics.py",
-      "purpose": "Computes precision, recall, and F1-score from ground truth and predicted anomaly masks.",
-      "depends_on": [],
-      "provides": [
-        "compute_metrics(gt_mask: np.ndarray, pred_mask: np.ndarray) -> dict[str, float]"
-      ]
-    },
-    {
-      "file": "experiment.py",
-      "purpose": "Runs the full experiment loop across repetitions and seeds, aggregating results into a CSV file.",
+      "file": "evaluation.py",
+      "purpose": "Runs detection logic for both baseline and ensemble on a single dataset split, computes continuous scores, and returns metric dictionaries.",
       "depends_on": [
-        "params.py",
-        "data_generator.py",
-        "detector_baseline.py",
-        "detector_proposed.py",
-        "metrics.py"
+        "baseline_zscore.py",
+        "ensemble_rsd.py"
+      ],
+      "provides": [
+        "evaluate(detector_type: str, X_train: np.ndarray, X_test: np.ndarray, y_test: np.ndarray) -> dict[str, float]"
+      ]
+    },
+    {
+      "file": "experiment_run.py",
+      "purpose": "Executes the full experimental loop: data generation, evaluation across all repetitions, and writes results.csv.",
+      "depends_on": [
+        "data_generation.py",
+        "evaluation.py",
+        "parameters.py"
       ],
       "provides": [
         "run_experiment() -> None"
       ]
     },
     {
-      "file": "plots.py",
-      "purpose": "Reads experiment results and generates comparative bar charts for the thesis figures.",
+      "file": "plots_figure.py",
+      "purpose": "Reads results.csv and generates comparative visualizations of the ensemble vs baseline performance.",
       "depends_on": [],
       "provides": [
-        "FIG_WIDTH: float",
-        "FIG_HEIGHT: float",
-        "BAR_WIDTH: float",
-        "LINE_WIDTH: int",
-        "OPACITY: float",
-        "BACKGROUND_ALPHA: float",
-        "ERROR_COLOR: str",
-        "CAPSIZE_SIZE: int",
-        "plot_results() -> None"
+        "generate_plots() -> None"
       ]
     }
   ],
-  "entrypoint": "experiment.py:run_experiment",
-  "plots": "plots.py:plot_results",
+  "entrypoint": "experiment_run.py:run_experiment",
+  "plots": "plots_figure.py:generate_plots",
   "academic_blueprint": {
     "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
-    "thesis_statement": "Komitety detektorów działających na losowych podprzestrzeniach cech wykrywają anomalie w szumnych, wielokanałowych sygnałach fizjologicznych skuteczniej niż statyczny detektor oparty na wartości Z, głównie dzięki odporności na zakłócenia kanałowe i korelacje międzykanałowe.",
-    "baseline_comparison": "Statyczny, jednowymiarowy detektor oparty na wartości Z (Z-score), porównywany na tym samym syntetycznym zbiorze danych z wstrzykniętymi anomaliami pod względem metryk F1, Precyzji i Czułości.",
-    "baseline_source": "none: Brak publikacji w dostarczonym wykazie literatury opisujących prostą implementację detektora Z-score jako metody bazowej dla telemetrii; metoda jest klasycznym podejściem statystycznym.",
-    "parameters": "params.py",
+    "thesis_statement": "Komitety detektorów działających na losowych podprzestrzeniach cech wykrywają anomalie w szumnej telemetrii fizjologicznej ze znacznie wyższą czułością (Recall) i dokładnością (Accuracy) niż statyczny, jednowymiarowy detektor oparty na wartości Z, ponieważ unikają on fałszywie dodatnich wyników wynikających z korelacji między kanałami oraz są mniej wrażliwe na szum pojedynczych sensorów.",
+    "baseline_comparison": "Statyczny jednowymiarowy detektor Z-score (Z-score Detector) porównywany z proponowanym komitetem losowych podprzestrzeni (RSDetector) na tym samym syntetycznym zbiorze danych, przy użyciu metryk Accuracy, Precision, Recall i F1-Score.",
+    "baseline_source": "none: Z-score is a classical statistical method predating the surveyed literature; no single paper in the provided list focuses on this specific baseline for comparison purposes.",
+    "parameters": "parameters.py",
     "metrics": [
-      "F1_score",
+      "Accuracy",
       "Precision",
-      "Recall"
+      "Recall",
+      "F1-Score"
     ],
     "planned_chapters": [
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Definicja problemu detekcji anomalii w telemetrii fizjologicznej, teza pracy, cele i zakres opracowania.",
+        "focus": "Definicja problemu detekcji anomalii w telemetrii fizjologicznej, teza pracy, cele i zakres badawczy.",
         "role": "introduction"
       },
       {
         "index": 2,
-        "title": "Przegląd literatury",
-        "focus": "Analiza istniejących metod detekcji anomalii, w tym podejść statystycznych, opartych na podprzestrzeni i uczeniu głębokim, z uwzględnieniem ich odporności na szum.",
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Omówienie istniejących podejść do detekcji anomalii w czasoprzestrzeni oraz problemu szumu i korelacji w danych wielokanałowych.",
         "role": "literature"
       },
       {
         "index": 3,
-        "title": "Propozycja metody komitetowej",
-        "focus": "Opis teoretyczny i algorytm detektora opartego na losowych podprzestrzeniach cech oraz opis detektora bazowego Z-score.",
+        "title": "Metodyka badawcza",
+        "focus": "Opis proponowanego detektora komitetowego (Random Subspace Detector), metodyki bazowej (Z-score), procesu generowania danych syntetycznych oraz parametrów eksperymentu.",
         "role": "method"
       },
       {
         "index": 4,
         "title": "Eksperymenty i wyniki",
-        "focus": "Opis protokołu eksperymentalnego na syntetycznych danych, prezentacja wyników z rozrzutem między powtórzeniami oraz analiza porównawcza skuteczności metod.",
+        "focus": "Opis protokołu eksperymentalnego, prezentacja wyników z rozrzutem między powtórzeniami (std_dev) oraz wykresy porównawcze skuteczności.",
         "role": "experiments"
       },
       {
         "index": 5,
         "title": "Wnioski",
-        "focus": "Podsumowanie badań, weryfikacja tezy pracy, ograniczenia proponowanego rozwiązania oraz sugestie na prace przyszłe.",
+        "focus": "Analiza czy teza została potwierdzona, ograniczenia metodologii syntetycznej oraz wskazówki dla przyszłych badań.",
         "role": "conclusions"
       }
     ]

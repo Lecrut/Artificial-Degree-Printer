@@ -161,13 +161,16 @@ class RecoveryMixin:
                 }
             )
 
-        trigger_text = " ".join(str(item) for item in (audit.get("trigger_issues") or [])).lower()
+        trigger_raw = " ".join(str(item) for item in (audit.get("trigger_issues") or []))
+        trigger_text = trigger_raw.lower()
         if any(token in trigger_text for token in ("pdf", "tectonic", "latex")):
+            # §XLII.3.3: the chapter the LaTeX error is in, when the PDF report located it, and the error as written.
+            located = re.search(r"thesis\.md#ch(\d+)", trigger_raw)
             tasks.append(
                 {
                     "task_id": f"{prefix}_PDF",
-                    "description": texts.pdf_task(_clip_log(trigger_text)),
-                    "target_node": THESIS_FILE,
+                    "description": texts.pdf_task(_clip_log(trigger_raw)),
+                    "target_node": f"{THESIS_FILE}#ch{located.group(1)}" if located else THESIS_FILE,
                     "assigned_agent": "seed_writer",
                     "status": "TODO",
                 }
