@@ -584,3 +584,23 @@ def test_old_code_that_breaks_its_redesigned_interface_starts_again_from_the_stu
     assert not (orch.workspace_dir / "tests/test_mod_b.py").exists() and h.vertices["tests/test_mod_b.py"].state == "spec"
     assert _events(orch, "REDESIGN_RESET")[-1] == {**_events(orch, "REDESIGN_RESET")[-1], "module": "src/mod_b.py"}
     assert (orch.workspace_dir / "src/mod_a.py").read_text(encoding="utf-8") == _MOD_A  # what was kept is untouched
+
+
+def test_failed_chapters_alone_never_trigger_a_code_redesign(tmp_path: Path) -> None:
+    """§XLVI H2: in 02 of 30.11 only `thesis.md#ch3` failed, and `_redesign_due` rebuilt four verified code modules."""
+    from adk.hypergraph import save
+
+    orch, plan_out, state = _project(tmp_path)
+    plan_out["_plan"] = _base_plan()
+    calls = _agents(orch, plan_out, lambda payload, _n: _split_outline(payload["current_outline"]))
+    h = orch._project_h()
+    for v in h.vertices.values():
+        v.state = "verified"
+    h.vertices["thesis.md#ch2"].state = "failed"
+    save(h, orch.hypergraph_path)
+
+    before = len(_events(orch, "REDESIGN_STARTED"))
+    orch._replan_failed(state)  # round 1: local re-plan
+    orch._replan_failed(state)  # round 2: still only chapter failed -> must NOT redesign code
+    assert [a for a, _p, _k in calls] == ["task_planner", "task_planner"]
+    assert len(_events(orch, "REDESIGN_STARTED")) == before

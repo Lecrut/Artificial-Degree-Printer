@@ -86,4 +86,19 @@ describe('parseTraceCalls', () => {
     const legacy = parseTraceCalls([{ timestamp: 't', agent_md: 'seed_writer.md', parsed_output: {} }], [], false)
     expect(legacy[0]!.summary).toMatchObject({ step: 1, agent: 'seed_writer', ok: true })
   })
+
+  it('synthesizes fallback call rows from events.jsonl when trace rows are absent or still flushing', () => {
+    const events: RunEvent[] = [
+      { ts: '2026-11-30T13:11:00Z', event: 'LLM_CALL_START', step: 1, agent: 'plan_outline', tier: 'LRM', model: 'qwen3.8:27b', provider: 'cabbage' },
+      { ts: '2026-11-30T13:11:20Z', event: 'LLM_CALL_END', step: 1, agent: 'plan_outline', tier: 'LRM', model: 'qwen3.8:27b', provider: 'cabbage', elapsed_s: 20, ok: true, decision: 'moduły: 5' },
+      { ts: '2026-11-30T13:11:21Z', event: 'LLM_CALL_START', step: 2, agent: 'outline_critic_guard', tier: 'LRM', model: 'qwen3.8:27b', provider: 'cabbage' },
+    ]
+    expect(parseTraceCalls([], events, false).map(c => c.summary)).toMatchObject([
+      { step: 1, agent: 'plan_outline', model: 'qwen3.8:27b', provider: 'cabbage', elapsedMs: 20000, decision: 'moduły: 5', ok: true },
+    ])
+    expect(parseTraceCalls([], events, true).map(c => [c.summary.step, c.summary.agent, Boolean(c.summary.running)])).toEqual([
+      [1, 'plan_outline', false],
+      [2, 'outline_critic_guard', true],
+    ])
+  })
 })

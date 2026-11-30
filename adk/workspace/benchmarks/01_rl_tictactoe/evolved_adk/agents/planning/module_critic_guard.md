@@ -32,7 +32,7 @@ The harness has already checked by code, and you do NOT repeat:
 - `"blocking": true` ONLY when the module, as designed, certainly cannot do its job or certainly breaks a dependency or a consumer (points 1–4).
   - `where` MUST be this module's path (optionally `:<symbol>`).
   - `problem` MUST give the concrete failure.
-  - `fix` MUST give the single best change.
+  - `fix` MUST give the single best change (never ask to remove or rename a name from `module.provides`; if a promised name itself is wrong, keep it in this module and state that the outline must change `provides`).
 - `"blocking": false` for everything else: naming, extra edge cases, docstring style, and anything that only "might" fail.
 - Do not invent problems. An interface you would accept gets `"status": "PASS"`.
 

@@ -14,7 +14,7 @@ const headers = [
   { title: '#', key: 'step', width: 64 },
   { title: labels.agents.time, key: 'ts', width: 96 },
   { title: labels.agents.agent, key: 'agent' },
-  { title: labels.agents.model, key: 'tier', width: 110 },
+  { title: labels.agents.model, key: 'tier', width: 200 },
   { title: labels.agents.task, key: 'taskId' },
   { title: labels.agents.seconds, key: 'elapsedMs', align: 'end' as const, width: 90 },
   { title: labels.agents.decision, key: 'decision', sortable: false },
@@ -38,7 +38,10 @@ const headers = [
       <v-chip :color="item.running ? 'info' : item.ok ? 'primary' : 'error'" :prepend-icon="mdiRobotOutline">{{ item.agent }}</v-chip>
     </template>
     <template #[`item.tier`]="{ item }">
-      <v-chip :color="item.tier === 'LRM' ? tierColor(item.tier) : undefined" :title="item.model" :prepend-icon="mdiChip">{{ item.tier }}</v-chip>
+      <div class="d-flex align-center ga-2">
+        <v-chip :color="item.tier === 'LRM' ? tierColor(item.tier) : undefined" :title="item.provider" :prepend-icon="mdiChip">{{ item.tier }}</v-chip>
+        <span v-if="item.model" class="text-caption text-medium-emphasis text-truncate">{{ item.model }}</span>
+      </div>
     </template>
     <template #[`item.elapsedMs`]="{ value }">{{ value === null ? '—' : (value / 1000).toFixed(1) }}</template>
     <template #[`item.decision`]="{ item }">

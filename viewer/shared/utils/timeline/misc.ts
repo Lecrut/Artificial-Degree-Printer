@@ -1,13 +1,7 @@
 import type { RunEvent } from '../../types/run'
 import type { EntryKind, EntryStatus, PhaseId } from '../../types/timeline'
 import { list, num, str } from '../events'
-import { line, push, type Builder, type Handler } from './builder'
-
-const details = (e: RunEvent) => (e.details ?? {}) as Record<string, unknown>
-
-function phaseNow(b: Builder): PhaseId {
-  return b.openTask?.phase ?? (b.graphBuilt ? 'repairs' : 'planning')
-}
+import { line, phaseNow, push, type Handler } from './builder'
 
 function entry(kind: EntryKind, status: EntryStatus, title: (e: RunEvent) => string, phase?: PhaseId): Handler {
   return (b, e) => {
@@ -46,19 +40,28 @@ const replanned: Handler = (b, e) => {
   })
 }
 
+const resumed: Handler = (b, e) => {
+  b.graphBuilt = true
+  push(b, {
+    id: `resumed:${b.entries.length}`, kind: 'graph', phase: 'building', ts: e.ts, status: 'info',
+    title: 'Wznowiono przebieg ze stanu', subtitle: str(e, 'from'),
+  })
+}
+
 const runEnd: Handler = (b, e) => {
   const status = str(e, 'status') || str(e, 'reason')
   const ok = status === 'COMPLETED'
-  push(b, { id: `end:${b.entries.length}`, kind: 'end', phase: 'end', ts: e.ts, status: ok ? 'ok' : 'fail', title: status || 'Koniec' })
+  push(b, {
+    id: `end:${b.entries.length}`, kind: 'end', phase: 'end', ts: e.ts, status: ok ? 'ok' : 'fail',
+    title: status || 'Koniec', details: list(e, 'gaps').map(t => line('luka', t, 'warn')),
+  })
 }
 
 export const miscHandlers: Record<string, Handler> = {
   H_BUILT: graphBuilt,
   H_EXTENDED: entry('graph', 'info', e => `Hipergraf rozszerzony: ${JSON.stringify(e.helpers ?? e.tests ?? e.imports ?? '')}`),
-  AGENT_CREATED: entry('agent', 'info', e => `Nowy agent: ${str(e, 'agent') || str(e, 'specialization') || JSON.stringify(details(e))}`),
-  AGENT_MUTATED: entry('evolution', 'info', e => `Reguła dla ${String(details(e).agent ?? '')}: ${String(details(e).injected_rule ?? '').slice(0, 200)}`),
-  HARNESS_BUG_REPORTED: entry('evolution', 'warn', e => `Zgłoszony błąd harnessu: ${String(details(e).reason ?? '')}`),
-  REPAIR_STUCK: entry('evolution', 'warn', e => `Naprawa bez postępu: ${String(details(e).reason ?? '')}`),
+  RUN_RESUMED: resumed,
+  TASKS_CARRIED: entry('queue', 'info', e => `Przeniesiono zadania ze stanu (${num(e, 'kept') || list(e, 'tasks').length})`, 'building'),
   QUEUE_REBUILT: queueRebuilt,
   REPLANNED: replanned,
   RUN_STOPPED: entry('end', 'fail', e => `Zatrzymanie: ${str(e, 'reason')}`, 'end'),

@@ -9,13 +9,20 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import Any
 
 PaperSource = Callable[[str, "str | None"], list[dict[str, Any]]]
 _PAPER_SOURCE: tuple[str, PaperSource] | None = None
 
 LITERATURE_FILE = "literature.json"  # the cards of the run's papers in the workspace (§XLI.5 A1)
+RECENT_LITERATURE_YEARS = 3
 ABSTRACT_CHARS = 1500
+
+
+def current_year() -> int:
+    """The current calendar year (UTC), so recent-literature queries and thesis reviews follow the clock."""
+    return datetime.now(timezone.utc).year
 PLANNER_FIELD_CHARS = 200  # the planner reads every paper briefly; the writer reads the whole card
 CLAIM_SENTENCE_CHARS = 300
 # A number a paper reports, with its unit when it has one (`30%`, `2.5x`, `0.91`); years are dates, not results.
@@ -70,11 +77,12 @@ def _clean_bib_field(val: Any) -> str:
 
 def format_bibtex(entry: dict[str, Any]) -> str:
     """Format a structured paper metadata dict into a clean, LaTeX-safe BibTeX entry."""
+    fallback_year = str(current_year())
     entry_type = str(entry.get("entry_type") or "article").strip().lower()
-    cite_key = str(entry.get("key") or "unknown2024").strip()
+    cite_key = str(entry.get("key") or f"unknown{fallback_year}").strip()
     author = _clean_bib_field(entry.get("author") or "Unknown Author")
     title = _clean_bib_field(entry.get("title") or "Untitled Publication")
-    year = str(entry.get("year") or "2024").strip()
+    year = str(entry.get("year") or fallback_year).strip()
     venue = _clean_bib_field(entry.get("venue") or "arXiv preprint")
     volume = str(entry.get("volume") or "").strip()
     pages = str(entry.get("pages") or "").strip()
@@ -107,7 +115,7 @@ def extract_paper_card_from_abstract(
     title: str,
     abstract: str,
     authors: list[str] | str,
-    year: str = "2024",
+    year: str | None = None,
     venue: str = "arXiv preprint",
     stage: str = "discoverer",
     index: int = 0,
@@ -123,7 +131,8 @@ def extract_paper_card_from_abstract(
     surname_raw = first_author.split(",")[0].strip() if "," in first_author else first_author.split()[-1].strip()
     surname_clean = re.sub(r"[^a-zA-Z0-9]", "", surname_raw).lower() or "paper"
 
-    year_clean = re.sub(r"[^0-9]", "", str(year or "2024"))[:4] or "2024"
+    fallback_year = str(current_year())
+    year_clean = re.sub(r"[^0-9]", "", str(year or fallback_year))[:4] or fallback_year
     title_clean = re.sub(r"\s+", " ", str(title or "Untitled Publication")).strip()
     stop_words = {"a", "an", "the", "on", "in", "of", "for", "with", "and", "to", "by", "via", "from", "towards"}
     title_words = [
@@ -211,7 +220,7 @@ def _parse_arxiv_atom_xml(xml_data: bytes | str, stage: str | None = None) -> li
         ]
         title_raw = title_el.text if title_el is not None and title_el.text else ""
         summary_raw = summary_el.text if summary_el is not None and summary_el.text else ""
-        year = pub_el.text[:4] if pub_el is not None and pub_el.text else "2024"
+        year = pub_el.text[:4] if pub_el is not None and pub_el.text else str(current_year())
         id_el = entry.find("atom:id", ns)
         abs_url = id_el.text.strip() if id_el is not None and id_el.text else ""
         card = extract_paper_card_from_abstract(
@@ -256,33 +265,42 @@ def arxiv_keywords(topic: str, limit: int = 5) -> list[str]:
     return words[:limit]
 
 
-def search_arxiv_only(topic: str, stage: str | None = None, max_results: int = 20, timeout: float = 10.0) -> list[dict[str, Any]]:
+def search_arxiv_only(
+    topic: str, stage: str | None = None, max_results: int = 20, timeout: float = 10.0, year: int | None = None
+) -> list[dict[str, Any]]:
     """Verifiable literature: arXiv records only, each with its arXiv identifier. No OpenAlex, no offline catalog;
     an unreachable arXiv yields an empty list rather than a substitute. The query is broadened step by step."""
     terms = arxiv_keywords(topic)
     sort = "submittedDate" if stage == "discoverer" else "relevance"
-    for size in sorted({len(terms), 3, 2}, reverse=True):
-        if size < 1 or size > len(terms):
-            continue
-        query = "+AND+".join(f"all:{urllib.parse.quote(term)}" for term in terms[:size])
-        url = (
-            f"http://export.arxiv.org/api/query?search_query={query}&start=0&max_results={max_results}"
-            f"&sortBy={sort}&sortOrder=descending"
-        )
-        if url not in _ARXIV_CACHE:
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": "Artificial-Degree-Printer-ADK/2.0"})
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    _ARXIV_CACHE[url] = _parse_arxiv_atom_xml(resp.read(), stage=stage)
-            except Exception:
-                _ARXIV_CACHE[url] = []
-        cards = [dict(card) for card in _ARXIV_CACHE[url] if card.get("eprint")]
-        if cards:
-            seen: dict[str, int] = {}
-            for card in cards:  # unique citation keys (same author, year and title word happen)
-                base = card["key"]
-                seen[base] = seen.get(base, 0) + 1
-                if seen[base] > 1:
-                    card["key"] = f"{base}{chr(ord('a') + seen[base] - 2)}"
-            return cards
+    yr = year or current_year()
+    date_clauses = (
+        (f"+AND+submittedDate:[{yr - RECENT_LITERATURE_YEARS}01010000+TO+{yr}12312359]", "")
+        if stage == "discoverer"
+        else ("",)
+    )
+    for date_clause in date_clauses:
+        for size in sorted({len(terms), 3, 2}, reverse=True):
+            if size < 1 or size > len(terms):
+                continue
+            query = "+AND+".join(f"all:{urllib.parse.quote(term)}" for term in terms[:size]) + date_clause
+            url = (
+                f"http://export.arxiv.org/api/query?search_query={query}&start=0&max_results={max_results}"
+                f"&sortBy={sort}&sortOrder=descending"
+            )
+            if url not in _ARXIV_CACHE:
+                try:
+                    req = urllib.request.Request(url, headers={"User-Agent": "Artificial-Degree-Printer-ADK/2.0"})
+                    with urllib.request.urlopen(req, timeout=timeout) as resp:
+                        _ARXIV_CACHE[url] = _parse_arxiv_atom_xml(resp.read(), stage=stage)
+                except Exception:
+                    _ARXIV_CACHE[url] = []
+            cards = [dict(card) for card in _ARXIV_CACHE[url] if card.get("eprint")]
+            if cards:
+                seen: dict[str, int] = {}
+                for card in cards:  # unique citation keys (same author, year and title word happen)
+                    base = card["key"]
+                    seen[base] = seen.get(base, 0) + 1
+                    if seen[base] > 1:
+                        card["key"] = f"{base}{chr(ord('a') + seen[base] - 2)}"
+                return cards
     return []

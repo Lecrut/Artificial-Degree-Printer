@@ -66,7 +66,7 @@ def test_a_long_thesis_is_read_in_parts_and_a_late_reading_does_not_change_the_m
     orch._review_rounds = thesis_review.METHOD_CHANGE_ROUNDS  # a late reading
     assert orch._review_thesis(state) is False  # the only finding was a change of the method: dropped, nothing sent back
     assert [p.get("part", "") for p in seen] == ["chapter 1", "chapter 2", "whole thesis, each chapter condensed to its opening and close"]
-    assert all(p["can_change_method"] is False for p in seen)
+    assert all(p["can_change_method"] is False and isinstance(p.get("current_year"), int) for p in seen)
 
 
 def test_the_red_team_is_heard_its_finding_sends_the_chapter_back(tmp_path: Path) -> None:

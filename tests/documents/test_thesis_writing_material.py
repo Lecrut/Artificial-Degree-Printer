@@ -257,3 +257,50 @@ def test_the_hypergraph_keeps_the_old_guess_only_for_a_plan_without_roles():
     h, _ = build_from_plan({}, None, [], [{"index": 1, "title": "Wyniki", "focus": "x"}, {"index": 2, "title": "Wyniki", "focus": "x", "role": "introduction"}], [])
     assert h.edges["N:thesis.md#ch1"].spec["uses_results"] is True and "role" not in h.edges["N:thesis.md#ch1"].spec
     assert h.edges["N:thesis.md#ch2"].spec["uses_results"] is False
+
+
+def test_math_formulas_never_trigger_typed_project_numbers_and_findings_quote_the_sentence(tmp_path: Path):
+    """§XLVI H1: `Z_THRESHOLD = 2.0` caused 15 failures on `$F_1 = 2 ...$`, `$\\|x\\|_2$` and `$\\sigma^2$`."""
+    (tmp_path / "params.py").write_text("Z_THRESHOLD = 2.0\n", encoding="utf-8")
+    (tmp_path / "thesis.md").write_text(
+        "## Rozdział 3: Metodologia\n"
+        "Normę definiuje wzór $$\\|\\boldsymbol{x}_t\\|_2 = \\sqrt{\\sum_{j=1}^{D} x_{t,j}^2}$$ oraz $\\frac{K}{2}$.\n"
+        "Miara $F_1 = 2 \\cdot \\frac{P \\cdot R}{P + R}$ i niepewność $\\sqrt{\\sigma_1^2 + \\sigma_2^2}$ są bezwymiarowe.\n"
+        "\\begin{equation}z_t = (x_t - \\mu)^2 / \\sigma^2\\end{equation}\n",
+        encoding="utf-8",
+    )
+    assert typed_number_findings(tmp_path, "thesis.md#ch3", parameters="params.py") == []
+    (tmp_path / "thesis.md").write_text(
+        "## Rozdział 3: Metodologia\nPróg detekcji ustawiono na 2.0 odchylenia standardowego.\n", encoding="utf-8"
+    )
+    [finding] = typed_number_findings(tmp_path, "thesis.md#ch3", parameters="params.py")
+    assert "2.0 (= \\ref_ast{params.py:Z_THRESHOLD})" in finding and "Próg detekcji ustawiono na 2.0" in finding
+
+
+def test_recent_literature_search_and_benchmark_prompt_use_dynamic_year(monkeypatch):
+    from adk.benchmarks.inputs import federated_benchmark_prompt
+    from adk.tools.building import literature_engine
+
+    seen_urls: list[str] = []
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return False
+
+        def read(self) -> bytes:
+            return (
+                b'<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom">'
+                b"<entry><id>http://arxiv.org/abs/2701.00001v1</id><published>2027-02-01T00:00:00Z</published>"
+                b"<title>Federated Optimization</title><summary>We propose adaptive FedProx.</summary>"
+                b"<author><name>Jan Kowalski</name></author></entry></feed>"
+            )
+
+    monkeypatch.setattr(literature_engine, "_ARXIV_CACHE", {})
+    monkeypatch.setattr(literature_engine.urllib.request, "urlopen", lambda req, timeout=10.0: (seen_urls.append(req.full_url), _Resp())[1])  # noqa: ARG005
+    cards = literature_engine.search_arxiv_only("Federated Learning Optimization", stage="discoverer", year=2027)
+    assert cards and cards[0]["year"] == "2027"
+    assert "submittedDate:[202401010000+TO+202712312359]" in seen_urls[0]
+    assert "(2024–2027)" in federated_benchmark_prompt(2027)

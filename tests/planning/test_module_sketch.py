@@ -86,6 +86,32 @@ def test_the_mock_author_declares_what_the_harness_builds_into_the_same_interfac
 
 
 def test_a_constant_value_written_without_quotes_becomes_a_string() -> None:
-    source = sketch_to_source({"constants": [{"name": "PATH", "type": "str", "value": "/workspace/results.csv"}, {"name": "ALPHA", "type": "float", "value": "0.1"}]})
+    source = sketch_to_source({
+        "constants": [
+            {"name": "PATH", "type": "str", "value": "/workspace/results.csv"},
+            {"name": "FILE", "type": "str", "value": "results.csv"},
+            {"name": "DIR", "type": "str", "value": "figures"},
+            {"name": "QUOTED", "type": "str", "value": "'kept.csv'"},
+            {"name": "ALPHA", "type": "float", "value": "0.1"},
+        ]
+    })
     values = {n.target.id: ast.literal_eval(n.value) for n in ast.parse(source).body if isinstance(n, ast.AnnAssign)}  # type: ignore[union-attr]
-    assert values == {"PATH": "/workspace/results.csv", "ALPHA": 0.1}
+    assert values == {"PATH": "/workspace/results.csv", "FILE": "results.csv", "DIR": "figures", "QUOTED": "kept.csv", "ALPHA": 0.1}
+
+
+def test_qualified_method_signatures_and_json_list_tuples_become_valid_python() -> None:
+    source = sketch_to_source({
+        "constants": [
+            {"name": "START", "type": "tuple[int, int]", "value": [0, 0]},
+            {"name": "GOAL", "type": "tuple[int, int]", "value": "[31, 31]"},
+        ],
+        "classes": [{
+            "name": "QLearningAgent",
+            "methods": [{"signature": "QLearningAgent.__init__(self, alpha: float = 0.1) -> None", "docstring": "Init."}],
+        }],
+    })
+    tree = ast.parse(source)
+    consts = {n.target.id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.AnnAssign)}  # type: ignore[union-attr]
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef))
+    assert consts == {"START": (0, 0), "GOAL": (31, 31)}
+    assert [m.name for m in cls.body if isinstance(m, ast.FunctionDef)] == ["__init__"]

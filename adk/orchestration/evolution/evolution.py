@@ -336,7 +336,12 @@ class EvolutionMixin:
         all the same, and the record says so."""
         lines = [line for line in signature.splitlines() if ":" in line]
         files = sorted({line.split(":")[0] for line in lines})
-        wrong_result = bool(lines) and all(line.rsplit(":", 1)[-1].strip() in ("assert", "AssertionError") for line in lines)
+        non_empty = [line.strip() for line in signature.splitlines() if line.strip()]
+        prose_rule = bool(non_empty) and all(
+            line.startswith(("TYPED_PROJECT_NUMBER", "LITERATURE_NUMBER", "ABSTRACT_MISSING", "FRONT_MATTER_IN_CHAPTER"))
+            for line in non_empty
+        )
+        wrong_result = prose_rule or (bool(lines) and all(line.rsplit(":", 1)[-1].strip() in ("assert", "AssertionError") for line in lines))
         details = {
             "files_in_error": files,
             "signature": signature,

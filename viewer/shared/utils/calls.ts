@@ -23,13 +23,13 @@ function summarize(step: number, row: TraceRow, end: RunEvent | undefined, runni
   const failedEnd = end ? end.ok === false : false
   return {
     step,
-    ts: text(row, 'timestamp'),
-    agent: agentName(row),
+    ts: text(row, 'timestamp') || (end ? end.ts : ''),
+    agent: agentName(row) || (end ? str(end, 'agent') : ''),
     tier: text(row, 'model_tier') || (end ? str(end, 'tier') : ''),
     model: text(row, 'model_name') || (end ? str(end, 'model') : ''),
-    provider: text(row, 'provider'),
+    provider: text(row, 'provider') || (end ? str(end, 'provider') : ''),
     elapsedMs: typeof row.elapsed_ms === 'number' ? row.elapsed_ms : end ? num(end, 'elapsed_s') * 1000 : null,
-    taskId: (end && str(end, 'task_id')) || taskOf(row.user_payload),
+    taskId: (end && str(end, 'task_id')) || taskOf(row.user_payload) || null,
     ok: running ? true : row.phase !== 'error' && !failedEnd,
     ...(running ? { running: true } : {}),
     verdict: (end && str(end, 'verdict')) || (typeof parsed.status === 'string' ? parsed.status : null),
@@ -37,8 +37,22 @@ function summarize(step: number, row: TraceRow, end: RunEvent | undefined, runni
   }
 }
 
-/** Pairs `request` rows with `answer`/`error` rows by `step`; keeps open `request` rows when `includeRunning` is set. */
-function pairRows(rows: TraceRow[], ends: Map<number, RunEvent>, includeRunning: boolean): { step: number, row: TraceRow, running: boolean }[] {
+function eventRow(start: RunEvent | undefined, end: RunEvent | undefined): TraceRow {
+  const src = end ?? start ?? { ts: '', event: '' }
+  return {
+    timestamp: (start ?? src).ts,
+    agent_md: str(src, 'agent'),
+    model_tier: str(src, 'tier'),
+    model_name: str(src, 'model'),
+    provider: str(src, 'provider'),
+    ...(str(src, 'task_id') ? { user_payload: { task: { task_id: str(src, 'task_id') } } } : {}),
+  }
+}
+
+/** Pairs `request` rows with `answer`/`error` rows by `step`, falling back to `events.jsonl` when trace rows lag or are absent. */
+function pairRows(
+  rows: TraceRow[], starts: Map<number, RunEvent>, ends: Map<number, RunEvent>, includeRunning: boolean,
+): { step: number, row: TraceRow, running: boolean }[] {
   const requests = new Map<number, TraceRow>()
   const settled = new Map<number, TraceRow>()
   const legacy: TraceRow[] = []
@@ -50,20 +64,28 @@ function pairRows(rows: TraceRow[], ends: Map<number, RunEvent>, includeRunning:
     if (row.phase === 'request') requests.set(row.step, row)
     else settled.set(row.step, { ...requests.get(row.step), ...row })
   }
-  if (!requests.size && !settled.size) return legacy.map((row, i) => ({ step: i + 1, row, running: false }))
+  if (!requests.size && !settled.size && legacy.length) return legacy.map((row, i) => ({ step: i + 1, row, running: false }))
   const out = [...settled.entries()].map(([step, row]) => ({ step, row, running: false }))
   if (includeRunning) {
-    for (const [step, req] of requests) {
-      if (!settled.has(step)) out.push({ step, row: req, running: !ends.has(step) })
-    }
+    for (const [step, req] of requests) if (!settled.has(step)) out.push({ step, row: req, running: !ends.has(step) })
+  }
+  const steps = new Set([...starts.keys(), ...ends.keys()])
+  for (const step of steps) {
+    if (step <= 0 || requests.has(step) || settled.has(step)) continue
+    if (ends.has(step)) out.push({ step, row: eventRow(starts.get(step), ends.get(step)), running: false })
+    else if (includeRunning) out.push({ step, row: eventRow(starts.get(step), undefined), running: true })
   }
   return out.sort((a, b) => a.step - b.step)
 }
 
 export function parseTraceCalls(rows: TraceRow[], events: RunEvent[], includeRunning = false): LoadedCall[] {
+  const starts = new Map<number, RunEvent>()
   const ends = new Map<number, RunEvent>()
-  for (const e of events) if (e.event === 'LLM_CALL_END') ends.set(num(e, 'step'), e)
-  return pairRows(rows, ends, includeRunning).map(({ step, row, running }) => ({
+  for (const e of events) {
+    if (e.event === 'LLM_CALL_START') starts.set(num(e, 'step'), e)
+    else if (e.event === 'LLM_CALL_END') ends.set(num(e, 'step'), e)
+  }
+  return pairRows(rows, starts, ends, includeRunning).map(({ step, row, running }) => ({
     row,
     summary: summarize(step, row, ends.get(step), running),
   }))

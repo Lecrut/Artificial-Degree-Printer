@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CallsFocus } from '#shared/types/calls'
 import type { RunEvent, RunRef } from '#shared/types/run'
 import { entryStatusColor } from '#shared/utils/colors'
 import { snapshotByTask } from '#shared/utils/snapshots'
@@ -7,7 +8,7 @@ import { labels } from '~/utils/labels'
 
 const props = defineProps<{ events: RunEvent[], at: RunRef | null }>()
 provideRunAt(() => props.at)
-const emit = defineEmits<{ showCalls: [taskId: string] }>()
+const emit = defineEmits<{ showCalls: [focus: CallsFocus] }>()
 const { phases, filters, phase, entries } = useTimeline(() => props.events)
 const opened = ref<number | null>(null)
 // A task that finished left a snapshot of the run: it can be resumed from there.

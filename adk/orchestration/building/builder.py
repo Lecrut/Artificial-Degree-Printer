@@ -12,6 +12,7 @@ from typing import Any
 from adk.orchestration import agent_texts as texts
 from adk.core.models import read_json_state
 from adk.orchestration.common import (
+    GAPS_SECTION_TITLE,
     THESIS_FILE,
     available_package_imports,
     _is_document,
@@ -45,11 +46,11 @@ _POINTER = re.compile(r"\\ref_(?:ast|csv|fig)\{[^}]*\}")
 DOC_CONTEXT_BUDGET = 60000
 
 
-def _document_context(document: str, task_description: str) -> str:
-    """The outline of a long document plus the part the task works on: the whole target chapter, or the chapters
-    holding the pointers the task names, or (neither) the end of the document. 2026-11-15: a chapter was cut to
-    1500 characters before "replace the section", and CRITIC tasks fixing pointers saw only the last 600
-    characters, never the chapters with the pointers (13 failed attempts in Q2-Q4)."""
+def _document_context(document: str, task_description: str, target_node: str = "") -> str:
+    """The outline of a long document plus the part the task works on: the whole target chapter (from `target_node`'s
+    `#chN` anchor first, else `task_description`), or the chapters holding the pointers the task names, or (neither)
+    the end of the document. 2026-11-15: a chapter was cut to 1500 characters before "replace the section", and CRITIC
+    tasks fixing pointers saw only the last 600 characters, never the chapters with the pointers (13 failed attempts)."""
     from adk.tools.building.doc_editor import _extract_canonical_chapter_num
 
     outline = "\n".join(
@@ -57,10 +58,14 @@ def _document_context(document: str, task_description: str) -> str:
     )
     heads = list(re.finditer(r"^##\s+([^\n]+)$", document, flags=re.MULTILINE))
     chapters = [
-        (_extract_canonical_chapter_num(m.group(1)), document[m.start() : heads[i + 1].start() if i + 1 < len(heads) else len(document)].strip())
+        (
+            None if m.group(1).strip() == GAPS_SECTION_TITLE else (_extract_canonical_chapter_num(m.group(1)) or i + 1),
+            document[m.start() : heads[i + 1].start() if i + 1 < len(heads) else len(document)].strip(),
+        )
         for i, m in enumerate(heads)
     ]
-    target = _extract_canonical_chapter_num(task_description)
+    _, _, anchor = str(target_node).partition("#ch")
+    target = int(anchor) if anchor.isdigit() else _extract_canonical_chapter_num(task_description)
     pointers = set(_POINTER.findall(task_description))
     # Both, when the task has both: a repair of chapter 4 that names a broken pointer of chapter 3 needs to see chapter 3
     # (§XXXVII.5: the `elif` showed one or the other, and the writer never saw the pointer it was to fix).
@@ -134,7 +139,7 @@ class BuildingMixin:
 
         # A long document goes in as its outline plus the part the task works on, never as a whole.
         if node_path.endswith((".md", ".tex")) and len(existing_content) > 1500:
-            payload_existing_content = _document_context(existing_content, str(task.get("description", "")))
+            payload_existing_content = _document_context(existing_content, str(task.get("description", "")), str(node_id))
         else:
             payload_existing_content = existing_content
 

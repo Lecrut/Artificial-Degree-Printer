@@ -1,0 +1,146 @@
+{
+  "modules": [
+    {
+      "file": "params.py",
+      "purpose": "Holds the research parameters: data sizes, Dirichlet alpha, straggler rate, rounds, seeds, and method hyperparameters.",
+      "depends_on": [],
+      "provides": [
+        "NUM_CLIENTS",
+        "NUM_SAMPLES",
+        "DIM_FEATURES",
+        "NUM_CLASSES",
+        "DIRICHLET_ALPHA",
+        "STRAGGLER_RATE",
+        "NUM_ROUNDS",
+        "SEEDS",
+        "LOCAL_EPOCHS",
+        "LEARNING_RATE",
+        "MU_FEDPROX",
+        "TEST_SIZE"
+      ]
+    },
+    {
+      "file": "data_synthesis.py",
+      "purpose": "Generates the synthetic non-IID dataset and splits it among clients using a Dirichlet distribution.",
+      "depends_on": [
+        "params.py"
+      ],
+      "provides": [
+        "generate_synthetic_data(num_clients, num_samples, dim_features, num_classes, dirichlet_alpha, seed) -> tuple",
+        "split_train_test(clients_data, test_size) -> dict"
+      ]
+    },
+    {
+      "file": "model.py",
+      "purpose": "Defines the lightweight logistic regression model used by both clients and the server.",
+      "depends_on": [
+        "params.py"
+      ],
+      "provides": [
+        "LogisticRegression",
+        "LogisticRegression.train_step(X, y, lr) -> None",
+        "LogisticRegression.predict_proba(X) -> list"
+      ]
+    },
+    {
+      "file": "aggregation.py",
+      "purpose": "Implements the server-side aggregation for FedAvg (weighted average) and FedProx (proximal constraint correction).",
+      "depends_on": [
+        "params.py"
+      ],
+      "provides": [
+        "aggregate_weights(weights_list, server_weight) -> None",
+        "apply_proximal_correction(client_weights, server_weight, mu) -> None"
+      ]
+    },
+    {
+      "file": "fl_simulation.py",
+      "purpose": "Orchestrates the full federated learning rounds, including client local training, straggler sampling, and server aggregation.",
+      "depends_on": [
+        "params.py",
+        "data_synthesis.py",
+        "model.py",
+        "aggregation.py"
+      ],
+      "provides": [
+        "run_federated_rounds(data, method, rounds, local_epochs, lr, mu, straggler_rate, seed) -> dict"
+      ]
+    },
+    {
+      "file": "evaluation.py",
+      "purpose": "Computes the metrics (accuracy and loss) for the trained models on the test sets.",
+      "depends_on": [
+        "model.py"
+      ],
+      "provides": [
+        "compute_metrics(model, test_data) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Runs the complete experiment, aggregating results from FedAvg and FedProx, and writes them to results.csv.",
+      "depends_on": [
+        "params.py",
+        "data_synthesis.py",
+        "fl_simulation.py",
+        "evaluation.py"
+      ],
+      "provides": [
+        "main() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Generates the convergence plots comparing FedAvg and FedProx from the experimental results.",
+      "depends_on": [],
+      "provides": [
+        "generate_plots() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:main",
+  "plots": "figures.py:generate_plots",
+  "academic_blueprint": {
+    "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx",
+    "thesis_statement": "Proksymalny optymalizator sfederowany (FedProx) zbiega stabilniej i szybciej niż FedAvg w warunkach niejednorodności danych (non-IID) i obecności klientów z opóźnieniami (stragglers).",
+    "baseline_comparison": "FedAvg (FedAvg z ważoną agregacją) jest metodą odniesienia; porównanie następuje na tych samych danych, z tą samą liczbą rund i stragglers.",
+    "baseline_source": "none: No specific paper in the literature list directly implements the FedAvg vs FedProx comparison on synthetic non-IID data with stragglers in the exact manner required for this controlled experiment; FedAvg is the standard baseline.",
+    "parameters": "params.py",
+    "metrics": [
+      "accuracy",
+      "loss"
+    ],
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wstęp",
+        "focus": "Problematyka uczenia sfederowanego w warunkach niejednorodności, teza o stabilności FedProx i cele pracy.",
+        "role": "introduction"
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan optymalizacji sfederowanej (2023-2026), omówienie metod FedAvg, FedProx i wpływu niejednorodności.",
+        "role": "literature"
+      },
+      {
+        "index": 3,
+        "title": "Metodologia",
+        "focus": "Opis modelu, symulacji, metody FedProx, parametrów eksperymentu i metryk.",
+        "role": "method"
+      },
+      {
+        "index": 4,
+        "title": "Eksperymenty i wyniki",
+        "focus": "Protokół eksperymentalny, przedstawienie wyników i wykresów zbieżności.",
+        "role": "experiments"
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Weryfikacja tezy, ograniczenia i przyszłe kierunki badań.",
+        "role": "conclusions"
+      }
+    ]
+  }
+}

@@ -73,7 +73,7 @@ With the conclusions, return `abstract`: `pl` and `en` — the same abstract in 
 ---
 
 ## 7. REQUIRED JSON OUTPUT SCHEMA
-Return strictly one valid JSON object of one of these forms; nothing outside it.
+Return strictly one valid JSON object of one of these forms; nothing outside it. Inside JSON strings, double every LaTeX backslash (`\\frac`, `\\boldsymbol`, `\\bar`, `\\times`, `\\text`, `\\begin`, `\\cite`, `\\ref_ast`, `\\ref_csv`, `\\ref_lit`) so JSON does not turn `\b`, `\t`, `\f` or `\n` into control characters.
 
 ### Form A: one section
 ```json
@@ -102,4 +102,3 @@ For role `conclusions` add to either form:
 
 ## LEARNED RULES AND CONSTRAINTS
 - **RULE**: Always preserve AST signature compatibility and symbolic pointer validity.
-- **RULE**: When embedding LaTeX commands within JSON strings, double every backslash (e.g., use \\\\bar instead of \\bar), because the JSON parser interprets single backslashes as escape sequences, which corrupts the mathematical symbols in the final document.

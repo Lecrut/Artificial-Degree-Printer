@@ -1,0 +1,109 @@
+{
+  "modules": [
+    {
+      "file": "config.py",
+      "purpose": "Holds all research parameters (grid sizes, obstacle densities, seeds, repetitions, heuristic weights) that define the experimental protocol and are reported in the thesis.",
+      "depends_on": [],
+      "provides": [
+        "SEED",
+        "GRID_SIZE",
+        "OBSTACLE_DENSITY",
+        "GRID_SIZES",
+        "OBSTACLE_DENSITIES",
+        "WEIGHTS",
+        "NUM_SEEDS",
+        "REPS_PER_CONFIG",
+        "SUCCESS_CRITERION"
+      ]
+    },
+    {
+      "file": "core.py",
+      "purpose": "Provides the baseline grid generation and Dijkstra pathfinding implementation on 8-connected grids, which serves as the reference method for comparison.",
+      "depends_on": [
+        "config.py"
+      ],
+      "provides": [
+        "generate_obstacle_grid(size: int, density: float, seed: int) -> list[list[int]]",
+        "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]"
+      ]
+    },
+    {
+      "file": "octile.py",
+      "purpose": "Implements the weighted Octile A* search algorithm, using the octile distance heuristic to optimize the number of expanded nodes on 8-connected grids.",
+      "depends_on": [
+        "config.py"
+      ],
+      "provides": [
+        "octile_distance(start: tuple[int, int], goal: tuple[int, int]) -> float",
+        "weighted_a_star(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Orchestrates the research experiment by iterating over grid configurations and method weights, comparing expanded nodes and path costs, and writing the results to results.csv.",
+      "depends_on": [
+        "config.py",
+        "core.py",
+        "octile.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Generates publication-quality plots comparing the performance of the baseline and proposed methods based on results.csv, handling data aggregation and rendering with reproducibility.",
+      "depends_on": [
+        "config.py"
+      ],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+    "thesis_statement": "Ważony algorytm A* wykorzystujący heurystykę oktylową rozwija istotnie mniej węzłów niż algorytm Dijkstry przy zachowaniu ścieżek o zbliżonej długości (optimalności) na siatkach przestrzennych z przeszkodami.",
+    "baseline_comparison": "Algorytm Dijkstry (implementacja bazowa w module core.py) jest porównywany z ważonym A* (wagi 1.0, 1.5, 2.0) na identycznych instancjach siatek i konfiguracjach start/cel.",
+    "baseline_source": "none: The task requires comparing the new method against the existing baseline implementation (Dijkstra) rather than a specific published method that must be re-implemented.",
+    "parameters": "config.py",
+    "metrics": [
+      "expanded_nodes",
+      "path_cost"
+    ],
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie i opis problemu",
+        "focus": "Sformułowanie problemu optymalizacji ścieżek na siatkach, wprowadzenie algorytmów Dijkstry i A*, postawienie tezy o efektywności heurystyki oktylowej i określenie zakresu eksperymentu.",
+        "role": "introduction"
+      },
+      {
+        "index": 2,
+        "title": "Podstawy teoretyczne",
+        "focus": "Omówienie metryki oktylowej, warunków dopuszczalności heurystyk (admissibility) i własności ważonego A* (weighted A*) w kontekście kompromisu między szybkością a optymalnością.",
+        "role": "literature"
+      },
+      {
+        "index": 3,
+        "title": "Model eksperymentu i implementacja",
+        "focus": "Opis architektury modułowej kodu, parametrów eksperymentalnych (rozmiary siatek, gęstości przeszkód, wagi), protokołu pomiaru liczby rozwiniętych węzłów i kosztu ścieżki.",
+        "role": "method"
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja wyników licznych powtórzeń losowych, analiza statystyczna średnich i odchyleń, wykresy porównujące liczbę rozwiniętych węzłów i koszty ścieżek dla różnych wag.",
+        "role": "experiments"
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Sformułowanie odpowiedzi na postawioną tezę na podstawie wyników, omówienie ograniczeń metody oraz wskazanie kierunków dalszych badań (np. adaptacyjne dobieranie wagi).",
+        "role": "conclusions"
+      }
+    ]
+  }
+}

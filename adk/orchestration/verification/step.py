@@ -22,6 +22,7 @@ from adk.tools.verification import (
 )
 from adk.tools.verification.contract_check import check_import_contract
 from adk.tools.verification.document_chars import control_characters
+from adk.tools.building.literature_engine import current_year, planner_view
 from adk.orchestration.common import (
     THESIS_FILE,
     _agent_for_path,
@@ -341,14 +342,18 @@ class VerificationMixin:
                     "issues": [],
                 }
             else:
+                papers = self._literature_cards() if hasattr(self, "_literature_cards") else []
                 redteam_audit = self._call_agent(
                     self.agents_dir / "verification" / "redteam_critic_guard.md",
                     {
+                        "current_year": current_year(),
                         "issues": code_audit.get("issues", []) + symbolic_audit.get("issues", []),
                         "code_audit": code_audit,
                         "symbolic_audit": symbolic_audit,
                         "code_files": snapshot["code_files"],
                         "csv_files": snapshot["csv_files"],
+                        "bib_files": snapshot["bib_files"],
+                        **({"literature": planner_view(papers)} if papers else {}),
                         "compiled_docs": compiled_docs,
                         # The pre-registration: what the plan said it would measure, and what was measured.
                         "declared_metrics": declared_metrics,

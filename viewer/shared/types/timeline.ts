@@ -1,6 +1,6 @@
-export type EntryKind = 'plan' | 'graph' | 'agent' | 'task' | 'queue' | 'replan' | 'evolution' | 'end'
+export type EntryKind = 'plan' | 'graph' | 'agent' | 'task' | 'queue' | 'replan' | 'review' | 'evolution' | 'end'
 export type EntryStatus = 'ok' | 'fail' | 'warn' | 'info' | 'running' | 'waiting'
-export type PhaseId = 'planning' | 'building' | 'repairs' | 'replans' | 'end'
+export type PhaseId = 'planning' | 'building' | 'repairs' | 'replans' | 'defense' | 'end'
 
 /** One labelled detail of an entry (a violation, a changed module, a reason). */
 export interface DetailLine {
@@ -36,6 +36,8 @@ export interface TimelineEntry {
   llm: LlmUsage
   /** The model call whose answer is this entry's content (the plan the planner wrote), if any. */
   step: number | null
+  /** Every model call step counted under this entry, for filtering the Agents tab directly. */
+  steps?: number[]
 }
 
 export interface PhaseSummary {

@@ -50,9 +50,10 @@ def _cabbage_base() -> str:
     return os.environ.get("CABBAGE_URL", CABBAGE_DEFAULT_URL).rstrip("/")
 
 
-def _cabbage_headers() -> dict[str, str]:
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    key = os.environ.get("CABBAGE_API_KEY", "")
+def _cabbage_headers(*, stream: bool = False) -> dict[str, str]:
+    accept = "application/x-ndjson, application/json" if stream else "application/json"
+    headers = {"Content-Type": "application/json", "Accept": accept}
+    key = os.environ.get("CABBAGE_API_KEY", "").strip()
     if key:
         headers["Authorization"] = f"Bearer {key}"
     return headers
@@ -360,6 +361,42 @@ class LLMConnectionManager:
                     pass
             raise
 
+    def _read_cabbage_stream(self, req: urllib.request.Request, timeout: int, model_name: str) -> dict[str, Any]:
+        parts: list[str] = []
+        last_msg: dict[str, Any] = {}
+        p_tok, c_tok, chunks, done_reason = 0, 0, 0, ""
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", errors="replace").strip()
+                if not line:
+                    continue
+                msg = json.loads(line)
+                if msg.get("error"):
+                    raise OSError(f"Cabbage proxy error: {msg['error']}")
+                last_msg = msg
+                content = (msg.get("message") or {}).get("content") or ""
+                if content:
+                    parts.append(content)
+                    chunks += 1
+                usage = msg.get("usage") if isinstance(msg.get("usage"), dict) else {}
+                p_tok = int(msg.get("prompt_eval_count") or usage.get("prompt_tokens") or p_tok)
+                c_tok = int(msg.get("eval_count") or usage.get("completion_tokens") or c_tok)
+                done_reason = str(msg.get("done_reason") or done_reason)
+                if msg.get("done"):
+                    break
+        c_tok = c_tok or chunks
+        if done_reason == "length":
+            print(f"  [CABBAGE] Odpowiedź modelu {model_name} ucięta po {c_tok} tokenach (num_predict); JSON będzie niekompletny.", flush=True)
+        return {
+            "status": "ok",
+            "raw_text": "".join(parts) or "{}",
+            "raw_payload": last_msg,
+            "prompt_tokens": p_tok,
+            "completion_tokens": c_tok,
+            "total_tokens": p_tok + c_tok,
+            "done_reason": done_reason,
+        }
+
     def call_cabbage(
         self,
         model_name: str,
@@ -369,40 +406,50 @@ class LLMConnectionManager:
         user_prompt: str | None = None,
     ) -> dict[str, Any]:
         """The `cabbage` provider: an Ollama behind the university proxy (`CABBAGE_URL`, key `CABBAGE_API_KEY` as a
-        Bearer token), reached through `/api/chat` — the endpoint `proxy_test.py` checked. The answer has the shape of
-        `call_ollama`'s: JSON only, no thinking (`CABBAGE_THINK=1` turns it on; it costs tokens and time)."""
+        Bearer token), streamed over `/api/chat` (`application/x-ndjson`) the way `proxy_test.py` checked so the Apache/PHP
+        proxy never drops a long silent call. JSON only, no thinking (`CABBAGE_THINK=1` turns it on)."""
+        if not os.environ.get("CABBAGE_API_KEY", "").strip():
+            raise RuntimeError("CABBAGE_API_KEY environment variable is not set")
+        user_text = user_prompt if user_prompt is not None else combined_prompt
         messages = [{"role": "system", "content": system_prompt}] if system_prompt else []
-        messages.append({"role": "user", "content": user_prompt if user_prompt is not None else combined_prompt})
-        body = {
-            "model": model_name, "messages": messages, "stream": False, "format": "json",
-            "think": os.environ.get("CABBAGE_THINK") == "1",
-            "options": {
-                "num_ctx": int(os.environ.get("CABBAGE_NUM_CTX") or os.environ.get("OLLAMA_NUM_CTX", "32768")),
-                "num_predict": int(os.environ.get("CABBAGE_NUM_PREDICT") or os.environ.get("OLLAMA_NUM_PREDICT", "8192")),
-            },
+        messages.append({"role": "user", "content": user_text})
+        options = {
+            "num_ctx": int(os.environ.get("CABBAGE_NUM_CTX") or os.environ.get("OLLAMA_NUM_CTX", "32768")),
+            "num_predict": int(os.environ.get("CABBAGE_NUM_PREDICT") or os.environ.get("OLLAMA_NUM_PREDICT", "8192")),
         }
-        req = urllib.request.Request(
-            f"{_cabbage_base()}/api/chat", data=json.dumps(body).encode("utf-8"), headers=_cabbage_headers(), method="POST",
-        )
+        est_tokens = int((len(user_text) + len(system_prompt or "")) / 3.5)
+        if est_tokens + options["num_predict"] > options["num_ctx"]:
+            print(
+                f"  [CABBAGE] Szacowany prompt ~{est_tokens} tokenów + {options['num_predict']} na odpowiedź przekracza "
+                f"num_ctx={options['num_ctx']}; początek promptu zostanie ucięty.",
+                flush=True,
+            )
+        body: dict[str, Any] = {
+            "model": model_name, "messages": messages, "stream": True, "format": "json",
+            "think": os.environ.get("CABBAGE_THINK") == "1", "options": options,
+        }
+        url, headers = f"{_cabbage_base()}/api/chat", _cabbage_headers(stream=True)
+        req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                raw_resp = json.loads(resp.read().decode("utf-8"))
+            return self._read_cabbage_stream(req, timeout, model_name)
         except urllib.error.HTTPError as err:
-            print(f"  [CABBAGE HTTP {err.code}] {err.reason}: {err.read().decode('utf-8', errors='ignore')[:500]}", flush=True)
+            err_body = ""
+            try:
+                err_body = err.read().decode("utf-8", errors="ignore")[:500]
+            except Exception:
+                pass
+            print(f"  [CABBAGE HTTP {err.code}] {err.reason}: {err_body}", flush=True)
+            if err.code in (401, 403):
+                raise RuntimeError(f"Cabbage proxy rejected CABBAGE_API_KEY (HTTP {err.code}): {err_body}") from err
+            if err.code == 500 and "options" in body:
+                print("  [CABBAGE RECOVERY] Próba ponowna z natywnym kontekstem modelu (bez restrictive options)...", flush=True)
+                fallback = {k: v for k, v in body.items() if k != "options"}
+                req_fb = urllib.request.Request(url, data=json.dumps(fallback).encode("utf-8"), headers=headers, method="POST")
+                try:
+                    return self._read_cabbage_stream(req_fb, timeout, model_name)
+                except Exception:
+                    pass
             raise
-        p_tok, c_tok = int(raw_resp.get("prompt_eval_count") or 0), int(raw_resp.get("eval_count") or 0)
-        done_reason = str(raw_resp.get("done_reason") or "")
-        if done_reason == "length":
-            print(f"  [CABBAGE] Odpowiedź modelu {model_name} ucięta po {c_tok} tokenach (num_predict); JSON będzie niekompletny.", flush=True)
-        return {
-            "status": "ok",
-            "raw_text": (raw_resp.get("message") or {}).get("content") or "{}",
-            "raw_payload": raw_resp,
-            "prompt_tokens": p_tok,
-            "completion_tokens": c_tok,
-            "total_tokens": p_tok + c_tok,
-            "done_reason": done_reason,
-        }
 
     def _probe_cabbage_tags(self, timeout: float = 5.0) -> tuple[bool, list[str], str | None]:
         """Whether the proxy answers with this key, and the models it serves."""

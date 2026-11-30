@@ -16,7 +16,7 @@ from adk.core.models import read_json_state
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE, _RunState
 from adk.orchestration.verification.thesis_checks import chapter_sections
-from adk.tools.building.literature_engine import planner_view
+from adk.tools.building.literature_engine import current_year, planner_view
 from adk.tools.building.thesis_layout import ABSTRACT_FILE
 from adk.tools.verification.ref_compiler import compile_symbolic_references
 
@@ -124,7 +124,7 @@ class ThesisReviewMixin:
             self.logger.log_event("THESIS_REVIEW_IN_PARTS", parts=len(parts))
         accepted, findings = True, []
         for part in parts:
-            answer = self._call_agent(prompt, part)
+            answer = self._call_agent(prompt, part, model_tier="LRM", provider=self.provider)
             ok, found = review_findings(answer.get("output") if answer.get("status") == "ok" else None, set(sections), modules)
             accepted = accepted and ok
             findings += [f for f in found if f not in findings]
@@ -139,6 +139,7 @@ class ThesisReviewMixin:
         chapters = [e.spec for e in (h.edges.values() if h else []) if e.type == "N"]
         papers = self._literature_cards()
         return {
+            "current_year": current_year(),
             "thesis": compiled.get("compiled_text") or "",
             "chapters": [{k: c[k] for k in ("title", "role") if c.get(k)} for c in chapters],
             "words_per_chapter": {n: len(text.split()) for n, text in sorted(sections.items())},

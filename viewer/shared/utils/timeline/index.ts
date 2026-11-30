@@ -1,17 +1,27 @@
 import type { RunEvent } from '../../types/run'
 import type { EntryStatus, PhaseId, PhaseSummary, RunTimeline, TimelineEntry } from '../../types/timeline'
 import { newBuilder, type Handler } from './builder'
+import { evolutionCall, evolutionHandlers } from './evolution'
 import { miscHandlers } from './misc'
 import { planCall, planHandlers } from './plan'
-import { redesignHandlers } from './redesign'
 import { stageCall, stageHandlers } from './planStages'
+import { redesignCall, redesignHandlers } from './redesign'
+import { reviewCall, reviewHandlers } from './review'
 import { taskHandlers } from './tasks'
 
 export { isPlanStep } from './plan'
 
-const PHASES: PhaseId[] = ['planning', 'building', 'repairs', 'replans', 'end']
+const PHASES: PhaseId[] = ['planning', 'building', 'repairs', 'replans', 'defense', 'end']
 
-const HANDLERS: Record<string, Handler> = { ...planHandlers, ...stageHandlers, ...taskHandlers, ...miscHandlers, ...redesignHandlers }
+const HANDLERS: Record<string, Handler> = {
+  ...planHandlers,
+  ...stageHandlers,
+  ...taskHandlers,
+  ...miscHandlers,
+  ...redesignHandlers,
+  ...reviewHandlers,
+  ...evolutionHandlers,
+}
 
 function phaseStatus(entries: TimelineEntry[]): EntryStatus {
   if (entries.some(e => e.status === 'running')) return 'running'
@@ -27,11 +37,15 @@ function summarizePhases(entries: TimelineEntry[]): PhaseSummary[] {
   })
 }
 
+function claimCall(b: ReturnType<typeof newBuilder>, event: RunEvent): boolean {
+  return planCall(b, event) || stageCall(b, event) || redesignCall(b, event) || reviewCall(b, event) || evolutionCall(b, event)
+}
+
 /** The run as a timeline: what a person needs to follow the plan and its execution, in the order it happened. */
 export function buildTimeline(events: RunEvent[]): RunTimeline {
   const b = newBuilder()
   for (const event of events) {
-    if (event.event.startsWith('LLM_CALL_') && (planCall(b, event) || stageCall(b, event))) continue
+    if (event.event.startsWith('LLM_CALL_') && claimCall(b, event)) continue
     HANDLERS[event.event]?.(b, event)
   }
   return { phases: summarizePhases(b.entries), entries: b.entries }

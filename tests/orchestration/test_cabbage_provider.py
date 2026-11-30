@@ -26,11 +26,14 @@ def test_cabbage_sends_a_chat_with_the_key_and_reads_the_message(monkeypatch: py
     monkeypatch.setenv("CABBAGE_API_KEY", "secret")
     monkeypatch.delenv("CABBAGE_THINK", raising=False)
     sent: list[Any] = []
-    reply = {"message": {"role": "assistant", "content": '{"status": "PASS"}'}, "prompt_eval_count": 120, "eval_count": 8, "done_reason": "stop"}
+    chunks = [
+        {"message": {"role": "assistant", "content": '{"status": '}, "done": False},
+        {"message": {"role": "assistant", "content": '"PASS"}'}, "done": True, "prompt_eval_count": 120, "eval_count": 8, "done_reason": "stop"},
+    ]
 
     def fake_urlopen(req: Any, **_kw: Any) -> _Answer:
         sent.append(req)
-        return _Answer(json.dumps(reply).encode("utf-8"))
+        return _Answer(("\n".join(json.dumps(c) for c in chunks) + "\n").encode("utf-8"))
 
     monkeypatch.setattr(connection.urllib.request, "urlopen", fake_urlopen)
     conn = LLMConnectionManager(provider="cabbage")
@@ -38,9 +41,38 @@ def test_cabbage_sends_a_chat_with_the_key_and_reads_the_message(monkeypatch: py
     req = sent[0]
     body = json.loads(req.data.decode("utf-8"))
     assert req.full_url == "https://proxy.example/ollama_piat/api/chat" and req.get_header("Authorization") == "Bearer secret"
-    assert body["model"] == CABBAGE_DEFAULT_MODEL and body["format"] == "json" and body["think"] is False and body["stream"] is False
+    assert "application/x-ndjson" in (req.get_header("Accept") or "")
+    assert body["model"] == CABBAGE_DEFAULT_MODEL and body["format"] == "json" and body["think"] is False and body["stream"] is True
     assert body["messages"] == [{"role": "system", "content": "rules"}, {"role": "user", "content": "payload"}]
     assert (out["status"], out["raw_text"], out["total_tokens"]) == ("ok", '{"status": "PASS"}', 128)
+
+
+def test_cabbage_handles_proxy_errors_missing_key_and_500_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.error
+
+    monkeypatch.setenv("CABBAGE_API_KEY", "")
+    conn = LLMConnectionManager(provider="cabbage")
+    with pytest.raises(RuntimeError, match="CABBAGE_API_KEY"):
+        conn.call_cabbage(CABBAGE_DEFAULT_MODEL, "hi")
+
+    monkeypatch.setenv("CABBAGE_API_KEY", "secret")
+    monkeypatch.setattr(connection.urllib.request, "urlopen", lambda *_a, **_kw: _Answer(b'{"error": "upstream down"}\n'))
+    with pytest.raises(OSError, match="upstream down"):
+        conn.call_cabbage(CABBAGE_DEFAULT_MODEL, "hi")
+
+    calls: list[dict[str, Any]] = []
+
+    def flaky_urlopen(req: Any, **_kw: Any) -> _Answer:
+        payload = json.loads(req.data.decode("utf-8"))
+        calls.append(payload)
+        if "options" in payload:
+            raise urllib.error.HTTPError(req.full_url, 500, "Server Error", {}, _Answer(b"ctx overflow"))
+        return _Answer(b'{"message": {"content": "{\\"ok\\": true}"}, "done": true, "done_reason": "stop"}\n')
+
+    monkeypatch.setattr(connection.urllib.request, "urlopen", flaky_urlopen)
+    out = conn.call_cabbage(CABBAGE_DEFAULT_MODEL, "hi")
+    assert len(calls) == 2 and "options" not in calls[1]
+    assert out["raw_text"] == '{"ok": true}' and out["completion_tokens"] == 1
 
 
 def test_cabbage_is_chosen_only_when_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -113,7 +113,7 @@ Główny widok przebiegu. Pokazuje plan i jego wykonanie w kolejności, w jakiej
 
 **Na górze: pasek faz** (`v-timeline direction="horizontal"`, `density="compact"`):
 
-`Planowanie → Budowanie → Naprawy → Przeplanowania → Gate 3 → Koniec`
+`Planowanie → Budowanie → Naprawy → Przeplanowania → Obrona i recenzja → Koniec`
 
 Każda faza z liczbą pozycji i kolorem stanu (zielona: przeszła, czerwona: padła, niebieska: trwa). Klik przewija do fazy.
 
@@ -121,20 +121,21 @@ Każda faza z liczbą pozycji i kolorem stanu (zielona: przeszła, czerwona: pad
 
 | Pozycja | Z jakich zdarzeń | Kropka | Rozwinięcie (`v-expansion-panels`) |
 |---|---|---|---|
-| Etap planu (od 2026-11-21, §XVI harnessu) | `PLAN_OUTLINE_CHECKED`/`_ACCEPTED`/`_REVISED` („Szkic planu”, „Rewizja szkicu”), `PLAN_MODULE_CHECKED`/`_ACCEPTED`/`_REOPENED`/`_NEEDS` („Interfejs <moduł>”), `PLAN_FUSED` („Plan złożony”) | `error` po próbie z uwagami, `success` po przyjęciu | próby z problemami kodu i blokadami krytyka, zastrzeżenia przyjęte ponad krytykiem, powody ponownego otwarcia, czego moduł potrzebował od zależności |
-| Wersja planu | `PLAN_CHECKED` (+ `PLAN_REVIEWED`, `PLAN_PATCHED` w przebiegach sprzed etapów) | `error` z blokadami, `success` bez | naruszenia kodu, uwagi krytyka (głównego od §XVI), co łatka zmieniła / naprawiła / zepsuła |
+| Etap planu (od 2026-11-21, §XVI harnessu) | `PLAN_OUTLINE_CHECKED`/`_ACCEPTED`/`_REVISED`/`_KEPT` („Szkic planu”, „Rewizja szkicu”), `PLAN_MODULE_CHECKED`/`_ACCEPTED`/`_REOPENED`/`_NEEDS` („Interfejs <moduł>”), `PLAN_FUSED` („Plan złożony”) — na żywo widoczne już od `LLM_CALL_START` | `error` po próbie z uwagami, `success` po przyjęciu | próby z problemami kodu i blokadami krytyka, zastrzeżenia przyjęte ponad krytykiem, powody ponownego otwarcia, czego moduł potrzebował od zależności |
+| Wersja planu | `PLAN_CHECKED` (+ `PLAN_REVIEWED`, `PLAN_PATCHED`, `PLAN_ACCEPTED_OVER_CRITIC`) | `error` z blokadami, `success` bez | naruszenia kodu, uwagi krytyka (głównego od §XVI), co łatka zmieniła / naprawiła / zepsuła |
 | Hipergraf zbudowany | `H_BUILT` | `primary` | liczba wierzchołków, worków |
 | Nowy agent | `AGENT_CREATED` | `secondary` | specjalizacja |
-| **Zadanie** | `TASK_START` … `TASK_DONE` / `TASK_FAILED` / `TASK_DEFERRED`, wszystkie `VERDICT` pomiędzy | stan końcowy zadania | **zagnieżdżona mini-oś prób**: każda próba = werdykt (błędy, ostrzeżenia), model, agent; odrzucone odpowiedzi; zmiana planu (`SPEC_AMENDED`/`SPEC_KEPT`) |
+| **Zadanie** | `TASK_START` … `TASK_DONE` / `TASK_FAILED` / `TASK_DEFERRED` / `TASK_REQUEUED`, wszystkie `VERDICT` pomiędzy | stan końcowy zadania | **zagnieżdżona mini-oś prób**: każda próba = werdykt, odrzucone odpowiedzi, przegląd testu (`TEST_REVIEW`), ten sam błąd (`REPAIR_SAME_ERROR`), zmiana planu (`SPEC_AMENDED`/`SPEC_KEPT`/`SPEC_AMEND_SKIPPED`) |
 | Czekanie | `TASK_WAITING` | `grey` | na co czeka |
 | Przeplanowanie | `REPLANNED` | `warning` | nieudane wierzchołki, nowe zadania, odrzucone propozycje, luki |
-| Przeprojektowanie (od 2026-11-25, §XXVIII.8 harnessu) | `REDESIGN_STARTED`, `IMPLEMENTATION_AUDITED`, `REDESIGN_SOURCE_GRANTED` („Projektant czyta kod”), `REDESIGN_GUIDELINES`, `REDESIGN_APPLIED`, `REDESIGN_FALLBACK` (`shared/utils/timeline/redesign.ts`) | `running` / `info` / `ok`, `warning` przy problemach w odpowiedzi projektanta i przy wycofaniu | decyzja dla każdego modułu (zostaje / zmieniony / nowy / usunięty, z powodem) i diagnoza nieudanych, co zastosowano (od nowa, usunięte, zachowane), zadania `D<n>_…`; przy wycofaniu powód i problemy. Wszystkie w fazie „Przeplanowania”, tak jak zadania `D<n>_…` |
-| Ewolucja | `AGENT_MUTATED`, `HARNESS_BUG_REPORTED` | `secondary` | reguła, agent |
+| Przeprojektowanie (od 2026-11-25, §XXVIII.8 harnessu) | `REDESIGN_STARTED`, `IMPLEMENTATION_AUDITED`/`_FAILED` (z wywołaniami `implementation_auditor`), `REDESIGN_SOURCE_GRANTED` („Projektant czyta kod”), `REDESIGN_GUIDELINES` (z wywołaniami `plan_outline`), `REDESIGN_RESET`/`_REMOVED`, `REDESIGN_APPLIED`, `REDESIGN_FALLBACK` (`shared/utils/timeline/redesign.ts`) | `running` / `info` / `ok`, `warning` przy problemach w odpowiedzi projektanta i przy wycofaniu | decyzja dla każdego modułu (zostaje / zmieniony / nowy / usunięty, z powodem) i diagnoza nieudanych, co zastosowano (od nowa, usunięte, zachowane, zresetowane), zadania `D<n>_…`; przy wycofaniu powód i problemy. Wszystkie w fazie „Przeplanowania”, tak jak zadania `D<n>_…` |
+| Obrona i recenzja (`review`) | `code_auditor`, `symbolic_auditor`, `redteam_critic_guard` + `VERDICT` po kolejce („Obrona końcowa Gate 3”), `THESIS_REVIEWED`, `THESIS_SENT_BACK`, `REDTEAM_FINDINGS_HEARD`, `THESIS_REVIEW_IN_PARTS`, `THESIS_REVIEW_METHOD_TOO_LATE`, `THESIS_REVIEW_NO_PROGRESS`, `THESIS_ACCEPTED_OVER_REVIEW` z wywołaniami `thesis_reviewer` (`shared/utils/timeline/review.ts`), zadania `V<n>_…` | `running` / `ok` / `warning` / `error` | błędy bramek obrony, uwagi recenzenta i czerwonego zespołu (`where`, `type`, `problem`, `fix`), odesłane rozdziały i moduły |
+| Ewolucja | wywołania `evolution_architect` + `AGENT_MUTATED`, `AGENT_SPLIT`, `MUTATION_REJECTED*`, `PROMPT_CONSOLIDATED`, `VALIDATOR_PROMOTED`, `HARNESS_BUG_REPORTED`, `REPAIR_STUCK` (`shared/utils/timeline/evolution.ts`) | `secondary` / `warning` | reguła, powód odrzucenia, agent |
 | Dane | `DATA_PRODUCED`, `DATA_STALE`, `DATA_FAILED` | `info` / `warning` / `error` | błąd eksperymentu |
-| Koniec | `RUN_END`, `RUN_STOPPED` | stan przebiegu | luki |
+| Koniec / wznowienie | `RUN_RESUMED`, `RUN_END`, `RUN_STOPPED` | stan przebiegu | luki |
 
 Zasady:
-- Mapowanie zdarzeń → `TimelineEntry` to czysta funkcja `buildTimeline(events)` w `shared/utils/timeline/` (`builder.ts` stan przejścia, `plan.ts`, `planStages.ts` (etapy planowania: wywołania autorów i krytyków etapów liczone do wpisu ich części), `tasks.ts`, `misc.ts` obsługa zdarzeń, `index.ts` złożenie i fazy). Zadanie grupuje swoje naprawy (`T5_FIX1` → `T5`), ale `Q3_FIX1` z przebudowanej kolejki zostaje osobnym zadaniem. Testy: `shared/utils/timeline/timeline.test.ts` (przypadki) i `tests/timeline.real.test.ts` (prawdziwy przebieg 01).
+- Mapowanie zdarzeń → `TimelineEntry` to czysta funkcja `buildTimeline(events)` w `shared/utils/timeline/` (`builder.ts` stan przejścia, `plan.ts`, `planStages.ts`, `tasks.ts`, `redesign.ts`, `review.ts`, `evolution.ts`, `misc.ts`, `index.ts` złożenie i fazy). Zadanie grupuje swoje naprawy (`T5_FIX1` → `T5`), ale `Q3_FIX1` z przebudowanej kolejki zostaje osobnym zadaniem. Każde wywołanie `LLM_CALL_*` trafia do pozycji, w której zaszło (wraz z numerem kroku w `entry.steps`), dzięki czemu żaden agent nie ginie, a kliknięcie chipa liczby wywołań filtruje zakładkę **Agenci** dokładnie po krokach tej pozycji. Testy: `shared/utils/timeline/timeline.test.ts` (przypadki) i `tests/timeline.real.test.ts` (prawdziwe przebiegi).
 - `LLM_CALL_*` nie są osobnymi pozycjami — zasilają liczniki i rozwinięcie zadania (który agent, ile razy, ile sekund).
 - Filtry (`v-chip-group`): typy pozycji, „tylko problemy”. Wyszukiwanie po pliku/wierzchołku.
 - Na żywo oś rośnie od dołu; ostatnia pozycja ma stan „trwa” i pokazuje bieżące wywołanie agenta.

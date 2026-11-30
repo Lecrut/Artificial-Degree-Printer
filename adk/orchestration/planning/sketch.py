@@ -45,8 +45,10 @@ def _decorators(item: dict[str, Any], pad: str) -> list[str]:
     return [pad + "@" + str(d).strip().removeprefix("@") for d in (raw if isinstance(raw, list) else []) if str(d).strip()]
 
 
-def _function(item: dict[str, Any], pad: str) -> list[str]:
+def _function(item: dict[str, Any], pad: str, owner: str = "") -> list[str]:
     is_async, header = _header(str(item.get("signature") or ""))
+    if owner and header.startswith(f"{owner}."):
+        header = header.removeprefix(f"{owner}.").lstrip()
     if not header:
         return []
     keyword = "async def" if is_async else "def"
@@ -57,19 +59,31 @@ def _assignment(item: Any) -> str:
     """`NAME: type = value` from a dict (or the text a model wrote instead)."""
     if not isinstance(item, dict):
         return str(item).strip()
-    name, kind, value = (str(item.get(k) or "").strip() for k in ("name", "type", "value"))
+    name, kind = (str(item.get(k) or "").strip() for k in ("name", "type"))
+    raw_val = item.get("value")
+    if raw_val is None or (raw_val == "" and kind != "str"):
+        return f"{name}: {kind}" if kind else name
+    if kind.lower().startswith("tuple") and isinstance(raw_val, list):
+        raw_val = tuple(raw_val)
+    value = str(raw_val).strip()
     try:
-        ast.parse(value, mode="eval") if value else None
+        expr = ast.parse(value, mode="eval").body if value else None
     except SyntaxError:
-        value = repr(value)  # a small model writes a path or a word without quotes: it means a string
-    return "".join([name, f": {kind}" if kind else "", f" = {value}" if value else ""])
+        expr = None
+    # A JSON string value for a `str` constant (`"results.csv"`, `"figures"`) parses as an attribute or name, not a string literal.
+    if expr is None or (kind == "str" and not (isinstance(expr, ast.JoinedStr) or (isinstance(expr, ast.Constant) and isinstance(expr.value, str)))):
+        value = repr(str(raw_val))
+    elif kind.lower().startswith("tuple") and isinstance(expr, ast.List):
+        value = f"({', '.join(ast.unparse(e) for e in expr.elts)}{',' if len(expr.elts) == 1 else ''})"
+    return "".join([name, f": {kind}" if kind else "", f" = {value}"])
 
 
 def _class(item: dict[str, Any]) -> list[str]:
+    name = str(item.get("name") or "").strip()
     bases = item.get("bases")
-    header = f"class {str(item.get('name') or '').strip()}" + (f"({', '.join(map(str, bases))})" if isinstance(bases, list) and bases else "")
+    header = f"class {name}" + (f"({', '.join(map(str, bases))})" if isinstance(bases, list) and bases else "")
     attributes = [a for a in map(_assignment, item.get("attributes") or []) if a]
-    methods = [line for m in item.get("methods") or [] if isinstance(m, dict) for line in (_function(m, "    ") + [""])]
+    methods = [line for m in item.get("methods") or [] if isinstance(m, dict) for line in (_function(m, "    ", owner=name) + [""])]
     body = [*_doc(item.get("docstring"), "    "), *[f"    {a}" for a in attributes], *([""] if attributes and methods else []), *methods]
     return [*_decorators(item, ""), header + ":", *(body or ["    ..."])]
 

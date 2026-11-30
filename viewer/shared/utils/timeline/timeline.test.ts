@@ -128,4 +128,46 @@ describe('buildTimeline: redesign', () => {
     expect(entries[0]!.details).toEqual([{ label: 'problem', text: 'REVISION [a.py]: no status', status: 'fail' }])
     expect(entries[1]).toMatchObject({ title: 'Przeprojektowanie nie doszło do skutku', subtitle: 'no guidelines that pass the checks' })
   })
+
+  it('captures Gate 3 auditors, thesis review rounds, redesign auditors and evolution_architect', () => {
+    const { entries } = buildTimeline([
+      at('1', 'TASK_START', { task_id: 'T18', node: 'thesis.md#ch5', agent: 'seed_writer' }),
+      at('2', 'LLM_CALL_END', { step: 50, task_id: 'T18', agent: 'seed_writer', elapsed_s: 12 }),
+      at('3', 'VERDICT', { task_id: 'T18', status: 'PASS' }),
+      at('3', 'TASK_DONE', { task_id: 'T18' }),
+      // Gate 3 runs after TASK_DONE with task_id: null, and emits VERDICT carrying the last task's id:
+      at('4', 'LLM_CALL_END', { step: 51, task_id: null, agent: 'code_auditor', elapsed_s: 3 }),
+      at('4', 'LLM_CALL_END', { step: 52, task_id: null, agent: 'symbolic_auditor', elapsed_s: 2 }),
+      at('4', 'LLM_CALL_END', { step: 53, task_id: null, agent: 'redteam_critic_guard', elapsed_s: 5 }),
+      at('4', 'VERDICT', { task_id: 'T18', status: 'PASS' }),
+      // Thesis review:
+      at('5', 'LLM_CALL_END', { step: 54, task_id: null, agent: 'thesis_reviewer', elapsed_s: 15 }),
+      at('5', 'REDTEAM_FINDINGS_HEARD', { round: 1, findings: [{ type: 'edit_section', where: 'thesis.md#ch5', problem: 'overclaim', fix: 'soften' }] }),
+      at('5', 'THESIS_REVIEWED', { round: 1, accepted: false, findings: [{ type: 'edit_section', where: 'thesis.md#ch5', problem: 'overclaim', fix: 'soften' }] }),
+      at('5', 'THESIS_SENT_BACK', { round: 1, chapters: ['thesis.md#ch5'], modules: [] }),
+      at('6', 'TASK_START', { task_id: 'V1_1', node: 'thesis.md#ch5', agent: 'seed_writer' }),
+      at('6', 'TASK_DONE', { task_id: 'V1_1' }),
+      // Evolution architect:
+      at('7', 'LLM_CALL_END', { step: 55, task_id: null, agent: 'evolution_architect', elapsed_s: 8 }),
+      at('7', 'MUTATION_REJECTED', { agent: 'seed_writer', reason: 'paraphrase', rule: 'When writing...' }),
+    ])
+    const [t18, gate3, review1, v1, evo] = entries
+    expect(t18!.attempts).toHaveLength(1) // Gate 3's VERDICT did NOT leak onto T18
+    expect(gate3).toMatchObject({
+      kind: 'review', phase: 'defense', status: 'ok', title: 'Obrona końcowa (Gate 3 #1)',
+      llm: { calls: 3, seconds: 10, agents: ['code_auditor', 'symbolic_auditor', 'redteam_critic_guard'] },
+      steps: [51, 52, 53],
+    })
+    expect(review1).toMatchObject({
+      kind: 'review', phase: 'defense', status: 'warn', title: 'Recenzja pracy 1',
+      llm: { calls: 1, seconds: 15, agents: ['thesis_reviewer'] },
+      steps: [54],
+    })
+    expect(v1).toMatchObject({ kind: 'task', phase: 'defense', title: 'V1_1', status: 'ok' })
+    expect(evo).toMatchObject({
+      kind: 'evolution', status: 'warn',
+      llm: { calls: 1, seconds: 8, agents: ['evolution_architect'] },
+      steps: [55],
+    })
+  })
 })

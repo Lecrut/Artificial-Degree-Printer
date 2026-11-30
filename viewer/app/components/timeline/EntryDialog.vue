@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiMessageTextOutline, mdiRobotOutline } from '@mdi/js'
+import type { CallsFocus } from '#shared/types/calls'
 import type { TimelineEntry } from '#shared/types/timeline'
 import { entryStatusColor } from '#shared/utils/colors'
 import { isPlanStep } from '#shared/utils/timeline'
@@ -9,11 +10,11 @@ import { labels } from '~/utils/labels'
 
 const props = defineProps<{ entries: TimelineEntry[] }>()
 const index = defineModel<number | null>({ required: true })
-const emit = defineEmits<{ showCalls: [taskId: string] }>()
+const emit = defineEmits<{ showCalls: [focus: CallsFocus] }>()
 const { open, current: entry, move } = useListDialog(index, () => props.entries)
 
-function showCalls(taskId: string) {
-  emit('showCalls', taskId)
+function showCalls(focus: CallsFocus) {
+  emit('showCalls', focus)
   open.value = false
 }
 </script>
@@ -33,8 +34,8 @@ function showCalls(taskId: string) {
       <div class="d-flex flex-wrap ga-2">
         <v-chip :color="entryStatusColor(entry.status)" :prepend-icon="STATUS_ICON[entry.status]" variant="flat">{{ labels.statuses[entry.status] }}</v-chip>
         <v-chip v-for="agent in entry.llm.agents" :key="agent" :prepend-icon="mdiRobotOutline" color="secondary">{{ agent }}</v-chip>
-        <v-chip v-if="entry.llm.calls" :prepend-icon="mdiMessageTextOutline" color="primary" link @click="showCalls(entry.title)">
-          {{ labels.timeline.llm(entry.llm.calls, entry.llm.seconds) }}
+        <v-chip v-if="entry.llm.calls || entry.steps?.length" :prepend-icon="mdiMessageTextOutline" color="primary" link @click="showCalls({ label: entry.title, steps: entry.steps ?? [] })">
+          {{ labels.timeline.llm(entry.llm.calls || entry.steps?.length || 0, entry.llm.seconds) }}
         </v-chip>
       </div>
       <v-fade-transition mode="out-in">

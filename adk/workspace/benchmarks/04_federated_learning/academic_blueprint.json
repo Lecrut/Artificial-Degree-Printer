@@ -1,8 +1,57 @@
 {
-  "thesis_type": "paper",
-  "template_name": "paper_ieee",
-  "template_certain": true,
-  "thesis_title": "[DOCUMENT FORMAT: Artykuł Naukowy IEEE Conference Paper | thesis_type=paper | template_name=paper_ieee (IEEEtran.cls)] Research question: does a proximal federated optimizer (FedProx-style) converge more robustly than FedAvg on non-IID Dirichlet-partitioned clients with straggler dropout? Ground the related work in contemporary federated optimization literature (2023-2026). Design the experiment yourself: choose the parameters, training or search budget, number of repetitions and seeds, the metrics you will report and the success criterion, and declare the metrics and the experiment entrypoint in the plan before running anything. Implement the solution as small, single-purpose modules with unit tests, produce every result by running the declared entrypoint, and write the thesis so that every reported number is a symbolic pointer to the code or to a results file.",
+  "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx",
+  "thesis_statement": "Proksymalny optymalizator sfederowany (FedProx) zbiega stabilniej i szybciej niż FedAvg w warunkach niejednorodności danych (non-IID) i obecności klientów z opóźnieniami (stragglers).",
+  "baseline_comparison": "FedAvg (FedAvg z ważoną agregacją) jest metodą odniesienia; porównanie następuje na tych samych danych, z tą samą liczbą rund i stragglers.",
+  "baseline_source": "none: No specific paper in the literature list directly implements the FedAvg vs FedProx comparison on synthetic non-IID data with stragglers in the exact manner required for this controlled experiment; FedAvg is the standard baseline.",
+  "parameters": "params.py",
+  "metrics": [
+    "accuracy",
+    "loss"
+  ],
+  "planned_chapters": [
+    {
+      "index": 1,
+      "title": "Wstęp",
+      "focus": "Problematyka uczenia sfederowanego w warunkach niejednorodności, teza o stabilności FedProx i cele pracy.",
+      "role": "introduction"
+    },
+    {
+      "index": 2,
+      "title": "Przegląd literatury",
+      "focus": "Stan optymalizacji sfederowanej (2023-2026), omówienie metod FedAvg, FedProx i wpływu niejednorodności.",
+      "role": "literature"
+    },
+    {
+      "index": 3,
+      "title": "Metodologia",
+      "focus": "Opis modelu, symulacji, metody FedProx, parametrów eksperymentu i metryk.",
+      "role": "method"
+    },
+    {
+      "index": 4,
+      "title": "Eksperymenty i wyniki",
+      "focus": "Protokół eksperymentalny, przedstawienie wyników i wykresów zbieżności.",
+      "role": "experiments"
+    },
+    {
+      "index": 5,
+      "title": "Wnioski",
+      "focus": "Weryfikacja tezy, ograniczenia i przyszłe kierunki badań.",
+      "role": "conclusions"
+    }
+  ],
+  "entrypoint": "experiment.py:main",
+  "plots": "figures.py:generate_plots",
+  "interfaces": {
+    "params.py": "\"\"\"Defines the research parameters and hyperparameters for the federated learning experiment.\"\"\"\n\n\nNUM_CLIENTS: int = 10\nNUM_SAMPLES: int = 1000\nDIM_FEATURES: int = 20\nNUM_CLASSES: int = 3\nDIRICHLET_ALPHA: float = 0.1\nSTRAGGLER_RATE: float = 0.2\nNUM_ROUNDS: int = 20\nSEEDS: list[int] = [42, 13, 7, 101, 17]\nLOCAL_EPOCHS: int = 2\nLEARNING_RATE: float = 0.01\nMU_FEDPROX: float = 0.5\nTEST_SIZE: float = 0.2\n",
+    "data_synthesis.py": "\"\"\"Generates synthetic non-IID datasets using Dirichlet distribution and splits them into training and testing sets for federated learning.\"\"\"\n\n\nimport numpy as np\nfrom typing import Any\n\n\ndef generate_synthetic_data(num_clients: int, num_samples: int, dim_features: int, num_classes: int, dirichlet_alpha: float, seed: int) -> tuple[list[np.ndarray], list[np.ndarray]]:\n    \"\"\"Generates a synthetic non-IID dataset split across multiple clients. It creates global data with Gaussian features and random class labels, then partitions the samples among clients using a Dirichlet distribution over the class labels to ensure statistical heterogeneity. Returns a tuple of two lists: the first list contains feature matrices (np.ndarray of shape (n_i, dim_features)) for each client, and the second list contains corresponding label vectors (np.ndarray of shape (n_i,)) for each client. The sum of samples across all clients equals num_samples.\"\"\"\n    ...\n\n\ndef split_train_test(clients_data: tuple[list[np.ndarray], list[np.ndarray]], test_size: float) -> dict[str, tuple[list[np.ndarray], list[np.ndarray]]]:\n    \"\"\"Splits the client-specific data into training and testing sets. For each client, it partitions the features and labels such that test_size fraction of the samples are used for testing and the rest for training. Returns a dictionary with two keys: 'train' mapping to a tuple (X_train_list, y_train_list) and 'test' mapping to a tuple (X_test_list, y_test_list), where each list contains the corresponding arrays for each client.\"\"\"\n    ...\n",
+    "model.py": "\"\"\"Defines the lightweight multi-class logistic regression model used by clients and the server in the federated learning simulation.\"\"\"\n\n\nimport numpy as np\n\n\nclass LogisticRegression:\n    \"\"\"A simple multi-class logistic regression model implemented with NumPy for client-side local training and evaluation.\"\"\"\n    weights: np.ndarray\n    bias: np.ndarray\n    learning_rate: float\n\n    def __init__(self, dim_features: int, num_classes: int, learning_rate: float) -> None:\n        \"\"\"Initializes the model with zero weights (shape (dim_features, num_classes)) and zero bias (shape (num_classes,)), and stores the learning rate.\"\"\"\n        ...\n\n    def train_step(self, X: np.ndarray, y: np.ndarray, lr: float) -> None:\n        \"\"\"Performs one gradient descent step to update the model parameters in-place. X is a (n_samples, dim_features) matrix of features, and y is a (n_samples,) array of integer class labels. The gradient is computed using the softplus/cross-entropy loss, and the learning rate provided in 'lr' is used for the update.\"\"\"\n        ...\n\n    def predict_proba(self, X: np.ndarray) -> list[float]:\n        \"\"\"Predicts the probability of each class for every sample in X. Returns a list of floats, one per sample, where each float is the probability of the predicted (highest-probability) class for that sample. For multi-class tasks, this is the maximum value from the normalized softmax output of the model.\"\"\"\n        ...\n",
+    "aggregation.py": "\"\"\"Implements the server-side aggregation logic for Federated Averaging (FedAvg) and Federated Prox (FedProx) on the model weight matrices.\"\"\"\n\n\nimport numpy as np\n\n\ndef aggregate_weights(weights_list: list[np.ndarray], client_sizes: list[int], server_weight: np.ndarray) -> None:\n    \"\"\"Performs in-place weighted average aggregation (FedAvg) on server_weight.\n\n    Updates server_weight to the weighted mean of the client weight matrices provided in weights_list, where the weights are proportional to the number of local training samples (client_sizes). The weight for each client is its local sample size divided by the total number of samples across all participating clients.\n\n    Parameters:\n        weights_list: A list of numpy arrays, each with shape (DIM_FEATURES + 1, NUM_CLASSES), containing the client parameters.\n        client_sizes: A list of integers of the same length as weights_list, where each element is the number of local training samples used by the corresponding client.\n        server_weight: A numpy array of shape (DIM_FEATURES + 1, NUM_CLASSES) that is updated in-place to hold the aggregated weights.\n\n    Edge cases:\n        An empty weights_list results in no change to server_weight.\n        If the sum of client_sizes is zero, server_weight remains unchanged.\"\"\"\n    ...\n\n\ndef apply_proximal_correction(client_weights: np.ndarray, server_weight: np.ndarray, mu: float) -> np.ndarray:\n    \"\"\"Applies the FedProx correction to client weights.\n\n    Computes the proximal constraint correction for a single client, returning the updated client weights without modifying the input arrays. The update rule is w_new = w_local - (1 / (1 + mu)) * (w_local - w_global). This encourages the local model to stay close to the global model.\n\n    Parameters:\n        client_weights: The client's local model weights as a numpy array of shape (DIM_FEATURES + 1, NUM_CLASSES).\n        server_weight: The current global model weights as a numpy array of shape (DIM_FEATURES + 1, NUM_CLASSES).\n        mu: The hyperparameter controlling the strength of the proximal constraint (MU_FEDPROX).\n\n    Returns:\n        A new numpy array of shape (DIM_FEATURES + 1, NUM_CLASSES) containing the corrected client weights.\"\"\"\n    ...\n",
+    "fl_simulation.py": "\"\"\"Orchestrates federated learning rounds, coordinating client training, straggler simulation, and server-side aggregation for FedAvg and FedProx.\"\"\"\n\n\nimport numpy as np\nfrom model import LogisticRegression\nfrom aggregation import aggregate_weights, apply_proximal_correction\n\n\ndef run_federated_rounds(data: dict[str, tuple[list[np.ndarray], list[np.ndarray]]], method: str, rounds: int, local_epochs: int, lr: float, mu: float, straggler_rate: float, seed: int) -> dict[str, object]:\n    \"\"\"Runs the specified number of federated learning rounds using either 'FedAvg' or 'FedProx'. Initializes a global server model, then simulates each round by sampling a subset of clients (excluding stragglers), performing local training for local_epochs, applying method-specific aggregation, and updating the global model. The LogisticRegression model's separate 'weights' and 'bias' are serialized into a single matrix of shape (DIM_FEATURES + 1, NUM_CLASSES) by appending the bias as the last row for all aggregation and transmission steps, and deserialized back by taking the last row as bias and the remaining rows as weights. Returns a dictionary with two keys: 'model' containing the final LogisticRegression instance representing the global server model, and 'history' containing a list of weight matrices (each shape (DIM_FEATURES + 1, NUM_CLASSES)) corresponding to the global model state at the end of each round.\"\"\"\n    ...\n",
+    "evaluation.py": "\"\"\"Evaluates trained federated learning models on test sets to compute accuracy and loss metrics.\"\"\"\n\n\nimport numpy as np\nfrom model import LogisticRegression\n\n\ndef compute_metrics(model: LogisticRegression, test_data: tuple) -> dict:\n    \"\"\"Computes and returns a dictionary containing the 'accuracy' (float) and 'loss' (float) for the model on the provided test set. test_data is a tuple (X, y) where X is a (n_samples, dim_features) feature matrix and y is an (n_samples,) array of integer class labels. Accuracy is the fraction of correct predictions, and loss is the mean cross-entropy loss over the test set.\"\"\"\n    ...\n",
+    "experiment.py": "\"\"\"Runs the complete federated learning experiment comparing FedAvg and FedProx, aggregates results across seeds, and exports them to a CSV file.\"\"\"\n\n\nimport pandas as pd\nimport numpy as np\nfrom params import NUM_CLIENTS, NUM_SAMPLES, DIM_FEATURES, NUM_CLASSES, DIRICHLET_ALPHA, STRAGGLER_RATE, NUM_ROUNDS, SEEDS, LOCAL_EPOCHS, LEARNING_RATE, MU_FEDPROX, TEST_SIZE\nfrom data_synthesis import generate_synthetic_data, split_train_test\nfrom fl_simulation import run_federated_rounds\nfrom evaluation import compute_metrics\nfrom model import LogisticRegression\n\n\nRESULTS_FILE: str = \"results.csv\"\nMETHODS: list[str] = [\"FedAvg\", \"FedProx\"]\n\n\ndef main() -> None:\n    \"\"\"Executes the full experiment for both 'FedAvg' and 'FedProx' methods. For each random seed in SEEDS, it generates a synthetic non-IID dataset, splits it into train/test sets, runs the federated simulation for NUM_ROUNDS rounds, and evaluates the final model on the aggregated test set. It aggregates the accuracy and loss metrics over all seeds to compute the mean and standard deviation for each method. Writes the results to a CSV file named by the RESULTS_FILE constant. The CSV contains tidy rows with columns 'method', 'metric', 'value', and 'std_dev'. The 'metric' values are exactly 'accuracy' and 'loss'.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Generates and saves convergence plots comparing FedAvg and FedProx from the per-round experimental results.\"\"\"\n\n\nimport matplotlib\nimport matplotlib.pyplot as plt\nimport pandas as pd\n\n\n_RESULTS_FILE: str = 'results.csv'\n_FIGURES_DIR: str = 'figures'\n_FIG_WIDTH: float = 8.0\n_FIG_HEIGHT: float = 6.0\n_DPI: int = 150\n\n\ndef generate_plots() -> None:\n    \"\"\"Reads per-round metric data from 'results.csv' and generates convergence plots comparing FedAvg and FedProx. Creates the 'figures/' directory if it does not exist. Saves two PNG files: 'accuracy_convergence.png' and 'loss_convergence.png'. Each plot displays the mean metric value over training rounds for each method, with shaded error bands representing standard deviations. The x-axis represents the round index, and the y-axis represents the metric value. The function handles the case where the file is missing or contains no data by creating the directory and returning without generating plots.\"\"\"\n    ...\n"
+  },
   "literature_recon": {
     "thesis_type": "paper",
     "research_routing": [
@@ -10,47 +59,80 @@
     ],
     "analyzed_papers_count": 20,
     "sampled_methodologies": [
-      "Molly Wang (2026) [wang2026faster]: Local computation can improve the conditioning of federated updates but may also introduce bias, causing their fixed point to differ from the global minimizer.",
-      "Yanjie Dong (2026) [dong2026projected]: Penalty-based methods bound the influence of each worker through the bounded gradient of a penalty function; however, the bound is lost once the uploads are compressed, since a Byzantine worker can ac",
-      "Mohammad Mashreghi and Mohammad Hossein Badiei and Md. Jalil Piran (2026) [mashreghi2026consensuscon]: In this article, we propose DW-FedADMM, a federated optimization framework that combines primal-dual coordination with performance-dependent client-side weighting.",
-      "Sirong Dai and Jianting Pan and Ming Yan (2026) [dai2026relativeerro]: We propose Relative-Error Composite FedDyn (REC-FedDyn), an inexact method that supports partial participation, with one server-side proximal evaluation per communication round.",
-      "Li-Hsiang Shen and Chi-Te Kuo (2026) [shen2026movableeleme]: In this work, we propose a movable-element (ME) multi-functional reconfigurable intelligent surface (MF-RIS) architecture, termed MM-RIS, which integrates element mobility with adaptive signal reflect",
+      "Jia Chen and Yecheng Lv and Xinrong Hu and Jun Bai (2026) [chen2026splitrealign]: Split federated learning (SFL) distributes neural networks across clients and a server, coupling class-specific knowledge across their representations.",
+      "Shuai Wang and Wenxuan Sun and Mingjie Shao and Wantao Jiang and Yanqing Xu and Lingxiang Li and Zhi Chen (2026) [wang2026communicatio]: Instead of focusing on algorithmic design and/or wireless resource optimization, this paper provides a systematic study of pinching antenna (PA)-empowered FL for heterogeneous wireless networks and de",
+      "Ming Xiang and Stratis Ioannidis and Edmund Yeh and Carlee Joe-Wong and Lili Su (2026) [xiang2026optimal]: We propose ByzULDP, a central DP algorithm featuring a two-level momentum across the client and server.",
+      "David Chushig-Muzo and Eva Milara and Francisco J. Lara Abelenda and Luis Carlos Estrada-Petrocelli and Diego H. Peluffo-Ordóñez (2026) [chushigmuzo2026fedigtd]: Tabular-to-image encoding methods, which transform tabular data into image-like representations, have shown promising results in predictive tasks.",
+      "Long Dang and Ali Alfatemi and Kaiqi Xiong and Mohammed Aledhari and Abdellah Chehri and Shawqi Al-Maliki and Mohamed Rahouti (2026) [dang2026trustworthy]: Distributed machine learning (DML), including conventional distributed training and federated learning (FL), enables collaborative model development across cloud-edge-IoT systems without fully central",
       "Ting Xu and Henry Leung (2026) [xu2026feduniverse]: To bridge this critical gap, we present Fed-Universe, a generalizable Semantic-Geometric-Topological-Human (S-G-T-H) architecture that transforms passive averaging into an active negotiation for decen",
-      "Liu Cao and Peide Li and Yuan Yang and Zhaoyu Liu and Lyutianyang Zhang and Jinke Ren and Shuguang Cui (2026) [cao2026llmguided]: This paper proposes a closed-loop dual-stage End-to-End (E2E) latency optimization framework that integrates Compressed Personalized Federated Learning with a unified Large-Language-Model-guided Multi",
-      "Yanjiao Zhu and Xianchao Xiu and Yongyang Xiong and Wanquan Liu (2026) [zhu2026alternating]: In this paper, we develop an alternating minimization algorithm for federated sparse orthogonal nonnegative matrix factorization (ONMF) with emphases on controlling client drift."
+      "Kotaro Akimaru and Kensuke Tanioka (2026) [akimaru2026robust]: To address the challenges of statistical heterogeneity across clients and within-client data contamination in federated learning, we propose a robust and sparse personalized federated learning method ",
+      "Junhao Cheng and Yunming Liao and Hongli Xu and Yang Xu and Zuan Xie (2026) [cheng2026coasfl]: Although asynchronous SFL alleviates the straggler bottleneck caused by system heterogeneity, it inevitably introduces two coupled dimensions of inconsistency: horizontal inconsistency across clients "
     ],
     "key_limitations_to_overcome": [
-      "Molly Wang (2026) [wang2026faster]: Lacks neuro-symbolic AST/CSV verification and zero-dependency pure-Python reproducibility guarantees",
-      "Yanjie Dong (2026) [dong2026projected]: Penalty-based methods bound the influence of each worker through the bounded gradient of a penalty function; however, the bound is lost once the uploads are com",
-      "Mohammad Mashreghi and Mohammad Hossein Badiei and Md. Jalil Piran (2026) [mashreghi2026consensuscon]: Lacks neuro-symbolic AST/CSV verification and zero-dependency pure-Python reproducibility guarantees",
-      "Sirong Dai and Jianting Pan and Ming Yan (2026) [dai2026relativeerro]: Lacks neuro-symbolic AST/CSV verification and zero-dependency pure-Python reproducibility guarantees",
-      "Li-Hsiang Shen and Chi-Te Kuo (2026) [shen2026movableeleme]: Lacks neuro-symbolic AST/CSV verification and zero-dependency pure-Python reproducibility guarantees",
-      "Ting Xu and Henry Leung (2026) [xu2026feduniverse]: Lacks neuro-symbolic AST/CSV verification and zero-dependency pure-Python reproducibility guarantees",
-      "Liu Cao and Peide Li and Yuan Yang and Zhaoyu Liu and Lyutianyang Zhang and Jinke Ren and Shuguang Cui (2026) [cao2026llmguided]: However, closed-loop V2I DTs face two dual-stage communication bottlenecks arising from model parameter exchange for V2I DT reconstruction and multi-service V2I",
-      "Yanjiao Zhu and Xianchao Xiu and Yongyang Xiong and Wanquan Liu (2026) [zhu2026alternating]: Lacks neuro-symbolic AST/CSV verification and zero-dependency pure-Python reproducibility guarantees"
+      "Jia Chen and Yecheng Lv and Xinrong Hu and Jun Bai (2026) [chen2026splitrealign]: Notably, Server-only achieves the closest agreement with retraining on both datasets, highlighting the effectiveness of partition-aware guidance under restricte",
+      "Shuai Wang and Wenxuan Sun and Mingjie Shao and Wantao Jiang and Yanqing Xu and Lingxiang Li and Zhi Chen (2026) [wang2026communicatio]: Wireless federated learning (FL) suffers from two coupled bottlenecks: statistical heterogeneity across clients and communication-constrained model synchronizat",
+      "Long Dang and Ali Alfatemi and Kaiqi Xiong and Mohammed Aledhari and Abdellah Chehri and Shawqi Al-Maliki and Mohamed Rahouti (2026) [dang2026trustworthy]: However, distributing data, computation, updates, and orchestration increases the attack surface and introduces coupled challenges across privacy, robustness, r",
+      "Junhao Cheng and Yunming Liao and Hongli Xu and Yang Xu and Zuan Xie (2026) [cheng2026coasfl]: Although asynchronous SFL alleviates the straggler bottleneck caused by system heterogeneity, it inevitably introduces two coupled dimensions of inconsistency: "
     ],
     "available_citation_keys": [
-      "wang2026faster",
-      "dong2026projected",
-      "mashreghi2026consensuscon",
-      "dai2026relativeerro",
-      "shen2026movableeleme",
+      "chen2026splitrealign",
+      "wang2026communicatio",
+      "xiang2026optimal",
+      "chushigmuzo2026fedigtd",
+      "dang2026trustworthy",
       "xu2026feduniverse",
-      "cao2026llmguided",
-      "zhu2026alternating",
-      "salvi2026adaptive",
+      "akimaru2026robust",
+      "cheng2026coasfl",
+      "liu2026lastlayer",
+      "irshaid2026fedpcd",
+      "das2026fedssmcoop",
       "xu2026multiagent",
-      "ma2026understandin",
-      "dey2026fedmhar",
-      "gl2026qosaware",
-      "sana2026differential",
-      "li2026adaptive",
-      "cayetano2026sovereign",
-      "mehboob2026powerscale",
-      "nanayakkara2026drift",
-      "alrefai2026federated",
-      "haider2026federated"
+      "maity2026learning",
+      "yi2026cflora",
+      "toso2026byzantinerob",
+      "xiang2026overtheair",
+      "ztrk2026serverless",
+      "neto2026personalized",
+      "zheng2026rethinking",
+      "puppala2026fractalnetba"
     ],
     "citation_source": "arxiv"
+  },
+  "thesis_type": "paper",
+  "template_name": "paper_ieee",
+  "template_certain": true,
+  "table_of_contents": {
+    "chapters": [
+      {
+        "index": 1,
+        "title": "Wstęp",
+        "focus": "Problematyka uczenia sfederowanego w warunkach niejednorodności, teza o stabilności FedProx i cele pracy.",
+        "role": "introduction"
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan optymalizacji sfederowanej (2023-2026), omówienie metod FedAvg, FedProx i wpływu niejednorodności.",
+        "role": "literature"
+      },
+      {
+        "index": 3,
+        "title": "Metodologia",
+        "focus": "Opis modelu, symulacji, metody FedProx, parametrów eksperymentu i metryk.",
+        "role": "method"
+      },
+      {
+        "index": 4,
+        "title": "Eksperymenty i wyniki",
+        "focus": "Protokół eksperymentalny, przedstawienie wyników i wykresów zbieżności.",
+        "role": "experiments"
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Weryfikacja tezy, ograniczenia i przyszłe kierunki badań.",
+        "role": "conclusions"
+      }
+    ]
   }
 }

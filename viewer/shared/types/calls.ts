@@ -14,6 +14,11 @@ export interface AgentCallSummary {
   decision: string | null
 }
 
+export interface CallsFocus {
+  label: string
+  steps: number[]
+}
+
 export interface AgentCallDetail extends AgentCallSummary {
   systemPrompt: string
   payload: unknown

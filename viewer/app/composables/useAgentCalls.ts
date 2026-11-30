@@ -1,4 +1,4 @@
-import type { AgentCallDetail, AgentCallSummary } from '#shared/types/calls'
+import type { AgentCallDetail, AgentCallSummary, CallsFocus } from '#shared/types/calls'
 import type { RunRef } from '#shared/types/run'
 import { callApi, callsApi } from '~/utils/runUrls'
 
@@ -45,6 +45,7 @@ export function useAgentCalls(at: MaybeRefOrGetter<RunRef>, liveStamp?: MaybeRef
   const { data, pending, error, refresh } = useFetch<AgentCallSummary[]>(() => callsApi(toValue(at)), { default: () => [], lazy: true })
   const agent = ref<string | null>(null)
   const search = ref('')
+  const focus = ref<CallsFocus | null>(null)
   const initialPending = computed(() => pending.value && !data.value.length)
 
   if (liveStamp) {
@@ -56,8 +57,10 @@ export function useAgentCalls(at: MaybeRefOrGetter<RunRef>, liveStamp?: MaybeRef
   const agents = computed(() => [...new Set(data.value.map(c => c.agent))].sort())
   const calls = computed(() => {
     const query = search.value.trim().toLowerCase()
-    return data.value.filter(c => (!agent.value || c.agent === agent.value)
-      && (!query || [c.taskId, c.decision, c.model].some(v => v?.toLowerCase().includes(query))))
+    const allowedSteps = focus.value?.steps.length ? new Set(focus.value.steps) : null
+    return data.value.filter(c => (!allowedSteps || allowedSteps.has(c.step))
+      && (!agent.value || c.agent === agent.value)
+      && (!query || [c.agent, c.taskId, c.verdict, c.decision, c.model, c.provider].some(v => v?.toLowerCase().includes(query))))
   })
 
   const { openStep, detail, loading, detailFailed } = useOpenedCall(at, calls)
@@ -67,5 +70,5 @@ export function useAgentCalls(at: MaybeRefOrGetter<RunRef>, liveStamp?: MaybeRef
     if (next) openStep.value = next.step
   }
 
-  return { calls, agents, agent, search, pending: initialPending, error, refresh, openStep, detail, loading, detailFailed, position, move }
+  return { calls, agents, agent, search, focus, pending: initialPending, error, refresh, openStep, detail, loading, detailFailed, position, move }
 }

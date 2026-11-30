@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { mdiChartTimelineVariant, mdiConsoleLine, mdiGraphOutline, mdiPlayCircleOutline, mdiPulse, mdiRobotOutline } from '@mdi/js'
+import type { CallsFocus } from '#shared/types/calls'
 import { labels } from '~/utils/labels'
 
 const { task, events, hypergraph, queue, traceStamp, connected, loaded, failed, reconnect, summary, at } = useLiveRun()
 const running = computed(() => summary.value?.status === 'RUNNING')
 const tab = ref('timeline')
-const focusTask = ref<string | null>(null)
+const focusCalls = ref<CallsFocus | null>(null)
 // The launch panel opens from the header, the empty state, or `?console=1` (the old /launch address).
 const panel = ref(useRoute().query.console === '1')
 
-function showCalls(taskId: string) {
-  focusTask.value = taskId
+function showCalls(next: CallsFocus) {
+  focusCalls.value = { ...next }
   tab.value = 'agents'
 }
 </script>
@@ -55,7 +56,7 @@ function showCalls(taskId: string) {
         <v-tabs-window-item value="graph">
           <GraphHypergraphPanel v-if="hypergraph" :hypergraph="hypergraph" :events="events" :active="tab === 'graph'" :at="at" />
         </v-tabs-window-item>
-        <v-tabs-window-item value="agents"><AgentsPanel :at="at" :focus-task="focusTask" :live-stamp="traceStamp" /></v-tabs-window-item>
+        <v-tabs-window-item value="agents"><AgentsPanel :at="at" :focus="focusCalls" :live-stamp="traceStamp" /></v-tabs-window-item>
       </v-tabs-window>
     </template>
   </div>

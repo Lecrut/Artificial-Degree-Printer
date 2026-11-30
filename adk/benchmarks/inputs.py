@@ -3,6 +3,8 @@ starts from. Nothing here is an answer: simulated agents and their fixtures live
 
 from __future__ import annotations
 
+from adk.tools.building.literature_engine import RECENT_LITERATURE_YEARS, current_year
+
 
 # Each prompt is a thesis topic card as a supervisor writes it: the title in Polish and in English, and the scope.
 # The first line names the kind of document, as every author knows what they write.
@@ -33,7 +35,10 @@ Dane do eksperymentów powinny być syntetyczne, generowane w ramach projektu, z
 
 Praca powinna zawierać przegląd metod detekcji anomalii, opis proponowanego detektora i rozwiązania bazowego, analizę wyników z uwzględnieniem ich rozrzutu między powtórzeniami, wykresy oraz wnioski. Każda liczba podana w tekście musi wynikać z kodu albo z wyników eksperymentu."""
 
-FEDERATED_BENCHMARK_PROMPT = """[DOCUMENT FORMAT: Artykuł Naukowy IEEE Conference Paper | thesis_type=paper | template_name=paper_ieee (IEEEtran.cls)]
+def federated_benchmark_prompt(year: int | None = None) -> str:
+    yr = year or current_year()
+    span = f"{yr - RECENT_LITERATURE_YEARS}–{yr}"
+    return f"""[DOCUMENT FORMAT: Artykuł Naukowy IEEE Conference Paper | thesis_type=paper | template_name=paper_ieee (IEEEtran.cls)]
 Temat pracy w języku polskim
 Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx
 Temat pracy w języku angielskim
@@ -44,7 +49,10 @@ Celem artykułu jest sprawdzenie, czy proksymalny optymalizator sfederowany (w s
 
 Federację należy zasymulować w jednym procesie, bez frameworków uczenia głębokiego: klienci uczą prosty model (np. wieloklasową regresję logistyczną) na danych syntetycznych, a serwer, agregacja i odpadanie klientów są zwykłymi funkcjami projektu. Parametry, liczbę rund, powtórzeń i ziaren losowości, metryki oraz kryterium sukcesu należy dobrać i uzasadnić samodzielnie. Kod powinien składać się z małych modułów o jednym zadaniu, pokrytych testami jednostkowymi, a wszystkie wyniki powinny pochodzić z jednego, powtarzalnego eksperymentu.
 
-Artykuł powinien osadzić problem we współczesnej literaturze dotyczącej optymalizacji sfederowanej (2023–2026), opisać obie metody i przebieg eksperymentu oraz przedstawić wyniki na wykresach wraz z wnioskami. Każda liczba podana w tekście musi wynikać z kodu albo z wyników eksperymentu."""
+Artykuł powinien osadzić problem we współczesnej literaturze dotyczącej optymalizacji sfederowanej ({span}), opisać obie metody i przebieg eksperymentu oraz przedstawić wyniki na wykresach wraz z wnioskami. Każda liczba podana w tekście musi wynikać z kodu albo z wyników eksperymentu."""
+
+
+FEDERATED_BENCHMARK_PROMPT = federated_benchmark_prompt()
 
 
 PATHFINDING_BASELINE_CONFIG_CODE = """SEED = 42

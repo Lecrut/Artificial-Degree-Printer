@@ -103,6 +103,7 @@ Pętla przebiegu: dobór modelu, benchmarki i telemetria, pliki stanu.
 | plik | testy | co sprawdza |
 |---|---|---|
 | `test_benchmark_tasks_and_telemetry.py` | 6 | Benchmark tasks and their telemetry: task specifications, token telemetry per provider, failover of keys, and one failed task that does not end the suite. |
+| `test_cabbage_provider.py` | 4 | The `cabbage` university proxy provider: NDJSON streaming with Bearer auth, error/key/HTTP 500 handling, explicit provider selection, and `call_agent` dispatch. |
 | `test_model_tier_routing.py` | 12 | Which model works: the small one by default, the large one after failures counted on the vertex, later for documents, longer for mechanical failures, planning tiers, and what counts as a failure. |
 | `test_state_files_and_target_nodes.py` | 3 | State files at the start of a run, the resolution of the target node of a task and the status of a crashed run. |
 

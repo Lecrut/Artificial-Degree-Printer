@@ -188,8 +188,12 @@ class FragmentReplanMixin:
         own = {h.tested_module(v) if h.vertices[v].kind == "test" else v for v in failed}
         return {rel: interface_view(src) for rel, src in interfaces.items() if rel not in own}
 
-    def _redesign_due(self, h: Hypergraph) -> bool:
-        """At least one local re-plan has run, and since then no vertex became verified that had not been before."""
+    def _redesign_due(self, h: Hypergraph, failed: list[str] | None = None) -> bool:
+        """At least one local re-plan has run, at least one code or test vertex failed, and since then no vertex became
+        verified that had not been before. Failed chapters alone never rebuild verified code (§XLVI H2)."""
+        targets = failed if failed is not None else [v for v, x in h.vertices.items() if x.state == FAILED]
+        if not any(v in h.vertices and h.vertices[v].kind in ("code", "entry", "test") for v in targets):
+            return False
         progress = self.__dict__.get("_replan_progress") or []
         ever = self.__dict__.get("_replan_ever_verified") or set()
         return bool(progress) and not ({v for v, x in h.vertices.items() if x.state == "verified"} - ever)
@@ -204,7 +208,7 @@ class FragmentReplanMixin:
         # vertices did not move (§XXX P4: at the end of the first wave the designer saw stubs and test errors and rebuilt
         # modules that only needed a repair). Such a round counts against none of the limits below. A round that cannot
         # be built falls through to the re-plan.
-        if self._redesign_due(h):
+        if self._redesign_due(h, failed):
             redesigned = self._redesign_failed(state, failed)
             if redesigned is not None:
                 return redesigned

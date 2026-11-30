@@ -15,8 +15,16 @@ _POINTER = re.compile(r"\\(?:ref_ast|ref_csv|ref_fig|ref_lit|cite|ref|label|eqre
 _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 _HEADING = re.compile(r"^#+\s.*$", re.MULTILINE)
 _LIST_MARK = re.compile(r"^\s*\d+[.)]\s+", re.MULTILINE)
-# The numbers of a drawing are its layout (coordinates, distances), and `[...]` holds options of a LaTeX command.
+# The numbers of a drawing are its layout (coordinates, distances), `[...]` holds options of a LaTeX command,
+# and math formulas (`$...$`, `$$...$$`, `\begin{equation}`, ...) may not hold symbolic pointers (`seed_writer` §3).
 _DRAWING = re.compile(r"\\begin\{tikzpicture\}.*?\\end\{tikzpicture\}", re.DOTALL)
+_MATH_ENV = re.compile(
+    r"\\begin\{(?:equation|align|gather|multline|flalign|math|displaymath)\*?\}.*?"
+    r"\\end\{(?:equation|align|gather|multline|flalign|math|displaymath)\*?\}",
+    re.DOTALL,
+)
+_DISPLAY_MATH = re.compile(r"\\\[.*?\\\]|\$\$.*?\$\$", re.DOTALL)
+_INLINE_MATH = re.compile(r"\\\(.*?\\\)|(?<!\\)\$[^$\n]+?(?<!\\)\$", re.DOTALL)
 _OPTIONS = re.compile(r"(?<=[\w}])\[[^\]\n]*\]")
 # "rozdział 3", "rys. 2", "tabela 1", "Section 4", "eq. 2": numbers that name a place of the document
 _PLACE = re.compile(r"(?:rozdzia\w*|podrozdzia\w*|rysun\w*|rys\.|tabel\w*|tab\.|sekcj\w*|wz[oó]r\w*|r[oó]wnani\w*|chapter|figure|fig\.|table|section|eq\.|equation)\s*~?\s*\d+(?:\.\d+)*", re.IGNORECASE)
@@ -74,10 +82,15 @@ def _matches(typed: str, percent: bool, value: float) -> bool:
     return any(abs(number - c) <= 0.5 * 10 ** -decimals + 1e-12 for c in candidates)
 
 
+def _prose_only(text: str) -> str:
+    without_math = _INLINE_MATH.sub(" ", _DISPLAY_MATH.sub(" ", _MATH_ENV.sub(" ", _DRAWING.sub(" ", text))))
+    return _LIST_MARK.sub(" ", _HEADING.sub(" ", _IMAGE.sub(" ", _OPTIONS.sub(" ", without_math))))
+
+
 def literature_numbers_without_pointer(text: str) -> list[str]:
     """Sentences that cite a paper and still type a number (§XLI.5 A3): a number of the literature is written as
     `\\ref_lit{key:id}`, the paper's own claim, never recalled. Places of the document, years and list marks aside."""
-    clean = _LIST_MARK.sub(" ", _HEADING.sub(" ", _IMAGE.sub(" ", _OPTIONS.sub(" ", _DRAWING.sub(" ", text)))))
+    clean = _prose_only(text)
     found: list[str] = []
     for sentence in _SENTENCE_END.split(clean):
         if "\\cite{" not in sentence and "\\ref_lit{" not in sentence:  # the project check skips both kinds of sentence
@@ -92,17 +105,18 @@ def literature_numbers_without_pointer(text: str) -> list[str]:
     return found
 
 
-def typed_project_numbers(text: str, values: dict[float, list[str]]) -> list[str]:
+def typed_project_numbers(text: str, values: dict[float, list[str]], *, with_sentences: bool = False) -> list[str]:
     """`<number> (= <pointer>)` for every number of the text that is a project value: the pointer to write instead.
-    Places of the document, years, sentences that cite a paper (their numbers are the paper's) are left alone."""
+    Places of the document, math formulas, years, and sentences that cite a paper are left alone."""
     if not values:
         return []
-    clean = _LIST_MARK.sub(" ", _HEADING.sub(" ", _IMAGE.sub(" ", _OPTIONS.sub(" ", _DRAWING.sub(" ", text)))))
+    clean = _prose_only(text)
     found: list[str] = []
     for sentence in _SENTENCE_END.split(clean):
         if "\\cite{" in sentence or "\\ref_lit{" in sentence:
             continue
         rest = _PLACE.sub(" ", _POINTER.sub(" ", sentence))
+        snippet = re.sub(r"\s+", " ", sentence).strip()[:SENTENCE_SHOWN]
         for m in _NUMBER.finditer(rest):
             typed, percent = m.group(1), bool(m.group(2))
             number = float(typed.replace(",", "."))
@@ -110,5 +124,6 @@ def typed_project_numbers(text: str, values: dict[float, list[str]]) -> list[str
                 continue
             hits = [src for value, sources in values.items() if _matches(typed, percent, value) for src in sources]
             if hits:
-                found.append(f"{typed}{'%' if percent else ''} (= {' or '.join(dict.fromkeys(hits))})")
+                item = f"{typed}{'%' if percent else ''} (= {' or '.join(dict.fromkeys(hits))})"
+                found.append(f"{item} in “{snippet}”" if with_sentences and snippet else item)
     return list(dict.fromkeys(found))

@@ -1,0 +1,401 @@
+{
+  "failed": [
+    "figures.py"
+  ],
+  "files": {
+    "config.py": {
+      "file": "config.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "core.py",
+        "experiment.py",
+        "figures.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 12,
+      "fingerprint": "a9e1b9894000ea087365200a6f1b0e1536a387c1270baab82b4a5f3ad6049459",
+      "imports": [],
+      "constants": [
+        "SEED",
+        "GRID_SIZE",
+        "OBSTACLE_DENSITY",
+        "GRID_SIZES",
+        "OBSTACLE_DENSITIES",
+        "WEIGHTS",
+        "NUM_SEEDS",
+        "REPS_PER_CONFIG",
+        "SUCCESS_CRITERION"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "config.py": [
+          "GRID_SIZE",
+          "OBSTACLE_DENSITY",
+          "SEED"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_core.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 66,
+      "fingerprint": "836890d704b3f053e5017ef4d6c493ba74772a770bbadd53edf8b69f61d8b03f",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [
+        "STRAIGHT_COST",
+        "DIAGONAL_COST",
+        "CELL_EMPTY",
+        "CELL_OBSTACLE",
+        "N_NEIGHBORS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "A seeded size x size grid: CELL_OBSTACLE is an obstacle, CELL_EMPTY a free cell; the top row and the right column stay free.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Dijkstra search on the 8-connected grid (straight step STRAIGHT_COST, diagonal DIAGONAL_COST): (path cost, expanded nodes),",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Creates a square grid of dimensions size x size, filling each cell with CELL_OBSTACLE if a random value from a seeded RNG is less than density, else CELL_EMPTY. It then overrides the entire top row and the entire rightmost column to CELL_EMPTY to guarantee free boundary paths. Returns the resulting 2D list of integers.",
+          "search_grid": "Executes a Dijkstra's algorithm on an 8-connected grid using a min-heap priority queue and a dictionary to track minimum distances. It calculates costs using STRAIGHT_COST for cardinal movements and DIAGONAL_COST for diagonal ones, counting every node popped from the queue as an expanded node. Returns the shortest path cost and the count of expanded nodes, or infinity and the count if the goal is "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "search_grid: The expanded node count includes the goal node itself, which may not match conventions of 'nodes expanded to find the path' if other algorithms stop before expanding the goal."
+        ]
+      }
+    },
+    "octile.py": {
+      "file": "octile.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_octile.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 131,
+      "fingerprint": "2fd241f271e67ab5645a5fd142b793f4a2b7b4eb43453bc66eaf2e6b3acb85cb",
+      "imports": [
+        "import heapq",
+        "import math"
+      ],
+      "constants": [
+        "_COST_STRAIGHT",
+        "_COST_DIAGONAL",
+        "_HEURISTIC_CORRECTION"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "octile_distance",
+          "signature": "octile_distance(start: tuple[int, int], goal: tuple[int, int]) -> float",
+          "docstring": "Computes the octile heuristic distance between two points on an 8-connected grid.",
+          "calls": [
+            "abs",
+            "max",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "weighted_a_star",
+          "signature": "weighted_a_star(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]",
+          "docstring": "Performs weighted A* search on an 8-connected grid.",
+          "calls": [
+            "closed.add",
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "octile_distance",
+            "set"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "octile_distance": "Calculates the minimum 8-connected movement cost between two grid coordinates by decomposing the distance into diagonal and straight components. It returns a float representing the sum of the maximum absolute difference in coordinates plus a correction term applied to the minimum absolute difference.",
+          "weighted_a_star": "Executes an A* search on an 8-connected grid using a weighted octile heuristic to prioritize nodes. It iteratively expands the lowest-cost node from a priority queue, updating path costs and skipping obstacles or out-of-bounds coordinates until the goal is reached or the queue is empty."
+        },
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "config.py": [],
+        "core.py": [
+          "generate_obstacle_grid",
+          "search_grid"
+        ],
+        "octile.py": [
+          "weighted_a_star"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 56,
+      "fingerprint": "7fcdba8301f24c87673973bc911cfca5dc9e6ae17d224f8879030521d0fde27d",
+      "imports": [
+        "import math",
+        "import random",
+        "from collections import defaultdict",
+        "from typing import Any",
+        "import pandas as pd",
+        "import config",
+        "from core import generate_obstacle_grid, search_grid",
+        "from octile import weighted_a_star"
+      ],
+      "constants": [
+        "_SEED_RANGE",
+        "_START_GOAL_GAP"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Runs the full experimental protocol and writes aggregated method-metric results to results.csv.",
+          "calls": [
+            "aggregation.items",
+            "aggregation['dijkstra', 'expanded_nodes'].append",
+            "aggregation['dijkstra', 'path_cost'].append",
+            "aggregation[method_name, 'expanded_nodes'].append",
+            "aggregation[method_name, 'path_cost'].append",
+            "defaultdict",
+            "df.sort_values",
+            "df.sort_values(['method', 'metric']).reset_index",
+            "df.to_csv",
+            "float",
+            "free_cells.append",
+            "generate_obstacle_grid"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Iterates over all combinations of grid sizes and obstacle densities defined in `config`, generating a random grid for each repetition. For each valid grid, it samples a start and goal pair, then executes Dijkstra and weighted A* searches, collecting 'expanded_nodes' and 'path_cost' metrics into a dictionary if the goal is reachable. Finally, it calculates the mean and sample standard deviation for"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: The output CSV contains a 'n_runs' column and the data is not split by 'grid_size' or 'density', contradicting the interface specification which expects columns for 'grid_size', 'density', 'value', and 'std_dev' without 'n_runs'.",
+          "run_experiment: The interface promises to aggregate results by grid size and density, but the implementation aggregates all trials across all sizes and densities into single global statistics for each method."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "config.py": [
+          "GRID_SIZES",
+          "OBSTACLE_DENSITIES",
+          "WEIGHTS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "figures.py -- MAGIC_NUMBER: numbers without a name (line 55: 0.5, line 57: 0.85, line 65: 1.2, line 66: 4, line 69: 15, line 70: 12, line 73: 0.4, line 87: 2, line 88: 14, line 96: 300): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STE",
+        "thesis.md, Chapter 6 -- TYPED_PROJECT_NUMBER: these numbers are values of the project typed into the text: 1.5 (= \\ref_ast{config.py:WEIGHTS} or \\ref_ast{config.py:SUCCESS_CRITERION}) in “Zastosowanie wagi w=1.5 zredukowało tę wartość do”; 2.0 (= \\ref_ast{config.py:WEIGHTS}) in “ref_csv{results.csv:",
+        "thesis.md, Chapter 7 -- TYPED_PROJECT_NUMBER: these numbers are values of the project typed into the text: 1.5 (= \\ref_ast{config.py:WEIGHTS} or \\ref_ast{config.py:SUCCESS_CRITERION}) in “Dla w=1.5 średni koszt wzrósł do”; 2.0 (= \\ref_ast{config.py:WEIGHTS}) in “ref_csv{results.csv:astar_w1.5+path_c"
+      ],
+      "parses": true,
+      "lines": 98,
+      "fingerprint": "d596a95e5ead5185724fe5fe2969e2ce87b41527a0018eb2d7d4e3bfa9e80101",
+      "imports": [
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import seaborn as sns",
+        "from config import WEIGHTS"
+      ],
+      "constants": [
+        "FIG_WIDTH",
+        "FIG_HEIGHT",
+        "_DIR_NAME",
+        "_FILE_NAME",
+        "_RESULTS_FILE",
+        "_METRICS",
+        "_X_TICK_LABELS",
+        "_COLORS",
+        "_BAR_WIDTH"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_load_results",
+          "signature": "_load_results() -> pd.DataFrame",
+          "docstring": "Loads the results CSV from the workspace root and validates the schema.",
+          "calls": [
+            "ValueError",
+            "pd.read_csv",
+            "required_cols.issubset",
+            "set"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_aggregate_data",
+          "signature": "_aggregate_data(df: pd.DataFrame, metric: str) -> tuple[list[float], list[float]]",
+          "docstring": "Computes mean and standard deviation of values for a metric across methods.",
+          "calls": [
+            "group.mean",
+            "group.mean().reindex",
+            "group.std",
+            "group.std().reindex",
+            "means.tolist",
+            "np.where",
+            "stds.tolist",
+            "subset.groupby"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_build_bar_plot",
+          "signature": "_build_bar_plot(ax: plt.Axes, title: str, means: list[float], stds: list[float]) -> None",
+          "docstring": "Draws a grouped bar chart with error bars on the given axes.",
+          "calls": [
+            "ax.bar",
+            "ax.errorbar",
+            "ax.grid",
+            "ax.set_title",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "ax.set_ylim",
+            "len",
+            "np.arange"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Loads 'results.csv' from the workspace root, processes the experimental data for 'expanded_nodes' and 'path_cost', and generates a grouped b",
+          "calls": [
+            "FileNotFoundError",
+            "_aggregate_data",
+            "_build_bar_plot",
+            "_load_results",
+            "fig.suptitle",
+            "os.makedirs",
+            "os.path.exists",
+            "os.path.join",
+            "plt.close",
+            "plt.savefig",
+            "plt.subplots",
+            "plt.tight_layout"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_load_results": "Reads 'results.csv' from the workspace root using pandas. Checks if the dataframe contains 'method', 'metric', and 'value' columns; raises ValueError if any are missing. Returns the pandas DataFrame.",
+          "_aggregate_data": "Filters the dataframe for a specific metric and groups values by method. Calculates the mean and standard deviation, reindexing the results to match the fixed list of method labels (Dijkstra plus A* variants from config), filling missing entries with 0.0. Returns a tuple of two lists containing the mean and standard deviation values.",
+          "_build_bar_plot": "Creates a bar chart on the provided matplotlib axes using the mean values as bar heights and standard deviations as error bars. Applies fixed styling including specific colors, alpha transparency, and grid settings. Sets axis labels and titles based on the input parameters.",
+          "generate_figures": "Verifies the existence of 'results.csv' and creates the 'figures' directory if it does not exist. Generates a 2-subplot figure for 'expanded_nodes' and 'path_cost' by calling the aggregation and plotting helper functions. Saves the final figure to 'figures/performance_comparison.png' at 300 dpi and closes the plot window."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_aggregate_data: Returns 0.0 for mean and std when a method column is missing from the data, which may mask missing data in the visualization rather than indicating an error.",
+          "_build_bar_plot: Uses hardcoded magic numbers (e.g., 0.35, 0.85, 1.2, 4, 15, 12) for bar width, alpha, line width, capsize, and rotation instead of named constants.",
+          "generate_figures: Uses hardcoded magic numbers (e.g., 2, 300) for the number of subplots and DPI instead of named constants.",
+          "_build_bar_plot: Sets ylim bottom to 0, which may distort the visual representation of small differences in path cost if the values are large."
+        ]
+      }
+    }
+  }
+}

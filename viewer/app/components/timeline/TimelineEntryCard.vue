@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiArrowExpand, mdiMessageTextOutline, mdiRobotOutline } from '@mdi/js'
+import type { CallsFocus } from '#shared/types/calls'
 import type { TimelineEntry } from '#shared/types/timeline'
 import { entryStatusColor } from '#shared/utils/colors'
 import { isPlanStep } from '#shared/utils/timeline'
@@ -10,7 +11,7 @@ import { labels } from '~/utils/labels'
 
 const props = defineProps<{ entry: TimelineEntry, snapshot?: Snapshot | null }>()
 const at = useRunAt()
-const emit = defineEmits<{ showCalls: [taskId: string], open: [] }>()
+const emit = defineEmits<{ showCalls: [focus: CallsFocus], open: [] }>()
 const expandable = computed(() => props.entry.details.length > 0 || props.entry.attempts.length > 0 || isPlanStep(props.entry))
 const problems = computed(() => props.entry.attempts.filter(a => a.status === 'fail').length)
 </script>
@@ -28,13 +29,13 @@ const problems = computed(() => props.entry.attempts.filter(a => a.status === 'f
           <v-chip v-for="agent in entry.llm.agents" :key="agent" :prepend-icon="mdiRobotOutline" color="secondary">{{ agent }}</v-chip>
           <v-chip v-if="problems" color="error" variant="outlined">{{ labels.timeline.problems(problems) }}</v-chip>
           <v-chip
-            v-if="entry.llm.calls"
+            v-if="entry.llm.calls || entry.steps?.length"
             :prepend-icon="mdiMessageTextOutline"
             color="primary"
             link
-            @click.stop="emit('showCalls', entry.title)"
+            @click.stop="emit('showCalls', { label: entry.title, steps: entry.steps ?? [] })"
           >
-            {{ labels.timeline.llm(entry.llm.calls, entry.llm.seconds) }}
+            {{ labels.timeline.llm(entry.llm.calls || entry.steps?.length || 0, entry.llm.seconds) }}
           </v-chip>
           <v-chip :color="entryStatusColor(entry.status)" variant="flat">{{ labels.statuses[entry.status] }}</v-chip>
           <LaunchResumeButton v-if="at && entry.kind === 'task'" :at="at" :snapshot="snapshot" here compact />

@@ -126,6 +126,8 @@ class NeuroSymbolicOrchestrator(
 
     def _call_agent(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """The single seam through which every part of the orchestrator calls a model (tests patch `call_agent`)."""
+        if len(args) < 4:
+            kwargs.setdefault("provider", self.provider)
         return call_agent(*args, **kwargs)
 
     def run(
@@ -393,8 +395,5 @@ class NeuroSymbolicOrchestrator(
             if errors:
                 final_report.setdefault("warnings", []).extend(errors)
         if final_report.get("status") != "PASS":
-            print(
-                f"  [KOLEJKA PRZERWANA] Obrona Gate 3 nie przeszła po {retries} próbach. Audyt stanu i nowa kolejka.",
-                flush=True,
-            )
+            print(f"  [KOLEJKA PRZERWANA] Obrona Gate 3 nie przeszła po {retries} próbach. Audyt stanu i nowa kolejka.", flush=True)
         return final_report

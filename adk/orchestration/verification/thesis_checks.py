@@ -42,7 +42,7 @@ def typed_number_findings(workspace: Path, target_node: str, whole_thesis: bool 
     values = project_values(workspace, parameters) if wanted else {}
     found: list[str] = []
     for number in wanted:
-        if number in sections and (typed := typed_project_numbers(sections[number], values)):
+        if number in sections and (typed := typed_project_numbers(sections[number], values, with_sentences=True)):
             found.append(texts.typed_project_numbers(number, typed))
         if number in sections and (cited := literature_numbers_without_pointer(sections[number])):
             found.append(texts.literature_numbers_without_pointer(number, cited))

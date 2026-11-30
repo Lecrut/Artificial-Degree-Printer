@@ -43,6 +43,7 @@ export const labels = {
     building: 'Budowanie',
     repairs: 'Naprawy',
     replans: 'Przeplanowania',
+    defense: 'Obrona i recenzja',
     end: 'Koniec',
   } satisfies Record<PhaseId, string>,
   kinds: {
@@ -52,6 +53,7 @@ export const labels = {
     task: 'zadania',
     queue: 'kolejki',
     replan: 'przeplanowania',
+    review: 'obrona i recenzja',
     evolution: 'ewolucja',
     end: 'koniec',
   } satisfies Record<EntryKind, string>,
@@ -65,7 +67,7 @@ export const labels = {
   } satisfies Record<EntryStatus, string>,
   timeline: {
     onlyProblems: 'tylko problemy',
-    search: 'szukaj pliku, zadania, treści',
+    search: 'szukaj pliku, zadania, agenta, treści',
     empty: 'Ten przebieg nie ma zdarzeń (events.jsonl) albo filtry wszystko ukryły.',
     attempts: 'przebieg zadania',
     moreLines: 'pokaż pełny komunikat',

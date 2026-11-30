@@ -1,8 +1,57 @@
 {
-  "thesis_type": "inzynierska",
-  "template_name": "thesis_plodz",
-  "template_certain": true,
-  "thesis_title": "[DOCUMENT FORMAT: Praca Inżynierska Politechniki Łódzkiej | thesis_type=inzynierska | template_name=thesis_plodz (ThesisPLodz.cls)]\nTemat pracy w języku polskim\nUczenie ze wzmocnieniem (Q-Learning) w grach skończonych na przykładzie gry w kółko i krzyżyk\nTemat pracy w języku angielskim\nTabular Q-Learning Policy Optimization in Finite-State Tic-Tac-Toe Environments\nZakres pracy\n\nCelem pracy jest sprawdzenie, czy agent uczący się metodą tabelarycznego Q-Learningu potrafi nauczyć się dobrze grać w kółko i krzyżyk przeciwko przeciwnikowi, który wybiera losowo jeden z dozwolonych ruchów, oraz porównanie jego gry z grą takiego losowego gracza jako rozwiązania bazowego.\n\nW ramach pracy powstanie implementacja gry, agenta Q-Learning oraz procedury jego uczenia i oceny. Parametry uczenia, budżet treningu, liczbę powtórzeń i ziaren losowości, metryki oraz kryterium sukcesu należy dobrać i uzasadnić samodzielnie. Kod powinien składać się z małych modułów o jednym zadaniu, pokrytych testami jednostkowymi, a wszystkie wyniki powinny pochodzić z jednego, powtarzalnego eksperymentu.\n\nPraca powinna przedstawiać podstawy uczenia ze wzmocnieniem, zastosowaną metodę, przebieg eksperymentu, wyniki zilustrowane wykresami oraz wnioski. Każda liczba podana w tekście musi wynikać z kodu albo z wyników eksperymentu.",
+  "thesis_title": "Optymalizacja polityki tabelarycznego Q-Learningu w skończonych środowiskach gry w kółko i krzyżyk",
+  "thesis_statement": "Agent stosujący tabelaryczny Q-Learning jest w stanie osiągnąć wyższy średni wynik w grze przeciwko przeciwnikowi losowemu niż sam gracz losowy, co potwierdza skuteczność algorytmu w warunkach skończonych, o ile zachowane zostanie odpowiednio wysokie budżety treningowe.",
+  "baseline_comparison": "Porównanie średniej liczby punktów (wygranych) zagranych przez agenta Q-Learning oraz losowego agenta w tej samej liczbie epizodów testowych.",
+  "baseline_source": "none: W literaturze nie znaleziono pracy, która wprost porównuje tablicę Q-Learning z graczem losowym w kontekście gry w kółko i krzyżyk w sposób, który można by łatwo zreimplifikować; klasyczny gracz losowy jest wystarczającym odniesieniem dla tego typu badań.",
+  "parameters": "academic_blueprint/parameters.py",
+  "metrics": [
+    "win_rate",
+    "draw_rate"
+  ],
+  "planned_chapters": [
+    {
+      "index": 1,
+      "title": "Wstęp",
+      "focus": "Sformułowanie problemu, przedstawienie celu pracy oraz uzasadnienie wyboru metody Q-Learningu.",
+      "role": "introduction"
+    },
+    {
+      "index": 2,
+      "title": "Uczenie ze wzmocnieniem",
+      "focus": "Przegląd podstawowych pojęć związanych z MDP, funkcjami wartości i algorytmami tabularnymi.",
+      "role": "literature"
+    },
+    {
+      "index": 3,
+      "title": "Metoda badawcza",
+      "focus": "Opis implementacji gry, agenta Q-Learningu oraz parametrów eksperymentalnych.",
+      "role": "method"
+    },
+    {
+      "index": 4,
+      "title": "Eksperymenty i wyniki",
+      "focus": "Analiza wyników liczbowych i wykresów, porównanie z modelem bazowym.",
+      "role": "experiments"
+    },
+    {
+      "index": 5,
+      "title": "Wnioski",
+      "focus": "Podsumowanie wyników, ocena spełnienia tezy oraz wskazanie przyszłych kierunków badań.",
+      "role": "conclusions"
+    }
+  ],
+  "entrypoint": "src/experiment.py:run_experiment",
+  "plots": "src/figures.py:generate_figures",
+  "interfaces": {
+    "academic_blueprint/parameters.py": "\"\"\"Defines the hyperparameters and configuration settings for the Q-Learning Tic-Tac-Toe experiment.\"\"\"\n\n\nLEARNING_RATE: float = 0.1\nDISCOUNT_FACTOR: float = 0.99\nTRAINING_EPISODES: int = 500\nEVALUATION_EPISODES: int = 100\nREPETITIONS: int = 5\nSEEDS: list[int] = [0, 1, 2, 3, 4]\nEXPLORATION_START: float = 1.0\nEXPLORATION_MIN: float = 0.01\nEXPLORATION_DECAY: float = 0.99\n",
+    "src/environment.py": "\"\"\"Implements the finite-state Tic-Tac-Toe game environment with board management, move validation, and outcome detection.\"\"\"\n\n\nfrom typing import Optional\n\n\nclass TicTacToeEnvironment:\n    \"\"\"A wrapper for the finite-state Tic-Tac-Toe game supporting both training and evaluation with controlled turn management.\"\"\"\n    board: tuple[int, ...]\n    current_player: int\n    done: bool\n\n    def __init__(self) -> None:\n        \"\"\"Initializes the environment with an empty board (nine 0s), sets the current player to 1, and initializes internal game state to a non-terminal state.\"\"\"\n        ...\n\n    def reset(self) -> tuple[int, ...]:\n        \"\"\"Resets the game to the initial state: an empty board, player 1 to move, and game not finished. Returns the initial board state as a tuple of nine 0s.\"\"\"\n        ...\n\n    def step(self, action: int) -> tuple[tuple[int, ...], float, bool, dict]:\n        \"\"\"Executes the given action for the current player. Returns a tuple (next_state, reward, done, info). next_state is the updated board as a tuple of nine integers. reward is 1.0 for a win by the current player, -1.0 for a loss, and 0.0 for a draw or neutral move. done is True if the game has ended. info is a dict with keys: 'winner' (1 for player 1, 2 for player 2, 0 for draw/ongoing), 'valid' (bool), and 'legal_actions' (list of valid moves for the next turn, empty if game ended).\"\"\"\n        ...\n\n    def get_valid_actions(self) -> list[int]:\n        \"\"\"Returns a list of valid move indices (0-8) for the current player. Returns an empty list if the game is finished.\"\"\"\n        ...\n\n    def check_winner(self) -> int:\n        \"\"\"Checks the board for a winning pattern. Returns 1 if player 1 has won, 2 if player 2 has won, 0 if the game is still ongoing (no winner yet, including if board is full but no win yet), or -1 if the board is full with no winner (draw).\"\"\"\n        ...\n",
+    "src/q_agent.py": "\"\"\"Implements a tabular Q-Learning agent for Tic-Tac-Toe using tuple-based states and epsilon-greedy action selection.\"\"\"\n\n\nimport random\nfrom typing import Optional\nfrom academic_blueprint.parameters import LEARNING_RATE, DISCOUNT_FACTOR, EXPLORATION_START, EXPLORATION_MIN, EXPLORATION_DECAY\n\n\nclass QLearningAgent:\n    \"\"\"A tabular Q-Learning agent that learns state-action value estimates using tuple-based board representations.\"\"\"\n    q_table: dict[tuple[tuple[int, ...], int], float]\n    epsilon: float\n\n    def __init__(self, learning_rate: float=LEARNING_RATE, discount_factor: float=DISCOUNT_FACTOR, epsilon_start: float=EXPLORATION_START, epsilon_min: float=EXPLORATION_MIN, epsilon_decay: float=EXPLORATION_DECAY, seed: Optional[int]=None) -> None:\n        \"\"\"Initializes the agent with the given hyperparameters. Initializes q_table to an empty dictionary and epsilon to epsilon_start. If seed is provided, it seeds the internal random number generator to ensure reproducibility.\"\"\"\n        ...\n\n    def choose_action(self, state: tuple[int, ...], available_actions: list[int]) -> int:\n        \"\"\"Selects an action using the epsilon-greedy policy. Returns an integer representing the chosen action index from available_actions. With probability (1 - epsilon), it selects the action with the highest Q-value for the given state. With probability epsilon, it selects a random action from available_actions. If the state is not in q_table, all actions are considered to have Q-value 0.0.\"\"\"\n        ...\n\n    def update(self, state: tuple[int, ...], action: int, reward: float, next_state: tuple[int, ...], terminal: bool) -> None:\n        \"\"\"Updates the Q-value for the given state-action pair using the Q-Learning update rule. If terminal is True, the next state value is considered 0.0. If terminal is False, the next state value is the maximum Q-value for next_state among all possible actions. Modifies the internal q_table in place. If the state or next_state is not in q_table, it is added with the appropriate values.\"\"\"\n        ...\n\n    def decay_epsilon(self) -> None:\n        \"\"\"Decreases the agent's exploration rate (epsilon) by a factor of epsilon_decay. Updates the internal epsilon attribute, ensuring it does not fall below epsilon_min.\"\"\"\n        ...\n\n    def get_q_value(self, state: tuple[int, ...], action: int) -> float:\n        \"\"\"Returns the estimated Q-value for the given state and action. Returns 0.0 if the state or action is not yet in the q_table.\"\"\"\n        ...\n\n    def reset_q_table(self) -> None:\n        \"\"\"Clears the q_table, resetting all learned values. Useful for reinitializing the agent without creating a new instance.\"\"\"\n        ...\n",
+    "src/random_agent.py": "\"\"\"Implements a baseline agent that selects actions uniformly at random from available moves.\"\"\"\n\n\nimport random\n\n\nclass RandomAgent:\n    \"\"\"A baseline agent that selects actions uniformly at random from the set of valid actions provided by the environment.\"\"\"\n    seed: int | None\n\n    def __init__(self, seed: int | None = None) -> None:\n        \"\"\"Initializes the RandomAgent with an optional seed for reproducibility. If a seed is provided, it configures an internal random.Random instance; otherwise, it uses the global random state.\"\"\"\n        ...\n\n    def choose_action(self, state: tuple[int, ...], available_actions: list[int]) -> int:\n        \"\"\"Selects and returns an action uniformly at random from the available_actions list. The state parameter is accepted for interface consistency but is not used in the random selection. If available_actions is empty, raises a ValueError.\"\"\"\n        ...\n",
+    "src/trainer.py": "\"\"\"Orchestrates the reinforcement learning training loop for the Q-Learning agent in a Tic-Tac-Toe environment.\"\"\"\n\n\nfrom src.environment import TicTacToeEnvironment\nfrom src.q_agent import QLearningAgent\nfrom academic_blueprint.parameters import TRAINING_EPISODES\nimport random\n\n\ndef train_agent(episode_count: int=TRAINING_EPISODES, seed: int=0) -> QLearningAgent:\n    \"\"\"Trains a QLearningAgent by playing episodes of Tic-Tac-Toe against a random opponent. The agent takes player 1 (X) moves and the opponent takes player 2 (O) moves, chosen uniformly at random from valid actions. The function initializes the environment, resets it for each episode, and updates the agent's Q-table using the standard Q-Learning update rule. The agent's epsilon is decayed by calling decay_epsilon after each episode. The seed is passed to the QLearningAgent constructor for reproducibility. The random opponent's actions are generated using a module-level random instance seeded with the same seed to ensure consistent training across runs. Returns the trained QLearningAgent instance.\"\"\"\n    ...\n",
+    "src/evaluator.py": "\"\"\"Evaluates the performance of a given agent by simulating matches against a seeded random opponent and calculating win and draw rates.\"\"\"\n\n\nimport random\nfrom src.environment import TicTacToeEnvironment\nfrom academic_blueprint.parameters import EVALUATION_EPISODES\n\n\ndef evaluate_agents(agent: object, seed: int) -> dict[str, float]:\n    \"\"\"Evaluates the performance of the provided `agent` by playing `EVALUATION_EPISODES` matches against a random opponent. The `agent` must implement a `choose_action(state: tuple[int, ...], available_actions: list[int]) -> int` method. The random opponent is controlled by a `random.Random` instance initialized with `seed`, ensuring deterministic play for the same seed. Returns a dictionary with keys 'win_rate' and 'draw_rate', both floats in [0.0, 1.0], representing the proportion of matches won and drawn by the `agent` (acting as Player 1). A tie or loss for the agent does not contribute to 'win_rate' or 'draw_rate' respectively, but ensures the denominator remains the total number of episodes.\"\"\"\n    ...\n",
+    "src/experiment.py": "\"\"\"Executes the Q-Learning training and evaluation experiment for Tic-Tac-Toe, aggregating results across multiple seeds and writing them to a CSV file.\"\"\"\n\n\nimport pandas as pd\nfrom src.trainer import train_agent\nfrom src.evaluator import evaluate_agents\nfrom src.q_agent import QLearningAgent\nfrom src.random_agent import RandomAgent\nfrom academic_blueprint.parameters import SEEDS, EVALUATION_EPISODES\n\n\ndef run_experiment() -> None:\n    \"\"\"Runs the full experiment pipeline: for each seed in SEEDS, trains a QLearningAgent and evaluates it, and evaluates a RandomAgent baseline. Computes the mean and standard deviation of 'win_rate' and 'draw_rate' for both methods (q_learning, random_agent) across seeds. Writes results to 'results.csv' in the workspace root with columns 'method', 'metric', 'value', 'std_dev', and 'n_runs', containing one row for each method-metric combination.\"\"\"\n    ...\n",
+    "src/figures.py": "\"\"\"Generates visualizations of the Q-Learning Tic-Tac-Toe experiment results.\"\"\"\nimport os\nimport matplotlib\nimport matplotlib.pyplot as plt\nimport pandas as pd\nfrom academic_blueprint import parameters\nRESULTS_FILE: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\nFIGURE_WIDTH: float = 6.0\nFIGURE_HEIGHT: float = 4.0\nBAR_WIDTH: float = 0.5\nBAR_LABEL_PADDING: int = 3\nY_AXIS_MAX: float = 1.05\nDPI: int = 150\n\ndef generate_figures() -> None:\n    \"\"\"Loads experimental results from 'results.csv' and saves visualization plots to the 'figures/' directory. Expects the CSV to contain columns 'method', 'metric', and 'value'. Plots include bar charts comparing 'win_rate' and 'draw_rate' between 'q_learning' and 'random_agent' methods. Handles missing files by returning early. Handles empty DataFrames by creating empty plots. Ensures the 'figures' directory exists.\"\"\"\n    ..."
+  },
   "literature_recon": {
     "thesis_type": "inzynierska",
     "research_routing": [
@@ -32,5 +81,42 @@
       "yang2026lifted"
     ],
     "citation_source": "arxiv"
+  },
+  "thesis_type": "inzynierska",
+  "template_name": "thesis_plodz",
+  "template_certain": true,
+  "table_of_contents": {
+    "chapters": [
+      {
+        "index": 1,
+        "title": "Wstęp",
+        "focus": "Sformułowanie problemu, przedstawienie celu pracy oraz uzasadnienie wyboru metody Q-Learningu.",
+        "role": "introduction"
+      },
+      {
+        "index": 2,
+        "title": "Uczenie ze wzmocnieniem",
+        "focus": "Przegląd podstawowych pojęć związanych z MDP, funkcjami wartości i algorytmami tabularnymi.",
+        "role": "literature"
+      },
+      {
+        "index": 3,
+        "title": "Metoda badawcza",
+        "focus": "Opis implementacji gry, agenta Q-Learningu oraz parametrów eksperymentalnych.",
+        "role": "method"
+      },
+      {
+        "index": 4,
+        "title": "Eksperymenty i wyniki",
+        "focus": "Analiza wyników liczbowych i wykresów, porównanie z modelem bazowym.",
+        "role": "experiments"
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Podsumowanie wyników, ocena spełnienia tezy oraz wskazanie przyszłych kierunków badań.",
+        "role": "conclusions"
+      }
+    ]
   }
 }

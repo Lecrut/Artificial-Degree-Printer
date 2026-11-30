@@ -73,7 +73,7 @@ With the conclusions, return `abstract`: `pl` and `en` — the same abstract in 
 ---
 
 ## 7. REQUIRED JSON OUTPUT SCHEMA
-Return strictly one valid JSON object of one of these forms; nothing outside it.
+Return strictly one valid JSON object of one of these forms; nothing outside it. Inside JSON strings, double every LaTeX backslash (`\\frac`, `\\boldsymbol`, `\\bar`, `\\times`, `\\text`, `\\begin`, `\\cite`, `\\ref_ast`, `\\ref_csv`, `\\ref_lit`) so JSON does not turn `\b`, `\t`, `\f` or `\n` into control characters.
 
 ### Form A: one section
 ```json

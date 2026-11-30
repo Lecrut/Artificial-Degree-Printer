@@ -1,7 +1,7 @@
 import {
   mdiAccountPlusOutline, mdiAlertCircleOutline, mdiCancel, mdiCheckCircleOutline, mdiCloseCircleOutline, mdiDna, mdiFileReplaceOutline,
   mdiFileTreeOutline, mdiFlagCheckered, mdiFlask, mdiGraphOutline, mdiInformationOutline, mdiPlaylistEdit, mdiProgressClock,
-  mdiRefresh, mdiTimerSand, mdiWrenchOutline,
+  mdiRefresh, mdiShieldCheckOutline, mdiTimerSand, mdiWrenchOutline,
 } from '@mdi/js'
 import type { EntryKind, EntryStatus, TaskAttempt } from '#shared/types/timeline'
 
@@ -13,6 +13,7 @@ export const KIND_ICON: Record<EntryKind, string> = {
   task: mdiWrenchOutline,
   queue: mdiPlaylistEdit,
   replan: mdiRefresh,
+  review: mdiShieldCheckOutline,
   evolution: mdiDna,
   end: mdiFlagCheckered,
 }

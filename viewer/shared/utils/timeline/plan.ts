@@ -1,7 +1,7 @@
 import type { RunEvent } from '../../types/run'
 import type { DetailLine, PhaseId, TimelineEntry } from '../../types/timeline'
 import { list, num, str } from '../events'
-import { line, push, type Builder, type Handler } from './builder'
+import { line, push, recordLlm, type Builder, type Handler } from './builder'
 
 // Planning is a loop of three steps: the planner writes (or patches) the plan, the critic reads it, the harness checks it.
 const PLANNER = 'task_planner'
@@ -35,16 +35,16 @@ export function isPlanStep(entry: TimelineEntry): boolean {
 const phase = (b: Builder): PhaseId => (b.graphBuilt ? 'replans' : 'planning')
 
 function startStep(b: Builder, e: RunEvent, title: string): TimelineEntry {
+  b.orphanCall = null
   const entry = push(b, { id: `plan:${b.entries.length}`, kind: 'plan', phase: phase(b), ts: e.ts, status: 'running', title })
-  entry.llm.agents.push(str(e, 'agent'))
+  recordLlm(entry, e)
   entry.step = num(e, 'step') || null
   return entry
 }
 
 function endStep(entry: TimelineEntry | null, e: RunEvent): void {
   if (!entry) return
-  entry.llm.calls += 1
-  entry.llm.seconds += num(e, 'elapsed_s')
+  recordLlm(entry, e)
   if (e.ok === false) entry.status = 'fail'
 }
 
@@ -106,11 +106,17 @@ const patched: Handler = (b, e) => {
   )
 }
 
+const overCritic: Handler = (b, e) => {
+  if (!b.lastPlan) return
+  b.lastPlan.status = 'warn'
+  for (const item of list(e, 'over_critic')) b.lastPlan.details.push(line('ponad krytykiem', item, 'warn'))
+}
+
 const rejected: Handler = (b, e) => {
   push(b, {
     id: `plan-rejected:${b.entries.length}`,
     kind: 'plan',
-    phase: 'planning',
+    phase: phase(b),
     ts: e.ts,
     status: 'fail',
     title: 'Plan odrzucony',
@@ -123,5 +129,6 @@ export const planHandlers: Record<string, Handler> = {
   PLAN_REVIEW_NO_VERDICT: (b, e) => { b.pendingReview = e },
   PLAN_CHECKED: checked,
   PLAN_PATCHED: patched,
+  PLAN_ACCEPTED_OVER_CRITIC: overCritic,
   PLAN_REJECTED: rejected,
 }

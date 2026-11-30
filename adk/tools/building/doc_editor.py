@@ -114,22 +114,43 @@ def _single_backslash_commands(body: str) -> str:
 
 
 def _merge_or_replace_chapter_body(existing_body: str, new_body: str) -> str:
-    """If new_body is a single numbered subsection (e.g. ### 2.2) and existing_body has other subsections (e.g. ### 2.1), merge cleanly."""
-    new_subs = list(re.finditer(r"^###\s+([^\n]+)", new_body.strip(), flags=re.MULTILINE))
+    """Merge numbered subsections (`### N.k`) into `existing_body` when `new_body` edits only a subset of them,
+    and protect existing subsections when `new_body` is only a short chapter lead-in without any `###` heading."""
+    trimmed = new_body.strip()
+    new_subs = list(re.finditer(r"^###\s+([^\n]+)", trimmed, flags=re.MULTILINE))
     ex_subs = list(re.finditer(r"^###\s+([^\n]+)", existing_body.strip(), flags=re.MULTILINE))
-    if len(new_subs) == 1 and ex_subs:
-        new_sub_header = new_subs[0].group(1).strip()
-        m_sub_id = re.search(r"\b(\d+\.\d+)\b", new_sub_header)
-        if m_sub_id:
-            sub_id = m_sub_id.group(1)
+    if not ex_subs:
+        return trimmed
+    if not new_subs:
+        ex_sub_text = existing_body.strip()[ex_subs[0].start() :]
+        if len(trimmed.split()) * 2 < len(ex_sub_text.split()):
+            return f"{trimmed}\n\n{ex_sub_text}".strip()
+        return trimmed
+    ex_ids = {m.group(1) for sub in ex_subs if (m := re.search(r"\b(\d+\.\d+)\b", sub.group(1)))}
+    new_blocks: list[tuple[str, str]] = []
+    for i, sub in enumerate(new_subs):
+        m_id = re.search(r"\b(\d+\.\d+)\b", sub.group(1))
+        if not m_id:
+            return trimmed
+        end = new_subs[i + 1].start() if i + 1 < len(new_subs) else len(trimmed)
+        new_blocks.append((m_id.group(1), trimmed[sub.start() : end].strip()))
+    if len(new_blocks) == 1 or (ex_ids and {sid for sid, _ in new_blocks} < ex_ids):
+        merged = existing_body.strip()
+        lead = trimmed[: new_subs[0].start()].strip()
+        if lead:
+            first_ex = re.search(r"^###\s+", merged, flags=re.MULTILINE)
+            merged = f"{lead}\n\n{merged[first_ex.start():]}" if first_ex else lead
+        for sub_id, block in new_blocks:
             sub_pat = re.compile(
                 rf"(^###\s+[^\n]*\b{re.escape(sub_id)}\b[^\n]*$)(.*?)(?=^###?\s+|\Z)",
                 re.MULTILINE | re.DOTALL,
             )
-            if sub_pat.search(existing_body):
-                return sub_pat.sub(lambda _: new_body.strip() + "\n\n", existing_body, count=1).strip()
-            return existing_body.strip() + "\n\n" + new_body.strip()
-    return new_body.strip()
+            if sub_pat.search(merged):
+                merged = sub_pat.sub(lambda _, b=block: b + "\n\n", merged, count=1).strip()
+            else:
+                merged = merged.strip() + "\n\n" + block
+        return merged.strip()
+    return trimmed
 
 
 def edit_document_section(

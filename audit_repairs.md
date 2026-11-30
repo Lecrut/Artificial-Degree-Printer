@@ -54,6 +54,7 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-11-30 | **Benchmarki 01–03 z 29.11 → §XLIII** | 01 i 02 „przeplanowanie bez postępu”, 03 urwane; docstring planu nazywał niezadeklarowane stałe, stary kod po przeprojektowaniu liczony jako `impl`, pusty `results.csv` zweryfikowany, zera czytane z odrzuconego pliku | **wdrożone z testami 4 naprawy (§XLIII.2) + 4 z listy otwartych (§XLIII.4); bez przebiegu na żywo** |
 | 2026-11-30 | **Mocki z nagranego przebiegu → §XLIV** | scenariusz 03 odpowiada projektem i 27 błędami agentów z 27.–29.11; każdy błąd ma dowód złapania w e2e; mock znalazł 11 błędów harnessu | **wdrożone z testami (539/539, ruff czysty, viewer 42/42)** |
 | 2026-11-30 | **Nagrane 01 i 02, naprawa rozdziału → §XLV** | otwarte z §XLIV.3: naprawa rozdziału jako zadanie rozdziału; nagrane projekty 01 i 02 (02 z przeprojektowaniem i REDESIGN_RESET); mock znalazł 4 kolejne błędy harnessu | **wdrożone z testami (594/594, ruff czysty, viewer 42/42)** |
+| 2026-11-30 | **Audyt XXVIII — przebieg 01–03 na `cabbage` (`qwen3.8:27b`), błędy harnessu vs prompty → §XLVI** | 01 i 03 `PLAN_REJECTED` przez brak cudzysłowów `str` w `sketch.py`; 02 przeszło kod i Gate 3 w 19. min, po czym przez 79 min niszczyło się w recenzji (`TYPED_PROJECT_NUMBER` na `^2` i `F1 = 2*P*R/(P+R)` w `$...$`, `REDESIGN` kodu od błędu rozdziału, ślepy `_document_context` na `#chN`, recenzent uciekający do Gemini i odrzucający rok 2026) | **wdrożone przed audytem: `call_cabbage` NDJSON, `sketch.py` dla `str`, provider w `thesis_reviewer` (598/598); plan H1–H4 + P1–P4 otwarty (§XLVI.5)** |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -5746,3 +5747,93 @@ Kompilacja PDF z tabelą Markdown, diagramem TikZ i rysunkiem w tekście przecho
 2. **Odczyt atrybutu z obiektu budowanego w miejscu:** `QLearningAgent(…)._q` nie był śledzony przez `observe._attributes_used` → test czytający prywatny atrybut przechodził bramkę.
 3. **Rola po kotwicy rozdziału** (§XLV.1).
 4. Mock: `str.replace` pierwszego wystąpienia trafiał w docstring zamiast w kod (`* PERCENT`) — wada była cicha; stąd test „każdy błąd zmienia czystą odpowiedź”.
+
+
+---
+
+# §XLVI — 2026-11-30: Audyt XXVIII — przebieg 01–03 na `cabbage` (`qwen3.8:27b`): co nie działa w harnessie, a co w promptach
+
+## §XLVI.1. Wyniki przebiegu (2026-11-30, 13:11–14:56 UTC, 215 wywołań LLM, 105,3 min)
+
+| zadanie | status | czas | wywołania LLM | stan faktyczny |
+|---|---|---|---|---|
+| `01_rl_tictactoe` | `PLAN_REJECTED` | 3,5 min | 18 (`cabbage`) | 6× `STUB_DOES_NOT_IMPORT [plotting.py]: NameError: name 'results' is not defined` na poprawnej odpowiedzi JSON modelu (`sketch.py` zgubił cudzysłowy `str`) |
+| `02_ml_anomaly_detection` | `COMPLETED_WITH_GAPS` | 98,5 min | 180 (175× `cabbage` + 5× wyciek do `google`, 1 timeout 332,5 s) | **w 19. minucie (`13:34:20`) cały kod, testy, `results.csv`, wykresy i 5 rozdziałów przeszły Gate 3 (`VERDICT PASS`)**; kolejne **79 min** to samozniszczenie w 5 rundach recenzji, 2 przeprojektowaniach i 3 przeplanowaniach → stop na `thesis.md#ch5` (`TYPED_PROJECT_NUMBER` na wykładniku `^2` w `$\sqrt{\sigma^2 + \sigma^2}$`) |
+| `03_graph_pathfinding` | `PLAN_REJECTED` | 3,3 min | 17 (`cabbage`) | ten sam błąd `sketch.py` co w `01`: 3× `NameError: name 'results' is not defined` w `experiment.py` |
+
+**Główny wniosek (harness czy prompty?):**
+- Sam model `qwen3.8:27b` przez proxy `cabbage` radzi sobie z kodem i planem bardzo dobrze — w `02` zbudował kompletny, przetestowany projekt wielomodułowy i pracę w **12,5 minuty** (`T1`–`T18`), a jedyny błąd obrony (`MAGIC_NUMBER` w `figures.py`) naprawił w 47 s.
+- `01` i `03` zabił wyłącznie błąd harnessu w `sketch.py` (już naprawiony przed tym wpisem).
+- Kaskadę 79 minut w `02` wywołało sprzężenie **3 błędów harnessu** (§XLVI.3) z **4 sprzecznościami w promptach** (§XLVI.4) — samych promptów nie wystarczy poprawić bez wycięcia matematyki z `literal_numbers.py` i zablokowania `REDESIGN` na samych rozdziałach, ale i same poprawki kodu nie wystarczą, dopóki recenzenci odrzucają rok 2026 jako „przyszłość” i dyktują pisarzowi gołe liczby.
+
+---
+
+## §XLVI.2. Naprawione przed audytem (wdrożone z testami: 598/598, ruff czysty, viewer 43/43)
+
+1. **`sketch._assignment` gubił cudzysłowy stałych `str` (`01` i `03` → `PLAN_REJECTED`):**
+   - Model zwracał poprawny wg schematu JSON: `{"name": "_RESULTS_FILENAME", "type": "str", "value": "results.csv"}` oraz `{"name": "_FIGURES_DIR", "type": "str", "value": "figures"}`.
+   - `ast.parse("results.csv", mode="eval")` nie rzuca `SyntaxError` (parsuje to jako atrybut `results.csv`, a `figures` jako zmienną `Name`), więc `sketch_to_source` emitował `_RESULTS_FILENAME: str = results.csv` bez cudzysłowów → stub padał przy imporcie.
+   - **Wdrożone:** dla `kind == "str"` każda wartość niebędąca już literałem napisowym Pythona (`ast.Constant(str)` / `ast.JoinedStr`) przechodzi przez `repr(...)`. Test: `test_module_sketch.py::test_a_constant_value_written_without_quotes_becomes_a_string`.
+2. **Wyciek `thesis_reviewer` do Google Gemini (`02`, kroki 62, 77, 156, 162, 172):**
+   - `thesis_review._read_thesis` wołało `self._call_agent(prompt, part)` bez `provider=self.provider` i `model_tier="LRM"`. Przy ustawionym `GEMINI_API_KEY` w `.env` recenzent w przebiegu `cabbage` poszedł 5× do Gemini (w tym krok 156 zawisł na `TimeoutError` po 332,5 s).
+   - **Wdrożone:** jawne `model_tier="LRM", provider=self.provider` w `thesis_review.py` oraz domyślne `kwargs.setdefault("provider", self.provider)` w `orchestrator._call_agent`.
+3. **Domknięcie providera `cabbage` (`connection.py` wobec `proxy_test.py`):**
+   - Przejście na strumieniowanie NDJSON (`stream: True`, `Accept: application/x-ndjson, application/json`), chroniące długie generacje przed ucięciem połączenia na proxy Apache/PHP (`ProxyTimeout`);
+   - sprawdzanie pola `"error"` w chunkach HTTP 200 (`OSError` → `fail_call` zamiast pustego `{}`);
+   - wczesny `RuntimeError` przy braku `CABBAGE_API_KEY` oraz przy `HTTP 401/403` (koniec mielenia rund planowania na złym kluczu);
+   - ostrzeżenie o przekroczeniu `num_ctx`, fallback bez `options` przy `HTTP 500`, oraz zliczanie chunków jako przybliżenia `completion_tokens`, gdy proxy pomija `eval_count` (w `01`–`03` wszystkie 210 wywołań `cabbage` miały w telemetrii `0` tokenów);
+   - uzupełnione `.env.example`, `CODEBASE_MAP.md` i `tests/README.md` + test `test_cabbage_handles_proxy_errors_missing_key_and_500_fallback`.
+
+---
+
+## §XLVI.3. Błędy harnessu ujawnione w `02` i `01`/`03` (otwarte)
+
+### H1. `literal_numbers.py` skanuje wnętrze wzorów matematycznych LaTeX (`$...$`, `$$...$$`, `\begin{equation}`) — główna przyczyna porażki `02`
+- **Dowód z `agent_trace.jsonl` (`02`):** przy `Z_THRESHOLD = 2.0` i `ANOMALY_MAGNITUDES = [1.5, 2.0, ...]` w `research_parameters.py`, zadania rozdziałów 3 i 5 (`V2_2`, `V4_1`, `V5_4`) oblały **15 weryfikacji** i wygenerowały **3× `HARNESS_BUG_REPORTED`** wyłącznie za cyfrę `2` stojącą w matematyce:
+  - krok 80 (`V2_2`): `$$ \|\boldsymbol{x}_t\|_2 = \sqrt{\sum_{j=1}^{D} x_{t,j}^2} $$` oraz `\frac{K}{2}`;
+  - kroki 163–164 (`V4_1`, `V4_1_FIX1`): wzór na miarę F1 `$$F1 = 2 \cdot \frac{P \cdot R}{P + R}.$$`;
+  - kroki 178–180 (`V5_4`, `V5_4_FIX1`, `V5_4_FIX2` — zatrzymanie całego przebiegu!): wzór na łączną niepewność `$\sigma_{\text{łączne}} = \sqrt{\sigma_{\text{ensemble}}^2 + \sigma_{\text{zscore}}^2}$` (napisany na polecenie `redteam_critic_guard` z rundy 5!).
+- **Dlaczego pisarz nie mógł tego naprawić:** `seed_writer.md` §2 wymaga wzorów LaTeX, a §3 **zakazuje** wstawiania wskaźników wewnątrz `$...$` (`never put a pointer inside $...$`). Ponadto `typed_project_numbers` (inaczej niż `literature_numbers_without_pointer`) zwraca tylko `2 (= \ref_ast{...})` **bez zacytowanego zdania**, więc w rozdziale liczącym 1000 słów pisarz nie widzi nawet, o które `2` chodzi.
+
+### H2. `_replan_failed` / `_redesign_due` uruchamia pełne przeprojektowanie kodu (`REDESIGN`), gdy `failed` zawiera wyłącznie rozdziały pracy
+- **Dowód z `events.jsonl` (`02`, `14:05:33` i `14:08:16`):** wszystkie moduły `.py` i testy były `verified`; jedyny nieudany wierzchołek to `["thesis.md#ch3"]` (przez H1).
+- `_redesign_due` w `replan.py:191-210` sprawdza tylko brak przyrostu `verified` po przeplanowaniu, nie sprawdzając, czy w `failed` jest jakikolwiek wierzchołek `code`/`entry`/`test`.
+- Projektant `plan_outline` (zmuszony regułą `redesign_rules`, która odrzuciła próbę 2 bez zmian w modułach jako `REDESIGN_FALLBACK`) w próbie 3 przebudował **4 działające moduły kodu** (`evaluation.py`, `random_subspace_detector.py`, `research_parameters.py`, `zscore_detector.py`), wywołał `REDESIGN_RESET` na `research_parameters.py` i dołożył 11 zadań `D2_1`–`D2_11` (~25 min straty). Co gorsza, właśnie ten niepotrzebny redesign nr 2 wprowadził rozjazd `ANOMALY_MAGNITUDES = [1.5..4.0]` vs `experiment.py` (`0.5..2.5`), który zablokował recenzje 3–5!
+
+### H3. Zadania recenzji (`V<runda>_<i>`) nie dostają treści swojego rozdziału w `existing_content`, a częściowy zapis rozdziału kasuje podrozdziały
+- **Dowód z `agent_trace.jsonl` (`02`, kroki 79, 80, 178):** w `V2_2` (`thesis.md#ch3`) i `V5_4` (`thesis.md#ch5`) pole `existing_content` miało tylko **1388–1592 znaki** (spis nagłówków + ostatnie 600 znaków dokumentu, bez treści edytowanego rozdziału!). Dopiero w `*_FIX1` (gdy błąd zawierał angielskie `Chapter 3` / `Chapter 5`) `existing_content` rosło do 13–30 tys. zn.
+- **Przyczyna 1 (`builder.py:63,137`):** `_document_context` dostaje sam `task["description"]` (`"Revise thesis.md#ch5 after the final review..."`), a `_extract_canonical_chapter_num` szuka `rozdział N` / `chapter N` i nie rozpoznaje `#ch5` (a gdy uwaga recenzenta wspomni „Rozdział 1”, wyciąga rozdział 1 zamiast docelowego!).
+- **Przyczyna 2 (`doc_editor.py:116`):** gdy ślepy na treść rozdziału pisarz w `D2_9` zwrócił sam wstęp pod tytułem `"Rozdział 3: Metodologia i algorytmy"` (72 słowa bez `### 3.1..3.4`), `_merge_or_replace_chapter_body` zastąpiło cały rozdział 3 tymi 72 słowami (wytknięte w rundzie 4: `"Chapter 3 is only 72 words long"`).
+
+### H4. Drobne usterki mechaniczne w `sketch.py`, `write_gate.py` i kontrakcie parametrów
+- `sketch._header`: w `01` (krok 8, `agent.py`) model napisał w `classes[].methods` `"signature": "QLearningAgent.__init__(self, ...) -> None"` (na wzór `provides` z zarysu) → `def QLearningAgent.__init__(...):` → `SyntaxError: expected '('`. Zdjęcie wiodącego `<ClassName>.` w `_class` eliminuje błąd.
+- `sketch._assignment`: w `03` (krok 3, `config.py`) model napisał `{"name": "START", "type": "tuple[int, int]", "value": [0, 0]}` (w JSON nie ma krotek) → `str([0, 0])` dało listę → `CONSTANT_TYPE_MISMATCH`. Dla `kind.startswith("tuple")` i `isinstance(raw_val, list)` wystarczy `repr(tuple(raw_val))`.
+- `write_gate` / `builder.py`: przy nieparsowalnym JSON-ie dla `thesis.md` (`02` krok 79) komunikat błędu każe pisarzowi zwrócić `ast_edits` z symbolami kodu.
+- Rozjazd `parameters` vs `experiment.py`: w `02` po redesignie nr 2 `experiment.py` zdefiniował prywatne `_MAGNITUDE_MIN = 0.5, _MAGNITUDE_MAX = 2.5` zamiast zaimportować `ANOMALY_MAGNITUDES` z `research_parameters.py`, przez co opis parametrów badania i wiersze `results.csv` mówiły o różnych zakresach.
+
+---
+
+## §XLVI.4. Co jest nie tak w promptach? (4 konkretne wady)
+
+1. **`thesis_reviewer.md` i `redteam_critic_guard.md` — brak daty (rok 2026) i brak wiedzy o zamkniętej puli `references.bib`:**
+   - W **4 z 5 rund recenzji** (`02`, rundy 1, 2, 3, 5) zarówno `qwen3.8:27b` (`redteam_critic_guard`), jak i Gemini (`thesis_reviewer`) blokowały pracę za cytowanie artykułów z `2026` w kluczu (`wei2026brace`, `ozbek2026robustness`, `parkar2026stgat`), pisząc wprost: *„zakładając rok akademicki 2024/2025 prace z 2026 roku nie mogą istnieć (halucynacja literatury)”* i żądając dopisania klasyków spoza `.bib` (np. *Chandola et al., 2009*).
+   - To ślepa uliczka: mamy listopad **2026**, prace w `literature` / `references.bib` pobrał deterministycznie harness z arXiv, a `seed_writer` ma zakaz (i filtr `_known_citations_only` w bramce zapisu) cytowania czegokolwiek spoza `available_citation_keys`. Oba prompty recenzentów muszą jasno mówić, że: (a) bieżący rok to 2026, a lista `literature`/`references.bib` to zweryfikowane artykuły pobrane z baz naukowych (nie halucynacje pisarza), (b) pisarz nie może dodawać nowych kluczy spoza tej listy, więc uwagi `missing_literature` mogą dotyczyć tylko lepszego wykorzystania dostarczonych kart prac.
+2. **`thesis_reviewer.md`, `redteam_critic_guard.md` oraz `agent_texts.review_section_task` — dyktowanie gołych liczb w polu `fix`:**
+   - Recenzenci czytają skompilowany tekst z podstawionymi liczbami, więc w `fix` każą pisarzowi wpisać konkretne wartości (*„porównywana z progiem 2.0”*, *„Korekta listy amplitud na [0.5, 1.0, 1.5, 2.0, 2.5]”*, *„wstawienie liczby 0.610”*).
+   - Pisarz posłusznie wykonuje `fix` i natychmiast pada na `TYPED_PROJECT_NUMBER` (`D1_6`, `V5_3`) lub `LITERATURE_NUMBER` (`V5_2`). W `review_section_task` (oraz w promptach recenzentów) musi stać wprost, że liczby w uwagach recenzenta pochodzą ze skompilowanego podglądu, a w `thesis.md` pisarz **nadal musi używać wyłącznie wskaźników** `\ref_ast` / `\ref_csv` / `\ref_lit` (lub opisu słownego, gdy danej liczby nie ma we wskaźnikach).
+3. **`module_critic_guard.md` — łamanie własnego zakazu usuwania obiecanych nazw (`03`, krok 5):**
+   - Mimo zasady w linii 18 (*„no promised name is renamed or removed”*), krytyk w `03` (`config.py`) w polu `fix` nakazał: *„Remove `GOAL: tuple[int, int] = (31, 31)`”*. `plan_module` usunął `GOAL` i w kroku 6 dostał blokadę harnessu `the outline promises GOAL from this module`. Schemat `fix` w `module_critic_guard.md` powinien przypominać, że jeśli obiecana nazwa jest błędna, `fix` musi brzmieć *„keep `<NAME>` in this sketch as promised, or escalate to outline”*, nigdy *„Remove `<NAME>`”*.
+4. **`seed_writer.md` i `plan_module.md` — brakujące reguły formatu JSON:**
+   - W `seed_writer.md` brakuje ostrzeżenia o podwajaniu backslashy LaTeX wewnątrz napisów JSON (`\\boldsymbol`, `\\bar`, `\\begin`, `\\times`, `\\text`, `\\frac` — pojedyncze `\b`, `\t`, `\f` parser JSON zamienia na znaki sterujące `\x08`, `\x09`, `\x0c`, jak w `V2_2` krok 80; model musiał się tego uczyć dopiero przez ewolucję W4 w kroku 83).
+   - W `plan_module.md` przy `constants` warto dopisać wprost, że `value` jest napisem z literałem Pythona (`"(0, 0)"`, `"'results.csv'"`), a `methods[].signature` zaczyna się od nazwy metody bez `Klasa.`.
+
+---
+
+## §XLVI.5. Wdrożone naprawy (H1–H4, P1–P4 oraz ADK Viewer)
+
+1. **H1 (`literal_numbers.py`, `thesis_checks.py`, `evolution.py`):** wycięto bloki matematyczne (`$$...$$`, `$...$`, `\(...\)`, `\[...\]`, `\begin{equation|align|gather|multline|flalign|math|displaymath}`) przed skanowaniem `typed_project_numbers` i `literature_numbers_without_pointer`; w `TYPED_PROJECT_NUMBER` dodano cytat zdania (`with_sentences=True`); w `_report_harness_bug` powtarzające się naruszenia prozy (`TYPED_PROJECT_NUMBER`, `LITERATURE_NUMBER`, `ABSTRACT_MISSING`, `FRONT_MATTER_IN_CHAPTER`) są zapisywane jako `REPAIR_STUCK` (`source: "agent"`), nie `HARNESS_BUG_REPORTED`.
+2. **H2 (`replan.py`):** `_redesign_due` zwraca `True` tylko wtedy, gdy w `failed` jest co najmniej jeden wierzchołek `code`, `entry` lub `test` — nieudane rozdziały nigdy nie przebudowują zweryfikowanej architektury kodu.
+3. **H3 (`builder.py` + `doc_editor.py`):** `_document_context` rozwiązuje numer rozdziału z kotwicy `target_node` (`thesis.md#chN`) przed opisem zadania; `_merge_or_replace_chapter_body` scala częściowe podrozdziały `### N.k` i chroni istniejące podrozdziały, gdy zapis rozdziału zawiera tylko krótki wstęp bez nagłówków `###`.
+4. **P1 + P2 + dynamiczny rok (`literature_engine.py`, `inputs.py`, `thesis_review.py`, `step.py`, `thesis_reviewer.md`, `redteam_critic_guard.md`, `agent_texts.py`):** dodano funkcję `current_year()` (przekazywaną do `search_arxiv_only` dla okna `submittedDate` etapu `discoverer`, do `federated_benchmark_prompt` oraz w ładunku `current_year` dla `thesis_reviewer` i `redteam_critic_guard` — bez zaszytego na sztywno roku w promptach); doprecyzowano zamkniętą pulę `literature` / `bib_files` oraz zakaz dyktowania gołych liczb w `fix` i `review_section_task`.
+5. **H4 + P3 + P4 (`sketch.py`, `agent_texts.py`, `seed_writer.md`, `plan_module.md`, `module_critic_guard.md`):** zdejmowanie `Klasa.` z sygnatury metody i konwersja listy JSON na krotkę dla `tuple[...]` w `sketch.py`; osobny komunikat błędu JSON dla dokumentów (bez `ast_edits`); reguła podwójnych backslashy LaTeX w JSON w `seed_writer.md`; zakaz usuwania nazw z `module.provides` w `fix` w `module_critic_guard.md`.
+6. **ADK Viewer (`viewer/`):** dodano fazę `Obrona i recenzja` (`defense`) oraz pozycje `review` (`review.ts`: audytorzy Gate 3 `code_auditor`, `symbolic_auditor`, `redteam_critic_guard` + osobny `VERDICT` obrony, wszystkie rundy i zdarzenia `thesis_reviewer`, zadania `V<n>_*`), pełną obsługę `implementation_auditor` i `plan_outline` w `redesign.ts`, `evolution_architect` i odrzuceń reguł w `evolution.ts`, etapów planu na żywo od `LLM_CALL_START` (`planStages.ts`), fallback `events.jsonl` w `calls.ts`, wyszukiwanie po agencie/werdykcie/dostawcy oraz filtrowanie zakładki **Agenci** dokładnie po krokach `entry.steps` klikniętej pozycji osi czasu.

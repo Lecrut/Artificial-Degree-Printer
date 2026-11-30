@@ -140,3 +140,27 @@ def test_code_escaped_twice_is_unescaped(tmp_path: Path):
 def test_a_real_syntax_error_names_the_line_and_its_indentation(tmp_path: Path):
     res, text = _edit(tmp_path, "def update(self, x: int) -> int:\n    y = (x\n    return y\n")
     assert res["status"] == "error" and "at line" in res["error"] and text == _HOST
+
+
+def test_document_context_uses_target_anchor_and_editor_protects_existing_subsections(tmp_path: Path):
+    """§XLVI H3: `V5_4` on `thesis.md#ch5` got only outline+tail (or Chapter 1 when a finding mentioned Rozdział 1),
+    and a short chapter lead-in without `###` wiped `### 3.1..3.2`."""
+    from adk.orchestration.building.builder import _document_context
+
+    doc = tmp_path / "thesis.md"
+    edit_document_section(doc, "Rozdział 1: Wstęp", "Treść wstępu " * 40)
+    edit_document_section(doc, "3.1 Architektura", "Szczegółowy opis architektury systemu " * 30)
+    edit_document_section(doc, "3.2 Algorytm", "Szczegółowy opis algorytmu detekcji " * 30)
+    edit_document_section(doc, "Rozdział 5: Wnioski", "Kluczowe wnioski końcowe " * 40)
+
+    ctx = _document_context(
+        doc.read_text(encoding="utf-8"),
+        "Revise thesis.md#ch5 after review: align conclusions with Rozdział 1.",
+        target_node="thesis.md#ch5",
+    )
+    assert "[CURRENT CONTENT OF CHAPTER 5]:" in ctx and "Kluczowe wnioski końcowe" in ctx
+
+    edit_document_section(doc, "Rozdział 3: Metodologia", "Krótki akapit wprowadzający do rozdziału trzeciego.")
+    after = doc.read_text(encoding="utf-8")
+    assert "Krótki akapit wprowadzający" in after
+    assert "### 3.1 Architektura" in after and "### 3.2 Algorytm" in after

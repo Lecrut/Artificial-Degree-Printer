@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiChartTimelineVariant, mdiFileDocumentOutline, mdiGraphOutline, mdiRobotOutline } from '@mdi/js'
+import type { CallsFocus } from '#shared/types/calls'
 import type { RunRef, SourceKind } from '#shared/types/run'
 import { labels } from '~/utils/labels'
 
@@ -11,10 +12,10 @@ const at = computed<RunRef>(() => ({
 }))
 const { data: bundle, pending, error, refresh } = useRunBundle(at)
 const tab = ref('timeline')
-const focusTask = ref<string | null>(null)
+const focusCalls = ref<CallsFocus | null>(null)
 
-function showCalls(taskId: string) {
-  focusTask.value = taskId
+function showCalls(next: CallsFocus) {
+  focusCalls.value = { ...next }
   tab.value = 'agents'
 }
 </script>
@@ -40,7 +41,7 @@ function showCalls(taskId: string) {
           <v-alert v-else type="info" variant="tonal" :text="labels.run.noGraph" />
         </v-tabs-window-item>
         <v-tabs-window-item value="agents">
-          <AgentsPanel :at="at" :focus-task="focusTask" />
+          <AgentsPanel :at="at" :focus="focusCalls" />
         </v-tabs-window-item>
         <v-tabs-window-item value="thesis">
           <ThesisPanel :at="at" :files="bundle.files" />

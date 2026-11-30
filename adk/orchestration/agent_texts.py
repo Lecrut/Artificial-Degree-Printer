@@ -88,6 +88,12 @@ def tests_belong_to_tester(files: list[str]) -> str:
 
 def unknown_answer_shape(node_path: str, carried: list[str], schema: Any) -> str:
     if "raw_response" in carried:  # not JSON at all: cut off, or reasoning inside a code string (2026-11-21, 01/02)
+        if node_path.endswith((".md", ".tex")):
+            return (
+                f"The answer for '{node_path}' was not saved: it is not valid JSON (cut off, an unterminated string, "
+                "or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or "
+                "'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
+            )
         return f"The answer for '{node_path}' was not saved: it is not valid JSON (cut off or an unterminated string). Return a shorter answer: only the symbols you change, in 'ast_edits', with no reasoning inside the code."
     return f"The answer for '{node_path}' was not saved: the fields {carried} match no allowed shape. Allowed: {schema}. Return files in 'files' as a list of {{'filename', 'content'}}."
 
@@ -336,8 +342,11 @@ def typed_project_numbers(chapter: int, typed: list[str]) -> str:
 def review_section_task(target: str, findings: list[str]) -> str:
     return (
         f"Revise {target} after the final review of the whole thesis. The reviewer read the compiled thesis with its values "
-        "and found: " + " | ".join(findings) + ". Rewrite the sections these findings are about, keep what is right, "
-        "and keep every rule of your prompt (pointers, no file names, figures, tables)."
+        "and found: " + " | ".join(findings) + ". Rewrite the sections these findings are about, keep what is right "
+        "(including existing subsections of the chapter), and keep every rule of your prompt: numbers quoted in the "
+        "reviewer's findings come from the compiled preview, so in `thesis.md` never type project or paper numbers "
+        "literally — write `\\ref_ast`, `\\ref_csv` and `\\ref_lit` pointers (or words when no pointer exists), cite "
+        "only `available_citation_keys`, and name no code files or identifiers."
     )
 
 

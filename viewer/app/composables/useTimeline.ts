@@ -15,7 +15,13 @@ function matches(entry: TimelineEntry, filters: TimelineFilters): boolean {
   if (filters.onlyProblems && !PROBLEMS.has(entry.status) && !entry.attempts.some(a => PROBLEMS.has(a.status))) return false
   const query = filters.search.trim().toLowerCase()
   if (!query) return true
-  const text = [entry.title, entry.subtitle, ...entry.details.map(d => d.text), ...entry.attempts.map(a => a.text)]
+  const text = [
+    entry.title,
+    entry.subtitle,
+    ...entry.llm.agents,
+    ...entry.details.map(d => d.text),
+    ...entry.attempts.map(a => a.text),
+  ]
   return text.some(t => t.toLowerCase().includes(query))
 }
 
@@ -23,7 +29,7 @@ function matches(entry: TimelineEntry, filters: TimelineFilters): boolean {
 export function useTimeline(events: MaybeRefOrGetter<RunEvent[]>) {
   const timeline = computed(() => buildTimeline(toValue(events)))
   const filters = reactive<TimelineFilters>({
-    kinds: ['plan', 'graph', 'agent', 'task', 'queue', 'replan', 'evolution', 'end'],
+    kinds: ['plan', 'graph', 'agent', 'task', 'queue', 'replan', 'review', 'evolution', 'end'],
     onlyProblems: false,
     search: '',
   })
