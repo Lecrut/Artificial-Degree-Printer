@@ -1,716 +1,199 @@
 {
   "failures": [
     {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"data_generation.py\", \"ensemble_rsd.py\"], \"examples\": [\"PLAN_CRITIC [data_generation.py:generate_dataset]: The signature accepts `n_channels` and `seq_length` as arguments but ignores the module-level constants `parameters.N_CHANNELS` and `parameters.SEQ_LENGTH`. The purpose requires generating data with research parameters, and `inject_anomalies` uses a flat mask (length = rows), implying `seq_length` is fixed to the parameter. Passing these values breaks consistency with the central parameter module. Fix: Change the signature of `generate_dataset` to take no arguments (`def generate_dataset()`) and read `parameters.N_CHANNELS` and `parameters.SEQ_LENGTH` directly from the dependency module. Change together: [data_generation.py:generate_dataset] Remove arguments (n_samples, n_channels, seq_length). Inside, use parameters.N_CHANNELS and parameters.SEQ_LENGTH.; [experiment_run.py:run_experiment] Update the call site to invoke `data_generation.generate_dataset()` without arguments..\", \"PLAN_CRITIC [ensemble_rsd.py:RSDetector.__init__]: The docstring claims the method 'Uses default parameters from module if not provided', implying it can function with 0 arguments or optional arguments. However, the signature requires `subspace_dim` and `n_estimators` as mandatory positional arguments. The caller in `evaluation.py` has no access to these constants inside the `evaluate` function without importing them, and passing them explicitly contradicts the 'default' promise of the docstring. More critically, if the coder implements the docstring literally (checking for defaults), it conflicts with the signature which forces them. Fix: Remove the text about using default parameters from the docstring if the arguments are truly mandatory, OR change the signature to `__init__(self, subspace_dim: int = SUBSPACE_DIM, n_estimators: int = N_ESTIMATORS) -> None` and import the constants. Given the outline explicitly lists the signature with non-defaulted args in `provides`, the docstring is the erroneous part promising behavior that contradicts the interface. Change together: [ensemble_rsd.py:RSDetector.__init__] Update docstring to remove misleading 'default parameters' claim or align signature with docstring intent..\", \"PLAN_CRITIC [ensemble_rsd.py]: The module imports `SUBSPACE_DIM` and `N_ESTIMATORS` from `parameters.py`. While allowed, the class constructor signature `(self, subspace_dim: int, n_estimators: int)` makes these imports redundant for the interface definition but potentially misleading if not used. However, the critical issue is that the `evaluate` consumer (in `evaluation.py`) will need to instantiate this class. If `evaluation.py` does not import `parameters.py`, it cannot get the correct values to pass to `RSDetector`. The outline allows `evaluation.py` to depend on both. But looking at `RSDetector`'s purpose: it aggregates detectors. The docstring says 'computes per-feature mean and standard deviation'. `predict` returns anomaly scores. For a detector, `predict` usually returns binary labels or a score that requires a threshold. Here it returns raw scores. This is acceptable for an anomaly detector where the threshold might be global or determined by the user. However, there is no contradiction blocking implementation. Fix: Wait, let's re-evaluate 'blocking'. Is it impossible to implement? No. Is it impossible for consumers? `evaluate` just needs to create an instance. It can import parameters. Is there a stricter blocker? \\n\\nLet's look at `RSDetector.fit`. It learns statistics. `predict` uses them. The docstring says 'average normalized distance'. This is a valid anomaly score.\\n\\nIs there a problem with the imports in the provided source? \\n`from parameters import SUBSPACE_D\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a module's purpose relies on central research parameters or when it serves as a dependency, prefer reading configuration directly from the `parameters` module rather than passing them through function signatures, because explicit arguments create rigid contracts and require consumers to import settings they may not need, whereas a module-level constant is stable, self-documenting, and ensures consistency across all callers without forcing propagation of immutable values."
-    },
-    {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"data_generation.py\", \"evaluation.py\"], \"examples\": [\"PLAN_CRITIC [data_generation.py:generate_dataset]: The function signature `generate_dataset(n_samples: int, n_channels: int)` omits the `seq_length` argument, but the docstring and implementation depend on `parameters.SEQ_LENGTH`. Furthermore, the return shape `(n_samples, n_channels * seq_length)` implies data is flattened across channels per sample, whereas `inject_anomalies` expects input of shape `(n_samples, seq_length)` (i.e., single channel or already flattened differently). This creates a shape mismatch between the generator and the anomaly injector. Fix: Add `seq_length: int` to the signature of `generate_dataset` and ensure both functions agree on the data shape. Specifically, standardize the internal representation: if anomalies are injected per time-step, the data should likely be `(n_samples, n_channels, seq_length)` or `(n_samples * n_channels, seq_length)`, not mixed shapes. Change together: [data_generation.py:inject_anomalies] Update docstring/type hints to reflect the correct input shape expected by this function (e.g., if `generate_dataset` outputs `(n_samples, n_channels, seq_length)`, `inject_anomalies` must accept that or an intermediate flattened form consistently).; [experiment_run.py] Update call to `generate_dataset` to pass the new `seq_length` argument..\", \"PLAN_CRITIC [data_generation.py:inject_anomalies]: The docstring states it returns `(anomalized_data, anomaly_mask)` where `anomaly_mask` is 'same shape as X'. However, for multi-channel data (as implied by `n_channels` in `generate_dataset`), a single mask per sample-time-point cannot distinguish *which* channel had the anomaly if channels are treated independently. More critically, the outline implies multi-channel telemetry, but `inject_anomalies` operates on 2D `(n_samples, seq_length)` which contradicts `generate_dataset`'s flattened output `(n_samples, n_channels * seq_length)`. If `X` is `(N, C*L)`, a mask of same shape doesn't map cleanly to channel-level anomalies without complex indexing logic not specified in the interface. Fix: Explicitly define the shape semantics in both functions. If working with flattened data `(N, C*L)`, the mask should also be `(N, C*L)` and document that it applies element-wise to the flattened vector. Alternatively, pass unflapped data `(N, C, L)` to `inject_anomalies` and return corresponding shaped outputs. Change together: [data_generation.py:generate_dataset] Clarify return shape semantics in docstring (e.g., is it flattened or stacked?). Ensure `inject_anomalies` consumes exactly what `generate_dataset` produces..\", \"PLAN_CRITIC [evaluation.py:evaluate]: The function signature requires an external `y_test` argument to compute metrics, but the module's dependencies (`baseline_zscore`, `ensemble_rsd`) provide detectors whose `predict` methods do not generate ground truth. The purpose is to run detection logic and compute metrics; without access to ground truth labels, metrics like Accuracy or F1 cannot be computed within this module's scope given its current dependencies. Fix: Change the signature to accept `y_true` (ground truth labels) as a required argument instead of `y_test`, explicitly naming the semantic role of the array to distinguish it from any potential test data structure, ensuring clarity for consumers like `experiment_run.py` that possess the labels. Change together: [evaluate] Change parameter name `y_test: np.ndarray` to `y_true: np.ndarray` in the function signature and docstring..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 8, \"cycle_index\": 9, \"source\": \"planning_critic\"}",
-      "injected_rule": "When designing a function that consumes data from another module, explicitly align input shapes and semantic roles (e.g., `y_true` vs `y_test`, flattened vs multi-channel tensors) with the producer's output contract to prevent implicit shape mismatches or ambiguous ground-truth access in dependent evaluation logic."
-    },
-    {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"data_generation.py\", \"experiment_run.py\"], \"examples\": [\"PLAN_CRITIC [data_generation.py:get_sample_level_labels]: The module provides `get_sample_level_labels`, but this function is not declared in the outline's `provides` list for `data_generation.py`. The harness requires exact matching of promised names; providing an undeclared name violates the interface contract. Fix: Remove `get_sample_level_labels` from the implementation in `data_generation.py` and add it to the `provides` list in the outline for `data_generation.py`, OR remove the function entirely if it is not needed by consumers (in which case the outline also needs updating to match). Given the role of this critic, the fix is to align the code with the outline: remove the function from the source code as it is an unexpected deviation. Change together: [data_generation.py] Remove `get_sample_level_labels` from the source file to match the provided outline..\", \"PLAN_CRITIC [data_generation.py:inject_anomalies]: The function `inject_anomalies` returns a tuple `(anomalized_data, anomaly_mask)`. The consumer (`experiment_run.py`, via `evaluation.py`) likely expects sample-level labels for evaluation (Accuracy, Precision, Recall, F1-Score). However, `data_generation.py` provides no interface to convert the element-wise mask back to sample-level labels in its declared API. The outline defines `get_sample_level_labels` in the *source* text but does NOT include it in the module's official `provides` list in the outline JSON. If this function is not part of the public interface, consumers cannot access sample-level labels, which are necessary for the defined metrics. Fix: Add `get_sample_level_labels(n_mask: np.ndarray, n_channels: int, seq_length: int) -> np.ndarray` to the `provides` list in the outline for `data_generation.py`. This makes the conversion of element-wise anomalies to sample-level ground truth a public, usable interface for consumers. Change together: [data_generation.py] Update the `provides` array in the outline to include `get_sample_level_labels: function signature`. Update source code docstring/annotations if necessary..\", \"PLAN_CRITIC [experiment_run.py]: The interface imports `get_sample_level_labels` from `data_generation`, but this function is not declared in `data_generation.py`'s `provides` list. Fix: Add `get_sample_level_labels: func` to the `provides` list of `data_generation.py`. The harness checks that imports only name names declared by dependencies; omitting it here causes an import error at runtime for any code relying on the outline's promise of available names. Change together: [data_generation.py] Add `get_sample_level_labels: func` to the `provides` list..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 12, \"cycle_index\": 13, \"source\": \"planning_critic\"}",
-      "injected_rule": "When adding a public function to a module, ensure it is included in both the `provides` declaration list and the source declarations (functions/classes) simultaneously, because the harness enforces strict consistency between the outline's promise of available names and the actual interface sketch."
-    },
-    {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluation.py\", \"experiment_run.py\"], \"examples\": [\"PLAN_CRITIC [evaluation.py:evaluate]: The signature includes `decision_threshold` as an argument, which contradicts the module's purpose and the baseline's design (which uses a fixed threshold internally) and prevents the consumer from calling it without managing this parameter explicitly. Fix: Remove `decision_threshold` from the function signature and rely on the detector's internal defaults or configuration to apply thresholds during prediction. Change together: [evaluate] Change signature from `evaluate(detector_type: Literal['zscore', 'rsdet'], X_train: np.ndarray, X_test: np.ndarray, y_test: np.ndarray, decision_threshold: float)` to `evaluate(detector_type: str, X_train: np.ndarray, X_test: np.ndarray, y_test: np.ndarray)`.; [y_test] Rename parameter from `y_true` to `y_test` to match the outline entry promise..\", \"PLAN_CRITIC [evaluation.py:evaluate]: The return type annotation and docstring specify metric names as keys ('Accuracy', etc.), but the outline entry for `evaluate` in `experiment_run.py`'s dependency list implies a generic dictionary structure. More critically, the consumer `experiment_run.py` expects to compute metrics based on the provided detector's output, but the current design forces the metric names to be hardcoded in the return dict which is fine, HOWEVER, the signature mismatch with the outline entry for `evaluate` (which lists `y_test` not `y_true`) is a direct failure of promise compliance. Fix: Align parameter name `y_test` with the outline. Remove `decision_threshold`. Ensure returned keys match the outline's implied metric names if strictly enforced, but primarily fix the signature mismatch. Change together: [evaluate] The outline defines the provide as `evaluate(...) -> dict[str, float]` and implicitly via context expects standard metrics. The immediate blocker is the extra argument `decision_threshold` which isn't in the outline or needed by the consumer who gets parameters from `parameters.py`..\", \"PLAN_CRITIC [evaluation.py:evaluate]: The docstring states it uses `DEFAULT_ZSCORE_THRESHOLD` for 'zscore', but the function signature also accepts `decision_threshold`. This is contradictory: does it use the argument or the constant? The outline for `baseline_zscore.py` shows `ZScoreDetector.__init__` takes a threshold, implying the detector configures its own threshold. The consumer `experiment_run` does not pass thresholds to `evaluate`, so `evaluate` must fetch them from `parameters` or use defaults. Adding `decision_threshold` to the signature makes the interface unusable by the consumer as defined in the outline (which does not list this arg). Fix: Remove `decision_threshold` from the signature. Let `ZScoreDetector` handle its own threshold internally or pass the constant from `parameters` if configured externally, but do not expose it as an argument to `evaluate`. Remove `DEFAULT_ZSCORE_THRESHOLD` from this module and import it from `parameters.py` if needed for consistency. Change together: [evaluate] Remove `decision_threshold: float` from parameters. Update docstring to remove reference to applying a passed threshold.; [DEFAULT_ZSCORE_THRESHOLD] Move `DEFAULT_ZSCORE_THRESHOLD` to `parameters.py` or import it from there, as `evaluate` should not define its own constants if they are part of the research parameters..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 16, \"cycle_index\": 17, \"source\": \"planning_critic\"}",
-      "injected_rule": "When defining a function that acts as a consumer or orchestrator of other modules, ensure its signature strictly matches the consumer's usage pattern and external interface promise; exclude internal configuration parameters (like thresholds) from the public signature unless they are explicitly required by the caller, because exposing internal implementation details breaks contract compliance and forces unnecessary burden on consumers."
-    },
-    {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluation.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [parameters.py]: The module `parameters.py` declares constants like `N_CHANNELS` and `SEQ_LENGTH`, but omits `N_SAMPLES: int`, which is required by the docstring of `data_generation.generate_dataset` and the experiment loop in `experiment_run.py`. Fix: Add the constant `N_SAMPLES: int = 1000` (or another reasonable sample size) to `parameters.py`. Ensure it is exported alongside existing constants. Change together: [data_generation.py] Docstring for `generate_dataset` should reference `parameters.N_SAMPLES` if it uses defaults, or ensure the caller in `experiment_run.py` explicitly passes `parameters.N_SAMPLES` as the first argument.; [experiment_run.py] Update the call to `generate_dataset` to use `parameters.N_SAMPLES` (e.g., `generate_dataset(parameters.N_SAMPLES, ...)`)..\", \"PLAN_CRITIC [evaluation.py:evaluate]: The `evaluate` function signature is `evaluate(detector_type, X_train, X_test, y_test)`. It returns classification metrics (Accuracy, Precision, Recall, F1). However, for the RSDetector, these metrics depend on a decision threshold applied to its continuous anomaly scores. The current interface has no way to pass or specify this threshold, making the evaluation logic for the ensemble arbitrary and potentially invalid compared to the Z-score baseline. Fix: Add a `threshold: float` argument to `evaluate` with a default value (e.g., `0.5`) to allow callers to control the decision boundary. Change together: [experiment_run.py] Update calls to `evaluate` within the experiment loop to pass the specific threshold used for that detector (e.g., `parameters.get_zscore_threshold()` and a fixed 0.5 or optimal threshold for RSD, depending on research design; if fixed thresholds are used, pass them explicitly)..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 18, \"cycle_index\": 19, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a dependency module's constants are insufficient for a dependent signature (e.g., missing parameter types or values explicitly used by that signature), include the missing constant declaration in this module's `constants` list and explicitly reference it in the dependent signature's default or logic, because interface consistency requires that all symbols referenced in a module's public contract be defined within the module's own scope or its immediate dependencies."
-    },
-    {
-      "agent": "plan_outline",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:0\", \"outline:20\"], \"examples\": [\"PLAN_CRITIC [academic_blueprint.baseline_source]: The baseline is declared as 'none' with the reason that no specific Z-score method exists for this synthetic problem. However, the univariate Z-score detector implemented in `baseline_zscore.py` is a standard, well-defined statistical algorithm that can be trivially reproduced and fits the user's requirement for a static, single-channel baseline. Fix: Update `academic_blueprint.baseline_source` to reference a foundational text on statistical anomaly detection (e.g., 'hu2022robust' or a generic standard reference if none fit perfectly, but 'none' is incorrect here because the method exists and is being implemented). Alternatively, since Z-score is a standard classical method not tied to one specific paper in this context, change `baseline_source` to indicate it is a classical statistical baseline (e.g., 'classical: univariate z-score') rather than 'none'. Change together: [academic_blueprint.baseline_source] Change value from 'none: Brak w literaturze...' to a valid literature key or a specific descriptor acknowledging it is a standard statistical method, ensuring it does not remain 'none' for an implementable algorithm..\", \"PLAN_CRITIC [experiment_run.py]: `experiment_run.py` is a hub with 4 dependencies (`data_generation`, `baseline_zscore`, `ensemble_rsd`, `parameters`) that do not depend on each other. It acts as a single monolithic script wiring everything together, violating the modularity principle. Fix: Introduce an `evaluation.py` module that owns the logic of comparing the baseline and ensemble results. Update `experiment_run.py` to depend only on `data_generation`, `evaluation`, and `parameters`. Let `evaluation` depend on `baseline_zscore` and `ensemble_rsd`. Change together: [modules (new)] Add module `evaluation.py` with purpose 'Compare results from baseline and ensemble detectors' and depends_on: ['baseline_zscore.py', 'ensemble_rsd.py', 'parameters.py'].; [experiment_run.py] Update depends_on to ['data_generation.py', 'evaluation.py', 'parameters.py']. Remove direct dependencies on `baseline_zscore.py` and `ensemble_rsd.py`..\", \"PLAN_CRITIC [academic_blueprint.metrics]: The thesis requires comparing robustness to noise. Accuracy is a poor metric for this in anomaly detection because high accuracy can be achieved by simply predicting 'normal' for everything if anomalies are rare. The plan declares 'Accuracy' as a primary metric alongside Precision/Recall/F1. While not strictly impossible to compute, it misaligns with the thesis goal of demonstrating robustness/sensitivity in an imbalanced regime. More critically, the prompt requires metrics that 'can decide thesis_statement'. If the ensemble improves Recall but drops Precision (common trade-off), Accuracy might stay flat or even improve for the baseline due to imbalance, making the comparison misleading. Fix: Remove 'Accuracy' from `academic_blueprint.metrics` and replace it with 'AUC-ROC' or 'FPR@95TPR' which are standard for evaluating robustness in imbalanced anomaly detection. Or, keep Accuracy but ensure the thesis explicitly discusses class imbalance effects; however, AUC is a stronger choice for the stated research question. Change together: [evaluation.py] Update metric calculation logic to include the new metric (e.g., compute ROC AUC using `sklearn.metrics.roc_auc_score` if continuous scores are passed).; [plots_figure.py] Update plotting logic to handle the new metric name from `results.csv`..\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 21, \"source\": \"planning_critic\"}",
-      "injected_rule": "When planning the structure of a modular system, ensure that the entrypoint module delegates inter-module comparisons and logic to a dedicated evaluation or orchestration module rather than wiring all dependencies directly into itself, because monolithic entrypoints that combine data generation, baseline execution, ensemble logic, and result comparison violate modularity principles and create maintenance risks."
-    },
-    {
-      "agent": "plan_outline",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:21\", \"outline:22\"], \"examples\": [\"PLAN_CRITIC [evaluation.py]: The outline declares 'AUC-ROC' as a metric in the academic blueprint and evaluation module purpose, but does not specify that the evaluate function must return an AUC score. Without returning the area under the curve (e.g., via `sklearn.metrics.roc_auc_score`), the metric cannot be computed. Fix: Add 'AUC_ROC: float' to the return type of `evaluate` and ensure it computes the Area Under the Receiver Operating Characteristic Curve. Change together: [evaluation.py] Update provides signature to include 'AUC_ROC: float' in the returned dict..\", \"PLAN_CRITIC [academic_blueprint.metrics]: The baseline module (`baseline_zscore.py`) only provides `fit` and `predict_scores`. To compute 'AUC-ROC' for the baseline, the evaluation stage requires continuous anomaly scores (or probabilities) from the Z-score detector. If it only outputs binary classes via a thresholded `predict`, AUC cannot be calculated correctly for comparison against the ensemble's natural scores. Fix: Ensure `baseline_zscore.py` provides a method that returns raw anomaly scores (e.g., absolute z-scores) compatible with AUC calculation, or explicitly state that `evaluate` extracts these scores. Change together: [baseline_zscore.py] Verify/Ensure `predict_scores` returns continuous values suitable for ROC curves, not binary labels.; [evaluation.py] Clarify that the aggregation logic uses raw scores for AUC computation from both detector types..\", \"PLAN_CRITIC [parameters.py]: The user prompt requires a 'repeatable experiment' with known anomaly locations for evaluation. `parameters.py` lists `N_REPETITIONS` and `RANDOM_SEEDS`, but `data_generation.py` must generate *consistent* anomalies across the ensemble split or across repetitions if specified. The outline lacks a mechanism to inject anomalies into `X_test` specifically, as `generate_dataset` currently returns `(X, y)` where `y` presumably contains labels, but it's unclear if the anomaly indices are deterministic and available for evaluation logic. Fix: Ensure `data_generation.py` provides deterministic ground truth labels (`y`) that explicitly mark injected anomaly positions, accessible by the experiment runner to slice true/false positives for Precision/Recall/F1 calculation in `evaluate.py`. Change together: [data_generation.py] Confirm `generate_dataset` returns a `y` vector aligned with `X` that marks anomaly points (1) and normal points (0) deterministically based on the seed..\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 4, \"cycle_index\": 23, \"source\": \"planning_critic\"}",
-      "injected_rule": "When declaring a metric in the academic blueprint, explicitly ensure that at least one module's interface provides a function returning the specific continuous values required to compute it, because metrics without a corresponding data provider are uncomputable."
-    },
-    {
-      "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"pytest:AssertionError\", \"occurrences\": 2, \"tasks\": [\"D1_9\", \"T12\"], \"examples\": [\"Pytest failure: .F...                                                                                                                                                                                                                                                                                                [100%]\\n====================================================================================\", \"Pytest failure: .F...                                                                                                                                                                                                                                                                                                [100%]\\n====================================================================================\"], \"roles\": {\"T12\": \"test\", \"D1_9\": \"test\"}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_evaluation.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: .F...                                                                                                                                                                                                                                                                                                [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n___________________________________________________________________________________________________________________________ test_evaluate_zscore_detects_anomaly_on_high_noise ____________________________________________________________________________________________________________________________\\ntests\\\\test_evaluation.py:37: in test_evaluate_zscore_detects_anomaly_on_high_noise\\n    assert result['Recall'] >= 0.8, f\\\"ZScoreDetector should detect most anomalies, got Recall {result['Recall']}\\\"\\nE   AssertionError: ZScoreDetector should detect most anomalies, got Recall 0.0\\nE   assert 0.0 >= 0.8\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_evaluation.py::test_evaluate_zscore_detects_anomaly_on_high_noise - AssertionError: ZScoreDetector should detect most anomalies, got Recall 0.0\\n1 failed, 4 passed in 0.96s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 13, \"cycle_index\": 33, \"task_id\": \"D1_9\", \"target_node\": \"tests/test_evaluation.py\"}",
-      "injected_rule": "When verifying an algorithm's detection or classification metrics, derive the expected ground truth from the input data properties (e.g., count of anomalous items) to assert a non-zero lower bound on Recall/Precision, because hard-coded scalar thresholds often conflict with actual computed values or incomplete ground-truth mapping."
-    },
-    {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"pytest:AssertionError\", \"occurrences\": 2, \"tasks\": [\"D2_8\", \"R1_4\"], \"examples\": [\"Pytest failure: .F...                                                                                                                                                                                                                                                                                                [100%]\\n====================================================================================\", \"Pytest failure: .F....                                                                                                                                                                                                                                                                                               [100%]\\n====================================================================================\"], \"roles\": {\"R1_4\": \"test\", \"D2_8\": \"test\"}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"evaluation.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: .F....                                                                                                                                                                                                                                                                                               [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n___________________________________________________________________________________________________________________________ test_evaluate_zscore_detects_anomaly_on_high_noise ____________________________________________________________________________________________________________________________\\ntests\\\\test_evaluation.py:41: in test_evaluate_zscore_detects_anomaly_on_high_noise\\n    assert result['Recall'] > 0.5, f\\\"ZScoreDetector should detect at least some anomalies, got Recall {result['Recall']}\\\"\\nE   AssertionError: ZScoreDetector should detect at least some anomalies, got Recall 0.0\\nE   assert 0.0 > 0.5\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_evaluation.py::test_evaluate_zscore_detects_anomaly_on_high_noise - AssertionError: ZScoreDetector should detect at least some anomalies, got Recall 0.0\\n1 failed, 5 passed in 0.96s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 19, \"cycle_index\": 42, \"task_id\": \"D2_8\", \"target_node\": \"tests/test_evaluation.py\"}",
-      "injected_rule": "When implementing logic that depends on detecting anomalies or deviations via statistical measures, explicitly verify that the input data actually contains such features before asserting detection results; if the implementation relies on non-zero outputs from these functions, ensure the function returns valid detections even in edge cases or high-noise scenarios where standard thresholds might fail."
-    },
-    {
       "agent": "seed_writer",
-      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"D1_11\", \"D2_10\"], \"examples\": [\"\\\\ref_ast{evaluation.py:DEFAULT_ZSCORE_THRESHOLD}: Symbol 'DEFAULT_ZSCORE_THRESHOLD' not found in 'evaluation.py' Closest existing targets: parameters.py:THRESHOLD.\", \"\\\\ref_ast{evaluation.py:DEFAULT_ZSCORE_THRESHOLD}: Symbol 'DEFAULT_ZSCORE_THRESHOLD' not found in 'evaluation.py'\"], \"roles\": {\"D1_11\": \"introduction\", \"D2_10\": \"introduction\"}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"\\\\ref_ast{evaluation.py:DEFAULT_ZSCORE_THRESHOLD}: Symbol 'DEFAULT_ZSCORE_THRESHOLD' not found in 'evaluation.py'\", \"\\\\ref_ast{data_generation.py:inject_anomalies}: Symbol 'inject_anomalies' not found in 'data_generation.py' Closest existing targets: tests/test_data_generation.py:test_generate_dataset_injects_anomalies, data_generation.py:generate_dataset.\", \"No results exist yet (the experiment has not run, so there is no results.csv): no \\\\ref_csv{...} pointer can resolve. Remove every \\\\ref_csv{...} from your text and describe the planned metrics in words; cite settings with \\\\ref_ast{...} from 'available_ast_symbols'.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 10, \"cycle_index\": 44, \"task_id\": \"D2_10\", \"target_node\": \"thesis.md#ch1\"}",
-      "injected_rule": "When writing text that relies on technical constants or function symbols, verify their existence in the project's available symbols list before using them as reference targets; if a symbol is not found, do not invent it or guess its name but instead describe the concept verbally, because hallucinated references break verification."
-    },
-    {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"run:ImportError\", \"occurrences\": 2, \"tasks\": [\"D1_10\", \"D2_9\"], \"examples\": [\"Task D1_10 on node experiment_run.py (experiment_run.py) raised an exception: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothing was saved. Keep every planned public name and signature, import only names the producer's interface declares, keep helpers private (`_name`), and write no files outside the plan. A deliberate change of an interface ne\", \"Task D2_9 on node experiment_run.py (experiment_run.py) raised an exception: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothing was saved. Keep every planned public name and signature, import only names the producer's interface declares, keep helpers private (`_name`), and write no files outside the plan. A deliberate change of an interface nee\"], \"roles\": {\"D1_10\": \"experiment\", \"D2_9\": \"experiment\"}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"experiment_run.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Fast repair D2_9_FIX2 on experiment_run.py raised an exception: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothing was saved. Keep every planned public name and signature, import only names the producer's interface declares, keep helpers private (`_name`), and write no files outside the plan. A deliberate change of an interface needs 'contract_change': {'reason': '<why>'}; a name other modules use cannot be removed.\\n- IMPORT_OUTSIDE_SPEC [experiment_run.py]: imports ZSCORE_THRESHOLD from parameters.py; its interface has ANOMALY_AMPLITUDE, ANOMALY_RATE, NOISE_STD, N_CHANNELS, N_ESTIMATORS, N_REPETITIONS, RANDOM_SEEDS, SEQ_LENGTH, SUBSPACE_DIM\", \"Import contract violation: experiment_run.py imports get_sample_level_labels, inject_anomalies from data_generation.py, which that module does not define. Available in data_generation.py: Tuple, generate_dataset, np, parameters.\", \"IMPORT_OUTSIDE_SPEC [experiment_run.py]: imports get_sample_level_labels, inject_anomalies from data_generation.py; its interface has generate_dataset\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 29, \"cycle_index\": 56, \"task_id\": \"D2_9\", \"target_node\": \"experiment_run.py\"}",
-      "injected_rule": "When importing symbols from a target module, verify that the symbol exists in that module's public interface (interface) within the provided specification payload before adding the import statement; if the symbol is not declared there, it must not be imported because the harness enforces strict interface adherence and rejects imports of undefined names."
+      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"V1_3\", \"V2_2\"], \"examples\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 4]: these numbers are values of the project typed into the text: 5% (= \\\\ref_ast{research_parameters.py:ANOMALY_FRACTION} or \\\\ref_csv{results.csv:RandomSubspace+f1_score:std_dev}); 50% (= \\\\ref_ast{research_parameters.py:SUBSPACE_FRACTION}); 5 (= \\\\ref_ast{research_parameters.py:N_RUNS} or \\\\ref_csv{results.csv:RandomSubspace+accuracy:n_runs} or \\\\ref_csv{result\", \"CONTROL_CHARACTER [thesis.md]: line 53 holds the control character \\\\x08 (shown as <CTRL>): `ą syntetycznie. Zbiór danych $<CTRL>oldsymbol{X}$ ma wymiar $N \\\\ti`. A backslash of the text was read by JSON as an escape (\\\\b became a backspace, \\\\t a tab, \\\\f a form feed), so `\\\\bar` lost its `\\\\b`. Write that passage again with every LaTeX backslash doubled in the JSON string (\\\\\\\\bar, \\\\\\\\tau, \\\\\\\\frac); the PD\"], \"roles\": {\"V1_3\": \"experiments\", \"V2_2\": \"method\"}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 3]: these numbers are values of the project typed into the text: 2 (= \\\\ref_ast{research_parameters.py:Z_THRESHOLD}). Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 4, \"cycle_index\": 10, \"task_id\": \"V2_2\", \"target_node\": \"thesis.md#ch3\"}",
+      "injected_rule": "When embedding LaTeX commands within JSON strings, double every backslash (e.g., use \\\\\\\\bar instead of \\\\bar), because the JSON parser interprets single backslashes as escape sequences, which corrupts the mathematical symbols in the final document."
     }
   ],
   "category_log": [
     {
       "cycle": 1,
-      "agent": "plan_outline",
+      "agent": "plan_module",
       "category": "critic",
-      "task_id": "outline:0"
+      "task_id": "experiment.py"
     },
     {
       "cycle": 2,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "data_generation.py"
-    },
-    {
-      "cycle": 3,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "ensemble_rsd.py"
-    },
-    {
-      "cycle": 4,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 5,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment_run.py"
-    },
-    {
-      "cycle": 6,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "data_generation.py"
-    },
-    {
-      "cycle": 7,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 8,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "data_generation.py"
-    },
-    {
-      "cycle": 9,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 10,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment_run.py"
-    },
-    {
-      "cycle": 11,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "data_generation.py"
-    },
-    {
-      "cycle": 12,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "data_generation.py"
-    },
-    {
-      "cycle": 13,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment_run.py"
+      "task_id": "experiment.py"
     },
     {
       "cycle": 1,
       "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T5"
+      "category": "F821",
+      "task_id": "T7"
     },
     {
       "cycle": 2,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T5"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T8"
     },
     {
       "cycle": 3,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T5"
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T10"
     },
     {
       "cycle": 4,
-      "agent": "seed_tester",
-      "category": "pytest:ValueError",
-      "task_id": "T8"
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "T11"
     },
     {
       "cycle": 5,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T8"
+      "agent": "seed_coder",
+      "category": "F821",
+      "task_id": "T13"
     },
     {
       "cycle": 6,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T8"
+      "agent": "seed_coder",
+      "category": "F821",
+      "task_id": "R2_2"
     },
     {
       "cycle": 7,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T9"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V1_3"
     },
     {
       "cycle": 8,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T9"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V2_2"
     },
     {
       "cycle": 9,
-      "agent": "seed_tester",
-      "category": "harness",
-      "task_id": "T12"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V2_2"
     },
     {
       "cycle": 10,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "T12"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V2_2"
     },
     {
       "cycle": 11,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "T12"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V2_4"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "figures.py"
     },
     {
       "cycle": 12,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T6"
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "D1_4"
     },
     {
       "cycle": 13,
       "agent": "seed_coder",
       "category": "harness",
-      "task_id": "T14"
+      "task_id": "D1_4"
     },
     {
       "cycle": 14,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "T14"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_6"
     },
     {
       "cycle": 15,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "T14"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_6"
     },
     {
       "cycle": 16,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_2"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_6"
     },
     {
       "cycle": 17,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_2"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R3_1"
     },
     {
       "cycle": 18,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_2"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R3_1"
     },
     {
       "cycle": 19,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T17"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_4"
     },
     {
       "cycle": 20,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "R1_4"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_4"
     },
     {
       "cycle": 21,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "R1_4"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V4_1"
     },
     {
       "cycle": 22,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "R1_4"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V4_1"
     },
     {
       "cycle": 23,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "R1_4"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "V5_2"
     },
     {
       "cycle": 24,
       "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T18"
+      "category": "document",
+      "task_id": "V5_3"
     },
     {
       "cycle": 25,
       "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T18"
+      "category": "document",
+      "task_id": "V5_4"
     },
     {
       "cycle": 26,
       "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T18"
+      "category": "document",
+      "task_id": "V5_4"
     },
     {
       "cycle": 27,
       "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "R3_1"
-    },
-    {
-      "cycle": 28,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "R3_1"
-    },
-    {
-      "cycle": 14,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment_run.py"
-    },
-    {
-      "cycle": 15,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 16,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 17,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment_run.py"
-    },
-    {
-      "cycle": 18,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "parameters.py"
-    },
-    {
-      "cycle": 19,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 20,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "baseline_zscore.py"
-    },
-    {
-      "cycle": 21,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:20"
-    },
-    {
-      "cycle": 22,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:21"
-    },
-    {
-      "cycle": 23,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:22"
-    },
-    {
-      "cycle": 24,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 25,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment_run.py"
-    },
-    {
-      "cycle": 29,
-      "agent": "seed_coder",
-      "category": "pytest:IndexError",
-      "task_id": "D1_7"
-    },
-    {
-      "cycle": 30,
-      "agent": "seed_coder",
-      "category": "pytest:IndexError",
-      "task_id": "D1_7"
-    },
-    {
-      "cycle": 31,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "D1_9"
-    },
-    {
-      "cycle": 32,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "D1_9"
-    },
-    {
-      "cycle": 33,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "D1_9"
-    },
-    {
-      "cycle": 34,
-      "agent": "seed_coder",
-      "category": "run:ImportError",
-      "task_id": "D1_10"
-    },
-    {
-      "cycle": 35,
-      "agent": "seed_coder",
-      "category": "run:ImportError",
-      "task_id": "D1_10"
-    },
-    {
-      "cycle": 36,
-      "agent": "seed_coder",
-      "category": "run:ImportError",
-      "task_id": "D1_10"
-    },
-    {
-      "cycle": 37,
-      "agent": "seed_writer",
       "category": "document",
-      "task_id": "D1_11"
-    },
-    {
-      "cycle": 38,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "D1_11"
-    },
-    {
-      "cycle": 26,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "baseline_zscore.py"
-    },
-    {
-      "cycle": 27,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 28,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment_run.py"
-    },
-    {
-      "cycle": 29,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 30,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluation.py"
-    },
-    {
-      "cycle": 31,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "parameters.py"
-    },
-    {
-      "cycle": 32,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment_run.py"
-    },
-    {
-      "cycle": 33,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment_run.py"
-    },
-    {
-      "cycle": 39,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "D2_8"
-    },
-    {
-      "cycle": 40,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "D2_8"
-    },
-    {
-      "cycle": 41,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "D2_8"
-    },
-    {
-      "cycle": 42,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "D2_8"
-    },
-    {
-      "cycle": 43,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "D2_10"
-    },
-    {
-      "cycle": 44,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "D2_10"
-    },
-    {
-      "cycle": 45,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "D2_8"
-    },
-    {
-      "cycle": 46,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "D2_8"
-    },
-    {
-      "cycle": 47,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "D2_8"
-    },
-    {
-      "cycle": 48,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R4_1"
-    },
-    {
-      "cycle": 49,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R4_1"
-    },
-    {
-      "cycle": 50,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R4_1"
-    },
-    {
-      "cycle": 51,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R4_2"
-    },
-    {
-      "cycle": 52,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R4_2"
-    },
-    {
-      "cycle": 53,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "R5_1"
-    },
-    {
-      "cycle": 54,
-      "agent": "seed_coder",
-      "category": "run:ImportError",
-      "task_id": "D2_9"
-    },
-    {
-      "cycle": 55,
-      "agent": "seed_coder",
-      "category": "run:ImportError",
-      "task_id": "D2_9"
-    },
-    {
-      "cycle": 56,
-      "agent": "seed_coder",
-      "category": "run:ImportError",
-      "task_id": "D2_9"
-    },
-    {
-      "cycle": 57,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R5_2"
-    },
-    {
-      "cycle": 58,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R5_2"
+      "task_id": "V5_4"
     }
   ],
   "rules": [
     {
-      "agent": "plan_module",
-      "rule": "When a module's purpose relies on central research parameters or when it serves as a dependency, prefer reading configuration directly from the `parameters` module rather than passing them through function signatures, because explicit arguments create rigid contracts and require consumers to import settings they may not need, whereas a module-level constant is stable, self-documenting, and ensures consistency across all callers without forcing propagation of immutable values.",
-      "category": "critic",
-      "cycle": 3
-    },
-    {
-      "agent": "plan_module",
-      "rule": "When designing a function that consumes data from another module, explicitly align input shapes and semantic roles (e.g., `y_true` vs `y_test`, flattened vs multi-channel tensors) with the producer's output contract to prevent implicit shape mismatches or ambiguous ground-truth access in dependent evaluation logic.",
-      "category": "critic",
-      "cycle": 9
-    },
-    {
-      "agent": "plan_module",
-      "rule": "When adding a public function to a module, ensure it is included in both the `provides` declaration list and the source declarations (functions/classes) simultaneously, because the harness enforces strict consistency between the outline's promise of available names and the actual interface sketch.",
-      "category": "critic",
-      "cycle": 13
-    },
-    {
-      "agent": "plan_module",
-      "rule": "When defining a function that acts as a consumer or orchestrator of other modules, ensure its signature strictly matches the consumer's usage pattern and external interface promise; exclude internal configuration parameters (like thresholds) from the public signature unless they are explicitly required by the caller, because exposing internal implementation details breaks contract compliance and forces unnecessary burden on consumers.",
-      "category": "critic",
-      "cycle": 17
-    },
-    {
-      "agent": "plan_module",
-      "rule": "When a dependency module's constants are insufficient for a dependent signature (e.g., missing parameter types or values explicitly used by that signature), include the missing constant declaration in this module's `constants` list and explicitly reference it in the dependent signature's default or logic, because interface consistency requires that all symbols referenced in a module's public contract be defined within the module's own scope or its immediate dependencies.",
-      "category": "critic",
-      "cycle": 19
-    },
-    {
-      "agent": "plan_outline",
-      "rule": "When planning the structure of a modular system, ensure that the entrypoint module delegates inter-module comparisons and logic to a dedicated evaluation or orchestration module rather than wiring all dependencies directly into itself, because monolithic entrypoints that combine data generation, baseline execution, ensemble logic, and result comparison violate modularity principles and create maintenance risks.",
-      "category": "critic",
-      "cycle": 21
-    },
-    {
-      "agent": "plan_outline",
-      "rule": "When declaring a metric in the academic blueprint, explicitly ensure that at least one module's interface provides a function returning the specific continuous values required to compute it, because metrics without a corresponding data provider are uncomputable.",
-      "category": "critic",
-      "cycle": 23
-    },
-    {
-      "agent": "seed_tester",
-      "rule": "When verifying an algorithm's detection or classification metrics, derive the expected ground truth from the input data properties (e.g., count of anomalous items) to assert a non-zero lower bound on Recall/Precision, because hard-coded scalar thresholds often conflict with actual computed values or incomplete ground-truth mapping.",
-      "category": "pytest:AssertionError",
-      "cycle": 33
-    },
-    {
-      "agent": "seed_coder",
-      "rule": "When implementing logic that depends on detecting anomalies or deviations via statistical measures, explicitly verify that the input data actually contains such features before asserting detection results; if the implementation relies on non-zero outputs from these functions, ensure the function returns valid detections even in edge cases or high-noise scenarios where standard thresholds might fail.",
-      "category": "pytest:AssertionError",
-      "cycle": 42
-    },
-    {
       "agent": "seed_writer",
-      "rule": "When writing text that relies on technical constants or function symbols, verify their existence in the project's available symbols list before using them as reference targets; if a symbol is not found, do not invent it or guess its name but instead describe the concept verbally, because hallucinated references break verification.",
+      "rule": "When embedding LaTeX commands within JSON strings, double every backslash (e.g., use \\\\\\\\bar instead of \\\\bar), because the JSON parser interprets single backslashes as escape sequences, which corrupts the mathematical symbols in the final document.",
       "category": "document",
-      "cycle": 44
-    },
-    {
-      "agent": "seed_coder",
-      "rule": "When importing symbols from a target module, verify that the symbol exists in that module's public interface (interface) within the provided specification payload before adding the import statement; if the symbol is not declared there, it must not be imported because the harness enforces strict interface adherence and rejects imports of undefined names.",
-      "category": "run:ImportError",
-      "cycle": 56
-    }
-  ],
-  "compactions": [
-    {
-      "agent": "plan_module",
-      "cycle": 1,
-      "rules_consolidated_count": 4,
-      "consolidated_rules": [
-        "When a module's purpose relies on central research parameters or when it serves as a dependency, prefer reading configuration directly from the `parameters` module rather than passing them through function signatures, because explicit arguments create rigid contracts and require consumers to import settings they may not need, whereas a module-level constant is stable, self-documenting, and ensures consistency across all callers without forcing propagation of immutable values.",
-        "When designing a function that consumes data from another module, explicitly align input shapes and semantic roles (e.g., `y_true` vs `y_test`, flattened vs multi-channel tensors) with the producer's output contract to prevent implicit shape mismatches or ambiguous ground-truth access in dependent evaluation logic.",
-        "When adding a public function to a module, ensure it is included in both the `provides` declaration list and the source declarations (functions/classes) simultaneously, because the harness enforces strict consistency between the outline's promise of available names and the actual interface sketch.",
-        "When defining a function that acts as a consumer or orchestrator of other modules, ensure its signature strictly matches the consumer's usage pattern and external interface promise; exclude internal configuration parameters (like thresholds) from the public signature unless they are explicitly required by the caller, because exposing internal implementation details breaks contract compliance and forces unnecessary burden on consumers."
-      ],
-      "dropped_ineffective": [
-        {
-          "rule": "When a module's purpose relies on central research parameters or when it serves as a dependency, prefer reading configuration directly from the `parameters` module rather than passing them through function signatures, because explicit arguments create rigid contracts and require consumers to import settings they may not need, whereas a module-level constant is stable, self-documenting, and ensures consistency across all callers without forcing propagation of immutable values.",
-          "category": "critic",
-          "before": 2,
-          "after": 14,
-          "cycles_after": 14
-        },
-        {
-          "rule": "When designing a function that consumes data from another module, explicitly align input shapes and semantic roles (e.g., `y_true` vs `y_test`, flattened vs multi-channel tensors) with the producer's output contract to prevent implicit shape mismatches or ambiguous ground-truth access in dependent evaluation logic.",
-          "category": "critic",
-          "before": 8,
-          "after": 8,
-          "cycles_after": 8
-        },
-        {
-          "rule": "When adding a public function to a module, ensure it is included in both the `provides` declaration list and the source declarations (functions/classes) simultaneously, because the harness enforces strict consistency between the outline's promise of available names and the actual interface sketch.",
-          "category": "critic",
-          "before": 12,
-          "after": 4,
-          "cycles_after": 4
-        }
-      ],
-      "invariants": [
-        "When defining a public signature for a consumer or orchestrator module, expose only parameters explicitly required by the caller's interface and exclude internal configuration details, because exposing implementation specifics breaks contract compliance and imposes unnecessary burden on dependents.",
-        "When designing constants for experiment settings, declare them as module-level names with plain literal values so that every module can import the same configuration without duplicating logic or risking drift.",
-        "When documenting public interfaces, describe behaviour, return types, shapes, ranges, and conventions in natural language while avoiding executable examples, because the code implements the 'how' and tests verify against these precise behavioural promises."
-      ]
+      "cycle": 10
     }
   ]
 }

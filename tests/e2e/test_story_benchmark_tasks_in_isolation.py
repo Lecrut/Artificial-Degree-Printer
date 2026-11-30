@@ -60,7 +60,7 @@ def test_benchmark_runner_single_task_in_isolated_tmp(tmp_path: Path):
     # its outline promises something it cannot declare (02, 2026-11-22: the plan was rejected over a symbol `class`).
     import re
 
-    keyword_promise = re.compile(r"outline promises (class|def|async|function|const)")
+    keyword_promise = re.compile(r"outline promises (class|def|async|function|const)\b")
     assert not any(keyword_promise.search(p) for e in of("PLAN_MODULE_CHECKED") for p in e["problems"])
     # second_module_critic_blocks: two modules blocked for the same planner is a pattern: the planner learns a rule
     # in this run (its prompt in the sandbox), once.
@@ -76,9 +76,12 @@ def test_benchmark_runner_single_task_in_isolated_tmp(tmp_path: Path):
     assert len(of("SPEC_WRITE_REJECTED")) == 2
     # coder_adds_helper: the helper file is an extension recorded in H.
     assert len(of("H_EXTENDED")) == 1
-    # writer_bad_pointer: one verification failure, repaired by the author (fast path).
+    # writer_bad_pointer: the first chapter points at core.py before core.py exists (the check waits); a later chapter
+    # finds the pointer broken and sends the first chapter back to its writer, no other chapter fails on it.
+    assert [(e["node"], e["by"]) for e in of("TASK_REQUEUED")] == [("thesis.md#ch1", "POINTER_BROKEN")]
+    assert not any(e["status"] == "FAIL" and "no_such_symbol" in json.dumps(e) for e in of("VERDICT"))
     cycles = {c["node_file"]: c for c in t_res["architecture_cycles"]}
-    assert sorted(cycles) == ["core.py", "thesis.md"]  # core.py: the figures run failed after it (plot_run_fails)
+    assert sorted(cycles) == ["core.py"]  # the figures run failed after it (plot_run_fails)
     assert all(c["w4_action"] == "FAST_FIX" and c["w3_post_remediation_status"] == "PASS" for c in cycles.values())
     assert "AGENT_CREATED" in t_res["evolution"]["new_events_in_task"]  # the missing specialization
 

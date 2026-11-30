@@ -52,7 +52,7 @@ def export_task_llm_interactions(
     # 2. Write readable Markdown report
     total_calls = len(interactions)
     total_time_ms = sum(float(i.get("elapsed_ms", 0.0)) for i in interactions)
-    live_calls = sum(1 for i in interactions if i.get("provider") in ("google", "ollama"))
+    live_calls = sum(1 for i in interactions if i.get("provider") in ("google", "ollama", "cabbage"))
 
     md_lines: list[str] = [
         f"# Ślad Decyzji i Promptów LLM – [{task_id}] {title_pl}",

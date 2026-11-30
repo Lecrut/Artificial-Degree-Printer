@@ -1,36 +1,30 @@
-"""Generates synthetic multi-channel physiological telemetry data with injected anomalies for training and testing."""
+"""Generates synthetic multi-channel physiological telemetry data with injected anomalies of known locations and controllable magnitude."""
 import numpy as np
-import parameters
-from typing import Tuple
+from research_parameters import N_CHANNELS, N_SAMPLES, ANOMALY_FRACTION
 
 
-def generate_dataset(n_samples: int, n_channels: int) -> Tuple[np.ndarray, np.ndarray]:
-    """Generates synthetic physiological data with injected anomalies using the random seeds and parameters defined in the `parameters` module. Returns a tuple `(X, y)` where `X` is a numpy array of shape `(n_samples, n_channels * seq_length)` containing the flattened telemetry signals (clean signal + Gaussian noise with std `NOISE_STD` + injected anomaly spikes of magnitude `ANOMALY_AMPLITUDE`). `y` is a 1D numpy array of shape `(n_samples,)` containing binary sample-level labels: `1.0` if any channel or time step in that sample was anomalous, `0.0` otherwise. Deterministic based on internal seeds."""
-    rng: np.random.Generator = np.random.default_rng(parameters.RANDOM_SEEDS[0])
-    seq_len: int = parameters.SEQ_LENGTH
-    n_features: int = n_channels * seq_len
-    noise_std: float = parameters.NOISE_STD
-    anomaly_rate: float = parameters.ANOMALY_RATE
-    anomaly_amp: float = parameters.ANOMALY_AMPLITUDE
-
-    # Generate clean signal + noise
-    X: np.ndarray = rng.normal(loc=0.0, scale=noise_std, size=(n_samples, n_features))
-
-    # Initialize labels as normal (0)
-    y: np.ndarray = np.zeros(n_samples, dtype=int)
-
-    for i in range(n_samples):
-        # Decide if this sample should contain anomalies
-        if rng.random() < anomaly_rate:
-            # Pick random flat indices to inject anomalies
-            n_anomalies: int = max(1, int(n_features * parameters.ANOMALY_RATE))
-            flat_indices: np.ndarray = rng.choice(n_features, size=n_anomalies, replace=False)
-            signs: np.ndarray = rng.choice([-1.0, 1.0], size=n_anomalies)
-            
-            # Inject spikes
-            X[i, flat_indices] += signs * anomaly_amp
-            
-            # Mark sample as anomalous
-            y[i] = 1
-
-    return X, y
+def generate_data(seed: int, anomaly_magnitude: float) -> tuple:
+    """Generates a synthetic telemetry dataset with injected anomalies. Returns a tuple (data, ground_truth) where data is a numpy array of shape (N_SAMPLES, N_CHANNELS) containing float values, and ground_truth is a boolean numpy array of shape (N_SAMPLES,) where True indicates an anomalous sample. The data consists of a multivariate Gaussian baseline (physiological normality) with anomalies injected at positions determined by ANOMALY_FRACTION. The anomaly_magnitude parameter controls the intensity of the injected anomalies. The random seed ensures reproducibility."""
+    rng = np.random.default_rng(seed)
+    
+    # Simulate physiological baseline as a multivariate Gaussian
+    mean = np.zeros(N_CHANNELS)
+    cov = np.eye(N_CHANNELS)
+    data = rng.multivariate_normal(mean, cov, size=N_SAMPLES)
+    
+    # Determine the number of anomalous samples
+    n_anomalies = int(N_SAMPLES * ANOMALY_FRACTION)
+    
+    # Select random indices for anomalies
+    anomaly_indices = rng.choice(N_SAMPLES, size=n_anomalies, replace=False)
+    
+    # Inject anomalies by scaling the values at the selected indices
+    # We add a scaled normal distribution to represent the deviation from baseline
+    noise = rng.normal(0, 1, size=(n_anomalies, N_CHANNELS))
+    data[anomaly_indices] += noise * anomaly_magnitude
+    
+    # Create the ground truth mask
+    ground_truth = np.zeros(N_SAMPLES, dtype=bool)
+    ground_truth[anomaly_indices] = True
+    
+    return data, ground_truth

@@ -31,9 +31,14 @@ def _is_constant_name(target: ast.AST) -> bool:
     return bool(names) and all(isinstance(n, ast.Name) and n.id.isupper() for n in names)
 
 
+def _name_of(node: ast.AST) -> str:
+    """`pi` of `pi`, `np.pi` or `math.pi`; empty for anything else."""
+    return node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ""
+
+
 def magic_numbers(source: str) -> list[str]:
     """`line N: value` of every number that is not a named constant: allowed are 0, 1, -1, the exponents `** 2` and
-    `** 0.5`, booleans, and any value assigned to an UPPER_CASE name at module or class level (`SEEDS = [0, 1, 2]`)."""
+    `** 0.5`, `2 * pi`, a number compared with `.ndim`, booleans, and any value assigned to an UPPER_CASE name at module or class level (`SEEDS = [0, 1, 2]`)."""
     nodes = sorted(magic_number_nodes(ast.parse(source)), key=lambda n: (n.lineno, n.col_offset))
     return list(dict.fromkeys(f"line {node.lineno}: {node.value}" for node in nodes))
 
@@ -51,6 +56,13 @@ def magic_number_nodes(tree: ast.Module) -> list[ast.Constant]:
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow) and isinstance(node.right, ast.Constant):
             if node.right.value in _PLAIN_EXPONENTS:
                 exempt.add(id(node.right))
+        # Mathematics, not a decision of the research (02 of 29.11: 13 of 22 refusals were `x.ndim == 2` and `2 * np.pi`).
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+            for number, other in ((node.left, node.right), (node.right, node.left)):
+                if isinstance(number, ast.Constant) and number.value == 2 and _name_of(other) == "pi":
+                    exempt.add(id(number))
+        if isinstance(node, ast.Compare) and any(_name_of(side) == "ndim" for side in (node.left, *node.comparators)):
+            exempt.update(id(side) for side in (node.left, *node.comparators) if isinstance(side, ast.Constant))
     found: list[ast.Constant] = []  # `-1` is `USub(1)`: its constant is the plain 1
     for node in ast.walk(tree):
         if not isinstance(node, ast.Constant) or id(node) in exempt:
@@ -231,7 +243,8 @@ def magic_number_detail(magic: list[str]) -> str:
     listed = ", ".join(magic[:MAGIC_LISTED]) + (f" and {len(magic) - MAGIC_LISTED} more" if len(magic) > MAGIC_LISTED else "")
     return (
         f"numbers without a name ({listed}): give each value a module-level UPPER_CASE constant and use the name "
-        "(a default parameter too: `steps: int = N_STEPS`); only 0, 1, -1 and the exponents `** 2`, `** 0.5` stay plain, "
+        "(a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only "
+        "0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, "
         "because every number is a decision of the research the thesis points at"
     )
 

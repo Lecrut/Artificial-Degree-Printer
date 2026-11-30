@@ -19,6 +19,7 @@ from adk.orchestration.common import (
     _fit_items,
     _is_document,
     _RunState,
+    THESIS_FILE,
 )
 from adk.orchestration.planning.change import _spec_findings
 from adk.orchestration.verification.failure_kinds import (
@@ -113,6 +114,10 @@ class RepairMixin:
                 # A derived artifact (CSV, figure) is repaired through its producer: on 2026-11-14 agents were
                 # sent to "fix" figures/comparison.pdf and results.csv, files no one can edit.
                 fast_target = review or self._repair_target(failed_file)
+                # A chapter's repair is that chapter's task: aimed at thesis.md it lost `chapter` from its payload and
+                # the writer had to guess the chapter from `task_context` (the recorded run of 03, 30.11).
+                if fast_target == THESIS_FILE and str(node_id).startswith(f"{THESIS_FILE}#ch"):
+                    fast_target = str(node_id)
                 if review:  # once per (module, test, version of σ) and not counted against the repair budget
                     self._reviewed_tests.add((produced_by, review))
                     self._pending_review.discard((produced_by, review))

@@ -109,7 +109,3 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
 }
 ```
 To read code instead of answering, return only `{"revision": {"need_source": ["<path>.py"]}}` (the single exception to the whole-object rule).
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When planning the structure of a modular system, ensure that the entrypoint module delegates inter-module comparisons and logic to a dedicated evaluation or orchestration module rather than wiring all dependencies directly into itself, because monolithic entrypoints that combine data generation, baseline execution, ensemble logic, and result comparison violate modularity principles and create maintenance risks.
-- **RULE**: When declaring a metric in the academic blueprint, explicitly ensure that at least one module's interface provides a function returning the specific continuous values required to compute it, because metrics without a corresponding data provider are uncomputable.

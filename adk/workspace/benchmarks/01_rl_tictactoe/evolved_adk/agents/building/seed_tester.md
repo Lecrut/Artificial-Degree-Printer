@@ -49,6 +49,3 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When verifying algorithmic outputs such as rewards or numerical results, always compute the expected value within the test using domain logic or assertions that account for implementation details (e.g., sign conventions) rather than hardcoding positive/negative literals based on assumptions, because the actual sign is determined by the specific module implementation which may differ from generic expectations.

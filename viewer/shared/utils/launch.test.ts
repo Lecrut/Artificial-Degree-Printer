@@ -12,6 +12,11 @@ describe('launch', () => {
       .toEqual(['main.py', '--provider', 'ollama', '--benchmark-task', '1,2'])
   })
 
+  test('the university proxy is a provider like the others', () => {
+    expect(launchArgs({ tasks: ['3'], provider: 'cabbage', template: null }))
+      .toEqual(['main.py', '--provider', 'cabbage', '--benchmark-task', '3'])
+  })
+
   test('a resume folder becomes --resume-from', () => {
     expect(launchArgs({ tasks: ['1'], provider: 'ollama', template: null }, '/runs/01'))
       .toEqual(['main.py', '--provider', 'ollama', '--benchmark-task', '1', '--resume-from', '/runs/01'])

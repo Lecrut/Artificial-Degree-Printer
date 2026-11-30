@@ -557,3 +557,30 @@ def test_a_chapter_that_cites_a_redesigned_module_is_verified_again() -> None:
     old.vertices["thesis.md#ch3"].state = "verified"
     _carry_over(old, new, {"src/mod_b.py"}, set())
     assert new.vertices["thesis.md#ch3"].state == "stale"
+
+
+def test_old_code_that_breaks_its_redesigned_interface_starts_again_from_the_stub_with_its_tests(tmp_path: Path) -> None:
+    """01 of 29.11: the redesign gave `trainer.py` a new `run_training(n_episodes, seed)`, the old `run_training(seed)`
+    stayed on disk as `impl` with its old tests, and the experiment ran against it; 02: the coder kept editing the old
+    `experiment_run.py`, which imported functions the redesign had removed. Old code that still fits stays the base
+    (`test_a_redesign_splits_a_module_keeps_what_works_and_asks_for_what_is_not_verified`)."""
+    redesigned = _MOD_B_SPLIT + '\n\ndef helper_b_scaled(scale: int) -> int:\n    """Return the result of helper_b times `scale`."""\n    ...\n'
+    orch, plan_out, state = _project(tmp_path)
+    plan_out["_plan"] = _base_plan()
+    _agents(orch, plan_out, lambda payload, _n: _split_outline(payload["current_outline"]))
+    fake = orch._call_agent
+
+    def with_new_mod_b(md: Any, payload: dict, **kw: Any) -> dict:
+        if Path(md).stem == "plan_module" and payload["module"]["file"] == "src/mod_b.py":
+            return {"status": "ok", "output": {**sketch_of(redesigned), "needs": {}}}
+        return fake(md, payload, **kw)
+
+    orch._call_agent = with_new_mod_b
+    assert orch._redesign_failed(state, ["src/mod_b.py"]) is not None
+    h = load(orch.hypergraph_path)
+    source = (orch.workspace_dir / "src/mod_b.py").read_text(encoding="utf-8")
+    assert "helper_b_scaled" in source and "return 2" not in source  # the new stub, not the old code
+    assert h.vertices["src/mod_b.py"].state == "stub"
+    assert not (orch.workspace_dir / "tests/test_mod_b.py").exists() and h.vertices["tests/test_mod_b.py"].state == "spec"
+    assert _events(orch, "REDESIGN_RESET")[-1] == {**_events(orch, "REDESIGN_RESET")[-1], "module": "src/mod_b.py"}
+    assert (orch.workspace_dir / "src/mod_a.py").read_text(encoding="utf-8") == _MOD_A  # what was kept is untouched

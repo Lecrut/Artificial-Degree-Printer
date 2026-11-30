@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from adk.mocks import code_fixtures as fx
+from adk.mocks import recorded_anomaly, recorded_pathfinding, recorded_tictactoe
 
 # Mistakes the simulated agents make once, then correct after the harness's feedback (see agents.py):
 FLAWS = (
@@ -51,6 +52,7 @@ class MockScenario:
     discoverer_section: str = ""
     missing_specialization: str | None = None
     flaws: frozenset[str] = frozenset()
+    recorded: str | None = None  # the module of `adk/mocks/` whose recorded project the agents answer from
 
     def interfaces(self) -> dict[str, str]:
         extra = {"plot_results.py": self.plot_script} if self.plot_script else {}
@@ -122,7 +124,27 @@ SCENARIOS: dict[str, MockScenario] = {
         discoverer_bibtex=fx.PATHFINDING_BIBTEX,
         discoverer_section=fx.PATHFINDING_SOTA_CONTENT,
         missing_specialization="graph_optimization_specialist",
-        flaws=_ALL_FLAWS,
+        # The project and the mistakes of the live run of 29.11 (and of 27.-28.11), not the fixtures above.
+        flaws=frozenset(recorded_pathfinding.RECORDED_FLAWS),
+        recorded="recorded_pathfinding",
+    ),
+    # The project and the redesign of 02 of 29.11 (a key of its own: the fixture scenario above has its own story test).
+    "recorded:02_ml_anomaly_detection": MockScenario(
+        name="recorded:02_ml_anomaly_detection",
+        config_ast_nodes=fx.ANOMALY_CONFIG_AST_NODES,
+        core_code=fx.ANOMALY_CORE_CODE,
+        test_code=fx.ANOMALY_TEST_CODE,
+        missing_specialization="anomaly_ml_specialist",
+        flaws=frozenset(recorded_anomaly.RECORDED_FLAWS),
+        recorded="recorded_anomaly",
+    ),
+    "recorded:01_rl_tictactoe": MockScenario(
+        name="recorded:01_rl_tictactoe",
+        config_ast_nodes=fx.TICTACTOE_CONFIG_AST_NODES,
+        core_code=fx.TICTACTOE_CORE_CODE,
+        test_code=fx.TICTACTOE_TEST_CODE,
+        flaws=frozenset(recorded_tictactoe.RECORDED_FLAWS),
+        recorded="recorded_tictactoe",
     ),
     "04_federated_learning": MockScenario(
         name="04_federated_learning",

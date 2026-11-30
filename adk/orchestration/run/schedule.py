@@ -46,10 +46,14 @@ class SchedulerMixin:
         goes back to TODO with what changed. Before, 02 of 2026-11-28 ended claiming the proposed method wins while
         its F1 had fallen to 0.0 after the chapter was verified."""
         changed: dict[str, tuple[str, str]] = self.__dict__.get("_conclusions_changed") or {}
+        broken: dict[str, list[str]] = self.__dict__.get("_pointers_broken") or {}  # step._send_back_chapters_with
+        notes = {v: ("CONCLUSIONS_CHANGED", texts.results_conclusions_changed(was, now)) for v, (was, now) in changed.items()}
+        notes.update({v: ("POINTER_BROKEN", texts.chapter_pointers_broken(found)) for v, found in broken.items()})
+        changed.clear()
+        broken.clear()
         open_vertices = {self._task_vertex(t) for t in state.tasks if t.get("status") in _OPEN}
         again: list[str] = []
-        for vertex, (was, now) in list(changed.items()):
-            changed.pop(vertex)
+        for vertex, (reason, note) in notes.items():
             if vertex in open_vertices:
                 continue
             task = next((t for t in reversed(state.tasks) if t.get("status") == "DONE" and self._task_vertex(t) == vertex), None)
@@ -59,10 +63,10 @@ class SchedulerMixin:
                         "description": f"Chapter {number}: bring the text in line with the current results."}
                 state.tasks.append(task)
             base = str(task.setdefault("results_base_description", task.get("planned_description") or task.get("description") or ""))
-            task.update({"status": "TODO", "repair_attempts": 0, "description": base + texts.results_conclusions_changed(was, now)})
+            task.update({"status": "TODO", "repair_attempts": 0, "description": base + note})
             if "planned_description" in task:
                 task["planned_description"] = task["description"]
-            self.logger.log_event("TASK_REQUEUED", task_id=task.get("task_id"), node=vertex, by="CONCLUSIONS_CHANGED")
+            self.logger.log_event("TASK_REQUEUED", task_id=task.get("task_id"), node=vertex, by=reason)
             again.append(str(task.get("task_id")))
         if again:
             write_json_state(self.task_queue_path, state.tasks)

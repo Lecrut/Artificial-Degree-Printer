@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from adk.core.models import read_json_state, write_json_state
-from adk.hypergraph import Hypergraph, save
+from adk.hypergraph import Hypergraph, build_from_plan, diff, observe, save
 from adk.hypergraph.build import RESULTS_FILE
 from adk.hypergraph.schedule import vertex_of
 from adk.orchestration import agent_texts as texts
@@ -79,6 +79,18 @@ def _carry_over(old: Hypergraph, new: Hypergraph, rebuild: set[str], failed: set
     run, results = new.edges.get("R:run"), new.vertices.get(RESULTS_FILE)
     if run is not None and results is not None and results.state == "verified" and rebuild & set(run.members):
         results.state = "stale"
+
+
+def _breaks_new_plan(workspace: Path, interfaces: dict[str, str], plan_out: dict[str, Any], modules: set[str]) -> set[str]:
+    """Of `modules`, those whose code on disk breaks the redesigned plan (the promises the write gate enforces) or
+    does not parse."""
+    blueprint = plan_out.get("academic_blueprint") or {}
+    h, _ = build_from_plan(
+        interfaces, str(blueprint.get("entrypoint") or plan_out.get("entrypoint") or ""), plan_out.get("tasks") or [], [],
+        list(blueprint.get("metrics") or []), str(blueprint.get("plots") or ""),
+    )
+    observed = {rel: seen for rel, seen in observe(workspace).items() if rel in modules and rel in h.vertices}
+    return {rel for rel, seen in observed.items() if seen is None or any(v.vertex == rel for v in diff(h, {rel: seen}))}
 
 
 EARLIER_ROUNDS = 3  # rounds of its own decisions the designer is shown
@@ -227,6 +239,18 @@ class RedesignMixin:
             for path in paths:
                 (self.workspace_dir / path).unlink(missing_ok=True)
             self.logger.log_event("REDESIGN_REMOVED", module=rel, files=paths)
+        # Old code that breaks its new interface starts again from the new stub, with its tests: left on disk it counted
+        # as `impl` and its consumers ran against it (01 of 29.11: `trainer.py` kept `run_training(seed)` under the new
+        # `run_training(n_episodes, seed)`, its tests too; 02: the coder kept editing the old `experiment_run.py`, which
+        # imported functions the redesign had removed, 30 times the same ImportError). Old code that fits stays the base.
+        for rel in sorted(_breaks_new_plan(self.workspace_dir, interfaces, plan_out, rebuild & set(old_h.vertices) - removed)):
+            paths = [
+                p for p in [*old_h.files_of(rel), *(p for test in old_h.tests_of(rel) for p in old_h.files_of(test))]
+                if (self.workspace_dir / p).is_file()
+            ]
+            for path in paths:
+                (self.workspace_dir / path).unlink()
+            self.logger.log_event("REDESIGN_RESET", module=rel, files=paths)
         merged = {**blueprint, **plan_out["academic_blueprint"], "interfaces": interfaces}
         if isinstance(merged.get("planned_chapters"), list):
             merged["table_of_contents"] = {"chapters": merged["planned_chapters"]}

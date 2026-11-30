@@ -216,7 +216,8 @@ class RecoveryMixin:
                 _add("zadanie", f"{task.get('task_id')} ({task.get('status')}): {task.get('description', '')}")
             if isinstance(task, dict) and task.get("harness_bug"):
                 bug = task["harness_bug"]
-                _add("błąd harnessu", f"{task.get('task_id')}: {bug.get('reason', '')} Pliki: {bug.get('files_in_error') or bug.get('file')}")
+                kind = "naprawa bez postępu" if bug.get("source") == "agent" else "błąd harnessu"
+                _add(kind, f"{task.get('task_id')}: {bug.get('reason', '')} Pliki: {bug.get('files_in_error') or bug.get('file')}")
 
         thesis_md = self.workspace_dir / "thesis.md"
         if self.include_docs and thesis_md.exists() and gaps:

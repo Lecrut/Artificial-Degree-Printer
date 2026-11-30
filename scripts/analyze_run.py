@@ -129,7 +129,7 @@ def section_harness_log(date: str, since: str, until: str) -> None:
                 if kind == "LLM_CALL_START":
                     pending_call = f"{ts} {rest}"
                 if kind in ("ORCHESTRATOR_START", "ORCHESTRATOR_CRASHED", "ORCHESTRATOR_INTERRUPTED", "PRZERWANIE",
-                            "PLAN_OVERRIDE", "HARNESS_BUG_REPORTED"):
+                            "PLAN_OVERRIDE", "HARNESS_BUG_REPORTED", "REPAIR_STUCK"):
                     notable.append(f"{ts} {kind} {rest[:150]}")
                 continue
             if line.startswith(f"[{date}T"):

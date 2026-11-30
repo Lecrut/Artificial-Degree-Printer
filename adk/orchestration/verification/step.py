@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-
+import re
+from pathlib import Path
 from typing import Any
 
-from adk.orchestration.verification.attribution import _is_test, _neighbour_behind_plan, _pytest_culprits, _suspect_test, _traceback_culprit, _traceback_files
+from adk.orchestration.verification.attribution import _NO_ATTRIBUTE, _is_test, _neighbour_behind_plan, _pytest_culprits, _suspect_test, _traceback_culprit, _traceback_files
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.verification.factual_audit import thesis_missing_chapters
-from adk.orchestration.verification.thesis_checks import abstract_findings, front_matter_findings, typed_number_findings
+from adk.orchestration.verification.thesis_checks import abstract_findings, chapter_sections, front_matter_findings, typed_number_findings
 from adk.core.models import ValidationReport, read_json_state, write_json_state
 from adk.hypergraph import Hypergraph
 from adk.hypergraph.oracles import figures_magic_numbers as _figures_magic_numbers
@@ -30,6 +31,27 @@ from adk.orchestration.common import (
 )
 from adk.orchestration.verification.failure_kinds import _collect_report_issues
 from adk.orchestration.verification.findings import headlines
+
+_POINTER_AT_START = re.compile(r"^\s*(?:\\ref_\w+\{[^}\n]*\}|!\[[^\]\n]*\]\([^)\n]*\))")
+
+
+def _own_chapter(workspace: Path, target_node: str) -> str | None:
+    """The text of the chapter a task writes (`thesis.md#chN`), or None for any other task."""
+    _, _, anchor = target_node.partition("#ch")
+    thesis = workspace / "thesis.md"
+    if not anchor.isdigit() or not thesis.is_file():
+        return None
+    return chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(int(anchor), "")
+
+
+def _chapter_of_pointer(workspace: Path, finding: str) -> int | None:
+    """The chapter whose text holds the pointer a finding starts with."""
+    pointer = _POINTER_AT_START.match(finding)
+    thesis = workspace / "thesis.md"
+    if pointer is None or not thesis.is_file():
+        return None
+    sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
+    return next((n for n, text in sorted(sections.items()) if pointer.group(0) in text), None)
 
 
 def _task_scope(node_path: str, written: set[str], h: Hypergraph | None) -> dict[str, list[str]]:
@@ -56,6 +78,19 @@ def _task_scope(node_path: str, written: set[str], h: Hypergraph | None) -> dict
 class VerificationMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
+    def _send_back_chapters_with(self, findings: list[str], h: Hypergraph | None) -> None:
+        """A pointer that broke in a chapter already verified (written while its file did not exist yet, and excused
+        then) sends that chapter back to its writer (`schedule._requeue_stale_chapters`): before, the next chapters
+        failed on it and the chapter that held it was never asked (the mock of 02, 30.11)."""
+        broken: dict[str, list[str]] = {}
+        for finding in findings:
+            number = _chapter_of_pointer(self.workspace_dir, finding)
+            vertex = f"{THESIS_FILE}#ch{number}"
+            if number is not None and h is not None and vertex in h.vertices and h.vertices[vertex].state == "verified":
+                broken.setdefault(vertex, []).append(finding)
+        for vertex, found in broken.items():
+            self.__dict__.setdefault("_pointers_broken", {})[vertex] = found
+            self._set_vertex_state(vertex, "stale", by="POINTER_BROKEN", findings=found[:3])
 
     def _run_verification_step(
         self,
@@ -176,7 +211,12 @@ class VerificationMixin:
                 self._mark_results("stale", "METRICS_FAILED", only="verified")  # the file exists but is not what the plan declared (§XXXVII.2)
         # A module the experiment runs is judged on metrics that measure nothing too: the change of 02 (28.11) that
         # turned the proposed method's scores into zeros was in the detector, verified long after the entrypoint (§XLII.3.1).
-        elif not is_final_gate and h is not None and (run := h.edges.get("R:run")) is not None and run.members.get(node_path) in ("P", "C"):
+        # Only results of a run that succeeded are judged: after a failed run the file on disk is what that run rejected
+        # (03 of 29.11: `weighted_a_star.py` failed three times on a zero read from a results.csv refused for its rows).
+        elif (
+            not is_final_gate and not self._last_experiment_error and h is not None
+            and (run := h.edges.get("R:run")) is not None and run.members.get(node_path) in ("P", "C")
+        ):
             if degenerate := _degenerate_metrics(self.workspace_dir):
                 test_res["errors"] += degenerate
                 test_res["status"] = "FAIL"
@@ -229,6 +269,16 @@ class VerificationMixin:
                         ref_errors.extend(comp["errors"])
                     # §XXXII P2: a control character (a JSON-eaten backslash) fails the PDF with no line to repair.
                     ref_errors.extend(texts.control_character_in_document(doc_file.name, *c) for c in control_characters(doc_file))
+                # A chapter's task answers for the pointers of its chapter: the compiler reads the whole thesis, and a
+                # pointer an earlier chapter wrote before its file existed failed every later chapter, whose writer
+                # could not remove it (the mock of 02, 30.11: four chapters re-planned three times, run stopped). The
+                # others stay warnings; the defense reads the whole thesis.
+                if not is_final_gate and (own := _own_chapter(self.workspace_dir, str(target_node))) is not None:
+                    elsewhere = [e for e in ref_errors if (p := _POINTER_AT_START.match(e)) and p.group(0) not in own]
+                    ref_errors = [e for e in ref_errors if e not in elsewhere]
+                    contract_warnings += elsewhere
+                    self._send_back_chapters_with(elsewhere, h)
+                pointer_errors = len(ref_errors)  # those may wait for a file a later task writes (filtered below)
                 # §XLI.5 B2: a value of the project typed into the text instead of its pointer goes stale on a redesign.
                 parameters = str(blueprint_now.get("parameters") or "") if isinstance(blueprint_now, dict) else ""
                 ref_errors.extend(typed_number_findings(self.workspace_dir, str(target_node), is_final_gate, parameters or None))
@@ -247,10 +297,14 @@ class VerificationMixin:
                     pending_files = self._get_pending_future_files(current_task)
                     # Placeholders (`<file>:<method>`) and wrong CSV file names (`...: no such file. The results are in
                     # results.csv`) never become valid later; fail them in the chapter that wrote them (§XXVII: 02 T1).
+                    # Only the pointer compiler's findings can wait for a file a later task writes: a finding about the
+                    # chapter itself names thesis.md, which every later chapter task targets, and was dropped (the mock
+                    # of 03, 30.11: TYPED_PROJECT_NUMBER and FRONT_MATTER_IN_CHAPTER reached only the defense).
                     ref_errors = [
-                        err for err in ref_errors
+                        err for i, err in enumerate(ref_errors)
                         if not (
-                            "<" not in err
+                            i < pointer_errors
+                            and "<" not in err
                             and ": no such file. The results are in " not in err
                             and any(pf in err for pf in pending_files)
                         )
@@ -371,7 +425,10 @@ class VerificationMixin:
             # not block it, but it is heard (§XLII.3.7: in 02 of 28.11 it said five times "the proposed method scores 0,
             # the thesis calls it better" and nobody acted): its findings join the next round of the thesis review,
             # which sends a chapter to its writer or a module to a re-plan.
-            self._redteam_findings = self._usable_redteam_findings(redteam_audit)
+            # They wait for a defense that passes: the next defense overwrote them (the mock of 03, 30.11: the finding
+            # of a defense that failed on the figures was never heard). The review clears them once heard.
+            waiting = list(getattr(self, "_redteam_findings", []) or [])
+            self._redteam_findings = waiting + [f for f in self._usable_redteam_findings(redteam_audit) if f not in waiting]
             opinion_warnings += [str(i) for i in (redteam_audit.get("issues") or [])]
             redteam_audit["issues"] = metric_errors
             redteam_audit["status"] = "FAIL" if metric_errors else "PASS"
@@ -394,8 +451,9 @@ class VerificationMixin:
                         # Wrong result seen only in the test frame: the unverified one of the pair. A module verified
                         # against σ and a fresh test → the test (§XIV Q2: 01 blamed ttt_agent.py for `0.1 > 0.5`);
                         # otherwise the module under test (the producer of the I bag the test belongs to in H).
+                        # A declared attribute missing on the module's object is no opinion of the test: the module.
                         module = h.tested_module(culprit) if h is not None else None
-                        if not (module and _suspect_test(h, module, culprit)):
+                        if not (module and _suspect_test(h, module, culprit) and not _NO_ATTRIBUTE.search(str(issue))):
                             culprit = module or (node_path if not _is_test(node_path) else culprit)
                     failed_file = culprit
                     break

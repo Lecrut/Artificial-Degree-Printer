@@ -5,8 +5,10 @@ planned module. Docstrings describe behaviour in words (2026-11-22: examples in 
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -124,6 +126,80 @@ def _declared_call(specs: dict[str, dict[str, Any]], declared: str, role: str) -
     return []
 
 
+_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+
+
+def _open_keywords(source: str) -> set[str]:
+    """Functions and methods of an interface that take `**kwargs`: any keyword is theirs."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return set()
+    found = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.args.kwarg}
+    for cls in (n for n in tree.body if isinstance(n, ast.ClassDef)):
+        found |= {f"{cls.name}.{m.name}" for m in cls.body if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.args.kwarg}
+    return found
+
+
+def _docstring_references(
+    rel: str, source: str, specs: dict[str, dict[str, Any]], modules: dict[str, str], interfaces: dict[str, str]
+) -> list[Violation]:
+    """Code a docstring of the interface spells out (`parameters.N_SAMPLES`, `run_training(n_episodes=…)`) that the
+    planned interfaces do not declare. The coder copies the docstring as its contract and every way out is refused
+    (02 of 29.11: `parameters.ZSCORE_THRESHOLD` undeclared → `IMPORT_OUTSIDE_SPEC`, `3.0` → `MAGIC_NUMBER`, the old
+    file stayed and the run ended)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return []
+    aliases: dict[str, str] = {}  # local name of a planned module -> its file
+    imported: dict[str, tuple[str, str]] = {}  # local name -> (file, symbol) imported from a planned module
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            aliases.update({(a.asname or a.name): modules[a.name] for a in node.names if a.name in modules})
+        elif isinstance(node, ast.ImportFrom) and node.module in modules:
+            imported.update({(a.asname or a.name): (modules[node.module], a.name) for a in node.names})
+    own = specs.get(rel, {}).get("symbols", {})
+    imported.update({name: (rel, name) for name, s in own.items() if s["kind"] in ("func", "class")})
+    found: list[str] = []
+    docs = [ast.get_docstring(n) or "" for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+    for span in (s for doc in docs for s in _CODE_SPAN.findall(doc)):
+        try:
+            expr = ast.parse(span.strip(), mode="eval")
+        except SyntaxError:
+            continue
+        for node in ast.walk(expr):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in aliases:
+                target = aliases[node.value.id]
+                if node.attr not in specs.get(target, {}).get("symbols", {}):
+                    found.append(
+                        f"the docstring uses `{node.value.id}.{node.attr}`, which the interface of {target} does not declare: "
+                        f"ask {target} for it (`needs`) or describe the step without it"
+                    )
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in imported:
+                target, name = imported[func.id]
+            elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id in aliases:
+                target, name = aliases[func.value.id], func.attr
+            else:
+                continue
+            symbol = specs.get(target, {}).get("symbols", {}).get(name)
+            if symbol and symbol["kind"] == "class":
+                name, symbol = f"{name}.__init__", specs[target]["symbols"].get(f"{name}.__init__")
+            if not symbol or symbol["kind"] not in ("func", "method") or name in _open_keywords(interfaces.get(target, "")):
+                continue
+            unknown = [k.arg for k in node.keywords if k.arg and k.arg not in symbol["params"]]
+            if unknown:
+                params = ", ".join(p for p in symbol["params"] if p not in ("self", "cls"))
+                found.append(
+                    f"the docstring calls `{name}` of {target} with {', '.join(unknown)}, which it does not take "
+                    f"(its parameters: {params}): call it as declared or ask {target} for the parameter (`needs`)"
+                )
+    return [Violation("DOCSTRING_UNDECLARED", detail, rel, rel) for detail in dict.fromkeys(found)]
+
+
 def code_violations(
     interfaces: dict[str, str], entrypoint: str | None, plots: str | None = None, metrics: list[str] | None = None
 ) -> tuple[dict[str, dict[str, Any]], list[Violation]]:
@@ -150,6 +226,8 @@ def code_violations(
         if not Path(rel).name.startswith("test_") and rel != (plots or "").partition(":")[0] and (magic := magic_numbers(source)):
             found.append(Violation("MAGIC_NUMBER", magic_number_detail(magic), rel, rel))
     planned_tops = {dotted.split(".")[0] for dotted in modules}
+    for rel in specs:
+        found += _docstring_references(rel, interfaces[rel], specs, modules, interfaces)
     for rel, spec in specs.items():
         for producer, names in spec["uses"].items():
             missing = [n for n in names if n not in specs.get(producer, {}).get("symbols", {}) and n != "*"]

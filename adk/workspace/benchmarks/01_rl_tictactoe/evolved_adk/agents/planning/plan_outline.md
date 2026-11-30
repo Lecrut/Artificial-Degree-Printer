@@ -109,7 +109,3 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
 }
 ```
 To read code instead of answering, return only `{"revision": {"need_source": ["<path>.py"]}}` (the single exception to the whole-object rule).
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a module promises an interface that depends on runtime state or internal variables of another module, explicitly define and promise the necessary accessor functions in the provider's `provides` list before referencing them as dependencies; this ensures that all required data retrieval mechanisms are contractually guaranteed within the plan itself rather than left implicit. Because the outline phase must declare complete, verifiable interfaces, assuming access to internal state without an explicit API method creates a gap between the planned dependency and the actual code capabilities.
-- **RULE**: When declaring metrics that require aggregation across multiple experimental runs, ensure they are scalar statistics compatible with the CSV output format (e.g., mean, standard deviation) rather than granular, non-aggregateable indices (like raw episode numbers); if a metric is inherently per-run and not suitable for direct CSV aggregation, exclude it from the declared metrics or define how it must be reduced to a summary statistic beforehand.

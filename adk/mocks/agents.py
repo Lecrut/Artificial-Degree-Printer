@@ -327,7 +327,9 @@ class SimulatedAgents:
 
     def _writer(self, payload: dict[str, Any], first: bool) -> dict[str, Any]:
         sc = self.scenario
-        description = str((payload.get("task") or {}).get("description", ""))
+        task = payload.get("task") if isinstance(payload.get("task"), dict) else {}
+        # A repair of a chapter targets thesis.md: its chapter is only in `task_context`.
+        description = f"{task.get('task_context', '')} {task.get('description', '')}"
         match = _CHAPTER.search(description)
         chapters = sc.thesis_chapters
         if match and 1 <= int(match.group(1)) <= len(chapters):

@@ -173,8 +173,8 @@ def main() -> None:
         "--provider",
         "-p",
         default="auto",
-        choices=["auto", "google", "ollama", "mock"],
-        help="Dostawca modelu LLM: google (GEMINI_API_KEY z .env), ollama, auto lub mock.",
+        choices=["auto", "google", "ollama", "cabbage", "mock"],
+        help="Dostawca modelu LLM: google (GEMINI_API_KEY z .env), ollama, cabbage (Ollama przez proxy uczelni, CABBAGE_API_KEY z .env), auto lub mock.",
     )
     parser.add_argument(
         "--task",
@@ -255,6 +255,10 @@ def main() -> None:
             print(f"Modele w Ollama         : {', '.join(status_info['ollama']['installed_models'])}")
         elif status_info["ollama"]["error"]:
             print(f"Info połączenia Ollama  : {status_info['ollama']['error']}")
+        cabbage = status_info["cabbage"]
+        print(f"Cabbage (proxy) URL     : {cabbage['url']}")
+        print(f"Klucz CABBAGE_API_KEY   : {'OBECNY' if cabbage['api_key_present'] else 'BRAK'}")
+        print(f"Cabbage dostępny        : {'TAK' if cabbage['reachable'] else 'NIE'}" + (f" ({', '.join(cabbage['installed_models'])})" if cabbage["installed_models"] else f" — {cabbage['error']}"))
         print("=" * 80)
         return
 

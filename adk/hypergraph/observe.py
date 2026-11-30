@@ -68,6 +68,11 @@ def _attributes_used(tree: ast.Module, rel: str, modules: dict[str, str]) -> lis
         for node in ast.walk(func):
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in objects:
                 used.append((*objects[node.value.id], node.attr))
+            elif (  # an object read where it is built: `QLearningAgent(0.5, 0.9, 0.1, 1)._q` (the mock of 01, 30.11)
+                isinstance(node, ast.Attribute) and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Name) and node.value.func.id in imported
+            ):
+                used.append((*imported[node.value.func.id], node.attr))
             elif (
                 isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("hasattr", "getattr")
                 and len(node.args) >= 2 and isinstance(node.args[0], ast.Name) and node.args[0].id in objects

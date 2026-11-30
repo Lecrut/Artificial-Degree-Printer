@@ -57,7 +57,12 @@ _SLOW = {
 }
 
 
+# Whole files: one benchmark run shared by every test of the module.
+_SLOW_FILES = {"test_story_a_recorded_run.py"}
+
+
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
-        if item.nodeid.replace("\\", "/").split("/")[-1] in _SLOW:
+        name = item.nodeid.replace("\\", "/").split("/")[-1]
+        if name in _SLOW or name.partition("::")[0] in _SLOW_FILES:
             item.add_marker(pytest.mark.slow)

@@ -20,13 +20,15 @@ _RUFF = re.compile(r"^(?P<file>[^\s:][^:\n]*\.py):(?P<line>\d+):(?P<col>\d+): (?
 _PYTEST_SECTION = re.compile(r"\n_{3,} (.+?) _{3,}\n")
 _PYTEST_FRAME = re.compile(r"^(?P<file>[^\s:][^:\n]*\.py):(?P<line>\d+): in (?P<func>\S+)$", re.M)
 _PYTEST_EXC = re.compile(r"^E\s+(?P<exc>[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt)\b.*)$", re.M)
+_TB_FRAME = re.compile(r'^\s*File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>\S+)$', re.M)
+_TB_EXC = re.compile(r"^(?P<exc>[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt|Warning)\b.*)$", re.M)
 _RULE = re.compile(r"^(?P<rule>[A-Z][A-Z_]+) \[(?P<file>[^\]]+)\]: (?P<detail>.*)$", re.S)
 _SYMBOL_IN_DETAIL = re.compile(r"^- (?P<symbol>[A-Za-z_][\w.]*): ", re.M)
 
 
 @dataclass(frozen=True)
 class Finding:
-    source: str  # ruff | pytest | spec | other
+    source: str  # ruff | pytest | spec | experiment | other
     text: str
     file: str = ""
     symbol: str = ""
@@ -122,6 +124,22 @@ def _from_pytest(issue: str, workspace: Path) -> list[Finding]:
     return found
 
 
+def _from_traceback(issue: str, workspace: Path) -> list[Finding]:
+    """A traceback of the experiment: the deepest frame in the workspace and the last exception line. The head of a
+    chained traceback is the library's frames (the mock of 03, 30.11: pandas' `get_loc`, and the 800 characters the
+    coder saw ended before `KeyError: 'grid_size'`)."""
+    if "Traceback (most recent call last)" not in issue:
+        return []
+    frames = [(f, rel) for f in _TB_FRAME.finditer(issue) if (rel := _relative(f["file"], workspace))]
+    excs = _TB_EXC.findall(issue)
+    exc = excs[-1].strip() if excs else issue.strip().splitlines()[-1].strip()
+    if not frames:
+        return [Finding("experiment", exc)]
+    frame, rel = frames[-1]
+    symbol, code = locate(workspace, rel, int(frame["line"]))
+    return [Finding("experiment", exc, rel, symbol or frame["func"], int(frame["line"]), code)]
+
+
 def _from_rule(issue: str) -> list[Finding]:
     """`RULE [file]: detail` of the spec gate and the oracles; per-example lines (`- Symbol: ...`) name symbols."""
     m = _RULE.match(issue.strip())
@@ -148,7 +166,7 @@ def repair_findings(
         elif issue.startswith("Pytest failure") and "no tests ran" not in issue:
             found += _from_pytest(issue, workspace) or [Finding("pytest", issue[:800])]
         else:
-            found += _from_rule(issue) or [Finding("other", issue[:800])]
+            found += _from_rule(issue) or _from_traceback(issue, workspace) or [Finding("other", issue[:800])]
     unique: dict[tuple[str, str, int, str], Finding] = {}
     for f in found:
         unique.setdefault((f.file, f.symbol, f.line, f.text), f)

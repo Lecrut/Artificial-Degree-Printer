@@ -20,7 +20,7 @@ export type LiveMessage =
   | { type: 'trace', stamp: string }
 
 export type LaunchTask = '1' | '2' | '3' | '4'
-export type LaunchProvider = 'mock' | 'ollama' | 'google'
+export type LaunchProvider = 'mock' | 'ollama' | 'cabbage' | 'google'
 
 /** The run whose saved state a new run continues from (`main.py --resume-from`): one task, no planning, nothing verified is redone. */
 export interface ResumeFrom {

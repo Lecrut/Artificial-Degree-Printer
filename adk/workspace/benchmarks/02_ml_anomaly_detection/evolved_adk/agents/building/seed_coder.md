@@ -85,5 +85,3 @@ Do not include conversational filler or explanatory prose outside the JSON objec
 
 ## LEARNED RULES AND CONSTRAINTS
 - **RULE**: Always preserve strict AST signature, parameter, and return type compatibility across exported symbols.
-- **RULE**: When implementing logic that depends on detecting anomalies or deviations via statistical measures, explicitly verify that the input data actually contains such features before asserting detection results; if the implementation relies on non-zero outputs from these functions, ensure the function returns valid detections even in edge cases or high-noise scenarios where standard thresholds might fail.
-- **RULE**: When importing symbols from a target module, verify that the symbol exists in that module's public interface (interface) within the provided specification payload before adding the import statement; if the symbol is not declared there, it must not be imported because the harness enforces strict interface adherence and rejects imports of undefined names.

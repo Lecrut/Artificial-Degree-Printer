@@ -3,7 +3,7 @@ import { LAUNCH_TASKS, normalizeTasks } from '#shared/utils/launch'
 import { launchStatus, startLaunch } from '../../utils/launcher'
 import { SNAPSHOT_FILE, resumeDir } from '../../utils/resumeSource'
 
-const PROVIDERS = new Set(['mock', 'ollama', 'google'])
+const PROVIDERS = new Set(['mock', 'ollama', 'cabbage', 'google'])
 const TEMPLATES = new Set(['thesis_plodz', 'paper_ieee'])
 const SOURCES = new Set(['git', 'results', 'live'])
 const REF = /^(current|[0-9a-f]{7,40})$/

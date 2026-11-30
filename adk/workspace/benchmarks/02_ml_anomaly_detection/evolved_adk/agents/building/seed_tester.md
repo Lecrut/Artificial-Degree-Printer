@@ -49,6 +49,3 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When verifying an algorithm's detection or classification metrics, derive the expected ground truth from the input data properties (e.g., count of anomalous items) to assert a non-zero lower bound on Recall/Precision, because hard-coded scalar thresholds often conflict with actual computed values or incomplete ground-truth mapping.

@@ -58,6 +58,7 @@ export const miscHandlers: Record<string, Handler> = {
   AGENT_CREATED: entry('agent', 'info', e => `Nowy agent: ${str(e, 'agent') || str(e, 'specialization') || JSON.stringify(details(e))}`),
   AGENT_MUTATED: entry('evolution', 'info', e => `Reguła dla ${String(details(e).agent ?? '')}: ${String(details(e).injected_rule ?? '').slice(0, 200)}`),
   HARNESS_BUG_REPORTED: entry('evolution', 'warn', e => `Zgłoszony błąd harnessu: ${String(details(e).reason ?? '')}`),
+  REPAIR_STUCK: entry('evolution', 'warn', e => `Naprawa bez postępu: ${String(details(e).reason ?? '')}`),
   QUEUE_REBUILT: queueRebuilt,
   REPLANNED: replanned,
   RUN_STOPPED: entry('end', 'fail', e => `Zatrzymanie: ${str(e, 'reason')}`, 'end'),

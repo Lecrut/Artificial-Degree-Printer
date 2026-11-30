@@ -196,3 +196,22 @@ def test_an_experiment_that_exits_cleanly_without_results_csv_failed(tmp_path: P
     assert orch._last_experiment_error == texts.EXPERIMENT_NO_RESULTS
     events = orch.logger.events_path.read_text(encoding="utf-8")[len(before):]  # the log is shared by the test session
     assert '"DATA_FAILED"' in events and '"DATA_PRODUCED"' not in events
+
+
+def test_a_clean_run_whose_results_lack_a_declared_metric_measured_nothing(tmp_path: Path) -> None:
+    """01 of 29.11: `run_experiment` caught every error and wrote the header alone; DATA_PRODUCED, results.csv and the
+    results chapter `verified`. A file without a row for a declared metric is a failed run, never data."""
+    orch = _orch(tmp_path)
+    orch.blueprint_path.write_text(json.dumps({"entrypoint": "experiment.py:run_experiment", "metrics": ["win_rate"]}), encoding="utf-8")
+    header = "method,metric,value,std_dev,n_runs\n"
+    for rows, expected in (("", "no row for the declared metric(s) win_rate"), ("q,loss,0.5,0.1,3\n", "win_rate"), ("q,win_rate,0.5,0.1,3\n", None)):
+        (orch.workspace_dir / "experiment.py").write_text(
+            f"def run_experiment() -> None:\n    with open('results.csv', 'w') as f:\n        f.write({header + rows!r})\n", encoding="utf-8"
+        )
+        before = orch.logger.events_path.read_text(encoding="utf-8") if orch.logger.events_path.exists() else ""
+        orch._refresh_experiment_after_code("experiment.py")
+        events = orch.logger.events_path.read_text(encoding="utf-8")[len(before):]
+        if expected:
+            assert expected in orch._last_experiment_error and '"DATA_FAILED"' in events and '"DATA_PRODUCED"' not in events
+        else:
+            assert orch._last_experiment_error == "" and '"DATA_FAILED"' not in events

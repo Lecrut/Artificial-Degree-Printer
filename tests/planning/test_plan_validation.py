@@ -164,3 +164,25 @@ def test_plan_interfaces_accept_a_list_and_drop_tests_and_unparsable_code() -> N
         }
     )
     assert list(found) == ["src/env.py"]
+
+
+def test_a_docstring_may_spell_out_only_what_the_interfaces_declare() -> None:
+    """02 of 29.11: the entrypoint's docstring said `generate_dataset(parameters.N_SAMPLES, …)` and
+    `zscore_threshold=parameters.ZSCORE_THRESHOLD`, neither declared by parameters.py; the coder copied it and every
+    way out was refused (IMPORT_OUTSIDE_SPEC, MAGIC_NUMBER) until the run ended. 01: a call with a keyword the
+    function does not take (`run_training(n_episodes=…)` against `run_training(seed)`)."""
+    params = '"""Parameters."""\nN_CHANNELS: int = 5\n'
+    data = '"""Data."""\n\n\ndef generate_dataset(n_samples: int, n_channels: int) -> list[float]:\n    """Signals."""\n    ...\n'
+    entry = (
+        '"""Experiment."""\nimport parameters\nfrom data import generate_dataset\n\n\n'
+        "def run_experiment() -> None:\n"
+        '    """Calls `generate_dataset(parameters.N_SAMPLES, parameters.N_CHANNELS)` and then '
+        '`generate_dataset(n_samples=1, channels=parameters.N_CHANNELS)`; writes the `f1` rows."""\n    ...\n'
+    )
+    interfaces = {"parameters.py": params, "data.py": data, "experiment.py": entry}
+    _, violations = code_violations(interfaces, "experiment.py:run_experiment", None, ["f1"])
+    found = [v for v in violations if v.rule == "DOCSTRING_UNDECLARED"]
+    assert {v.culprit for v in found} == {"experiment.py"} and len(found) == 2
+    assert "`parameters.N_SAMPLES`" in found[0].detail and "channels" in found[1].detail and "n_channels" in found[1].detail
+    fixed = entry.replace("parameters.N_SAMPLES", "parameters.N_CHANNELS").replace("channels=", "n_channels=")
+    assert not [v for v in code_violations({**interfaces, "experiment.py": fixed}, "experiment.py:run_experiment", None, ["f1"])[1] if v.rule == "DOCSTRING_UNDECLARED"]

@@ -54,13 +54,31 @@ def _pytest_culprits(issue: str) -> list[tuple[str, bool]]:
             found.append((code_frames[-1], True))
             continue
         exc = (_TB_EXC.findall(section) or [""])[-1].split(".")[-1].rstrip(":")
-        found.append((frames[0], exc in _WRONG_RESULT))
+        # An object of the module without an attribute the test reads: the write gate lets a test read only declared
+        # attributes (TEST_OUTSIDE_SPEC), so the module failed to set it (the mock of 01, 30.11: three repairs of the test).
+        found.append((frames[0], exc in _WRONG_RESULT or bool(_NO_ATTRIBUTE.search(section))))
     return found
 
 
 _PY_FRAME = re.compile(r'File "([^"]+?\.py)", line \d+')
 _PY_FRAME_CODE = re.compile(r'File "([^"]+?\.py)", line (\d+), in (\S+)\n[ \t]+(.*)')
 _NOT_CALLABLE = re.compile(r"TypeError: '[^']+' object is not callable")
+_NO_ATTRIBUTE = re.compile(r"AttributeError: '(\w+)' object has no attribute '\w+'")
+
+
+def _class_home(root: Path, name: str) -> str | None:
+    """The workspace module (not a test) that defines class `name`."""
+    pattern = re.compile(rf"^class {re.escape(name)}\b", re.M)
+    for path in sorted(root.rglob("*.py")):
+        rel = path.relative_to(root).as_posix()
+        if path.name.startswith("test_") or rel.startswith(("tests/", "logs/")):
+            continue
+        try:
+            if pattern.search(path.read_text(encoding="utf-8", errors="replace")):
+                return rel
+        except OSError:
+            continue
+    return None
 
 
 def _parameters_of(path: Path, line: int) -> set[str]:
@@ -91,6 +109,12 @@ def _traceback_culprit(text: str, workspace: Path) -> str | None:
             return None
 
     own = [(rel, int(line), code) for raw, line, _fn, code in _PY_FRAME_CODE.findall(text) if (rel := relative(raw))]
+    # `'Env' object has no attribute 'winner'` read in the experiment: the object is what lacks it, so the module of
+    # its class answers (the mock of 01, 30.11: `winner` set only on a win, the draw raised in experiment.py, which
+    # could not fix it, and the run went to a redesign; 01 of 26.11: `'Env' object has no attribute 'get_state_hash'`).
+    missing = _NO_ATTRIBUTE.findall(text)
+    if own and missing and (home := _class_home(root, missing[-1])) is not None and home != own[-1][0]:
+        return home
     if own and _NOT_CALLABLE.search(text):
         rel, line, code = own[-1]
         called = set(re.findall(r"\b(\w+)\(", code))

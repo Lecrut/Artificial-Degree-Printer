@@ -6,6 +6,7 @@ and never branches on whether its agents are real or simulated.
 
 - `scenarios`: per-benchmark fixtures and the first-try mistakes of the simulated agents.
 - `agents`: the simulated agents.
+- `recorded`, `recorded_pathfinding`: agents answering from the project and the mistakes of a live run (03 of 29.11).
 - `code_fixtures`, `paper_catalogs`: fixture code, prose and offline literature.
 """
 
@@ -16,6 +17,7 @@ from typing import Any
 
 from adk.core.llm import set_llm_handler
 from adk.mocks.agents import SimulatedAgents
+from adk.mocks.recorded import RecordedProjectAgents
 from adk.mocks.scenarios import SCENARIOS
 from adk.tools.building.literature_engine import set_paper_source
 
@@ -33,7 +35,7 @@ def install_simulated_agents(task_id: str | None = None, flaws: set[str] | None 
     scenario = SCENARIOS.get(task_id or "", SCENARIOS["default"])
     if flaws is not None:
         scenario = replace(scenario, flaws=frozenset(flaws))
-    agents = SimulatedAgents(scenario)
+    agents = RecordedProjectAgents(scenario) if scenario.recorded else SimulatedAgents(scenario)
     set_llm_handler(agents)
     set_paper_source("catalog", _catalog_source)
     return agents
@@ -44,4 +46,4 @@ def uninstall_simulated_agents() -> None:
     set_paper_source(None)
 
 
-__all__ = ["SimulatedAgents", "install_simulated_agents", "uninstall_simulated_agents"]
+__all__ = ["RecordedProjectAgents", "SimulatedAgents", "install_simulated_agents", "uninstall_simulated_agents"]

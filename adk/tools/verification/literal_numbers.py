@@ -45,9 +45,13 @@ def project_values(workspace: Path, parameters: str | None = None) -> dict[float
             continue
         for stmt in tree.body:
             target = stmt.targets[0] if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 else stmt.target if isinstance(stmt, ast.AnnAssign) else None
-            value = stmt.value.value if isinstance(getattr(stmt, "value", None), ast.Constant) else None
-            if isinstance(target, ast.Name) and target.id.isupper() and isinstance(value, (int, float)) and not isinstance(value, bool):
-                values.setdefault(float(value), []).append(f"\\ref_ast{{{rel}:{target.id}}}")
+            # A list of values is values too (the mock of 03, 30.11: "wagi 1.5, 2.0, 3.0 oraz 5.0" from `TEST_WEIGHTS`).
+            node = getattr(stmt, "value", None)
+            items = node.elts if isinstance(node, (ast.List, ast.Tuple)) else [node]
+            numbers = [n.value for n in items if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool)]
+            if isinstance(target, ast.Name) and target.id.isupper():
+                for value in numbers:
+                    values.setdefault(float(value), []).append(f"\\ref_ast{{{rel}:{target.id}}}")
     for path in sorted(workspace.glob("*.csv")) if workspace.is_dir() else []:
         with path.open(encoding="utf-8", newline="") as handle:
             for row in csv.DictReader(handle):

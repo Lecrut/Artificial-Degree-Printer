@@ -188,7 +188,7 @@ def call_agent(
         if _CUSTOM_LLM_HANDLER is not None:
             parsed_output = _CUSTOM_LLM_HANDLER(path.stem, system_prompt, user_payload, model_tier)
             raw_response_str = json.dumps(parsed_output, ensure_ascii=False, indent=2)
-        elif active_provider in ("google", "ollama"):
+        elif active_provider in ("google", "ollama", "cabbage"):
             # The wall-clock limit covers the whole call; urlopen's own timeout only bounds a single socket
             # operation, so a stalled stream never returns.
             user_only_prompt = f"=== INPUT JSON PAYLOAD ===\n{serialized_payload}{action_directive}\n"
@@ -202,6 +202,8 @@ def call_agent(
                         user_prompt=user_only_prompt,
                         model_tier=model_tier,
                     )
+                if active_provider == "cabbage":
+                    return conn.call_cabbage(model_name, combined_prompt, system_prompt=system_prompt.strip(), user_prompt=user_only_prompt)
                 return conn.call_ollama(
                     model_name,
                     combined_prompt,

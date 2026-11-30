@@ -102,6 +102,16 @@ def _results_format_problem(path: Path) -> str:
     return texts.results_format_broken(missing, extra, [f"{m}+{k}" for m, k in repeated]) if missing or extra or repeated else ""
 
 
+def _results_measure_nothing(path: Path, declared: list[str]) -> str:
+    """Why a `results.csv` written by a clean run measured nothing: no rows, or no row for a declared metric."""
+    if not path.is_file():
+        return ""
+    with path.open(encoding="utf-8", newline="") as handle:
+        measured = {str(r.get("metric") or "").strip().lower() for r in csv.DictReader(handle)} - {""}
+    missing = [m for m in declared if m and m.lower() not in measured]
+    return texts.experiment_metrics_missing(missing) if missing or not measured else ""
+
+
 class BuildingMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
@@ -329,13 +339,22 @@ class BuildingMixin:
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         entrypoint = str(blueprint.get("entrypoint") or "").strip() if isinstance(blueprint, dict) else ""
         plots = str(blueprint.get("plots") or "").strip() if isinstance(blueprint, dict) else ""
-        result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None, plots=plots or None)
+        # The figures run only on results that passed their checks: run together, a figures script that read an
+        # incomplete results.csv raised first and took the blame for the experiment (03 of 28.11; the mock of 03).
+        result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None)
         if result.get("ok") and (problem := _results_format_problem(self.workspace_dir / "results.csv")):
             result = {"ok": False, "error": problem}
         # The runner deletes results.csv before the run: a clean exit without it measured nothing (03 of 27.11: a
         # `run_experiment` that only read its config was verified, DATA_PRODUCED, and the results chapter was invented).
         if result.get("ok") and not result.get("skipped") and not (self.workspace_dir / "results.csv").is_file():
             result = {"ok": False, "error": texts.EXPERIMENT_NO_RESULTS}
+        # A clean exit with a file that lacks a declared metric measured nothing either (01 of 29.11: `run_experiment`
+        # caught every error, wrote the header alone, and results.csv and the results chapter were `verified`).
+        declared = [str(m).strip() for m in blueprint.get("metrics") or []] if isinstance(blueprint, dict) else []
+        if result.get("ok") and not result.get("skipped") and (problem := _results_measure_nothing(self.workspace_dir / "results.csv", declared)):
+            result = {"ok": False, "error": problem}
+        if result.get("ok") and not result.get("skipped") and plots:
+            result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None, plots=plots, only_plots=True)
         if result.get("skipped") or result.get("ok"):
             self._last_experiment_error = ""
             if result.get("ok"):

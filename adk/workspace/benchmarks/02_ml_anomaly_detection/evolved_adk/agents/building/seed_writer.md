@@ -102,4 +102,4 @@ For role `conclusions` add to either form:
 
 ## LEARNED RULES AND CONSTRAINTS
 - **RULE**: Always preserve AST signature compatibility and symbolic pointer validity.
-- **RULE**: When writing text that relies on technical constants or function symbols, verify their existence in the project's available symbols list before using them as reference targets; if a symbol is not found, do not invent it or guess its name but instead describe the concept verbally, because hallucinated references break verification.
+- **RULE**: When embedding LaTeX commands within JSON strings, double every backslash (e.g., use \\\\bar instead of \\bar), because the JSON parser interprets single backslashes as escape sequences, which corrupts the mathematical symbols in the final document.

@@ -9,7 +9,7 @@ export const launchLabels = {
   template: 'szablon pracy',
   autoTemplate: 'automatycznie',
   tasks: { 1: '01 · Q-learning, kółko i krzyżyk', 2: '02 · detekcja anomalii', 3: '03 · wyszukiwanie ścieżek', 4: '04 · uczenie federacyjne' } as Record<string, string>,
-  providers: { ollama: 'ollama · modele lokalne', google: 'google · Gemini', mock: 'mock · symulowani agenci' } as Record<string, string>,
+  providers: { ollama: 'ollama · modele lokalne', cabbage: 'cabbage · Qwen przez proxy uczelni', google: 'google · Gemini', mock: 'mock · symulowani agenci' } as Record<string, string>,
   resume: 'Wznów od tego stanu',
   resumeHere: 'Wznów stąd',
   noSnapshot: 'Brak migawki w tym punkcie: przebieg powstał przed zapisem migawek (są od następnego benchmarku) albo zadanie jeszcze się nie skończyło',

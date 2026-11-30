@@ -1,11 +1,11 @@
 {
   "version": 2,
   "vertices": {
-    "parameters.py": {
+    "research_parameters.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement parameters.py: Central module holding all research parameters (channels, noise levels, anomaly rates, ensemble size, repetitions) and random seeds.. Implement every name its interface declares: its constants.",
+      "description": "Implement research_parameters.py: Stores the research constants for data generation, ensemble configuration, and experimental repetitions.. Implement every name its interface declares: its constants.",
       "attempts": 1,
       "history": [],
       "last_writer": {
@@ -19,35 +19,32 @@
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement data_generation.py: Generates synthetic multi-channel physiological telemetry data with injected anomalies for training and testing.. Implement every name its interface declares: generate_dataset.",
+      "description": "Implement data_generation.py: Generates synthetic multi-channel physiological telemetry data with injected anomalies of known locations and controllable magnitude.. Implement every name its interface declares: generate_data.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "D1_2"
+        "task_id": "D1_1"
       },
       "files": [],
       "failures": 0
     },
-    "baseline_zscore.py": {
+    "zscore_detector.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement baseline_zscore.py: Implements the static univariate Z-score anomaly detector used as the baseline method.. Implement every name its interface declares: ZScoreDetector, ZScoreDetector.__init__, ZScoreDetector.fit, ZScoreDetector.predict_scores.",
+      "description": "Implement zscore_detector.py: Implements a static, univariate baseline anomaly detector based on Z-scores.. Implement every name its interface declares: ZscoreDetector, ZscoreDetector.__init__, ZscoreDetector.detect.",
       "attempts": 1,
       "history": [],
-      "last_writer": {
-        "agent": "seed_coder",
-        "task_id": "D2_3"
-      },
+      "last_writer": null,
       "files": [],
       "failures": 0
     },
-    "ensemble_rsd.py": {
+    "random_subspace_detector.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement ensemble_rsd.py: Implements the Random Subspace Detector ensemble, aggregating multiple subspace-based detectors.. Implement every name its interface declares: RSDetector, RSDetector.__init__, RSDetector.fit, RSDetector.predict_scores.",
+      "description": "Implement random_subspace_detector.py: Implements a robust anomaly detector based on an ensemble of detectors operating on random feature subspaces.. Implement every name its interface declares: RandomSubspaceDetector, RandomSubspaceDetector.__init__, RandomSubspaceDetector.detect.",
       "attempts": 1,
       "history": [],
       "last_writer": {
@@ -61,98 +58,59 @@
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement evaluation.py: Runs detection logic for both baseline and ensemble on a single dataset split, computes continuous scores, and returns metric dictionaries.. Implement every name its interface declares: evaluate.",
-      "attempts": 3,
+      "description": "Implement evaluation.py: Computes detection performance metrics by comparing predictions with ground truth.. Implement every name its interface declares: calculate_metrics.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0
+    },
+    "experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement experiment.py: Executes the main experiment, running both detectors over all repetitions and anomaly magnitudes, aggregating results into a CSV file.. Implement every name its interface declares: run_experiment.",
+      "attempts": 1,
       "history": [
         {
-          "task_id": "R4_1_FIX2",
+          "task_id": "D1_4",
           "issues": [
-            "ANSWER_REJECTED: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothin...\n- MAGIC_NUMBER [evaluation.py]: numbers without a name (line 19: 2): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`); only 0, 1, -1 and the exponents `** 2`, `** 0.5` stay plain, because every number is a decision of the research the thesis points at"
+            "Traceback (most recent call last):\nFile \"<string>\", line 48, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 19, in run_experiment\ndata, ground_truth = generate_data(current_seed)\n~~~~~~~~~~~~~^^^^^^^^^^^^^^\nTypeError: generate_data() missing 1 required positional argument: 'anomaly_magnitude'"
           ],
-          "version": "d4af3f9d677c"
+          "version": "f517d1248a3c"
         },
         {
-          "task_id": "R4_1",
+          "task_id": "D1_4_FIX1",
           "issues": [
-            "Pytest failure:\n___________________________________________________________________________________________________________________________ test_evaluate_zscore_detects_anomaly_on_high_noise ____________________________________________________________________________________________________________________________\ntests\\test_evaluation.py:49: in test_evaluate_zscore_detects_anomaly_on_high_noise\nassert result['Recall'] >= 0.8, f\"ZScoreDetector should detect most anomalies, got Recall {result['Recall']}\"\nE AssertionError: ZScoreDetector should detect most anomalies, got Recall 0.0\nE assert 0.0 >= 0.8\nFAILED tests\\test_evaluation.py::test_evaluate_zscore_detects_anomaly_on_high_noise - AssertionError: ZScoreDetector should detect most anomalies, got Recall 0.0\n1 failed, 5 passed in 0.98s"
+            "ANSWER_REJECTED: Symbol edits rejected (nothing from this answer was saved):\n- experiment.py:run_experiment: The new code of run_experiment also contains MAGNITUDE_MIN, MAGNITUDE_MAX, MAGNITUDE_STEP; nothing was saved. Send every symbol as its own element of ast_edits, or the whole file in `files`."
           ],
-          "version": "d4af3f9d677c"
+          "version": "f517d1248a3c"
         },
         {
-          "task_id": "REPLAN",
+          "task_id": "D1_4",
           "issues": [
-            "Interface of evaluation.py changed by the re-plan."
-          ]
-        },
-        {
-          "task_id": "R5_1",
-          "issues": [
-            "Pytest failure:\n___________________________________________________________________________________________________________________________ test_evaluate_zscore_detects_anomaly_on_high_noise ____________________________________________________________________________________________________________________________\ntests\\test_evaluation.py:49: in test_evaluate_zscore_detects_anomaly_on_high_noise\nassert result['Recall'] >= 0.8, f\"ZScoreDetector should detect most anomalies, got Recall {result['Recall']}\"\nE AssertionError: ZScoreDetector should detect most anomalies, got Recall 0.0\nE assert 0.0 >= 0.8\nFAILED tests\\test_evaluation.py::test_evaluate_zscore_detects_anomaly_on_high_noise - AssertionError: ZScoreDetector should detect most anomalies, got Recall 0.0\n1 failed, 5 passed in 0.95s"
+            "Traceback (most recent call last):\nFile \"<string>\", line 48, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 19, in run_experiment\ndata, ground_truth = generate_data(current_seed)\n~~~~~~~~~~~~~^^^^^^^^^^^^^^\nTypeError: generate_data() missing 1 required positional argument: 'anomaly_magnitude'"
           ],
-          "version": "a2d6dc234708"
+          "version": "f517d1248a3c"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "R5_1_FIX1"
+        "task_id": "D1_5"
       },
       "files": [],
-      "failures": 1
+      "failures": 3
     },
-    "experiment_run.py": {
-      "kind": "entry",
-      "owner": "coder",
-      "state": "failed",
-      "description": "Implement experiment_run.py: Executes the full experimental loop: data generation, evaluation across all repetitions, and writes results.csv.. Implement every name its interface declares: run_experiment.",
-      "attempts": 1,
-      "history": [
-        {
-          "task_id": "D2_9_FIX1",
-          "issues": [
-            "ANSWER_REJECTED: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothin...\n- MAGIC_NUMBER [experiment_run.py]: numbers without a name (line 14: 1000, line 15: 2, line 36: 3.0): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`); only 0, 1, -1 and the exponents `** 2`, `** 0.5` stay plain, because every number is a decision of the research the thesis points at"
-          ],
-          "version": "dd1495ec6ab5"
-        },
-        {
-          "task_id": "D2_9",
-          "issues": [
-            "Import contract violation: experiment_run.py imports get_sample_level_labels, inject_anomalies from data_generation.py, which that module does not define. Available in data_generation.py: Tuple, generate_dataset, np, parameters.",
-            "IMPORT_OUTSIDE_SPEC [experiment_run.py]: imports get_sample_level_labels, inject_anomalies from data_generation.py; its interface has generate_dataset",
-            "Import error in experiment_run.py: Traceback (most recent call last):\nFile \"<string>\", line 1, in <module>\nimport experiment_run\nFile \"experiment_run.py\", line 6, in <module>\nfrom data_generation import generate_dataset, get_sample_level_labels, inject_anomalies\nImportError: cannot import name 'get_sample_level_labels' from 'data_generation' (data_generation.py)"
-          ],
-          "version": "dd1495ec6ab5"
-        },
-        {
-          "task_id": "D2_9_FIX2",
-          "issues": [
-            "ANSWER_REJECTED: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothin...\n- IMPORT_OUTSIDE_SPEC [experiment_run.py]: imports ZSCORE_THRESHOLD from parameters.py; its interface has ANOMALY_AMPLITUDE, ANOMALY_RATE, NOISE_STD, N_CHANNELS, N_ESTIMATORS, N_REPETITIONS, RANDOM_SEEDS, SEQ_LENGTH, SUBSPACE_DIM"
-          ],
-          "version": "dd1495ec6ab5"
-        },
-        {
-          "task_id": "D2_9",
-          "issues": [
-            "Import contract violation: experiment_run.py imports get_sample_level_labels, inject_anomalies from data_generation.py, which that module does not define. Available in data_generation.py: Tuple, generate_dataset, np, parameters.",
-            "IMPORT_OUTSIDE_SPEC [experiment_run.py]: imports get_sample_level_labels, inject_anomalies from data_generation.py; its interface has generate_dataset",
-            "Import error in experiment_run.py: Traceback (most recent call last):\nFile \"<string>\", line 1, in <module>\nimport experiment_run\nFile \"experiment_run.py\", line 6, in <module>\nfrom data_generation import generate_dataset, get_sample_level_labels, inject_anomalies\nImportError: cannot import name 'get_sample_level_labels' from 'data_generation' (data_generation.py)"
-          ],
-          "version": "dd1495ec6ab5"
-        }
-      ],
-      "last_writer": null,
-      "files": [],
-      "failures": 6
-    },
-    "plots_figure.py": {
+    "figures.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement plots_figure.py: Reads results.csv and generates comparative visualizations of the ensemble vs baseline performance.. Implement every name its interface declares: generate_plots.",
+      "description": "Implement figures.py: Generates analytical figures from the experiment results, including sensitivity analysis plots.. Implement every name its interface declares: generate_figures.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "T13"
+        "task_id": "D1_4"
       },
       "files": [],
       "failures": 0
@@ -161,7 +119,7 @@
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of generate_dataset from data_generation.py in tests/test_data_generation.py, through the declared interface only.",
+      "description": "Unit tests of generate_data from data_generation.py in tests/test_data_generation.py, through the declared interface only.",
       "attempts": 2,
       "history": [],
       "last_writer": {
@@ -171,25 +129,40 @@
       "files": [],
       "failures": 0
     },
-    "tests/test_baseline_zscore.py": {
+    "tests/test_zscore_detector.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of ZScoreDetector from baseline_zscore.py in tests/test_baseline_zscore.py, through the declared interface only.",
+      "description": "Unit tests of ZscoreDetector from zscore_detector.py in tests/test_zscore_detector.py, through the declared interface only.",
       "attempts": 1,
-      "history": [],
+      "history": [
+        {
+          "task_id": "D2_4",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________ TestZscoreDetector.test_detect_multiple_outliers _____________________________________________________________________________________________________________________________\ntests\\test_zscore_detector.py:55: in test_detect_multiple_outliers\nassert result[-1] is True\nE assert False is True\nFAILED tests\\test_zscore_detector.py::TestZscoreDetector::test_detect_multiple_outliers - assert False is True\n1 failed, 6 passed in 0.11s"
+          ],
+          "version": "824a2b421a0f"
+        },
+        {
+          "task_id": "D2_4",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________ TestZscoreDetector.test_detect_multiple_outliers _____________________________________________________________________________________________________________________________\ntests\\test_zscore_detector.py:56: in test_detect_multiple_outliers\nassert result[-2] is True\nE assert False is True\nFAILED tests\\test_zscore_detector.py::TestZscoreDetector::test_detect_multiple_outliers - assert False is True\n1 failed, 6 passed in 0.10s"
+          ],
+          "version": "3559eba2990e"
+        }
+      ],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "D2_4"
+        "task_id": "D2_4_FIX2"
       },
       "files": [],
-      "failures": 0
+      "failures": 2
     },
-    "tests/test_ensemble_rsd.py": {
+    "tests/test_random_subspace_detector.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of RSDetector from ensemble_rsd.py in tests/test_ensemble_rsd.py, through the declared interface only.",
+      "description": "Unit tests of RandomSubspaceDetector from random_subspace_detector.py in tests/test_random_subspace_detector.py, through the declared interface only.",
       "attempts": 1,
       "history": [],
       "last_writer": {
@@ -203,24 +176,9 @@
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of evaluate from evaluation.py in tests/test_evaluation.py, through the declared interface only.",
-      "attempts": 3,
-      "history": [
-        {
-          "task_id": "D2_8",
-          "issues": [
-            "Pytest failure:\n___________________________________________________________________________________________________________________________ test_evaluate_zscore_detects_anomaly_on_high_noise ____________________________________________________________________________________________________________________________\ntests\\test_evaluation.py:41: in test_evaluate_zscore_detects_anomaly_on_high_noise\nassert result['Recall'] >= 0.8, f\"ZScoreDetector should detect most anomalies, got Recall {result['Recall']}\"\nE AssertionError: ZScoreDetector should detect most anomalies, got Recall 0.0\nE assert 0.0 >= 0.8\n______________________________________________________________________________________________________________________________ test_evaluate_accuracy_on_perfect_prediction _________________________________________________________________________________________________________________________"
-          ],
-          "version": "3606ed886645"
-        },
-        {
-          "task_id": "D2_8",
-          "issues": [
-            "Pytest failure:\n___________________________________________________________________________________________________________________________ test_evaluate_zscore_detects_anomaly_on_high_noise ____________________________________________________________________________________________________________________________\ntests\\test_evaluation.py:37: in test_evaluate_zscore_detects_anomaly_on_high_noise\nassert result['Recall'] >= 0.8, f\"ZScoreDetector should detect most anomalies, got Recall {result['Recall']}\"\nE AssertionError: ZScoreDetector should detect most anomalies, got Recall 0.0\nE assert 0.0 >= 0.8\n______________________________________________________________________________________________________________________________ test_evaluate_accuracy_on_perfect_prediction _________________________________________________________________________________________________________________________"
-          ],
-          "version": "470c81b6a0bd"
-        }
-      ],
+      "description": "Unit tests of calculate_metrics from evaluation.py in tests/test_evaluation.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
       "last_writer": {
         "agent": "seed_tester",
         "task_id": "D2_8"
@@ -231,7 +189,7 @@
     "results.csv": {
       "kind": "data",
       "owner": null,
-      "state": "stale",
+      "state": "verified",
       "description": "",
       "attempts": 0,
       "history": [],
@@ -253,9 +211,9 @@
     "thesis.md#ch1": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "failed",
-      "description": "Wprowadzenie — Definicja problemu detekcji anomalii w telemetrii fizjologicznej, teza pracy, cele i zakres badawczy.",
-      "attempts": 3,
+      "state": "verified",
+      "description": "Wprowadzenie — Opis problemu detekcji anomalii w danych fizjologicznych, motywacja, teza pracy i cele.",
+      "attempts": 2,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -265,8 +223,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Przegląd metod detekcji anomalii — Omówienie istniejących podejść do detekcji anomalii w czasoprzestrzeni oraz problemu szumu i korelacji w danych wielokanałowych.",
-      "attempts": 1,
+      "description": "Przegląd literatury — Analiza istniejących metod detekcji anomalii, ze szczególnym uwzględnieniem podejść odpornych i komitetowych.",
+      "attempts": 5,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -276,8 +234,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Metodyka badawcza — Opis proponowanego detektora komitetowego (Random Subspace Detector), metodyki bazowej (Z-score), procesu generowania danych syntetycznych oraz parametrów eksperymentu.",
-      "attempts": 1,
+      "description": "Metodologia i algorytmy — Opis proponowanego detektora opartego na losowych podprzestrzeniach oraz detektora bazowego (Z-score). Omówienie procedury generowania danych syntetycznych z parametryzowalną amplitudą anomalii. Szczegółowe algorytmy i parametry są zdefiniowane w modułach kodu projektu.",
+      "attempts": 3,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -286,9 +244,9 @@
     "thesis.md#ch4": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "stale",
-      "description": "Eksperymenty i wyniki — Opis protokołu eksperymentalnego, prezentacja wyników z rozrzutem między powtórzeniami (std_dev) oraz wykresy porównawcze skuteczności.",
-      "attempts": 2,
+      "state": "verified",
+      "description": "Wyniki eksperymentalne — Prezentacja wyników eksperymentów, analiza metryk i rozrzutu, analiza wrażliwości na amplitudę anomalii, weryfikacja tezy na podstawie danych liczbowych.",
+      "attempts": 9,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -298,8 +256,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "failed",
-      "description": "Wnioski — Analiza czy teza została potwierdzona, ograniczenia metodologii syntetycznej oraz wskazówki dla przyszłych badań.",
-      "attempts": 0,
+      "description": "Wnioski — Podsumowanie osiągnięć pracy, weryfikacja tezy, omówienie ograniczeń i perspektyw dalszych badań.",
+      "attempts": 6,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -307,57 +265,57 @@
     }
   },
   "edges": {
-    "I:parameters.py": {
+    "I:research_parameters.py": {
       "type": "I",
       "members": {
-        "parameters.py": "P",
+        "research_parameters.py": "P",
         "data_generation.py": "C",
-        "experiment_run.py": "C"
+        "zscore_detector.py": "C",
+        "random_subspace_detector.py": "C",
+        "experiment.py": "C"
       },
       "spec": {
-        "import": "parameters",
+        "import": "research_parameters",
         "symbols": {
           "N_CHANNELS": {
             "kind": "const",
             "type": "int"
           },
-          "SEQ_LENGTH": {
+          "N_SAMPLES": {
             "kind": "const",
             "type": "int"
           },
-          "NOISE_STD": {
+          "ANOMALY_FRACTION": {
             "kind": "const",
             "type": "float"
           },
-          "ANOMALY_RATE": {
+          "N_ENSEMBLE_MEMBERS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SUBSPACE_FRACTION": {
             "kind": "const",
             "type": "float"
           },
-          "ANOMALY_AMPLITUDE": {
+          "N_RUNS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEED": {
+            "kind": "const",
+            "type": "int"
+          },
+          "Z_THRESHOLD": {
             "kind": "const",
             "type": "float"
           },
-          "SUBSPACE_DIM": {
+          "ANOMALY_MAGNITUDES": {
             "kind": "const",
-            "type": "int"
-          },
-          "N_ESTIMATORS": {
-            "kind": "const",
-            "type": "int"
-          },
-          "N_REPETITIONS": {
-            "kind": "const",
-            "type": "int"
-          },
-          "RANDOM_SEEDS": {
-            "kind": "const",
-            "type": "List[int]"
+            "type": "list"
           }
         },
         "uses": {},
-        "packages": [
-          "typing"
-        ]
+        "packages": []
       },
       "fingerprint": null,
       "observed": []
@@ -366,89 +324,31 @@
       "type": "I",
       "members": {
         "data_generation.py": "P",
-        "experiment_run.py": "C",
+        "experiment.py": "C",
         "tests/test_data_generation.py": "T"
       },
       "spec": {
         "import": "data_generation",
         "symbols": {
-          "generate_dataset": {
+          "generate_data": {
             "kind": "func",
             "params": [
-              "n_samples",
-              "n_channels"
+              "seed",
+              "anomaly_magnitude"
             ],
             "required": [
-              "n_samples",
-              "n_channels"
+              "seed",
+              "anomaly_magnitude"
             ]
           }
         },
         "uses": {
-          "parameters.py": []
+          "research_parameters.py": [
+            "ANOMALY_FRACTION",
+            "N_CHANNELS",
+            "N_SAMPLES"
+          ]
         },
-        "packages": [
-          "numpy",
-          "typing"
-        ]
-      },
-      "fingerprint": null,
-      "observed": []
-    },
-    "I:baseline_zscore.py": {
-      "type": "I",
-      "members": {
-        "baseline_zscore.py": "P",
-        "evaluation.py": "C",
-        "tests/test_baseline_zscore.py": "T"
-      },
-      "spec": {
-        "import": "baseline_zscore",
-        "symbols": {
-          "ZScoreDetector": {
-            "kind": "class"
-          },
-          "ZScoreDetector.__init__": {
-            "kind": "method",
-            "params": [
-              "self",
-              "threshold"
-            ],
-            "required": [
-              "threshold"
-            ]
-          },
-          "ZScoreDetector.fit": {
-            "kind": "method",
-            "params": [
-              "self",
-              "X_train"
-            ],
-            "required": [
-              "X_train"
-            ]
-          },
-          "ZScoreDetector.predict_scores": {
-            "kind": "method",
-            "params": [
-              "self",
-              "X_test"
-            ],
-            "required": [
-              "X_test"
-            ]
-          },
-          "ZScoreDetector.means_": {
-            "kind": "attr"
-          },
-          "ZScoreDetector.stds_": {
-            "kind": "attr"
-          },
-          "ZScoreDetector.threshold": {
-            "kind": "attr"
-          }
-        },
-        "uses": {},
         "packages": [
           "numpy"
         ]
@@ -456,56 +356,101 @@
       "fingerprint": null,
       "observed": []
     },
-    "I:ensemble_rsd.py": {
+    "I:zscore_detector.py": {
       "type": "I",
       "members": {
-        "ensemble_rsd.py": "P",
-        "evaluation.py": "C",
-        "tests/test_ensemble_rsd.py": "T"
+        "zscore_detector.py": "P",
+        "experiment.py": "C",
+        "tests/test_zscore_detector.py": "T"
       },
       "spec": {
-        "import": "ensemble_rsd",
+        "import": "zscore_detector",
         "symbols": {
-          "RSDetector": {
+          "ZscoreDetector": {
             "kind": "class"
           },
-          "RSDetector.__init__": {
+          "ZscoreDetector.__init__": {
             "kind": "method",
             "params": [
               "self",
-              "subspace_dim",
-              "n_estimators"
+              "threshold"
+            ],
+            "required": []
+          },
+          "ZscoreDetector.detect": {
+            "kind": "method",
+            "params": [
+              "self",
+              "data"
             ],
             "required": [
-              "subspace_dim",
-              "n_estimators"
+              "data"
             ]
           },
-          "RSDetector.fit": {
-            "kind": "method",
-            "params": [
-              "self",
-              "X_train"
-            ],
-            "required": [
-              "X_train"
-            ]
-          },
-          "RSDetector.predict_scores": {
-            "kind": "method",
-            "params": [
-              "self",
-              "X_test"
-            ],
-            "required": [
-              "X_test"
-            ]
+          "ZscoreDetector.threshold": {
+            "kind": "attr"
           }
         },
-        "uses": {},
+        "uses": {
+          "research_parameters.py": [
+            "Z_THRESHOLD"
+          ]
+        },
         "packages": [
-          "numpy",
-          "typing"
+          "numpy"
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:random_subspace_detector.py": {
+      "type": "I",
+      "members": {
+        "random_subspace_detector.py": "P",
+        "experiment.py": "C",
+        "tests/test_random_subspace_detector.py": "T"
+      },
+      "spec": {
+        "import": "random_subspace_detector",
+        "symbols": {
+          "RandomSubspaceDetector": {
+            "kind": "class"
+          },
+          "RandomSubspaceDetector.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "seed"
+            ],
+            "required": [
+              "seed"
+            ]
+          },
+          "RandomSubspaceDetector.detect": {
+            "kind": "method",
+            "params": [
+              "self",
+              "data"
+            ],
+            "required": [
+              "data"
+            ]
+          },
+          "RandomSubspaceDetector.seed": {
+            "kind": "attr"
+          },
+          "RandomSubspaceDetector.subspace_size": {
+            "kind": "attr"
+          }
+        },
+        "uses": {
+          "research_parameters.py": [
+            "N_ENSEMBLE_MEMBERS",
+            "SUBSPACE_FRACTION"
+          ]
+        },
+        "packages": [
+          "numpy"
         ]
       },
       "fingerprint": null,
@@ -515,60 +460,37 @@
       "type": "I",
       "members": {
         "evaluation.py": "P",
-        "experiment_run.py": "C",
+        "experiment.py": "C",
         "tests/test_evaluation.py": "T"
       },
       "spec": {
         "import": "evaluation",
         "symbols": {
-          "evaluate": {
+          "calculate_metrics": {
             "kind": "func",
             "params": [
-              "detector_type",
-              "zscore_threshold",
-              "subspace_dim",
-              "n_estimators",
-              "seed",
-              "X_train",
-              "X_test",
-              "y_test"
+              "predictions",
+              "ground_truth"
             ],
             "required": [
-              "detector_type",
-              "zscore_threshold",
-              "subspace_dim",
-              "n_estimators",
-              "seed",
-              "X_train",
-              "X_test",
-              "y_test"
+              "predictions",
+              "ground_truth"
             ]
           }
         },
-        "uses": {
-          "baseline_zscore.py": [
-            "ZScoreDetector"
-          ],
-          "ensemble_rsd.py": [
-            "RSDetector"
-          ]
-        },
-        "packages": [
-          "numpy",
-          "sklearn",
-          "typing"
-        ]
+        "uses": {},
+        "packages": []
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:experiment_run.py": {
+    "I:experiment.py": {
       "type": "I",
       "members": {
-        "experiment_run.py": "P"
+        "experiment.py": "P"
       },
       "spec": {
-        "import": "experiment_run",
+        "import": "experiment",
         "symbols": {
           "run_experiment": {
             "kind": "func",
@@ -577,31 +499,47 @@
           }
         },
         "uses": {
-          "parameters.py": [],
           "data_generation.py": [
-            "generate_dataset"
+            "generate_data"
+          ],
+          "zscore_detector.py": [
+            "ZscoreDetector"
+          ],
+          "random_subspace_detector.py": [
+            "RandomSubspaceDetector"
           ],
           "evaluation.py": [
-            "evaluate"
+            "calculate_metrics"
+          ],
+          "research_parameters.py": [
+            "N_RUNS",
+            "SEED"
           ]
         },
         "packages": [
-          "os",
           "pandas"
         ]
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:plots_figure.py": {
+    "I:figures.py": {
       "type": "I",
       "members": {
-        "plots_figure.py": "P"
+        "figures.py": "P"
       },
       "spec": {
-        "import": "plots_figure",
+        "import": "figures",
         "symbols": {
-          "generate_plots": {
+          "FIG_SIZE": {
+            "kind": "const",
+            "type": "tuple[int, int]"
+          },
+          "SAVE_DPI": {
+            "kind": "const",
+            "type": "int"
+          },
+          "generate_figures": {
             "kind": "func",
             "params": [],
             "required": []
@@ -610,6 +548,7 @@
         "uses": {},
         "packages": [
           "matplotlib",
+          "os",
           "pandas"
         ]
       },
@@ -619,75 +558,57 @@
     "R:run": {
       "type": "R",
       "members": {
-        "experiment_run.py": "P",
+        "experiment.py": "P",
         "results.csv": "O",
-        "plots_figure.py": "C",
-        "baseline_zscore.py": "C",
+        "figures.py": "C",
         "data_generation.py": "C",
-        "ensemble_rsd.py": "C",
         "evaluation.py": "C",
-        "parameters.py": "C"
+        "random_subspace_detector.py": "C",
+        "research_parameters.py": "C",
+        "zscore_detector.py": "C"
       },
       "spec": {
-        "entry": "experiment_run.py:run_experiment",
+        "entry": "experiment.py:run_experiment",
         "metrics": [
-          "Accuracy",
-          "Precision",
-          "Recall",
-          "F1-Score"
+          "accuracy",
+          "precision",
+          "recall",
+          "f1_score"
         ],
-        "plots": "plots_figure.py:generate_plots"
+        "plots": "figures.py:generate_figures"
       },
-      "fingerprint": null,
+      "fingerprint": "719928bb111dd9b87be62e7b9f0a8bf1e5b2a400598fd2b08dc54e8f994b28f9",
       "observed": []
     },
     "N:thesis.md#ch1": {
       "type": "N",
       "members": {
         "thesis.md#ch1": "X",
-        "references.bib": "C",
-        "plots_figure.py": "C",
-        "parameters.py": "C",
-        "experiment_run.py": "C",
-        "baseline_zscore.py": "C",
-        "data_generation.py": "C",
-        "ensemble_rsd.py": "C",
-        "evaluation.py": "C"
+        "references.bib": "C"
       },
       "spec": {
         "title": "Wprowadzenie",
-        "focus": "Definicja problemu detekcji anomalii w telemetrii fizjologicznej, teza pracy, cele i zakres badawczy.",
+        "focus": "Opis problemu detekcji anomalii w danych fizjologicznych, motywacja, teza pracy i cele.",
         "uses_results": false,
         "role": "introduction"
       },
       "fingerprint": null,
-      "observed": [
-        "baseline_zscore.py",
-        "data_generation.py",
-        "ensemble_rsd.py",
-        "evaluation.py",
-        "experiment_run.py",
-        "parameters.py",
-        "plots_figure.py"
-      ]
+      "observed": []
     },
     "N:thesis.md#ch2": {
       "type": "N",
       "members": {
         "thesis.md#ch2": "X",
-        "references.bib": "C",
-        "parameters.py": "C"
+        "references.bib": "C"
       },
       "spec": {
-        "title": "Przegląd metod detekcji anomalii",
-        "focus": "Omówienie istniejących podejść do detekcji anomalii w czasoprzestrzeni oraz problemu szumu i korelacji w danych wielokanałowych.",
+        "title": "Przegląd literatury",
+        "focus": "Analiza istniejących metod detekcji anomalii, ze szczególnym uwzględnieniem podejść odpornych i komitetowych.",
         "uses_results": false,
         "role": "literature"
       },
       "fingerprint": null,
-      "observed": [
-        "parameters.py"
-      ]
+      "observed": []
     },
     "N:thesis.md#ch3": {
       "type": "N",
@@ -696,8 +617,8 @@
         "references.bib": "C"
       },
       "spec": {
-        "title": "Metodyka badawcza",
-        "focus": "Opis proponowanego detektora komitetowego (Random Subspace Detector), metodyki bazowej (Z-score), procesu generowania danych syntetycznych oraz parametrów eksperymentu.",
+        "title": "Metodologia i algorytmy",
+        "focus": "Opis proponowanego detektora opartego na losowych podprzestrzeniach oraz detektora bazowego (Z-score). Omówienie procedury generowania danych syntetycznych z parametryzowalną amplitudą anomalii. Szczegółowe algorytmy i parametry są zdefiniowane w modułach kodu projektu.",
         "uses_results": false,
         "role": "method"
       },
@@ -710,17 +631,17 @@
         "thesis.md#ch4": "X",
         "references.bib": "C",
         "results.csv": "C",
-        "parameters.py": "C"
+        "research_parameters.py": "C"
       },
       "spec": {
-        "title": "Eksperymenty i wyniki",
-        "focus": "Opis protokołu eksperymentalnego, prezentacja wyników z rozrzutem między powtórzeniami (std_dev) oraz wykresy porównawcze skuteczności.",
+        "title": "Wyniki eksperymentalne",
+        "focus": "Prezentacja wyników eksperymentów, analiza metryk i rozrzutu, analiza wrażliwości na amplitudę anomalii, weryfikacja tezy na podstawie danych liczbowych.",
         "uses_results": true,
         "role": "experiments"
       },
-      "fingerprint": null,
+      "fingerprint": "accuracy: ensemble_mag1.0 > ensemble_mag0.5; accuracy: ensemble_mag1.5 > ensemble_mag0.5; accuracy: ensemble_mag1.5 > ensemble_mag1.0; accuracy: ensemble_mag1.5 ≈ zscore_mag0.5; accuracy: ensemble_mag2.0 > ensemble_mag0.5; accuracy: ensemble_mag2.0 > ensemble_mag1.0; accuracy: ensemble_mag2.0 > ensemble_mag1.5; accuracy: ensemble_mag2.0 > zscore_mag0.5; accuracy: ensemble_mag2.0 ≈ zscore_mag1.0; accuracy: ensemble_mag2.5 > ensemble_mag0.5; accuracy: ensemble_mag2.5 > ensemble_mag1.0; accuracy: ensemble_mag2.5 > ensemble_mag1.5; accuracy: ensemble_mag2.5 > ensemble_mag2.0; accuracy: ensemble_mag2.5 > zscore_mag0.5; accuracy: ensemble_mag2.5 > zscore_mag1.0; accuracy: ensemble_mag2.5 ≈ zscore_mag1.5; accuracy: ensemble_mag2.5 ≈ zscore_mag2.0; accuracy: zscore_mag0.5 > ensemble_mag0.5; accuracy: zscore_mag0.5 > ensemble_mag1.0; accuracy: zscore_mag1.0 > ensemble_mag0.5; accuracy: zscore_mag1.0 > ensemble_mag1.0; accuracy: zscore_mag1.0 > ensemble_mag1.5; accuracy: zscore_mag1.0 > zscore_mag0.5; accuracy: zscore_mag1.0 ≈ zscore_mag1.5; accuracy: zscore_mag1.5 > ensemble_mag0.5; accuracy: zscore_mag1.5 > ensemble_mag1.0; accuracy: zscore_mag1.5 > ensemble_mag1.5; accuracy: zscore_mag1.5 > ensemble_mag2.0; accuracy: zscore_mag1.5 > zscore_mag0.5; accuracy: zscore_mag2.0 > ensemble_mag0.5; accuracy: zscore_mag2.0 > ensemble_mag1.0; accuracy: zscore_mag2.0 > ensemble_mag1.5; accuracy: zscore_mag2.0 > ensemble_mag2.0; accuracy: zscore_mag2.0 > zscore_mag0.5; accuracy: zscore_mag2.0 > zscore_mag1.0; accuracy: zscore_mag2.0 > zscore_mag1.5; accuracy: zscore_mag2.0 ≈ zscore_mag2.5; accuracy: zscore_mag2.5 > ensemble_mag0.5; accuracy: zscore_mag2.5 > ensemble_mag1.0; accuracy: zscore_mag2.5 > ensemble_mag1.5; accuracy: zscore_mag2.5 > ensemble_mag2.0; accuracy: zscore_mag2.5 > ensemble_mag2.5; accuracy: zscore_mag2.5 > zscore_mag0.5; accuracy: zscore_mag2.5 > zscore_mag1.0; accuracy: zscore_mag2.5 > zscore_mag1.5; f1_score: ensemble_mag0.5 > zscore_mag0.5; f1_score: ensemble_mag1.0 > ensemble_mag0.5; f1_score: ensemble_mag1.0 > zscore_mag0.5; f1_score: ensemble_mag1.0 ≈ zscore_mag1.0; f1_score: ensemble_mag1.5 > ensemble_mag0.5; f1_score: ensemble_mag1.5 > ensemble_mag1.0; f1_score: ensemble_mag1.5 > zscore_mag0.5; f1_score: ensemble_mag1.5 > zscore_mag1.0; f1_score: ensemble_mag1.5 ≈ zscore_mag1.5; f1_score: ensemble_mag2.0 > ensemble_mag0.5; f1_score: ensemble_mag2.0 > ensemble_mag1.0; f1_score: ensemble_mag2.0 > ensemble_mag1.5; f1_score: ensemble_mag2.0 > zscore_mag0.5; f1_score: ensemble_mag2.0 > zscore_mag1.0; f1_score: ensemble_mag2.0 > zscore_mag1.5; f1_score: ensemble_mag2.0 ≈ zscore_mag2.0; f1_score: ensemble_mag2.5 > ensemble_mag0.5; f1_score: ensemble_mag2.5 > ensemble_mag1.0; f1_score: ensemble_mag2.5 > ensemble_mag1.5; f1_score: ensemble_mag2.5 > ensemble_mag2.0; f1_score: ensemble_mag2.5 > zscore_mag0.5; f1_score: ensemble_mag2.5 > zscore_mag1.0; f1_score: ensemble_mag2.5 > zscore_mag1.5; f1_score: ensemble_mag2.5 ≈ zscore_mag2.0; f1_score: ensemble_mag2.5 ≈ zscore_mag2.5; f1_score: zscore_mag1.0 > ensemble_mag0.5; f1_score: zscore_mag1.0 > zscore_mag0.5; f1_score: zscore_mag1.5 > ensemble_mag0.5; f1_score: zscore_mag1.5 > ensemble_mag1.0; f1_score: zscore_mag1.5 > zscore_mag0.5; f1_score: zscore_mag1.5 > zscore_mag1.0; f1_score: zscore_mag2.0 > ensemble_mag0.5; f1_score: zscore_mag2.0 > ensemble_mag1.0; f1_score: zscore_mag2.0 > ensemble_mag1.5; f1_score: zscore_mag2.0 > zscore_mag0.5; f1_score: zscore_mag2.0 > zscore_mag1.0; f1_score: zscore_mag2.0 > zscore_mag1.5; f1_score: zscore_mag2.0 ≈ zscore_mag2.5; f1_score: zscore_mag2.5 > ensemble_mag0.5; f1_score: zscore_mag2.5 > ensemble_mag1.0; f1_score: zscore_mag2.5 > ensemble_mag1.5; f1_score: zscore_mag2.5 > ensemble_mag2.0; f1_score: zscore_mag2.5 > zscore_mag0.5; f1_score: zscore_mag2.5 > zscore_mag1.0; f1_score: zscore_mag2.5 > zscore_mag1.5; precision: ensemble_mag0.5 ≈ zscore_mag0.5; precision: ensemble_mag1.0 > ensemble_mag0.5; precision: ensemble_mag1.0 > zscore_mag0.5; precision: ensemble_mag1.5 > ensemble_mag0.5; precision: ensemble_mag1.5 > ensemble_mag1.0; precision: ensemble_mag1.5 > zscore_mag0.5; precision: ensemble_mag1.5 ≈ zscore_mag1.0; precision: ensemble_mag2.0 > ensemble_mag0.5; precision: ensemble_mag2.0 > ensemble_mag1.0; precision: ensemble_mag2.0 > ensemble_mag1.5; precision: ensemble_mag2.0 > zscore_mag0.5; precision: ensemble_mag2.0 > zscore_mag1.0; precision: ensemble_mag2.0 ≈ zscore_mag1.5; precision: ensemble_mag2.5 > ensemble_mag0.5; precision: ensemble_mag2.5 > ensemble_mag1.0; precision: ensemble_mag2.5 > ensemble_mag1.5; precision: ensemble_mag2.5 > ensemble_mag2.0; precision: ensemble_mag2.5 > zscore_mag0.5; precision: ensemble_mag2.5 > zscore_mag1.0; precision: ensemble_mag2.5 ≈ zscore_mag1.5; precision: ensemble_mag2.5 ≈ zscore_mag2.0; precision: zscore_mag1.0 > ensemble_mag0.5; precision: zscore_mag1.0 > ensemble_mag1.0; precision: zscore_mag1.0 > zscore_mag0.5; precision: zscore_mag1.5 > ensemble_mag0.5; precision: zscore_mag1.5 > ensemble_mag1.0; precision: zscore_mag1.5 > ensemble_mag1.5; precision: zscore_mag1.5 > zscore_mag0.5; precision: zscore_mag1.5 > zscore_mag1.0; precision: zscore_mag2.0 > ensemble_mag0.5; precision: zscore_mag2.0 > ensemble_mag1.0; precision: zscore_mag2.0 > ensemble_mag1.5; precision: zscore_mag2.0 > ensemble_mag2.0; precision: zscore_mag2.0 > zscore_mag0.5; precision: zscore_mag2.0 > zscore_mag1.0; precision: zscore_mag2.0 > zscore_mag1.5; precision: zscore_mag2.0 ≈ zscore_mag2.5; precision: zscore_mag2.5 > ensemble_mag0.5; precision: zscore_mag2.5 > ensemble_mag1.0; precision: zscore_mag2.5 > ensemble_mag1.5; precision: zscore_mag2.5 > ensemble_mag2.0; precision: zscore_mag2.5 > ensemble_mag2.5; precision: zscore_mag2.5 > zscore_mag0.5; precision: zscore_mag2.5 > zscore_mag1.0; precision: zscore_mag2.5 > zscore_mag1.5; recall: ensemble_mag0.5 > zscore_mag0.5; recall: ensemble_mag0.5 ≈ zscore_mag1.0; recall: ensemble_mag1.0 > ensemble_mag0.5; recall: ensemble_mag1.0 > zscore_mag0.5; recall: ensemble_mag1.0 > zscore_mag1.0; recall: ensemble_mag1.0 > zscore_mag1.5; recall: ensemble_mag1.0 ≈ zscore_mag2.0; recall: ensemble_mag1.0 ≈ zscore_mag2.5; recall: ensemble_mag1.5 > ensemble_mag0.5; recall: ensemble_mag1.5 > ensemble_mag1.0; recall: ensemble_mag1.5 > zscore_mag0.5; recall: ensemble_mag1.5 > zscore_mag1.0; recall: ensemble_mag1.5 > zscore_mag1.5; recall: ensemble_mag1.5 > zscore_mag2.0; recall: ensemble_mag1.5 > zscore_mag2.5; recall: ensemble_mag1.5 ≈ ensemble_mag2.0; recall: ensemble_mag2.0 > ensemble_mag0.5; recall: ensemble_mag2.0 > ensemble_mag1.0; recall: ensemble_mag2.0 > zscore_mag0.5; recall: ensemble_mag2.0 > zscore_mag1.0; recall: ensemble_mag2.0 > zscore_mag1.5; recall: ensemble_mag2.0 > zscore_mag2.0; recall: ensemble_mag2.0 > zscore_mag2.5; recall: ensemble_mag2.0 ≈ ensemble_mag2.5; recall: ensemble_mag2.5 > ensemble_mag0.5; recall: ensemble_mag2.5 > ensemble_mag1.0; recall: ensemble_mag2.5 > ensemble_mag1.5; recall: ensemble_mag2.5 > zscore_mag0.5; recall: ensemble_mag2.5 > zscore_mag1.0; recall: ensemble_mag2.5 > zscore_mag1.5; recall: ensemble_mag2.5 > zscore_mag2.0; recall: ensemble_mag2.5 > zscore_mag2.5; recall: zscore_mag1.0 > zscore_mag0.5; recall: zscore_mag1.5 > ensemble_mag0.5; recall: zscore_mag1.5 > zscore_mag0.5; recall: zscore_mag1.5 > zscore_mag1.0; recall: zscore_mag1.5 ≈ zscore_mag2.0; recall: zscore_mag2.0 > ensemble_mag0.5; recall: zscore_mag2.0 > zscore_mag0.5; recall: zscore_mag2.0 > zscore_mag1.0; recall: zscore_mag2.0 ≈ zscore_mag2.5; recall: zscore_mag2.5 > ensemble_mag0.5; recall: zscore_mag2.5 > zscore_mag0.5; recall: zscore_mag2.5 > zscore_mag1.0; recall: zscore_mag2.5 > zscore_mag1.5",
       "observed": [
-        "parameters.py"
+        "research_parameters.py"
       ]
     },
     "N:thesis.md#ch5": {
@@ -729,71 +650,75 @@
         "thesis.md#ch5": "X",
         "references.bib": "C",
         "results.csv": "C",
-        "parameters.py": "C",
-        "data_generation.py": "C",
-        "evaluation.py": "C"
+        "research_parameters.py": "C"
       },
       "spec": {
         "title": "Wnioski",
-        "focus": "Analiza czy teza została potwierdzona, ograniczenia metodologii syntetycznej oraz wskazówki dla przyszłych badań.",
+        "focus": "Podsumowanie osiągnięć pracy, weryfikacja tezy, omówienie ograniczeń i perspektyw dalszych badań.",
         "uses_results": true,
         "role": "conclusions"
       },
-      "fingerprint": null,
+      "fingerprint": "accuracy: ensemble_mag1.0 > ensemble_mag0.5; accuracy: ensemble_mag1.5 > ensemble_mag0.5; accuracy: ensemble_mag1.5 > ensemble_mag1.0; accuracy: ensemble_mag1.5 ≈ zscore_mag0.5; accuracy: ensemble_mag2.0 > ensemble_mag0.5; accuracy: ensemble_mag2.0 > ensemble_mag1.0; accuracy: ensemble_mag2.0 > ensemble_mag1.5; accuracy: ensemble_mag2.0 > zscore_mag0.5; accuracy: ensemble_mag2.0 ≈ zscore_mag1.0; accuracy: ensemble_mag2.5 > ensemble_mag0.5; accuracy: ensemble_mag2.5 > ensemble_mag1.0; accuracy: ensemble_mag2.5 > ensemble_mag1.5; accuracy: ensemble_mag2.5 > ensemble_mag2.0; accuracy: ensemble_mag2.5 > zscore_mag0.5; accuracy: ensemble_mag2.5 > zscore_mag1.0; accuracy: ensemble_mag2.5 ≈ zscore_mag1.5; accuracy: ensemble_mag2.5 ≈ zscore_mag2.0; accuracy: zscore_mag0.5 > ensemble_mag0.5; accuracy: zscore_mag0.5 > ensemble_mag1.0; accuracy: zscore_mag1.0 > ensemble_mag0.5; accuracy: zscore_mag1.0 > ensemble_mag1.0; accuracy: zscore_mag1.0 > ensemble_mag1.5; accuracy: zscore_mag1.0 > zscore_mag0.5; accuracy: zscore_mag1.0 ≈ zscore_mag1.5; accuracy: zscore_mag1.5 > ensemble_mag0.5; accuracy: zscore_mag1.5 > ensemble_mag1.0; accuracy: zscore_mag1.5 > ensemble_mag1.5; accuracy: zscore_mag1.5 > ensemble_mag2.0; accuracy: zscore_mag1.5 > zscore_mag0.5; accuracy: zscore_mag2.0 > ensemble_mag0.5; accuracy: zscore_mag2.0 > ensemble_mag1.0; accuracy: zscore_mag2.0 > ensemble_mag1.5; accuracy: zscore_mag2.0 > ensemble_mag2.0; accuracy: zscore_mag2.0 > zscore_mag0.5; accuracy: zscore_mag2.0 > zscore_mag1.0; accuracy: zscore_mag2.0 > zscore_mag1.5; accuracy: zscore_mag2.0 ≈ zscore_mag2.5; accuracy: zscore_mag2.5 > ensemble_mag0.5; accuracy: zscore_mag2.5 > ensemble_mag1.0; accuracy: zscore_mag2.5 > ensemble_mag1.5; accuracy: zscore_mag2.5 > ensemble_mag2.0; accuracy: zscore_mag2.5 > ensemble_mag2.5; accuracy: zscore_mag2.5 > zscore_mag0.5; accuracy: zscore_mag2.5 > zscore_mag1.0; accuracy: zscore_mag2.5 > zscore_mag1.5; f1_score: ensemble_mag0.5 > zscore_mag0.5; f1_score: ensemble_mag1.0 > ensemble_mag0.5; f1_score: ensemble_mag1.0 > zscore_mag0.5; f1_score: ensemble_mag1.0 ≈ zscore_mag1.0; f1_score: ensemble_mag1.5 > ensemble_mag0.5; f1_score: ensemble_mag1.5 > ensemble_mag1.0; f1_score: ensemble_mag1.5 > zscore_mag0.5; f1_score: ensemble_mag1.5 > zscore_mag1.0; f1_score: ensemble_mag1.5 ≈ zscore_mag1.5; f1_score: ensemble_mag2.0 > ensemble_mag0.5; f1_score: ensemble_mag2.0 > ensemble_mag1.0; f1_score: ensemble_mag2.0 > ensemble_mag1.5; f1_score: ensemble_mag2.0 > zscore_mag0.5; f1_score: ensemble_mag2.0 > zscore_mag1.0; f1_score: ensemble_mag2.0 > zscore_mag1.5; f1_score: ensemble_mag2.0 ≈ zscore_mag2.0; f1_score: ensemble_mag2.5 > ensemble_mag0.5; f1_score: ensemble_mag2.5 > ensemble_mag1.0; f1_score: ensemble_mag2.5 > ensemble_mag1.5; f1_score: ensemble_mag2.5 > ensemble_mag2.0; f1_score: ensemble_mag2.5 > zscore_mag0.5; f1_score: ensemble_mag2.5 > zscore_mag1.0; f1_score: ensemble_mag2.5 > zscore_mag1.5; f1_score: ensemble_mag2.5 ≈ zscore_mag2.0; f1_score: ensemble_mag2.5 ≈ zscore_mag2.5; f1_score: zscore_mag1.0 > ensemble_mag0.5; f1_score: zscore_mag1.0 > zscore_mag0.5; f1_score: zscore_mag1.5 > ensemble_mag0.5; f1_score: zscore_mag1.5 > ensemble_mag1.0; f1_score: zscore_mag1.5 > zscore_mag0.5; f1_score: zscore_mag1.5 > zscore_mag1.0; f1_score: zscore_mag2.0 > ensemble_mag0.5; f1_score: zscore_mag2.0 > ensemble_mag1.0; f1_score: zscore_mag2.0 > ensemble_mag1.5; f1_score: zscore_mag2.0 > zscore_mag0.5; f1_score: zscore_mag2.0 > zscore_mag1.0; f1_score: zscore_mag2.0 > zscore_mag1.5; f1_score: zscore_mag2.0 ≈ zscore_mag2.5; f1_score: zscore_mag2.5 > ensemble_mag0.5; f1_score: zscore_mag2.5 > ensemble_mag1.0; f1_score: zscore_mag2.5 > ensemble_mag1.5; f1_score: zscore_mag2.5 > ensemble_mag2.0; f1_score: zscore_mag2.5 > zscore_mag0.5; f1_score: zscore_mag2.5 > zscore_mag1.0; f1_score: zscore_mag2.5 > zscore_mag1.5; precision: ensemble_mag0.5 ≈ zscore_mag0.5; precision: ensemble_mag1.0 > ensemble_mag0.5; precision: ensemble_mag1.0 > zscore_mag0.5; precision: ensemble_mag1.5 > ensemble_mag0.5; precision: ensemble_mag1.5 > ensemble_mag1.0; precision: ensemble_mag1.5 > zscore_mag0.5; precision: ensemble_mag1.5 ≈ zscore_mag1.0; precision: ensemble_mag2.0 > ensemble_mag0.5; precision: ensemble_mag2.0 > ensemble_mag1.0; precision: ensemble_mag2.0 > ensemble_mag1.5; precision: ensemble_mag2.0 > zscore_mag0.5; precision: ensemble_mag2.0 > zscore_mag1.0; precision: ensemble_mag2.0 ≈ zscore_mag1.5; precision: ensemble_mag2.5 > ensemble_mag0.5; precision: ensemble_mag2.5 > ensemble_mag1.0; precision: ensemble_mag2.5 > ensemble_mag1.5; precision: ensemble_mag2.5 > ensemble_mag2.0; precision: ensemble_mag2.5 > zscore_mag0.5; precision: ensemble_mag2.5 > zscore_mag1.0; precision: ensemble_mag2.5 ≈ zscore_mag1.5; precision: ensemble_mag2.5 ≈ zscore_mag2.0; precision: zscore_mag1.0 > ensemble_mag0.5; precision: zscore_mag1.0 > ensemble_mag1.0; precision: zscore_mag1.0 > zscore_mag0.5; precision: zscore_mag1.5 > ensemble_mag0.5; precision: zscore_mag1.5 > ensemble_mag1.0; precision: zscore_mag1.5 > ensemble_mag1.5; precision: zscore_mag1.5 > zscore_mag0.5; precision: zscore_mag1.5 > zscore_mag1.0; precision: zscore_mag2.0 > ensemble_mag0.5; precision: zscore_mag2.0 > ensemble_mag1.0; precision: zscore_mag2.0 > ensemble_mag1.5; precision: zscore_mag2.0 > ensemble_mag2.0; precision: zscore_mag2.0 > zscore_mag0.5; precision: zscore_mag2.0 > zscore_mag1.0; precision: zscore_mag2.0 > zscore_mag1.5; precision: zscore_mag2.0 ≈ zscore_mag2.5; precision: zscore_mag2.5 > ensemble_mag0.5; precision: zscore_mag2.5 > ensemble_mag1.0; precision: zscore_mag2.5 > ensemble_mag1.5; precision: zscore_mag2.5 > ensemble_mag2.0; precision: zscore_mag2.5 > ensemble_mag2.5; precision: zscore_mag2.5 > zscore_mag0.5; precision: zscore_mag2.5 > zscore_mag1.0; precision: zscore_mag2.5 > zscore_mag1.5; recall: ensemble_mag0.5 > zscore_mag0.5; recall: ensemble_mag0.5 ≈ zscore_mag1.0; recall: ensemble_mag1.0 > ensemble_mag0.5; recall: ensemble_mag1.0 > zscore_mag0.5; recall: ensemble_mag1.0 > zscore_mag1.0; recall: ensemble_mag1.0 > zscore_mag1.5; recall: ensemble_mag1.0 ≈ zscore_mag2.0; recall: ensemble_mag1.0 ≈ zscore_mag2.5; recall: ensemble_mag1.5 > ensemble_mag0.5; recall: ensemble_mag1.5 > ensemble_mag1.0; recall: ensemble_mag1.5 > zscore_mag0.5; recall: ensemble_mag1.5 > zscore_mag1.0; recall: ensemble_mag1.5 > zscore_mag1.5; recall: ensemble_mag1.5 > zscore_mag2.0; recall: ensemble_mag1.5 > zscore_mag2.5; recall: ensemble_mag1.5 ≈ ensemble_mag2.0; recall: ensemble_mag2.0 > ensemble_mag0.5; recall: ensemble_mag2.0 > ensemble_mag1.0; recall: ensemble_mag2.0 > zscore_mag0.5; recall: ensemble_mag2.0 > zscore_mag1.0; recall: ensemble_mag2.0 > zscore_mag1.5; recall: ensemble_mag2.0 > zscore_mag2.0; recall: ensemble_mag2.0 > zscore_mag2.5; recall: ensemble_mag2.0 ≈ ensemble_mag2.5; recall: ensemble_mag2.5 > ensemble_mag0.5; recall: ensemble_mag2.5 > ensemble_mag1.0; recall: ensemble_mag2.5 > ensemble_mag1.5; recall: ensemble_mag2.5 > zscore_mag0.5; recall: ensemble_mag2.5 > zscore_mag1.0; recall: ensemble_mag2.5 > zscore_mag1.5; recall: ensemble_mag2.5 > zscore_mag2.0; recall: ensemble_mag2.5 > zscore_mag2.5; recall: zscore_mag1.0 > zscore_mag0.5; recall: zscore_mag1.5 > ensemble_mag0.5; recall: zscore_mag1.5 > zscore_mag0.5; recall: zscore_mag1.5 > zscore_mag1.0; recall: zscore_mag1.5 ≈ zscore_mag2.0; recall: zscore_mag2.0 > ensemble_mag0.5; recall: zscore_mag2.0 > zscore_mag0.5; recall: zscore_mag2.0 > zscore_mag1.0; recall: zscore_mag2.0 ≈ zscore_mag2.5; recall: zscore_mag2.5 > ensemble_mag0.5; recall: zscore_mag2.5 > zscore_mag0.5; recall: zscore_mag2.5 > zscore_mag1.0; recall: zscore_mag2.5 > zscore_mag1.5",
       "observed": [
-        "data_generation.py",
-        "evaluation.py",
-        "parameters.py"
+        "research_parameters.py"
       ]
     }
   },
   "order": [
     [
-      "I:baseline_zscore.py",
-      "I:evaluation.py"
-    ],
-    [
-      "I:baseline_zscore.py",
-      "R:run"
-    ],
-    [
       "I:data_generation.py",
-      "I:experiment_run.py"
+      "I:experiment.py"
     ],
     [
       "I:data_generation.py",
       "R:run"
     ],
     [
-      "I:ensemble_rsd.py",
-      "I:evaluation.py"
-    ],
-    [
-      "I:ensemble_rsd.py",
-      "R:run"
-    ],
-    [
       "I:evaluation.py",
-      "I:experiment_run.py"
+      "I:experiment.py"
     ],
     [
       "I:evaluation.py",
       "R:run"
     ],
     [
-      "I:experiment_run.py",
+      "I:experiment.py",
       "R:run"
     ],
     [
-      "I:parameters.py",
+      "I:random_subspace_detector.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:random_subspace_detector.py",
+      "R:run"
+    ],
+    [
+      "I:research_parameters.py",
       "I:data_generation.py"
     ],
     [
-      "I:parameters.py",
-      "I:experiment_run.py"
+      "I:research_parameters.py",
+      "I:experiment.py"
     ],
     [
-      "I:parameters.py",
+      "I:research_parameters.py",
+      "I:random_subspace_detector.py"
+    ],
+    [
+      "I:research_parameters.py",
+      "I:zscore_detector.py"
+    ],
+    [
+      "I:research_parameters.py",
+      "R:run"
+    ],
+    [
+      "I:zscore_detector.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:zscore_detector.py",
       "R:run"
     ],
     [

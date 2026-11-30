@@ -28,7 +28,9 @@ faulthandler.dump_traceback_later(int(os.environ["ADK_DUMP_S"]), file=sys.stderr
 try:
     fn = None
     declared = os.environ.get("ADK_ENTRYPOINT", "")
-    if declared:
+    if os.environ.get("ADK_ONLY_PLOTS"):
+        pass  # the experiment already ran and its results were checked; only the figures now
+    elif declared:
         file_part, _, func_name = declared.rpartition(":") if declared.count(":") > 1 else declared.partition(":")
         entry_path = Path(file_part)
         sys.path.insert(0, str(entry_path.parent))
@@ -90,13 +92,18 @@ def execute_workspace_experiment(
     timeout: int = EXPERIMENT_TIMEOUT_S,
     entrypoint: str | None = None,
     plots: str | None = None,
+    only_plots: bool = False,
 ) -> dict[str, Any]:
     """Run the experiment. `entrypoint` is the plan's declaration `path/to/file.py:function` (function defaults to
     `main`); without it there is nothing to run (no guessing by file name, §XIII F5). `plots` (`path.py:function`, optional) is the
-    plan's figures function, called without arguments after a successful experiment (§XIII F2)."""
+    plan's figures function, called without arguments after a successful experiment (§XIII F2). `only_plots`: the
+    experiment already ran (its results.csv was checked); run the figures function alone on it."""
     workspace = Path(workspace_dir).resolve()
     env = os.environ.copy()
     env.pop("ADK_PLOTS", None)
+    env.pop("ADK_ONLY_PLOTS", None)
+    if only_plots:
+        env["ADK_ONLY_PLOTS"] = "1"
     if plots:
         plots_file, _, plots_func = plots.partition(":")
         plots_path = (workspace / plots_file).resolve()
@@ -120,7 +127,7 @@ def execute_workspace_experiment(
         [str(workspace), str(workspace / "code"), str(workspace / "src"), str(entry_file.parent), env.get("PYTHONPATH", "")]
     )
     pasted = workspace / "results.csv"
-    if pasted.exists():
+    if pasted.exists() and not only_plots:
         pasted.unlink()
     try:
         proc = subprocess.run(

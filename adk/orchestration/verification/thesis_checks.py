@@ -9,6 +9,7 @@ from pathlib import Path
 
 from adk.hypergraph import Hypergraph
 from adk.orchestration import agent_texts as texts
+from adk.orchestration.common import GAPS_SECTION_TITLE
 from adk.orchestration.verification.factual_audit import _chapter_number
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, FRONT_MATTER
 from adk.tools.verification.literal_numbers import literature_numbers_without_pointer, project_values, typed_project_numbers
@@ -17,12 +18,14 @@ _CHAPTER_HEADING = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
 
 
 def chapter_sections(thesis_text: str) -> dict[int, str]:
-    """Chapter number -> its text (from its `## ` heading to the next one)."""
+    """Chapter number -> its text (from its `## ` heading to the next one). A heading without a number is the chapter
+    of its place (the k-th heading is chapter k, as for the PDF): `## Wnioski` was outside every check of its
+    chapter (the mock of 03, 30.11). The harness's own gaps section is no chapter."""
     heads = list(_CHAPTER_HEADING.finditer(thesis_text))
     sections: dict[int, str] = {}
     for i, m in enumerate(heads):
-        number = _chapter_number(m.group(1))
-        if number is not None:
+        number = None if m.group(1).strip() == GAPS_SECTION_TITLE else _chapter_number(m.group(1)) or i + 1
+        if number is not None and number not in sections:
             sections[number] = thesis_text[m.end(): heads[i + 1].start() if i + 1 < len(heads) else len(thesis_text)]
     return sections
 

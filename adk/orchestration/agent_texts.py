@@ -104,6 +104,14 @@ IMPORT_HINT = " -- add the import line `{}` at the top of the file"  # D2: the o
 EXPERIMENT_NO_RESULTS = "The experiment did not produce results.csv: the entrypoint must compute the declared metrics and write them to results.csv in the workspace root"
 
 
+def experiment_metrics_missing(missing: list[str]) -> str:
+    what = f"no row for the declared metric(s) {', '.join(missing)}" if missing else "no rows"
+    return (
+        f"The experiment exited cleanly but results.csv has {what}: it measured nothing. Do not catch the errors of a "
+        "run and go on: let an exception stop the experiment so its traceback shows the cause"
+    )
+
+
 DOCUMENT_OUTLINE_LABEL = "[DOCUMENT OUTLINE (headings)]:"
 DOCUMENT_TAIL_LABEL = "[LAST 600 CHARACTERS OF DOCUMENT]:"
 POINTER_CHAPTERS_LABEL = "[CURRENT CONTENT OF THE CHAPTERS WITH THE POINTERS NAMED IN THE TASK]:"
@@ -231,6 +239,12 @@ def results_format_broken(missing: list[str], extra: list[str], repeated: list[s
         f"results.csv {'; '.join(parts)}. The file has exactly the columns method,metric,value (optional "
         "std_dev,n_runs) and one row per method and metric: aggregate the repetitions into that row (value = mean, "
         "std_dev, n_runs) instead of writing a row per run."
+        + (
+            " A method that does not depend on the setting a loop varies (a baseline run once for every weight or "
+            "size) is written once, outside that loop; a value per setting names the setting in `method` "
+            "(`astar_w1.5`, `astar_w2.0`)."
+            if repeated else ""
+        )
     )
 
 
@@ -243,6 +257,14 @@ def metric_degenerate(metric: str) -> str:
         f"Metric '{metric}' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in "
         "the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never "
         "updated) and fix it there, not by changing how the number is written."
+    )
+
+
+def method_degenerate(method: str, metrics: list[str]) -> str:
+    return (
+        f"Method '{method}' is exactly 0 in every run (std_dev 0) for {', '.join(metrics)}: it measures nothing. Find "
+        "the cause in the module of this method (a detector that never flags, a model that never predicts) and fix it "
+        "there, not by changing how the number is written."
     )
 
 
@@ -542,6 +564,12 @@ def replan_failed_instruction(failed: list[str], uncovered: list[str] | None = N
 def replan_latest_errors(errors: list[str]) -> str:
     """Appended by the harness to a re-planned task: the findings it has to clear, whatever the planner wrote."""
     return "\n\nThe last verification of this file reported (all of it must be fixed):\n- " + "\n- ".join(errors)
+
+
+def chapter_pointers_broken(findings: list[str]) -> str:
+    """Appended by the harness to a chapter sent back because a pointer in it does not resolve now (written before
+    its file existed, the check waited; a later chapter's verification found it)."""
+    return "\n\nA pointer in this chapter does not resolve. Fix these and keep the rest of the text:\n" + "\n".join(f"- {f}" for f in findings)
 
 
 def results_conclusions_changed(was: str, now: str) -> str:

@@ -42,6 +42,22 @@ def load_dotenv_file(dotenv_path: str | Path | None = None) -> dict[str, str]:
     return loaded
 
 
+CABBAGE_DEFAULT_URL = "https://pkapust.iis.p.lodz.pl/ollama_piat"
+CABBAGE_DEFAULT_MODEL = "qwen3.8:27b"
+
+
+def _cabbage_base() -> str:
+    return os.environ.get("CABBAGE_URL", CABBAGE_DEFAULT_URL).rstrip("/")
+
+
+def _cabbage_headers() -> dict[str, str]:
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    key = os.environ.get("CABBAGE_API_KEY", "")
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
 class LLMConnectionManager:
     """Unified connector for Google Gemini API, local Ollama, and deterministic fallback."""
 
@@ -65,8 +81,8 @@ class LLMConnectionManager:
             return False, [], str(exc)
 
     def resolve_provider(self) -> str:
-        """Determine active provider ('google', 'ollama', or 'mock')."""
-        if self.provider in ("google", "ollama", "mock"):
+        """Determine active provider ('google', 'ollama', 'cabbage' or 'mock'); `cabbage` only when asked for."""
+        if self.provider in ("google", "ollama", "cabbage", "mock"):
             return self.provider
 
         if self.api_key:
@@ -101,6 +117,8 @@ class LLMConnectionManager:
                 "HARNESS_OLLAMA_SML_MODEL",
                 "gemma4:e2b",
             )
+        elif provider == "cabbage":
+            return os.environ.get(f"HARNESS_CABBAGE_{tier_upper}_MODEL", CABBAGE_DEFAULT_MODEL)
         else:
             return f"mock-{model_tier.lower()}"
 
@@ -342,6 +360,60 @@ class LLMConnectionManager:
                     pass
             raise
 
+    def call_cabbage(
+        self,
+        model_name: str,
+        combined_prompt: str,
+        timeout: int = int(os.environ.get("HARNESS_LLM_WALL_CLOCK_LIMIT_S", "600")),
+        system_prompt: str | None = None,
+        user_prompt: str | None = None,
+    ) -> dict[str, Any]:
+        """The `cabbage` provider: an Ollama behind the university proxy (`CABBAGE_URL`, key `CABBAGE_API_KEY` as a
+        Bearer token), reached through `/api/chat` — the endpoint `proxy_test.py` checked. The answer has the shape of
+        `call_ollama`'s: JSON only, no thinking (`CABBAGE_THINK=1` turns it on; it costs tokens and time)."""
+        messages = [{"role": "system", "content": system_prompt}] if system_prompt else []
+        messages.append({"role": "user", "content": user_prompt if user_prompt is not None else combined_prompt})
+        body = {
+            "model": model_name, "messages": messages, "stream": False, "format": "json",
+            "think": os.environ.get("CABBAGE_THINK") == "1",
+            "options": {
+                "num_ctx": int(os.environ.get("CABBAGE_NUM_CTX") or os.environ.get("OLLAMA_NUM_CTX", "32768")),
+                "num_predict": int(os.environ.get("CABBAGE_NUM_PREDICT") or os.environ.get("OLLAMA_NUM_PREDICT", "8192")),
+            },
+        }
+        req = urllib.request.Request(
+            f"{_cabbage_base()}/api/chat", data=json.dumps(body).encode("utf-8"), headers=_cabbage_headers(), method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw_resp = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            print(f"  [CABBAGE HTTP {err.code}] {err.reason}: {err.read().decode('utf-8', errors='ignore')[:500]}", flush=True)
+            raise
+        p_tok, c_tok = int(raw_resp.get("prompt_eval_count") or 0), int(raw_resp.get("eval_count") or 0)
+        done_reason = str(raw_resp.get("done_reason") or "")
+        if done_reason == "length":
+            print(f"  [CABBAGE] Odpowiedź modelu {model_name} ucięta po {c_tok} tokenach (num_predict); JSON będzie niekompletny.", flush=True)
+        return {
+            "status": "ok",
+            "raw_text": (raw_resp.get("message") or {}).get("content") or "{}",
+            "raw_payload": raw_resp,
+            "prompt_tokens": p_tok,
+            "completion_tokens": c_tok,
+            "total_tokens": p_tok + c_tok,
+            "done_reason": done_reason,
+        }
+
+    def _probe_cabbage_tags(self, timeout: float = 5.0) -> tuple[bool, list[str], str | None]:
+        """Whether the proxy answers with this key, and the models it serves."""
+        try:
+            req = urllib.request.Request(f"{_cabbage_base()}/api/tags", headers=_cabbage_headers(), method="GET")
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                return True, [str(m.get("name")) for m in data.get("models", []) if isinstance(m, dict) and m.get("name")], None
+        except Exception as exc:
+            return False, [], str(exc)
+
     def check_llm_access(self) -> dict[str, Any]:
         """Verify availability of Google Gemini API, local Ollama server, and Mock fallback without running benchmarks."""
         dotenv_vars = load_dotenv_file()
@@ -352,6 +424,7 @@ class LLMConnectionManager:
         has_gemini_key = bool(self.api_key)
         ollama_generate_url = os.environ.get("OLLAMA_URL", "http://localhost:11434/api/generate")
         ollama_reachable, ollama_models, ollama_error = self._probe_ollama_tags(timeout=3.0)
+        cabbage = self._probe_cabbage_tags() if self.provider == "cabbage" else (False, [], "not probed (--provider cabbage)")
 
         return {
             "configured_provider": self.provider,
@@ -365,6 +438,13 @@ class LLMConnectionManager:
                 "reachable": ollama_reachable,
                 "installed_models": ollama_models,
                 "error": ollama_error,
+            },
+            "cabbage": {
+                "url": _cabbage_base(),
+                "api_key_present": bool(os.environ.get("CABBAGE_API_KEY")),
+                "reachable": cabbage[0],
+                "installed_models": cabbage[1],
+                "error": cabbage[2],
             },
             "mock": {
                 "available": True,

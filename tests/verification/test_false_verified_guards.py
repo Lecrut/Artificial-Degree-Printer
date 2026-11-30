@@ -258,3 +258,41 @@ def test_a_planned_signature_with_a_literal_default_breaks_the_plan():
     interfaces = {"run.py": '"""Runs."""\n\n\ndef run(steps: int = 500) -> None:\n    """Runs the steps."""\n    ...\n'}
     _specs, found = code_violations(interfaces, "run.py:run")
     assert any(v.rule == "MAGIC_NUMBER" and v.culprit == "run.py" for v in found)
+
+
+def test_one_zero_of_one_method_is_no_proof_that_the_experiment_measures_nothing(tmp_path: Path) -> None:
+    """03 of 29.11: Dijkstra's optimality gap to itself is 0 by definition and failed `weighted_a_star.py` three times.
+    Still caught: a metric 0 for every method, and a method 0 in two metrics (02 of 28.11: F1, precision, recall)."""
+    rows = "method,metric,value,std_dev,n_runs\n"
+    (tmp_path / "results.csv").write_text(
+        rows + "dijkstra,optimality_gap,0.0,0.0,20\ndijkstra,expansions,812.8,13.9,20\n"
+        "astar,optimality_gap,0.9,1.1,20\nastar,expansions,40.7,4.8,20\n",
+        encoding="utf-8",
+    )
+    assert _degenerate_metrics(tmp_path) == []
+    (tmp_path / "results.csv").write_text(
+        rows + "rsd,f1,0.0,0.0,30\nrsd,recall,0.0,0.0,30\nrsd,accuracy,0.95,0.01,30\n"
+        "zscore,f1,0.4,0.1,30\nzscore,recall,0.5,0.1,30\nzscore,accuracy,0.9,0.02,30\n",
+        encoding="utf-8",
+    )
+    [finding] = _degenerate_metrics(tmp_path)
+    assert finding.startswith("Method 'rsd' is exactly 0") and "f1, recall" in finding
+
+
+def test_mathematics_is_not_a_magic_number_a_decision_still_is() -> None:
+    """02 of 29.11: 13 of 22 refusals were `x.ndim == 2` and `2 * np.pi`; `n // 2` (a split) is a decision."""
+    source = "import numpy as np\n\n\ndef f(x):\n    if x.ndim == 2:\n        return 2 * np.pi * x\n    return x // 2\n"
+    assert magic_numbers(source) == ["line 7: 2"]
+
+
+def test_a_wrong_result_that_survived_prompt_evolution_is_not_called_a_harness_bug(tmp_path: Path) -> None:
+    """01 of 29.11: four `HARNESS_BUG_REPORTED` for a minimax that did not prefer the shorter win (`assert 1 == 8`).
+    Repairs stop all the same; the record says the agent is stuck. An exception that survived stays a harness suspect."""
+    import json
+
+    orch, _h = _planned(tmp_path)
+    stuck = orch._report_harness_bug("tests/test_baseline.py::TestMinimaxAgent::test_act_wins:assert", "D2_4")
+    suspect = orch._report_harness_bug("tests/test_trainer.py::test_run:ValueError", "D1_8")
+    assert stuck["source"] == "agent" and "nie błąd harnessu" in stuck["reason"] and suspect["source"] == "harness"
+    events = [json.loads(line)["event"] for line in orch.logger.events_path.read_text(encoding="utf-8").splitlines()]
+    assert "REPAIR_STUCK" in events and "HARNESS_BUG_REPORTED" in events

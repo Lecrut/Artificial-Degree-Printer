@@ -429,3 +429,17 @@ def test_a_missing_name_the_plan_promises_the_neighbour_is_the_neighbours_fault(
     issue = "Import contract violation: experiment.py imports compute_baseline_stats from evaluator.py, which that module does not define. Available in evaluator.py: x."
     assert _neighbour_behind_plan(h, issue) == "evaluator.py"
     assert _neighbour_behind_plan(h, issue.replace("compute_baseline_stats", "invented_name")) is None  # the importer invented it
+
+
+def test_results_a_failed_run_left_on_disk_are_not_judged_for_zeros(tmp_path: Path) -> None:
+    """03 of 29.11: the run was refused for duplicate rows, yet `weighted_a_star.py` failed three times on a zero read
+    from the results.csv that refused run left behind."""
+    orch, _h = _planned(tmp_path)
+    orch.include_docs = False
+    (orch.workspace_dir / "config.py").write_text(config_source(fx.TICTACTOE_CONFIG_AST_NODES), encoding="utf-8")
+    (orch.workspace_dir / "core.py").write_text(fx.TICTACTOE_CORE_CODE, encoding="utf-8")
+    (orch.workspace_dir / "results.csv").write_text("method,metric,value,std_dev,n_runs\nproposed,win_rate,0.0,0.0,400\n", encoding="utf-8")
+    orch._call_agent = lambda _md, *_a, **_k: {"status": "ok", "output": {"status": "PASS", "issues": []}}
+    orch._last_experiment_error = "results.csv has several rows for proposed+win_rate."
+    report = orch._run_verification_step({"task_id": "D1_1", "target_node": "config.py"}, include_docs=False)
+    assert "measures nothing" not in json.dumps(report)

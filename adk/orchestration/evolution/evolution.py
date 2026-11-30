@@ -330,19 +330,29 @@ class EvolutionMixin:
         return {"action": "MUTATE_AGENT", "decision": "MUTATE_AGENT", "details": mut_res}
 
     def _report_harness_bug(self, signature: str, task_id: str) -> dict[str, Any]:
-        """Record a failure that survived prompt evolution as a suspected defect of the harness itself."""
-        files = sorted({line.split(":")[0] for line in signature.splitlines() if ":" in line})
+        """Record a failure that survived prompt evolution as a suspected defect of the harness itself. A wrong result
+        that survived it (only failed assertions) is the agent's code or the test's expectation, not the harness
+        (01 of 29.11: four `HARNESS_BUG_REPORTED` for a minimax that did not prefer the shorter win): repairs stop
+        all the same, and the record says so."""
+        lines = [line for line in signature.splitlines() if ":" in line]
+        files = sorted({line.split(":")[0] for line in lines})
+        wrong_result = bool(lines) and all(line.rsplit(":", 1)[-1].strip() in ("assert", "AssertionError") for line in lines)
         details = {
             "files_in_error": files,
             "signature": signature,
             "task_id": task_id,
-            "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-            "source": "harness",
+            "reason": (
+                "Ten sam zły wynik testu przetrwał zmianę promptu agenta: agent nie znajduje przyczyny (algorytm albo "
+                "oczekiwanie testu); to nie błąd harnessu."
+                if wrong_result else
+                "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie)."
+            ),
+            "source": "agent" if wrong_result else "harness",
         }
-        self._record_evolution_event({"type": "HARNESS_BUG_REPORTED", "details": details})
+        self._record_evolution_event({"type": "REPAIR_STUCK" if wrong_result else "HARNESS_BUG_REPORTED", "details": details})
         print(
-            f"  [PODEJRZENIE BŁĘDU HARNESSU] Zadanie {task_id}: błąd {files or signature[:80]} przetrwał ewolucję promptu. "
-            "Przerywam naprawy tego zadania.",
+            f"  [{'NAPRAWA BEZ POSTĘPU' if wrong_result else 'PODEJRZENIE BŁĘDU HARNESSU'}] Zadanie {task_id}: błąd "
+            f"{files or signature[:80]} przetrwał ewolucję promptu. Przerywam naprawy tego zadania.",
             flush=True,
         )
         return details

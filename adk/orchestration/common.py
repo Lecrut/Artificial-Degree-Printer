@@ -128,17 +128,29 @@ def _result_rows(workspace_dir: Path) -> list[dict[str, str]]:
 
 
 def _degenerate_metrics(workspace_dir: Path) -> list[str]:
-    """Metrics that are exactly 0 with no spread over several runs: the pipeline measures nothing (2026-11-23, 01: a
-    game environment that never ended the game gave `win_rate` 0.0 in 3 of 3 runs and every gate passed)."""
-    found: list[str] = []
+    """What measures nothing: a metric that is exactly 0 with no spread over several runs for every method that reports
+    it (2026-11-23, 01: a game that never ended gave `win_rate` 0.0 in 3 of 3 runs and every gate passed), or a method
+    that is such a 0 in two metrics or more (02 of 28.11: the proposed detector, F1, precision and recall 0). One zero
+    of one method is no proof: the optimality gap of the reference method to itself is 0 by definition (03 of 29.11:
+    Dijkstra's gap failed `weighted_a_star.py` three times)."""
+    reported: dict[str, set[str]] = {}  # metric -> methods that report it
+    zero: dict[str, set[str]] = {}  # metric -> methods for which it is a constant 0
     for row in _result_rows(workspace_dir) if workspace_dir.exists() else []:
         try:
             value, spread, runs = float(row["value"]), float(row.get("std_dev") or 0), float(row.get("n_runs") or 0)
         except (KeyError, TypeError, ValueError):
             continue
+        metric, method = str(row["metric"]).strip(), str(row.get("method") or "").strip()
+        reported.setdefault(metric, set()).add(method)
         if value == 0.0 and spread == 0.0 and runs >= 2:
-            found.append(texts.metric_degenerate(str(row["metric"]).strip()))
-    return list(dict.fromkeys(found))
+            zero.setdefault(metric, set()).add(method)
+    found = [texts.metric_degenerate(m) for m, methods in zero.items() if methods == reported[m]]
+    by_method: dict[str, list[str]] = {}
+    for metric, methods in zero.items():
+        for method in sorted(methods) if methods != reported[metric] else []:
+            by_method.setdefault(method, []).append(metric)
+    found += [texts.method_degenerate(method, metrics) for method, metrics in by_method.items() if len(metrics) >= 2]
+    return found
 
 
 def _declared_vs_measured_metrics(declared: list[str], workspace_dir: Path) -> list[str]:
@@ -216,8 +228,9 @@ class _RunState:
 
 
 def _agent_for_path(rel_path: str) -> str:
-    """Default builder for a file: tests to the tester, documents to the writer, other code to the coder."""
-    name = Path(rel_path).name.lower()
+    """Default builder for a file: tests to the tester, documents to the writer, other code to the coder. A chapter
+    (`thesis.md#ch3`) is its document's."""
+    name = Path(rel_path.partition("#")[0]).name.lower()
     if name.endswith((".md", ".tex", ".bib")):
         return "seed_writer"
     if name.startswith("test_") or name.endswith("_test.py"):

@@ -85,4 +85,3 @@ Do not include conversational filler or explanatory prose outside the JSON objec
 
 ## LEARNED RULES AND CONSTRAINTS
 - **RULE**: Always preserve strict AST signature, parameter, and return type compatibility across exported symbols.
-- **RULE**: When implementing an `act` method that consumes an observation dictionary and raises a ValueError for missing keys, explicitly verify the observation's structure against expected requirements and construct or sanitize the input state before processing, because external callers may pass malformed or underspecified observations.

@@ -46,8 +46,9 @@ def pdf_error_location(log_text: str, workspace: Path) -> str:
 
 
 def _chapter_number(heading: str) -> int | None:
-    """The number in `Rozdział 3`, `Chapter 3` or `Rozdział III` (the writer numbers in both ways); None without one."""
-    found = re.search(r"(?:rozdzia[łl]|chapter)\s+(\d+|[ivx]+)\b", heading.lower())
+    """The number in `Rozdział 3`, `Chapter 3`, `Rozdział III` or a leading `2.` (03 of 29.11: `## 2. Literatura i luka
+    badawcza` was no chapter for any check); None without one."""
+    found = re.search(r"(?:rozdzia[łl]|chapter)\s+(\d+|[ivx]+)\b", heading.lower()) or re.match(r"\s*(\d+)[.:)]\s", heading)
     if not found:
         return None
     token = found.group(1)

@@ -18,7 +18,7 @@ from adk.tools.building import (
     edit_document_section,
 )
 from adk.tools.building.ast_editor import MODULE_ALIASES, declared_names, split_existing_symbols, whole_module_loss
-from adk.tools.building.doc_editor import split_section_title
+from adk.tools.building.doc_editor import _extract_subsection_nums, split_section_title
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, ABSTRACT_KEYS
 from adk.orchestration.common import (
     _normalized_files,
@@ -28,6 +28,28 @@ from adk.orchestration.common import (
     THESIS_FILE,
     _METADATA_KEYS,
 )
+
+
+_NUMBERED = re.compile(r"^\s*(?:(?:rozdzia[łl]|chapter)\s+\d+|\d+[.:)])\s*[:.\-–—]?\s*", re.IGNORECASE)
+
+
+def _numbered_chapter_title(title: str, chapters: list[Any], literature: bool = False) -> str:
+    """`Wnioski` -> `Rozdział 5: Wnioski` for a planned chapter (by its title, or the literature chapter for the
+    literature stage); a title that numbers itself keeps its number. A chapter without a number was appended where
+    it was written and outside every check of its chapter (the mock of 03, 30.11: the literature chapter came first)."""
+    if _extract_subsection_nums(title) is not None:
+        return title  # `3.2 Formalizm` is a part of chapter 3, placed by the document editor
+    bare = _NUMBERED.sub("", title.strip(), count=1)
+    if bare != title.strip() and re.match(r"^\s*(?:rozdzia[łl]|chapter)\s+\d+", title, re.IGNORECASE):
+        return title
+    planned = [c for c in chapters if isinstance(c, dict) and str(c.get("title") or "").strip()]
+    match = next((c for c in planned if str(c["title"]).strip().lower() == bare.lower()), None)
+    if match is None and literature:
+        match = next((c for c in planned if c.get("role") == "literature"), None)
+    if match is None:
+        number = re.match(r"^\s*(\d+)[.:)]", title)
+        return f"Rozdział {number.group(1)}: {bare}" if number else title
+    return f"Rozdział {match.get('index') or planned.index(match) + 1}: {match['title']}"
 
 
 def _plain_symbol(raw: str) -> tuple[str, str | None]:
@@ -153,7 +175,11 @@ class WriteGateMixin:
         # Test files a coder tried to write: skipped, the rest of the answer kept (N2, 2026-11-15: once a failed
         # assertion became the code's fault, the coder "fixed" it 7 times by rewriting the test instead).
         role_skipped: list[str] = []
-        coder = agent.startswith("seed_coder")
+        # The role is the task's, not the agent's name: an agent created by evolution (`dyn_*_specialist`) wrote
+        # tests of its own module unchecked, and a split tester `seed_coder_unit_testing` counted as a coder (the
+        # mock of 03, 30.11). A task on a code module is a coder's; the harness writing stubs is no agent.
+        target_name = Path(node_path).name
+        coder = agent != "harness" and node_path.endswith(".py") and not (target_name.startswith("test_") or target_name.endswith("_test.py"))
 
         def _canonical(rel: str) -> str:
             """Workspace-relative path as the agent meant it (N3, 2026-11-15): a leading `workspace/` or `./` is the
@@ -322,11 +348,14 @@ class WriteGateMixin:
 
         if self.include_docs:
             doc_target = full_file_path if node_path.endswith((".md", ".tex")) else (self.workspace_dir / "thesis.md")
+            blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
+            chapters = blueprint.get("planned_chapters") if isinstance(blueprint, dict) and isinstance(blueprint.get("planned_chapters"), list) else []
 
             # literature review (researchers); the discoverer extends the background section instead of replacing it
             lit_section = llm_output.get("literature_review_section")
             if isinstance(lit_section, str) and lit_section.strip():
                 sec_title, body = split_section_title(str(llm_output.get("section_title") or "Analiza Stanu Wiedzy (SOTA)"), lit_section)
+                sec_title = _numbered_chapter_title(sec_title, chapters, literature=True)
                 lit_section = body = self._known_citations_only(body)
                 if str(llm_output.get("research_stage") or "").strip().lower() == "discoverer" and doc_target.exists():
                     m_sec = re.search(
@@ -351,6 +380,7 @@ class WriteGateMixin:
                     body = sec.get("section_content") or sec.get("content")
                     if title and isinstance(body, str) and body.strip():
                         title, body = split_section_title(str(title), body)
+                        title = _numbered_chapter_title(title, chapters)
                         body = self._known_citations_only(body)
                         _remember(doc_target)
                         edit_document_section(doc_target, str(title), body)

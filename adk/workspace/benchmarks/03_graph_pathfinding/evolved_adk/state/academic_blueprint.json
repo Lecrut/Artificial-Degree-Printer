@@ -1,50 +1,8 @@
 {
-  "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
-  "thesis_statement": "Ważony algorytm A* z heurystyką oktylną rozwija istotnie mniej węzłów niż algorytm Dijkstry przy tym samym koszcie ścieżki (optymalności) w siatkach o umiarkowanej gęstości przeszkód; jeśli optymalność jest kompromisowana, wzrost kosztu ścieżki jest proporcjonalny do spadku liczby rozwinętych węzłów.",
-  "baseline_comparison": "Algorytm Dijkstry (bazowa implementacja z core.py) porównywany bezpośrednio z proponowanym ważonym A* na tych samych siatkach i parach start/koniec.",
-  "baseline_source": "none: The prompt explicitly requires comparison with the existing baseline implementation ('porównywać się z nią samą, a nie z jej ponowną implementacją'), and no literature paper provides a standard Dijkstra implementation for this specific grid domain that fits the time limit better than reusing the existing code.",
-  "parameters": "config.py",
-  "metrics": [
-    "avg_nodes_expanded",
-    "avg_path_cost",
-    "optimality_gap"
-  ],
-  "planned_chapters": [
-    {
-      "index": 1,
-      "title": "Wprowadzenie",
-      "focus": "Problem wyszukiwania ścieżki na siatkach z przeszkodami, ograniczenia algorytmów przeszukiwania niekierowanego (Dijkstra) i korzyści heurystyk, teza artykułu.",
-      "role": "introduction"
-    },
-    {
-      "index": 2,
-      "title": "Metodyka",
-      "focus": "Opis algorytmu Dijkstry (bazowego), opis proponowanego ważonego A* z heurystyką oktylną, definicja metryk (liczba rozwinętych węzłów, koszt ścieżki, odchylenie od optymalności).",
-      "role": "method"
-    },
-    {
-      "index": 3,
-      "title": "Eksperymenty i Wyniki",
-      "focus": "Konfiguracja eksperymentu (rozmiamy siatek, gęstości), analiza wyników statystycznych, wykresy porównawcze wpływającej wagi heurystyki na wydajność.",
-      "role": "experiments"
-    },
-    {
-      "index": 4,
-      "title": "Wnioski",
-      "focus": "Podsumowanie skuteczności ważonej heurystyki oktywnej w kontekście kompromisu między szybkością a optymalnością.",
-      "role": "conclusions"
-    }
-  ],
-  "entrypoint": "experiment.py:run_experiment",
-  "plots": "plot_results.py:plot_results",
-  "interfaces": {
-    "config.py": "\"\"\"Holds all research parameters (grid size variations, obstacle density, repetitions, seeds, weights) for experiment configuration.\"\"\"\n\n\nfrom typing import List\n\n\nCELL_FREE: int = 0\nCELL_OBSTACLE: int = 1\nSEED: int = 42\nREPETITIONS: int = 10\nA_STAR_WEIGHT: float = 2.0\nOCTILE_DIST_SCALE: float = 1.0\nGRID_SIZE: int = 50\nOBSTACLE_DENSITY: float = 0.3\nSIZES: List[int] = [20, 50, 80]\nDENSITIES: List[float] = [0.1, 0.3, 0.5]\n",
-    "grid_generator.py": "\"\"\"Wraps the obstacle grid generation logic to produce valid start/goal pairs on free cells, utilizing parameters from config.py.\"\"\"\n\n\nimport random\nfrom typing import List, Tuple\n\n\ndef generate_grid(size: int, density: float, seed_offset: int) -> tuple[list[list[int]], tuple[int, int], tuple[int, int]]:\n    \"\"\"Generates a square grid of size `size` x `size` containing obstacles. The grid is represented as a 2D list of integers where CELL_FREE (0) represents a free cell and CELL_OBSTACLE (1) represents an obstacle. Obstacles are placed randomly with probability `density`. Reproducibility is ensured by initializing a local random.Random instance using the provided `seed_offset` directly (assuming a fixed base seed context or unique offsets). Returns a tuple containing: 1) the generated grid structure, 2) the start coordinate (row, col), and 3) the goal coordinate (row, col), both guaranteed to be on free cells. If `size` is too small or density too high such that valid start/goal pairs cannot be found, raises ValueError.\"\"\"\n    ...\n\n\ndef get_free_cells(grid: list[list[int]]) -> list[tuple[int, int]]:\n    \"\"\"Returns a list of all free cell coordinates (row, col) from the grid where the value is CELL_FREE (0). The order is row-major. Returns an empty list if no free cells exist.\"\"\"\n    ...\n",
-    "base_solver.py": "\"\"\"Wraps the existing baseline Dijkstra implementation for direct comparison.\"\"\"\n\n\nimport math\nfrom typing import List, Tuple\n\n\ndef dijkstra_search(grid: List[List[int]], start: Tuple[int, int], goal: Tuple[int, int]) -> Tuple[float, int]:\n    \"\"\"Finds the shortest path on a grid using the baseline Dijkstra algorithm.\n\n    Operates on an 8-directional movement model (horizontal, vertical, and diagonal) with costs of 1.0 for orthogonal moves and sqrt(2) for diagonal moves. The grid is represented as a 2D list where 0 indicates free space and non-zero values indicate obstacles.\n\n    Returns:\n    - A tuple containing:\n      - cost (float): The total cost of the shortest path found. Returns float('inf') if no path exists or if start/goal are invalid.\n      - nodes_expanded (int): The number of nodes popped from the priority queue during the search. This serves as the metric for computational effort.\n\n    Edge cases:\n    - If `start` equals `goal`, returns cost 0.0 and nodes_expanded 1.\n    - If `start` or `goal` is outside grid boundaries, returns (float('inf'), 0).\n    - If `start` or `goal` corresponds to an obstacle (non-zero value), returns (float('inf'), 0).\n    - If no path exists between valid `start` and `goal` nodes, returns (float('inf'), nodes_expanded).\"\"\"\n    ...\n",
-    "weighted_solver.py": "\"\"\"Implements the proposed Weighted Octile A* algorithm using the octile distance heuristic.\"\"\"\n\n\nfrom typing import Tuple, List\nimport heapq\nfrom config import OCTILE_DIST_SCALE\n\n\ndef weighted_a_star(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]:\n    \"\"\"Finds the path from `start` to `goal` on `grid` using Weighted Octile A*.\n\n    Uses the octile distance heuristic scaled by `weight` and the module-level constant `OCTILE_DIST_SCALE` to prioritize search towards the goal. The f-cost is calculated as g_cost + weight * octile_distance * OCTILE_DIST_SCALE. Returns a tuple `(cost, nodes_expanded)` where `cost` is the actual path cost (sum of edge weights: 1 for orthogonal steps, sqrt(2) for diagonal steps) and `nodes_expanded` is the number of nodes popped from the priority queue during expansion. If no path exists between start and goal, returns `(float('inf'), nodes_expanded)` to be consistent with the baseline solver's return convention for unreachable pairs.\"\"\"\n    ...\n",
-    "experiment.py": "\"\"\"Runs the experiment loop over grid configurations and seeds, computing pathfinding metrics for both Dijkstra and Weighted A* algorithms, and writes aggregated results to a CSV file.\"\"\"\n\n\nimport csv\nimport os\nfrom typing import List, Dict, Any\nfrom config import GRID_SIZE, OBSTACLE_DENSITY, SEED, REPETITIONS, A_STAR_WEIGHT, OCTILE_DIST_SCALE, SIZES, DENSITIES\nfrom grid_generator import generate_grid\nfrom base_solver import dijkstra_search\nfrom weighted_solver import weighted_a_star\n\n\nRESULTS_PATH: str = 'results.csv'\n\n\ndef run_experiment() -> None:\n    \"\"\"Executes the full experiment: iterates over all combinations of grid sizes in `SIZES` and obstacle densities in `DENSITIES`. For each configuration, runs `REPETITIONS` trials. In each trial, generates a grid using a unique seed derived from `SEED` and the iteration index, then calls both `dijkstra_search` and `weighted_a_star` with the provided start/goal coordinates and weight parameters. Collects the path cost and nodes expanded metrics for both methods per repetition. After all trials are complete, aggregates the results by computing the mean of each metric for each method and configuration, and calculates the optimality gap (difference from Dijkstra's cost) for the Weighted A* method. Writes the final aggregated data to `RESULTS_PATH` as a CSV file with columns strictly named: `method`, `metric`, `value`. One row is written per method per metric. Specifically, it writes rows for `dijkstra` and `weighted_a_star` with metrics `avg_nodes_expanded`, `avg_path_cost`, and `optimality_gap`. The file is overwritten on each run. Ensures the directory for `RESULTS_PATH` exists.\"\"\"\n    ...\n",
-    "plot_results.py": "\"\"\"Module to read experimental results from a CSV file and generate comparative visualizations for the IEEE paper.\"\"\"\n\n\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nimport pandas as pd\nfrom pathlib import Path\n\n\ndef plot_results() -> None:\n    \"\"\"Reads results.csv from the workspace root, generates comparison figures for Dijkstra vs Weighted A* performance (nodes expanded and path cost), and saves them to the figures/ directory. Ensures figures are saved in a non-interactive backend environment.\"\"\"\n    ...\n"
-  },
+  "thesis_type": "paper",
+  "template_name": "paper_ieee",
+  "template_certain": true,
+  "thesis_title": "[DOCUMENT FORMAT: Artykuł Naukowy IEEE Conference Paper | thesis_type=paper | template_name=paper_ieee (IEEEtran.cls)]\nTemat pracy w języku polskim\nHeurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową\nTemat pracy w języku angielskim\nHeuristic Pathfinding Optimization on Spatial Grids: Weighted Octile A* vs. Dijkstra\nZakres pracy\n\nPunktem wyjścia jest istniejący projekt wyszukiwania ścieżek na siatkach z przeszkodami, zawierający generator siatek oraz bazową implementację algorytmu Dijkstry dla ośmiu kierunków ruchu (krok prosty kosztuje 1, krok po przekątnej pierwiastek z 2). Projekt należy rozbudować, zachowując działanie wersji bazowej, i porównywać się z nią samą, a nie z jej ponowną implementacją.\n\nCelem artykułu jest sprawdzenie, czy ważony algorytm A*, w którym priorytet węzła to dotychczasowy koszt dojścia powiększony o odległość oktylową do celu pomnożoną przez wagę, rozwija mniej węzłów niż algorytm bazowy i jakim kosztem w optymalności znalezionej ścieżki. Parametry, rozmiary i gęstość siatek, liczbę powtórzeń i ziaren losowości, metryki oraz kryterium sukcesu należy dobrać i uzasadnić samodzielnie. Nowy kod powinien składać się z małych modułów o jednym zadaniu, pokrytych testami jednostkowymi, a wszystkie wyniki powinny pochodzić z jednego, powtarzalnego eksperymentu.\n\nArtykuł powinien przedstawić tło (algorytmy Dijkstry i A*, dopuszczalność heurystyki), opis eksperymentu, wyniki na wykresach oraz wnioski. Każda liczba podana w tekście musi wynikać z kodu albo z wyników eksperymentu.",
   "literature_recon": {
     "thesis_type": "paper",
     "research_routing": [
@@ -91,36 +49,5 @@
       "bokan2024slope"
     ],
     "citation_source": "arxiv"
-  },
-  "thesis_type": "paper",
-  "template_name": "paper_ieee",
-  "template_certain": true,
-  "table_of_contents": {
-    "chapters": [
-      {
-        "index": 1,
-        "title": "Wprowadzenie",
-        "focus": "Problem wyszukiwania ścieżki na siatkach z przeszkodami, ograniczenia algorytmów przeszukiwania niekierowanego (Dijkstra) i korzyści heurystyk, teza artykułu.",
-        "role": "introduction"
-      },
-      {
-        "index": 2,
-        "title": "Metodyka",
-        "focus": "Opis algorytmu Dijkstry (bazowego), opis proponowanego ważonego A* z heurystyką oktylną, definicja metryk (liczba rozwinętych węzłów, koszt ścieżki, odchylenie od optymalności).",
-        "role": "method"
-      },
-      {
-        "index": 3,
-        "title": "Eksperymenty i Wyniki",
-        "focus": "Konfiguracja eksperymentu (rozmiamy siatek, gęstości), analiza wyników statystycznych, wykresy porównawcze wpływającej wagi heurystyki na wydajność.",
-        "role": "experiments"
-      },
-      {
-        "index": 4,
-        "title": "Wnioski",
-        "focus": "Podsumowanie skuteczności ważonej heurystyki oktywnej w kontekście kompromisu między szybkością a optymalnością.",
-        "role": "conclusions"
-      }
-    ]
   }
 }
