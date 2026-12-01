@@ -8,6 +8,7 @@ and the LaTeX build is skipped (`HARNESS_SKIP_PDF`)."""
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -27,6 +28,26 @@ def _simulated_agents():
     install_simulated_agents()
     yield
     uninstall_simulated_agents()
+
+
+_ADK = Path(__file__).resolve().parent.parent / "adk"
+
+
+def _agents_snapshot() -> tuple[bytes, dict[str, float]]:
+    registry = _ADK / "state" / "agent_registry.json"
+    prompts = {p.relative_to(_ADK).as_posix(): p.stat().st_mtime for p in (_ADK / "agents").rglob("*.md")}
+    return (registry.read_bytes() if registry.is_file() else b""), prompts
+
+
+@pytest.fixture(autouse=True)
+def _real_agents_untouched():
+    """A test that evolves agents works on a clone (`tests.support.adk_sandbox._clone_adk_env`): a split run on
+    `_orch` (the real adk/) archived `seed_coder` in the repository's registry and wrote two prompts (§XLIX)."""
+    before = _agents_snapshot()
+    yield
+    after = _agents_snapshot()
+    changed = sorted(set(before[1]) ^ set(after[1]) | {p for p in before[1] if p in after[1] and before[1][p] != after[1][p]})
+    assert before[0] == after[0] and not changed, f"the test changed the real agents: registry={before[0] != after[0]}, prompts={changed}"
 
 
 # Tests that run a whole benchmark task, a subprocess or scan the repository (about 2 s or more, measured with

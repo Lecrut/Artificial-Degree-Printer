@@ -47,6 +47,10 @@ def _extract_canonical_chapter_num(title: str) -> int | None:
     m_lead = re.match(r"^(?:##\s+)?(\d+)(?:[\.:\s]|$)(?!\d)", title.strip())
     if m_lead:
         return int(m_lead.group(1))
+    # §XLVII H11: `IV. Eksperymenty i wyniki` (04 of 30.11) was no chapter, so chapter 5 was sorted before it.
+    m_rom_lead = re.match(r"^(?:##\s+)?(i{1,3}|iv|vi{0,3}|ix|x)[.:)]\s", title.strip(), re.IGNORECASE)
+    if m_rom_lead:
+        return _ROMAN_TO_INT.get(m_rom_lead.group(1).lower())
     return None
 
 
@@ -61,6 +65,10 @@ def _extract_subsection_nums(title: str) -> tuple[int, str] | None:
         ch_num = int(m_sub.group(1))
         sub_id = f"{m_sub.group(1)}.{m_sub.group(2)}"
         return ch_num, sub_id
+    # §XLVII H11: `IV.1 Protokół` of a paper is a part of chapter 4, not a chapter of its own (04 of 30.11).
+    m_rom = re.match(r"^(?:###+\s*)?(i{1,3}|iv|vi{0,3}|ix|x)\.(\d+)\b", title.strip(), re.IGNORECASE)
+    if m_rom and (ch_rom := _ROMAN_TO_INT.get(m_rom.group(1).lower())):
+        return ch_rom, f"{m_rom.group(1)}.{m_rom.group(2)}"
     return None
 
 

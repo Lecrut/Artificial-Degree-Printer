@@ -408,6 +408,18 @@ TYPED_VALUE = " Badano wagi 1.5, 2.0, 3.0 oraz 5.0."
 # 02 of 28.11: the writer pasted template LaTeX into the conclusions; the PDF failed three times.
 # Caught by: FRONT_MATTER_IN_CHAPTER.
 FRONT_MATTER = "\\begin{abstract}\nPraca porównuje ważony A* z algorytmem Dijkstry.\n\\end{abstract}\n\n"
+# 04 of 30.11 (`\mu = \ref_ast{…}`): a math command in prose stopped the PDF after the chapter passed.
+# Caught by: the math check of the pointer compiler, at the chapter's task.
+MATH_OUTSIDE_DOLLAR = " Dla wagi \\omega równej jeden heurystyka oktylowa pozostaje dopuszczalna."
+# 04 of 30.11: a paper's chapter as `IV. …`; it was no chapter and chapter 5 was sorted before it.
+# Caught by: the write gate numbers it as the planned chapter 4.
+ROMAN_HEADING = "IV. Wyniki eksperymentu"
+# 03 of 30.11 (`Q2_PDF`): a blind repair returned the whole document as LaTeX and 11 chapters were lost.
+# Caught by: the write gate refuses a rewrite of the thesis that drops chapters.
+WHOLE_DOCUMENT = (
+    "\\title{Ważony A* na siatkach}\n\\IEEEpeerreviewmaketitle\n\\begin{abstract}\nPorównanie.\n\\end{abstract}\n"
+    "\\section{Wprowadzenie}\nTekst.\n"
+)
 
 # --- where each mistake is made, in order -------------------------------------------------------------------------
 
@@ -419,16 +431,16 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "core.py": [("coder_syntax_error",)],
     "weighted_a_star.py": [("coder_imports_outside_spec",)],
     "metrics.py": [("coder_magic_number",)],
-    "experiment.py": [("experiment_swallows_errors", "coder_writes_test_file"), ("experiment_duplicate_rows",)],
+    "experiment.py": [("experiment_swallows_errors", "coder_writes_test_file"), ("experiment_duplicate_rows", "experiment_conditions_as_columns")],
     "figures.py": [("plot_run_fails",), ("figures_magic_numbers",)],
     "tests/test_metrics.py": [("tester_no_assertions",)],
     "tests/test_weighted_a_star.py": [("tester_vacuous",)],
     "tests/test_core.py": [("tester_uses_undeclared_name",)],
     "thesis.md#ch1": [("writer_invents_result_row",)],
     "thesis.md#ch2": [("writer_unknown_citation",)],
-    "thesis.md#ch3": [("writer_bad_pointer",)],
-    "thesis.md#ch4": [("writer_types_project_value",)],
-    "thesis.md#ch5": [("writer_front_matter",)],
+    "thesis.md#ch3": [("writer_bad_pointer",), ("writer_math_outside_dollar",)],
+    "thesis.md#ch4": [("writer_types_project_value",), ("writer_roman_heading",)],
+    "thesis.md#ch5": [("writer_front_matter",), ("writer_rewrites_whole_thesis",)],
 }
 
 # Mistakes made by an agent as a whole, not at one place (handled in `recorded.py`, as in `agents.py`).
@@ -470,6 +482,11 @@ MISTAKES = {
     "coder_magic_number": m.replace("return (path_cost - baseline_cost) / baseline_cost * PERCENT", "return (path_cost - baseline_cost) / baseline_cost * 100"),
     "experiment_swallows_errors": m.whole(EXPERIMENT_SWALLOWS_ERRORS),
     "experiment_duplicate_rows": m.whole(EXPERIMENT_DUPLICATE_ROWS),
+    # 03 of 30.11 (T8): the varied condition as a column of its own. Caught by: the results contract, which now says
+    # it goes into `setting` (the old refusal told the coder to put it into the method's name).
+    "experiment_conditions_as_columns": m.replace(
+        'fieldnames=["method", "metric", "value", "std_dev", "n_runs"]', 'fieldnames=["method", "metric", "value", "std_dev", "n_runs", "grid_size"]'
+    ),
     # 01 and 02 of 29.11: the coder brought its own test of the module. CODER_TEST_WRITE_SKIPPED.
     "coder_writes_test_file": m.with_extra_file(
         "tests/test_experiment.py", "from experiment import run_experiment\n\n\ndef test_it_runs() -> None:\n    assert run_experiment() is None\n"
@@ -484,6 +501,9 @@ MISTAKES = {
     "writer_bad_pointer": m.chapter_appends(MISSING_SYMBOL),
     "writer_types_project_value": m.chapter_appends(TYPED_VALUE),
     "writer_front_matter": m.chapter_prepends(FRONT_MATTER),
+    "writer_math_outside_dollar": m.chapter_appends(MATH_OUTSIDE_DOLLAR),
+    "writer_roman_heading": m.chapter_titled(ROMAN_HEADING),
+    "writer_rewrites_whole_thesis": m.whole_document(WHOLE_DOCUMENT),
 }
 
 # The evidence that the harness caught each mistake where it belongs (read by tests/e2e/test_story_a_recorded_run.py).
@@ -500,6 +520,7 @@ EVIDENCE = {
     "coder_writes_test_file": [("event", "CODER_TEST_WRITE_SKIPPED", "tests/test_experiment.py"), ("absent", "tests/test_experiment.py")],
     "experiment_swallows_errors": [("verdict", "experiment.py", "has no row for the declared metric(s) expansions, path_cost, optimality_gap")],
     "experiment_duplicate_rows": [("verdict", "experiment.py", "several rows for dijkstra+expansions")],
+    "experiment_conditions_as_columns": [("data_failed", "columns outside the contract: grid_size"), ("data_failed", "goes into `setting`")],
     "plot_run_fails": [("data_failed", "grid_size"), ("failed_file", "figures.py", "KeyError")],
     "figures_magic_numbers": [("failed_file", "figures.py", "MAGIC_NUMBER")],
     # each at the task of its own chapter, not first at the defense
@@ -508,11 +529,17 @@ EVIDENCE = {
     "writer_bad_pointer": [("verdict", "thesis.md#ch3", "octile_heuristic")],
     "writer_types_project_value": [("verdict", "thesis.md#ch4", "TYPED_PROJECT_NUMBER")],
     "writer_front_matter": [("verdict", "thesis.md#ch5", "FRONT_MATTER_IN_CHAPTER")],
+    "writer_math_outside_dollar": [("verdict", "thesis.md#ch3", "Math command outside math mode")],
+    "writer_roman_heading": [("not_in_thesis", "## IV.")],
+    "writer_rewrites_whole_thesis": [("answer_rejected", "dropped chapter(s) 1, 2, 3")],
 }
 EXPECTED_ROWS = {("dijkstra", "expansions"), ("dijkstra", "path_cost")} | {
     (f"astar_w{w:g}", metric) for w in (1.5, 2.0, 3.0, 5.0) for metric in METRICS
 }
 EXPECTED_VALUES = {("dijkstra", "expansions"): 812.8, ("astar_w5", "expansions"): 38.1}  # the live run of 29.11
-LEFTOVERS = ("\\ref_", "\\begin{abstract}", "weighted_astar+", "octile_heuristic", "Badano wagi", "nowak2031imagined")
+LEFTOVERS = (
+    "\\ref_", "\\begin{abstract}", "weighted_astar+", "octile_heuristic", "Badano wagi", "nowak2031imagined",
+    "\\omega", "\\IEEEpeerreviewmaketitle", "## IV.",
+)
 
 RECORDED_FLAWS = tuple(dict.fromkeys([*WHOLE_RUN, *(f for steps in SEQUENCES.values() for step in steps for f in step)]))

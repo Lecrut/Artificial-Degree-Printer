@@ -54,6 +54,7 @@ Warstwa 3: zakres weryfikacji i obrona końcowa, uruchamianie testów i eksperym
 
 | plik | testy | co sprawdza |
 |---|---|---|
+| `test_results_with_settings.py` | 3 | Results of an experiment that varies conditions (§LII): rows per `setting` beside the aggregate row, the refusal that says where a condition goes, pointers `method+metric` (aggregate) and `method+metric@setting` in any order, the table, the comparisons and the metric checks on the aggregates. |
 | `test_contract_checks.py` | 16 | Contract checks of code against the specification: a test may use only names the interface declares, an entrypoint reads config and has no numeric defaults, stubs keep their signatures, a package missing from the environment is a finding. |
 | `test_culprit_attribution.py` | 15 | Whom a failure is charged to: the deepest frame in the workspace, the author of the code under test, the producer of a derived artifact, the thesis for a document finding, the module that fails the experiment. |
 | `test_false_verified_guards.py` | 14 | Guards against a false `verified`: a test without assertions, a function that promises a value and never returns, stubs that are not stubs, degenerate and unmeasured metrics. |
@@ -114,6 +115,7 @@ Szablony i publikacja pracy.
 | plik | testy | co sprawdza |
 |---|---|---|
 | `test_thesis_templates_and_publishing.py` | 10 | Thesis templates and publishing: thesis_plodz and paper_ieee, any number of chapters, the bundle with PDF, TeX and HTML, researchers by thesis type. |
+| `test_thesis_end_of_run.py` | 10 | The end of a run (§XLVII, §L, §LI): new results send back the chapters whose pointers broke, a PDF error of the run located in its chapter, the error instead of the log's tail, a paper's chapter headings, no rewrite of the whole thesis that drops chapters, Greek letters outside math, neighbour comparisons of many methods, TikZ libraries of the thesis template, the diagram of the method chapter. |
 
 ## `repository/`
 

@@ -86,8 +86,10 @@ def test_agent_mutator_and_guard_protection(tmp_path: Path):
     assert mut_res["status"] == "mutated"
     assert "## LEARNED RULES AND CONSTRAINTS" in coder_md.read_text(encoding="utf-8")
 
-    # Add 2 more rules so total reaches 4 (1 initial + 3 new = 4) -> triggers automatic prompt consolidation!
+    # Three more rules so the total reaches 4 -> automatic prompt consolidation (the seed prompt carries no rule of its
+    # own since §XLIX: its only one repeated what the harness enforces).
     mutate_agent_prompt(coder_md, new_rule="Always annotate return types.", failure_ledger_path=ledger_path, provider="mock")
+    mutate_agent_prompt(coder_md, new_rule="Keep each function to one responsibility.", failure_ledger_path=ledger_path, provider="mock")
     mut_4th = mutate_agent_prompt(
         coder_md,
         new_rule="Seed all RNG instances explicitly with seed=42.",
@@ -240,6 +242,64 @@ def test_a_split_writer_keeps_its_prompt_and_each_child_takes_its_roles(tmp_path
     assert _active_successor(agents, "seed_writer", "method") == technical
     assert _active_successor(agents, "seed_writer", "introduction") == "seed_writer_framing_writer"
     assert _active_successor(agents, "seed_writer", None) in res["created_agents"]
+
+
+_MODULES = {
+    "core.py": 'from solver import solve\n\n\ndef run() -> None:\n    """Run the experiment."""\n    ...\n',
+    "solver.py": 'def solve(x: int) -> int:\n    """The answer for x."""\n    ...\n',
+    "figures.py": 'def draw() -> None:\n    """Draw the results."""\n    ...\n',
+}
+
+
+def _coder_record_project(tmp_path: Path):
+    """A coder that writes the method's modules at the first try and fails the figures module (02-04 of 30.11)."""
+    from adk.orchestration.common import _RunState
+    from tests.support.planned_projects import with_plan
+
+    # A clone of adk/: a split writes the registry and the children's prompts (`_orch` works on the real adk/).
+    orch = NeuroSymbolicOrchestrator(adk_root=_clone_adk_env(tmp_path), enable_layer4=False, provider="mock")
+    orch.workspace_dir = tmp_path / "workspace"
+    orch.workspace_dir.mkdir(parents=True, exist_ok=True)
+    with_plan(orch, _MODULES, "core.py:run", plots="figures.py:draw")
+    tasks = [
+        {"task_id": "T1", "target_node": "solver.py", "assigned_agent": "seed_coder", "status": "DONE", "repair_attempts": 0},
+        {"task_id": "T2", "target_node": "core.py", "assigned_agent": "seed_coder", "status": "DONE", "repair_attempts": 0},
+        {"task_id": "T3", "target_node": "figures.py", "assigned_agent": "seed_coder", "status": "FAILED", "repair_attempts": 3},
+        {"task_id": "R1_1", "target_node": "figures.py", "assigned_agent": "seed_coder", "status": "TODO"},
+    ]
+    return orch, _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=tasks)
+
+
+def test_the_figures_module_is_a_role_and_the_architect_sees_every_role_of_the_agent(tmp_path: Path) -> None:
+    """§XLIX: the pattern sent only the failing tasks' roles, so the architect could never see an agent that does half
+    of its work well; and the figures module shared the role `module` with the method's code."""
+    orch, state = _coder_record_project(tmp_path)
+    assert [orch._task_role(t) for t in state.tasks[:3]] == ["module", "experiment", "figures"]
+    assert orch._role_record(state, "seed_coder") == {
+        "module": {"first_try": 1, "after_repair": 0, "failed": 0},
+        "experiment": {"first_try": 1, "after_repair": 0, "failed": 0},
+        "figures": {"first_try": 0, "after_repair": 0, "failed": 1},
+    }
+
+
+def test_an_agent_that_fails_one_role_and_does_the_others_is_split_by_roles(tmp_path: Path) -> None:
+    """The architect of the prompt (here the simulated one) splits the failing roles off; the queue follows the roles."""
+    from adk.mocks.agents import SimulatedAgents
+    from adk.mocks.scenarios import SCENARIOS
+
+    orch, state = _coder_record_project(tmp_path)
+    payload = {"failed_agent": "seed_coder", "pattern": {"category": "harness", "role_record": orch._role_record(state, "seed_coder")}}
+    decision = SimulatedAgents(SCENARIOS["default"])._architect(payload)
+    assert decision["decision"] == "SPLIT_AGENT"
+    orch._call_agent = lambda *_a, **_k: {"status": "ok", "output": dict(decision)}
+    result = orch._run_evolution_step(payload, tasks_in_memory=state.tasks)
+
+    children = result["details"]["created_agents"]
+    agents = json.loads(orch.registry_path.read_text(encoding="utf-8"))["agents"]
+    figures_child = next(c for c in children if agents[c]["roles"] == ["figures"])
+    assert sorted(agents[next(c for c in children if c != figures_child)]["roles"]) == ["experiment", "module"]
+    assert orch._resolve_active_agent("seed_coder", role="figures") == figures_child
+    assert orch._resolve_active_agent("seed_coder", role="module") != figures_child
 
 
 def test_a_specialist_made_from_the_writer_answers_like_a_writer_and_takes_its_role(tmp_path: Path) -> None:

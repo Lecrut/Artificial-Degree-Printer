@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from adk.orchestration import agent_texts as texts
+from adk.tools.verification.results_format import SETTING, row_key
 from adk.core.models import read_json_state
 from adk.orchestration.common import (
     GAPS_SECTION_TITLE,
@@ -43,6 +44,8 @@ def _test_function_source(path: Path, qualname: str) -> str | None:
 
 
 _POINTER = re.compile(r"\\ref_(?:ast|csv|fig)\{[^}]*\}")
+_REPAIR_TASK = re.compile(r"_FIX|^Q\d+_|^GATE_3")
+_ABOUT_LITERATURE = re.compile(r"\\ref_lit|\\cite|LITERATURE_NUMBER|citation|literatur|paper", re.IGNORECASE)
 DOC_CONTEXT_BUDGET = 60000
 
 
@@ -87,12 +90,13 @@ def _document_context(document: str, task_description: str, target_node: str = "
 
 
 RESULTS_REQUIRED = ("method", "metric", "value")
-RESULTS_OPTIONAL = ("std_dev", "n_runs")
+RESULTS_OPTIONAL = ("std_dev", "n_runs", SETTING)
 
 
 def _results_format_problem(path: Path) -> str:
-    """Why `results.csv` breaks its contract (empty: it keeps it): columns `method,metric,value` (+ `std_dev,n_runs`),
-    one row per method and metric. Until 2026-11-21 the contract was only in the prompts: 02 wrote a row per seed
+    """Why `results.csv` breaks its contract (empty: it keeps it): columns `method,metric,value` (+ `std_dev,n_runs`,
+    `setting`), one row per method, metric and setting, and the aggregate row (empty `setting`) of every method and
+    metric that has settings (§LII). Until 2026-11-21 the contract was only in the prompts: 02 wrote a row per seed
     with an extra `seed` column, and a thesis pointer `method+metric` silently cited the first seed."""
     if not path.is_file():
         return ""  # a missing file is reported by the experiment itself
@@ -102,9 +106,14 @@ def _results_format_problem(path: Path) -> str:
         rows = list(reader)
     extra = [c for c in columns if c not in RESULTS_REQUIRED + RESULTS_OPTIONAL]
     missing = [c for c in RESULTS_REQUIRED if c not in columns]
-    keys = [(str(r.get("method", "")).strip(), str(r.get("metric", "")).strip()) for r in rows]
+    keys = [row_key(r) for r in rows]
     repeated = sorted({k for k in keys if keys.count(k) > 1})
-    return texts.results_format_broken(missing, extra, [f"{m}+{k}" for m, k in repeated]) if missing or extra or repeated else ""
+    pairs = {k.partition("@")[0] for k in keys}
+    no_aggregate = sorted(p for p in pairs if p not in keys)  # settings without the aggregate row of their pair
+    bad_settings = sorted({str(r.get(SETTING)) for r in rows if ":" in str(r.get(SETTING) or "") or ("=" not in str(r.get(SETTING) or "=") )})
+    if missing or extra or repeated or no_aggregate or bad_settings:
+        return texts.results_format_broken(missing, extra, repeated, no_aggregate, bad_settings)
+    return ""
 
 
 def _results_measure_nothing(path: Path, declared: list[str]) -> str:
@@ -153,7 +162,9 @@ class BuildingMixin:
         # The task's content and the slice of H its vertex determines; nothing else about the project (Audit VIII §X).
         builder_payload: dict[str, Any] = {
             "user_prompt": self.current_user_prompt,
-            "task": task,
+            # The harness's own copies of the description stay out: in 01 of 30.11 `planned_description` doubled a
+            # 13k-character task to 25.8k (§XLVII H13).
+            "task": {k: v for k, v in task.items() if k not in ("planned_description", "results_base_description")},
             "target_file": node_path,
             "existing_content": payload_existing_content,
             # One source of truth for external imports (D2): the canonical import line of every package this
@@ -166,6 +177,10 @@ class BuildingMixin:
             builder_payload.pop("available_packages")
         if agent_id == "background_researcher":
             builder_payload.pop("may_cite", None)
+        # A repair of the text that is not about the literature needs no paper cards: 02 of 30.11 sent 39.5k characters
+        # of them to each of three repairs of one TikZ line (§XLVII P1).
+        if _REPAIR_TASK.search(str(task.get("task_id") or "")) and not _ABOUT_LITERATURE.search(str(task.get("description") or "")):
+            builder_payload.pop("papers", None)
         done_when = self._done_when(node_path, builder_payload)
         if done_when:
             builder_payload["done_when"] = done_when
@@ -367,4 +382,6 @@ class BuildingMixin:
             return
         self._last_experiment_error = str(result.get("error") or texts.EXPERIMENT_NO_RESULTS)
         # The end of a traceback is the error; its first 400 characters were only the path of the runner (27.11: 31 events, none readable).
-        self.logger.log_event("DATA_FAILED", error=self._last_experiment_error[-600:])
+        err = self._last_experiment_error
+        # The head names what is wrong in a finding of the harness, the tail is where a traceback ends (§LII).
+        self.logger.log_event("DATA_FAILED", error=err if len(err) <= 900 else f"{err[:300]} … {err[-600:]}")

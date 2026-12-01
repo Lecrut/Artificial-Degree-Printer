@@ -1,159 +1,241 @@
 {
   "version": 2,
   "vertices": {
-    "parameters.py": {
+    "src/parameters.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement parameters.py: Zawiera wszystkie parametry badawcze: rozmiary danych, parametry detektorów, liczbę powtórzeń i metryki.. Implement every name its interface declares: its constants.",
+      "description": "Implement src/parameters.py: Centralizes all research parameters and technical constants for the experiment.. Implement every name its interface declares: its constants.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "T4"
+        "task_id": "D2_1"
       },
       "files": [],
       "failures": 0
     },
-    "data_generator.py": {
+    "src/data_generator.py": {
       "kind": "code",
       "owner": "coder",
-      "state": "verified",
-      "description": "Implement data_generator.py: Generuje syntetyczne dane z wstrzykniętymi anomaliami o znanym położeniu.. Implement every name its interface declares: generate_data.",
+      "state": "failed",
+      "description": "Implement src/data_generator.py: Generates synthetic physiological telemetry with known, injected anomalies for benchmarking.. Implement every name its interface declares: generate_telemetry.",
       "attempts": 1,
       "history": [
         {
-          "task_id": "T5",
+          "task_id": "V1_M4",
           "issues": [
-            "ANSWER_REJECTED: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothin...\n- MAGIC_NUMBER [data_generator.py]: numbers without a name (line 27: 2.0): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, because every number is a decision of the research the thesis points at"
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: The results file (results.csv) reports F1_score=0.0, Sensitivity=0.0, and FPR=0.0 for both methods. This indicates a catastrophic failure in the experimental setup: the detector (EnsembleDetector) is failing to detect any anomalies, likely because the Z-score normalization uses global statistics that are inflated by the anomalies themselves, or the threshold is inappropriate for the generated noise levels. The thesis claims in Chapter 4 and 5 that the ensemble method 'prewyzsza' (exceeds) the baseline and confirms the hypothesis, which is directly contradicted by the 0.0 scores in the data. What is needed: Modify the data generator or detector logic to ensure anomalies are detectable. Specifically, the EnsembleDetector uses global median/MAD for normalization. If the ano"
           ],
-          "version": "ab4b9f3e387d"
-        },
-        {
-          "task_id": "T5",
-          "issues": [
-            "NOT_IMPLEMENTED [data_generator.py]: still without an implementation (only a stub body): generate_data"
-          ],
-          "version": "ab4b9f3e387d"
+          "version": "4e6d6de1384e"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "T5_FIX1"
+        "task_id": "T5"
+      },
+      "files": [],
+      "failures": 1
+    },
+    "src/detectors.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement src/detectors.py: Implements the proposed random subspace ensemble detector and the baseline static Z-score detector with consistent data handling.. Implement every name its interface declares: EnsembleDetector, EnsembleDetector.__init__, EnsembleDetector.detect, ZScoreDetector, ZScoreDetector.__init__, ZScoreDetector.detect.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "R3_1",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:69: in test_ensemble_detector_detects_anomaly\nassert detected_in_neighborhood, f'Anomaly not detected near time {anomaly_time} (result={result[anomaly_time - 1:anomaly_time + 2]})'\nE AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\nE assert False\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\n1 failed, 8 passed in 0.10s"
+          ],
+          "version": "52a191e39f75"
+        },
+        {
+          "task_id": "V1_M5",
+          "issues": [
+            "FINAL_REVIEW [change_method]: the reviewer of the whole thesis found that the work cannot support its claim as built: The EnsembleDetector calculates `robust_std` globally across all timesteps and channels. With a low anomaly rate (5%) and potentially low variance in the normal signal, the global MAD might be too small or the Z-scores of anomalies might not consistently exceed the threshold of 3.0 in the subspace. Furthermore, the test `test_ensemble_detector_detects_anomaly` passes with a simple spike, but the complex multi-channel synthetic data in `src/data_generator.py` results in 0.0 detection. This suggests a methodological flaw in how global statistics are applied to localized anomalies in a multi-channel context. What is needed: Investigate the detection logic. Consider using per-channel or per-subspace local statistics for the Z-score calculation instead of global statistics, or"
+          ],
+          "version": "7ec0e7294c91"
+        },
+        {
+          "task_id": "R6_1",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________ test_ensemble_detector_detect_returns_correct_shape ___________________________________________________________________________________________________________________________\ntests\\test_detectors.py:36: in test_ensemble_detector_detect_returns_correct_shape\nresult = detector.detect(signals)\n^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\detectors.py:36: in detect\nz_scores: np.ndarray = (sub_data - channel_means) / channel_stds\n^^^^^^^^^^^^^^^^^^^^^^^^\nE ValueError: operands could not be broadcast together with shapes (10,2) (10,)\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly ________________________________________________________________________",
+            "Traceback (most recent call last):\nFile \"<string>\", line 48, in <module>\nfn()\n~~^^\nFile \"src\\experiment.py\", line 15, in run_experiment\nensemble_preds = ensemble_det.detect(signals)\nFile \"src\\detectors.py\", line 36, in detect\nz_scores: np.ndarray = (sub_data - channel_means) / channel_stds\n~~~~~~~~~^~~~~~~~~~~~~~~\nValueError: operands could not be broadcast together with shapes (100,2) (100,)"
+          ],
+          "version": "25e8acfe22fb"
+        },
+        {
+          "task_id": "R6_1",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________ test_ensemble_detector_detect_returns_correct_shape ___________________________________________________________________________________________________________________________\ntests\\test_detectors.py:36: in test_ensemble_detector_detect_returns_correct_shape\nresult = detector.detect(signals)\n^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\detectors.py:28: in detect\nchannel_means: np.ndarray = data.mean(axis=N_AXIS_TREND)\n^^^^^^^^^^^^\nE NameError: name 'N_AXIS_TREND' is not defined\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly ____________________________________________________________________________________________________________________________",
+            "Ruff lint failure: src\\detectors.py:28:52: F821 Undefined name `N_AXIS_TREND`\nsrc\\detectors.py:29:50: F821 Undefined name `N_AXIS_TREND`\nsrc\\detectors.py:43:64: F821 Undefined name `N_AXIS_VOTES`\nsrc\\detectors.py:59:52: F821 Undefined name `N_AXIS_TREND`\nsrc\\detectors.py:60:50: F821 Undefined name `N_AXIS_TREND`\nFound 5 errors.",
+            "Traceback (most recent call last):\nFile \"<string>\", line 48, in <module>\nfn()\n~~^^\nFile \"src\\experiment.py\", line 15, in run_experiment\nensemble_preds = ensemble_det.detect(signals)\nFile \"src\\detectors.py\", line 28, in detect\nchannel_means: np.ndarray = data.mean(axis=N_AXIS_TREND)\n^^^^^^^^^^^^\nNameError: name 'N_AXIS_TREND' is not defined"
+          ],
+          "version": "d8f1b3b0cc03"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R6_1_FIX2"
+      },
+      "files": [],
+      "failures": 10
+    },
+    "src/evaluation.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement src/evaluation.py: Calculates detection metrics by comparing predictions against ground truth labels.. Implement every name its interface declares: calculate_metrics.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D1_3"
+      },
+      "files": [],
+      "failures": 0
+    },
+    "src/experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement src/experiment.py: Orchestrates the full experiment across seeds and repetitions, saving aggregated results to results.csv.. Implement every name its interface declares: run_experiment.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_M1",
+          "issues": [
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: The results.csv shows all metrics (F1, Sensitivity, FPR) for both 'ensemble' and 'zscore' methods are 0.0 with 0.0 std_dev. This contradicts the thesis statement and the text in Chapter 4/5 which claims the ensemble method outperforms the baseline. A result of 0.0 for both methods indicates the detectors failed to detect any anomalies (or ground truth labels were incorrect), making the comparison meaningless and the thesis claim unsupported by data. What is needed: Debug the data generation or detector implementation to ensure anomalies are actually detected. Re-run the experiment to obtain non-zero, discriminative metrics where the ensemble method demonstrably outperforms the Z-score baseline in Sensitivity and F1, as claimed."
+          ],
+          "version": "57b5c92be59e"
+        },
+        {
+          "task_id": "V1_M2",
+          "issues": [
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: Eksperyment prowadzi do degenerate results (wszystkie metryki 0.0), co uniemożliwia testowanie tezy badawczej dotyczącej wyższej skuteczności. Przy obecnych parametrach (ANOMALY_RATE=0.05, Z_THRESHOLD=3.0, SUBSPACE_SIZE=2) detektory prawdopodobnie nie reagują na wstrzykane anomalie, co jest wynikiem błędnej konfiguracji testowej lub zbyt konserwatywnych progów. What is needed: Należy przeprowadzić nowy eksperyment z doboru parametrów (tuning), aby anomalia były wykrywalne (np. obniżenie progu Z-score, zwiększenie amplitudy anomalii w generatorze, lub zmiana rozmiaru podprzestrzeni/rozmieszczenia anomalii). Eksperyment musi dać wyniki, na podstawie których można porównać Sensitivity i F1 (niezwracając 0.0 dla obu metod), aby teza mogła być zweryfikowana empirycznie."
+          ],
+          "version": "57b5c92be59e"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D2_5"
       },
       "files": [],
       "failures": 2
     },
-    "baseline_detector.py": {
+    "src/figures.py": {
       "kind": "code",
       "owner": "coder",
-      "state": "verified",
-      "description": "Implement baseline_detector.py: Wdraża statyczny, jednowymiarowy detektor anomalii oparty na wartości Z.. Implement every name its interface declares: fit, predict, get_scores.",
-      "attempts": 1,
-      "history": [],
-      "last_writer": {
-        "agent": "seed_coder",
-        "task_id": "T7"
-      },
-      "files": [],
-      "failures": 0
-    },
-    "proposed_detector.py": {
-      "kind": "code",
-      "owner": "coder",
-      "state": "verified",
-      "description": "Implement proposed_detector.py: Wdraża komitetowy detektor anomalii działający na losowych podprzestrzeniach cech.. Implement every name its interface declares: fit, predict, get_scores.",
-      "attempts": 1,
-      "history": [],
-      "last_writer": {
-        "agent": "seed_coder",
-        "task_id": "T9"
-      },
-      "files": [],
-      "failures": 0
-    },
-    "experiment.py": {
-      "kind": "entry",
-      "owner": "coder",
-      "state": "verified",
-      "description": "Implement experiment.py: Przeprowadza eksperyment, porównując detektor proponowany z bazowym.. Implement every name its interface declares: run_experiment.",
-      "attempts": 1,
-      "history": [],
-      "last_writer": {
-        "agent": "seed_coder",
-        "task_id": "T12"
-      },
-      "files": [],
-      "failures": 0
-    },
-    "figures.py": {
-      "kind": "code",
-      "owner": "coder",
-      "state": "verified",
-      "description": "Implement figures.py: Tworzy wykresy wyników eksperymentu.. Implement every name its interface declares: create_figures.",
+      "state": "failed",
+      "description": "Implement src/figures.py: Generates figures from results.csv, including performance comparison and variance analysis.. Implement every name its interface declares: generate_figures.",
       "attempts": 2,
       "history": [
         {
-          "task_id": "T16",
+          "task_id": "T11",
           "issues": [
-            "MAGIC_NUMBER [figures.py]: numbers without a name (line 20: 8, line 20: 6, line 24: 5, line 25: 45): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, because every number is a decision of the research the thesis points at (the figures module is checked at the end)"
+            "Ruff lint failure: src\\figures.py:58:9: F821 Undefined name `np`\nFound 1 error."
           ],
-          "version": "2d137a95e6d6"
+          "version": "f1dd64a699e2"
+        },
+        {
+          "task_id": "T11",
+          "issues": [
+            "Ruff lint failure: src\\figures.py:48:9: F821 Undefined name `np`\nFound 1 error."
+          ],
+          "version": "4f7a561a10e0"
+        },
+        {
+          "task_id": "R4_2",
+          "issues": [
+            "MAGIC_NUMBER [src/figures.py]: numbers without a name (line 55: 0.35, line 71: 2, line 72: 5, line 95: 2): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, because every number is a decision of the research the thesis points at (the figures module is checked at the end)"
+          ],
+          "version": "fc090700ebb9"
+        },
+        {
+          "task_id": "V1_M3",
+          "issues": [
+            "FINAL_REVIEW [change_method]: the reviewer of the whole thesis found that the work cannot support its claim as built: Kod zawiera magic numbers (np. 0.35, 2, 5, 2) w funkcji generate_figures, co narusza standardy kodowania i utrudnia audytowalność decyzji badawczych dotyczących prezentacji wyników. What is needed: Przypisać stałym UPPER_CASE w module (np. BAR_WIDTH, CAP_SIZE, COLOR_PALETTE) wartościom magicznym używanym w src/figures.py, aby zapewnić transparentność i zgodność z wytycznymi projektu."
+          ],
+          "version": "fa5e9603c9da"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "R1_1"
+        "task_id": "R5_1"
       },
       "files": [],
-      "failures": 1
+      "failures": 4
     },
     "tests/test_data_generator.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of generate_data from data_generator.py in tests/test_data_generator.py, through the declared interface only.",
-      "attempts": 1,
+      "description": "Unit tests of generate_telemetry from src/data_generator.py in tests/test_data_generator.py, through the declared interface only.",
+      "attempts": 2,
       "history": [],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "T6"
+        "task_id": "D2_2"
       },
       "files": [],
       "failures": 0
     },
-    "tests/test_baseline_detector.py": {
+    "tests/test_detectors.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of fit, predict, get_scores from baseline_detector.py in tests/test_baseline_detector.py, through the declared interface only.",
-      "attempts": 1,
+      "description": "Unit tests of EnsembleDetector, ZScoreDetector from src/detectors.py in tests/test_detectors.py, through the declared interface only.",
+      "attempts": 5,
       "history": [
         {
-          "task_id": "T8",
+          "task_id": "R2_1",
           "issues": [
-            "Pytest failure:\n____________________________________________________________________________________________________________________________________ test_fit_and_predict_normal_data _____________________________________________________________________________________________________________________________________\ntests\\test_baseline_detector.py:25: in test_fit_and_predict_normal_data\nassert all(l == 0 for l in labels)\nE assert False\nE + where False = all(<generator object test_fit_and_predict_normal_data.<locals>.<genexpr> at 0x0000021477A1B440>)\nFAILED tests\\test_baseline_detector.py::test_fit_and_predict_normal_data - assert False\n1 failed, 4 passed in 0.11s"
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:57: in test_ensemble_detector_detects_anomaly\nassert result[anomaly_time] == 1, f\"Anomaly not detected at time {anomaly_time} (result[anomaly_time]={result[anomaly_time]})\"\nE AssertionError: Anomaly not detected at time 25 (result[anomaly_time]=0)\nE assert 0 == 1\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected at time 25 (result[anomaly_time]=0)\n1 failed, 8 passed in 0.11s"
           ],
-          "version": "5bba3624be55"
+          "version": "26a4fefdc8db"
+        },
+        {
+          "task_id": "R2_1",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:58: in test_ensemble_detector_detects_anomaly\nassert result[anomaly_time] == 1, f\"Anomaly not detected at time {anomaly_time} (result[anomaly_time]={result[anomaly_time]})\"\nE AssertionError: Anomaly not detected at time 50 (result[anomaly_time]=0)\nE assert 0 == 1\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected at time 50 (result[anomaly_time]=0)\n1 failed, 8 passed in 0.12s"
+          ],
+          "version": "955e51c1f74d"
+        },
+        {
+          "task_id": "R2_1",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:59: in test_ensemble_detector_detects_anomaly\nassert detected_in_neighborhood, f'Anomaly not detected near time {anomaly_time} (result={result[anomaly_time - 1:anomaly_time + 2]})'\nE AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\nE assert False\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\n1 failed, 8 passed in 0.11s"
+          ],
+          "version": "2ced5086b4db"
+        },
+        {
+          "task_id": "R3_1",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:59: in test_ensemble_detector_detects_anomaly\nassert detected_in_neighborhood, f'Anomaly not detected near time {anomaly_time} (result={result[anomaly_time - 1:anomaly_time + 2]})'\nE AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\nE assert False\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\n1 failed, 8 passed in 0.12s"
+          ],
+          "version": "55b2ef930be9"
         }
       ],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "T8_FIX1"
+        "task_id": "R3_1"
       },
       "files": [],
-      "failures": 1
+      "failures": 7
     },
-    "tests/test_proposed_detector.py": {
+    "tests/test_evaluation.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of fit, predict, get_scores from proposed_detector.py in tests/test_proposed_detector.py, through the declared interface only.",
+      "description": "Unit tests of calculate_metrics from src/evaluation.py in tests/test_evaluation.py, through the declared interface only.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "T10"
+        "task_id": "D1_4"
       },
       "files": [],
       "failures": 0
@@ -184,8 +266,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Wprowadzenie — Problem detekcji anomalii w telemetrii fizjologicznej, cele pracy, zakres i teza badawcza.",
-      "attempts": 4,
+      "description": "Wprowadzenie — Sformułowanie problemu detekcji anomalii w telemetrii fizjologicznej, przedstawienie tezy pracy, celów badawczych oraz zakresu opracowania.",
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -195,8 +277,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Przegląd metod detekcji anomalii — Analiza istniejących podejść do detekcji anomalii w danych wielowymiarowych i czasowych, z naciskiem na metody odporności na zanieczyszczenia.",
-      "attempts": 1,
+      "description": "Przegląd metod detekcji anomalii — Analiza stanu wiedzy na temat metod detekcji anomalii w danych wielowymiarowych i szeregów czasowych, z uwzględnieniem przeglądów i modeli odpornych.",
+      "attempts": 2,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -206,7 +288,7 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Propozycja metody — Opis komitetowego detektora na losowych podprzestrzeniach cech oraz detektora bazowego opartego na wartości Z.",
+      "description": "Proponowana metoda i rozwiązanie bazowe — Opis architektury komitetu detektorów na losowych podprzestrzeniach cech, algorytmu detekcji oraz zdefiniowania statycznego detektora Z-score jako rozwiązania bazowego.",
       "attempts": 2,
       "history": [],
       "last_writer": null,
@@ -216,9 +298,9 @@
     "thesis.md#ch4": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "verified",
-      "description": "Eksperymenty — Protokół eksperymentalny, parametry, wyniki porównawcze z rozrzutem między powtórzeniami.",
-      "attempts": 1,
+      "state": "stale",
+      "description": "Eksperymenty i analiza wyników — Opis protokołu eksperymentalnego, prezentacja wyników porównawczych (F1, Sens, FPR) wraz z analizą rozrzutu wyników między powtórzeniami oraz interpretacja wykresów.",
+      "attempts": 2,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -227,9 +309,9 @@
     "thesis.md#ch5": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "verified",
-      "description": "Wnioski — Ocena tezy badawczej, ograniczenia metody, perspektywy dalszych badań.",
-      "attempts": 1,
+      "state": "stale",
+      "description": "Wnioski i ograniczenia — Ocena poprawności tezy na podstawie wyników, omówienie ograniczeń metody oraz wskazanie kierunków dalszych badań.",
+      "attempts": 2,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -237,69 +319,65 @@
     }
   },
   "edges": {
-    "I:parameters.py": {
+    "I:src/parameters.py": {
       "type": "I",
       "members": {
-        "parameters.py": "P",
-        "data_generator.py": "C",
-        "baseline_detector.py": "C",
-        "proposed_detector.py": "C",
-        "experiment.py": "C"
+        "src/parameters.py": "P",
+        "src/data_generator.py": "C",
+        "src/detectors.py": "C",
+        "src/experiment.py": "C",
+        "src/figures.py": "C"
       },
       "spec": {
-        "import": "parameters",
+        "import": "src.parameters",
         "symbols": {
-          "NUM_CHANNELS": {
+          "N_CHANNELS": {
             "kind": "const",
             "type": "int"
           },
-          "NUM_SAMPLES": {
+          "N_TIMESTEPS": {
             "kind": "const",
             "type": "int"
           },
-          "ANOMALY_RATES": {
-            "kind": "const",
-            "type": "list"
-          },
-          "ANOMALY_MAGNITUDES": {
-            "kind": "const",
-            "type": "list"
-          },
-          "ANOMALY_DURATION": {
-            "kind": "const",
-            "type": "int"
-          },
-          "NUM_REPEATS": {
+          "N_REPETITIONS": {
             "kind": "const",
             "type": "int"
           },
           "SEEDS": {
             "kind": "const",
-            "type": "list"
+            "type": "list[int]"
           },
-          "NOISE_STD": {
+          "ENSEMBLE_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_SUBSPACES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "ANOMALY_RATE": {
             "kind": "const",
             "type": "float"
-          },
-          "SUBSPACE_DIM": {
-            "kind": "const",
-            "type": "int"
-          },
-          "NUM_SUBSPACES": {
-            "kind": "const",
-            "type": "int"
           },
           "Z_THRESHOLD": {
             "kind": "const",
             "type": "float"
           },
-          "ISOLATION_FOREST_PARAMS": {
-            "kind": "const",
-            "type": "dict"
-          },
-          "ENSEMBLE_THRESHOLD": {
+          "VOTE_RATIO": {
             "kind": "const",
             "type": "float"
+          },
+          "SUBSPACE_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "FIGURE_SIZE": {
+            "kind": "const",
+            "type": "tuple[int, int]"
+          },
+          "FIGURE_DPI": {
+            "kind": "const",
+            "type": "int"
           }
         },
         "uses": {},
@@ -308,39 +386,31 @@
       "fingerprint": null,
       "observed": []
     },
-    "I:data_generator.py": {
+    "I:src/data_generator.py": {
       "type": "I",
       "members": {
-        "data_generator.py": "P",
-        "experiment.py": "C",
+        "src/data_generator.py": "P",
+        "src/experiment.py": "C",
         "tests/test_data_generator.py": "T"
       },
       "spec": {
-        "import": "data_generator",
+        "import": "src.data_generator",
         "symbols": {
-          "generate_data": {
+          "generate_telemetry": {
             "kind": "func",
             "params": [
-              "num_channels",
-              "num_samples",
-              "anomaly_rate",
               "seed"
             ],
             "required": [
-              "num_channels",
-              "num_samples",
-              "anomaly_rate",
               "seed"
             ]
           }
         },
         "uses": {
-          "parameters.py": [
-            "ANOMALY_DURATION",
-            "ANOMALY_MAGNITUDES",
-            "NOISE_STD",
-            "NUM_CHANNELS",
-            "NUM_SAMPLES"
+          "src/parameters.py": [
+            "ANOMALY_RATE",
+            "N_CHANNELS",
+            "N_TIMESTEPS"
           ]
         },
         "packages": [
@@ -350,126 +420,140 @@
       "fingerprint": null,
       "observed": []
     },
-    "I:baseline_detector.py": {
+    "I:src/detectors.py": {
       "type": "I",
       "members": {
-        "baseline_detector.py": "P",
-        "experiment.py": "C",
-        "tests/test_baseline_detector.py": "T"
+        "src/detectors.py": "P",
+        "src/experiment.py": "C",
+        "tests/test_detectors.py": "T"
       },
       "spec": {
-        "import": "baseline_detector",
+        "import": "src.detectors",
         "symbols": {
-          "fit": {
-            "kind": "func",
+          "N_AXIS_CHANNELS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "EPSILON": {
+            "kind": "const",
+            "type": "float"
+          },
+          "MAD_TO_STD_FACTOR": {
+            "kind": "const",
+            "type": "float"
+          },
+          "EnsembleDetector": {
+            "kind": "class"
+          },
+          "EnsembleDetector.__init__": {
+            "kind": "method",
             "params": [
-              "X",
-              "y"
+              "self",
+              "n_subspaces",
+              "seed"
             ],
             "required": [
-              "X",
-              "y"
+              "n_subspaces",
+              "seed"
             ]
           },
-          "predict": {
-            "kind": "func",
+          "EnsembleDetector.detect": {
+            "kind": "method",
             "params": [
-              "X"
+              "self",
+              "signals"
             ],
             "required": [
-              "X"
+              "signals"
             ]
           },
-          "get_scores": {
-            "kind": "func",
+          "EnsembleDetector.n_subspaces": {
+            "kind": "attr"
+          },
+          "EnsembleDetector.seed": {
+            "kind": "attr"
+          },
+          "EnsembleDetector.subspace_indices": {
+            "kind": "attr"
+          },
+          "ZScoreDetector": {
+            "kind": "class"
+          },
+          "ZScoreDetector.__init__": {
+            "kind": "method",
             "params": [
-              "X"
+              "self",
+              "threshold"
             ],
             "required": [
-              "X"
+              "threshold"
             ]
+          },
+          "ZScoreDetector.detect": {
+            "kind": "method",
+            "params": [
+              "self",
+              "signals"
+            ],
+            "required": [
+              "signals"
+            ]
+          },
+          "ZScoreDetector.threshold": {
+            "kind": "attr"
           }
         },
         "uses": {
-          "parameters.py": [
+          "src/parameters.py": [
+            "N_CHANNELS",
+            "SUBSPACE_SIZE",
+            "VOTE_RATIO",
             "Z_THRESHOLD"
           ]
         },
         "packages": [
-          "numpy"
+          "numpy",
+          "random"
         ]
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:proposed_detector.py": {
+    "I:src/evaluation.py": {
       "type": "I",
       "members": {
-        "proposed_detector.py": "P",
-        "experiment.py": "C",
-        "tests/test_proposed_detector.py": "T"
+        "src/evaluation.py": "P",
+        "src/experiment.py": "C",
+        "tests/test_evaluation.py": "T"
       },
       "spec": {
-        "import": "proposed_detector",
+        "import": "src.evaluation",
         "symbols": {
-          "DEFAULT_SEED": {
-            "kind": "const",
-            "type": "int"
-          },
-          "fit": {
+          "calculate_metrics": {
             "kind": "func",
             "params": [
-              "X",
-              "y",
-              "seed"
+              "predictions",
+              "ground_truth"
             ],
             "required": [
-              "X",
-              "y"
-            ]
-          },
-          "predict": {
-            "kind": "func",
-            "params": [
-              "X"
-            ],
-            "required": [
-              "X"
-            ]
-          },
-          "get_scores": {
-            "kind": "func",
-            "params": [
-              "X"
-            ],
-            "required": [
-              "X"
+              "predictions",
+              "ground_truth"
             ]
           }
         },
-        "uses": {
-          "parameters.py": [
-            "ENSEMBLE_THRESHOLD",
-            "ISOLATION_FOREST_PARAMS",
-            "NUM_SUBSPACES",
-            "SUBSPACE_DIM"
-          ]
-        },
-        "packages": [
-          "numpy",
-          "typing"
-        ]
+        "uses": {},
+        "packages": []
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:experiment.py": {
+    "I:src/experiment.py": {
       "type": "I",
       "members": {
-        "experiment.py": "P"
+        "src/experiment.py": "P"
       },
       "spec": {
-        "import": "experiment",
+        "import": "src.experiment",
         "symbols": {
           "run_experiment": {
             "kind": "func",
@@ -478,68 +562,53 @@
           }
         },
         "uses": {
-          "parameters.py": [
-            "ANOMALY_MAGNITUDES",
-            "ANOMALY_RATES",
-            "NOISE_STD",
-            "NUM_CHANNELS",
-            "NUM_REPEATS",
-            "NUM_SAMPLES",
-            "SEEDS"
+          "src/parameters.py": [
+            "ENSEMBLE_SIZE",
+            "N_REPETITIONS",
+            "SEEDS",
+            "Z_THRESHOLD"
           ],
-          "data_generator.py": [
-            "generate_data"
+          "src/data_generator.py": [
+            "generate_telemetry"
           ],
-          "baseline_detector.py": [
-            "fit",
-            "get_scores",
-            "predict"
+          "src/detectors.py": [
+            "EnsembleDetector",
+            "ZScoreDetector"
           ],
-          "proposed_detector.py": [
-            "fit",
-            "get_scores",
-            "predict"
+          "src/evaluation.py": [
+            "calculate_metrics"
           ]
         },
         "packages": [
-          "numpy",
-          "pandas",
-          "sklearn"
+          "pandas"
         ]
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:figures.py": {
+    "I:src/figures.py": {
       "type": "I",
       "members": {
-        "figures.py": "P"
+        "src/figures.py": "P"
       },
       "spec": {
-        "import": "figures",
+        "import": "src.figures",
         "symbols": {
-          "RESULTS_FILE": {
-            "kind": "const",
-            "type": "str"
-          },
-          "FIGURES_DIR": {
-            "kind": "const",
-            "type": "str"
-          },
-          "METRICS": {
-            "kind": "const",
-            "type": "list"
-          },
-          "create_figures": {
+          "generate_figures": {
             "kind": "func",
             "params": [],
             "required": []
           }
         },
-        "uses": {},
+        "uses": {
+          "src/parameters.py": [
+            "FIGURE_DPI",
+            "FIGURE_SIZE"
+          ]
+        },
         "packages": [
           "matplotlib",
-          "os",
+          "numpy",
           "pandas"
         ]
       },
@@ -549,26 +618,24 @@
     "R:run": {
       "type": "R",
       "members": {
-        "experiment.py": "P",
+        "src/experiment.py": "P",
         "results.csv": "O",
-        "figures.py": "C",
-        "baseline_detector.py": "C",
-        "data_generator.py": "C",
-        "parameters.py": "C",
-        "proposed_detector.py": "C"
+        "src/figures.py": "C",
+        "src/data_generator.py": "C",
+        "src/detectors.py": "C",
+        "src/evaluation.py": "C",
+        "src/parameters.py": "C"
       },
       "spec": {
-        "entry": "experiment.py:run_experiment",
+        "entry": "src/experiment.py:run_experiment",
         "metrics": [
-          "precision",
-          "f1_score",
-          "sensitivity",
-          "specificity",
-          "auc_roc"
+          "F1_score",
+          "Sensitivity",
+          "False_Positive_Rate"
         ],
-        "plots": "figures.py:create_figures"
+        "plots": "src/figures.py:generate_figures"
       },
-      "fingerprint": "18c53ab25049dd8c8f6f3bb17ad1e0786c728f3c6b2bb53be6e5f7de42715474",
+      "fingerprint": "ed9ab5487323535dcb46d495e1ba1522cb27b73ab29dbd7ab2d87fd64364de5f",
       "observed": []
     },
     "N:thesis.md#ch1": {
@@ -579,7 +646,7 @@
       },
       "spec": {
         "title": "Wprowadzenie",
-        "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, cele pracy, zakres i teza badawcza.",
+        "focus": "Sformułowanie problemu detekcji anomalii w telemetrii fizjologicznej, przedstawienie tezy pracy, celów badawczych oraz zakresu opracowania.",
         "uses_results": false,
         "role": "introduction"
       },
@@ -594,7 +661,7 @@
       },
       "spec": {
         "title": "Przegląd metod detekcji anomalii",
-        "focus": "Analiza istniejących podejść do detekcji anomalii w danych wielowymiarowych i czasowych, z naciskiem na metody odporności na zanieczyszczenia.",
+        "focus": "Analiza stanu wiedzy na temat metod detekcji anomalii w danych wielowymiarowych i szeregów czasowych, z uwzględnieniem przeglądów i modeli odpornych.",
         "uses_results": false,
         "role": "literature"
       },
@@ -606,17 +673,17 @@
       "members": {
         "thesis.md#ch3": "X",
         "references.bib": "C",
-        "parameters.py": "C"
+        "src/parameters.py": "C"
       },
       "spec": {
-        "title": "Propozycja metody",
-        "focus": "Opis komitetowego detektora na losowych podprzestrzeniach cech oraz detektora bazowego opartego na wartości Z.",
+        "title": "Proponowana metoda i rozwiązanie bazowe",
+        "focus": "Opis architektury komitetu detektorów na losowych podprzestrzeniach cech, algorytmu detekcji oraz zdefiniowania statycznego detektora Z-score jako rozwiązania bazowego.",
         "uses_results": false,
         "role": "method"
       },
       "fingerprint": null,
       "observed": [
-        "parameters.py"
+        "src/parameters.py"
       ]
     },
     "N:thesis.md#ch4": {
@@ -625,17 +692,17 @@
         "thesis.md#ch4": "X",
         "references.bib": "C",
         "results.csv": "C",
-        "parameters.py": "C"
+        "src/parameters.py": "C"
       },
       "spec": {
-        "title": "Eksperymenty",
-        "focus": "Protokół eksperymentalny, parametry, wyniki porównawcze z rozrzutem między powtórzeniami.",
+        "title": "Eksperymenty i analiza wyników",
+        "focus": "Opis protokołu eksperymentalnego, prezentacja wyników porównawczych (F1, Sens, FPR) wraz z analizą rozrzutu wyników między powtórzeniami oraz interpretacja wykresów.",
         "uses_results": true,
         "role": "experiments"
       },
-      "fingerprint": "auc_roc: baseline > proposed; f1_score: proposed > baseline; precision: proposed > baseline; sensitivity: baseline > proposed; specificity: proposed > baseline",
+      "fingerprint": "F1_score: ensemble > zscore; False_Positive_Rate: ensemble > zscore; Sensitivity: ensemble > zscore",
       "observed": [
-        "parameters.py"
+        "src/parameters.py"
       ]
     },
     "N:thesis.md#ch5": {
@@ -643,68 +710,65 @@
       "members": {
         "thesis.md#ch5": "X",
         "references.bib": "C",
-        "results.csv": "C",
-        "parameters.py": "C"
+        "results.csv": "C"
       },
       "spec": {
-        "title": "Wnioski",
-        "focus": "Ocena tezy badawczej, ograniczenia metody, perspektywy dalszych badań.",
+        "title": "Wnioski i ograniczenia",
+        "focus": "Ocena poprawności tezy na podstawie wyników, omówienie ograniczeń metody oraz wskazanie kierunków dalszych badań.",
         "uses_results": true,
         "role": "conclusions"
       },
-      "fingerprint": "auc_roc: baseline > proposed; f1_score: proposed > baseline; precision: proposed > baseline; sensitivity: baseline > proposed; specificity: proposed > baseline",
-      "observed": [
-        "parameters.py"
-      ]
+      "fingerprint": "F1_score: ensemble > zscore; False_Positive_Rate: ensemble > zscore; Sensitivity: ensemble > zscore",
+      "observed": []
     }
   },
   "order": [
     [
-      "I:baseline_detector.py",
-      "I:experiment.py"
+      "I:src/data_generator.py",
+      "I:src/experiment.py"
     ],
     [
-      "I:baseline_detector.py",
+      "I:src/data_generator.py",
       "R:run"
     ],
     [
-      "I:data_generator.py",
-      "I:experiment.py"
+      "I:src/detectors.py",
+      "I:src/experiment.py"
     ],
     [
-      "I:data_generator.py",
+      "I:src/detectors.py",
       "R:run"
     ],
     [
-      "I:experiment.py",
+      "I:src/evaluation.py",
+      "I:src/experiment.py"
+    ],
+    [
+      "I:src/evaluation.py",
       "R:run"
     ],
     [
-      "I:parameters.py",
-      "I:baseline_detector.py"
-    ],
-    [
-      "I:parameters.py",
-      "I:data_generator.py"
-    ],
-    [
-      "I:parameters.py",
-      "I:experiment.py"
-    ],
-    [
-      "I:parameters.py",
-      "I:proposed_detector.py"
-    ],
-    [
-      "I:parameters.py",
+      "I:src/experiment.py",
       "R:run"
     ],
     [
-      "I:proposed_detector.py",
-      "I:experiment.py"
+      "I:src/parameters.py",
+      "I:src/data_generator.py"
     ],
     [
-      "I:proposed_detector.py",
+      "I:src/parameters.py",
+      "I:src/detectors.py"
+    ],
+    [
+      "I:src/parameters.py",
+      "I:src/experiment.py"
+    ],
+    [
+      "I:src/parameters.py",
+      "I:src/figures.py"
+    ],
+    [
+      "I:src/parameters.py",
       "R:run"
     ],
     [

@@ -23,8 +23,10 @@ _SYMPTOM = re.compile(
     r"|\bline\s+\d+\b|\blini[aie]\s+\d+\b"
 )
 # What the harness enforces itself: syntax, answer shape, import resolution. A prompt rule adds nothing here.
+# Not `docstring`: what a docstring says is the planner's contract, no check of the harness (§XLIX: two good rules of
+# `plan_module` were refused on 30.11 for the word alone).
 _HARNESS_TOPICS = re.compile(
-    r"(?i)\b(?:docstring|triple[- ]?quot\w*|potrójn\w*|cudzysł\w*|indent\w*|wcięc\w*|parenthes\w*|bracket\w*|nawias\w*"
+    r"(?i)\b(?:triple[- ]?quot\w*|potrójn\w*|cudzysł\w*|indent\w*|wcięc\w*|parenthes\w*|bracket\w*|nawias\w*"
     r"|sys\.path|'files'|\"files\"|src\.\s*prefix|prefiks\w*\s+src)"
 )
 
@@ -70,7 +72,9 @@ def rule_rejection_reason(rule: str, forbidden_names: set[str], existing_rules: 
     named = sorted(w for w in words if w in forbidden_names or w.split(".")[0] in forbidden_names)
     if named:
         return f"names specific project files/symbols: {', '.join(named[:5])}"
-    if _SYMPTOM.search(rule):
+    # The symptom counts in the situation and the way of working; naming the failure it prevents after "because" is
+    # its reason (30.11: "…, because omitting a member causes runtime AttributeError" refused a good rule of the coder).
+    if _SYMPTOM.search(re.split(r"\bbecause\b|\bponieważ\b", rule, maxsplit=1, flags=re.IGNORECASE)[0]):
         return "encodes a symptom (error code, exception type, line number) instead of a working method"
     if _HARNESS_TOPICS.search(rule):
         return "concerns what the harness enforces (syntax, answer shape, imports)"

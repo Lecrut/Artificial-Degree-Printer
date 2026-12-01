@@ -17,6 +17,7 @@ from adk.orchestration.building.interface_view import interface_for_test, interf
 from adk.orchestration.building.writer_context import writer_material
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S
 from adk.tools.building.thesis_publisher import _parse_bibtex_items
+from adk.tools.verification.results_format import row_key
 
 
 def _spec_view(h: Hypergraph, module: str) -> dict[str, Any]:
@@ -39,7 +40,8 @@ def _results_targets(workspace: Path, outputs: list[str]) -> tuple[list[str], li
         columns += [f"{rel}:{c}" for c in cols]
         if {"method", "metric"} <= set(cols):
             suffix = ":value" if "value" in cols else ""
-            rows += [f"{rel}:{r['method']}+{r['metric']}{suffix}" for r in reader if r.get("method") and r.get("metric")]
+            # `method+metric` = the aggregate; `method+metric@setting` = one setting (§LII)
+            rows += [f"{rel}:{row_key(r)}{suffix}" for r in reader if r.get("method") and r.get("metric")]
         elif cols:
             rows += [f"{rel}:{r[cols[0]]}" for r in reader if r.get(cols[0])]
     return list(dict.fromkeys(columns)), list(dict.fromkeys(rows))

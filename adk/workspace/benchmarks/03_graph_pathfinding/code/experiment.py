@@ -1,73 +1,50 @@
-"""Orchestrates the pathfinding experiment by iterating over grid configurations and weights, comparing methods, and writing the aggregated results to results.csv."""
-from scipy.stats import mannwhitneyu
+"""Orchestrates the experimental evaluation of Dijkstra and weighted A* pathfinding algorithms on spatial grids and saves the aggregated metrics to a CSV file."""
+import csv
+import itertools
 import math
-import random
-from collections import defaultdict
-from typing import Any
-import pandas as pd
-import config
+import numpy as np
+from params import SIZES, DENSITIES, WEIGHTS, START, GOAL, REPS, SEEDS
 from core import generate_obstacle_grid, search_grid
-from octile import weighted_a_star
-_SEED_RANGE: int = 10000000
-_START_GOAL_GAP: int = 2
+from octile_a_star import weighted_octile_a_star
+RESULTS_FILENAME: str = 'results.csv'
 
 def run_experiment() -> None:
-    """Executes the full experimental protocol and writes aggregated results to results.csv."""
-    raw_metrics: dict[tuple[str, str, int, float], list[float]] = defaultdict(list)
-    dijkstra_samples: dict[tuple[int, float], list[float]] = defaultdict(list)
-    astar_w1_samples: dict[tuple[int, float], list[float]] = defaultdict(list)
-    rng = random.Random(config.SEED)
-    for size in config.GRID_SIZES:
-        for density in config.OBSTACLE_DENSITIES:
-            for _seed_i in range(config.NUM_SEEDS):
-                for _rep_i in range(config.REPS_PER_CONFIG):
-                    grid_seed = rng.randint(0, _SEED_RANGE)
-                    grid = generate_obstacle_grid(size=size, density=density, seed=grid_seed)
-                    free_cells: list[tuple[int, int]] = []
-                    for r in range(size):
-                        for c in range(size):
-                            if grid[r][c] == 0:
-                                free_cells.append((r, c))
-                    if len(free_cells) < _START_GOAL_GAP:
-                        continue
-                    start, goal = rng.sample(free_cells, _START_GOAL_GAP)
-                    dijkstra_cost, dijkstra_exp = search_grid(grid, start, goal)
-                    if not math.isinf(dijkstra_cost):
-                        raw_metrics['dijkstra', 'expanded_nodes', size, density].append(float(dijkstra_exp))
-                        raw_metrics['dijkstra', 'path_cost', size, density].append(float(dijkstra_cost))
-                        dijkstra_samples[size, density].append(float(dijkstra_exp))
-                    for weight in config.WEIGHTS:
-                        astar_cost, astar_exp = weighted_a_star(grid, start, goal, weight)
-                        if not math.isinf(astar_cost):
-                            method_name = f'astar_w{weight}'
-                            raw_metrics[method_name, 'expanded_nodes', size, density].append(float(astar_exp))
-                            raw_metrics[method_name, 'path_cost', size, density].append(float(astar_cost))
-                            if weight == 1.0:
-                                astar_w1_samples[size, density].append(float(astar_exp))
-    rows: list[dict[str, Any]] = []
-    for (method, metric, size, density), values in raw_metrics.items():
-        if not values:
+    """Runs the full experimental evaluation and writes aggregated metrics to results.csv."""
+    records: dict[tuple[str, str, str], list[float]] = {}
+    for size, density, weight, seed in itertools.product(SIZES, DENSITIES, WEIGHTS, SEEDS):
+        grid = generate_obstacle_grid(size=size, density=density, seed=seed)
+        base_path_cost, base_expanded = search_grid(grid, START, GOAL)
+        if math.isinf(base_path_cost):
             continue
-        n = len(values)
-        mean_val = sum(values) / n
-        if n > 1:
-            variance = sum(((x - mean_val) ** 2 for x in values)) / (n - 1)
-            std_val = math.sqrt(variance)
-        else:
-            std_val = 0.0
-        method_label = f'{method}_size{size}_dens{density}'
-        rows.append({'method': method_label, 'metric': metric, 'value': mean_val, 'std_dev': std_val, 'n_runs': n})
-    for size, density in sorted(dijkstra_samples.keys()):
-        dijk_vals = dijkstra_samples[size, density]
-        astar_vals = astar_w1_samples.get((size, density), [])
-        if len(dijk_vals) > 0 and len(astar_vals) > 0:
-            try:
-                stat, p_val = mannwhitneyu(dijk_vals, astar_vals, alternative='two-sided')
-                method_label = f'dijkstra_vs_astar_w1.0_size{size}_dens{density}'
-                rows.append({'method': method_label, 'metric': 'p_value', 'value': float(p_val), 'std_dev': 0.0, 'n_runs': len(dijk_vals)})
-            except Exception:
-                pass
-    df = pd.DataFrame(rows, columns=['method', 'metric', 'value', 'std_dev', 'n_runs'])
-    if not df.empty:
-        df = df.sort_values(['method', 'metric']).reset_index(drop=True)
-    df.to_csv('results.csv', index=False)
+        method = 'dijkstra'
+        setting = f'size={size};density={density}'
+        records.setdefault((method, 'expanded_nodes', setting), []).append(float(base_expanded))
+        records.setdefault((method, 'suboptimality', setting), []).append(0.0)
+        for w in WEIGHTS:
+            ws_path_cost, ws_expanded = weighted_octile_a_star(grid, START, GOAL, w)
+            if math.isinf(ws_path_cost):
+                continue
+            ws_method = f'astar_w{w}'
+            ws_setting = f'size={size};density={density};weight={w}'
+            suboptimality = ws_path_cost / base_path_cost - 1.0
+            records.setdefault((ws_method, 'expanded_nodes', ws_setting), []).append(float(ws_expanded))
+            records.setdefault((ws_method, 'suboptimality', ws_setting), []).append(suboptimality)
+    rows: list[tuple[str, str, float, float, str]] = []
+    agg_accum: dict[tuple[str, str], list[float]] = {}
+    for (method, metric, setting), values in sorted(records.items()):
+        mean_val = float(np.mean(values))
+        std_val = float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+        rows.append((method, metric, mean_val, std_val, setting))
+        key = (method, metric)
+        if key not in agg_accum:
+            agg_accum[key] = []
+        agg_accum[key].extend(values)
+    for (method, metric), values in sorted(agg_accum.items()):
+        mean_val = float(np.mean(values))
+        std_val = float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+        rows.append((method, metric, mean_val, std_val, ''))
+    with open(RESULTS_FILENAME, mode='w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(['method', 'metric', 'value', 'std_dev', 'setting'])
+        for row in rows:
+            writer.writerow(row)

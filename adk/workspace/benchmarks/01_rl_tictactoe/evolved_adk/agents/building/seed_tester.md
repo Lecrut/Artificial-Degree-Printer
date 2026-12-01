@@ -49,6 +49,3 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When testing the reproducibility of stochastic processes, assert equality with a strict tolerance or statistical equivalence rather than exact floating-point equality, because stochastic algorithms inherently produce variance across runs even with fixed seeds due to floating-point non-associativity or library-level non-determinism.

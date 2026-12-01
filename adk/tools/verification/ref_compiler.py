@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import ast
 import csv
+import difflib
 import re
 from pathlib import Path
 from typing import Any
 
 from adk.core.models import resolve_adk_path
+from adk.tools.verification.results_format import SETTING, canonical_setting, row_key, split_selector
 from adk.tools.verification.test_runner import iter_workspace_python_files
 
 
@@ -121,28 +123,38 @@ def _lookup_csv_value(csv_file: Path, column_spec: str) -> tuple[bool, Any]:
             except ValueError:
                 pass
 
-            if target_row is None and "+" in row_selector:
+            # §LII: `method+metric@setting` is one setting; without `@` a file with settings means its aggregate row.
+            selector, setting = split_selector(row_selector)
+            has_settings = any(SETTING in r for r in reader)
+            candidates = [r for r in reader if canonical_setting(r.get(SETTING)) == setting] if has_settings or setting else reader
+
+            if target_row is None and "+" in selector:
                 # Tidy CSV (method, metric, value): `proposed+win_rate` selects the row matching every part.
-                wanted = [part.strip().lower() for part in row_selector.split("+") if part.strip()]
-                for row in reader:
-                    cells = {str(v).strip().lower() for v in row.values() if v is not None}
+                wanted = [part.strip().lower() for part in selector.split("+") if part.strip()]
+                for row in candidates:
+                    cells = {str(v).strip().lower() for k, v in row.items() if v is not None and k != SETTING}
                     if all(part in cells for part in wanted):
                         target_row = row
                         break
 
             if target_row is None:
-                for row in reader:
-                    if any(str(v).strip() == row_selector for v in row.values() if v is not None):
+                for row in candidates:
+                    if any(str(v).strip() == selector for v in row.values() if v is not None):
                         target_row = row
                         break
             if target_row is None:
-                for row in reader:
-                    if any(str(v).strip().lower() == row_selector.lower() for v in row.values() if v is not None):
+                for row in candidates:
+                    if any(str(v).strip().lower() == selector.lower() for v in row.values() if v is not None):
                         target_row = row
                         break
 
             if target_row is None:
-                return False, f"Row selector '{row_selector}' not found in '{csv_file.name}'"
+                # The advice: the rows the results have now (03 of 30.11: a re-plan renamed every method after the
+                # chapters were written, and the writer was told only which pointers broke).
+                rows = [row_key(r) for r in reader if r.get("method") and r.get("metric")]
+                close = difflib.get_close_matches(row_selector, rows, n=3, cutoff=0.3)
+                hint = f" Closest rows now: {', '.join(close)}." if close else (f" Rows now: {', '.join(rows[:6])}." if rows else "")
+                return False, f"Row selector '{row_selector}' not found in '{csv_file.name}'.{hint}"
             if col_name not in target_row:
                 match_col = next((k for k in target_row if k.strip().lower() == col_name.strip().lower()), None)
                 if match_col is not None:
@@ -270,8 +282,6 @@ def compile_symbolic_references(
         if ":" in sym and sym.split(":", 1)[0].endswith(".py"):
             # `ref_ast{src:evaluation.py:f}` -> the path separator inside a pointer is `/`, not `:`.
             return " A path inside a pointer is separated by a slash: \\ref_ast{" + f"{rel_file}/{sym}" + "}."
-        import difflib
-
         known = _known_ast_targets()
         by_symbol = [k for k in known if k.endswith(f":{sym}")]
         close = by_symbol[:2] or difflib.get_close_matches(f"{rel_file}:{sym}", known, n=2, cutoff=0.5)
@@ -424,7 +434,11 @@ def compile_symbolic_references(
     bare_math = sorted(
         set(
             re.findall(
-                r"\\(?:mathbf|mathcal|mathbb|mathrm|mathtt|mathit|mathsf|boldsymbol|bm|sum|prod|int|oint|frac|dfrac|tfrac|sqrt|binom)\b",
+                # §XLVII H12: `\mu = \ref_ast{…}` in prose (04 of 30.11) passed and stopped the PDF.
+                r"\\(?:mathbf|mathcal|mathbb|mathrm|mathtt|mathit|mathsf|boldsymbol|bm|sum|prod|int|oint|frac|dfrac|tfrac|sqrt|binom"
+                r"|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|kappa|lambda|mu|nu|xi|pi|rho|sigma"
+                r"|tau|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega"
+                r"|le|leq|ge|geq|neq|approx|cdot|times|infty|partial|nabla)\b",
                 outside_math,
             )
         )

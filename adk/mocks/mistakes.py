@@ -3,7 +3,7 @@ its mistakes to one of these; the agents of `recorded.py` apply it to the answer
 
 - code and tests: `str -> str` (or `str -> dict` with `code` and `extra_files`, for an answer that writes more),
 - the interface of a module (`plan:<file>`): the sketch `dict -> dict`,
-- a chapter (`thesis.md#chN`): the writer's answer `dict -> dict`.
+- a chapter (`thesis.md#chN`): the writer's answer `dict -> dict` (also an answer of another shape: `files`).
 
 Every change asserts that what it changes is there: a fixture that drifted would otherwise make the mistake vanish
 and its test pass for nothing."""
@@ -119,6 +119,16 @@ def chapter_appends(part: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
 
 def chapter_prepends(part: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
     return lambda answer: {**answer, "section_content": part + answer["section_content"]}
+
+
+def chapter_titled(title: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    """The chapter under a title of the writer's own (`IV. Wyniki` of a paper, 04 of 30.11)."""
+    return lambda answer: {**answer, "section_title": title}
+
+
+def whole_document(content: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    """The answer replaces the whole thesis (`files`) instead of writing its chapter (03 of 30.11, `Q2_PDF`)."""
+    return lambda _answer: {"files": [{"filename": "thesis.md", "content": content}], "summary": "Rewrote the document."}
 
 
 def chapter_without(field: str) -> Callable[[dict[str, Any]], dict[str, Any]]:

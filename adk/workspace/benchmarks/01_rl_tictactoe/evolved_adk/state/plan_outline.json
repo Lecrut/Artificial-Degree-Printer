@@ -1,143 +1,120 @@
 {
   "modules": [
     {
-      "file": "academic_blueprint/parameters.py",
-      "purpose": "Centralizes all research parameters for the experiment, including episode counts, learning rates, and random seeds.",
+      "file": "src/parameters.py",
+      "purpose": "Stores research parameters, including learning rates, discount factor, training budget, seeds, and repetitions.",
       "depends_on": [],
       "provides": [
-        "LEARNING_RATE",
-        "DISCOUNT_FACTOR",
-        "TRAINING_EPISODES",
-        "EVALUATION_EPISODES",
-        "REPETITIONS",
-        "SEEDS",
-        "EXPLORATION_START",
-        "EXPLORATION_MIN",
-        "EXPLORATION_DECAY"
+        "ALPHA",
+        "GAMMA",
+        "EPS_START",
+        "EPS_END",
+        "EPS_DECAY",
+        "TRAIN_EPISODES",
+        "EVAL_EPISODES",
+        "NUM_SEEDS",
+        "MAX_STEPS",
+        "EPS_THRESHOLD",
+        "WIN_REWARD",
+        "DRAW_REWARD",
+        "LOSS_REWARD",
+        "ZERO_REWARD"
       ]
     },
     {
       "file": "src/environment.py",
-      "purpose": "Implements the finite-state Tic-Tac-Toe game rules, board management, and outcome detection.",
+      "purpose": "Implements a finite-state Tic-Tac-Toe game environment with state and action tracking, defining local reward constants.",
       "depends_on": [],
       "provides": [
-        "TicTacToeEnvironment",
-        "TicTacToeEnvironment.__init__(self) -> None",
-        "TicTacToeEnvironment.reset(self) -> tuple[int, ...]",
-        "TicTacToeEnvironment.step(self, action: int) -> tuple[tuple[int, ...], float, bool, dict]",
-        "TicTacToeEnvironment.get_valid_actions(self) -> list[int]",
-        "TicTacToeEnvironment.check_winner(self) -> int"
+        "WIN_REWARD",
+        "DRAW_REWARD",
+        "LOSS_REWARD",
+        "ZERO_REWARD",
+        "TicTacToeEnv",
+        "TicTacToeEnv.__init__() -> None",
+        "TicTacToeEnv.reset() -> int",
+        "TicTacToeEnv.get_valid_actions() -> list[int]",
+        "TicTacToeEnv.step(action: int) -> tuple[int, float, bool]"
       ]
     },
     {
-      "file": "src/q_agent.py",
-      "purpose": "Implements a tabular Q-Learning agent capable of state-action value estimation and action selection.",
+      "file": "src/agents.py",
+      "purpose": "Defines the Tabular Q-Learning agent and a random baseline agent for comparison.",
       "depends_on": [
-        "academic_blueprint/parameters.py"
+        "src/environment.py"
       ],
       "provides": [
-        "QLearningAgent"
-      ]
-    },
-    {
-      "file": "src/random_agent.py",
-      "purpose": "Implements a baseline agent that selects actions uniformly at random from available moves.",
-      "depends_on": [],
-      "provides": [
+        "QLearningAgent",
+        "QLearningAgent.choose_action(state: int, greedy: bool) -> int",
+        "QLearningAgent.update(state: int, action: int, reward: float, next_state: int, done: bool) -> None",
         "RandomAgent",
-        "RandomAgent.choose_action(self, state: tuple[int, ...], available_actions: list[int]) -> int"
-      ]
-    },
-    {
-      "file": "src/trainer.py",
-      "purpose": "Orchestrates the reinforcement learning loop, managing the interaction between the agent, environment, and training parameters.",
-      "depends_on": [
-        "src/environment.py",
-        "src/q_agent.py",
-        "academic_blueprint/parameters.py"
-      ],
-      "provides": [
-        "train_agent(episode_count: int, seed: int) -> QLearningAgent"
-      ]
-    },
-    {
-      "file": "src/evaluator.py",
-      "purpose": "Evaluates the performance of agents by simulating matches against a random opponent and calculating success metrics with controlled reproducibility.",
-      "depends_on": [
-        "src/environment.py",
-        "academic_blueprint/parameters.py"
-      ],
-      "provides": [
-        "evaluate_agents(agent: object, seed: int) -> dict[str, float]"
+        "RandomAgent.choose_action(state: int, greedy: bool) -> int"
       ]
     },
     {
       "file": "src/experiment.py",
-      "purpose": "Serves as the main entrypoint, executing the training and evaluation pipeline across multiple seeds and writing results to a CSV file.",
+      "purpose": "Orchestrates the training and evaluation of the agents, aggregating results into a CSV file.",
       "depends_on": [
-        "src/trainer.py",
-        "src/evaluator.py",
-        "src/q_agent.py",
-        "src/random_agent.py",
         "src/environment.py",
-        "academic_blueprint/parameters.py"
+        "src/agents.py",
+        "src/parameters.py"
       ],
       "provides": [
-        "run_experiment"
+        "run_experiment() -> None"
       ]
     },
     {
       "file": "src/figures.py",
-      "purpose": "Generates visualizations of the experimental results, including win-rate comparisons and learning curves.",
-      "depends_on": [
-        "academic_blueprint/parameters.py"
-      ],
+      "purpose": "Generates visualizations of the experiment results from the CSV data.",
+      "depends_on": [],
       "provides": [
-        "generate_figures"
+        "generate_figures() -> None"
       ]
     }
   ],
   "entrypoint": "src/experiment.py:run_experiment",
   "plots": "src/figures.py:generate_figures",
   "academic_blueprint": {
-    "thesis_title": "Optymalizacja polityki tabelarycznego Q-Learningu w skończonych środowiskach gry w kółko i krzyżyk",
-    "thesis_statement": "Agent stosujący tabelaryczny Q-Learning jest w stanie osiągnąć wyższy średni wynik w grze przeciwko przeciwnikowi losowemu niż sam gracz losowy, co potwierdza skuteczność algorytmu w warunkach skończonych, o ile zachowane zostanie odpowiednio wysokie budżety treningowe.",
-    "baseline_comparison": "Porównanie średniej liczby punktów (wygranych) zagranych przez agenta Q-Learning oraz losowego agenta w tej samej liczbie epizodów testowych.",
-    "baseline_source": "none: W literaturze nie znaleziono pracy, która wprost porównuje tablicę Q-Learning z graczem losowym w kontekście gry w kółko i krzyżyk w sposób, który można by łatwo zreimplifikować; klasyczny gracz losowy jest wystarczającym odniesieniem dla tego typu badań.",
-    "parameters": "academic_blueprint/parameters.py",
+    "thesis_title": "Optymalizacja polityki w tabelarycznym Q-Learningu w środowisku gry kółko i krzyżyk",
+    "thesis_statement": "Agent uczący się metodą tabelarycznego Q-Learningu, z odpowiednio dobranymi parametrami, jest w stanie osiągnąć znacząco wyższą skuteczność gry w kółko i krzyżyk niż losowy gracz bazowy, przy zachowaniu stabilnej konwergencji.",
+    "baseline_comparison": "Losowy gracz (Random Policy) służy jako rozwiązanie bazowe, z którym porównywana jest skuteczność (win rate) agenta Q-Learning.",
+    "baseline_source": "none: Żadna z dostępnych prac naukowych nie koncentruje się bezpośrednio na tabelarycznym Q-Learningu w grze kółko i krzyżyk; klasyczna polityka losowa jest stosowana jako punkt odniesienia.",
+    "parameters": "src/parameters.py",
     "metrics": [
       "win_rate",
-      "draw_rate"
+      "draw_rate",
+      "loss_rate",
+      "learning_curve"
     ],
     "planned_chapters": [
       {
         "index": 1,
         "title": "Wstęp",
-        "focus": "Sformułowanie problemu, przedstawienie celu pracy oraz uzasadnienie wyboru metody Q-Learningu.",
+        "focus": "Problematyka uczenia się w grach skończonych, cel i założenia pracy.",
         "role": "introduction"
       },
       {
         "index": 2,
-        "title": "Uczenie ze wzmocnieniem",
-        "focus": "Przegląd podstawowych pojęć związanych z MDP, funkcjami wartości i algorytmami tabularnymi.",
+        "title": "Stan wiedzy",
+        "focus": "Podstawy uczenia ze wzmocnieniem, przegląd istniejących metod tabelarycznych.",
         "role": "literature"
       },
       {
         "index": 3,
-        "title": "Metoda badawcza",
-        "focus": "Opis implementacji gry, agenta Q-Learningu oraz parametrów eksperymentalnych.",
+        "title": "Metoda i implementacja",
+        "focus": "Opis środowiska gry, algorytm Q-Learning, dobór parametrów uczenia.",
         "role": "method"
       },
       {
         "index": 4,
-        "title": "Eksperymenty i wyniki",
-        "focus": "Analiza wyników liczbowych i wykresów, porównanie z modelem bazowym.",
+        "title": "Eksperyment i wyniki",
+        "focus": "Protokół eksperymentalny, analiza wyników, porównanie z graczem losowym.",
         "role": "experiments"
       },
       {
         "index": 5,
         "title": "Wnioski",
-        "focus": "Podsumowanie wyników, ocena spełnienia tezy oraz wskazanie przyszłych kierunków badań.",
+        "focus": "Ocena skuteczności metody, ograniczenia i możliwe kierunki dalszych badań.",
         "role": "conclusions"
       }
     ]

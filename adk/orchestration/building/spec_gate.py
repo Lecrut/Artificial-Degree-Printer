@@ -18,6 +18,7 @@ from adk.orchestration.building.writer_context import results_view
 from adk.orchestration.common import MaterializationError
 from adk.orchestration.verification.failure_kinds import _PYTEST_E_LINE
 from adk.hypergraph.model import module_import_path
+from adk.tools.verification import compile_symbolic_references
 
 
 _ISSUE_LIMIT = 900
@@ -179,6 +180,18 @@ class SpecGateMixin:
             if role == "O":
                 self._set_vertex_state(vertex, "verified", by="DATA_PRODUCED")
         self._stale_chapters_on_new_conclusions(h)
+        self._stale_chapters_on_broken_pointers(h)
+
+    def _stale_chapters_on_broken_pointers(self, h: Hypergraph) -> None:
+        """New results: every verified chapter whose pointers no longer resolve goes back to its writer with the
+        rows the results have now (`_send_back_chapters_with`, the scheduler requeues it). 03 of 30.11: a re-plan
+        renamed every method in results.csv after the chapters were verified; the defense found 8 dead pointers and
+        failed nine times before the run stopped (§LI)."""
+        thesis = self.workspace_dir / "thesis.md"
+        if not thesis.is_file() or not any(x.kind == "chapter" and x.state in ("verified", "stale") for x in h.vertices.values()):
+            return
+        errors = compile_symbolic_references(thesis, self.workspace_dir, write_compiled=False).get("errors") or []
+        self._send_back_chapters_with([str(e) for e in errors], h)
 
     def _conclusions(self, h: Hypergraph) -> str:
         """What the results say, in the words a chapter can claim: per metric which method is higher, or `≈` when the
@@ -198,7 +211,9 @@ class SpecGateMixin:
     def _record_conclusions(self, h: Hypergraph, vertex: str) -> None:
         """A results chapter just verified: remember the conclusions it was written against (in its N edge)."""
         if h.vertices[vertex].kind == "chapter" and self._results_cited_by(h, vertex):
-            h.edges[f"N:{vertex}"].fingerprint = self._conclusions(h) or None
+            # Also when there are no conclusions yet (""): `None` read as "cites no results", and the chapters of 03
+            # (30.11) verified before the experiment ran were never checked against its results (§LI).
+            h.edges[f"N:{vertex}"].fingerprint = self._conclusions(h)
 
     def _stale_chapters_on_new_conclusions(self, h: Hypergraph) -> None:
         """New results that change a conclusion make every verified chapter written against the old one stale; the

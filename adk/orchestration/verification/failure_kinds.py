@@ -116,7 +116,8 @@ UNCLASSIFIED_CATEGORY = "generic"
 # Failures whose finding names its own line and its fix (§XXIX D6): the small model repairs them as well as the large
 # one (2026-11-25: 01 spent 25 min of `seed_coder` on the large model, many of them on an `F821` with its import).
 MECHANICAL_CATEGORIES = {"F401", "F821", "F841", "E402", "I001", "SyntaxError", "invalid-syntax", "E999", "ImportError", "harness"}
-_RESULTS_FORMAT = re.compile(r"results\.csv .*? The file has exactly the columns", re.S)
+# The finding of a results.csv of the wrong shape carries the contract itself (`agent_texts.RESULTS_CONTRACT`).
+_RESULTS_FORMAT = re.compile(re.escape(texts.RESULTS_CONTRACT[:60]))
 
 
 def is_mechanical_failure(issues: list[Any]) -> bool:

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 
 import ast
-import json
 import re
 from pathlib import Path
 from typing import Any
@@ -13,13 +12,9 @@ from adk.orchestration import agent_texts as texts
 from adk.core.models import read_json_state
 from adk.hypergraph import save
 from adk.hypergraph.schedule import vertex_of
-from adk.tools.building import (
-    edit_ast_node,
-    edit_document_section,
-)
+from adk.tools.building import edit_ast_node
 from adk.tools.building.ast_editor import MODULE_ALIASES, declared_names, split_existing_symbols, whole_module_loss
-from adk.tools.building.doc_editor import _extract_subsection_nums, split_section_title
-from adk.tools.building.thesis_layout import ABSTRACT_FILE, ABSTRACT_KEYS
+from adk.orchestration.building.document_write import DocumentWriteMixin, _chapters_lost
 from adk.orchestration.common import (
     _normalized_files,
     _agent_for_path,
@@ -28,28 +23,6 @@ from adk.orchestration.common import (
     THESIS_FILE,
     _METADATA_KEYS,
 )
-
-
-_NUMBERED = re.compile(r"^\s*(?:(?:rozdzia[łl]|chapter)\s+\d+|\d+[.:)])\s*[:.\-–—]?\s*", re.IGNORECASE)
-
-
-def _numbered_chapter_title(title: str, chapters: list[Any], literature: bool = False) -> str:
-    """`Wnioski` -> `Rozdział 5: Wnioski` for a planned chapter (by its title, or the literature chapter for the
-    literature stage); a title that numbers itself keeps its number. A chapter without a number was appended where
-    it was written and outside every check of its chapter (the mock of 03, 30.11: the literature chapter came first)."""
-    if _extract_subsection_nums(title) is not None:
-        return title  # `3.2 Formalizm` is a part of chapter 3, placed by the document editor
-    bare = _NUMBERED.sub("", title.strip(), count=1)
-    if bare != title.strip() and re.match(r"^\s*(?:rozdzia[łl]|chapter)\s+\d+", title, re.IGNORECASE):
-        return title
-    planned = [c for c in chapters if isinstance(c, dict) and str(c.get("title") or "").strip()]
-    match = next((c for c in planned if str(c["title"]).strip().lower() == bare.lower()), None)
-    if match is None and literature:
-        match = next((c for c in planned if c.get("role") == "literature"), None)
-    if match is None:
-        number = re.match(r"^\s*(\d+)[.:)]", title)
-        return f"Rozdział {number.group(1)}: {bare}" if number else title
-    return f"Rozdział {match.get('index') or planned.index(match) + 1}: {match['title']}"
 
 
 def _plain_symbol(raw: str) -> tuple[str, str | None]:
@@ -71,8 +44,9 @@ def _plain_symbol(raw: str) -> tuple[str, str | None]:
     return raw.removesuffix(".py"), named_file
 
 
-class WriteGateMixin:
-    """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
+class WriteGateMixin(DocumentWriteMixin):
+    """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__. The document part of an
+    answer is written by `DocumentWriteMixin` (`document_write.py`)."""
 
     def _materialize_workspace_artifact(
         self,
@@ -168,7 +142,6 @@ class WriteGateMixin:
     def _apply_builder_output(
         self, node_path: str, llm_output: dict[str, Any], originals: dict[Path, str | None], agent: str = ""
     ) -> None:
-        full_file_path = self.workspace_dir / node_path
         materialized_any = False
         ws_root = self.workspace_dir.resolve()
         syntax_errors: list[str] = []
@@ -249,6 +222,9 @@ class WriteGateMixin:
             if problem:
                 syntax_errors.append(problem)
                 return False
+            if rel.replace("\\", "/") == THESIS_FILE and dest.exists() and (lost := _chapters_lost(dest.read_text(encoding="utf-8", errors="replace"), body)):
+                # §XLVII H2: a blind PDF repair (03 of 30.11, `Q2_PDF`) replaced 11 chapters with one LaTeX document.
+                raise MaterializationError(texts.thesis_rewrite_drops_chapters(lost))
             _remember(dest)
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(body, encoding="utf-8")
@@ -346,53 +322,8 @@ class WriteGateMixin:
                 {"type": "CODER_TEST_WRITE_SKIPPED", "node": node_path, "agent": agent, "files": sorted(set(role_skipped))}
             )
 
-        if self.include_docs:
-            doc_target = full_file_path if node_path.endswith((".md", ".tex")) else (self.workspace_dir / "thesis.md")
-            blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-            chapters = blueprint.get("planned_chapters") if isinstance(blueprint, dict) and isinstance(blueprint.get("planned_chapters"), list) else []
-
-            # literature review (researchers); the discoverer extends the background section instead of replacing it
-            lit_section = llm_output.get("literature_review_section")
-            if isinstance(lit_section, str) and lit_section.strip():
-                sec_title, body = split_section_title(str(llm_output.get("section_title") or "Analiza Stanu Wiedzy (SOTA)"), lit_section)
-                sec_title = _numbered_chapter_title(sec_title, chapters, literature=True)
-                lit_section = body = self._known_citations_only(body)
-                if str(llm_output.get("research_stage") or "").strip().lower() == "discoverer" and doc_target.exists():
-                    m_sec = re.search(
-                        rf"^##+\s+{re.escape(sec_title)}\s*$(.*?)(?=^##\s+|\Z)",
-                        doc_target.read_text(encoding="utf-8", errors="ignore"),
-                        re.MULTILINE | re.DOTALL,
-                    )
-                    if m_sec and lit_section.strip() not in m_sec.group(1):
-                        body = m_sec.group(1).strip() + "\n\n" + lit_section.strip()
-                _remember(doc_target)
-                edit_document_section(doc_target, sec_title, body)
-                materialized_any = True
-
-            # thesis sections (writer): one section, or a list of sections
-            sections = llm_output.get("sections") if isinstance(llm_output.get("sections"), list) else []
-            # The single-section shape is used only when there is no list (an answer may carry both).
-            if not sections and llm_output.get("section_title") and llm_output.get("section_content"):
-                sections = [{"section_title": llm_output["section_title"], "section_content": llm_output["section_content"]}]
-            for sec in sections:
-                if isinstance(sec, dict):
-                    title = sec.get("section_title") or sec.get("title")
-                    body = sec.get("section_content") or sec.get("content")
-                    if title and isinstance(body, str) and body.strip():
-                        title, body = split_section_title(str(title), body)
-                        title = _numbered_chapter_title(title, chapters)
-                        body = self._known_citations_only(body)
-                        _remember(doc_target)
-                        edit_document_section(doc_target, str(title), body)
-                        materialized_any = True
-
-            # The abstract and keywords, written with the conclusions (§XLI.5 B4): the publisher printed the thesis
-            # statement as the abstract, the same Polish text as the English one, and generic template keywords.
-            abstract = llm_output.get("abstract")
-            if isinstance(abstract, dict) and any(str(abstract.get(k) or "").strip() for k in ABSTRACT_KEYS):
-                kept = {k: abstract[k] for k in ABSTRACT_KEYS if abstract.get(k)}
-                (self.workspace_dir / ABSTRACT_FILE).write_text(json.dumps(kept, ensure_ascii=False, indent=2), encoding="utf-8")
-                materialized_any = True
+        if self.include_docs and self._apply_document_output(node_path, llm_output, _remember):
+            materialized_any = True
 
         # An agent that returned content which landed nowhere has not done its task. Saying nothing here made a
         # discarded fix indistinguishable from an applied one.

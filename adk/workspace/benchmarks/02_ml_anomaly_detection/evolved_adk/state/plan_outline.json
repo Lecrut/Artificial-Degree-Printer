@@ -1,125 +1,120 @@
 {
   "modules": [
     {
-      "file": "parameters.py",
-      "purpose": "Zawiera wszystkie parametry badawcze: rozmiary danych, parametry detektorów, liczbę powtórzeń i metryki.",
+      "file": "src/parameters.py",
+      "purpose": "Centralizes all research parameters and technical constants for the experiment.",
       "depends_on": [],
       "provides": [
-        "NUM_CHANNELS",
-        "NUM_SAMPLES",
-        "ANOMALY_RATES",
-        "ANOMALY_MAGNITUDES",
-        "ANOMALY_DURATION",
-        "NUM_REPEATS",
+        "N_CHANNELS",
+        "N_TIMESTEPS",
+        "N_REPETITIONS",
         "SEEDS",
-        "NOISE_STD",
-        "SUBSPACE_DIM",
-        "NUM_SUBSPACES",
+        "ENSEMBLE_SIZE",
+        "N_SUBSPACES",
+        "ANOMALY_RATE",
         "Z_THRESHOLD",
-        "ISOLATION_FOREST_PARAMS",
-        "ENSEMBLE_THRESHOLD"
+        "VOTE_RATIO",
+        "SUBSPACE_SIZE",
+        "FIGURE_SIZE",
+        "FIGURE_DPI"
       ]
     },
     {
-      "file": "data_generator.py",
-      "purpose": "Generuje syntetyczne dane z wstrzykniętymi anomaliami o znanym położeniu.",
+      "file": "src/data_generator.py",
+      "purpose": "Generates synthetic physiological telemetry with known, injected anomalies for benchmarking.",
       "depends_on": [
-        "parameters.py"
+        "src/parameters.py"
       ],
       "provides": [
-        "generate_data(num_channels, num_samples, anomaly_rate, seed) -> tuple"
+        "generate_telemetry(seed: int) -> tuple[list[float], list[float]]"
       ]
     },
     {
-      "file": "baseline_detector.py",
-      "purpose": "Wdraża statyczny, jednowymiarowy detektor anomalii oparty na wartości Z.",
+      "file": "src/detectors.py",
+      "purpose": "Implements the proposed random subspace ensemble detector and the baseline static Z-score detector with consistent data handling.",
       "depends_on": [
-        "parameters.py"
+        "src/parameters.py"
       ],
       "provides": [
-        "fit(X, y) -> None",
-        "predict(X) -> list",
-        "get_scores(X) -> list"
+        "EnsembleDetector.__init__(n_subspaces: int, seed: int)",
+        "EnsembleDetector.detect(signals: list[list[float]]) -> list[int]",
+        "ZScoreDetector.__init__(threshold: float)",
+        "ZScoreDetector.detect(signals: list[list[float]]) -> list[int]"
       ]
     },
     {
-      "file": "proposed_detector.py",
-      "purpose": "Wdraża komitetowy detektor anomalii działający na losowych podprzestrzeniach cech.",
-      "depends_on": [
-        "parameters.py"
-      ],
+      "file": "src/evaluation.py",
+      "purpose": "Calculates detection metrics by comparing predictions against ground truth labels.",
+      "depends_on": [],
       "provides": [
-        "fit(X, y) -> None",
-        "predict(X) -> list",
-        "get_scores(X) -> list"
+        "calculate_metrics(predictions: list[int], ground_truth: list[int]) -> dict"
       ]
     },
     {
-      "file": "experiment.py",
-      "purpose": "Przeprowadza eksperyment, porównując detektor proponowany z bazowym.",
+      "file": "src/experiment.py",
+      "purpose": "Orchestrates the full experiment across seeds and repetitions, saving aggregated results to results.csv.",
       "depends_on": [
-        "parameters.py",
-        "data_generator.py",
-        "baseline_detector.py",
-        "proposed_detector.py"
+        "src/data_generator.py",
+        "src/detectors.py",
+        "src/evaluation.py"
       ],
       "provides": [
         "run_experiment() -> None"
       ]
     },
     {
-      "file": "figures.py",
-      "purpose": "Tworzy wykresy wyników eksperymentu.",
-      "depends_on": [],
+      "file": "src/figures.py",
+      "purpose": "Generates figures from results.csv, including performance comparison and variance analysis.",
+      "depends_on": [
+        "src/parameters.py"
+      ],
       "provides": [
-        "create_figures() -> None"
+        "generate_figures() -> None"
       ]
     }
   ],
-  "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:create_figures",
+  "entrypoint": "src/experiment.py:run_experiment",
+  "plots": "src/figures.py:generate_figures",
   "academic_blueprint": {
     "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
-    "thesis_statement": "Komitety detektorów działających na losowych podprzestrzeniach cech wykrywają anomalie skuteczniej niż statyczny, jednowymiarowy detektor oparty na wartości Z, co potwierdza wyższa precyzja i wyższy wskaźnik F1 przy zachowaniu niskiego poziomu fałszywych alarmów.",
-    "baseline_comparison": "Porównanie detektora proponowanego (komitet na losowych podprzestrzeniach) z detektorem bazowym (wartość Z) na tych samych danych syntetycznych i metrykach: precyzja, wskaźnik F1, wrażliwość, specyficzność, AUC-ROC.",
-    "baseline_source": "none: Brak pasującej literatury w dostępnym zbiorze dla klasycznego detektora opartego na wartości Z w kontekście anomalii wielokanałowych; używana jest klasyczna metoda statystyczna",
-    "parameters": "parameters.py",
+    "thesis_statement": "Komitet detektorów działających na losowych podprzestrzeniach cech wykrywa anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej i bardziej stabilnie (niższa wariancja między powtórzeniami) niż statyczny detektor oparty na wartości Z. Kryterium sukcesu: wyższa średnia czułość (Sensitivity) i F1-score przy zachowaniu niskiej stopy fałszywych alarmów (FPR) w porównaniu z metodą bazową.",
+    "baseline_comparison": "Statyczny detektor oparty na wartości Z (Z-score) jako rozwiązanie bazowe, porównywany na tych samych danych syntetycznych i z tymi samymi metrykami (F1, Sensitivity, FPR).",
+    "baseline_source": "none: Statyczna detekcja oparta na Z-score jest klasyczną metodą statystyczną, a żaden z wymienionych artykułów nie opisuje dokładnie tej prostej metody bazowej, która jest wymagana w treści pracy do porównania.",
+    "parameters": "src/parameters.py",
     "metrics": [
-      "precision",
-      "f1_score",
-      "sensitivity",
-      "specificity",
-      "auc_roc"
+      "F1_score",
+      "Sensitivity",
+      "False_Positive_Rate"
     ],
     "planned_chapters": [
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, cele pracy, zakres i teza badawcza.",
+        "focus": "Sformułowanie problemu detekcji anomalii w telemetrii fizjologicznej, przedstawienie tezy pracy, celów badawczych oraz zakresu opracowania.",
         "role": "introduction"
       },
       {
         "index": 2,
         "title": "Przegląd metod detekcji anomalii",
-        "focus": "Analiza istniejących podejść do detekcji anomalii w danych wielowymiarowych i czasowych, z naciskiem na metody odporności na zanieczyszczenia.",
+        "focus": "Analiza stanu wiedzy na temat metod detekcji anomalii w danych wielowymiarowych i szeregów czasowych, z uwzględnieniem przeglądów i modeli odpornych.",
         "role": "literature"
       },
       {
         "index": 3,
-        "title": "Propozycja metody",
-        "focus": "Opis komitetowego detektora na losowych podprzestrzeniach cech oraz detektora bazowego opartego na wartości Z.",
+        "title": "Proponowana metoda i rozwiązanie bazowe",
+        "focus": "Opis architektury komitetu detektorów na losowych podprzestrzeniach cech, algorytmu detekcji oraz zdefiniowania statycznego detektora Z-score jako rozwiązania bazowego.",
         "role": "method"
       },
       {
         "index": 4,
-        "title": "Eksperymenty",
-        "focus": "Protokół eksperymentalny, parametry, wyniki porównawcze z rozrzutem między powtórzeniami.",
+        "title": "Eksperymenty i analiza wyników",
+        "focus": "Opis protokołu eksperymentalnego, prezentacja wyników porównawczych (F1, Sens, FPR) wraz z analizą rozrzutu wyników między powtórzeniami oraz interpretacja wykresów.",
         "role": "experiments"
       },
       {
         "index": 5,
-        "title": "Wnioski",
-        "focus": "Ocena tezy badawczej, ograniczenia metody, perspektywy dalszych badań.",
+        "title": "Wnioski i ograniczenia",
+        "focus": "Ocena poprawności tezy na podstawie wyników, omówienie ograniczeń metody oraz wskazanie kierunków dalszych badań.",
         "role": "conclusions"
       }
     ]

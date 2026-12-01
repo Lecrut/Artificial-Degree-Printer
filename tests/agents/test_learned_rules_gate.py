@@ -27,6 +27,22 @@ def test_rules_from_the_2026_11_13_run_are_rejected() -> None:
     assert rule_rejection_reason("Use sys.path manipulation so imports resolve.", names, [])
 
 
+def test_a_planners_rule_about_docstrings_and_a_reason_naming_the_failure_pass() -> None:
+    """30.11: two rules of `plan_module` were refused for the word "docstring" (its contract, no check of the harness)
+    and a rule of the coder for "…, because omitting a member causes runtime AttributeError" (§XLIX)."""
+    planner = (
+        "When an interface consumes objects of another module, name in the docstring only the methods that module "
+        "declares, because the docstring is the contract the coder and the tester work from."
+    )
+    coder = (
+        "When a class is used by other modules, define every method their interfaces call on it, because omitting a "
+        "member causes runtime AttributeError."
+    )
+    assert rule_rejection_reason(planner, set(), []) is None
+    assert rule_rejection_reason(coder, set(), []) is None
+    assert "symptom" in str(rule_rejection_reason("When you see AttributeError, add the attribute, because tests need it.", set(), []))
+
+
 def test_a_way_of_working_passes_but_its_near_copy_does_not() -> None:
     assert rule_rejection_reason(GOOD, {"tictoc_game"}, []) is None
     near_copy = GOOD.replace("take its name", "always take the name")

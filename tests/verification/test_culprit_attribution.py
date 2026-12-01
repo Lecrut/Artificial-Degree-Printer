@@ -125,6 +125,8 @@ def test_the_defense_blames_the_thesis_for_a_document_finding_not_the_last_code_
     orch._call_agent = lambda md, *_a, **_k: {"status": "ok", "output": dict(answers.get(Path(md).name, {"status": "PASS", "issues": []}))}
     report = orch._run_verification_step({"task_id": "R3_1", "target_node": "core.py"}, include_docs=True, is_final_gate=True)
     assert report["status"] == "FAIL" and report["failed_file"] == "thesis.md"
+    # 03 of 30.11: the thesis has no vertex of its own, and the agent of the last code task was blamed (§XLVII H7).
+    assert report["failed_agent"] == "seed_writer"
     assert "environment.py: invalid syntax" in report["warnings"]
 
 
@@ -181,6 +183,20 @@ def test_a_repair_about_code_goes_to_the_coder_even_when_it_targets_the_thesis(t
     routed = {t["task_id"]: (t["target_node"], t["assigned_agent"]) for t in built}
     assert routed["R5_1_FIX_3"] == ("plot_results.py", "seed_coder")
     assert routed["R5_1_FIX_4"][1] == "seed_writer"  # about the text: stays with the writer
+
+
+def test_the_repair_planner_never_sees_the_warnings(tmp_path: Path):
+    """03 of 30.11: the planner turned an F841 of a test and unused constants of figures.py into tasks, and they went to
+    the writer of thesis.md (§XI B0, §XLVII H6)."""
+    orch, _h = _planned(tmp_path)
+    seen: list[dict] = []
+    orch._call_agent = lambda _md, payload, **_kw: seen.append(payload) or {"status": "ok", "output": {"tasks": []}}
+    orch._execute_builder_step = lambda *_a, **_k: {"status": "ok", "output": {}}
+    task = {"task_id": "R5_1", "target_node": "core.py", "description": "Implement core.py", "assigned_agent": "seed_coder"}
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[task])
+    report = {"status": "FAIL", "issues": ["x"], "warnings": ["tests\\test_core.py:103:5: F841 Local variable `size`"]}
+    orch._repair_cycle(state, report, task, "core.py", "do it", "fallback")
+    assert seen and "warnings" not in seen[0]["error_report"] and "F841" not in json.dumps(seen[0])
 
 
 def test_pointer_findings_stay_with_the_writer_while_results_exist(tmp_path: Path):

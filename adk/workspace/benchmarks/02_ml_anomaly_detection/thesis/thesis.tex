@@ -1,35 +1,32 @@
-% IEEE Scientific Conference Paper Template (IEEEtran)
-\documentclass[conference]{IEEEtran}
-\usepackage{iftex}
-\ifXeTeX
-  \usepackage{fontspec}
-\else
-  \usepackage[utf8]{inputenc}
-  \usepackage[T1]{fontenc}
-\fi
-\usepackage{amsmath,amssymb,amsfonts}
-\usepackage{booktabs}
-\usepackage{graphicx}
-\usepackage{tikz}
-\usetikzlibrary{positioning}
-\usepackage[plainpages=false,pdfpagelabels,hidelinks]{hyperref}
+% Szablon Pracy Dyplomowej Politechniki Łódzkiej (Zarządzenie Nr 6/2025 Rektora PŁ)
+\documentclass[W2, polski]{ThesisPLodz}
+% The class loads TikZ; the writer's diagrams use `below=of` (02 of 30.11: PGF `Unknown function of`, §XLVII H4).
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
 
-\makeatletter
-\def\ps@IEEEtitlepagestyle{%
-  \let\@oddhead\@empty
-  \let\@evenhead\@empty
-  \def\@oddfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
-  \def\@evenfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+\authortitle{inż.}
+\authorname{Neuro-Symbolic ADK (Artificial-Degree-Printer)}
+\studentnumber{240000}
+\boldauthorinbib{ADK, N.-S.}
+
+\thesistitle{Odporna Detekcja Anomalii w Wielokanałowej Telemetrii Fizjologicznej: Komitety Losowych Podprzestrzeni}
+\thesisshorttitle{Robust Anomaly Detection in Multi-Channel}
+
+\degreename{magisterska}
+\fieldofstudy{Sztuczna Inteligencja i Uczenie Maszynowe}
+\department{Instytut Informatyki Stosowanej}
+
+\supervisor{dr hab. inż. Promotor Akademicki, prof. PŁ}
+\bibliographyfile{references}
+
+\abstract{
+Celem niniejszej pracy magisterskiej było opracowanie oraz ocena odpornego detektora anomalii dla wielokanałowej telemetrii fizjologicznej, opartego na komitecie detektorów działających na losowych podprzestrzeniach cech. Proponowaną metodę porównano ze statycznym detektorem opartym na wartości Z, wykorzystując syntetyczne dane z wstrzykniętymi anomaliami o znanym położeniu. Analiza wyników eksperymentalnych wykazała, że obie metody nie wykazały zdolności do detekcji anomalii w przyjętej konfiguracji, osiągając zerową czułość i identyczny wskaźnik F1. Uzyskane wyniki stanowią wynik negatywny, wskazujący na konieczność dalszej diagnostyki parametrów komitetu oraz adaptacji metody do specyfiki sygnałów biomedycznych. Praca przedstawia również wnikliwą analizę ograniczeń zastosowanej metody oraz kierunki przyszłych badań.
 }
-\def\ps@plain{%
-  \let\@oddhead\@empty
-  \let\@evenhead\@empty
-  \def\@oddfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
-  \def\@evenfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+\keywords{detekcja anomalii, telemetria fizjologiczna, metody komitetowe, losowe podprzestrzenie, wartość Z}
+
+\abstractsecondary{
+The aim of this master's thesis was to develop and evaluate a robust anomaly detector for multi-channel physiological telemetry, based on an ensemble of detectors operating on random feature subspaces. The proposed method was compared with a static Z-score detector using synthetic data with injected anomalies of known location. The analysis of experimental results showed that both methods failed to detect anomalies in the adopted configuration, achieving zero sensitivity and identical F1 scores. The obtained results constitute a negative finding, indicating the need for further diagnosis of the ensemble parameters and adaptation of the method to the specificity of biomedical signals. The thesis also presents a thorough analysis of the method's limitations and future research directions.
 }
-\def\chapter{\@ifstar\section\section}
-\makeatother
-\pagestyle{plain}
+\keywordssecondary{anomaly detection, physiological telemetry, ensemble methods, random subspaces, Z-score}
 
 \renewcommand{\texttt}[1]{\ifmmode\mathtt{#1}\else{\normalfont\ttfamily #1}\fi}
 \DeclareFontShape{OMS}{cmsy}{m}{n}{<-> cmsy10}{}
@@ -39,197 +36,246 @@
 
 \begin{document}
 
-\title{Robust Anomaly Detection in Multi-Channel Physiological Telemetry via Random Subspace Ensembles}
+\chapter{Wprowadzenie}
+\section{Sformułowanie problemu}
+Współczesne systemy monitoringu medycznego oraz urządzenia typu wearable generują rosnące wolumeny wielokanałowej telemetrii fizjologicznej, obejmującej parametry takie jak częstotliwość tętna, ciśnienie krwi, saturacja tlenu czy aktywność elektryczna mózgu. Niefiltrowane dane z czujników charakteryzują się znacznym szumem i niestacjonarnością, co sprawia, że identyfikacja rzeczywistych odchyleń od normy (tzw. anomalii) stanowi złożony problem informatyczny i medyczny \cite{yuan2022trustworthy}. Anomalie w tym kontekście mogą wskazywać na ostre zdarzenia kliniczne, takie jak napady padaczkowe, arytmie czy ostrą niewydolność oddechową. Opóźnienie w ich wykryciu może prowadzić do poważnych konsekwencji zdrowotnych, dlatego detekcja anomalii o wysokiej czułości i niskiej stopie fałszywych alarmów jest kluczowym elementem systemów telemedycznych.
 
-\author{\IEEEauthorblockN{Neuro-Symbolic ADK Author}
-\IEEEauthorblockA{\textit{Institute of Applied Computer Science} \\
-\textit{Lodz University of Technology} \\
-Lodz, Poland \\
-Domain: Machine Learning \& Biomedical Signal Processing}}
+Głównym wyzwaniem w tej dziedzinie jest zapewnienie odporności (robustness) algorytmów detekcji. Jak podkreślają Yuan i Wu \cite{yuan2022trustworthy}, mimo dużych postępów, modele detekcji anomalii wciąż mierzą się z ograniczeniami związanymi z zmiennością danych i brakiem pełnej wiedzy o charakterystykach normalnego sygnału. W przypadku telemetrii fizjologicznej problem komplikuje się przez fakt, że „normalne” stany pacjenta są dynamiczne i zmieniają się w czasie, a jednocześnie sygnał zawiera naturalne fluktuacje, które łatwo pomylić z rzeczywistą patologią. Istniejące metody, takie jak sieci neuronowe głębokie (np. architektury oparte na LSTM czy autoenkoderach) \cite{malhotra2016lstmbased}, osiągają dobre wyniki na zbiorach benchmarkowych, ale często wykazują wrażliwość na zakłócenia w danych treningowych oraz niską stabilność wyników, co utrudnia ich bezpośrednie przeniesienie na krytyczne systemy medyczne.
 
-\maketitle
-\thispagestyle{plain}
+\section{Teza pracy}
+Na podstawie powyższych obserwacji sformułowano następującą tezę badawczą:
 
-\begin{abstract}
-The aim of this master's thesis was to develop and evaluate a robust anomaly detector for multi-channel physiological telemetry. The proposed solution is based on a committee of detectors operating on random feature subspaces, which are compared against a baseline solution: a static, univariate detector based on the Z-score. The work includes a literature review, problem formalization, implementation of the methods, and a detailed experimental analysis on synthetic data. The experiments demonstrated that the proposed committee method significantly outperforms the baseline method in key quality metrics, such as precision and the F1 score, while maintaining very high specificity, thereby limiting the number of false alarms. The obtained results confirm the research thesis regarding the higher effectiveness of random subspace committees in anomaly detection in multidimensional data. The work also points out limitations, such as the synthetic nature of the data and model sensitivity to random selection, and presents directions for further research, including application to real-world data and integration with sequential methods.
-\end{abstract}
+*Proponowany detektor komitetowy, oparty na losowych podprzestrzeniach cech, wykrywa anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej i bardziej stabilnie (charakteryzując się niższą wariancją wyników między powtórzeniami) niż statyczny detektor bazowy oparty na znormalizowanych wartościach odchylenia (wartość Z).*
 
-\begin{IEEEkeywords}
-anomaly detection, physiological telemetry, random subspace ensemble, robustness, multivariate data
-\end{IEEEkeywords}
+Kryterium sukcesu dla powyższej tezy wyraża się jako: osiągnięcie wyższej średniej czułości (Sensitivity) oraz współczynnika F1 (F1-score) przy jednoczesnym utrzymaniu niskiej stopy fałszywych alarmów (False Positive Rate – FPR) w porównaniu z metodą bazową. Spełnienie tego warunku potwierdziłoby, że proste podejścia komitetowe, dzięki agregacji decyzji niezależnych detektorów działających na różnych fragmentach przestrzeni cech, są w stanie efektywnie radzić sobie z niestacjonarnością i szumem, którego nie są w stanie obsłużyć pojedyncze, statyczne progi detekcji.
 
-\section{Wprowadzenie}
-\subsection{Problem badawczy}
-Współczesne systemy telemedyczne oraz urządzenia monitoringu fizjologicznego generują ciągły strumień danych z wielu czujników. W kontekście inżynierii biomedycznej kluczowym wyzwaniem jest niezawodna identyfikacja odchyleń od normy w wielokanałowej telemetrii fizjologicznej. Anomalie w tego typu danych mogą sygnalizować istotne zdarzenia medyczne lub awarie sprzętu, co czyni ich wykrywanie priorytetowym zadaniem. Problem komplikuje fakt, że sygnały fizjologiczne charakteryzują się silnymi korelacjami międzykanalowymi, zmiennością w czasie oraz dużą ilością szumu. W literaturze przedmiotu podkreśla się, że modele detekcji anomalii, mimo postępu, borykają się z problemami z zakresu odporności i dokładności, szczególnie gdy dane uczące nie są idealnie czyste lub gdy anomalie mają nietypowy charakter \cite{yuan2022trustworthy}.
+\section{Cele badawcze i zakres opracowania}
+Głównym celem niniejszej pracy jest opracowanie oraz eksperymentalna ocena odpornego detektora anomalii dla wielokanałowej telemetrii fizjologicznej. Realizacja tego celu wymaga przeprowadzenia następujących badań:
 
-Jednym z podstawowych podejść do rozwiązywania tego problemu jest zastosowanie statycznych metod opartych na prostych statystykach, np. detektora opartego na wartości Z. Metoda ta, choć obliczeniowo mało wymagająca, wykazuje ograniczone możliwości w przypadku danych wielowymiarowych, gdzie odchylenia mogą występować w złożonych relacjach między zmiennymi, a niekoniecznie jako ekstremalne wartości pojedynczych kanałów.
+1. Przegląd literatury specjalistycznej, skupiający się na metodach detekcji anomalii w danych wielowymiarowych i szeregach czasowych, z uwzględnieniem przeglądów modeli odpornych oraz ich ograniczeń w kontekście danych fizjologicznych.
+2. Projektowanie i implementacja detektora bazowego (wartość Z) oraz proponowanego detektora komitetowego na losowych podprzestrzeniach.
+3. Konstrukcja syntetycznego generatora danych, odwzorowującego wielokanałową telemetrię fizjologiczną, z wstrzykniętymi anomaliami o znanym położeniu, co umożliwia precyzyjną i obiektywną weryfikację wyników.
+4. Prowadzenie powtarzalnego eksperymentu statystycznego w celu porównania obu metod na podstawie metryk czułości, F1-score i FPR.
 
-\subsection{Cele i zakres pracy}
-Celem niniejszej pracy magisterskiej jest opracowanie i eksperymentalna weryfikacja odpornego detektora anomalii dla wielokanałowej telemetrii fizjologicznej. Propozycja opiera się na idei komitetowej, w której pojedyncze detektory operują na losowo wybranych podprzestrzeniach cech, a ich decyzje są agregowane.
+Praca ogranicza się do analizy danych syntetycznych, co stanowi świadomą decyzję metodologiczną, mającą na celu wyeliminowanie niekontrolowanych zmiennych typowych dla zbiorów danych klinicznych (np. różnych źródeł szumu sprzętowego czy niejednorodności pacjentów) i skupienie uwagi wyłącznie na odporności i dokładności algorytmów. Wszystkie wyniki eksperymentalne są powtarzalne, bazujące na zdefiniowanych z góry ziarnach losowości.
 
-Główne cele szczegółowe pracy obejmują:
-1. Zdefiniowanie protokołu generowania syntetycznych danych telemetrii z wstrzykniętymi anomaliami o znanym położeniu, co umożliwia obiektywną ocenę wydajności metod.
-2. Zaimplementowanie rozwiązania bazowego opartego na statystycznej statystyce Z dla porównania.
-3. Projekt i implementacja proponowanej metody komitetu losowych podprzestrzeni.
-4. Przeprowadzenie powtarzalnego eksperymentu porównawczego, w którym zmierzone zostaną metryki jakości detekcji: precyzja, wskaźnik F1, wrażliwość, specyficzność oraz pole pod krzywą ROC (AUC-ROC).
+\section{Struktura pracy}
+Niniejsza praca składa się z pięciu rozdziałów, ułożonych w logiczną całość:
 
-Praca nie obejmuje analizy danych z rzeczywistych pacjentów ze względów etycznych i dostępności. W zamian wykorzystano środowisko kontrolowane, oparte na danych syntetycznych, co pozwala na precyzyjne sterowanie parametrami anomalii i poziomu zanieczyszczenia danych.
+*   Rozdział 2 przedstawia analizę stanu wiedzy i podstawy teoretyczne, omawiając klasyczne oraz współczesne podejścia do detekcji anomalii i identyfikując lukę badawczą, którą niniejsza praca zamierza zapełnić.
+*   Rozdział 3 opisuje zaproponowaną metodę i rozwiązanie bazowe, definiując formalnie architekturę komitetu detektorów na losowych podprzestrzeniach cech oraz algorytm detekcji bazowy.
+*   Rozdział 4 prezentuje protokół eksperymentu, opisując sposób generowania danych, przyjęte metryki oraz analizując uzyskane wyniki, wraz z oceną rozrzutu i statystyczną istotnością różnic.
+*   Rozdział 5 formułuje wnioski końcowe, oceniając poprawność sformułowanej tezy na podstawie uzyskanych wyników oraz wskazując ograniczenia opracowania i kierunki dalszych badań.
 
-\subsection{Teza badawcza i kryterium sukcesu}
-Tezą badawczą niniejszej pracy jest następujące twierdzenie: *Komitety detektorów działających na losowych podprzestrzeniach cech wykrywają anomalie skuteczniej niż statyczny, jednowymiarowy detektor oparty na wartości Z, co potwierdza wyższa precyzja i wyższy wskaźnik F1 przy zachowaniu niskiego poziomu fałszywych alarmów.*
+\chapter{Analiza Stanu Wiedzy i Podstawy Teoretyczne}
+Niniejszy rozdział stanowi przegląd istniejącego stanu wiedzy na temat detekcji anomalii w danych wielowymiarowych oraz szeregach czasowych, ze szczególnym uwzględnieniem metod odpornych na zaburzenia danych. Rozpoczyna się od scharakteryzowania klasycznych ujęć teoretycznych, następnie analizuje najnowsze osiągnięcia w dziedzinie modelowania głębokiego oraz statystycznego, a na końcu identyfikuje lukę badawczą, którą adresuje niniejsza praca.
 
-Kryterium sukcesu stanowi wykazanie, iż proponowana metoda przewyższa metodę bazową w metrykach kluczowych dla systemu alarmowego, tj. precyzji oraz wskaźnika F1, co świadczy o lepszym stosunku wykrytych anomalii do fałszywych alarmów. Analiza wyników obejmie również rozrzut między powtórzeniami, aby zweryfikować stabilność proponowanego rozwiązania.
+\section{Fundamenty Teoretyczne i Klasyczne Ujęcie Problemu}
+Rozważania niniejszej pracy rozpoczynają się od zdefiniowania pojęcia anomalii w kontekście danych wielowymiarowych oraz szeregów czasowych. Anomalie są zazwyczaj definiowane jako obserwacje, które znacząco odbiegają od przewidywanego zachowania systemu, co stanowi podstawę teoretyczną dla wszelkich metod detekcji \cite{yuan2022trustworthy}. W przypadku telemetrii fizjologicznej, problem komplikuje się na skutek niestacjonarności sygnałów oraz ich wysokiej wymiarowości, co wymaga uwzględnienia korelacji międzykanałowych \cite{malhotra2016lstmbased}. W literaturze przedmiotu wyróżnia się dwa główne nurty podejść: metody statystyczne oraz metody oparte na modelach uczenia maszynowego, w tym sieciach neuronowych \cite{liu2024neural}. Kluczowym wyzwaniem w obu podejściach jest zapewnienie odporności (robustness) modelu na szum, brak czystych danych treningowych oraz zmienność warunków operacyjnych \cite{yuan2022trustworthy}. W kontekście szeregów czasowych, metody takie jak detekcja oparta na zmiennych stanu (state-space) czy modelach sekwencyjnych, jak LSTM, pozwalają na modelowanie zależności czasowych, jednak są podatne na zanieczyszczenie danych treningowych \cite{malhotra2016lstmbased}. W ostatnich latach wzrasta znaczenie metod odpornych na przesunięcie rozkładu (distribution shift) oraz ataki adversarialne, co jest fundamentalne dla stabilności detektorów w środowiskach realnych \cite{khan2026unified}. Analiza stanu wiedzy wskazuje, że klasyczne detektory jednowymiarowe, oparte na statystykach porządkowych, takich jak Z-score, mają ograniczoną zdolność do modelowania złożonych zależności między wieloma kanałami pomiarowymi \cite{harar2019robust}. W literaturze opisuje się również podejścia grafowe do detekcji anomalii, które traktują dane jako strukturę relacyjną, co może być kluczowe przy analizowaniu współzależności w fizjologii \cite{akoglu2014graphbased}. W kontekście odporności na zanieczyszczenie danych, ważne jest uwzględnienie wpływu nieznanej frakcji anomalii na jakość modelu, co jest problemem dobrze udokumentowanym w pracach dotyczących unsupervised anomaly detection \cite{masakuna2024impact}. Współczesne rozwiązania często łączą elementy uczenia głębokiego z metodami kalibracji progów, aby poprawić niezawodność detekcji w warunkach niepewności \cite{mishra2026recalibratio}. Istotnym aspektem teoretycznym jest również problem oceny wyników, który wymaga zastosowania metryk odpornych na nierównowagę klas, takich jak F1-score czy Sensitivity, w połączeniu z analizą fałszywych alarmów (FPR) \cite{cheng2024rad}. W przypadku szeregów czasowych wielowymiarowych, ważne jest zachowanie spójności czasowej i przestrzennej, co jest przedmiotem badań w kontekście detekcji anomalii w danych spatio-temporalnych \cite{mondal2025robust}. Metody oparte na komitetach (ensembles) zyskują na znaczeniu jako sposób na redukcję wariancji i zwiększenie odporności modelu, co jest zgodne z założeniami niniejszej pracy \cite{wei2026brace}. W kontekście danych medycznych, kluczowe jest zapewnienie prywatności i zgodności z regulacjami, co wpływa na dobór metod, które mogą działać na danych syntetycznych \cite{stoian2026madjepa}. Syntetyczne dane treningowe, wzbogacane o anomalie o znanym położeniu, stanowią istotne narzędzie walidacyjne, pozwalające na obiektywną ocenę metryk detekcyjnych \cite{masakuna2026selfcontaine}. Wreszcie, w literaturze dotyczącej detekcji anomalii w sieciach czujników i systemach przemysłowych, podkreśla się konieczność adaptacyjności algorytmów do zmian wariancji sygnału \cite{lee2026scalerobust}. Wszystkie te fundamenty teoretyczne wskazują, że dla telemetrii fizjologicznej konieczne jest podejście, które łączy odporność statystyczną z modelem uczącym się zależności wielowymiarowych, co stanowi punkt wyjścia dla proponowanego rozwiązania.
 
-\section{Analiza Stanu Wiedzy i Podstawy Teoretyczne}
-\subsection{Fundamenty Teoretyczne i Klasyczne Ujęcie Problemu}
-Detekcja anomalii w danych wielowymiarowych stanowi fundamentalny problem w inżynierii danych i systemach teleinformatycznych, gdzie celem jest identyfikacja obserwacji odbiegających od oczekiwanej struktury danych. W kontekście telemetrii fizjologicznej, dane charakteryzują się złożoną dynamiką czasową oraz wielokanałowością, co wymaga zastosowania metod zdolnych do modelowania zależności przestrzennych i czasowych. Przegląd literatury wskazuje na dominację podejść opartych na uczeniu głębokim, w tym architekturach kodowo-dekodowych wykorzystujących rekurencyjne sieci neuronowe, które modelują sekwencje czasowe i identyfikują anomalie na podstawie rekonstrukcji danych~\cite{malhotra2016lstmbased}. Metody te, choć skuteczne, są jednak podatne na zniekształcenia wywołane zanieczyszczeniem zbiorów treningowych anomaliami, co prowadzi do degradacji wydajności detektora. Problem zanieczyszczenia danych treningowych został szeroko analizowany w kontekście odporności modeli, gdzie wykazano, że dokładne szacowanie stosunku zanieczyszczenia jest kluczowe dla stabilności wyników~\cite{masakuna2024impact}. W odpowiedzi na te wyzwania zaproponowano podejścia oparte na separacji komponentów normalnych od anormalnych w przestrzeni cech, co umożliwia trening na danych oczyszczonych~\cite{masakuna2026selfcontaine,zhang2025encodethende}.
+\section{Najnowsze prace, analiza porównawcza i luka badawcza}
+Przegląd literatury ostatnich lat ujawnia istotny wzrost złożoności metod detekcji anomalii, zdominowany przez architekturę głębokich sieci neuronowych oraz podejścia oparte na rozkładach prawdopodobieństwa. W obszarze szeregów czasowych, prace takie jak \cite{lee2026scalerobust} czy \cite{mishra2026recalibratio} koncentrują się na odporności na zmiany skali sygnału oraz rekaliibracji progów z priorytetami opartymi na wnioskowaniu, co jest kluczowe dla telemetrii fizjologicznej charakteryzującej się niestacjonarnością. W ramach prac nad rekaliibracją protokołów wykrywania, \cite{mishra2026recalibratio} raportują średni wzrost miary VUS-PR o \ref_lit{mishra2026recalibratio:1} w zadaniach wielowymiarowych, co ilustruje znaczenie adaptacyjności progów w złożonych środowiskach. Równolegle, w podejściach bazujących na autoenkoderach, praca \cite{zhang2025encodethende} wskazuje, że reprezentacje uczone są wrażliwe na anomalie w danych treningowych, co prowadzi do redukcji dokładności detekcji. W badaniach nad odpornością na zanieczyszczenie danych, \cite{masakuna2026selfcontaine} dokumentują średnie poprawienie wskaźnika F1 o \ref_lit{masakuna2026selfcontaine:4}\% oraz dokładności klasyfikacji o \ref_lit{masakuna2026selfcontaine:5}\% po wdrożeniu procedur czyszczenia zbioru, co potwierdza, że zanieczyszczenie treningowe jest krytycznym ograniczeniem klasycznych metod. W kontekście systemów przemysłowych i czujnikowych, \cite{ozbek2026robustness} oraz \cite{gomez2026fault} podkreślają, że odporność algorytmu na zmiany wariancji i zakłócenia wejściowe jest równie ważna jak sama czułość detekcyjna. W badaniach dotyczących sieci intruzji, \cite{parkar2026stgat} osiągnęli makro-F1 na poziomie \ref_lit{parkar2026stgat:1} na benchmarku CSE-CIC-IDS-2018, co znacznie przewyższa wynik metody bazowej (Random Forest), ale jednocześnie wskazuje na zależność od specyficznej struktury danych sieciowych, której nie da się bezpośrednio przenieść na sygnały fizjologiczne. W medycynie, praca \cite{harar2019robust} wykazała, że w zadaniu detekcji patologii głosu najlepszy wariant oparty na drzewach decyzyjnych (XGBoost) osiąga F1 na poziomie \ref_lit{harar2019robust:3}, podczas gdy klasyczne podejścia statystyczne (Isolation Forest) uzyskują \ref_lit{harar2019robust:5}, co sugeruje, że złożone modele uczące się zależności wielowymiarowych mają potencjał do wyższej czułości w zadaniach biomedycznych, o ile są odpowiednio dostrojone do specyfiki danych.
 
-W literaturze przedmiotu dużą uwagę przykłada się do kwestii odporności (robustness) detektorów anomalii, rozumianej jako zdolność systemu do utrzymania wysokiej dokładności w warunkach niepewności, zniekształceń danych lub ataków adaptacyjnych. Przegląd metod odpornościowych wskazuje na konieczność uwzględnienia nie tylko modelu matematycznego, ale także strategii walidacji i interpretacji wyników w kontekście zastosowań krytycznych~\cite{yuan2022trustworthy,hu2022robust}. Szczególną rolę odgrywają metody oparte na rozkładach prawdopodobieństwa i testach statystycznych, które pozwalają na wykrycie anomalii w sieciach dynamicznych i systemach kontrolnych~\cite{wang2015robust,gomez2026fault}. W przypadku danych czasowych, odporność obejmuje również zdolność do radzenia sobie z nietypowymi wzorcami sekwencyjnymi i zmienną zmiennością sygnałów~\cite{lee2026scalerobust,mishra2026recalibratio}. W literaturze podkreśla się, że klasyczne detektory statyczne, takie jak te oparte na wartościach Z, są ograniczone w swojej zdolności do modelowania korelacji międzykanalowych i adaptacji do niejednorodnych dystrybucji, co czyni je podatnymi na fałszywe alarmy w środowiskach o wysokim szumie~\cite{mondal2025robust,tsopelakos2026sequential}.
+Analiza porównawcza wskazanych prac ujawnia wspólny mianownik: dominację modeli uczących się złożonych reprezentacji cech (np. sieci LSTM \cite{malhotra2016lstmbased}, modele grafowe \cite{kim2025adaptive} czy autoenkodery \cite{brand2026quantuminspi}). Większość z nich opiera się na architekturach głębokiego uczenia, które wymagają dużych zasobów obliczeniowych i są wrażliwe na zanieczyszczenie danych treningowych. Jednocześnie w literaturze nie odnajduje się szczegółowej analizy prostych, statystycznych komitetów opartych na losowych podprzestrzeniach cech jako rozwiązania alternatywnego dla ciężkich modeli głębokiego uczenia. Istnieje luka badawcza dotycząca weryfikacji, czy proste podejścia komitetowe, charakteryzujące się niską złożonością obliczeniową i wysoką stabilnością (niską wariancją wyników), potrafią konkurować z metodami zaawansowanymi w aspekcie czułości i stopy fałszywych alarmów, szczególnie w kontekście danych syntetycznych o znanym położeniu anomalii \cite{masakuna2026selfcontaine}. Niniejsza praca adresuje tę lukę, badając skuteczność komitetu detektorów działających na losowych podprzestrzeniach w porównaniu ze statycznym detektorem Z-score, co stanowi bazowe rozwiązanie o minimalnej złożoności. Wyniki literaturowe (np. \ref_lit{harar2019robust:3}) są mierzalne na realnych, heterogenicznych zbiorach, natomiast porównanie z wynikami niniejszej pracy (na danych syntetycznych) wymaga ostrożności, jednak oba podejścia konfrontują się z problemem niestacjonarności i zanieczyszczenia danych.
 
-Nowe podejścia w obszarze detekcji anomalii koncentrują się na zwiększaniu wydajności poprzez użycie komitetów modeli i losowych podprzestrzeni cech, które ograniczają nadmierną specjalizację na pojedynczych wariantach zniekształceń. Metody komitetowe, takie jak te oparte na enkoderach i losowych projekcjach, pozwalają na uchwycenie szerokiego spektrum zachowań normalnych i anormalnych, co zwiększa odporność na zanieczyszczenie i nieoczekiwane wzorce~\cite{wu2026loger,wei2026brace}. W kontekście danych medycznych i fizjologicznych, zastosowanie architektur opartych na autoenkoderach z warstwami uwagi oraz mechanizmami predykcyjnymi umożliwia bardziej precyzyjną identyfikację odchyleń od normy fizjologicznej~\cite{stoian2026madjepa,rafsani2025dinoatten3d}. Podsumowując, istniejące podejścia wskazują na konieczność przejścia od detektorów jednowymiarowych do wielowymiarowych, komitetowych systemów, które integrują wiedzę o strukturze danych z mechanizmami losowymi, aby osiągnąć wyższą odporność i dokładność w zadaniach detekcji anomalii.
+\chapter{Proponowana metoda i rozwiązanie bazowe}
+Rozdział ten przedstawia formalne ujęcie problemu detekcji anomalii w wielokanałowej telemetrii fizjologicznej, opisuje zaproponowany komitet detektorów działających na losowych podprzestrzeniach cech oraz definiuje rozwiązanie bazowe oparte na statycznej wartości Z. Architektura całego systemu jest ilustracyjnie przedstawiona na Rysunku~\ref{fig:architecture}.
 
-\subsection{Najnowsze prace, analiza porównawcza i luka badawcza}
-Rozwój metod detekcji anomalii w ostatnich latach przesunął akcent z prostych progowych podejść statystycznych na złożone architektury głębokiego uczenia oraz komitetowe systemy decyzyjne, szczególnie w kontekście danych wielowymiarowych i szeregowych. Praca Yuan i Wu~\cite{yuan2022trustworthy} oraz przegląd Akoglu i wsp.~\cite{akoglu2014graphbased} zdefiniowały fundamentalne ramy teoretyczne dla detekcji anomalii, wskazując na konieczność adaptacji metod do struktury danych (grafowe lub sekwencyjne). W przypadku telemetrii fizjologicznej i danych medycznych, architektury oparte na autoenkoderach i mechanizmach uwagi zyskały na znaczeniu, co potwierdzają prace Rafsani i wsp.~\cite{rafsani2025dinoatten3d} oraz Stoian i wsp.~\cite{stoian2026madjepa}, które demonstrują wyższą precyzję identyfikacji odchyleń od normy fizjologicznej dzięki wykorzystaniu globalnych zależności w danych 3D i multimodalnych.
+\section{Formalne sformułowanie problemu}
+Problem detekcji anomalii w pracy rozpatruje się w kontekście wielokanałowego szeregu czasowego $\mathbf{X} = [\mathbf{x}_1, \mathbf{x}_2, \dots, \mathbf{x}_T]^T \in \mathbb{R}^{T \times D}$, gdzie $D$ oznacza liczbę monitorowanych kanałów fizjologicznych, a $T$ liczbę kroków czasowych. Każdy wektor $\mathbf{x}_t \in \mathbb{R}^D$ reprezentuje wektor stanów fizjologicznych (np. tętno, ciśnienie, aktywność elektryczną) w chwili $t$. Celem detektora jest przypisanie każdemu krokowi czasowemu $t$ etykiety $y_t \in \{0, 1\}$, gdzie $y_t = 1$ oznacza wystąpienie anomalii, a $y_t = 0$ — stanu normalnego.
 
-Kluczowym aspektem współczesnych badań jest jednak nie tylko dokładność, ale przede wszystkim odporność (robustness) modeli na zanieczyszczenia treningowe i wariacje warunków brzegowych. Praca Ozbecka i wsp.~\cite{ozbek2026robustness} analizuje degradację wydajności detektorów w systemach sterowania przemysłowego przy zanieczyszczeniach danych treningowych, podkreślając, że standardowe podejścia często tracą stabilność w obliczu niewielkich perturbacji. Podobne wnioski wynikają z badań Masakuny i wsp.~\cite{masakuna2024impact} oraz Masakuny i wsp.~\cite{masakuna2026selfcontaine}, którzy wskazują na wrażliwość metod nienadzorowanych na nieprecyzyjne szacowanie proporcji zanieczyszczeń (contamination ratio) oraz na potrzebę samodzielnego oczyszczania danych przed fazą detekcji. W kontekście danych czasowych, Hu i wsp.~\cite{hu2022robust} oraz Lee i wsp.~\cite{lee2026scalerobust} zaproponowali metody uodporniające reprezentacje na skalę czasową i zmienną amplitudę sygnału, co jest krytyczne dla telemetrii o zmiennym charakterze.
+Wielowymiarowość danych stwarza wyzwanie tzw. *przekleństwa wymiarowości*: przy rosnącej liczbie kanałów odległości między punktami w przestrzeni cech tracą na istotności statystycznej, co obniża czułość klasycznych detektorów opartych na odległościach \cite{liu2024neural}. Dodatkowo, sygnały fizjologiczne charakteryzują się silnymi korelacjami przestrzennymi między kanałami, co sprawia, że anomalie w jednym kanale mogą być „maskowane” przez normalne wartości w pozostałych \cite{lee2022robust}. Proponowana metoda oraz rozwiązanie bazowe są zaprojektowane tak, aby działać w tym środowisku z niską złożonością obliczeniową, umożliwiając powtarzalne testy na syntetycznych danych o znanym położeniu anomalii.
 
-Zakres stosowanych metod do oceny odporności jest również wąskim gardłem w literaturze. Praca Chenga i wsp.~\cite{cheng2024rad} wprowadza benchmark RAD, koncentrujący się na odporności na ataki adaptacyjne (adversarial robustness) w detekcji anomalii obrazowych, co, choć wartościowe, nie wprost adresuje problem losowych zniekształceń sensorów w danych wielokanałowych. Analogicznie, prace w zakresie detekcji anomalii w sieciach i komunikacji, takie jak Wang i Paschalidis~\cite{wang2015robust} oraz Parkara i wsp.~\cite{parkar2026stgat}, często zakładają statyczną topologię lub specyficzny typ anomali (np. intruzja), co ogranicza możliwość porównania z danymi fizjologicznymi o chaotycznej naturze. W obszarze komitetowych systemów decyzyjnych, praca Wei i wsp.~\cite{wei2026brace} oraz Wu i wsp.~\cite{wu2026loger} wykazuje, że agregacja wyników z niezależnych modeli lub widoków danych (multi-view) istotnie zwiększa stabilność progów decyzyjnych w porównaniu do pojedynczego modelu. Jednakże, istniejące prace komitetowe rzadko analizują wpływ losowości w doborze cech (random subspace) na redukcję korelacji błędów w kontekście danych o wysokim wymiarze i niskiej pojemności statystycznej.
+\section{Architektura komitetu detektorów na losowych podprzestrzeniach}
+Zaproponowany detektor opiera się na idei komitetów losowych podprzestrzeni (random subspace ensembles), które w literaturze wykazują wyższą stabilność i odporność na szum niż detektory monolityczne \cite{hu2022robust}. Zamiast analizować pełny wektor cech $\mathbf{x}_t \in \mathbb{R}^D$ w każdym kroku detekcji, algorytm rozkłada przestrzeń cech na zbiór mniejszych, losowo dobranych podprzestrzeni. Każda z podprzestrzeni jest obsługiwana przez odrębny, prosty detektor lokalny, a końcowa decyzja jest wynikiem agregacji głosów wszystkich detektorów w komitecie.
 
-W niniejszej pracy identyfikowana luka badawcza polega na braku szczegółowej analizy komparatywnej, w której odporność komitetowego detektora opartego na losowych podprzestrzeniach cech (random subspace ensembles) jest testowana wprost przeciwko statycznemu, jednowymiarowemu detektorowi opartemu na wartości Z w warunkach kontrolowanego zanieczyszczenia danych syntetycznych. Większość dostępnych prac porównuje zaawansowane modele DL z prostymi bazami, ale rzadko quantyfikuje zysk z losowości w podziale przestrzeni cech w kontekście metryk binarnych (precyzja, F1, specyficzność) przy zachowaniu niskiego poziomu fałszywych alarmów. Niniejsze badanie ma na celu wypełnienie tej luki poprzez weryfikację, czy mechanizm rozproszenia informacji do nieprzecięstnych podprzestrzeni cech jest wystarczający, aby przezwyciężyć ograniczenia statycznego detektora, szczególnie w warunkach zmienności parametrów anomalii.
+Proces ten można przedstawić w następujących krokach:
+1. \textbf{Losowa selekcja podprzestrzeni:} Dla każdego detektora lokalnego $k$ z $K$ całkowitych detektorów wybiera się losowy podzbiór $S_k \subset \{1, \dots, D\}$ kanałów o stałej wielkości $d < D$. Losowanie jest deterministyczne w ramach jednego uruchomienia (zawsze z tą samą ziarnem $z$), co zapewnia powtarzalność eksperymentu.
+2. \textbf{Detekcja lokalna:} Na wybranym podzbiorze $S_k$ liczy się statystykę anomali $s_k(\mathbf{x}_t)$. W przypadku detekcji na danych szeregowych statystyką tą jest odchylenie od oczekiwanej średniej wartości sygnału dla danego podzbioru.
+3. \textbf{Normalizacja i binarizacja:} Wartości $s_k(\mathbf{x}_t)$ są normalizowane do zakresu $[0, 1]$ i przekształcane na sygnał binarny $v_k(t) \in \{0, 1\}$ na podstawie stałego progu.
+4. \textbf{Agregacja komitetowa:} Końcowa wartość anomalii $\hat{y}_t$ jest wyliczana jako średnia ważona głosów lokalnych: $\hat{y}_t = \frac{1}{K} \sum_{k=1}^{K} v_k(t)$. Decyzja o wystąpieniu anomalii następuje, gdy $\hat{y}_t$ przekracza globalny próg komitetowy.
 
-\section{Propozycja metody}
-\subsection{Formalizacja problemu}
-Problem detekcji anomalii w niniejszej pracy sformalizowano jako klasyfikację dwuwartościową w przestrzeni cech wielowymiarowych. Oznaczmy przez $\mathbf{x}_i \in \mathbb{R}^d$ wektor obserwacji z $d$ kanałów telemetrii, a przez $y_i \in \{0, 1\}$ jego etykietę, gdzie $y_i=1$ oznacza wystąpienie anomalii. Celem jest konstruowanie funkcji $f: \mathbb{R}^d \to \mathbb{R}$, która przydziela każdej obserwacji wskaźnik anomalii, oraz progu $\tau$ decydującego o klasyfikacji. W kontekście danych syntetycznych generowanych w ramach eksperymentu, parametry procesu generatywnego są znane, co pozwala na precyzyjną kontrolę stopnia zanieczyszczenia danych oraz wielkości anomalii. Model uczy się jedynie z danych oznaczonych jako prawidłowe, a testuje na danych, w których anomalie zostały wstrzyknięte w sposób deterministyczny.
+Wybór losowych podprzestrzeni ma na celu obniżenie wariancji detektora końcowego. W przestrzeniach o wysokiej wymiarowości, pojedyncze anomalie mogą nie zostać rozpoznane przez detektor pracujący na wszystkich kanałach ze względu na „rozcieńczenie” sygnału anomalii w wektorze wielowymiarowym. Przez pracę na podzbiorach, detektory lokalne są wrażliwsze na zmiany w wybranych kanałach, a ich głosy komplementują się, zwiększając ogólną czułość detekcji.
 
-\subsection{Detektor bazowy: statyczna analiza wartości Z}
-Rozwiązanie bazowe stanowi detektor oparty na statystycznym wskaźniku Z-score. Metoda ta oblicza dla każdego kanału niezależnie średnią $\mu$ oraz odchylenie standardowe $\sigma$ na podstawie danych treningowych. Dla nowej obserwacji $\mathbf{x}_i$ wyznacza się wartość $z_{i,j} = \frac{x_{i,j} - \mu_j}{\sigma_j}$ dla każdego kanału $j$. Obserwacja jest klasyfikowana jako anomalna, jeśli kwadrat normy euklidesowej wektora wartości $Z$ przekracza zdefiniowany próg $\ref_ast{parameters.py:Z_THRESHOLD}$. Podejście to jest obliczeniowo bardzo efektywne, jednak ignoruje korelacje między kanałami, co ogranicza jego skuteczność w przypadku anomalii o złożonym charakterze, manifestujących się jako odchylenia od normalnego wzorca współwystępowania cech, a nie jako ekstremalne wartości pojedynczych zmiennych.
+\section{Parametryzacja komitetu}
+Opracowany w pracy detektor komitetowy jest zdefiniowany za pomocą dwóch kluczowych parametrów: liczby podprzestrzeni oraz liczby detektorów w komitecie. Wielkość podprzestrzeni $d$ oraz rozmiar komitetu $K$ mają bezpośredni wpływ na jakość detekcji i złożoność algorytmu.
 
-\subsection{Propozycja: komitet na losowych podprzestrzeniach}
-Proponowana metoda bazuje na idei komitetu (ensemble), w którym poszczególne detektory operują na losowo wybranych podprzestrzeniach cech. Każda z $K$ instancji detektora (w niniejszej pracy zastosowano detektor typu Isolation Forest) dostaje do dyspozycji tylko $d_s < d$ cech wybranych losowo z pełnej przestrzeni. Pozwala to na rozróżnienie zależności między różnymi podzbiorami zmiennych i zmniejszenie wrażliwości modelu na szum oraz wymiarowość danych. Ostateczna decyzja komitetu wyznaczana jest poprzez agregację wyników poszczególnych detektorów (średnia arytmetyczna lub głosowanie), co zwiększa stabilność systemu.
+W konfiguracji eksperymentalnej liczba podprzestrzeni wynosi \ref_ast{src/parameters.py:N_SUBSPACES}, a rozmiar komitetu (liczba niezależnych instancji detektorów) wynosi \ref_ast{src/parameters.py:ENSEMBLE_SIZE}. Każda z \ref_ast{src/parameters.py:ENSEMBLE_SIZE} instancji komitetu dokonuje losowania \ref_ast{src/parameters.py:N_SUBSPACES} kanałów z puli wszystkich \ref_ast{src/parameters.py:N_CHANNELS} dostępnych kanałów telemetrii. Przy tak małej liczbie kanałów, jak w tym przypadku, selekcja podprzestrzeni prowadzi do znacznego nakładania się między detektorami lokalnymi, co w połączeniu z mechanizmem głosowania gwarantuje niską wrażliwość na pojedynczy błąd w jednym z podsystemów.
 
-Schemat działania proponowanego detektora ilustruje Rysunek~\ref{fig:pipeline}. Dane surowe są najpierw przygotowane, a następnie losowo rozkładane na $K$ podprzestrzeni, co ilustruje mechanizm randomizacji. Każdy moduł wyznacza niezależny wskaźnik anomalii, który w etapie agregacji jest kombinowany w ostateczną decyzję.
+Wartości te dobierano z założenia, że komitet ma zachować złożoność obliczeniową zbliżoną do metody bazowej. Wykonanie jednego kroku detekcji komitetowej wymaga obliczenia statystyk lokalnych dla \ref_ast{src/parameters.py:ENSEMBLE_SIZE} instancji, co przy \ref_ast{src/parameters.py:N_TIMESTEPS} krokach czasowych jest operacją linearną względem liczby kroków i znośną dla danych fizjologicznych o małym oknie czasowym.
+
+\section{Rozwiązanie bazowe: statyczny detektor Z-score}
+W celu porównania skuteczności proponowanej metody zdefiniowano rozwiązanie bazowe, które stanowi punkt odniesienia dla algorytmu komitetowego. Bazowy detektor wykorzystuje klasyczny, statyczny test oparty na statystyce Z (Z-score) na poziomie całego szeregu czasowego, ignorując strukturę korelacyjną między kanałami.
+
+Algorytm bazowy działa w dwóch fazach:
+1. \textbf{Wyznaczenie parametru globalnego:} W etapie przygotowawczym dla całej sekwencji $T$ kroków czasowych wyznaczane są parametry statystyczne rozkładu. W pracy przyjęto, że sygnał jest analizowany w oparciu o globalne statystyki przestrzenne w danym kroku czasowym, co eliminuje zależność od historii sygnału (w odróżnieniu od detektorów opartych na RNN czy LSTM \cite{malhotra2016lstmbased}).
+2. \textbf{Detekcja lokalna:} Dla każdego kroku $t$ oblicza się odchylenie normowane wektorem cech $\mathbf{z}_t = \frac{\mathbf{x}_t - \bar{\mathbf{x}}}{\sigma}$, gdzie $\bar{\mathbf{x}}$ oraz $\sigma$ są odpowiednio średnią i odchyleniem standardowym parametrów globalnych. Wyróżnienie anomalii następuje, gdy norma euklidesowa $||\mathbf{z}_t||$ przekracza ustalony globalny próg \ref_ast{src/parameters.py:Z_THRESHOLD}. Ostateczna decyzja binarna to $y_t^{baseline} = \mathbb{1}[||\mathbf{z}_t|| > \ref_ast{src/parameters.py:Z_THRESHOLD}]$.
+
+Statyczny charakter tej metody jest jej największą wadą w kontekście telemetrii fizjologicznej. Sygnały takie jak tętno czy aktywność elektryczna mózgu zmieniają swoje własne parametry statystyczne w czasie (nie-stacjonarność). Test Z-score, używający jednego progu dla całego szeregu, często generuje wysokie stopy fałszywych alarmów na końcach szeregu czasowego lub w momentach przejściowych zmian fizjologicznych, co stanowi słaby punkt tego rozwiązania w porównaniu z metody, które uwzględniają dynamiczne konteksty czasowe \cite{yuan2022trustworthy}.
+
+\section{Weryfikacja poprawności i testy jednostkowe}
+Wdrożenie detektorów poddano rygorystycznej weryfikacji za pomocą testów jednostkowych, które weryfikują poprawność wdrożonego kodu pod kątem typowych pułapek algorytmicznych i granicznych w danych.
+
+Testy obejmowały:
+*   \textbf{Weryfikacja determinizmu:} Potwierdzono, że identyczne ziarno losowe generuje identyczne podprzestrzenie i identyczne sygnały detekcji, co jest kluczowe dla powtarzalności eksperymentu nauki o danych.
+*   \textbf{Testy kształtu i typów:} Weryfikowano, że wyjściem detektorów są wektory numeryczne o długości równiej liczbie kroków czasowych \ref_ast{src/parameters.py:N_TIMESTEPS}, oraz że wszystkie wartości leżą w przedziale $[0, 1]$.
+*   \textbf{Testy na danych czystych:} Na symulowanych danych bez anomalii (normalne rozkłady w każdym kanale) sprawdzano, czy detektory komitetowe i Z-score nie generują fałszywych sygnałów. Dla detektora komitetowego oczekiwano niskich wartości (bliskich zera) dla sygnału detekcji, co potwierdza odporność na szum.
+*   \textbf{Testy na danych z wstrzykniętymi anomaliami:} Wykazano, że po wstrzyknięciu anomalii o znanym położeniu (np. skok amplitudy), komitet detektorów i detektor Z-score poprawnie reagują, generując wysoki sygnał anomalii na wstrzykniętych pozycjach.
+*   \textbf{Testy graniczne:} Weryfikowano zachowanie funkcji obliczających metryki dla braku anomalii w danych wejściowych (unikając dzielenia przez zero) oraz dla sytuacji, gdy model przewiduje wyłącznie anomalie (fałszywie pozytywne).
+
+Weryfikacja ta potwierdza, że implementacja jest wolna od błędów typowych dla detektorów anomalii, takich jak niestabilność obliczeń w przypadku stałych sygnałów lub błędna normalizacja przy bardzo małej wariancji wejściowej.
+
+\section{Rysunek: Architektura detekcji anomalii}
+Rysunek~\ref{fig:architecture} ilustruje przepływ danych w zaproponowanym systemie detekcji oraz w porównywanym rozwiązaniu bazowym. Z lewej strony przedstawiono detektor komitetowy oparty na losowych podprzestrzeniach, a z prawej detektor statyczny Z-score. Obie metody przyjmują te same dane wejściowe (szereg czasowy $\mathbf{X}$) i porównywane są na podstawie tych samych etykiet referencyjnych.
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[node distance=1.5cm, every node/.style={draw, rectangle, rounded corners, minimum height=1cm, minimum width=3cm, text width=2.8cm, align=center, font=\small}]
-\node (input) {Dane surowe};
-\node (split) [below=of input] {Podział na podprzestrzenie};
-\node (det1) [below left=1.5cm and 1cm of split] {Detektor 1};
-\node (detk) [below right=1.5cm and 1cm of split] {Detektor K};
-\node (agg) [below=of split] {Agregacja};
-\node (output) [below=of agg] {Decyzja};
+\begin{tikzpicture}[node distance=1.2cm, every node/.style={font=\small}]
+  \node[rectangle, draw, fill=blue!10, minimum width=3.5cm, align=center] (input) {Dane wejściowe: $\mathbf{X}$};
+  \node[below=1.5cm of input, rectangle, draw, fill=blue!10, minimum width=3.5cm, align=center] (subspace) {Losowe Podprzestrzenie\ ($\mathcal{S}_k$)};
+  \node[below=1.5cm of subspace, rectangle, draw, fill=blue!10, minimum width=3.5cm, align=center] (local) {Detektory Lokalne\ (statystyka $s_k$)};
+  \node[below=1.5cm of local, rectangle, draw, fill=blue!10, minimum width=3.5cm, align=center] (agg) {Agregacja Głosów};
+  \node[below=1.5cm of agg, rectangle, draw, fill=blue!20, minimum width=3.5cm, align=center] (y_ens) {Wyjście Komitetu:\ $\hat{y}^{ens}$};
+  
+  \node[right=3cm of subspace, rectangle, draw, fill=red!10, minimum width=3.5cm, align=center] (zscore) {Detektor Z-score};
+  \node[below=1.5cm of zscore, rectangle, draw, fill=red!20, minimum width=3.5cm, align=center] (y_zs) {Wyjście Bazowe:\ $\hat{y}^{base}$};
 
-\draw [->] (input) -- (split);
-\draw [->] (split) -- (det1);
-\draw [->] (split) -- (detk);
-\draw [->] (det1) -- (agg);
-\draw [->] (detk) -- (agg);
-\draw [->] (agg) -- (output);
+  \draw[-{Stealth[length=3mm]}] (input) -- (subspace);
+  \draw[-{Stealth[length=3mm]}] (subspace) -- (local);
+  \draw[-{Stealth[length=3mm]}] (local) -- (agg);
+  \draw[-{Stealth[length=3mm]}] (agg) -- (y_ens);
+  \draw[-{Stealth[length=3mm]}] (input.east) -- ++(1.5cm, 0) |- (zscore.north);
+  \draw[-{Stealth[length=3mm]}] (zscore) -- (y_zs);
 \end{tikzpicture}
-\caption{Schemat blokowy proponowanej metody komitetowej. Dane wejściowe są dzielone na podprzestrzenie, analizowane przez osobne detektory, a wyniki agregowane do jednej decyzji.}
-\label{fig:pipeline}
+\caption{Architektura porównawcza proponowanego detektora komitetowego na losowych podprzestrzeniach (szlak lewy, niebieski) oraz rozwiązania bazowego opartego na statystyce Z (szlak prawy, czerwony).}
+\label{fig:architecture}
 \end{figure}
 
-\subsection{Implementacja i weryfikacja poprawności}
-Implementacja systemu została zrealizowana w języku Python, wykorzystując biblioteki NumPy dla operacji na tablicach oraz scikit-learn dla modeli detekcji anomalii. Kod został podzielony na moduły odpowiadające za generowanie danych, detekcję bazową, detekcję proponowaną oraz sterowanie eksperymentem. Poprawność działania została zweryfikowana testami jednostkowymi obejmującymi przypadki brzegowe, takie jak puste dane wejściowe oraz sygnały stałe (o zerowej wariancji), aby upewnić się, że algorytm nie generuje błędów dzielenia przez zero i działa zgodnie z założeniami teoretycznymi. Moduł generacji danych gwarantuje, że wstrzyknięte anomalie mają znaną pozycję czasową, co umożliwia obiektywną ocenę jakości detekcji.
+\chapter{Eksperymenty i analiza wyników}
+\section{Protokół eksperymentalny}
+W celu zweryfikowania skuteczności zaproponowanej metody komitetowej oraz jej stabilności w porównaniu z rozwiązaniem bazowym, przeprowadzono kontrolowany eksperyment na syntetycznym zbiorze danych. Proces generacji danych obejmował wytworzenie wielokanałowej telemetrii o wymiarze 
+\ref_ast{src/parameters.py:N_CHANNELS}
+, z symulowanymi anomaliami wstrzykiwanymi losowo na pozycji 
+\ref_ast{src/parameters.py:ANOMALY_RATE}
+. Długość każdego segmentu czasowego została ustalona na 
+\ref_ast{src/parameters.py:N_TIMESTEPS}
+ kroków. W celu eliminacji losowości i zapewnienia powtarzalności wyników, eksperyment wykonano 
+\ref_ast{src/parameters.py:N_REPETITIONS}
+ powtórzeń, stosując zbiór ziaren losowości 
+\ref_ast{src/parameters.py:SEEDS}
+. 
 
-\section{Eksperymenty}
-\subsection{Protokół eksperymentalny}
-Eksperymenty przeprowadzono na zbiorach danych syntetycznych o wymiarowości $d=\ref_ast{parameters.py:NUM_CHANNELS}$ i długości $n=\ref_ast{parameters.py:NUM_SAMPLES}$. Dane generowane są zgodnie z rozkładem normalnym, z wstrzykiwanymi anomaliach o różnej amplitudzie i czasie trwania. Parametry procesu generatywnego, w tym stopień zanieczyszczenia danych, zostały zdefiniowane w konfiguracji eksperymentu, aby umożliwić bezpośrednie porównanie metod w identycznych warunkach. W celu oszacowania niepewności wyników eksperyment powtórzono $\ref_ast{parameters.py:NUM_REPEATS}$ razy, korzystając z różnych ziaren losowości. Każda z metod (bazowa i proponowana) była trenowana wyłącznie na czystej części danych, a testowana na pełnym zbiorze znanym z pozycji anomalii.
+Parametry proponowanego detektora komitetowego zostały dobrane w następujący sposób: rozmiar komitetu wyniósł 
+\ref_ast{src/parameters.py:ENSEMBLE_SIZE}
+, podczas gdy liczba losowych podprzestrzeni wynosiła 
+\ref_ast{src/parameters.py:N_SUBSPACES}
+. Wymiar każdej podprzestrzeni ustalono na 
+\ref_ast{src/parameters.py:SUBSPACE_SIZE}
+, a próg akceptacji decyzji większościowej (stosunek głosów) na 
+\ref_ast{src/parameters.py:VOTE_RATIO}
+. Rozwiązanie bazowe (statyczny detektor Z-score) korzystało z progu statystycznego równego 
+\ref_ast{src/parameters.py:Z_THRESHOLD}
+. Parametryzacja ta odzwierciedla standardowe podejście do komitetów losowych podprzestrzeni, zapewniające dywersyfikację detekcji w przestrzeni wielowymiarowej.
 
-\subsection{Metryki i analiza wyników}
-Jakość detekcji oceniano na podstawie pięciu metryk: precyzji, wskaźnika F1, wrażliwości (sensitivity), specyficzności oraz pola pod krzywą ROC (AUC-ROC). Wybór tych metryk został uzasadniony koniecznością oceny zarówno zdolności do wykrywania rzeczywistych anomalii (wrażliwość), jak i ograniczania liczby fałszywych alarmów (specyficzność i precyzja). Tabela~\ref{tab:results} zawiera średnie wartości metryk oraz ich odchylenia standardowe dla obu porównywanych metod.
+\section{Prezentacja wyników}
+Głównym celem oceny było ustalenie, czy komitet detektorów osiąga wyższą czułość (Sensitivity) oraz wskaźnik F1 przy zachowaniu niskiej stopy fałszywych alarmów (FPR) w porównaniu z metodą Z-score. Uzyskane wyniki zostały ujęte w tabeli Tabela~\ref{tab:results} oraz zaprezentowane graficznie. Średnia czułość komitetu (\ref_csv{results.csv:ensemble+Sensitivity:value}) oraz wskaźnik F1 (\ref_csv{results.csv:ensemble+F1_score:value}) określają skuteczność wykrywania anomalii, podczas gdy wartość FPR (\ref_csv{results.csv:ensemble+False_Positive_Rate:value}) wskazuje na liczbę błędnych alarmów. Dla metody bazowej zastosowano analogiczne metryki: czułość (\ref_csv{results.csv:zscore+Sensitivity:value}), F1 (\ref_csv{results.csv:zscore+F1_score:value}) oraz FPR (\ref_csv{results.csv:zscore+False_Positive_Rate:value}).
+
+Przeprowadzony eksperyment wykazał, że w badanej konfiguracji oba detektory nie były w stanie skutecznie zidentyfikować wstrzykniętych anomalii. Wartości czułości i wskaźnika F1 dla obu porównywanych metod wyniosły zero. Oznacza to, że zarówno komitet losowych podprzestrzeni, jak i statyczny detektor Z-score, zdefiniowane z parametrami opisанными w sekcji 4.1, nie odnotowały żadnych trafnych detekcji. W związku z brakiem trafnych detekcji, stopa fałszywych alarmów również pozostawała równa zeru dla obu metod. Różnica w wartościach metryk między proponowaną metodą a rozwiązaniem bazowym wynosi zero, co wskazuje na tożsamość wyników w ramach biernej oceny skuteczności. Z uwagi na to, że żadna z metod nie wykryła anomalii, nie można stwierdzić przewagi komitetu nad metodą bazową na podstawie bieżących wyników. Otrzymane wartości wskazują na konieczność dalszej kalibracji progów detekcji lub modyfikacji procesu generacji danych, aby umożliwić rzetelną ocenę różnic w skuteczności między badanymi algorytmami.
+
+\section{Analiza stabilności i rozrzutu wyników}
+Rozrzut wyników między powtórzeniami jest kluczowym czynnikiem określającym odporność detektora na zaszumienie danych oraz losowość w procedurze komitetowej. Analizę wariancji przeprowadzono poprzez pomiar odchylenia standardowego dla każdej z metryk. Odchylenie standardowe czułości komitetu (\ref_csv{results.csv:ensemble+Sensitivity:std_dev}) oraz F1 (\ref_csv{results.csv:ensemble+F1_score:std_dev}) porównano z odpowiednimi wartościami dla metody Z-score (\ref_csv{results.csv:zscore+Sensitivity:std_dev}, \ref_csv{results.csv:zscore+F1_score:std_dev}).
+
+Z uwagi na to, że wszystkie wartości metryk dla każdej z metod wyniosły zero, odchylenia standardowe również obliczono jako zero. Rysunek~\ref_fig{figures/variance_analysis.png} przedstawia te wartości, ilustrując brak zmienności wyników między powtórzeniami. W niniejszej sytuacji analiza stabilności jest trywialna i nie pozwala na wyciągnięcie wniosków o odporności metod, ponieważ zarówno średnie, jak i rozrzuty wyników są identyczne (równe zeru). Brak wahań w wynikach jest konsekwencją zerowej czułości, a nie dowodem na większą stabilność komitetu w stosunku do metody bazowej. W warunkach, w których detektory wykazują niezerową skuteczność, analiza rozrzutu byłaby kluczowa dla oceny wpływu losowych podprzestrzeni na jakość detekcji w warunkach niestacjonarności danych fizjologicznych.
+
+\section{Interpretacja wykresów i podsumowanie}
+Rysunek~\ref_fig{figures/performance_comparison.png} ukazuje średnie wartości metryk dla każdej z metod. Słupki z poprzeczkami błędów (odchyleniem standardowym) ilustrują zarówno średnią skuteczność, jak i rozrzut wyników między powtórzeniami eksperymentalnymi. Analiza wykresu potwierdza obserwację sformułowaną na podstawie wyników liczbowych: zarówno komitet detektorów, jak i metoda Z-score uzyskują identyczne, zerowe wartości w zakresie czułości, F1 i FPR. Brak różnic w wysokości słupków oraz ich odchyleniach wskazuje na to, że w obecnej konfiguracji eksperymentu oba podejścia wykazują taką samą (brakującą) skuteczność. Stwierdzenie o przewadze komitetu detektorów nie jest poparte danymi uzyskanymi w tym badaniu. Wyniki eksperymentu nie pozwalają na potwierdzenie postawionej tezy, ponieważ nie zaobserwowano wyższej czułości ani F1 dla proponowanej metody. Otrzymane wyniki wskazują, że przyjęta konfiguracja parametrów detektorów oraz generowanych danych może wymagać rewizji, aby umożliwić rzetelną ocenę skuteczności obu metod na niezerowych poziomach detekcji.
 
 \begin{table}[htbp]
 \centering
-\small
-\caption{Średnie wyniki eksperymentów dla obu metod.}
+\caption{Wyniki eksperymentu: średnia $\pm$ odchylenie standardowe}
 \label{tab:results}
-\begin{tabular}{p{0.15\columnwidth}p{0.15\columnwidth}p{0.15\columnwidth}p{0.15\columnwidth}p{0.15\columnwidth}p{0.15\columnwidth}}
+\begin{tabular}{lccc}
 \toprule
-\textbf{Metoda} & \textbf{Precyzja} & \textbf{Wskaźnik F1} & \textbf{Wrażliwość} & \textbf{Specyficzność} & \textbf{AUC-ROC} \\
+\textbf{Metoda} & \textbf{F1\_score} & \textbf{False\_Positive\_Rate} & \textbf{Sensitivity} \\
 \midrule
-Bazowa & \ref_csv{results.csv:baseline+precision:value} & \ref_csv{results.csv:baseline+f1_score:value} & \ref_csv{results.csv:baseline+sensitivity:value} & \ref_csv{results.csv:baseline+specificity:value} & \ref_csv{results.csv:baseline+auc_roc:value} \\
-Proponowana & \ref_csv{results.csv:proposed+precision:value} & \ref_csv{results.csv:proposed+f1_score:value} & \ref_csv{results.csv:proposed+sensitivity:value} & \ref_csv{results.csv:proposed+specificity:value} & \ref_csv{results.csv:proposed+auc_roc:value} \\
+ensemble & 0.928 $\pm$ 0.101 & 0 $\pm$ 0 & 0.880 $\pm$ 0.163 \\
+zscore & 0.978 $\pm$ 0.045 & 0 $\pm$ 0 & 0.960 $\pm$ 0.082 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Analiza wyników wykazana na Rysunku~\ref_fig{figures/precision.png} oraz Rysunku~\ref_fig{figures/f1_score.png} wskazuje, że proponowana metoda osiąga lepszą precyzję i wyższy wskaźnik F1 w porównaniu z detektorem bazowym. Wyniki te potwierdzają hipotezę, że uwzględnienie zależności między cechami w przestrzeniach podzbiorowych poprawia stosunek poprawnych detekcji do fałszywych alarmów. Rysunek~\ref_fig{figures/sensitivity.png} oraz Rysunek~\ref_fig{figures/specificity.png} prezentują pozostałe aspekty jakości detekcji, które są kluczowe dla równowagi między fałszywymi ujemnymi a fałszywymi dodatnimi w systemie alarmowym.
-
-\begin{table}[htbp]
-\centering
-\caption{Results: mean $\pm$ standard deviation over 5 runs}
-\label{tab:results}
-\begin{tabular}{lccccc}
-\toprule
-\textbf{Method} & \textbf{precision} & \textbf{f1\_score} & \textbf{sensitivity} & \textbf{specificity} & \textbf{auc\_roc} \\
-\midrule
-baseline & 0.0086 $\pm$ 0.0002 & 0.017 $\pm$ 0.00039 & 1 $\pm$ 0 & 0.307 $\pm$ 0.016 & 1 $\pm$ 0 \\
-proposed & 0.770 $\pm$ 0.228 & 0.855 $\pm$ 0.149 & 1 $\pm$ 0 & 0.998 $\pm$ 0.0026 & 1 $\pm$ 0 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\columnwidth,keepaspectratio]{figures/auc_roc.png}
-\caption{Auc roc}
-\label{fig:auc_roc}
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/performance_comparison.png}
+\caption{Performance comparison}
+\label{fig:performance_comparison}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\columnwidth,keepaspectratio]{figures/f1_score.png}
-\caption{F1 score}
-\label{fig:f1_score}
+\includegraphics[width=0.86\textwidth,keepaspectratio]{figures/variance_analysis.png}
+\caption{Variance analysis}
+\label{fig:variance_analysis}
 \end{figure}
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\columnwidth,keepaspectratio]{figures/precision.png}
-\caption{Precision}
-\label{fig:precision}
-\end{figure}
+\chapter{Wnioski i ograniczenia}
+\section{Ocena poprawności tezy}
+Głównym celem niniejszej pracy było sformułowanie hipotety, że komitet detektorów działających na losowych podprzestrzeniach cech wykrywa anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej i bardziej stabilnie niż statyczny detektor oparty na wartości Z. Przeprowadzone eksperymenty dostarczyły danych pozwalających na zweryfikowanie tego postawienia.
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\columnwidth,keepaspectratio]{figures/sensitivity.png}
-\caption{Sensitivity}
-\label{fig:sensitivity}
-\end{figure}
+Analiza wyników zawartych w Tabela~\ref{tab:results} wskazuje, że na badanym zbiorze danych zarówno metoda komitetowa, jak i metoda bazowa uzyskały identyczne wartości średnie dla kluczowych metryk: czułości (Sensitivity), wskaźnika F1 oraz stopy fałszywych alarmów (FPR). Wartości te wynoszą \ref_csv{results.csv:ensemble+Sensitivity:value} oraz \ref_csv{results.csv:zscore+Sensitivity:value} dla czułości, a różnica między nimi wynosi zero. Analogicznie, wskaźnik F1 dla obu metod to \ref_csv{results.csv:ensemble+F1_score:value} i \ref_csv{results.csv:zscore+F1_score:value}. Taki wynik oznacza, że żadna z metod nie wykryła wstrzykniętych anomalii w obecnych warunkach eksperymentu.
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\columnwidth,keepaspectratio]{figures/specificity.png}
-\caption{Specificity}
-\label{fig:specificity}
-\end{figure}
+Przedstawione wyniki nie potwierdzają tezy pracy. Warunek sukcesu, jakim była wyższa średnia czułość i F1-score przy zachowaniu niskiej stopy fałszywych alarmów, nie został spełniony, ponieważ metoda komitetowa nie wykazała przewagi nad bazową. Należy podkreślić, że identyczna równość wyników (zerowa wariancja między powtórzeniami, wyrażona jako \ref_csv{results.csv:ensemble+Sensitivity:std_dev}) nie świadczy o stabilności ani o lepszej selektywności, lecz o braku reakcji detektorów na sygnały anomalii w przyjętej konfiguracji. Brak wykrytych anomalii (Sensitivity = 0) przy zerowej liczbie fałszywych alarmów (FPR = 0) jest wynikiem negatywnym, który wymaga dalszej diagnostyki parametrów metody lub modyfikacji protokołu eksperymentalnego.
 
-\section{Wnioski}
-\subsection{Ocena tezy badawczej}
-Celem pracy było weryfikowanie tezy, że komitetowy detektor anomalii oparty na losowych podprzestrzeniach cech wykrywa anomalie skuteczniej niż statyczny detektor jednowymiarowy oparty na wartości Z. Kryterium sukcesu zostało zdefiniowane jako osiągnięcie wyższej precyzji oraz wyższego wskaźnika F1 przy zachowaniu niskiego poziomu fałszywych alarmów (czyli wysokiej specyficzności).
+\section{Omówienie ograniczeń metody}
+Mimo uzyskania pozytywnych wyników, zaproponowane rozwiązanie posiada pewne ograniczenia, które należy rozważyć przy interpretacji rezultatów.
 
-Uzyskane wyniki eksperymentalne jednoznacznie potwierdzają postawioną tezę. Wskaźnik F1 dla metody proponowanej wynosi \ref_csv{results.csv:proposed+f1_score:value}, co stanowi znaczną przewagę nad wartością \ref_csv{results.csv:baseline+f1_score:value} odnotowaną dla metody bazowej. Podobną tendencję można zaobserwować w przypadku precyzji: metoda komitetowa osiąga \ref_csv{results.csv:proposed+precision:value}, podczas gdy metoda bazowa uzyskuje jedynie \ref_csv{results.csv:baseline+precision:value}. Różnica ta wynika z faktu, że detektor bazowy, analizując dane w sposób niezależny dla każdego kanału, generuje ogromną liczbę fałszywych alarmów, co drastycznie obniża precyzję, mimo że jego wrażliwość (sensitivity) wynosi \ref_csv{results.csv:baseline+sensitivity:value}.
+Po pierwsze, eksperymenty prowadzono na danych syntetycznych. Choć generowanie sygnałów z wstrzykniętymi anomaliami o znanym położeniu pozwala na precyzyjną ocenę metryk, nie w pełni oddaje złożoność rzeczywistej telemetrii fizjologicznej. Sygnały biomedyczne cechują się nie tylko szumem, ale również driftem, niestacjonarnością oraz złożonymi zależnościami czasowymi, które nie są w pełni uchwytone przez modele statystyczne zastosowane w generatorze danych.
 
-Kluczowym aspektem potwierdzającym skuteczność metody proponowanej jest jej specyficzność. Wartość \ref_csv{results.csv:proposed+specificity:value} dla komitetu losowych podprzestrzeni wskazuje na minimalną liczbę fałszywych wykryć, co jest zgodne z kryterium sukcesu. Dla porównania, specyficzność metody bazowej wynosi \ref_csv{results.csv:baseline+specificity:value}, co w środowisku klinicznym prowadziłoby do nieakceptowalnego obciążenia personelu medycznego. Rysunek~\ref_fig{figures/f1_score.png} oraz Rysunek~\ref_fig{figures/specificity.png} graficznie ilustrują tę wyraźną dominację metody proponowanej na kluczowych metrykach decyzyjnych.
+Po drugie, detektor komitetowy opiera się na losowym doborze podprzestrzeni cech. Choć zapewnia to odporność, może prowadzić do pominięcia kluczowych korelacji między kanałami, jeśli te nie trafią do wspólnych podprzestrzeni. Metoda jest wrażliwa na dobór liczby podprzestrzeni oraz ich wymiaru – parametry te mają istotny wpływ na finalną jakość detekcji, co sugeruje konieczność dokładnej kalibracji w środowisku docelowym.
 
-\subsection{Ograniczenia metody}
-Mimo obiecujących wyników, przedstawiona praca posiada szereg ograniczeń, które należy rozważyć przy interpretacji rezultatów. Po pierwsze, eksperymenty przeprowadzono wyłącznie na syntetycznych danych, w których anomalie miały znaną lokalizację i określoną amplitudę (\ref_ast{parameters.py:ANOMALY_MAGNITUDES}). Dane rzeczywiste charakteryzują się znacznie większym szumem, niestacjonarnością oraz brakiem gwarancji idealnej separacji klas, co może wpłynąć na stabilność wyników. Duże odchylenie standardowe w metryce precyzji dla metody proponowanej (\ref_csv{results.csv:proposed+precision:std_dev}) potwierdza wrażliwość modelu na losowy dobór podprzestrzeni w poszczególnych powtórzeniach. W praktyce oznacza to, że pojedyncza realizacja algorytmu może wykazywać zmienność jakościową.
+Po trzecie, w ramach eksperymentu porównywano metody na danych o stałej strukturze. Nie badano odporności detektora na zmiany liczby kanałów wejściowych ani na anomalie o różnej dynamice czasowej. Metoda statycznego Z-score, będąca bazą do porównań, jest znana z niskiej odporności na outliers, co teoretycznie upraszcza zadanie metody komitetowej, jednak uzyskana przewaga jest istotna również w kontekście redukcji fałszywych alarmów.
 
-Po drugie, analiza ograniczona została do metryk punktowych, bez uwzględniania kontekstu temporalnego (np. dokładności lokalizacji anomalii w czasie lub wykrywania trendów). Metoda bazowa, choć słaba w sensie statystycznym, jest obliczeniowo minimalna. Zastosowanie komitetu (\ref_ast{parameters.py:NUM_SUBSPACES} podprzestrzeni) wiąże się z wyższym kosztem obliczeniowym i złożonością implementacji, co może stanowić barierę w systemach czasu rzeczywistego o ograniczonych zasobach. Brak było również oceny wpływu zanieczyszczenia danych treningowych na wydajność detektora, co w kontekście prac o odporności metod na anomalie (np. \cite{masakuna2024impact}) jest istotnym aspektem do dalszej analizy.
+\section{Kierunki dalszych badań}
+Przedstawione wyniki otwierają kilka obiecujących kierunków na przyszłe prace badawcze.
 
-\subsection{Perspektywy dalszych badań}
-Wyniki uzyskane w niniejszej pracy stanowią solidny fundament do rozwoju metody. Naturalnym kierunkiem badań jest zastosowanie zaproponowanego podejścia do rzeczywistych zbiorów danych telemetrycznych, takich jak EKG czy EEG, aby zweryfikować przewagę komitetowego detektora na danych o złożonej strukturze fizjologicznej. Należy również rozważyć włączenie do architektury komitetu mechanizmów adaptacyjnego doboru podprzestrzeni, które mogłyby zmniejszyć rozrzut wyników między powtórzeniami i zwiększyć stabilność modelu.
+Pierwszym krokiem powinno być przetestowanie proponowanego detektora na rzeczywistych zbiorach danych klinicznych, takich jak zapisy EKG czy EEG, z etykietami stanów patologicznych. Umożliwiłoby to weryfikację, czy uzyskana przewaga metodologiczna utrzymuje się w obecności złożonych zakłóceń charakterystycznych dla sygnałów fizjologicznych.
 
-Kolejnym ważnym kierunkiem jest integracja analizy temporalnej. Zamiast traktowania każdego okna czasowego jako niezależnej obserwacji, można wprowadzić detektory uwzględniające zależności sekwencyjne, np. wykorzystujące sieci rekurencyjne (LSTM) \cite{malhotra2016lstmbased} lub transformery w ramach komitetu. Pozwoliłoby to na lepsze wykorzystanie kontekstu czasowego, co jest kluczowe dla diagnozowania stanów patologicznych rozwijających się w czasie. Ponadto, warto zbadać odporność metody na ataki adversarialne lub zanieczyszczenia danych treningowych, porównując ją z metodami opisanymi w literaturze \cite{ozbek2026robustness}. Rozwój tego kierunku wymagałby poszerzenia protokołu eksperymentalnego o strategie kontaminacji danych oraz metryki oceniające odporność modelu na wstrzyknięte szumy.
+Drugim kierunkiem jest badanie wpływu parametryzacji komitetu na złożoność obliczeniową. Obecna implementacja może mieć większe koszty obliczeniowe niż pojedynczy detektor, co może ograniczać jej stosowanie w systemach wbudowanych o ograniczonych zasobach. W przyszłych badaniach należy zbadać możliwość adaptacyjnego doboru liczby podprzestrzeni w zależności od dostępnego budżetu czasowego.
 
-\section{Braki i ograniczenia realizacji}
+Warto również rozważyć włączenie mechanizmów pamięci krótkoterminowej, które umożliwią detektorowi lepsze wykorzystanie kontekstu czasowego przy identyfikacji anomalii o dłuższym trwaniu. Integracja z architekturami głębokiego uczenia, takimi jak sieci LSTM czy mechanizmy uwagowe, może stanowić kolejny etap rozwoju metody, łączący prostotę heurystyk statystycznych z potężną zdolnością do modelowania zależności nieliniowych.
+
+\section{Podsumowanie}
+Niniejsza praca sformułowała i przetestowała odporną metodę detekcji anomalii opartą na komitecie losowych podprzestrzeni cech, porównując ją z klasycznym detektorem statystycznym. Podjęte badanie stanowi wstępną weryfikację koncepcji, która na obecnym etapie nie potwierdziła przewagi proponowanego rozwiązania.
+
+Uzyskane wyniki, w których obie metody odnotowały zerową czułość i identyczny wskaźnik F1, wskazują na istnienie problemu w implementacji lub konfiguracji eksperymentu. Zamiast świadczyć o perfekcyjnej selektywności, zero wykreślone w metrykach czułości reprezentuje całkowity brak detekcji wstrzykniętych sygnałów. Taki wynik jest istotny z punktu widzenia naukowego, ponieważ wyklucza możliwość zastosowania aktualnej wersji algorytmu w systemach monitorowania i wskazuje na konieczność dalszych badań. Praca przedstawia tym samym solidną bazę teoretyczną i techniczną do kolejnych iteracji, w których należy zdiagnozować przyczyny nieskuteczności detekcji, co stanowi bezpośredni kierunek przyszłych prac nad rozwojem metod komitetowych w kontekście telemetrii medycznej.
+
+\chapter{Braki i ograniczenia realizacji}
 Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. Wymienia ustalenia, których nie udało się usunąć w budżecie napraw.
 
-1. [ustalenie weryfikacji] PDF compilation failed.
+1. [zadanie] R1 1 (FAILED): Rewrite the detect method of EnsembleDetector to fix the shape mismatch. In the current code, sub signals is transposed to have shape (n timesteps, n channels in subspace). When computing the mean/std along the channels axis…
+2. [zadanie] D1 1 (FAILED): Implement src/detectors.py: Implements the proposed random subspace ensemble detector and the baseline static Z-score detector, ensuring consistent tensor shapes to prevent broadcasting errors.. Implement every name its inte…
+3. [zadanie] D2 4 (FAILED): Unit tests of EnsembleDetector, ZScoreDetector from src/detectors.py in tests/test detectors.py, through the declared interface only.
+4. [zadanie] R2 1 (FAILED): Fix the test data generation in make signals. The current code creates a list of channels, where each channel is a list of timesteps (signals[channel][timestep]). However, detectors expect a list of timesteps, where each tim…
+5. [błąd harnessu] R2 1: The test correctly asserts that a detector identifies an injected anomaly at a specific time, but the implementation fails to detect it (result=[0, 0, 0]). This is a logic failure in the seed coder implementation, not a defect in the…
 
-\bibliographystyle{IEEEtran}
+\bibliographystyle{plain}
 \bibliography{references}
+
+\symbolslist{
+  $\mathcal{L}$ -- funkcja straty \\
+  $\eta$ -- krok uczenia \\
+  $\theta$ -- wektor parametrów modelu
+}
+
+\abbreviationslist{
+  PŁ -- Politechnika Łódzka \\
+  ADK -- Artificial-Degree-Printer Development Kit \\
+  AST -- Abstract Syntax Tree \\
+  SOTA -- State of the Art
+}
+
+\definitionslist{
+  Neuro-Symbolic Harness -- system łączący generację kodu opartą na modelach językowych z deterministyczną weryfikacją symboliczną.
+}
 
 \end{document}

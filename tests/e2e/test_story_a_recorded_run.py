@@ -67,6 +67,8 @@ class Run:
             return any(text in json.dumps(e, ensure_ascii=False) for e in self.of(event))
         if kind == "absent":
             return not (self.sandbox / "workspace" / args[0]).exists()
+        if kind == "not_in_thesis":  # the mistake was made (the agents' record) and left no trace in the thesis
+            return args[0] not in (self.sandbox / "workspace" / "thesis.md").read_text(encoding="utf-8")
         raise ValueError(f"unknown evidence {kind}")
 
 

@@ -29,9 +29,11 @@ Read `latest_errors` first, then `history`, before writing anything; a new task 
   - docstrings that describe in words what each public function returns (type, shape, range), its conventions and its edge cases; no executable examples (`>>>`), a number computed in your head is usually wrong;
   - a function the harness calls (`entrypoint`, `plots`) takes no required arguments.
 - A test reaches only what the interface declares: never tell the tester to set or read a private attribute (`env._board`); the harness refuses such a test (`TEST_OUTSIDE_SPEC`). To reach a state, use the public methods in the order that produces it, or put a public accessor in the corrected interface.
-- Harness contracts, unchanged: the thesis is `thesis.md`; test modules are `tests/test_<module>.py`; the experiment entrypoint writes `results.csv` in the workspace root (tidy rows `method,metric,value`, optional `std_dev,n_runs`, one row per method and metric). Results and figures come from running code, so a problem with them is a task on the module that writes them, never a task on `results.csv`.
+- Harness contracts, unchanged: the thesis is `thesis.md`; test modules are `tests/test_<module>.py`; the experiment entrypoint writes `results.csv` in the workspace root (tidy rows `method,metric,value`, optional `std_dev,n_runs,setting`, one row per method, metric and setting, plus the aggregate row with an empty `setting`; a varied condition is never part of a method's name). Results and figures come from running code, so a problem with them is a task on the module that writes them, never a task on `results.csv`.
 - Each task has `target_node` (the failed vertex's file), `description` (in English: the functions to write by their interface names, and what the earlier attempts got wrong) and `assigned_agent`: `seed_coder` for a module, `seed_tester` for a test file, `seed_writer` for a chapter. A chapter task says "Chapter N" with the index from `planned_chapters`.
-- Titles of chapters stay in Polish; everything else you write is English.
+- A `description` is an instruction of at most ~800 characters: what to change and why, never your reasoning ("Wait…", "Looking at the code…"); the agent gets the errors and the code itself.
+- A test that checks a promise of the interface (a docstring says the result is the same for the same seed) is not weakened to make it pass: the module that breaks the promise gets the task.
+- Titles of chapters stay as `planned_chapters` writes them; everything else you write is English.
 
 ## OUTPUT
 Return strictly one JSON object, no text outside it:

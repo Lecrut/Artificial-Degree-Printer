@@ -19,6 +19,7 @@ from adk.hypergraph import Hypergraph
 from adk.orchestration.building.interface_view import interface_view
 from adk.tools.building.literature_engine import LITERATURE_FILE
 from adk.tools.verification.ref_compiler import format_number
+from adk.tools.verification.results_format import SETTING, aggregate_rows, canonical_setting, is_aggregate
 
 CONCEPTS_CHARS = 9000  # all module interfaces together (docstrings carry the concept)
 TESTS_CHARS = 5000
@@ -26,6 +27,15 @@ FIGURE_SOURCE_CHARS = 4000
 PAPER_FIELD_CHARS = 240  # each text field of a card for the literature chapter (40 papers stay readable)
 CLAIMS_PER_PAPER = 6  # the ids stay the paper's, so `\ref_lit{key:id}` resolves whatever is shown
 RESULTS_ROLES = ("experiments", "conclusions")
+COMPARE_ALL_UP_TO = 6  # methods per metric compared pairwise; more are compared with their neighbour by value
+SETTING_ROWS_SHOWN = 120  # rows of single settings in the writer's material (the aggregates are always there)
+
+
+def _as_float(text: str) -> float:
+    try:
+        return float(text)
+    except ValueError:
+        return float("inf")
 _CARD_FIELDS = ("key", "title", "author", "year", "methodology", "dataset", "reported_metrics", "limitation", "claims")
 
 
@@ -40,14 +50,25 @@ def results_view(workspace: Path, outputs: list[str]) -> dict[str, Any]:
                 rows += [{**r, "file": rel} for r in csv.DictReader(handle) if r.get("method") and r.get("metric")]
     if not rows:
         return {}
+    # §LII: the aggregate rows always, the rows of single settings within a budget (they are for `@setting` pointers
+    # and the figures); comparisons only between aggregates — a method against itself in another setting is no claim.
+    aggregates = aggregate_rows(rows)
+    by_setting = [r for r in rows if not is_aggregate(r)][:SETTING_ROWS_SHOWN]
     shown = [
-        {k: format_number(r[k]) if k in ("value", "std_dev") else r[k] for k in ("file", "method", "metric", "value", "std_dev", "n_runs") if r.get(k)}
-        for r in rows
+        {k: format_number(r[k]) if k in ("value", "std_dev") else canonical_setting(r[k]) if k == SETTING else r[k]
+         for k in ("file", "method", "metric", SETTING, "value", "std_dev", "n_runs") if r.get(k)}
+        for r in aggregates + by_setting
     ]
     comparisons = []
-    for metric in dict.fromkeys(r["metric"] for r in rows):
-        of_metric = [r for r in rows if r["metric"] == metric]
-        for a, b in combinations(of_metric, 2):
+    for metric in dict.fromkeys(r["metric"] for r in aggregates):
+        of_metric = [r for r in aggregates if r["metric"] == metric]
+        pairs = combinations(of_metric, 2)
+        if len(of_metric) > COMPARE_ALL_UP_TO:
+            # §XLVII H8: 72 methods of 03 (30.11) gave 2322 pairs, 351k characters, over the model's context; neighbours
+            # by value keep the order and every gap in n - 1 comparisons.
+            ranked = sorted(of_metric, key=lambda r: _as_float(r["value"]))
+            pairs = zip(ranked, ranked[1:])
+        for a, b in pairs:
             try:
                 va, vb = float(a["value"]), float(b["value"])
                 spread = max(float(a.get("std_dev") or 0), float(b.get("std_dev") or 0))

@@ -5,13 +5,10 @@
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement config.py: Holds all research parameters (grid sizes, obstacle densities, seeds, repetitions, heuristic weights) that define the experimental protocol and are reported in the thesis.. Implement every name its interface declares: its constants.",
-      "attempts": 1,
+      "description": "",
+      "attempts": 0,
       "history": [],
-      "last_writer": {
-        "agent": "seed_coder",
-        "task_id": "T2"
-      },
+      "last_writer": null,
       "files": [],
       "failures": 0
     },
@@ -19,26 +16,69 @@
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement core.py: Provides the baseline grid generation and Dijkstra pathfinding implementation on 8-connected grids, which serves as the reference method for comparison.. Implement every name its interface declares: generate_obstacle_grid, search_grid.",
+      "description": "Implement core.py: Generates the obstacle grid and implements the baseline Dijkstra pathfinding algorithm for 8-connected movement.. Implement every name its interface declares: generate_obstacle_grid, search_grid.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "T3"
+        "task_id": "T4"
       },
       "files": [],
       "failures": 0
     },
-    "octile.py": {
+    "params.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement octile.py: Implements the weighted Octile A* search algorithm, using the octile distance heuristic to optimize the number of expanded nodes on 8-connected grids.. Implement every name its interface declares: octile_distance, weighted_a_star.",
+      "description": "Implement params.py: Holds the research parameters for the experiment: grid sizes, obstacle densities, A* weight values, start/goal positions, repetitions, and seeds.. Implement every name its interface declares: its constants.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "T5"
+        "task_id": "T6"
+      },
+      "files": [],
+      "failures": 0
+    },
+    "heuristics.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement heuristics.py: Computes the octile distance heuristic for the 8-connected grid to guide the A* search.. Implement every name its interface declares: octile_distance.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T7",
+          "issues": [
+            "ANSWER_REJECTED: Symbol edits rejected (nothing from this answer was saved):\n- heuristics.py:octile_distance: The new code of octile_distance also contains DIAGONAL_COST, ORTHOGONAL_COST; nothing was saved. Send every symbol as its own element of ast_edits, or the whole file in `files`."
+          ],
+          "version": "6dc2da4ddac3"
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "NOT_IMPLEMENTED [heuristics.py]: still without an implementation (only a stub body): octile_distance"
+          ],
+          "version": "6dc2da4ddac3"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T7_FIX1"
+      },
+      "files": [],
+      "failures": 2
+    },
+    "octile_a_star.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement octile_a_star.py: Implements the weighted A* pathfinding algorithm using the octile distance heuristic with a configurable weight.. Implement every name its interface declares: weighted_octile_a_star.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T9"
       },
       "files": [],
       "failures": 0
@@ -47,87 +87,38 @@
       "kind": "entry",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement experiment.py: Orchestrates the research experiment by iterating over grid configurations and method weights, comparing expanded nodes and path costs, and writing the results to results.csv.. Implement every name its interface declares: run_experiment.",
-      "attempts": 3,
-      "history": [
-        {
-          "task_id": "V1_M6",
-          "issues": [
-            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: Eksperyment jest statystycznie słabo uziemiony: wyniki są agregowane globalnie dla wszystkich rozmiarów siatek i gęstości przeszkód jednocześnie, co maskuje kluczowe zależności. Zgodnie z §1.2 oraz §5, teza dotyczy 'istotnej redukcji' węzłów, jednak wariancja w wynikach jest ogromna (np. std_dev dla Dijkstry: ~695, dla A*: ~85-16). Zmieszanie małych siatek (16x16) z dużymi (64x64) powoduje, że średnia dla Dijkstry (649) jest napędzana głównie wielkimi siatkami, podczas gdy dla A* redukcja jest proporcjonalna do rozmiaru. Obecne dane w results.csv nie pozwalają na weryfikację tezy dla konkretnych warunków (np. porównanie przy stałej gęstości 0.3 dla 64x64). What is needed: Przeprojektuj eksperyment tak, aby agregacja wyników była rozwarstwiona (stratified) zgodnie z param"
-          ],
-          "version": "bff8ece05a04"
-        },
-        {
-          "task_id": "V1_M7",
-          "issues": [
-            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: Wyniki eksperymentalne (results.csv) pokazują, że średnia liczba rozwiniętych węzłów dla A* z wagą 1.0 (73.483) i wagą 1.5 (23.692) różni się o ~49.79, podczas gdy odchylenie standardowe wynosi 85.5 i 16.2. Różnica ta jest mniejsza niż suma odchyleń standardowych, co oznacza, że statystycznie nie można odróżnić tych wyników. Tekst w Rozdziale 5 stwierdza 'różnice między wariantami A* mieszczą się w granicach odchylenia standardowego, co wskazuje na asymptotykę redukcji eksploracji dla wyższych wag'. Jest to interpretacja myląca. Fakt, że różnice mieszczą się w odchyleniu standardowym, oznacza brak statystycznej istotności różnic, a nie 'asymptotykę'. Co więcej, waga 1.0 daje znacznie więcej węzłów niż 1.5 (73 vs 23), co sugeruje, że waga 1.0 (optymalna) jest znacznie wol"
-          ],
-          "version": "bff8ece05a04"
-        },
-        {
-          "task_id": "R2_1",
-          "issues": [
-            "results.csv has columns outside the contract: grid_size, density; has several rows for astar_w1.0+expanded_nodes, astar_w1.0+path_cost, astar_w1.5+expanded_nodes, astar_w1.5+path_cost, astar_w2.0+expanded_nodes. The file has exactly the columns method,metric,value (optional std_dev,n_runs) and one row per method and metric: aggregate the repetitions into that row (value = mean, std_dev, n_runs) instead of writing a row per run. A method that does not depend on the setting a loop varies (a baseline run once for every weight or size) is written once, outside that loop; a value per setting names the setting in `method` (`astar_w1.5`, `astar_w2.0`)."
-          ],
-          "version": "299bc935f0f4"
-        },
-        {
-          "task_id": "V2_M1",
-          "issues": [
-            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: The experiment only compares the proposed method (Weighted A*) against a single baseline (Dijkstra). The literature review (Chapter 2) discusses methods like SLOPE and UPath. While a full implementation of those methods may be out of scope, a stronger thesis would include an ablation or a comparison against a standard A* (w=1.0) explicitly labeled as 'Optimal A*' to isolate the *incremental* benefit of the weighting factor w>1.0. Currently, the drop from 649 (Dijkstra) to 73 (A* w=1.0) to 23 (A* w=1.5) is presented, but the text doesn't sufficiently emphasize that the *gains* from weighting (73 -> 23) are much smaller relative to the baseline gain, suggesting diminishing returns. A statistical test (e.g., t-test or Mann-Whitney) should be reported to prove that the diffe"
-          ],
-          "version": "a9293497f1bd"
-        }
-      ],
+      "description": "Implement experiment.py: Orchestrates the experimental evaluation by running the baseline and proposed algorithms across all parameter combinations and writing the aggregated results to results.csv.. Implement every name its interface declares: run_experiment.",
+      "attempts": 1,
+      "history": [],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "R4_1"
+        "task_id": "T12"
       },
       "files": [],
-      "failures": 7
+      "failures": 0
     },
     "figures.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement figures.py: Generates publication-quality plots comparing the performance of the baseline and proposed methods based on results.csv, handling data aggregation and rendering with reproducibility.. Implement every name its interface declares: generate_figures.",
-      "attempts": 3,
+      "description": "Implement figures.py: Generates comparative visualizations of node expansions and sub-optimality from the experimental results for the IEEE paper.. Implement every name its interface declares: make_figures.",
+      "attempts": 2,
       "history": [
         {
-          "task_id": "V1_M3",
+          "task_id": "R2_1",
           "issues": [
-            "FINAL_REVIEW [change_method]: the reviewer of the whole thesis found that the work cannot support its claim as built: LINT_ERROR: Line 49 assigns a local variable `bars` to the result of `ax.bar`, but this variable is never used, resulting in an F841 lint error. What is needed: Remove the assignment to `bars` (use `ax.bar(...)` directly) or utilize the object if intended for further annotation, though removal is sufficient for cleanup."
+            "MAGIC_NUMBER [figures.py]: numbers without a name (line 131: 5, line 131: 0.7, line 131: 1.5, line 134: 45, line 137: 0.7, line 148: 0.8, line 160: 2, line 162: 0.8, line 170: 0.7, line 219: 5, line 219: 0.7, line 219: 1.5, line 222: 45, line 225: 0.7, line 236: 0.8, line 247: 2, line 249: 0.8, line 257: 0.7): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, because every number is a decision of the research the thesis points at (the figures module is checked at the end)",
+            "TYPED_PROJECT_NUMBER [thesis.md, Chapter 9]: these numbers are values of the project typed into the text: 8 (= \\ref_ast{params.py:SEEDS}) in “The heuristic is the octile distance, defined for an 8-connected grid as:”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\cite) is written as a word or kept with its citation."
           ],
-          "version": "003578398d0d"
-        },
-        {
-          "task_id": "R2_2",
-          "issues": [
-            "MAGIC_NUMBER [figures.py]: numbers without a name (line 120: 3, line 167: 0.95): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, because every number is a decision of the research the thesis points at (the figures module is checked at the end)"
-          ],
-          "version": "1abe0e9a4732"
-        },
-        {
-          "task_id": "R4_1",
-          "issues": [
-            "Traceback (most recent call last):\nFile \"<string>\", line 63, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"figures.py\", line 162, in generate_figures\n_build_bar_plot(ax, title, methods, means, stds)\n~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFile \"figures.py\", line 81, in _build_bar_plot\nax.set_xticklabels(labels, rotation=_ROTATION_ANGLE, ha=\"right\")\n~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFile \"D:\\studia-local\\Artificial-Degree-Printer\\.venv\\Lib\\site-packages\\matplotlib\\axes\\_base.py\", line 75, in wrapper\nreturn get_method(self)(*args, **kwargs)\n~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\nFile \"D:\\studia-local\\Artificial-Degree-Printer\\.venv\\Lib\\site-packages\\matplotlib\\axis.py\", line 2260, in set_ticklabels\nraise ValueError(\n...<3 lines>...\nf\" the number of labels ({len(labels)}).\")\nValueError: The number of FixedLocator"
-          ],
-          "version": "2afab754a975"
-        },
-        {
-          "task_id": "R4_1",
-          "issues": [
-            "Traceback (most recent call last):\nFile \"<string>\", line 63, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"figures.py\", line 113, in generate_figures\n_build_bar_plot(ax, title, methods, means, stds)\n~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFile \"figures.py\", line 58, in _build_bar_plot\nax.set_xticklabels(labels, rotation=_ROTATION_ANGLE, ha='right')\n~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFile \"D:\\studia-local\\Artificial-Degree-Printer\\.venv\\Lib\\site-packages\\matplotlib\\axes\\_base.py\", line 75, in wrapper\nreturn get_method(self)(*args, **kwargs)\n~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\nFile \"D:\\studia-local\\Artificial-Degree-Printer\\.venv\\Lib\\site-packages\\matplotlib\\axis.py\", line 2260, in set_ticklabels\nraise ValueError(\n...<3 lines>...\nf\" the number of labels ({len(labels)}).\")\nValueError: The number of FixedLocator"
-          ],
-          "version": "c20bc87fb1f1"
+          "version": "af4055ed7c23"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "R4_1_FIX2"
+        "task_id": "R3_1"
       },
       "files": [],
-      "failures": 6
+      "failures": 1
     },
     "tests/test_core.py": {
       "kind": "test",
@@ -135,43 +126,41 @@
       "state": "verified",
       "description": "Unit tests of generate_obstacle_grid, search_grid from core.py in tests/test_core.py, through the declared interface only.",
       "attempts": 1,
-      "history": [
-        {
-          "task_id": "T4",
-          "issues": [
-            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_search_grid_with_obstacles _____________________________________________________________________________________________________________________________________\ntests\\test_core.py:176: in test_search_grid_with_obstacles\nassert path_cost > 4.0\nE assert 4.0 > 4.0\nFAILED tests\\test_core.py::test_search_grid_with_obstacles - assert 4.0 > 4.0\n1 failed, 12 passed in 0.12s"
-          ],
-          "version": "085b2bd97cbc"
-        }
-      ],
+      "history": [],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "T4_FIX1"
+        "task_id": "T5"
       },
       "files": [],
-      "failures": 1
+      "failures": 0
     },
-    "tests/test_octile.py": {
+    "tests/test_heuristics.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of octile_distance, weighted_a_star from octile.py in tests/test_octile.py, through the declared interface only.",
+      "description": "Unit tests of octile_distance from heuristics.py in tests/test_heuristics.py, through the declared interface only.",
       "attempts": 1,
-      "history": [
-        {
-          "task_id": "T6",
-          "issues": [
-            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_weighted_a_star_empty_grid _____________________________________________________________________________________________________________________________________\ntests\\test_octile.py:29: in test_weighted_a_star_empty_grid\nwith pytest.raises(Exception):\n^^^^^^^^^^^^^^^^^^^^^^^^\nE Failed: DID NOT RAISE Exception\n_____________________________________________________________________________________________________________________________________ test_weighted_a_star_small_grid _____________________________________________________________________________________________________________________________________\ntests\\test_octile.py:44: in test_weighted_a_star_small_grid\nassert nodes == 1\nE assert 2 == 1\n________________________________________"
-          ],
-          "version": "6b00849f986b"
-        }
-      ],
+      "history": [],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "T6_FIX1"
+        "task_id": "T8"
       },
       "files": [],
-      "failures": 1
+      "failures": 0
+    },
+    "tests/test_octile_a_star.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of weighted_octile_a_star from octile_a_star.py in tests/test_octile_a_star.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T10"
+      },
+      "files": [],
+      "failures": 0
     },
     "results.csv": {
       "kind": "data",
@@ -187,7 +176,7 @@
     "references.bib": {
       "kind": "bib",
       "owner": "writer",
-      "state": "verified",
+      "state": "spec",
       "description": "",
       "attempts": 0,
       "history": [],
@@ -198,9 +187,9 @@
     "thesis.md#ch1": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "drafted",
-      "description": "Wprowadzenie i opis problemu — Sformułowanie problemu optymalizacji ścieżek na siatkach, wprowadzenie algorytmów Dijkstry i A*, postawienie tezy o efektywności heurystyki oktylowej i określenie zakresu eksperymentu.",
-      "attempts": 3,
+      "state": "verified",
+      "description": "Introduction — Problem of pathfinding on spatial grids, the trade-off between optimality and search efficiency, and the objective of comparing weighted A* with Dijkstra.",
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -209,9 +198,9 @@
     "thesis.md#ch2": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "drafted",
-      "description": "Podstawy teoretyczne — Omówienie metryki oktylowej, warunków dopuszczalności heurystyk (admissibility) i własności ważonego A* (weighted A*) w kontekście kompromisu między szybkością a optymalnością.",
-      "attempts": 3,
+      "state": "verified",
+      "description": "Related Work — Overview of Dijkstra's algorithm, A* with admissible heuristics (octile distance), and weighted A* in the literature.",
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -220,9 +209,9 @@
     "thesis.md#ch3": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "drafted",
-      "description": "Model eksperymentu i implementacja — Opis architektury modułowej kodu, parametrów eksperymentalnych (rozmiary siatek, gęstości przeszkód, wagi), protokołu pomiaru liczby rozwiniętych węzłów i kosztu ścieżki.",
-      "attempts": 2,
+      "state": "verified",
+      "description": "Methodology — Formal description of the weighted A* algorithm with octile heuristic, the experimental setup (grid generation, parameter ranges, and metrics).",
+      "attempts": 3,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -231,9 +220,9 @@
     "thesis.md#ch4": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "drafted",
-      "description": "Wyniki eksperymentu — Prezentacja wyników licznych powtórzeń losowych, analiza statystyczna średnich i odchyleń, wykresy porównujące liczbę rozwiniętych węzłów i koszty ścieżek dla różnych wag.",
-      "attempts": 2,
+      "state": "verified",
+      "description": "Experimental Results — Presentation of the quantitative results: number of expanded nodes and sub-optimality ratios across different grid sizes, densities, and heuristic weights.",
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -242,9 +231,9 @@
     "thesis.md#ch5": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "drafted",
-      "description": "Wnioski — Sformułowanie odpowiedzi na postawioną tezę na podstawie wyników, omówienie ograniczeń metody oraz wskazanie kierunków dalszych badań (np. adaptacyjne dobieranie wagi).",
-      "attempts": 3,
+      "state": "verified",
+      "description": "Conclusions — Summary of findings, verification of the thesis statement, and discussion of the trade-off and limitations of the weighted approach.",
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -256,48 +245,22 @@
       "type": "I",
       "members": {
         "config.py": "P",
-        "core.py": "C",
-        "experiment.py": "C",
-        "figures.py": "C"
+        "core.py": "C"
       },
       "spec": {
         "import": "config",
         "symbols": {
           "SEED": {
             "kind": "const",
-            "type": "int"
+            "type": null
           },
           "GRID_SIZE": {
             "kind": "const",
-            "type": "int"
+            "type": null
           },
           "OBSTACLE_DENSITY": {
             "kind": "const",
-            "type": "float"
-          },
-          "GRID_SIZES": {
-            "kind": "const",
-            "type": "list[int]"
-          },
-          "OBSTACLE_DENSITIES": {
-            "kind": "const",
-            "type": "list[float]"
-          },
-          "WEIGHTS": {
-            "kind": "const",
-            "type": "list[float]"
-          },
-          "NUM_SEEDS": {
-            "kind": "const",
-            "type": "int"
-          },
-          "REPS_PER_CONFIG": {
-            "kind": "const",
-            "type": "int"
-          },
-          "SUCCESS_CRITERION": {
-            "kind": "const",
-            "type": "float"
+            "type": null
           }
         },
         "uses": {},
@@ -316,25 +279,9 @@
       "spec": {
         "import": "core",
         "symbols": {
-          "STRAIGHT_COST": {
-            "kind": "const",
-            "type": "float"
-          },
           "DIAGONAL_COST": {
             "kind": "const",
             "type": "float"
-          },
-          "CELL_EMPTY": {
-            "kind": "const",
-            "type": "int"
-          },
-          "CELL_OBSTACLE": {
-            "kind": "const",
-            "type": "int"
-          },
-          "N_NEIGHBORS": {
-            "kind": "const",
-            "type": "int"
           },
           "generate_obstacle_grid": {
             "kind": "func",
@@ -375,28 +322,89 @@
       "fingerprint": null,
       "observed": []
     },
-    "I:octile.py": {
+    "I:params.py": {
       "type": "I",
       "members": {
-        "octile.py": "P",
-        "experiment.py": "C",
-        "tests/test_octile.py": "T"
+        "params.py": "P",
+        "experiment.py": "C"
       },
       "spec": {
-        "import": "octile",
+        "import": "params",
+        "symbols": {
+          "SIZES": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "DENSITIES": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "WEIGHTS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "START": {
+            "kind": "const",
+            "type": "tuple[int, int]"
+          },
+          "GOAL": {
+            "kind": "const",
+            "type": "tuple[int, int]"
+          },
+          "REPS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEEDS": {
+            "kind": "const",
+            "type": "list[int]"
+          }
+        },
+        "uses": {},
+        "packages": []
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:heuristics.py": {
+      "type": "I",
+      "members": {
+        "heuristics.py": "P",
+        "octile_a_star.py": "C",
+        "tests/test_heuristics.py": "T"
+      },
+      "spec": {
+        "import": "heuristics",
         "symbols": {
           "octile_distance": {
             "kind": "func",
             "params": [
-              "start",
+              "pos",
               "goal"
             ],
             "required": [
-              "start",
+              "pos",
               "goal"
             ]
-          },
-          "weighted_a_star": {
+          }
+        },
+        "uses": {},
+        "packages": []
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:octile_a_star.py": {
+      "type": "I",
+      "members": {
+        "octile_a_star.py": "P",
+        "experiment.py": "C",
+        "tests/test_octile_a_star.py": "T"
+      },
+      "spec": {
+        "import": "octile_a_star",
+        "symbols": {
+          "weighted_octile_a_star": {
             "kind": "func",
             "params": [
               "grid",
@@ -412,10 +420,12 @@
             ]
           }
         },
-        "uses": {},
-        "packages": [
-          "typing"
-        ]
+        "uses": {
+          "heuristics.py": [
+            "octile_distance"
+          ]
+        },
+        "packages": []
       },
       "fingerprint": null,
       "observed": []
@@ -428,6 +438,10 @@
       "spec": {
         "import": "experiment",
         "symbols": {
+          "RESULTS_FILENAME": {
+            "kind": "const",
+            "type": "str"
+          },
           "run_experiment": {
             "kind": "func",
             "params": [],
@@ -435,20 +449,28 @@
           }
         },
         "uses": {
-          "config.py": [],
+          "params.py": [
+            "DENSITIES",
+            "GOAL",
+            "REPS",
+            "SEEDS",
+            "SIZES",
+            "START",
+            "WEIGHTS"
+          ],
           "core.py": [
             "generate_obstacle_grid",
             "search_grid"
           ],
-          "octile.py": [
-            "weighted_a_star"
+          "octile_a_star.py": [
+            "weighted_octile_a_star"
           ]
         },
         "packages": [
+          "csv",
+          "itertools",
           "math",
-          "pandas",
-          "random",
-          "typing"
+          "numpy"
         ]
       },
       "fingerprint": null,
@@ -462,24 +484,24 @@
       "spec": {
         "import": "figures",
         "symbols": {
-          "generate_figures": {
+          "RESULTS_FILE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "FIGURES_DIR": {
+            "kind": "const",
+            "type": "str"
+          },
+          "make_figures": {
             "kind": "func",
             "params": [],
             "required": []
           }
         },
-        "uses": {
-          "config.py": [
-            "GRID_SIZES",
-            "OBSTACLE_DENSITIES",
-            "REPS_PER_CONFIG",
-            "WEIGHTS"
-          ]
-        },
+        "uses": {},
         "packages": [
           "matplotlib",
-          "pandas",
-          "seaborn"
+          "pandas"
         ]
       },
       "fingerprint": null,
@@ -493,36 +515,35 @@
         "figures.py": "C",
         "config.py": "C",
         "core.py": "C",
-        "octile.py": "C"
+        "heuristics.py": "C",
+        "octile_a_star.py": "C",
+        "params.py": "C"
       },
       "spec": {
         "entry": "experiment.py:run_experiment",
         "metrics": [
           "expanded_nodes",
-          "path_cost"
+          "suboptimality"
         ],
-        "plots": "figures.py:generate_figures"
+        "plots": "figures.py:make_figures"
       },
-      "fingerprint": "3e14db6513b0174c61b2e452d0705e7109897fa2c559feaa4aa61596a281f411",
+      "fingerprint": "d3ed96be455abd95ad02a61bf16069a1207b01c81aa477bc34e33598360ef049",
       "observed": []
     },
     "N:thesis.md#ch1": {
       "type": "N",
       "members": {
         "thesis.md#ch1": "X",
-        "references.bib": "C",
-        "config.py": "C"
+        "references.bib": "C"
       },
       "spec": {
-        "title": "Wprowadzenie i opis problemu",
-        "focus": "Sformułowanie problemu optymalizacji ścieżek na siatkach, wprowadzenie algorytmów Dijkstry i A*, postawienie tezy o efektywności heurystyki oktylowej i określenie zakresu eksperymentu.",
+        "title": "Introduction",
+        "focus": "Problem of pathfinding on spatial grids, the trade-off between optimality and search efficiency, and the objective of comparing weighted A* with Dijkstra.",
         "uses_results": false,
         "role": "introduction"
       },
       "fingerprint": null,
-      "observed": [
-        "config.py"
-      ]
+      "observed": []
     },
     "N:thesis.md#ch2": {
       "type": "N",
@@ -531,8 +552,8 @@
         "references.bib": "C"
       },
       "spec": {
-        "title": "Podstawy teoretyczne",
-        "focus": "Omówienie metryki oktylowej, warunków dopuszczalności heurystyk (admissibility) i własności ważonego A* (weighted A*) w kontekście kompromisu między szybkością a optymalnością.",
+        "title": "Related Work",
+        "focus": "Overview of Dijkstra's algorithm, A* with admissible heuristics (octile distance), and weighted A* in the literature.",
         "uses_results": false,
         "role": "literature"
       },
@@ -544,19 +565,17 @@
       "members": {
         "thesis.md#ch3": "X",
         "references.bib": "C",
-        "core.py": "C",
-        "config.py": "C"
+        "params.py": "C"
       },
       "spec": {
-        "title": "Model eksperymentu i implementacja",
-        "focus": "Opis architektury modułowej kodu, parametrów eksperymentalnych (rozmiary siatek, gęstości przeszkód, wagi), protokołu pomiaru liczby rozwiniętych węzłów i kosztu ścieżki.",
+        "title": "Methodology",
+        "focus": "Formal description of the weighted A* algorithm with octile heuristic, the experimental setup (grid generation, parameter ranges, and metrics).",
         "uses_results": false,
         "role": "method"
       },
       "fingerprint": null,
       "observed": [
-        "config.py",
-        "core.py"
+        "params.py"
       ]
     },
     "N:thesis.md#ch4": {
@@ -565,17 +584,17 @@
         "thesis.md#ch4": "X",
         "references.bib": "C",
         "results.csv": "C",
-        "config.py": "C"
+        "params.py": "C"
       },
       "spec": {
-        "title": "Wyniki eksperymentu",
-        "focus": "Prezentacja wyników licznych powtórzeń losowych, analiza statystyczna średnich i odchyleń, wykresy porównujące liczbę rozwiniętych węzłów i koszty ścieżek dla różnych wag.",
+        "title": "Experimental Results",
+        "focus": "Presentation of the quantitative results: number of expanded nodes and sub-optimality ratios across different grid sizes, densities, and heuristic weights.",
         "uses_results": true,
         "role": "experiments"
       },
-      "fingerprint": null,
+      "fingerprint": "expanded_nodes: astar_w1.0 > astar_w2.0; expanded_nodes: astar_w1.0 ≈ astar_w1.5; expanded_nodes: astar_w1.5 ≈ astar_w2.0; expanded_nodes: dijkstra > astar_w1.0; expanded_nodes: dijkstra > astar_w1.5; expanded_nodes: dijkstra > astar_w2.0; suboptimality: astar_w1.0 > dijkstra; suboptimality: astar_w1.0 ≈ astar_w1.5; suboptimality: astar_w1.0 ≈ astar_w2.0; suboptimality: astar_w1.5 ≈ astar_w2.0; suboptimality: astar_w1.5 ≈ dijkstra; suboptimality: astar_w2.0 ≈ dijkstra",
       "observed": [
-        "config.py"
+        "params.py"
       ]
     },
     "N:thesis.md#ch5": {
@@ -584,17 +603,19 @@
         "thesis.md#ch5": "X",
         "references.bib": "C",
         "results.csv": "C",
+        "params.py": "C",
         "config.py": "C"
       },
       "spec": {
-        "title": "Wnioski",
-        "focus": "Sformułowanie odpowiedzi na postawioną tezę na podstawie wyników, omówienie ograniczeń metody oraz wskazanie kierunków dalszych badań (np. adaptacyjne dobieranie wagi).",
+        "title": "Conclusions",
+        "focus": "Summary of findings, verification of the thesis statement, and discussion of the trade-off and limitations of the weighted approach.",
         "uses_results": true,
         "role": "conclusions"
       },
-      "fingerprint": null,
+      "fingerprint": "expanded_nodes: astar_w1.0 > astar_w2.0; expanded_nodes: astar_w1.0 ≈ astar_w1.5; expanded_nodes: astar_w1.5 ≈ astar_w2.0; expanded_nodes: dijkstra > astar_w1.0; expanded_nodes: dijkstra > astar_w1.5; expanded_nodes: dijkstra > astar_w2.0; suboptimality: astar_w1.0 > dijkstra; suboptimality: astar_w1.0 ≈ astar_w1.5; suboptimality: astar_w1.0 ≈ astar_w2.0; suboptimality: astar_w1.5 ≈ astar_w2.0; suboptimality: astar_w1.5 ≈ dijkstra; suboptimality: astar_w2.0 ≈ dijkstra",
       "observed": [
-        "config.py"
+        "config.py",
+        "params.py"
       ]
     }
   },
@@ -602,14 +623,6 @@
     [
       "I:config.py",
       "I:core.py"
-    ],
-    [
-      "I:config.py",
-      "I:experiment.py"
-    ],
-    [
-      "I:config.py",
-      "I:figures.py"
     ],
     [
       "I:config.py",
@@ -628,11 +641,27 @@
       "R:run"
     ],
     [
-      "I:octile.py",
+      "I:heuristics.py",
+      "I:octile_a_star.py"
+    ],
+    [
+      "I:heuristics.py",
+      "R:run"
+    ],
+    [
+      "I:octile_a_star.py",
       "I:experiment.py"
     ],
     [
-      "I:octile.py",
+      "I:octile_a_star.py",
+      "R:run"
+    ],
+    [
+      "I:params.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:params.py",
       "R:run"
     ],
     [

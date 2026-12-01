@@ -1,58 +1,32 @@
-"""Layer 3: verification of a task, factual audit of the workspace, PDF build."""
+"""Layer 3: verification of a task — code checks, the verdict and the report. The document part is in
+`document_audit.py`, the culprit of a failure in `verdict.py` (§XLVIII)."""
 
 from __future__ import annotations
 
-import re
-from pathlib import Path
 from typing import Any
 
-from adk.orchestration.verification.attribution import _NO_ATTRIBUTE, _is_test, _neighbour_behind_plan, _pytest_culprits, _suspect_test, _traceback_culprit, _traceback_files
+from adk.orchestration.verification.attribution import _is_test, _traceback_files
 from adk.orchestration import agent_texts as texts
-from adk.orchestration.verification.factual_audit import thesis_missing_chapters
-from adk.orchestration.verification.thesis_checks import abstract_findings, chapter_sections, front_matter_findings, typed_number_findings
+from adk.orchestration.verification.document_audit import DocumentAuditMixin
+from adk.orchestration.verification.verdict import VerdictMixin, _supervisor_pass
 from adk.core.models import ValidationReport, read_json_state, write_json_state
 from adk.hypergraph import Hypergraph
 from adk.hypergraph.oracles import figures_magic_numbers as _figures_magic_numbers
 from adk.tools.verification import (
     check_entrypoint_parameters,
     check_parameter_closure,
-    compile_symbolic_references,
     iter_workspace_python_files,
     run_isolated_tests,
 )
 from adk.tools.verification.contract_check import check_import_contract
-from adk.tools.verification.document_chars import control_characters
-from adk.tools.building.literature_engine import current_year, planner_view
 from adk.orchestration.common import (
     THESIS_FILE,
-    _agent_for_path,
     _clip_log,
     _declared_vs_measured_metrics,
     _degenerate_metrics,
 )
 from adk.orchestration.verification.failure_kinds import _collect_report_issues
 from adk.orchestration.verification.findings import headlines
-
-_POINTER_AT_START = re.compile(r"^\s*(?:\\ref_\w+\{[^}\n]*\}|!\[[^\]\n]*\]\([^)\n]*\))")
-
-
-def _own_chapter(workspace: Path, target_node: str) -> str | None:
-    """The text of the chapter a task writes (`thesis.md#chN`), or None for any other task."""
-    _, _, anchor = target_node.partition("#ch")
-    thesis = workspace / "thesis.md"
-    if not anchor.isdigit() or not thesis.is_file():
-        return None
-    return chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(int(anchor), "")
-
-
-def _chapter_of_pointer(workspace: Path, finding: str) -> int | None:
-    """The chapter whose text holds the pointer a finding starts with."""
-    pointer = _POINTER_AT_START.match(finding)
-    thesis = workspace / "thesis.md"
-    if pointer is None or not thesis.is_file():
-        return None
-    sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
-    return next((n for n, text in sorted(sections.items()) if pointer.group(0) in text), None)
 
 
 def _task_scope(node_path: str, written: set[str], h: Hypergraph | None) -> dict[str, list[str]]:
@@ -76,22 +50,8 @@ def _task_scope(node_path: str, written: set[str], h: Hypergraph | None) -> dict
     return {"files": sorted(files), "tests": sorted(tests)}
 
 
-class VerificationMixin:
+class VerificationMixin(DocumentAuditMixin, VerdictMixin):
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
-
-    def _send_back_chapters_with(self, findings: list[str], h: Hypergraph | None) -> None:
-        """A pointer that broke in a chapter already verified (written while its file did not exist yet, and excused
-        then) sends that chapter back to its writer (`schedule._requeue_stale_chapters`): before, the next chapters
-        failed on it and the chapter that held it was never asked (the mock of 02, 30.11)."""
-        broken: dict[str, list[str]] = {}
-        for finding in findings:
-            number = _chapter_of_pointer(self.workspace_dir, finding)
-            vertex = f"{THESIS_FILE}#ch{number}"
-            if number is not None and h is not None and vertex in h.vertices and h.vertices[vertex].state == "verified":
-                broken.setdefault(vertex, []).append(finding)
-        for vertex, found in broken.items():
-            self.__dict__.setdefault("_pointers_broken", {})[vertex] = found
-            self._set_vertex_state(vertex, "stale", by="POINTER_BROKEN", findings=found[:3])
 
     def _run_verification_step(
         self,
@@ -247,134 +207,12 @@ class VerificationMixin:
                 provider=self.provider,
             )["output"]
 
-        ref_errors: list[str] = []
-        symbolic_reports: dict[str, Any] = {}
-        compiled_docs: dict[str, str] = {}
-
-        if is_doc_scope:
-            if effective_include_docs:
-                self._ensure_fresh_results()  # Φ_R: the thesis cites results of the current code, not of an older one
-                doc_files = list(self.workspace_dir.glob("*.md")) + list(self.workspace_dir.glob("*.tex"))
-                for doc_file in doc_files:
-                    if ".compiled." in doc_file.name:
-                        continue
-                    comp = compile_symbolic_references(doc_file, self.workspace_dir)
-                    symbolic_reports[doc_file.name] = {
-                        "status": comp["status"],
-                        "errors": comp["errors"],
-                        "resolved_references": comp["resolved_references"],
-                        "stale_csv_files": comp["stale_csv_files"],
-                    }
-                    compiled_docs[doc_file.name] = comp["compiled_text"]
-                    if comp["status"] == "FAIL":
-                        ref_errors.extend(comp["errors"])
-                    # §XXXII P2: a control character (a JSON-eaten backslash) fails the PDF with no line to repair.
-                    ref_errors.extend(texts.control_character_in_document(doc_file.name, *c) for c in control_characters(doc_file))
-                # A chapter's task answers for the pointers of its chapter: the compiler reads the whole thesis, and a
-                # pointer an earlier chapter wrote before its file existed failed every later chapter, whose writer
-                # could not remove it (the mock of 02, 30.11: four chapters re-planned three times, run stopped). The
-                # others stay warnings; the defense reads the whole thesis.
-                if not is_final_gate and (own := _own_chapter(self.workspace_dir, str(target_node))) is not None:
-                    elsewhere = [e for e in ref_errors if (p := _POINTER_AT_START.match(e)) and p.group(0) not in own]
-                    ref_errors = [e for e in ref_errors if e not in elsewhere]
-                    contract_warnings += elsewhere
-                    self._send_back_chapters_with(elsewhere, h)
-                pointer_errors = len(ref_errors)  # those may wait for a file a later task writes (filtered below)
-                # §XLI.5 B2: a value of the project typed into the text instead of its pointer goes stale on a redesign.
-                parameters = str(blueprint_now.get("parameters") or "") if isinstance(blueprint_now, dict) else ""
-                ref_errors.extend(typed_number_findings(self.workspace_dir, str(target_node), is_final_gate, parameters or None))
-                ref_errors.extend(abstract_findings(self.workspace_dir, h, str(target_node)))
-                ref_errors.extend(front_matter_findings(self.workspace_dir, str(target_node), is_final_gate))
-
-                if is_final_gate and getattr(self, "multi_cycle_waves", False):
-                    md_thesis = self.workspace_dir / "thesis.md"
-                    t_type_check = str(getattr(self, "planned_thesis_type", "inzynierska") or "inzynierska").strip().lower()
-                    if md_thesis.exists() and t_type_check not in ("paper", "article", "scientific_paper"):
-                        expected_ch = self._expected_chapters()
-                        missing_ch = thesis_missing_chapters(md_thesis.read_text(encoding="utf-8", errors="ignore"), expected_ch)
-                        if missing_ch:
-                            ref_errors.append(texts.missing_chapters([f"Chapter {i} ({expected_ch[i]})" for i in missing_ch]))
-                if not is_final_gate:
-                    pending_files = self._get_pending_future_files(current_task)
-                    # Placeholders (`<file>:<method>`) and wrong CSV file names (`...: no such file. The results are in
-                    # results.csv`) never become valid later; fail them in the chapter that wrote them (§XXVII: 02 T1).
-                    # Only the pointer compiler's findings can wait for a file a later task writes: a finding about the
-                    # chapter itself names thesis.md, which every later chapter task targets, and was dropped (the mock
-                    # of 03, 30.11: TYPED_PROJECT_NUMBER and FRONT_MATTER_IN_CHAPTER reached only the defense).
-                    ref_errors = [
-                        err for i, err in enumerate(ref_errors)
-                        if not (
-                            i < pointer_errors
-                            and "<" not in err
-                            and ": no such file. The results are in " not in err
-                            and any(pf in err for pf in pending_files)
-                        )
-                    ]
-
-                if is_final_gate:
-                    symbolic_audit = self._call_agent(
-                        self.agents_dir / "verification" / "symbolic_auditor.md",
-                        {
-                            "issues": ref_errors,
-                            "symbolic_reports": symbolic_reports,
-                            "csv_files": snapshot["csv_files"],
-                            "bib_files": snapshot["bib_files"],
-                        },
-                        model_tier="SML",
-                        provider=self.provider,
-                    )["output"]
-                else:
-                    # The pointer compiler's findings are exact and carry their fix hints; a small model reading
-                    # them only reworded them (2026-11-15: `\ref_csv{<file>}`, duplicates in every CRITIC, 26 calls).
-                    symbolic_audit = {"status": "FAIL" if ref_errors else "PASS", "issues": list(ref_errors), "skipped": "deterministic_only"}
-            else:
-                symbolic_audit = {
-                    "status": "PASS",
-                    "issues": [],
-                    "skipped": "include_docs=False",
-                }
-
-            if not is_final_gate:
-                redteam_audit = {
-                    "status": "SKIPPED_INTERMEDIATE_TASK",
-                    "verdict": "PASS",
-                    "gate_3_approved": False,
-                    "issues": [],
-                }
-            else:
-                papers = self._literature_cards() if hasattr(self, "_literature_cards") else []
-                redteam_audit = self._call_agent(
-                    self.agents_dir / "verification" / "redteam_critic_guard.md",
-                    {
-                        "current_year": current_year(),
-                        "issues": code_audit.get("issues", []) + symbolic_audit.get("issues", []),
-                        "code_audit": code_audit,
-                        "symbolic_audit": symbolic_audit,
-                        "code_files": snapshot["code_files"],
-                        "csv_files": snapshot["csv_files"],
-                        "bib_files": snapshot["bib_files"],
-                        **({"literature": planner_view(papers)} if papers else {}),
-                        "compiled_docs": compiled_docs,
-                        # The pre-registration: what the plan said it would measure, and what was measured.
-                        "declared_metrics": declared_metrics,
-                        "metric_registration_findings": metric_findings,
-                    },
-                    model_tier="SML",
-                    provider=self.provider,
-                )["output"]
-        else:
-            symbolic_audit = {
-                "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
-                "verdict": "PASS",
-                "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
-                "issues": [],
-            }
-            redteam_audit = {
-                "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
-                "verdict": "PASS",
-                "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
-                "issues": [],
-            }
+        ref_errors, symbolic_audit, redteam_audit = self._audit_documents(
+            current_task, str(target_node), is_doc_scope=is_doc_scope, is_final_gate=is_final_gate,
+            effective_include_docs=effective_include_docs, h=h, blueprint_now=blueprint_now, snapshot=snapshot,
+            code_audit=code_audit, declared_metrics=declared_metrics, metric_findings=metric_findings,
+            contract_warnings=contract_warnings,
+        )
 
         # §XI B0: an error is what the harness proved (pytest, ruff, σ, pointers, declared metrics); the
         # opinions of the model auditors are warnings, reported and never repaired. On 2026-11-18 the red team
@@ -382,9 +220,7 @@ class VerificationMixin:
         opinion_warnings: list[str] = []
 
         def _is_supervisor_pass(sup: dict[str, Any]) -> bool:
-            if is_final_gate and sup.get("gate_3_approved") is False:
-                return False
-            return sup.get("status") in ("PASS", "SKIPPED_OUT_OF_EDGE_SCOPE", "SKIPPED_INTERMEDIATE_TASK")
+            return _supervisor_pass(sup, is_final_gate)
 
         # Enforce deterministic symbolic ground truth so small LLMs (e.g. gemma4:e2b) cannot ignore
         # real pytest/ruff/ref_compiler errors OR hallucinate failures when all deterministic checks pass.
@@ -446,56 +282,11 @@ class VerificationMixin:
         )
 
         # The failed file is the one the findings name (R4 pt 3), and the blamed agent is its author (R5).
-        failed_file = None
-        failed_agent = None
-        if not overall_pass:
-            failed_file = next((v.culprit for v in spec_found if v.culprit), None)
-            for issue in [] if failed_file else code_audit.get("issues", []):
-                for culprit, is_code in _pytest_culprits(str(issue)):
-                    if is_code and _is_test(culprit):
-                        # Wrong result seen only in the test frame: the unverified one of the pair. A module verified
-                        # against σ and a fresh test → the test (§XIV Q2: 01 blamed ttt_agent.py for `0.1 > 0.5`);
-                        # otherwise the module under test (the producer of the I bag the test belongs to in H).
-                        # A declared attribute missing on the module's object is no opinion of the test: the module.
-                        module = h.tested_module(culprit) if h is not None else None
-                        if not (module and _suspect_test(h, module, culprit) and not _NO_ATTRIBUTE.search(str(issue))):
-                            culprit = module or (node_path if not _is_test(node_path) else culprit)
-                    failed_file = culprit
-                    break
-                if failed_file:
-                    break
-            if failed_file is None and self._last_experiment_error and governs_results:
-                failed_file = _traceback_culprit(self._last_experiment_error, self.workspace_dir)
-                # What the linter finds in the task's own file comes first: the run of the experiment may be failing in a
-                # neighbour because of this very file (§XXXVII.3: nine `F821` in `experiment.py` hid behind a `TypeError`
-                # in `trainer.py` and the repair went there).
-                lint_named = [p for issue in test_res.get("lint_warnings") or [] for p in self._workspace_paths_in(str(issue))]
-                if node_path in lint_named and not _is_test(node_path):
-                    failed_file = node_path
-            if failed_file is None and h is not None:
-                failed_file = next((t for issue in contract_violations if (t := _neighbour_behind_plan(h, str(issue)))), None)
-            if failed_file is None:
-                # Pointer findings name the code file a pointer aims at, but the pointer is the writer's (X6).
-                named = [
-                    p
-                    for issue in [*code_audit.get("issues", []), *contract_violations]
-                    for p in self._workspace_paths_in(str(issue))
-                ]
-                failed_file = next((p for p in named if scope_paths is None or p in scope_paths), None)
-                if failed_file is None and metric_errors and _is_supervisor_pass(code_audit) and _is_supervisor_pass(symbolic_audit):
-                    failed_file = declared_entry.partition(":")[0] or None  # results lack a metric: the experiment's
-                if failed_file is None and is_final_gate and _is_supervisor_pass(code_audit) and not _is_supervisor_pass(symbolic_audit):
-                    # A finding about the document (missing chapters, pointers) is the thesis's, not the code of the task
-                    # the gate happens to follow (2026-11-21, 01: figures.py was marked failed for missing chapters).
-                    failed_file = THESIS_FILE
-                failed_file = failed_file or node_path
-            owner = h.owner_of(str(failed_file)) if h is not None else None
-            author = h.vertices[owner].last_writer if owner is not None else None
-            failed_agent = (author or {}).get("agent") or current_task.get("assigned_agent")
-            # A test is the tester's whatever its last writer was: the coder may not write it, so a repair sent to the
-            # coder is refused every time (§XXXI P1, 01 of 2026-11-25: `D1_1_FIX2`, `R4_1_FIX1/2`, the tester never asked).
-            if failed_agent == "harness" or _is_test(str(failed_file)):  # the harness wrote the stubs; the work belongs to its owner
-                failed_agent = _agent_for_path(str(failed_file))
+        failed_file, failed_agent = self._blame(
+            current_task, node_path, overall_pass=overall_pass, is_final_gate=is_final_gate, h=h, spec_found=spec_found,
+            code_audit=code_audit, symbolic_audit=symbolic_audit, test_res=test_res, contract_violations=contract_violations,
+            metric_errors=metric_errors, scope_paths=scope_paths, governs_results=governs_results, declared_entry=declared_entry,
+        )
 
         report = ValidationReport(
             status="PASS" if overall_pass else "FAIL",

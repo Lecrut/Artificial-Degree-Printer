@@ -7,7 +7,7 @@ export default defineNuxtConfig({
   vuetify: {
     vuetifyOptions: './vuetify.config.ts',
   },
-  devServer: { host: '127.0.0.1', port: 3000 },
+  devServer: { host: '127.0.0.1', port: 3100 },
   typescript: { strict: true },
   // NUXT_PUBLIC_DEPLOYED=true at `nuxt generate` builds the deployed viewer (§13): history from the snapshot, no live view.
   runtimeConfig: { public: { deployed: false } },

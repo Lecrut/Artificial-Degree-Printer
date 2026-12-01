@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.planning import task_templates as templates
+from adk.tools.verification.results_format import aggregate_rows
 
 
 # Repairs sent straight back to the failed file's author with the verification findings, before the one
@@ -113,7 +114,8 @@ THESIS_FILE = "thesis.md"
 
 
 def _result_rows(workspace_dir: Path) -> list[dict[str, str]]:
-    """Rows with a `metric` of every tidy results file of the workspace (logs and benchmark copies excluded)."""
+    """Rows with a `metric` of every tidy results file of the workspace (logs and benchmark copies excluded); of a
+    file with settings, its aggregate rows (§LII)."""
     rows: list[dict[str, str]] = []
     for csv_path in workspace_dir.rglob("*.csv"):
         rel = csv_path.relative_to(workspace_dir).parts
@@ -121,7 +123,7 @@ def _result_rows(workspace_dir: Path) -> list[dict[str, str]]:
             continue
         try:
             with csv_path.open(encoding="utf-8", newline="") as handle:
-                rows += [row for row in csv.DictReader(handle) if row.get("metric")]
+                rows += [row for row in aggregate_rows(list(csv.DictReader(handle))) if row.get("metric")]
         except (OSError, UnicodeDecodeError, csv.Error):
             continue
     return rows

@@ -163,6 +163,11 @@ def done_when_document(has_results: bool, role: str | None = None) -> list[str]:
         done.append("There are no results yet ('may_cite.available_csv_rows' is empty): no \\ref_csv; describe the planned measurement without numbers.")
     if role == "conclusions":
         done.append("The answer carries `abstract` with `pl`, `en`, `keywords_pl` and `keywords_en`.")
+    if role == "method":
+        done.append(
+            "The chapter has a diagram of the method: TikZ inside a figure with \\caption and \\label{fig:<name>}, "
+            "referred to in the text with \\ref{fig:<name>}."
+        )
     return done
 
 
@@ -237,21 +242,30 @@ def clipped(chars: int) -> str:
     return f"\n[clipped {chars} characters; the full text is in logs/]"
 
 
-def results_format_broken(missing: list[str], extra: list[str], repeated: list[str]) -> str:
+RESULTS_CONTRACT = (
+    "results.csv has the columns method,metric,value (optional std_dev,n_runs,setting). Repetitions (seeds, runs) "
+    "are aggregated into their row (value = mean, std_dev, n_runs). A method is what is compared (an algorithm or "
+    "its variant, e.g. `astar_w1.5`); a condition the experiment varies (grid size, density, noise) is a `setting` "
+    "`key=value;key=value` (e.g. `size=32;density=0.2`), never part of the method's name: one row per method, metric "
+    "and setting, plus one row with an empty setting per method and metric — the aggregate over the settings that the "
+    "results table and the thesis cite."
+)
+
+
+def results_format_broken(
+    missing: list[str], extra: list[str], repeated: list[str], no_aggregate: list[str] | None = None, bad_settings: list[str] | None = None
+) -> str:
     parts = [f"lacks the columns {', '.join(missing)}"] if missing else []
     parts += [f"has columns outside the contract: {', '.join(extra)}"] if extra else []
     parts += [f"has several rows for {', '.join(repeated[:5])}"] if repeated else []
-    return (
-        f"results.csv {'; '.join(parts)}. The file has exactly the columns method,metric,value (optional "
-        "std_dev,n_runs) and one row per method and metric: aggregate the repetitions into that row (value = mean, "
-        "std_dev, n_runs) instead of writing a row per run."
-        + (
-            " A method that does not depend on the setting a loop varies (a baseline run once for every weight or "
-            "size) is written once, outside that loop; a value per setting names the setting in `method` "
-            "(`astar_w1.5`, `astar_w2.0`)."
-            if repeated else ""
-        )
+    parts += [f"has settings but no aggregate row (empty setting) for {', '.join(no_aggregate[:5])}"] if no_aggregate else []
+    parts += [f"has settings that are not `key=value;key=value` (no `:`): {', '.join(bad_settings[:3])}"] if bad_settings else []
+    hint = (
+        " A condition varied by a loop (e.g. columns like grid_size or density) goes into `setting`; a method that "
+        "does not depend on it (a baseline) still gets one row per setting it was run in."
+        if extra or repeated else ""
     )
+    return f"results.csv {'; '.join(parts)}. {RESULTS_CONTRACT}{hint}"
 
 
 def metric_not_measured(metric: str) -> str:
@@ -370,6 +384,15 @@ def front_matter_in_chapter(chapter: int, hits: list[str]) -> str:
         f"FRONT_MATTER_IN_CHAPTER [thesis.md, Chapter {chapter}]: the chapter contains LaTeX of the template: "
         f"{', '.join(hits)}. Remove it: a chapter is Markdown, math and figures; the title page, the abstract, the "
         "languages and the packages are made by the template (the abstract goes in the answer's `abstract` field)."
+    )
+
+
+def diagram_missing(target: str) -> str:
+    return (
+        f"DIAGRAM_MISSING [{target}]: the method chapter has no diagram of the method. Add one: "
+        "`\\begin{figure}[htbp]\\centering\\begin{tikzpicture}...\\end{tikzpicture}\\caption{<what it shows>}"
+        "\\label{fig:<name>}\\end{figure}` (the components or the steps and how data flows between them, at most ~12 "
+        "nodes) and refer to it in the text as `Rysunek~\\ref{fig:<name>}` (`Figure~\\ref{fig:<name>}` in a paper)."
     )
 
 
@@ -508,7 +531,14 @@ def critic_task(numbered: str) -> str:
 
 
 def pdf_task(log: str) -> str:
-    return f"Compiling thesis.pdf failed. Fix thesis.md and the code so that LaTeX builds. Log: {log}"
+    return f"Compiling thesis.pdf failed. Fix the passage of thesis.md named below so that LaTeX builds. {log}"
+
+
+def thesis_rewrite_drops_chapters(lost: list[int]) -> str:
+    return (
+        f"The answer replaced the whole thesis.md and dropped chapter(s) {', '.join(map(str, lost))}; nothing was saved. "
+        "Return only the section you change, as 'section_title' and 'section_content' (or 'sections')."
+    )
 
 
 FINAL_GATE_FAILED = "the final gate did not pass"
@@ -581,13 +611,14 @@ def chapter_pointers_broken(findings: list[str]) -> str:
     return "\n\nA pointer in this chapter does not resolve. Fix these and keep the rest of the text:\n" + "\n".join(f"- {f}" for f in findings)
 
 
-def results_conclusions_changed(was: str, now: str) -> str:
+def results_conclusions_changed(was: str, now: str, pointers_broken: bool = False) -> str:
     """Appended by the harness to a results chapter sent back because the experiment's comparisons changed after it
     was written (02 of 2026-11-28: the text kept 'the proposed method wins' while its F1 had fallen to 0.0)."""
+    pointers = "repoint the broken pointers listed above" if pointers_broken else "keep the pointers"
     return (
         "\n\nThe results changed after this text was written. The comparisons it was written against: "
         f"{was or '(none)'}. The comparisons now: {now or '(none)'}. Rewrite every sentence that compares the methods "
-        "or judges the thesis so it says what `results.comparisons` says now; keep the pointers."
+        f"or judges the thesis so it says what `results.comparisons` says now; {pointers}."
     )
 
 

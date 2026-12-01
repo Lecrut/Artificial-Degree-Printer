@@ -315,6 +315,8 @@ def render_template_latex(
 
         tex_content = f"""% Szablon Pracy Dyplomowej Politechniki Łódzkiej (Zarządzenie Nr 6/2025 Rektora PŁ)
 \\documentclass[W2, polski]{{ThesisPLodz}}
+% The class loads TikZ; the writer's diagrams use `below=of` (02 of 30.11: PGF `Unknown function of`, §XLVII H4).
+\\usetikzlibrary{{positioning,arrows.meta,shapes.geometric}}
 
 \\authortitle{{inż.}}
 \\authorname{{Neuro-Symbolic ADK (Artificial-Degree-Printer)}}
@@ -399,7 +401,7 @@ def render_template_latex(
 \\usepackage{{booktabs}}
 \\usepackage{{graphicx}}
 \\usepackage{{tikz}}
-\\usetikzlibrary{{positioning}}
+\\usetikzlibrary{{positioning,arrows.meta,shapes.geometric}}
 \\usepackage[plainpages=false,pdfpagelabels,hidelinks]{{hyperref}}
 
 \\makeatletter

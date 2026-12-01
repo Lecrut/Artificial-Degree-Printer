@@ -1,14 +1,19 @@
 {
   "failures": [
     {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"src/evaluator.py\", \"src/experiment.py\"], \"examples\": [\"PLAN_CRITIC [src/evaluator.py:evaluate_agents]: The docstring states that 'The evaluation uses 100 episodes', but the number of evaluation episodes is a research parameter defined in `academic_blueprint/parameters.py` (specifically `EVALUATION_EPISODES`). The interface does not import this module or accept the count as a parameter, contradicting the thesis requirement that parameters be centralized and justified. Fix: Update the docstring to remove the hardcoded '100' and indicate that the episode count is determined by the experiment configuration or parameter module, or add `episodes: int` to the signature to allow the caller to specify it (though since the harness likely expects the module to read the constant, the docstring should simply refer to the configured evaluation episodes). Change together: [evaluate_agents] Remove the specific number '100' from the docstring and reference the configured evaluation episodes instead..\", \"PLAN_CRITIC [src/experiment.py:run_experiment]: The dependency `src/evaluator.py` declares `evaluate_agents(agent: object, seed: int)`, but the `RandomAgent` class in `src/random_agent.py` has no `__init__` method defined in its interface (only `select_action` and `reset`). Therefore, the experiment module cannot instantiate a `RandomAgent` to pass to `evaluate_agents` because the constructor signature is undefined/implicit, and if it relies on a default `__init__`, it cannot set the `seed` required for reproducibility across different `SEEDS` in the experiment loop, causing the baseline results to be non-reproducible or inconsistent with the Q-Learning agent's seeding strategy. Fix: Add an `__init__` method to the `RandomAgent` class in `src/random_agent.py` that accepts an optional `seed` argument to initialize its internal random number generator, ensuring it matches the reproducibility pattern of `QLearningAgent`. Change together: [src/random_agent.py:RandomAgent] Add `def __init__(self, seed: int | None = None) -> None: ...`.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a class serves as a seeded agent or stochastic component, explicitly declare an __init__ method with a seed parameter to ensure reproducibility, because relying on implicit constructors prevents consumers from enforcing consistent random state across experiments."
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"F821\", \"occurrences\": 2, \"tasks\": [\"T5\", \"T7\"], \"examples\": [\"Ruff lint failure: src\\\\environment.py:19:34: F821 Undefined name `EMPTY_CHAR`\\nsrc\\\\environment.py:19:48: F821 Undefined name `BOARD_SIZE`\\nsrc\\\\environment.py:28:47: F821 Undefined name `EMPTY_CHAR`\\nsrc\\\\environment.py:29:41: F821 Undefined name `STATE_BASE`\\nsrc\\\\environment.py:35:21: F821 Undefined name `WIN_LINES`\\nsrc\\\\environment.py:37:38: F821 Undefined name `EMPTY_CHAR`\\nsrc\\\\environment.py:41:12: F8\", \"Ruff lint failure: src\\\\agents.py:23:49: F821 Undefined name `N_ACTIONS`\\nsrc\\\\agents.py:28:44: F821 Undefined name `N_ACTIONS`\\nsrc\\\\agents.py:33:40: F821 Undefined name `N_ACTIONS`\\nsrc\\\\agents.py:40:58: F821 Undefined name `N_ACTIONS`\\nsrc\\\\agents.py:57:34: F821 Undefined name `N_ACTIONS`\\nFound 5 errors.\"], \"roles\": {\"T5\": \"module\", \"T7\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"src/agents.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Ruff lint failure: src\\\\agents.py:21:26: F821 Undefined name `N_ACTIONS`\\nsrc\\\\agents.py:22:27: F821 Undefined name `N_ACTIONS`\\nsrc\\\\agents.py:41:26: F821 Undefined name `N_ACTIONS`\\nsrc\\\\agents.py:60:26: F821 Undefined name `N_ACTIONS`\\nFound 4 errors.\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 7, \"cycle_index\": 10, \"task_id\": \"T7\", \"target_node\": \"src/agents.py\"}",
+      "injected_rule": "When a module requires a constant declared in another module, add an explicit import statement at the top of the current file, because the linter treats undeclared names as undefined regardless of the project's package structure."
     },
     {
-      "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 3, \"tasks\": [\"T14\", \"T6\", \"T8\"], \"examples\": [\"Pytest failure: ......F.F.F.F..                                                                                                                                                                                                                                                                                      [100%]\\n====================================================================================\", \"Pytest failure: ......F...                                                                                                                                                                                                                                                                                           [100%]\\n====================================================================================\", \"Pytest failure: ....F                                                                                                                                                                                                                                                                                                [100%]\\n====================================================================================\"], \"roles\": {\"T6\": \"test\", \"T8\": \"test\", \"T14\": \"test\"}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_evaluator.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ....F                                                                                                                                                                                                                                                                                                [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n__________________________________________________________________________________________________________________________________ test_evaluate_agents_reproducibility ___________________________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:107: in test_evaluate_agents_reproducibility\\n    assert result1['win_rate'] == result2['win_rate']\\nE   assert 0.66 == 0.58\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_evaluator.py::test_evaluate_agents_reproducibility - assert 0.66 == 0.58\\n1 failed, 4 passed in 0.12s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 10, \"cycle_index\": 11, \"task_id\": \"T14\", \"target_node\": \"tests/test_evaluator.py\"}",
-      "injected_rule": "When testing the reproducibility of stochastic processes, assert equality with a strict tolerance or statistical equivalence rather than exact floating-point equality, because stochastic algorithms inherently produce variance across runs even with fixed seeds due to floating-point non-associativity or library-level non-determinism."
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"src/environment.py\", \"src/figures.py\"], \"examples\": [\"PLAN_CRITIC [src/figures.py:generate_figures]: The declared metric 'learning_curve' is not produced by the experiment (src/experiment.py writes only 'win_rate', 'draw_rate', 'loss_rate'), yet the figures module (src/figures.py:generate_figures) docstring explicitly states it 'parses the learning_curve metric' from results.csv. Since the experiment does not write this metric, the figures function will find no data to plot, failing to visualize a declared metric. Fix: Update the docstring of generate_figures in src/figures.py to describe generating a bar chart comparing 'win_rate', 'draw_rate', and 'loss_rate' between 'q_learning' and 'random' methods, removing all references to 'learning_curve' since the experiment does not produce time-series data in results.csv. Change together: [src/figures.py] Rewrite the generate_figures docstring to specify plotting a grouped bar chart for win_rate, draw_rate, and loss_rate metrics, comparing methods 'q_learning' and 'random', saving to figures/results_comparison.png.\", \"PLAN_CRITIC [src/environment.py]: The TicTacToeEnv interface lacks a method to determine the game winner from the current state, which is required by src/experiment.py to compute win_rate, draw_rate, and loss_rate metrics for both agents. The step() method returns an immediate scalar reward, but since Tic-Tac-Toe is a two-player game, the reward returned to the agent is from the agent's perspective, yet the experiment needs to know if the agent won, lost, or drew to calculate the rates. Fix: Add a method to TicTacToeEnv that returns the game result from the perspective of the player who just moved or the current player, specifically to determine if the game is a win, loss, or draw for the agent under evaluation. For example, add `get_game_result(player: int) -> str` that returns 'win', 'loss', or 'draw' based on the board state and whose turn it is or the winner. Change together: [src/experiment.py] Use the new method from TicTacToeEnv to determine the outcome (win, loss, draw) for each episode to correctly compute win_rate, draw_rate, and loss_rate..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When designing an interface that consumes metrics or results produced by a dependency, verify that the dependency's declared outputs (docstrings and function signatures) explicitly produce the exact values required, and align the consumer's docstrings and imports to only reference data that is guaranteed to exist, because planning against implied or assumed data leads to runtime failures and contract mismatches."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"src/agents.py\", \"src/figures.py\"], \"examples\": [\"PLAN_CRITIC [src/agents.py:QLearningAgent]: The QLearningAgent does not expose a mechanism to reset epsilon or retrieve the learning curve data. The docstring for choose_action says it 'Decreases epsilon exponentially after each call', but it does not specify how to reset epsilon for a new training phase or how to track epsilon values over time for the 'learning_curve' metric. The figures module needs to generate a learning curve, which requires time-series data of epsilon or performance metrics during training. Fix: Add a `reset_epsilon` method to QLearningAgent to reset epsilon to EPS_START, and modify the experiment or add a method to QLearningAgent to log epsilon values or performance metrics during training to support the 'learning_curve' metric visualization. Change together: [src/experiment.py] Call reset_epsilon at the start of each training phase and log epsilon values or other relevant metrics to a data structure that can be saved for the learning curve plot.; [src/figures.py] Read the learning curve data (epsilon or performance) from a separate file or from results.csv if extended to include it, to generate the learning curve plot..\", \"PLAN_CRITIC [src/figures.py]: The generate_figures function is declared to read only from 'results.csv' and generate a bar chart, but the academic_blueprint declares 'learning_curve' as a metric. The current implementation of figures.py does not generate a learning curve plot, and the experiment.py does not write learning curve data to results.csv (as stated in its docstring: 'The learning_curve metric is not included in this CSV'). This means the declared metric 'learning_curve' is not produced by the experiment or visualized. Fix: Modify src/experiment.py to write learning curve data (e.g., epsilon values or performance metrics per training episode) to a separate file (e.g., 'learning_curve.csv') or extend results.csv to include learning curve data. Modify src/figures.py to read this data and generate a learning curve plot in addition to the bar chart. Change together: [src/experiment.py] Write learning curve data to 'learning_curve.csv' or extend 'results.csv' to include learning curve metrics with appropriate setting values (e.g., 'episode=<int>')..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When the module declares metrics that require time-series or detailed experimental data not present in the standard results file, verify that the entrypoint explicitly writes this data to a dedicated source or extended format, and design the consumer to read from that specific source, because implicit assumptions about data availability break the contract between the experiment and visualization modules."
     }
   ],
   "category_log": [
@@ -16,315 +21,411 @@
       "cycle": 1,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "src/evaluator.py"
-    },
-    {
-      "cycle": 2,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/experiment.py"
-    },
-    {
-      "cycle": 3,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/evaluator.py"
-    },
-    {
-      "cycle": 4,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/evaluator.py"
+      "task_id": "src/figures.py"
     },
     {
       "cycle": 1,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T6"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T3"
     },
     {
       "cycle": 2,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T6"
+      "agent": "seed_coder",
+      "category": "F821",
+      "task_id": "T5"
     },
     {
       "cycle": 3,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T6"
+      "agent": "seed_coder",
+      "category": "F821",
+      "task_id": "T5"
     },
     {
       "cycle": 4,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T8"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T6"
     },
     {
       "cycle": 5,
-      "agent": "seed_tester",
-      "category": "pytest:TypeError",
-      "task_id": "T12"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T6"
     },
     {
       "cycle": 6,
       "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "T12"
+      "category": "pytest:RuntimeError",
+      "task_id": "T6"
     },
     {
       "cycle": 7,
-      "agent": "seed_coder",
-      "category": "pytest:AttributeError",
-      "task_id": "T12"
+      "agent": "seed_tester",
+      "category": "pytest:RuntimeError",
+      "task_id": "T6"
     },
     {
       "cycle": 8,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "T12"
+      "agent": "seed_coder",
+      "category": "F821",
+      "task_id": "T7"
     },
     {
       "cycle": 9,
-      "agent": "seed_tester",
-      "category": "pytest:TypeError",
-      "task_id": "T14"
+      "agent": "seed_coder",
+      "category": "F821",
+      "task_id": "T7"
     },
     {
       "cycle": 10,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T14"
+      "agent": "seed_coder",
+      "category": "F821",
+      "task_id": "T7"
     },
     {
       "cycle": 11,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T14"
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "R1_2"
     },
     {
       "cycle": 12,
       "agent": "seed_coder",
-      "category": "F821",
-      "task_id": "T16"
+      "category": "pytest:RuntimeError",
+      "task_id": "R1_2"
     },
     {
       "cycle": 13,
       "agent": "seed_coder",
-      "category": "run:AttributeError",
-      "task_id": "T16"
+      "category": "run:ValueError",
+      "task_id": "T10"
     },
     {
       "cycle": 14,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T17"
+      "agent": "seed_coder",
+      "category": "run:ValueError",
+      "task_id": "T10"
     },
     {
       "cycle": 15,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_1"
+      "agent": "seed_coder",
+      "category": "run:ValueError",
+      "task_id": "T10"
     },
     {
       "cycle": 16,
       "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R1_1"
+      "category": "pytest:RuntimeError",
+      "task_id": "R2_2"
     },
     {
       "cycle": 17,
       "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R1_1"
+      "category": "pytest:RuntimeError",
+      "task_id": "R2_2"
     },
     {
       "cycle": 18,
       "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R1_1"
+      "category": "pytest:RuntimeError",
+      "task_id": "R2_2"
     },
     {
       "cycle": 19,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_2"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R2_2"
     },
     {
       "cycle": 20,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_2"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R2_1"
     },
     {
       "cycle": 21,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_2"
-    },
-    {
-      "cycle": 5,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/q_agent.py"
-    },
-    {
-      "cycle": 6,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/random_agent.py"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R2_1"
     },
     {
       "cycle": 22,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_2"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R2_1"
     },
     {
       "cycle": 23,
       "agent": "seed_tester",
-      "category": "pytest:assert",
+      "category": "pytest:ValueError",
       "task_id": "D1_2"
     },
     {
       "cycle": 24,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
       "task_id": "D1_2"
     },
     {
       "cycle": 25,
       "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "D1_8"
+      "category": "F821",
+      "task_id": "D1_2"
     },
     {
       "cycle": 26,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_8"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "D1_2"
     },
     {
       "cycle": 27,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_8"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R3_1"
     },
     {
       "cycle": 28,
       "agent": "seed_coder",
-      "category": "run:AttributeError",
-      "task_id": "D1_9"
+      "category": "pytest:ValueError",
+      "task_id": "R3_1"
     },
     {
       "cycle": 29,
       "agent": "seed_coder",
-      "category": "run:AttributeError",
-      "task_id": "D1_9"
+      "category": "pytest:NameError",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "src/environment.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "src/agents.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "src/figures.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "src/agents.py"
     },
     {
       "cycle": 30,
       "agent": "seed_coder",
-      "category": "run:AttributeError",
-      "task_id": "D1_9"
-    },
-    {
-      "cycle": 7,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/evaluator.py"
+      "category": "harness",
+      "task_id": "D2_2"
     },
     {
       "cycle": 31,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D2_1"
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "D2_2"
     },
     {
       "cycle": 32,
       "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D2_1"
+      "category": "pytest:ValueError",
+      "task_id": "D2_3"
     },
     {
       "cycle": 33,
       "agent": "seed_tester",
       "category": "pytest:assert",
-      "task_id": "D2_1"
+      "task_id": "D2_3"
     },
     {
       "cycle": 34,
       "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D2_4"
+      "category": "pytest:AssertionError",
+      "task_id": "D2_3"
     },
     {
       "cycle": 35,
       "agent": "seed_coder",
-      "category": "run:AttributeError",
-      "task_id": "D2_5"
+      "category": "run:TypeError",
+      "task_id": "D2_6"
     },
     {
       "cycle": 36,
       "agent": "seed_coder",
-      "category": "pytest:AttributeError",
+      "category": "generic",
       "task_id": "D2_6"
     },
     {
       "cycle": 37,
       "agent": "seed_coder",
-      "category": "pytest:AttributeError",
+      "category": "generic",
       "task_id": "D2_6"
     },
     {
       "cycle": 38,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D2_6"
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_7"
     },
     {
       "cycle": 39,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D2_6"
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "D2_7"
     },
     {
       "cycle": 40,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R3_1"
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "D2_7"
     },
     {
       "cycle": 41,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R3_1"
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_7"
     },
     {
       "cycle": 42,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R3_1"
+      "agent": "seed_coder",
+      "category": "run:FileNotFoundError",
+      "task_id": "D2_7"
     },
     {
       "cycle": 43,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "V1_3"
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_coder",
+      "category": "run:ValueError",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_2"
     }
   ],
   "rules": [
     {
+      "agent": "seed_coder",
+      "rule": "When a module requires a constant declared in another module, add an explicit import statement at the top of the current file, because the linter treats undeclared names as undefined regardless of the project's package structure.",
+      "category": "F821",
+      "cycle": 10
+    },
+    {
       "agent": "plan_module",
-      "rule": "When a class serves as a seeded agent or stochastic component, explicitly declare an __init__ method with a seed parameter to ensure reproducibility, because relying on implicit constructors prevents consumers from enforcing consistent random state across experiments.",
+      "rule": "When designing an interface that consumes metrics or results produced by a dependency, verify that the dependency's declared outputs (docstrings and function signatures) explicitly produce the exact values required, and align the consumer's docstrings and imports to only reference data that is guaranteed to exist, because planning against implied or assumed data leads to runtime failures and contract mismatches.",
       "category": "critic",
       "cycle": 2
     },
     {
-      "agent": "seed_tester",
-      "rule": "When testing the reproducibility of stochastic processes, assert equality with a strict tolerance or statistical equivalence rather than exact floating-point equality, because stochastic algorithms inherently produce variance across runs even with fixed seeds due to floating-point non-associativity or library-level non-determinism.",
-      "category": "pytest:assert",
-      "cycle": 11
+      "agent": "plan_module",
+      "rule": "When the module declares metrics that require time-series or detailed experimental data not present in the standard results file, verify that the entrypoint explicitly writes this data to a dedicated source or extended format, and design the consumer to read from that specific source, because implicit assumptions about data availability break the contract between the experiment and visualization modules.",
+      "category": "critic",
+      "cycle": 4
     }
   ]
 }

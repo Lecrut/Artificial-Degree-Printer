@@ -66,6 +66,26 @@ def front_matter_findings(workspace: Path, target_node: str, whole_thesis: bool 
     return found
 
 
+_FIGURE = re.compile(r"\\begin\{figure\*?\}(.*?)\\end\{figure\*?\}", re.DOTALL)
+_LABEL = re.compile(r"\\label\{(fig:[^}]+)\}")
+
+
+def diagram_findings(workspace: Path, h: Hypergraph | None, target_node: str) -> list[str]:
+    """The method chapter's task is done with a diagram of the method: TikZ in a figure with a caption and a `fig:`
+    label the text refers to (§L: no thesis of 30.11 kept one; the writers of 01 and 03 never drew one)."""
+    edge = h.edges.get(f"N:{target_node}") if h is not None else None
+    _, _, anchor = target_node.partition("#ch")
+    thesis = workspace / "thesis.md"
+    if edge is None or edge.spec.get("role") != "method" or not anchor.isdigit() or not thesis.is_file():
+        return []
+    text = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(int(anchor), "")
+    for figure in _FIGURE.findall(text):
+        label = _LABEL.search(figure)
+        if "\\begin{tikzpicture}" in figure and "\\caption{" in figure and label and f"\\ref{{{label.group(1)}}}" in text:
+            return []
+    return [texts.diagram_missing(target_node)]
+
+
 def abstract_findings(workspace: Path, h: Hypergraph | None, target_node: str) -> list[str]:
     """The conclusions chapter's task is done with the abstract in both languages and the keywords (B4)."""
     edge = h.edges.get(f"N:{target_node}") if h is not None else None

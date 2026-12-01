@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 from adk.tools.verification.ref_compiler import format_number
+from adk.tools.verification.results_format import aggregate_rows
 
 
 # The abstract and keywords the writer of the conclusions returns (§XLI.5 B4), stored in the workspace.
@@ -100,8 +101,9 @@ def _short_title(title: str, limit: int = 45) -> str:
 
 def _results_table(rows: list[dict[str, str]], english: bool) -> str:
     """The results as a reader expects them: methods in rows, metrics in columns, `mean ± std` rounded, label
-    `tab:results` (it was the raw CSV with 16 digits and the English title as caption). Empty without tidy rows."""
-    tidy = [r for r in rows if r.get("method") and r.get("metric")]
+    `tab:results` (it was the raw CSV with 16 digits and the English title as caption). Empty without tidy rows.
+    Of results with settings, the aggregate rows (§LII): the per-setting rows are for the figures and `@setting`."""
+    tidy = [r for r in aggregate_rows(rows) if r.get("method") and r.get("metric")]
     if not tidy:
         return ""
     methods = list(dict.fromkeys(r["method"].strip() for r in tidy))

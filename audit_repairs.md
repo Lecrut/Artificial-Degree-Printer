@@ -55,6 +55,7 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-11-30 | **Mocki z nagranego przebiegu → §XLIV** | scenariusz 03 odpowiada projektem i 27 błędami agentów z 27.–29.11; każdy błąd ma dowód złapania w e2e; mock znalazł 11 błędów harnessu | **wdrożone z testami (539/539, ruff czysty, viewer 42/42)** |
 | 2026-11-30 | **Nagrane 01 i 02, naprawa rozdziału → §XLV** | otwarte z §XLIV.3: naprawa rozdziału jako zadanie rozdziału; nagrane projekty 01 i 02 (02 z przeprojektowaniem i REDESIGN_RESET); mock znalazł 4 kolejne błędy harnessu | **wdrożone z testami (594/594, ruff czysty, viewer 42/42)** |
 | 2026-11-30 | **Audyt XXVIII — przebieg 01–03 na `cabbage` (`qwen3.8:27b`), błędy harnessu vs prompty → §XLVI** | 01 i 03 `PLAN_REJECTED` przez brak cudzysłowów `str` w `sketch.py`; 02 przeszło kod i Gate 3 w 19. min, po czym przez 79 min niszczyło się w recenzji (`TYPED_PROJECT_NUMBER` na `^2` i `F1 = 2*P*R/(P+R)` w `$...$`, `REDESIGN` kodu od błędu rozdziału, ślepy `_document_context` na `#chN`, recenzent uciekający do Gemini i odrzucający rok 2026) | **wdrożone przed audytem: `call_cabbage` NDJSON, `sketch.py` dla `str`, provider w `thesis_reviewer` (598/598); plan H1–H4 + P1–P4 otwarty (§XLVI.5)** |
+| 2026-12-01 | **Audyt XXIX — przebieg 01–04 z 30.11 wieczorem (`cabbage`, `qwen3.8:27b`, commit `91a0066`) → §XLVII** | kod dochodzi do końca w 4/4 (pytest PASS, `results.csv`, wykresy); 01 `COMPLETED`, 02–04 padają na końcówce: lokalizator błędu PDF nie działa w trakcie przebiegu → naprawy PDF ślepe, jedna nadpisała całą pracę 03; TikZ bez `positioning` w szablonie PŁ; `\mu` poza `$`; `results.comparisons` 351 tys. zn. → przekroczone okno 64k; ostrzeżenia Gate 3 zamieniane w zadania dla pisarza; przeładowane ładunki audytorów i pisarza | **diagnoza H1–H15, P1–P7, Q1–Q8 (§XLVII.5); wdrożone bezsprzeczne: H1, H2, H4, H6 (część), H7, H8, H11, H12, H13, P1, Q1, Q2, Q4, Q6–Q8 (§XLVII.6, 610/610); podział plików i mocki: §XLVIII (614/614); podział agentów po rolach, bramka reguł, strażnik `adk/agents`: §XLIX (617/617); schemat metody: §L (618/618); H10 przez hipergraf: §LI (620/620); wyniki z `setting` (H9): §LII (624/624)** |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -5837,3 +5838,319 @@ Kompilacja PDF z tabelą Markdown, diagramem TikZ i rysunkiem w tekście przecho
 4. **P1 + P2 + dynamiczny rok (`literature_engine.py`, `inputs.py`, `thesis_review.py`, `step.py`, `thesis_reviewer.md`, `redteam_critic_guard.md`, `agent_texts.py`):** dodano funkcję `current_year()` (przekazywaną do `search_arxiv_only` dla okna `submittedDate` etapu `discoverer`, do `federated_benchmark_prompt` oraz w ładunku `current_year` dla `thesis_reviewer` i `redteam_critic_guard` — bez zaszytego na sztywno roku w promptach); doprecyzowano zamkniętą pulę `literature` / `bib_files` oraz zakaz dyktowania gołych liczb w `fix` i `review_section_task`.
 5. **H4 + P3 + P4 (`sketch.py`, `agent_texts.py`, `seed_writer.md`, `plan_module.md`, `module_critic_guard.md`):** zdejmowanie `Klasa.` z sygnatury metody i konwersja listy JSON na krotkę dla `tuple[...]` w `sketch.py`; osobny komunikat błędu JSON dla dokumentów (bez `ast_edits`); reguła podwójnych backslashy LaTeX w JSON w `seed_writer.md`; zakaz usuwania nazw z `module.provides` w `fix` w `module_critic_guard.md`.
 6. **ADK Viewer (`viewer/`):** dodano fazę `Obrona i recenzja` (`defense`) oraz pozycje `review` (`review.ts`: audytorzy Gate 3 `code_auditor`, `symbolic_auditor`, `redteam_critic_guard` + osobny `VERDICT` obrony, wszystkie rundy i zdarzenia `thesis_reviewer`, zadania `V<n>_*`), pełną obsługę `implementation_auditor` i `plan_outline` w `redesign.ts`, `evolution_architect` i odrzuceń reguł w `evolution.ts`, etapów planu na żywo od `LLM_CALL_START` (`planStages.ts`), fallback `events.jsonl` w `calls.ts`, wyszukiwanie po agencie/werdykcie/dostawcy oraz filtrowanie zakładki **Agenci** dokładnie po krokach `entry.steps` klikniętej pozycji osi czasu.
+
+---
+
+# §XLVII — 2026-12-01: Audyt XXIX — przebieg 01–04 z 30.11 wieczorem (`cabbage`, `qwen3.8:27b`, commit `91a0066`): błędy harnessu i przeładowane prompty (do decyzji, nic niewdrożone)
+
+Źródła: `adk/workspace/benchmarks/<zadanie>/logs/` (`events.jsonl`, `agent_trace.jsonl`, `tectonic.log`, migawki), piaskownice `_evolved_adk_state/<zadanie>/workspace/`, `scripts/analyze_run.py`, `scripts/task_timeline.py` oraz pomiar rozmiaru każdego pola ładunku z `agent_trace.jsonl` (507 wywołań). Każde ustalenie poniżej potwierdzone w logu i w kodzie; testów nie uruchamiano (audyt bez zmian w kodzie).
+
+## §XLVII.1. Wyniki
+
+| zadanie | status | czas (UTC) | wywołania / min LLM | stan faktyczny | co zatrzymało |
+|---|---|---|---|---|---|
+| `01_rl_tictactoe` | `COMPLETED` | 18:46–20:17 (91 min) | 171 / 87,9 | kod, testy, `results.csv`, wykresy, 5 rozdziałów, PDF na szablonie PŁ | nic; ale po drodze 10 zadań `FAILED`, 6 przeplanowań, 2 przeprojektowania; `seed_tester` 45 wywołań = 41,7 min, 29 z 44 werdyktów FAIL obciąża testera |
+| `02_ml_anomaly_detection` | `COMPLETED_WITH_GAPS` | 20:17–20:45 (28 min) | 60 / 24,9 | o 20:36 cały kod, testy, `results.csv`, wykresy i 5 rozdziałów PASS | PDF w trakcie przebiegu się nie składa (TikZ `below=of` w rozdziale 3, szablon PŁ bez biblioteki `positioning`); `Q1–Q3_PDF` naprawiały rozdział 1 → „AUDYT PLIKÓW SIĘ NIE ZMIENIŁ” |
+| `03_graph_pathfinding` | `COMPLETED_WITH_GAPS` | 20:45–22:17 (91 min) | 179 (+3 odrzucone przez proxy) / 89,1 | kod i testy PASS; praca rozbita strukturalnie | `R4_1` zmienił nazwy metod w `results.csv` po napisaniu pracy → 8 martwych `\ref_csv`; 3 naprawy rozdziału 4 przekroczyły okno 65 536 tokenów; `Q3/Q4_CRITIC` ślepe → stop |
+| `04_federated_learning` | `COMPLETED_WITH_GAPS` | 22:17–22:53 (36 min) | 94 / 34,0 | kod, testy, wyniki PASS | `\mu = \ref_ast{…}` w prozie (`Missing $ inserted`); `Q1–Q4_PDF` ślepe (cel `thesis.md` bez rozdziału), praca skurczyła się z 28 899 do 21 035 zn.; w wynikach brak `thesis.pdf` |
+
+**Wniosek:** kod rzeczywiście dochodzi do końca we wszystkich czterech zadaniach. Wszystkie trzy porażki to końcówka: skład PDF i wskaźniki w pracy. Każdą zamknęły błędy harnessu (H1, H2, H4, H8, H10, H12), a prompty je wzmacniały (Q1, Q2). Sam model nie był tu przyczyną: kilka razy poprawnie odpowiedział, że zadanie jest niewykonalne (`{"error": "…I need to see the full text…"}`).
+
+---
+
+## §XLVII.2. Błędy harnessu — końcówka (PDF i praca)
+
+### H1. `pdf_error_location` nigdy nie działa w trakcie przebiegu
+- `factual_audit._TEX_ERROR = r"(thesis\.compiled\.tex):(\d+):\s*(.+)"`, a `_pdf_failure_report` kompiluje `thesis.tex` (`build_latex_source` → `compile_latex_to_pdf(tex_path)`). Tectonic pisze `error: thesis.tex:108: Missing $ inserted` (04, `_evolved_adk_state/04_federated_learning/workspace/logs/tectonic.log:15`). Regex nie pasuje, więc w raporcie nie ma `thesis.md#chN`, a `generations._tasks_from_audit` daje `target_node = "thesis.md"`.
+- Poprawka §XLII.3.3 działa więc tylko przy publikacji (tam plik nazywa się `thesis.compiled.tex`). Sprawdzić, czy test z §XLII używa nazwy `thesis.compiled.tex`, czyli nie odtwarza ścieżki z przebiegu.
+- Skutek: 02 — 3 próby na ślepo, 04 — 4, 03 — 2.
+
+### H2. Zadanie na `thesis.md` bez `#chN` = ślepy pisarz, a bramka zapisu przyjmuje nadpisanie całej pracy
+- `_resolve_target_node("thesis.md")` → `thesis.md#ch1`. 02: `Q1–Q3_PDF` (kroki 48, 53, 57) wszystkie na rozdział 1; `chapter` = „Wprowadzenie”, `existing_content` = 4076 zn. (sam spis nagłówków). TikZ z rozdziału 3 nigdy nie trafił do ładunku.
+- 03 `Q2_PDF`, krok 105: pisarz odpowiada `{"error": "The requested target file 'thesis.md' was not found in the available context… I need to see the full text of the document…"}`. Po odrzuceniu formatu (krok 106) zwraca `files[{filename: "thesis.md", content: <cały dokument LaTeX z \title, \author, \begin{abstract}, \section>}]` i bramka to zapisuje. Praca: **29 081 zn. / 11 nagłówków `##` → 12 403 zn. / 0 nagłówków** (migawki `017_Q1_PDF.zip` → `018_Q2_PDF.zip`). Stąd w końcowej pracy 03: preambuła IEEE przed rozdziałem 1, pusty rozdział 2, `## \subsection{2.1 …}` na końcu, a przy publikacji `\section{\subsection{…}}` (`thesis.compiled.tex:290`, PDF się nie składa).
+- 04: `Q1–Q4_PDF` skurczyły pracę z 28 899 do 21 035 zn.
+- Opis `agent_texts.pdf_task`: „Fix thesis.md **and the code** so that LaTeX builds” — pisarz nie może edytować kodu. Do tego 4000 zn. ogona logu, w którym linia `!`/`error:` jest na samym końcu, za ~50 ostrzeżeniami `Citation … undefined` (te są niegroźne: bibliografia dochodzi w drugim przebiegu tectonic).
+- Propozycja: (1) regex `thesis(?:\.compiled)?\.tex`; (2) zadanie PDF bez ustalonego rozdziału dostaje rozdział z numeru linii (licząc nagłówki — `pdf_error_location` już to robi), a gdy się nie da — fragment `.tex` wokół linii zamiast spisu treści; (3) forma `files` dla `thesis.md` odrzucana, gdy zapis gubi zaplanowany rozdział (albo zawsze — pisarz ma formy A/B); (4) w opisie zadania PDF tylko linia błędu i 3 linie kontekstu, bez „and the code”.
+
+### H3. Kompilacja PDF w trakcie przebiegu ≠ kompilacja przy publikacji; po cichu inny szablon
+- W trakcie: `thesis.tex` z surowego `thesis.md`. Wskaźniki nie są rozwiązywane, `_sanitize_unresolved_latex_tags` zamienia je na nazwy: `\texttt{NUM\_CLIENTS}`, `\texttt{value}`, `\texttt{pct}`, `\texttt{std\_dev}` (04, `workspace/thesis.tex:136, 143`). Przy publikacji: `compile_symbolic_references`, czyli wartości. To dwa różne dokumenty: błąd zależny od wartości wyjdzie dopiero przy publikacji, a błąd w treści wskaźnika — tylko w trakcie przebiegu.
+- `output_bundle.py:89–96`: gdy szablon zadania się nie składa, publikacja **po cichu przełącza na IEEEtran**. 02 (`template_name: thesis_plodz`, praca inżynierska) wyszło jako artykuł konferencyjny IEEE (`02_ml_anomaly_detection/thesis/thesis.tex:1`), bez żadnego śladu w podsumowaniu.
+- 03: końcowa kompilacja padła, a w wynikach leży `thesis.pdf` z 21:45 UTC, czyli sprzed końca przebiegu (22:17), który nie odpowiada końcowej `thesis.md`. 04: brak `thesis.pdf`.
+- Propozycja: jedna funkcja składu dla obu ścieżek (wskaźniki rozwiązane, szablon z blueprintu); zamiast fallbacku IEEE — luka w raporcie; nie kopiować starego PDF.
+
+### H4. Szablon PŁ ładuje `tikz` bez `positioning`, a prompt pisarza zaleca diagram TikZ
+- `templates/thesis_plodz/ThesisPLodz.cls:65` → `\RequirePackage{tikz}`; `\usetikzlibrary{positioning}` jest tylko w szablonie ogólnym (`template_manager.py:402`) i w `templates/paper_ieee/template.tex:13`. `seed_writer.md` §2 i §4 każą rysować diagram metody w TikZ, a model naturalnie pisze `below=of`.
+- 02: `! Package PGF Math Error: Unknown function 'of'` (`l.93 \node (split) [below=of input]`).
+- Propozycja: `\usetikzlibrary{positioning,arrows.meta,shapes.geometric}` w preambule PŁ (`template_manager.py`, gałąź `thesis_plodz`).
+
+### H5. Wskaźnik do elementu listy nie istnieje → `TYPED_PROJECT_NUMBER` niespełnialne; fałszywe trafienia małych liczb
+- `literal_numbers.typed_project_numbers` traktuje każdy element stałej-listy jako wartość projektu, a `ref_compiler._replace_ast` podstawia tylko całą stałą.
+- 03: `WEIGHTS = [1.0, 1.5, 2.0]` → „w=1.5”, „wagami 1.5 i 2.0”, „w ≤ 2.0” odrzucone w 8 werdyktach (T9, T13 ×2, Gate 3 po D2_1 ×5, rozdziały 1, 5, 6, 7, 8). Podpowiedź `(= \ref_ast{config.py:WEIGHTS})` wstawiłaby całą listę; `remediation_planner` przepisał ją dosłownie do zadania (`GATE_3_FIX_5_FIX_1`).
+- 01: `SEEDS = [0, 1, 2, 3, 4]` → „każda komórka przyjmuje wartość 0 (pole puste), 1 (…), 2 (…)” i „rozmiar 3x3” odrzucone jako `SEEDS` (T17, V1_3). `_PLAIN = {0.0, 1.0}`.
+- Propozycja: (a) `\ref_ast{plik:NAZWA[i]}` w `ref_compiler` i w podpowiedzi; (b) elementy list ziaren (`SEED*`) i małe liczby całkowite z list (< 10) nie są wartościami projektu.
+
+### H6. Ostrzeżenia Gate 3 trafiają do planera napraw, a jego zadania kodowe idą do pisarza
+- 03, krok 92 (`GATE_3_FIX_5`): `issues` = tylko `TYPED_PROJECT_NUMBER`, `warnings` = nieużywane stałe `figures.py`, `F841` w `tests/test_core.py`. `remediation_planner` dostaje cały raport (`error_report` z `warnings`) i robi z ostrzeżeń zadania („Fix linting errors (F841) in `tests/test_core.py`”, „Clean up `figures.py`”). To jest sprzeczne z §XI B0: uwagi audytorów to `warnings`, nigdy nie idą do naprawy.
+- `generations._pointer_fix_is_writers` zwraca True (wszystkie `issues` to ustalenia wskaźników, raport o `thesis.md`) i kieruje **każde** zadanie chirurgiczne do pisarza na `thesis.md`. `REPAIR_RETARGETED` (§XLII.3.6) się nie odpala (0 zdarzeń w 4 przebiegach), bo gałąź wskaźników w `repair.py:406` jest sprawdzana pierwsza. Pisarz 4× odpowiedział `{"error": …}` (kroki 94–97), a bramka policzyła to jako zły format.
+- Propozycja: do `remediation_planner` tylko `issues`; `_pointer_fix_is_writers` dotyczy tylko zadania, którego opis jest o tekście lub wskaźniku (`_ABOUT_THE_TEXT`).
+
+### H7. Atrybucja: błędy pracy przypisane `seed_coder`
+- 03: werdykty `FAIL agent=seed_coder file=thesis.md` (D2_1 ×5 o 21:16–21:25, R4_1 ×6 o 21:54–22:10); raport Gate 3: `failed_task_id: D2_1`, `failed_node: figures.py`, `failed_agent: seed_coder`, `failed_file: thesis.md`. Winny agent pochodzi z ostatniego zadania kodu, a nie z pliku, w którym jest błąd. Skutek: liczniki porażek i ewolucja trafiają w złego agenta.
+- Propozycja: `failed_agent` z winnego pliku (`thesis.md` → `seed_writer`).
+
+### H8. Okno kontekstu: `results.comparisons` rośnie kwadratowo, brak budżetu ładunku
+- `writer_context.writer_material` liczy porównanie każdej pary metod na każdej metryce. 03 po `R4_1`: 108 wierszy (15,7 tys. zn.) + **2322 porównania (351,6 tys. zn.)**, więc ładunek pisarza miał 367 tys. zn. Proxy: `This model's maximum context length is 65536 tokens…` (kroki 154, 160, 165: `GATE_3_FIX_2_FIX_2`, `GATE_3_FIX_3_FIX_2`, `GATE_3_FIX_4_FIX`, rozdział 4). To były dokładnie te naprawy, które miały usunąć martwe `\ref_csv`.
+- Harness nie mierzy ładunku przed wysłaniem: wysyła, proxy odrzuca, a przebieg traci rundę naprawy.
+- Propozycja: porównania tylko z metodą bazową (`baseline_comparison`) albo top-k na metrykę; budżet znaków ładunku per agent (`_fit_items` już jest) z wpisem `PAYLOAD_TRIMMED` do logu.
+
+### H9. Kontrakt `results.csv` (jeden wiersz na metodę×metrykę) nie mieści badania z siatką parametrów — do decyzji
+- 03: eksperyment `GRID_SIZES × OBSTACLE_DENSITIES × WEIGHTS`; `T8` i `R2_1`: „results.csv has columns outside the contract: grid_size, density; has several rows for …”. Koder obszedł to, kodując parametry w nazwie metody (`astar_w1.0_size16_dens0.2`). To (a) zepsuło wszystkie wskaźniki pracy napisanej wcześniej (H10), (b) dało 72 „metody” i eksplozję H8, (c) dało wykres z 60 etykietami (`FixedLocator` ValueError w `figures.py`, R4_1).
+- Do wyboru: kolumna `setting` (parametry przekroju) i selektor `method+metric@setting`; albo plan wymaga agregacji do jednego wiersza, a przekrój idzie do osobnego pliku tylko na wykresy.
+
+### H10. Zmiana zbioru kluczy `results.csv` po napisaniu pracy nie unieważnia rozdziałów
+- 03: praca przeszła Gate 3 i 2 rundy recenzji (do 21:49). Potem przeplanowanie `R4_1` (`experiment.py`) zmieniło nazwy metod i dopiero Gate 3 wykrył 8 martwych wskaźników; potem 6 rund obrony i `Q3/Q4_CRITIC`. §XLII.5 cofa rozdział wyników do pisarza, „gdy zmieni się wniosek”, a tu zmienił się zbiór kluczy, nie wniosek.
+- Propozycja: po `DATA_PRODUCED` porównać zbiór `method+metric` z poprzednim; zniknięte klucze cytowane w pracy → zadania pisarza na rozdziały, które je cytują (z nowymi kluczami w `may_cite`), zanim ruszy Gate 3.
+
+### H11. Nagłówki artykułu (`Section III`, `IV.`) nierozpoznawane
+- `seed_writer.md` §5 podaje jako kanoniczny `"Section III: <title>"`, a `write_gate._NUMBERED` i `factual_audit._chapter_number` rozpoznają tylko `Rozdział N`, `Chapter N`, `N.`.
+- 04: rozdział 4 zapisany jako `## IV. Eksperymenty i wyniki` z `## IV.1`, `## IV.2`, `## IV.3` (H2 zamiast `###`); `_numbered_chapter_title` go nie numeruje, rozdział 5 wstawiono przed nim (końcowa kolejność: 1, 2, 3, 5, IV, IV.1–IV.3), a audyt uznał rozdział 4 za obecny po tytule. 03: `## V. Wnioski` obok `## Rozdział 5: Wnioski`; 04: `### V. Wnioski` wewnątrz rozdziału 5.
+- Propozycja: `_chapter_number` i `_NUMBERED` rozpoznają `Section N` i rzymskie `IV.`; nagłówek `## N.k` / `## IV.k` (podrozdział) zapisywany jako `###`.
+
+### H12. Kontrola „matematyka poza `$`” nie zna liter greckich ani operatorów
+- `ref_compiler` (`bare_math`) sprawdza tylko `\mathbf … \binom`. 04: `\mu = \ref_ast{params.py:MU_FEDPROX}` w prozie przeszło weryfikację rozdziału i padło dopiero w PDF. Prompt do tego popycha (Q2).
+- Propozycja: dodać `\alpha … \omega`, `\Gamma … \Omega`, `\le`, `\ge`, `\cdot`, `\times`, `\infty`, `\approx`, `\in`.
+
+## §XLVII.3. Błędy harnessu — budowa i przeplanowanie
+
+### H13. Opis zadania przeplanowania = rozumowanie modelu, wysyłane dwa razy
+- `task_planner` wpisuje w `description` całe rozumowanie („Wait, the code says… No, it's in the else block…”): 01 `R1_3` ma 13 158 zn. Harness dokłada `planned_description` (12 344 zn.) do `task` w ładunku testera, więc pole `task` ma 25 839 zn. (krok 73). `replan.py:180` usuwa `planned_description` tylko w widoku dla planera, nie w ładunku budowniczego.
+- Ten sam opis zalecał osłabienie testu („removing the strict Q-table equality assertion”), zamiast naprawić `trainer.py`, który w pętli przestawia globalne `random.seed(seed + episode_count)`.
+- Propozycja: limit długości `description` (prompt + przycięcie kodem); `planned_description` poza ładunkiem agentów.
+
+### H14. Wywołanie metody na parametrze spoza interfejsu nie jest łapane w planie
+- 01: `evaluator.evaluate_agents` woła `agent.select_action(...)`, którego nie ma w interfejsach `QLearningAgent` ani `RandomAgent` (D1_9, D2_5, D2_6 — 7 werdyktów FAIL). Naprawa `D2_5_FIX1` dodająca metodę została słusznie odrzucona przez σ („the planned interface of this module does not declare it”), więc pętla nie miała wyjścia poza przeplanowaniem.
+- Propozycja: `code_violations` sprawdza wywołania metod na parametrach adnotowanych zaplanowaną klasą (a przy braku adnotacji — wymóg adnotacji w `plan_module`).
+
+### H15. Drobne
+- `benchmark_summary.json`: `total_prompt_tokens = 0` dla `cabbage` (proxy nie oddaje `prompt_eval_count`); `replan_count` 01 = 43 przy 6 zdarzeniach `REPLANNED` (licznik liczy co innego, niż mówi nazwa).
+- `factual_audit.json.files` zawiera `.ruff_cache/*` i `logs/snapshots/*.zip`.
+- `harness_process.log` zawiera pełne treści plików (`thesis.tex`, `thesis.md`, kod) w wielu wpisach.
+
+---
+
+## §XLVII.4. Prompty i ładunki — co jest przeładowane, czego brakuje
+
+**Pomiar (mediana / maks. znaków ładunku, bez promptu systemowego; 4 przebiegi):**
+
+| agent | n | mediana | maks. | największe pola (mediana) |
+|---|---|---|---|---|
+| `redteam_critic_guard` | 33 | 92 270 | 130 167 | `compiled_docs` 40 274, `code_files` 25 432, `literature` 8 882, `bib_files` 7 137 |
+| `thesis_reviewer` | 4 | 39 590 | 48 767 | `thesis` 32 525, `literature` 5 856 |
+| `seed_writer` | 80 | 28 582 | **432 718** | `papers` 11 944 (maks. 39 549), `method_concepts` 9 341, `references` 4 357, `results` 2 515 (maks. **367 329**) |
+| `task_planner` | 13 | 28 289 | 54 296 | `repair_dossier` 15 871 (maks. 42 470), `current_plan` 9 833 |
+| `code_auditor` | 33 | 26 310 | 48 176 | `code_files` 25 432 |
+| `plan_critic_guard` | 14 | 16 381 | 18 376 | `interfaces` 9 733, `outline` 4 085 |
+| `seed_tester` | 70 | 13 457 | 45 772 | `rejected_answer` 7 276 (maks. 22 160), `task` 1 866 (maks. 25 839) |
+| `symbolic_auditor` | 33 | 11 273 | 21 518 | `bib_files` 7 137 |
+| `seed_coder` | 80 | 10 160 | 23 472 | `rejected_answer` 5 114, `specification` 1 721 |
+| `plan_module` / `module_critic_guard` | 48 / 40 | ~8 500 | ~15 900 | `outline` 4 064, `user_prompt` 1 499 |
+
+Prompty systemowe: `plan_outline.md` 13,5 tys. zn., `seed_writer.md` 11,6 tys., `seed_coder.md` 9,4 tys., reszta 1,5–8 tys. Same prompty nie są problemem; problemem są ładunki.
+
+### Za dużo
+- **P1. `seed_writer.papers` w naprawach.** Karty artykułów idą do każdego zadania rozdziałów wstępu i literatury, także do napraw PDF i recenzji: 02 `Q1–Q3_PDF` dostały po 39,5 tys. zn. kart, żeby poprawić jedną linię TikZ. `references` (4–9,5 tys.) dubluje `available_citation_keys`. Propozycja: zadania naprawcze (`Q*`, `GATE_3_FIX*`, `*_FIX*`) bez `papers`, chyba że ustalenie dotyczy `\ref_lit`/`\cite`; `available_citation_keys` usunąć (klucze są w `references`).
+- **P2. `redteam_critic_guard`: mediana 92 tys. zn. (~25 tys. tokenów), uruchamiany przy każdej próbie Gate 3.** 03: 19 wywołań = 21,3 min, czyli 24% czasu LLM tego zadania. `literature` i `bib_files` to te same prace dwa razy; pełne `code_files` dla krytyka pracy. Propozycja: bez `bib_files`; zamiast `code_files` interfejsy i `test_report`; jedno wywołanie na wersję pracy (odcisk `thesis.md` + `results.csv`), nie na próbę.
+- **P3. `code_auditor`: 33 × ~25 tys. zn. pełnego kodu, a wynik to wyłącznie `warnings`** (§XI B0), które w dodatku wyciekają do napraw (H6). Propozycja: jedno wywołanie na wersję kodu (odcisk plików), w Gate 3 pominąć, gdy kod się nie zmienił.
+- **P4. `symbolic_auditor`: `bib_files` 7–15 tys. zn. w każdym wywołaniu**; 03: 19 wywołań / 4,7 min, wynik = `warnings`. To samo co P3.
+- **P5. `task_planner.repair_dossier` 16–42 tys. zn.** plus `current_plan` 10–12 tys. — do przycięcia razem z H13.
+- **P6. `rejected_answer` w całości** (tester do 22 tys., koder do 12 tys.) — wystarczy błąd i fragment, którego dotyczy.
+- **P7. `user_prompt` (~1,5 tys. zn.) w każdym z 507 wywołań**, także krytyka modułu i audytorów. Niski priorytet.
+
+### Za mało albo sprzeczne
+- **Q1. Język artykułu.** `seed_writer.md` l. 3: „in Polish for a thesis and in English for a paper”; §5: „Formal impersonal Polish” bez wyjątku, a wzorce wszędzie po polsku (`Rozdział`, `Rysunek~`, `Tabela~`). `planned_chapters` artykułu 04 ma polskie tytuły. Skutek: 03 (IEEE) w całości po polsku, 04 — rozdział 1 po angielsku, 2–5 po polsku. Propozycja: pole `language` w ładunku z `thesis_type`, §5 i wzorce warunkowo; `plan_outline` daje tytuły w języku pracy.
+- **Q2. Wskaźnik a matematyka.** „never put a pointer inside `$...$`” bez poprawnego wzorca → `\mu = \ref_ast{…}` w prozie (04, H12). Dopisać wzorzec: `$\mu$ = \ref_ast{…}` (symbol w `$`, wskaźnik poza).
+- **Q3. `section_title` „Section III: <title>”** (§5) — niezgodne z harnessem (H11). Albo usunąć z promptu, albo wdrożyć H11.
+- **Q4. Wartość z listy.** Pisarz nie wie, jak nazwać jedną wagę z `WEIGHTS` (H5). Dopisać: wartość z listy słownie („najmniejsza/pośrednia/największa waga”) albo `\ref_ast{plik:NAZWA[i]}` po wdrożeniu H5.
+- **Q5. Brak formy „nie da się”.** Pisarz 5× odpowiedział `{"error": …}` (03), bo zadanie było o kodzie albo nie widział tekstu; bramka liczy to jako zły format i zużywa naprawy. Propozycja: forma `{"cannot": "<powód>"}`, którą harness loguje jako sygnał złego celu (`TASK_MISROUTED`) i przekierowuje, a nie traktuje jako porażkę pisarza.
+- **Q6. Kształt `abstract`.** 03 `V2_4`: `{pl, en, keywords_pl, keywords_en}` zwrócone na najwyższym poziomie i odrzucone. Prompt pokazuje `abstract` jako dopisek do formy, a nie pełny przykład. Dać pełny przykład formy A z `abstract`.
+- **Q7. `plan_module.md` — stany brzegowe w docstringach** (miękka wskazówka, bez blokady). 01: docstring `get_valid_actions` nie mówi, co zwraca po zakończonej grze, a `evaluate_agents` — czy wynik jest deterministyczny przy danym ziarnie. Tester zakłada `[]` i powtarzalność, koder robi inaczej, harness obwinia test (moduł `verified`): 9 + 7 nieudanych napraw testów. Dopisać: docstring metody stanu mówi, co zwraca w stanie końcowym i pustym, a funkcja z ziarnem — czy jej wynik jest powtarzalny.
+- **Q8. `task_planner.md`** — brak limitu długości `description`, zakazu rozumowania w nim i zakazu osłabiania asercji testu, gdy test sprawdza obietnicę z docstringu (H13).
+
+---
+
+## §XLVII.5. Proponowana kolejność napraw (do decyzji)
+
+1. **H1 + H2** (lokalizator PDF w trakcie przebiegu, ślepy pisarz, zakaz nadpisania całej pracy, krótki opis zadania PDF) — zamyka bezpośrednią przyczynę 02 i 04 i rozbicia 03.
+2. **H4 + H12 + Q2** (`positioning` w szablonie PŁ, litery greckie w `bare_math`, wzorzec „symbol w `$`, wskaźnik poza”).
+3. **H8 + P1–P4** (budżet ładunku, porównania tylko z bazą, audytorzy raz na wersję) — zamyka 03 i skraca Gate 3.
+4. **H6 + H7 + Q5** (ostrzeżenia nie idą do napraw, atrybucja z winnego pliku, forma „nie da się”).
+5. **H10**, potem decyzja w **H9** (zmiana kluczy wyników → rozdziały; kontrakt dla siatki parametrów).
+6. **H5, H11, H3** (wskaźniki do elementów listy, nagłówki artykułu, jeden skład PDF bez cichego fallbacku IEEE).
+7. **H13, H14, Q1, Q3, Q4, Q6–Q8** (prompty i walidacja planu).
+
+## §XLVII.6. Wdrożone — to, co bezsprzeczne (2026-12-01, decyzja użytkownika; testy 610/610, ruff czysty; bez przebiegu na żywo)
+
+Kod:
+- **H1** `factual_audit`: `_TEX_ERROR` rozpoznaje `thesis.tex` i `thesis.compiled.tex` i czyta ten plik, który nazywa log. Rozdziały liczone po `\chapter`, gdy szablon go ma (praca), a po `\section` tylko w artykule. Wcześniej w szablonie PŁ podrozdziały `###` (= `\section`) przesuwały numer rozdziału.
+- **H2** `write_gate._chapters_lost`: zapis całego `thesis.md` (forma `files`), który gubi istniejący rozdział `## `, jest odrzucany (`agent_texts.thesis_rewrite_drops_chapters`). Opis zadania PDF (`agent_texts.pdf_task`) już nie mówi „and the code”, a zamiast 4000 zn. ogona logu niesie blok błędu `!` / `error:` (`factual_audit._error_excerpt`).
+- **H4** `template_manager` (szablon PŁ): `\usetikzlibrary{positioning,arrows.meta,shapes.geometric}`.
+- **H6** `repair._repair_cycle`: `error_report` bez `warnings` (§XI B0).
+- **H7** `verification/step.py`: winny plik `.md`/`.tex` → agent z `_agent_for_path` (pisarz), a nie agent zadania, za którym szła bramka.
+- **H8** `writer_context.results_view`: przy więcej niż `COMPARE_ALL_UP_TO = 6` metodach na metrykę porównywani są tylko sąsiedzi według wartości (n − 1 porównań zamiast n(n − 1)/2).
+- **H11** `factual_audit._chapter_number`, `doc_editor._extract_canonical_chapter_num` / `_extract_subsection_nums`, `write_gate._NUMBERED` / `_numbered_chapter_title`: rozpoznają `Section III`, rzymskie `IV.` (rozdział) i `IV.1` (podrozdział rozdziału 4); tytuł opakowany w `\subsection{…}` jest odpakowywany.
+- **H12** `ref_compiler` (`bare_math`): litery greckie, `\le`, `\ge`, `\neq`, `\approx`, `\cdot`, `\times`, `\infty`, `\partial`, `\nabla`.
+- **H13** `builder`: `planned_description` i `results_base_description` nie trafiają do ładunku agenta.
+- **P1** `builder`: zadania naprawcze (`*_FIX*`, `Q<n>_*`, `GATE_3*`) bez `papers`, chyba że opis dotyczy literatury (`\ref_lit`, `\cite`, `LITERATURE_NUMBER`, „citation”, „paper”).
+
+Prompty:
+- `seed_writer.md`: język według `thesis_type` (artykuł po angielsku, także przy polskich tytułach planu) (Q1); wzorzec `$\mu$ = \ref_ast{…}` i zakaz komend matematycznych poza `$` (Q2); wartość z listy podawana słownie (Q4); pełny przykład odpowiedzi z `abstract` (Q6); opis porównań sąsiadów.
+- `plan_module.md`: przypadek brzegowy „wywołanie po zakończeniu gry lub epizodu” i powtarzalność funkcji z ziarnem (Q7, miękka wskazówka).
+- `task_planner.md`: `description` ≤ ~800 zn., bez rozumowania; testu sprawdzającego obietnicę interfejsu się nie osłabia; tytuły rozdziałów jak w `planned_chapters` (było: „zawsze po polsku”) (Q8).
+- `plan_outline.md`: tytuły rozdziałów w języku dokumentu (Q1).
+
+Testy: `tests/documents/test_thesis_end_of_run.py` (7).
+
+Nie wdrożone, bo wymagają decyzji: H3 (jeden skład PDF, cichy fallback IEEE), H5 (wskaźnik `NAZWA[i]`, wykluczenie list ziaren), H9 (kontrakt `results.csv` dla siatki parametrów), H10 (zmiana kluczy wyników → rozdziały), H14 (wywołania metod na parametrach), P2–P4 (audytorzy raz na wersję), P5–P7, Q5 (forma „nie da się”). Druga połowa H6 (kolejność gałęzi w `repair.py:406`, `_pointer_fix_is_writers` przed `REPAIR_RETARGETED`) też zostaje: zmiana cofnęłaby poprawkę z 24.11 (`Column … not found` → `experiment.py`). Bez `warnings` w raporcie zadania kodowe przy samych ustaleniach wskaźników nie powinny już powstawać.
+Limit 400 linii: `write_gate.py` 422 (przed zmianą 404), `verification/step.py` 539, `recovery/repair.py` 454 — oba były ponad limitem wcześniej. Podział: §XLVIII.
+
+---
+
+# §XLVIII — 2026-12-01: podział trzech plików ponad limitem i mocki z przebiegu 30.11 v2 (wdrożone; testy 614/614, ruff czysty)
+
+## §XLVIII.1. Podział (kod przeniesiony bez zmian, nowe mixiny dziedziczone przez stare — `orchestrator.py` bez zmian)
+
+| plik | było | jest | wydzielone |
+|---|---|---|---|
+| `building/write_gate.py` | 422 | 335 | `building/document_write.py` (107): `DocumentWriteMixin._apply_document_output` (sekcje pisarza i badaczy, streszczenie), `_numbered_chapter_title`, `_chapters_lost`, `_NUMBERED`, `_LATEX_HEADING`; `WriteGateMixin(DocumentWriteMixin)` |
+| `verification/step.py` | 539 | 328 | `verification/document_audit.py` (205): `DocumentAuditMixin._audit_documents` (kompilator wskaźników, kontrole tekstu, `symbolic_auditor`, `redteam_critic_guard`), `_send_back_chapters_with`, `_own_chapter`, `_chapter_of_pointer`; `verification/verdict.py` (104): `VerdictMixin._blame` → (plik winny, agent), `_supervisor_pass`; `VerificationMixin(DocumentAuditMixin, VerdictMixin)` |
+| `recovery/repair.py` | 454 | 326 | `recovery/repair_cycle.py` (145): `RepairCycleMixin._repair_cycle`, `_code_file_of_description`, `_PROSE_FILE`, `_ABOUT_THE_TEXT`; `RepairMixin(RepairCycleMixin)` |
+
+Bloki wycięte skryptem po liniach (bez przepisywania), potem tylko importy. Importy testów przeniesione na `document_write` (`_numbered_chapter_title`, `_chapters_lost`).
+
+## §XLVIII.2. Mocki: błędy z 30.11 v2 w nagranym projekcie 03 (`mocks/recorded_pathfinding.py`)
+
+| błąd | miejsce i kolejność | skąd | dowód złapania (`EVIDENCE`) |
+|---|---|---|---|
+| `writer_math_outside_dollar` | `thesis.md#ch3`, 2. odpowiedź | 04: `\mu = \ref_ast{…}` w prozie | werdykt rozdziału 3: `Math command outside math mode` (H12) |
+| `writer_roman_heading` | `thesis.md#ch4`, 2. odpowiedź | 04: `## IV. Eksperymenty i wyniki` | nowy rodzaj dowodu `not_in_thesis`: w pracy nie ma `## IV.` (H11) |
+| `writer_rewrites_whole_thesis` | `thesis.md#ch5`, 2. odpowiedź | 03: `Q2_PDF` zastąpił 11 rozdziałów dokumentem LaTeX | `BUILDER_ANSWER_REJECTED`: `dropped chapter(s) 1, 2, 3` (H2) |
+
+Nowe zmiany w `mocks/mistakes.py`: `chapter_titled`, `whole_document`; `recorded._writer` przepuszcza odpowiedź innego kształtu (`files`). `LEFTOVERS` 03: `\omega`, `\IEEEpeerreviewmaketitle`, `## IV.`.
+**Kontrpróba:** z wyłączonymi poprawkami (H2: `raise`, H12: `omega` w wyrażeniu, H11: obie warstwy, `document_write` i `doc_editor`) odpowiednie testy e2e padają; z poprawkami przechodzą. Przy wyłączonej tylko jednej warstwie H11 dowód przechodzi, bo `doc_editor` sam rozpoznaje `IV.` jako rozdział 4.
+
+## §XLVIII.3. Testy jednostkowe dopisane
+
+- `tests/verification/test_culprit_attribution.py`: `test_the_repair_planner_never_sees_the_warnings` (H6) i asercja `failed_agent == "seed_writer"` dla ustalenia w pracy na obronie (H7).
+- H8 (porównania sąsiadów) i P1/H13 (ładunek) pokryte tylko testami jednostkowymi §XLVII.6 / bez testu ładunku; w mocku nie ma projektu z > 6 metodami.
+
+---
+
+# §XLIX — 2026-12-01: dlaczego żaden agent nie został podzielony — i naprawa (wdrożone; testy 617/617, ruff czysty)
+
+## §XLIX.1. Diagnoza (przebiegi 01–04 z 30.11)
+
+Architekt ewolucji był wołany 8 razy i 8 razy odpowiedział `MUTATE_AGENT` (3 reguły weszły, 5 odrzuciła bramka). Kod podziału (`SPLIT_AGENT` → `agent_splitter.split_agent` → przepisanie kolejki, routing po `roles`) działał i miał testy; podziału nie było z czterech powodów:
+1. 5 z 8 wywołań to wzorce krytyka planowania (`plan_module`): prompt każe wtedy `MUTATE_AGENT`, a planiści nie są w rejestrze (podział rzuciłby `KeyError`). Zostaje tak świadomie: etapy planowania nie mają ról zadań, więc nie ma czego dzielić.
+2. Kryterium podziału w prompcie („porażki skupiają się na części ról, a pozostałe agent robi dobrze”) było **niesprawdzalne**: `pattern.roles` zawierało tylko role zadań nieudanych.
+3. Wzorzec to ta sama kategoria błędu tego samego agenta, a prompt mówił „reguła, gdy ten sam sposób pracy zawodzi” — więc wszystko ciągnęło do mutacji; do tego `MUTATE_AGENT` stał pierwszy i był domyślny.
+4. Koder i tester miały za grube role (`module`/`experiment`, `test`); moduł wykresów — źródło większości porażek kodu 02–04 z 30.11 (`MAGIC_NUMBER`, etykiety osi) — dzielił rolę `module` z kodem metody.
+
+Bramka reguł (`agent_mutator.rule_rejection_reason`) odrzucała dobre reguły: słowo `docstring` w `_HARNESS_TOPICS` (2 reguły `plan_module` — docstring to jego kontrakt, harness go nie sprawdza); nazwa wyjątku w uzasadnieniu „because …” (reguła `seed_coder`); oraz zaszyta w bazowych promptach `seed_coder`/`seed_writer` ogólnikowa reguła („Always preserve AST signature compatibility and symbolic pointer validity”) — o tym, czego pilnuje harness, a blokująca każdą regułę pisarza o wskaźnikach jako parafrazę.
+
+## §XLIX.2. Wdrożone
+
+- `recovery/repair.py`: `pattern.role_record` — każda rola `failed_agent` w przebiegu z wynikami zadań (`first_try`, `after_repair`, `failed`; `_role_record`).
+- `run/routing._task_role`: zadeklarowany moduł wykresów (`R:run.plots`) ma rolę `figures`.
+- `agents/evolution/evolution_architect.md`: `role_record` i rola `figures` w wejściach; podział opisany jako odpowiedź na przeładowanie (agent wielu ról niesie w każdym wywołaniu instrukcje i dane wszystkich); kolejność decyzji: `REPORT_HARNESS_BUG` → `SPLIT_AGENT`, gdy `role_record` pokazuje role nieudane obok robionych za pierwszym razem → `MUTATE_AGENT`, gdy agent zawodzi tak samo we wszystkich rolach lub ma jedną; przykład podziału kodera (`module`, `experiment` | `figures`).
+- `tools/evolution/agent_mutator.py`: bez `docstring` w `_HARNESS_TOPICS`; objaw (kod błędu, wyjątek, numer linii) liczy się tylko przed „because/ponieważ”.
+- `agents/building/seed_coder.md`, `seed_writer.md`: usunięte zaszyte reguły (sekcja `LEARNED RULES` pusta na start).
+- `mocks/agents.py`: symulowany architekt dzieli według `role_record` (role nieudane → dziecko `<rola>_specialist`, reszta → `generalist`), zanim zadziała stary podział po liczbie porażek.
+- Testy: `test_the_figures_module_is_a_role_and_the_architect_sees_every_role_of_the_agent`, `test_an_agent_that_fails_one_role_and_does_the_others_is_split_by_roles` (decyzja → rejestr → routing `figures` do dziecka), `test_a_planners_rule_about_docstrings_and_a_reason_naming_the_failure_pass`; test konsolidacji reguł dokłada czwartą regułę sam (nie liczy na zaszytą).
+
+## §XLIX.3. Wyciek testu do prawdziwego `adk/` i strażnik
+
+Pierwsza wersja testu podziału działała na `_orch` (prawdziwe `adk/`): zarchiwizowała `seed_coder` w `adk/state/agent_registry.json` i zapisała dwa prompty dzieci w `adk/agents/building/`; inny test zobaczył `seed_coder_generalist`. Przywrócone (`git checkout` rejestru, usunięte pliki), test przeniesiony na `_clone_adk_env`. **Strażnik** `tests/conftest._real_agents_untouched` (autouse): po każdym teście rejestr i zbiór promptów `adk/agents/**/*.md` (z czasami modyfikacji) muszą być nietknięte — kontrpróba (dotknięcie czasu jednego promptu) została złapana.
+
+## §XLIX.4. Do sprawdzenia na żywo
+
+Czy architekt na `qwen3.8:27b` faktycznie wybiera `SPLIT_AGENT` przy `role_record` z koncentracją porażek (najbardziej prawdopodobne: koder z `figures`, pisarz z `experiments`/`conclusions`), i czy dzieci (pełny prompt rodzica + zakres) radzą sobie lepiej. Prompt dziecka jest dziś tak samo długi jak rodzica — węższy jest tylko zakres; jeśli przeładowanie wynika z długości promptu, następnym krokiem byłoby przycinanie sekcji ról, których dziecko nie ma (np. §2 `seed_writer` po rolach).
+
+---
+
+# §L — 2026-12-01: schemat metody w pracy egzekwowany kodem (wdrożone; testy 618/618, ruff czysty)
+
+## §L.1. Diagnoza (prace 01–04 z 30.11)
+
+Żadna z czterech prac nie zawierała schematu (przepływu, architektury). `seed_writer.md` tylko wspominał o diagramie TikZ w rozdziale `method`; nic go nie sprawdzało (por. „kontrakty egzekwowane, nie tylko w prompcie”):
+- 01 i 03: pisarz rozdziału metody (`T17`, `V1_3`; `T11`, `V1_3`) nie narysował nic;
+- 02: schemat był (`T14`), ale `below=of` bez biblioteki `positioning` w szablonie PŁ zatrzymał PDF (§XLVII H4);
+- 04: schemat był (`T17`, migawki `015`–`021`), usunęła go ślepa naprawa PDF `Q1_PDF` (migawka `022`, §XLVII H1/H2).
+
+## §L.2. Wdrożone
+
+- `verification/thesis_checks.diagram_findings` (wołane w `document_audit` obok `abstract_findings`): rozdział o roli `method` ma TikZ w środowisku `figure` z `\caption` i `\label{fig:…}`, do którego tekst odwołuje się `\ref{fig:…}`; inaczej `DIAGRAM_MISSING [thesis.md#chN]` z gotowym wzorcem (`agent_texts.diagram_missing`). Goły `tikzpicture` bez podpisu i etykiety nie wystarcza.
+- `agent_texts.done_when_document`: punkt o schemacie dla roli `method` (zadanie = prompt = kontrola).
+- `seed_writer.md` §4: schemat w rozdziale `method` jest obowiązkowy i sprawdzany, rysowany z `method_concepts` (komponenty/kroki i przepływ danych, nie lista plików); załadowane biblioteki.
+- `template_manager`: oba szablony ładują `positioning,arrows.meta,shapes.geometric`.
+- Mocki: `mocks/agents.with_method_diagram` (pisarz zgodny z promptem dorysowuje schemat w rozdziale `method`, także w nagranych projektach); pisarz scenariusza `default` pisze rozdział, o który go poproszono, pod planowanym tytułem (wcześniej odpisywał rozdział fixture'a bez numeru — niezgodność, której żadna kontrola treści rozdziału 3 nie wymagała); fixture 04 ma TikZ owinięty w `figure` z podpisem, etykietą i odwołaniem.
+- Test: `tests/documents/test_thesis_end_of_run.py::test_the_method_chapter_needs_a_diagram_in_a_figure_the_text_refers_to`.
+
+## §L.3. Otwarte
+
+Schemat jest dziś sprawdzany składniowo (figura, podpis, etykieta, odwołanie), nie kompilowany: błąd TikZ wyjdzie dopiero w PDF (teraz z właściwym rozdziałem, §XLVII H1). Kompilacja samego schematu przy zadaniu rozdziału (tectonic na `standalone`) — do decyzji razem z H3 (jeden skład PDF).
+
+---
+
+# §LI — 2026-12-01: H10 przez hipergraf — nowe wyniki sprawdzają wskaźniki zweryfikowanych rozdziałów (wdrożone; testy 620/620, ruff czysty)
+
+## §LI.1. Dlaczego hipergraf nie złapał 03 z 30.11
+
+Worek `N:thesis.md#ch4/5` miał `results.csv` jako C, `R:run` ma `results.csv` jako O, a po `DATA_PRODUCED` działało `_stale_chapters_on_new_conclusions` (§XLII.5). Mimo to po `R4_1` (21:53, nowe nazwy metod `astar_w1.0_size16_dens0.2`) żaden rozdział nie wrócił do pisarza, bo:
+1. rozdziały 4 i 5 zweryfikowano ~21:00, zanim eksperyment dał ważne wyniki; `_record_conclusions` zapisał wtedy `self._conclusions(h) or None` = `None`, a `None` znaczyło „nie cytuje wyników” — więc porównanie było/jest nigdy ich nie objęło (`fingerprint` wszystkich worków N w stanie końcowym = `None`);
+2. sprawdzane były tylko **wnioski** (kto wyżej), nigdy to, czy **wskaźniki** rozdziału nadal trafiają w istniejące wiersze;
+3. odesłanie rozdziału za zepsuty wskaźnik (`_send_back_chapters_with`) działało tylko przy weryfikacji innego rozdziału, a po `R4_1` następna była obrona (Gate 3), która nie odsyła — 6 rund obrony i `Q3/Q4_CRITIC` na ślepo.
+Do tego komunikat `Row selector 'x' not found` nie mówił, jakie wiersze są teraz.
+
+## §LI.2. Wdrożone
+
+- `spec_gate._record_conclusions`: odcisk zapisywany także pusty (`""`); rozdział wyników zweryfikowany bez wyników jest porównany z pierwszymi wynikami.
+- `spec_gate._stale_chapters_on_broken_pointers` (wołane w `_record_data_produced` po kontroli wniosków): kompilator wskaźników na `thesis.md`; każdy rozdział `verified`/`stale`, którego wskaźnik nie trafia, idzie do `_send_back_chapters_with` → `stale` (`POINTER_BROKEN`) → `schedule._requeue_stale_chapters` przywraca jego zadanie przed obroną.
+- `document_audit._send_back_chapters_with`: także rozdział już `stale` (zmienione wnioski w tej samej chwili).
+- `schedule._requeue_stale_chapters`: oba powody naraz → najpierw martwe wskaźniki, potem nowe porównania; `agent_texts.results_conclusions_changed(..., pointers_broken=True)` nie mówi wtedy „keep the pointers”.
+- `ref_compiler._lookup_csv_value`: rada w ustaleniu — `Closest rows now: <method+metric>, …` (`difflib`), bez bliskich — pierwsze wiersze wyników.
+- Testy (`tests/documents/test_thesis_end_of_run.py`): `test_new_results_send_back_a_verified_chapter_whose_pointers_broke_with_the_rows_there_are_now`, `test_a_results_chapter_verified_before_any_results_is_checked_when_they_come`.
+
+## §LI.3. Otwarte
+
+H9 (kontrakt `results.csv` dla siatki parametrów) zostaje do decyzji: §LI sprawia, że zmiana kluczy nie zostaje niezauważona, ale nie zapobiega temu, że koder koduje parametry w nazwie metody. → zrobione w §LII.
+
+---
+
+# §LII — 2026-12-01: H9 — wyniki z ustawieniami (`setting`) obok wiersza zbiorczego (decyzja użytkownika: wariant 2; wdrożone, testy 624/624, ruff czysty)
+
+## §LII.1. Problem
+
+Kontrakt `results.csv` (`method,metric,value` + `std_dev,n_runs`, jeden wiersz na metodę i metrykę) nie miał miejsca na eksperyment, który zmienia warunki (03: `GRID_SIZES` × `OBSTACLE_DENSITIES` × `WEIGHTS`). Koder dopisał kolumny `grid_size, density` → odrzucenie, a **komunikat odrzucenia sam kazał** „a value per setting names the setting in `method`”; stąd `astar_w1.0_size16_dens0.2`, 72 „metody”, martwe wskaźniki, 2322 porównania, wykres z 60 etykietami.
+
+## §LII.2. Kontrakt
+
+- Kolumny `method,metric,value` + opcjonalne `std_dev,n_runs,setting`. **Metoda** = to, co się porównuje (algorytm lub jego wariant: `astar_w1.5`); **warunek** zmieniany przez eksperyment (rozmiar, gęstość, szum) = `setting` `klucz=wartość;klucz=wartość` (bez `:`), nigdy część nazwy metody.
+- Z ustawieniami: wiersz na metodę × metrykę × ustawienie **oraz** wiersz z pustym `setting` na metodę × metrykę — wynik zbiorczy (średnia, `std_dev` między ustawieniami, `n_runs` łącznie). Bez ustawień — bez zmian.
+- Wskaźnik `\ref_csv{results.csv:<metoda>+<metryka>:value}` = wiersz zbiorczy; `\ref_csv{results.csv:<metoda>+<metryka>@<ustawienie>:value}` = jedno ustawienie (kolejność kluczy dowolna — porównanie po postaci kanonicznej).
+
+## §LII.3. Wdrożone
+
+- `tools/verification/results_format.py` (nowy): `SETTING`, `canonical_setting`, `is_aggregate`, `aggregate_rows`, `row_key`, `split_selector` — jedno miejsce kształtu wyników.
+- `building/builder._results_format_problem`: dopuszcza `setting`; powtórzenia liczone po `row_key`; odrzuca ustawienia bez wiersza zbiorczego i ustawienia nie w postaci `klucz=wartość`. `agent_texts.RESULTS_CONTRACT` + `results_format_broken` (nowe pola, rada „warunek → `setting`”, bez starej rady „nazwij metodę ustawieniem”). `DATA_FAILED` loguje początek i koniec długiego błędu (zdarzenie brało tylko 600 ostatnich znaków).
+- Wiersze zbiorcze czytają: tabela wyników (`thesis_layout._results_table`), porównania i wnioski (`writer_context.results_view`, `spec_gate._conclusions`), kontrole metryk (`common._result_rows` → `_degenerate_metrics`, `_declared_vs_measured_metrics`). Pisarz dostaje wiersze zbiorcze i do `SETTING_ROWS_SHOWN = 120` wierszy ustawień (z polem `setting`); `may_cite.available_csv_rows` ma cele `metoda+metryka` i `metoda+metryka@ustawienie` (`context._results_targets`).
+- `ref_compiler._lookup_csv_value`: `@ustawienie`; bez `@` w pliku z ustawieniami — wiersz zbiorczy (wcześniej pierwszy pasujący, czyli dowolne ustawienie); podpowiedź `Closest rows now` w postaci `row_key`.
+- `failure_kinds._RESULTS_FORMAT` wiąże się ze stałą `RESULTS_CONTRACT` (rozpoznawał błąd formatu po zdaniu, którego już nie ma — router modelu przestałby go traktować jako mechaniczny).
+- Prompty: `seed_coder.md`, `plan_module.md` (docstring entrypointu mówi, które warunki są zmieniane i klucze `setting`), `plan_outline.md`, `plan_critic_guard.md`, `outline_critic_guard.md`, `task_planner.md`, `seed_writer.md` (wskaźnik `@ustawienie`, wiersze z `setting` w `results.rows`).
+- Mock: nagrany 03 — `experiment_conditions_as_columns` (kolumna `grid_size`, jak `T8` z 30.11) w tej samej odpowiedzi co `experiment_duplicate_rows`; dowód: `DATA_FAILED` z „columns outside the contract: grid_size” i „goes into `setting`”.
+- Testy: `tests/verification/test_results_with_settings.py` (3); `test_model_tier_routing` sprawdza mechaniczność na komunikacie generowanym przez `agent_texts`, nie na przepisanym tekście.
+
+## §LII.4. Otwarte
+
+- Moduł wykresów nie dostał osobnej wskazówki, jak rysować przekroje z `setting` (czyta `results.csv` jak każdy kod) — do obserwacji w przebiegu 03.
+- Pomysł użytkownika na przyszłość: przebudowa typu wyników na rekordy „nazwa, wartość, …” — nie ruszane.
+- `ref_compiler.py` ma 490 linii (przed zmianą 476).

@@ -7,7 +7,7 @@ import type { CommitSummary, RunBundle } from '../shared/types/run'
 import type { IndexPack, PackedFile, RunPack } from '../shared/types/snapshot'
 import { INDEX_PACK, runPackKey } from '../shared/utils/snapshot'
 
-const BASE = process.env.VIEWER_URL ?? 'http://127.0.0.1:3000'
+const BASE = process.env.VIEWER_URL ?? 'http://127.0.0.1:3100'
 const OUT = '.snapshot'
 const PARALLEL = 16
 

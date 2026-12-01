@@ -1,0 +1,428 @@
+{
+  "failed": [
+    "src/detectors.py"
+  ],
+  "files": {
+    "src/parameters.py": {
+      "file": "src/parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "src/data_generator.py",
+        "src/detectors.py",
+        "src/experiment.py",
+        "src/figures.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 13,
+      "fingerprint": "e13b03e2598fc6b37222b5f71601ef53be794926812f6468334505956990a1ab",
+      "imports": [],
+      "constants": [
+        "N_CHANNELS",
+        "N_TIMESTEPS",
+        "N_REPETITIONS",
+        "SEEDS",
+        "ENSEMBLE_SIZE",
+        "N_SUBSPACES",
+        "ANOMALY_RATE",
+        "Z_THRESHOLD",
+        "FIGURE_SIZE",
+        "FIGURE_DPI"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "src/data_generator.py": {
+      "file": "src/data_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "src/parameters.py": [
+          "ANOMALY_RATE",
+          "N_CHANNELS",
+          "N_TIMESTEPS"
+        ]
+      },
+      "used_by": [
+        "src/experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 48,
+      "fingerprint": "0081549f6db209bfe5f341a996743094f4249ea78350c6bd68044439d2ecd247",
+      "imports": [
+        "import numpy as np",
+        "from src.parameters import N_CHANNELS, N_TIMESTEPS, ANOMALY_RATE"
+      ],
+      "constants": [
+        "_BASE_MEANS",
+        "_BASE_STD",
+        "_ANOMALY_AMPLITUDE",
+        "_INTENSITY_MIN",
+        "_INTENSITY_MAX"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_telemetry",
+          "signature": "generate_telemetry(seed: int) -> tuple[list[list[float]], list[int]]",
+          "docstring": "Generates synthetic physiological telemetry data with injected anomalies.",
+          "calls": [
+            "int",
+            "labels.tolist",
+            "np.random.default_rng",
+            "np.zeros",
+            "rng.choice",
+            "rng.normal",
+            "rng.uniform",
+            "telemetry.tolist"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_telemetry": "Creates a NumPy random number generator from the seed and generates a (N_TIMESTEPS, N_CHANNELS) array of normally distributed values using hardcoded base means and standard deviations. It randomly selects indices for anomalies, shifts the telemetry at those indices by a random direction and intensity multiplied by hardcoded anomaly amplitudes, and sets the corresponding labels to 1. Returns a tupl"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_telemetry: The hardcoded constants for base means, standard deviations, and anomaly amplitudes (5 channels) are not derived from N_CHANNELS, so changing N_CHANNELS to a value other than 5 will cause a shape mismatch or incorrect data generation."
+        ]
+      }
+    },
+    "src/detectors.py": {
+      "file": "src/detectors.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 4,
+      "uses": {
+        "src/parameters.py": [
+          "N_CHANNELS",
+          "N_SUBSPACES",
+          "Z_THRESHOLD"
+        ]
+      },
+      "used_by": [
+        "src/experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_detectors.py",
+          "state": "spec"
+        }
+      ],
+      "errors": [
+        "src/detectors.py > EnsembleDetector.detect, line 45: `return (scores / n_subspaces > VOTE_RATIO).astype(int).tolist()` -- F821 Undefined name `VOTE_RATIO`"
+      ],
+      "parses": true,
+      "lines": 67,
+      "fingerprint": "b82ec705db8a9c51ddc43d7a12c53ccfe8c8068f0893e519b89ce45f6dd27a12",
+      "imports": [
+        "import random",
+        "import numpy as np",
+        "from src.parameters import N_CHANNELS, Z_THRESHOLD"
+      ],
+      "constants": [
+        "N_SUBSPACE_DIVISOR",
+        "N_SUBSPACE_MIN_SIZE",
+        "N_AXIS_TIMESTEPS",
+        "N_AXIS_CHANNELS",
+        "EPSILON"
+      ],
+      "classes": [
+        {
+          "name": "EnsembleDetector",
+          "bases": [],
+          "attributes": []
+        },
+        {
+          "name": "ZScoreDetector",
+          "bases": [],
+          "attributes": []
+        }
+      ],
+      "functions": [
+        {
+          "name": "EnsembleDetector.__init__",
+          "signature": "__init__(self, n_subspaces: int, seed: int) -> None",
+          "docstring": "Initializes the ensemble detector with the specified number of subspaces and a fixed random seed for deterministic behavior across runs.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.sample",
+            "self.subspace_indices.append"
+          ],
+          "raises": []
+        },
+        {
+          "name": "EnsembleDetector.detect",
+          "signature": "detect(self, signals: list[list[float]]) -> list[int]",
+          "docstring": "Analyzes the telemetry signals and returns a list of binary labels (0 for normal, 1 for anomaly) with a length equal to the number of timest",
+          "calls": [
+            "(scores / n_subspaces > VOTE_RATIO).astype",
+            "(scores / n_subspaces > VOTE_RATIO).astype(int).tolist",
+            "is_anomaly.astype",
+            "len",
+            "np.abs",
+            "np.any",
+            "np.array",
+            "np.where",
+            "np.zeros",
+            "sub_data.mean",
+            "sub_data.std"
+          ],
+          "raises": []
+        },
+        {
+          "name": "ZScoreDetector.__init__",
+          "signature": "__init__(self, threshold: float) -> None",
+          "docstring": "Initializes the detector with the Z-score threshold for flagging anomalies.",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "ZScoreDetector.detect",
+          "signature": "detect(self, signals: list[list[float]]) -> list[int]",
+          "docstring": "Analyzes the telemetry signals and returns a list of binary labels (0 for normal, 1 for anomaly) with a length equal to the number of timest",
+          "calls": [
+            "data.mean",
+            "data.std",
+            "is_anomaly.astype",
+            "is_anomaly.astype(int).tolist",
+            "len",
+            "np.abs",
+            "np.any",
+            "np.array"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "EnsembleDetector.__init__": "Takes the number of subspaces and a random seed. Stores these values and generates a list of random channel index subsets of size N_CHANNELS // 2 (minimum 1) using the seeded RNG.",
+          "EnsembleDetector.detect": "Takes a list of signal lists. Computes per-subspace z-scores relative to per-subspace channel means/stds, counts how many subspaces flag each timestep as anomalous, and attempts to return a list of binary integers based on a vote ratio threshold.",
+          "ZScoreDetector.__init__": "Takes a float threshold. Stores the threshold for use in anomaly detection.",
+          "ZScoreDetector.detect": "Takes a list of signal lists. Computes global z-scores across the entire dataset (global mean/std), flags timesteps where any channel exceeds the threshold, and returns a list of binary integers."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "EnsembleDetector.detect: Uses undefined name VOTE_RATIO, causing a NameError at runtime.",
+          "EnsembleDetector.__init__: Does not import N_SUBSPACES as declared in the planned interface, though it uses N_CHANNELS.",
+          "ZScoreDetector.detect: Uses global statistics (mean/std over all data) rather than per-timestep or per-channel independent statistics, which may not match the expected baseline behavior."
+        ]
+      }
+    },
+    "src/evaluation.py": {
+      "file": "src/evaluation.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "src/experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluation.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 58,
+      "fingerprint": "cf089a09b3b58ab23a7070f2da0727f9435957cd58a210238ad516390cbad10e",
+      "imports": [
+        "from typing import Dict, List"
+      ],
+      "constants": [
+        "POSITIVE_THRESHOLD",
+        "POSITIVE_LABEL",
+        "F1_FACTOR"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "calculate_metrics",
+          "signature": "calculate_metrics(predictions: List[int], ground_truth: List[int]) -> Dict[str, float]",
+          "docstring": "Computes detection metrics for binary anomaly classification.",
+          "calls": [
+            "ValueError",
+            "len",
+            "zip"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "calculate_metrics": "Validates that input lists are equal in length, raising a ValueError if not, and returns a zero-filled dictionary if the lists are empty. Iterates through the paired lists to count true positives, false positives, true negatives, and false negatives, treating any prediction >= 1.0 as positive and ground truth == 1.0 as positive. Returns a dictionary with keys 'F1_score', 'Sensitivity', and 'False_"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "calculate_metrics: Uses '>=' against POSITIVE_THRESHOLD (1.0) for predictions, meaning values greater than 1 are treated as positives, whereas the docstring specifies binary 0/1 inputs where 1 indicates anomaly."
+        ]
+      }
+    },
+    "src/experiment.py": {
+      "file": "src/experiment.py",
+      "kind": "entry",
+      "state": "stub",
+      "implemented": false,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "src/parameters.py": [
+          "ENSEMBLE_SIZE",
+          "N_REPETITIONS",
+          "SEEDS",
+          "Z_THRESHOLD"
+        ],
+        "src/data_generator.py": [
+          "generate_telemetry"
+        ],
+        "src/detectors.py": [
+          "EnsembleDetector",
+          "ZScoreDetector"
+        ],
+        "src/evaluation.py": [
+          "calculate_metrics"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "behavior": {}
+    },
+    "src/figures.py": {
+      "file": "src/figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "src/parameters.py": [
+          "FIGURE_DPI",
+          "FIGURE_SIZE"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 108,
+      "fingerprint": "dd90ff3fb46ea7609c5e9b557ca7b158b24734f9b5db357b671930ba95f357f5",
+      "imports": [
+        "import os",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import pandas as pd",
+        "from src.parameters import FIGURE_SIZE, FIGURE_DPI"
+      ],
+      "constants": [
+        "METRIC_F1",
+        "METRIC_SENSITIVITY",
+        "METRIC_FPR",
+        "METRICS",
+        "RESULTS_FILE",
+        "FIGURES_DIR",
+        "PERF_FIG_NAME",
+        "VAR_FIG_NAME"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_load_results",
+          "signature": "_load_results() -> pd.DataFrame",
+          "docstring": "Loads the tidy results CSV from the workspace root.",
+          "calls": [
+            "pd.read_csv"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_aggregate_by_method",
+          "signature": "_aggregate_by_method(data: pd.DataFrame, metric: str) -> dict[str, tuple[float, float]]",
+          "docstring": "Returns mean and std of a metric for each method, aggregated over settings and runs.",
+          "calls": [
+            "data[data['metric'] == metric].groupby",
+            "grouped.get_group",
+            "grouped.get_group(m).mean",
+            "grouped.get_group(m).std",
+            "grp['std_dev'].mean",
+            "grp['value'].mean",
+            "grp['value'].std",
+            "subset.groupby",
+            "subset['setting'].isna"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Loads results.csv from the workspace root and generates figures in the 'figures/' directory.",
+          "calls": [
+            "_aggregate_by_method",
+            "_load_results",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_title",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "ax2.bar",
+            "ax2.legend",
+            "ax2.set_title",
+            "ax2.set_xticklabels"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_load_results": "Reads the file 'results.csv' from the current working directory using pandas. Returns the resulting DataFrame.",
+          "_aggregate_by_method": "Filters the input DataFrame for a specific metric and rows where 'setting' is NaN or an empty string. Groups by 'method' to calculate the mean of 'value' and the mean of 'std_dev' (or the std of 'value' if 'std_dev' is absent), returning a dictionary mapping methods to (mean, std) tuples.",
+          "generate_figures": "Loads data and creates two grouped bar charts ('performance_comparison.png' and 'variance_analysis.png') in the 'figures' directory. Iterates over methods and metrics to populate the charts, defaulting to zero for missing data points, and saves them using the global FIGURE_SIZE and FIGURE_DPI."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_load_results: Reads from the current working directory rather than the workspace root, which will fail if the script is executed from a different path.",
+          "_aggregate_by_method: Silently returns empty statistics (via the 0.0 fallback in generate_figures) if the 'setting' column is missing or if the filtering logic removes all rows, rather than raising an error or logging a warning.",
+          "generate_figures: Iterates over all methods found in the data, not just the two specified in the docstring (ensemble_detector, zscore_detector), potentially creating charts with an undefined number of bars."
+        ]
+      }
+    }
+  }
+}

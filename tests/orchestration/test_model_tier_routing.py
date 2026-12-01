@@ -101,8 +101,9 @@ def test_a_failure_is_mechanical_when_every_finding_names_its_own_fix() -> None:
     ruff = "Ruff lint failure: core.py:42:5: F821 Undefined name `np`"
     assert is_mechanical_failure([ruff]) and is_mechanical_failure([ruff, "Syntax error in core.py: invalid syntax"])
     assert is_mechanical_failure(["Import error in core.py: cannot import name 'x'"])
-    csv = "results.csv lacks the columns std_dev. The file has exactly the columns method,metric,value (optional std_dev,n_runs)"
-    assert is_mechanical_failure([csv])
+    from adk.orchestration import agent_texts as texts
+
+    assert is_mechanical_failure([texts.results_format_broken(["value"], [], [])])  # the harness's own wording
     logic = "Pytest failure: FAILED tests/test_core.py::test_winner - AssertionError: assert 'X' == 'O'"
     assert not is_mechanical_failure([logic]) and not is_mechanical_failure([ruff, logic]) and not is_mechanical_failure([])
 

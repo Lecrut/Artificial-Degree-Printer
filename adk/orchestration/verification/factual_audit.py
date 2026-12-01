@@ -19,8 +19,10 @@ from adk.orchestration.verification.failure_kinds import _collect_report_issues
 
 
 _ROMAN = {"i": 1, "v": 5, "x": 10}
-_TEX_ERROR = re.compile(r"(thesis\.compiled\.tex):(\d+):\s*(.+)")
-_TEX_SECTIONING = re.compile(r"^\\(?:chapter|section)\{")
+# §XLVII H1: during the run the harness compiles `thesis.tex`; only publishing compiles `thesis.compiled.tex`.
+_TEX_ERROR = re.compile(r"(thesis(?:\.compiled)?\.tex):(\d+):\s*(.+)")
+_TEX_CHAPTER = re.compile(r"^\\chapter\*?\{")
+_TEX_SECTION = re.compile(r"^\\section\*?\{")
 _MD_CHAPTER = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
 LINE_SHOWN = 200
 
@@ -30,13 +32,14 @@ def pdf_error_location(log_text: str, workspace: Path) -> str:
     line. The k-th chapter heading of the compiled TeX is the k-th `## ` chapter of thesis.md. Empty when the log
     names no line of the thesis (§XLII.3.3)."""
     m = _TEX_ERROR.search(log_text)
-    tex = workspace / "thesis.compiled.tex"
-    if not m or not tex.is_file():
+    if not m or not (tex := workspace / m.group(1)).is_file():
         return ""
     lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()
     number = int(m.group(2))
     shown = lines[number - 1].strip()[:LINE_SHOWN] if 0 < number <= len(lines) else ""
-    heading_index = sum(1 for line in lines[: max(number - 1, 0)] if _TEX_SECTIONING.match(line))
+    # A thesis template: chapters are `\chapter` and `###` becomes `\section`; a paper: chapters are `\section`.
+    sectioning = _TEX_CHAPTER if any(_TEX_CHAPTER.match(line) for line in lines) else _TEX_SECTION
+    heading_index = sum(1 for line in lines[: max(number - 1, 0)] if sectioning.match(line))
     md = workspace / "thesis.md"
     headings = _MD_CHAPTER.findall(md.read_text(encoding="utf-8", errors="replace")) if md.is_file() else []
     if heading_index == 0 or heading_index > len(headings):
@@ -45,10 +48,25 @@ def pdf_error_location(log_text: str, workspace: Path) -> str:
     return texts.pdf_error_in_chapter(chapter, shown, m.group(3).strip())
 
 
+def _error_excerpt(log_text: str, context: int = 6) -> str:
+    """The TeX error (`! …` with the lines after it, which name the input line) instead of the log's tail: in 02 and 04
+    of 30.11 the error stood after ~50 harmless `Citation … undefined` warnings of a 4000-character tail (§XLVII H2)."""
+    lines = log_text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.startswith("!")), None)
+    if start is None:
+        start = next((i for i, line in enumerate(lines) if line.startswith("error:")), None)
+    if start is None:
+        return log_text[-1500:]
+    return "\n".join(lines[start : start + context])
+
+
 def _chapter_number(heading: str) -> int | None:
     """The number in `Rozdział 3`, `Chapter 3`, `Rozdział III` or a leading `2.` (03 of 29.11: `## 2. Literatura i luka
     badawcza` was no chapter for any check); None without one."""
-    found = re.search(r"(?:rozdzia[łl]|chapter)\s+(\d+|[ivx]+)\b", heading.lower()) or re.match(r"\s*(\d+)[.:)]\s", heading)
+    # §XLVII H11: a paper numbers its chapters `Section III` or `IV. Eksperymenty` (04 of 30.11).
+    found = re.search(r"(?:rozdzia[łl]|chapter|section)\s+(\d+|[ivx]+)\b", heading.lower()) or re.match(
+        r"\s*(\d+|[ivx]+)[.:)]\s", heading.lower()
+    )
     if not found:
         return None
     token = found.group(1)
@@ -195,6 +213,6 @@ class FactualAuditMixin:
         log_path = self.workspace_dir / "logs" / "tectonic.log"
         full_log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
         located = pdf_error_location(full_log, self.workspace_dir)
-        log_text = full_log[-4000:] if full_log else texts.NO_TECTONIC_LOG
+        log_text = _error_excerpt(full_log) if full_log else texts.NO_TECTONIC_LOG
         # §XLII.3.3: the place first — three rebuilds of 02 (28.11) got only the tail of the log and changed nothing.
         return {"status": "FAIL", "issues": [f"{texts.PDF_FAILED}.{' ' + located if located else ''}\n{log_text}"]}

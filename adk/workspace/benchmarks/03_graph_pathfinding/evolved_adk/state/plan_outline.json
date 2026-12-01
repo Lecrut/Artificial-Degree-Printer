@@ -2,49 +2,64 @@
   "modules": [
     {
       "file": "config.py",
-      "purpose": "Holds all research parameters (grid sizes, obstacle densities, seeds, repetitions, heuristic weights) that define the experimental protocol and are reported in the thesis.",
+      "purpose": "Defines the base grid size, obstacle density, and seed for the spatial grid environment.",
       "depends_on": [],
       "provides": [
         "SEED",
         "GRID_SIZE",
-        "OBSTACLE_DENSITY",
-        "GRID_SIZES",
-        "OBSTACLE_DENSITIES",
-        "WEIGHTS",
-        "NUM_SEEDS",
-        "REPS_PER_CONFIG",
-        "SUCCESS_CRITERION"
+        "OBSTACLE_DENSITY"
       ]
     },
     {
       "file": "core.py",
-      "purpose": "Provides the baseline grid generation and Dijkstra pathfinding implementation on 8-connected grids, which serves as the reference method for comparison.",
+      "purpose": "Generates the obstacle grid and implements the baseline Dijkstra pathfinding algorithm for 8-connected movement.",
       "depends_on": [
         "config.py"
       ],
       "provides": [
-        "generate_obstacle_grid(size: int, density: float, seed: int) -> list[list[int]]",
-        "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]"
+        "generate_obstacle_grid(size, density, seed) -> list[list[int]]",
+        "search_grid(grid, start, goal) -> tuple[float, int]"
       ]
     },
     {
-      "file": "octile.py",
-      "purpose": "Implements the weighted Octile A* search algorithm, using the octile distance heuristic to optimize the number of expanded nodes on 8-connected grids.",
+      "file": "params.py",
+      "purpose": "Holds the research parameters for the experiment: grid sizes, obstacle densities, A* weight values, start/goal positions, repetitions, and seeds.",
+      "depends_on": [],
+      "provides": [
+        "SIZES",
+        "DENSITIES",
+        "WEIGHTS",
+        "START",
+        "GOAL",
+        "REPS",
+        "SEEDS"
+      ]
+    },
+    {
+      "file": "heuristics.py",
+      "purpose": "Computes the octile distance heuristic for the 8-connected grid to guide the A* search.",
+      "depends_on": [],
+      "provides": [
+        "octile_distance(pos, goal) -> float"
+      ]
+    },
+    {
+      "file": "octile_a_star.py",
+      "purpose": "Implements the weighted A* pathfinding algorithm using the octile distance heuristic with a configurable weight.",
       "depends_on": [
-        "config.py"
+        "heuristics.py"
       ],
       "provides": [
-        "octile_distance(start: tuple[int, int], goal: tuple[int, int]) -> float",
-        "weighted_a_star(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]"
+        "weighted_octile_a_star(grid, start, goal, weight) -> tuple[float, int]"
       ]
     },
     {
       "file": "experiment.py",
-      "purpose": "Orchestrates the research experiment by iterating over grid configurations and method weights, comparing expanded nodes and path costs, and writing the results to results.csv.",
+      "purpose": "Orchestrates the experimental evaluation by running the baseline and proposed algorithms across all parameter combinations and writing the aggregated results to results.csv.",
       "depends_on": [
-        "config.py",
+        "params.py",
         "core.py",
-        "octile.py"
+        "octile_a_star.py"
       ],
       "provides": [
         "run_experiment() -> None"
@@ -52,56 +67,54 @@
     },
     {
       "file": "figures.py",
-      "purpose": "Generates publication-quality plots comparing the performance of the baseline and proposed methods based on results.csv, handling data aggregation and rendering with reproducibility.",
-      "depends_on": [
-        "config.py"
-      ],
+      "purpose": "Generates comparative visualizations of node expansions and sub-optimality from the experimental results for the IEEE paper.",
+      "depends_on": [],
       "provides": [
-        "generate_figures() -> None"
+        "make_figures() -> None"
       ]
     }
   ],
   "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:generate_figures",
+  "plots": "figures.py:make_figures",
   "academic_blueprint": {
     "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
-    "thesis_statement": "Ważony algorytm A* wykorzystujący heurystykę oktylową rozwija istotnie mniej węzłów niż algorytm Dijkstry przy zachowaniu ścieżek o zbliżonej długości (optimalności) na siatkach przestrzennych z przeszkodami.",
-    "baseline_comparison": "Algorytm Dijkstry (implementacja bazowa w module core.py) jest porównywany z ważonym A* (wagi 1.0, 1.5, 2.0) na identycznych instancjach siatek i konfiguracjach start/cel.",
-    "baseline_source": "none: The task requires comparing the new method against the existing baseline implementation (Dijkstra) rather than a specific published method that must be re-implemented.",
-    "parameters": "config.py",
+    "thesis_statement": "Ważony algorytm A* z metryką oktylową rozwija istotnie mniej węzłów niż algorytm Dijkstry na siatkach przestrzennych, kosztem ograniczonego wzrostu podoptymalności ścieżki.",
+    "baseline_comparison": "Porównanie z algorytmem Dijkstry (z istniejącego modułu core.py) na identycznych siatkach i parametrach, mierzony przez liczbę rozwiniętych węzłów i stopień podoptymalności.",
+    "baseline_source": "none: baseline is the Dijkstra implementation from the provided existing project (core.py).",
+    "parameters": "params.py",
     "metrics": [
       "expanded_nodes",
-      "path_cost"
+      "suboptimality"
     ],
     "planned_chapters": [
       {
         "index": 1,
-        "title": "Wprowadzenie i opis problemu",
-        "focus": "Sformułowanie problemu optymalizacji ścieżek na siatkach, wprowadzenie algorytmów Dijkstry i A*, postawienie tezy o efektywności heurystyki oktylowej i określenie zakresu eksperymentu.",
+        "title": "Introduction",
+        "focus": "Problem of pathfinding on spatial grids, the trade-off between optimality and search efficiency, and the objective of comparing weighted A* with Dijkstra.",
         "role": "introduction"
       },
       {
         "index": 2,
-        "title": "Podstawy teoretyczne",
-        "focus": "Omówienie metryki oktylowej, warunków dopuszczalności heurystyk (admissibility) i własności ważonego A* (weighted A*) w kontekście kompromisu między szybkością a optymalnością.",
+        "title": "Related Work",
+        "focus": "Overview of Dijkstra's algorithm, A* with admissible heuristics (octile distance), and weighted A* in the literature.",
         "role": "literature"
       },
       {
         "index": 3,
-        "title": "Model eksperymentu i implementacja",
-        "focus": "Opis architektury modułowej kodu, parametrów eksperymentalnych (rozmiary siatek, gęstości przeszkód, wagi), protokołu pomiaru liczby rozwiniętych węzłów i kosztu ścieżki.",
+        "title": "Methodology",
+        "focus": "Formal description of the weighted A* algorithm with octile heuristic, the experimental setup (grid generation, parameter ranges, and metrics).",
         "role": "method"
       },
       {
         "index": 4,
-        "title": "Wyniki eksperymentu",
-        "focus": "Prezentacja wyników licznych powtórzeń losowych, analiza statystyczna średnich i odchyleń, wykresy porównujące liczbę rozwiniętych węzłów i koszty ścieżek dla różnych wag.",
+        "title": "Experimental Results",
+        "focus": "Presentation of the quantitative results: number of expanded nodes and sub-optimality ratios across different grid sizes, densities, and heuristic weights.",
         "role": "experiments"
       },
       {
         "index": 5,
-        "title": "Wnioski",
-        "focus": "Sformułowanie odpowiedzi na postawioną tezę na podstawie wyników, omówienie ograniczeń metody oraz wskazanie kierunków dalszych badań (np. adaptacyjne dobieranie wagi).",
+        "title": "Conclusions",
+        "focus": "Summary of findings, verification of the thesis statement, and discussion of the trade-off and limitations of the weighted approach.",
         "role": "conclusions"
       }
     ]

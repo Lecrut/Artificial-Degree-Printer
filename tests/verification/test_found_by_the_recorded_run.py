@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from adk.orchestration.building.write_gate import _numbered_chapter_title
+from adk.orchestration.building.document_write import _numbered_chapter_title
 from adk.orchestration.verification.findings import repair_findings
 from adk.orchestration.verification.thesis_checks import chapter_sections
 from adk.tools.verification.literal_numbers import project_values
@@ -108,6 +108,7 @@ def test_a_pointer_broken_in_a_verified_chapter_sends_that_chapter_back_not_the_
     """The mock of 02: chapter 1 pointed at core.py before it existed (the check waited); chapters 3-6 then failed on
     it, four times each, and none of their writers could remove it."""
     from adk.hypergraph import load, save
+    from adk.mocks.agents import METHOD_DIAGRAM
     from adk.orchestration.common import _RunState
 
     orch = _orch(tmp_path)
@@ -117,7 +118,7 @@ def test_a_pointer_broken_in_a_verified_chapter_sends_that_chapter_back_not_the_
     save(h, orch.hypergraph_path)
     (orch.workspace_dir / "core.py").write_text("def value() -> int:\n    return 1\n", encoding="utf-8")
     (orch.workspace_dir / "thesis.md").write_text(
-        "## Rozdział 1: Wprowadzenie\nZob. \\ref_ast{core.py:no_such_symbol}.\n\n## Rozdział 2: Metoda\nZob. \\ref_ast{core.py:value}.\n",
+        "## Rozdział 1: Wprowadzenie\nZob. \\ref_ast{core.py:no_such_symbol}.\n\n## Rozdział 2: Metoda\nZob. \\ref_ast{core.py:value}." + METHOD_DIAGRAM + "\n",
         encoding="utf-8",
     )
     tasks = [

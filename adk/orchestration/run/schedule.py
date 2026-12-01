@@ -48,7 +48,11 @@ class SchedulerMixin:
         changed: dict[str, tuple[str, str]] = self.__dict__.get("_conclusions_changed") or {}
         broken: dict[str, list[str]] = self.__dict__.get("_pointers_broken") or {}  # step._send_back_chapters_with
         notes = {v: ("CONCLUSIONS_CHANGED", texts.results_conclusions_changed(was, now)) for v, (was, now) in changed.items()}
-        notes.update({v: ("POINTER_BROKEN", texts.chapter_pointers_broken(found)) for v, found in broken.items()})
+        # Both at once (a re-plan renamed the methods, §LI): the broken pointers first, then what the comparisons say now.
+        notes.update({
+            v: ("POINTER_BROKEN", texts.chapter_pointers_broken(found) + (texts.results_conclusions_changed(*changed[v], pointers_broken=True) if v in changed else ""))
+            for v, found in broken.items()
+        })
         changed.clear()
         broken.clear()
         open_vertices = {self._task_vertex(t) for t in state.tasks if t.get("status") in _OPEN}

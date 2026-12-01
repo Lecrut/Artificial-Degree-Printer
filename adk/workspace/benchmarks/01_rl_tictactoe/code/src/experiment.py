@@ -1,37 +1,95 @@
-"""Executes the Q-Learning training and evaluation experiment for Tic-Tac-Toe, aggregating results across multiple seeds and writing them to a CSV file."""
-import pandas as pd
-import numpy as np
-from src.trainer import train_agent
-from src.evaluator import evaluate_agents
-from src.q_agent import QLearningAgent
-from src.random_agent import RandomAgent
-from academic_blueprint.parameters import SEEDS, EVALUATION_EPISODES, TRAINING_EPISODES
+"""Orchestrates the training and evaluation of Q-Learning and Random agents in Tic-Tac-Toe, aggregating results into CSV files."""
+import random
+import csv
+import os
+from src.parameters import ALPHA, GAMMA, EPS_START, EPS_END, EPS_DECAY, TRAIN_EPISODES, EVAL_EPISODES, NUM_SEEDS, MAX_STEPS
+from src.environment import TicTacToeEnv
+from src.agents import QLearningAgent, RandomAgent
 
 def run_experiment() -> None:
-    """Runs the full experiment pipeline: for each seed in SEEDS, trains a QLearningAgent and evaluates it, and evaluates a RandomAgent baseline. Computes the mean and standard deviation of 'win_rate' and 'draw_rate' for both methods (q_learning, random_agent) across seeds. Writes results to 'results.csv' in the workspace root with columns 'method', 'metric', 'value', 'std_dev', and 'n_runs', containing one row for each method-metric combination."""
-    q_win_rates: list[float] = []
-    q_draw_rates: list[float] = []
-    random_win_rates: list[float] = []
-    random_draw_rates: list[float] = []
-    for seed in SEEDS:
-        agent = train_agent(episode_count=TRAINING_EPISODES, seed=seed)
-        q_results = evaluate_agents(agent, seed=seed)
-        q_win_rates.append(q_results['win_rate'])
-        q_draw_rates.append(q_results['draw_rate'])
-        random_agent = RandomAgent(seed=seed)
-        random_results = evaluate_agents(random_agent, seed=seed)
-        random_win_rates.append(random_results['win_rate'])
-        random_draw_rates.append(random_results['draw_rate'])
-    data: list[dict[str, object]] = []
-    n_runs: int = len(SEEDS)
-
-    def _add_metric(method: str, metric: str, values: list[float]) -> None:
-        mean_val: float = float(np.mean(values))
-        std_val: float = float(np.std(values, ddof=0))
-        data.append({'method': method, 'metric': metric, 'value': mean_val, 'std_dev': std_val, 'n_runs': n_runs})
-    _add_metric('q_learning', 'win_rate', q_win_rates)
-    _add_metric('q_learning', 'draw_rate', q_draw_rates)
-    _add_metric('random_agent', 'win_rate', random_win_rates)
-    _add_metric('random_agent', 'draw_rate', random_draw_rates)
-    df = pd.DataFrame(data)
-    df.to_csv('results.csv', index=False)
+    """Executes the full experiment: trains and evaluates QLearningAgent and RandomAgent across NUM_SEEDS seeds, and writes the results to 'results.csv' and 'learning_curve.csv'."""
+    methods: tuple[str, str] = ('q_learning', 'random')
+    metrics: tuple[str, str, str, str] = ('win_rate', 'draw_rate', 'loss_rate', 'learning_curve')
+    results: dict[str, dict[str, list[float]]] = {m: {met: [] for met in metrics} for m in methods}
+    curve_series: dict[int, dict[str, list[float]]] = {s: {} for s in range(NUM_SEEDS)}
+    for seed in range(NUM_SEEDS):
+        random.seed(seed)
+        for method_name in methods:
+            if method_name == 'q_learning':
+                agent: QLearningAgent = QLearningAgent(ALPHA, GAMMA, EPS_START)
+            else:
+                agent: RandomAgent = RandomAgent()
+            episode_rewards: list[float] = []
+            for ep in range(TRAIN_EPISODES):
+                env = TicTacToeEnv()
+                state = env.reset()
+                episode_reward: float = 0.0
+                for _ in range(MAX_STEPS):
+                    if env.game_over:
+                        break
+                    valid_actions = env.get_valid_actions()
+                    if not valid_actions:
+                        break
+                    action = agent.choose_action(state, valid_actions, greedy=False)
+                    next_state, reward, done = env.step(action)
+                    agent.update(state, action, reward, next_state, done)
+                    state = next_state
+                    episode_reward += reward
+                episode_rewards.append(episode_reward)
+            curve_series[seed][method_name] = episode_rewards
+            mean_training_reward = sum(episode_rewards) / len(episode_rewards) if episode_rewards else 0.0
+            results[method_name]['learning_curve'].append(mean_training_reward)
+            if method_name == 'q_learning':
+                agent.reset_epsilon()
+            wins: int = 0
+            draws: int = 0
+            losses: int = 0
+            for _ in range(EVAL_EPISODES):
+                env = TicTacToeEnv()
+                state = env.reset()
+                done: bool = False
+                while not done and (not env.game_over):
+                    valid_actions = env.get_valid_actions()
+                    if not valid_actions:
+                        done = True
+                        break
+                    if method_name == 'q_learning':
+                        action = agent.choose_action(state, valid_actions, greedy=True)
+                    else:
+                        action = agent.choose_action(state, valid_actions, greedy=False)
+                    next_state, _, done = env.step(action)
+                    state = next_state
+                if not env.game_over:
+                    result = 'draw'
+                else:
+                    result = env.get_game_result(1)
+                if result == 'win':
+                    wins += 1
+                elif result == 'draw':
+                    draws += 1
+                else:
+                    losses += 1
+            results[method_name]['win_rate'].append(wins / EVAL_EPISODES)
+            results[method_name]['draw_rate'].append(draws / EVAL_EPISODES)
+            results[method_name]['loss_rate'].append(losses / EVAL_EPISODES)
+    with open('results.csv', 'w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(['method', 'metric', 'value', 'std_dev', 'n_runs', 'setting'])
+        for method in methods:
+            for metric in metrics:
+                vals: list[float] = results[method][metric]
+                if not vals:
+                    continue
+                mean_val: float = sum(vals) / len(vals)
+                std_val: float = (sum(((v - mean_val) ** 2 for v in vals)) / len(vals)) ** 0.5
+                writer.writerow([method, metric, mean_val, std_val, len(vals), ''])
+                for i, val in enumerate(vals):
+                    writer.writerow([method, metric, val, 0.0, 1, f'seed={i}'])
+    with open('learning_curve.csv', 'w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(['method', 'seed', 'episode', 'reward'])
+        for seed in range(NUM_SEEDS):
+            for method in methods:
+                rewards = curve_series[seed].get(method, [])
+                for ep_idx, reward in enumerate(rewards):
+                    writer.writerow([method, seed, ep_idx, reward])

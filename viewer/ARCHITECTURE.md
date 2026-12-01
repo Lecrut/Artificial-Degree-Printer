@@ -30,7 +30,7 @@ Poza zakresem: edycja czegokolwiek w `adk/`, czytanie `.env`. Praca na innym kom
 | Wykresy | ECharts przez `vue-echarts` (tylko porównanie; rejestrowane tylko linie i słupki) | `echarts` 6.1.0, `vue-echarts` 8.3.2 |
 | Narzędzia | Bun (instalacja, uruchamianie, testy `bun test`), ESLint przez `@nuxt/eslint` | `bun` 1.3, `@nuxt/eslint` 1.17.0, `eslint` 10.14.0 |
 
-Uruchomienie: `cd viewer && bun install && bun run dev` (port 3000, tylko `127.0.0.1`). Kontrola: `bun run lint`, `bun run typecheck`, `bun test`.
+Uruchomienie: `cd viewer && bun install && bun run dev` (port 3100, tylko `127.0.0.1`; 3000 zajmuje inna aplikacja). Kontrola: `bun run lint`, `bun run typecheck`, `bun test`.
 
 Storybook: `bun run storybook` (port 6006) — `@nuxtjs/storybook` 10.0.3 / `storybook` 10.6.5, framework `@storybook-vue/nuxt` (startuje prawdziwą aplikację Nuxt, więc Vuetify, motyw i auto-importy działają jak w viewerze). Stories w `stories/*.stories.ts`, dane z prawdziwego przebiegu 18.11 w `stories/fixtures/` (`hypergraph.json`, `timeline.json`; `bun stories/fixtures/build.ts <events.jsonl>` odtwarza oś czasu). Vuetify jest tree-shakowany: komponenty `v-*` użyte w szablonach-stringach stories i dekoratora trzeba zaimportować z `vuetify/components`.
 
@@ -175,7 +175,7 @@ Strona `/flow` (tylko lokalnie, jak Na żywo: czyta `adk/agents/`): schemat blok
 
 ```
 viewer/
-  nuxt.config.ts            # vuetify-nuxt-module, @nuxt/eslint; ssr: false; 127.0.0.1:3000
+  nuxt.config.ts            # vuetify-nuxt-module, @nuxt/eslint; ssr: false; 127.0.0.1:3100
   vuetify.config.ts         # motyw „adk” (granat + szmaragd), ikony mdi-svg, domyślne propsy (zaokrąglenia)
   eslint.config.mjs         # zakaz style, limity linii
   shared/                   # bez Vue: wspólne dla serwera i klienta, testy *.test.ts obok

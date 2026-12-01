@@ -70,6 +70,11 @@ class RoutingMixin:
         if kind == "chapter":
             edge = h.edges.get(f"N:{vertex}")
             return (str(edge.spec.get("role") or "") or None) if edge else None
+        # The declared figures module is a role of its own: drawing fails differently from the method's code (02-04 of
+        # 30.11: MAGIC_NUMBER and axis labels in figures.py only), so a coder can be split by it.
+        run = h.edges.get("R:run")
+        if kind == "code" and run is not None and str(run.spec.get("plots") or "").partition(":")[0] == vertex:
+            return "figures"
         return _ROLE_OF_KIND.get(kind, kind)
 
     def _resolve_active_agent(self, preferred: Any, fallback: str = "seed_coder", role: str | None = None) -> str:

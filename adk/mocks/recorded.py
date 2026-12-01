@@ -13,7 +13,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from adk.mocks.agents import SimulatedAgents
+from adk.mocks.agents import SimulatedAgents, with_method_diagram
 from adk.mocks.staged import outline_from_plan, staged_answer
 
 _CHAPTER = re.compile(r"(?:chapter|rozdzia[lł])\s*(\d+)", re.I)
@@ -177,4 +177,6 @@ class RecordedProjectAgents(SimulatedAgents):
             answer["abstract"] = dict(rp.ABSTRACT)
         for mistake in self._next(f"thesis.md#ch{number}"):
             answer = rp.MISTAKES[mistake](answer)
-        return {**answer, "section_content": answer["section_content"].replace("{cite}", cite)}
+        if "section_content" not in answer:  # an answer of another shape (the whole document in `files`)
+            return answer
+        return with_method_diagram({**answer, "section_content": answer["section_content"].replace("{cite}", cite)}, payload)

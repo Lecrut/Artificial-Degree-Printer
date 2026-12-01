@@ -54,6 +54,32 @@ def _first_answer(payload: dict[str, Any]) -> bool:
     return not payload.get("rejected_answer") and not task.get("repair_of") and not payload.get("error_feedback")
 
 
+METHOD_DIAGRAM = (
+    "\n\n\\begin{figure}[htbp]\\centering\n"
+    "\\begin{tikzpicture}[node distance=1.2cm, every node/.style={draw, rounded corners, align=center}]\n"
+    "\\node (in) {Dane wej\u015bciowe};\n\\node (m) [below=of in] {Metoda};\n\\node (out) [below=of m] {Wyniki};\n"
+    "\\draw[-{Stealth}] (in) -- (m);\n\\draw[-{Stealth}] (m) -- (out);\n"
+    "\\end{tikzpicture}\n\\caption{Przep\u0142yw danych w metodzie.}\\label{fig:method_flow}\n\\end{figure}\n\n"
+    "Przep\u0142yw danych przedstawia Rysunek~\\ref{fig:method_flow}."
+)
+
+
+def with_method_diagram(answer: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+    """A writer that follows its prompt draws the diagram of the method in the `method` chapter (§L)."""
+    def drawn(text: str) -> str:
+        return text if "\\begin{tikzpicture}" in text else text + METHOD_DIAGRAM
+
+    if "section_content" in answer and (payload.get("chapter") or {}).get("role") == "method":
+        return {**answer, "section_content": drawn(answer["section_content"])}
+    planned = [c for c in payload.get("planned_chapters") or [] if isinstance(c, dict)]
+    method = next((int(c["index"]) for c in planned if c.get("role") == "method" and str(c.get("index", "")).isdigit()), None)
+    sections = answer.get("sections")
+    if isinstance(sections, list) and method and method <= len(sections):
+        sections = [{**s, "section_content": drawn(s["section_content"])} if i == method else s for i, s in enumerate(sections, 1)]
+        return {**answer, "sections": sections}
+    return answer
+
+
 class SimulatedAgents:
     """Callable installed with `set_llm_handler`: (agent, system prompt, payload, tier) -> answer."""
 
@@ -257,6 +283,17 @@ class SimulatedAgents:
                 "action": "MUTATE_AGENT", "decision": "MUTATE_AGENT", "agent_id": payload.get("failed_agent", "plan_module"),
                 "rule": "When you design an interface, state what every value means and who uses it, because the critic judges only what the interface states.",
             }
+        # A well-behaved architect (evolution_architect.md): roles it fails beside roles it does at the first try → split
+        # the failing roles off to a child of their own (§XLIX).
+        record = (payload.get("pattern") or {}).get("role_record") or {}
+        failing = sorted(r for r, c in record.items() if c.get("failed") or c.get("after_repair", 0) > c.get("first_try", 0))
+        doing_well = sorted(r for r in record if r not in failing and record[r].get("first_try"))
+        if failing and doing_well and not payload.get("split_agent_id"):
+            return {
+                "action": "SPLIT_AGENT", "decision": "SPLIT_AGENT", "agent_id": payload.get("failed_agent"),
+                "sub_specializations": [{"name": f"{failing[0]}_specialist", "roles": failing}, {"name": "generalist", "roles": doing_well}],
+                "rationale": f"fails at {', '.join(failing)}, does {', '.join(doing_well)} at the first try",
+            }
         if payload.get("split_agent_id") or int(payload.get("agent_failure_count", 0)) >= 2:
             return {
                 "action": "SPLIT_AGENT", "decision": "SPLIT_AGENT",
@@ -326,6 +363,9 @@ class SimulatedAgents:
         return self._writer(payload, first)
 
     def _writer(self, payload: dict[str, Any], first: bool) -> dict[str, Any]:
+        return with_method_diagram(self._writer_answer(payload, first), payload)
+
+    def _writer_answer(self, payload: dict[str, Any], first: bool) -> dict[str, Any]:
         sc = self.scenario
         task = payload.get("task") if isinstance(payload.get("task"), dict) else {}
         # A repair of a chapter targets thesis.md: its chapter is only in `task_context`.
@@ -337,6 +377,11 @@ class SimulatedAgents:
             if first and self._flaw("writer_bad_pointer"):
                 body = body + "\n\nZob. \\ref_ast{core.py:no_such_symbol}."
             answer: dict[str, Any] = {"section_title": title, "section_content": body, "summary": f"Wrote {title}."}
+        elif (anchor := str(task.get("target_node") or "").partition("#ch")[2]).isdigit() and isinstance(payload.get("chapter"), dict) and chapters:
+            # A planned chapter the fixture has no text of (the default scenario plans five, has one): the chapter asked
+            # for, under its planned title — answering with the fixture's own chapter put an unnumbered heading in its place.
+            title = f"Rozdział {anchor}: {payload['chapter'].get('title')}"
+            answer = {"section_title": title, "section_content": chapters[-1][1], "summary": f"Wrote {title}."}
         else:
             answer = {
                 "sections": [{"section_title": t, "section_content": c} for t, c in chapters],
