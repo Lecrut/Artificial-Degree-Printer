@@ -84,4 +84,4 @@ Optional in any form: `"contract_change": {"reason": "<why a contracted signatur
 Do not include conversational filler or explanatory prose outside the JSON object.
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a module requires a constant declared in another module, add an explicit import statement at the top of the current file, because the linter treats undeclared names as undefined regardless of the project's package structure.
+- **RULE**: When implementing a function that receives a game state, verify that the state is valid (contains a legal move or a terminal condition) before executing any logic that assumes a valid move exists, because unvalidated state assumptions lead to unhandled errors during execution.

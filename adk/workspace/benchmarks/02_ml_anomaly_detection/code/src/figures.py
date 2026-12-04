@@ -1,115 +1,256 @@
-"""Generates performance comparison and variance analysis figures from the experiment results."""
+"""Generates publication-quality figures for the thesis from the experiment results file."""
 import os
+
 import matplotlib
-matplotlib.use('Agg')
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
-from src.parameters import FIGURE_SIZE, FIGURE_DPI
 
-METRIC_F1 = 'F1_score'
-METRIC_SENSITIVITY = 'Sensitivity'
-METRIC_FPR = 'False_Positive_Rate'
-METRICS = [METRIC_F1, METRIC_SENSITIVITY, METRIC_FPR]
-RESULTS_FILE = 'results.csv'
-FIGURES_DIR = 'figures'
-PERF_FIG_NAME = 'performance_comparison.png'
-VAR_FIG_NAME = 'variance_analysis.png'
+from src.parameters import ANOMALY_RATES, FIGURE_SIZE, FIGURE_DPI
 
-BAR_WIDTH: float = 0.35
-ERROR_CAPSIZE: int = 5
-N_METHODS_OFFSET: int = 2
-COLOR_MAP_SIZE: int = 2
-COLOR_0: str = '#1f77b4'
-COLOR_1: str = '#ff7f0e'
+BAR_WIDTH_FACTOR: float = 0.8
+CAPSIZE: int = 0.5
+TICK_ROTATION: int = 15
+GRID_ALPHA: float = 0.3
+LEGEND_NCOL: int = 2
+OFFSET_CENTER_FACTOR: float = 0.5
+PIPELINE_PAD: float = 0.3
+PIPELINE_FONTSIZE: int = 10
+PIPELINE_BOX_COLOR: str = "#4A90E2"
+PIPELINE_BOX_TEXT_COLOR: str = "white"
+PIPELINE_EDGE_COLOR: str = "#333333"
+PIPELINE_EDGE_WIDTH: float = 2.0
+PIPELINE_ARROW_WIDTH: float = 1.5
 
-
-def _load_results() -> pd.DataFrame:
-    """Loads the tidy results CSV from the workspace root."""
-    return pd.read_csv(RESULTS_FILE)
-
-
-def _aggregate_by_method(data: pd.DataFrame, metric: str) -> dict[str, tuple[float, float]]:
-    """Returns mean and std of a metric for each method, aggregated over settings and runs."""
-    subset = data[data['metric'] == metric]
-    if 'setting' in subset.columns:
-        subset = subset[subset['setting'].isna() | (subset['setting'] == '')]
-    if subset.empty:
-        grouped = data[data['metric'] == metric].groupby('method')['value']
-        if not grouped.groups:
-            return {}
-        return {m: (grouped.get_group(m).mean(), grouped.get_group(m).std(ddof=0)) for m in grouped.groups}
-    means: dict[str, float] = {}
-    stds: dict[str, float] = {}
-    for method, grp in subset.groupby('method'):
-        means[method] = float(grp['value'].mean())
-        if 'std_dev' in grp.columns:
-            stds[method] = float(grp['std_dev'].mean())
-        else:
-            stds[method] = float(grp['value'].std(ddof=0))
-    return {m: (means[m], stds[m]) for m in means}
+PIPELINE_X_MAX: int = 10
+PIPELINE_Y_MAX: int = 6
+PIPELINE_STAGE_1_X: float = 1.5
+PIPELINE_STAGE_2_X: float = 3.5
+PIPELINE_STAGE_3_X: float = 5.5
+PIPELINE_STAGE_4_X: float = 7.5
+PIPELINE_BOX_WIDTH: float = 1.8
+PIPELINE_BOX_HEIGHT: float = 1.2
+PIPELINE_Y_CENTER: float = 3.0
+PIPELINE_HALF_WIDTH: int = 2
+PIPELINE_TITLE_X: float = 5.0
+PIPELINE_TITLE_Y: float = 0.8
+PIPELINE_ANNOT_X: float = 5.0
+PIPELINE_ANNOT_Y: float = 5.2
+FONT_SIZE_OFFSET: int = 2
 
 
-def generate_figures() -> None:
-    """Loads results.csv from the workspace root and generates figures in the 'figures/' directory.
-    Creates 'performance_comparison.png' showing the mean metric values (F1_score, Sensitivity, False_Positive_Rate)
-    for each detection method (ensemble_detector, zscore_detector), and 'variance_analysis.png' showing
-    the standard deviation of these metrics to assess stability. Returns None.
-    """
-    data = _load_results()
-    os.makedirs(FIGURES_DIR, exist_ok=True)
-    
+def create_figures() -> None:
+    """Reads the results.csv file located in the current working directory and generates publication-quality figures saved in the figures/ directory. It creates a bar chart comparing the mean values of the metrics (f1, precision, recall, auc) for each method across the different anomaly_rate settings (0.01, 0.03, 0.05), using FIGURE_SIZE and FIGURE_DPI. The error bars represent the standard deviation of the metrics across repetitions. It does not return anything."""
+    results_path = os.path.join(os.getcwd(), "results.csv")
+    figures_dir = os.path.join(os.getcwd(), "figures")
+    os.makedirs(figures_dir, exist_ok=True)
+
+    _create_pipeline_figure(figures_dir)
+
+    if not os.path.exists(results_path):
+        return
+
+    df = pd.read_csv(results_path)
+
+    mask_setting = df["setting"].isna() | (df["setting"] == "")
+    df_aggregate = df[mask_setting]
+
+    if df_aggregate.empty:
+        df_aggregate = (
+            df.groupby(["method", "metric"])
+            .agg({"value": "mean", "std_dev": "mean"})
+            .reset_index()
+        )
+
+    metrics = ["f1", "precision", "recall", "auc"]
+
     fig, ax = plt.subplots(figsize=FIGURE_SIZE, dpi=FIGURE_DPI)
-    x = np.arange(len(METRICS))
-    methods = sorted(data['method'].unique())
-    colors = [COLOR_0, COLOR_1]
-    
-    for i, method in enumerate(methods):
-        means: list[float] = []
-        stds: list[float] = []
-        for metric in METRICS:
-            agg = _aggregate_by_method(data, metric)
-            if method in agg:
-                means.append(agg[method][0])
-                stds.append(agg[method][1])
+    methods = df_aggregate["method"].unique().tolist()
+    n_methods = len(methods)
+    n_metrics = len(metrics)
+    width = BAR_WIDTH_FACTOR / n_metrics
+    x = range(n_methods)
+
+    for i, metric in enumerate(metrics):
+        means = []
+        stds = []
+        for method in methods:
+            row = df_aggregate[
+                (df_aggregate["method"] == method)
+                & (df_aggregate["metric"] == metric)
+            ]
+            if not row.empty:
+                val = row["value"].iloc[0]
+                std = row["std_dev"].iloc[0]
+                std = 0.0 if pd.isna(std) else std
+                means.append(val)
+                stds.append(std)
             else:
                 means.append(0.0)
                 stds.append(0.0)
-        
-        offset = (i - (len(methods) - 1) / N_METHODS_OFFSET) * BAR_WIDTH
-        ax.bar(x + offset, means, BAR_WIDTH, yerr=stds, capsize=ERROR_CAPSIZE, label=method, color=colors[i % COLOR_MAP_SIZE])
-    
-    ax.set_ylabel('Mean Value')
-    ax.set_title('Performance Comparison of Anomaly Detectors')
-    ax.set_xticks(x)
-    ax.set_xticklabels(METRICS)
+
+        offsets = [j + (i - (n_metrics - 1) * OFFSET_CENTER_FACTOR) * width for j in x]
+        ax.bar(offsets, means, width, label=metric, yerr=stds, capsize=CAPSIZE)
+
+    ax.set_xlabel("Method")
+    ax.set_ylabel("Value")
+    ax.set_title("Performance Metrics Comparison (Aggregate)")
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(methods, rotation=TICK_ROTATION)
     ax.legend()
-    plt.tight_layout()
-    
-    perf_path = os.path.join(FIGURES_DIR, PERF_FIG_NAME)
-    plt.savefig(perf_path)
-    plt.close()
-    
-    fig2, ax2 = plt.subplots(figsize=FIGURE_SIZE, dpi=FIGURE_DPI)
-    for i, method in enumerate(methods):
-        stds: list[float] = []
-        for metric in METRICS:
-            agg = _aggregate_by_method(data, metric)
-            if method in agg:
-                stds.append(agg[method][1])
+    ax.grid(axis="y", alpha=GRID_ALPHA)
+    fig.tight_layout()
+    fig.savefig(os.path.join(figures_dir, "metric_comparison.png"), bbox_inches="tight")
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=FIGURE_SIZE, dpi=FIGURE_DPI)
+
+    for i, metric in enumerate(metrics):
+        stds = []
+        for method in methods:
+            row = df_aggregate[
+                (df_aggregate["method"] == method)
+                & (df_aggregate["metric"] == metric)
+            ]
+            if not row.empty:
+                std = row["std_dev"].iloc[0]
+                stds.append(0.0 if pd.isna(std) else std)
             else:
                 stds.append(0.0)
-        
-        offset = (i - (len(methods) - 1) / N_METHODS_OFFSET) * BAR_WIDTH
-        ax2.bar(x + offset, stds, BAR_WIDTH, label=method, color=colors[i % COLOR_MAP_SIZE])
-    
-    ax2.set_ylabel('Standard Deviation')
-    ax2.set_title('Variance Analysis of Detector Metrics')
-    ax2.set_xticks(x)
-    ax2.set_xticklabels(METRICS)
-    ax2.legend()
-    plt.tight_layout()
-    
-    var_path = os.path.join(FIGURES_DIR, VAR_FIG_NAME)
-    plt.savefig(var_path)
-    plt.close()
+
+        offsets = [j + (i - (n_metrics - 1) * OFFSET_CENTER_FACTOR) * width for j in x]
+        ax.bar(offsets, stds, width, label=metric)
+
+    ax.set_xlabel("Method")
+    ax.set_ylabel("Standard Deviation")
+    ax.set_title("Metric Variance (Standard Deviation) Across Repetitions")
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(methods, rotation=TICK_ROTATION)
+    ax.legend()
+    ax.grid(axis="y", alpha=GRID_ALPHA)
+    fig.tight_layout()
+    fig.savefig(os.path.join(figures_dir, "variance_comparison.png"), bbox_inches="tight")
+    plt.close(fig)
+
+    df_rates = df[~mask_setting]
+
+    if not df_rates.empty:
+        rates = sorted(df_rates["setting"].apply(
+            lambda s: float(s.split("=")[1].split(";")[0])
+        ).unique())
+        rates = [r for r in rates if r in ANOMALY_RATES]
+
+        if rates:
+            fig, ax = plt.subplots(figsize=FIGURE_SIZE, dpi=FIGURE_DPI)
+
+            for i, metric in enumerate(metrics):
+                for method in methods:
+                    means = []
+                    stds = []
+                    for rate in rates:
+                        row = df_rates[
+                            (df_rates["method"] == method)
+                            & (df_rates["metric"] == metric)
+                            & (df_rates["setting"].str.contains(
+                                f"rate={rate}", na=False
+                            ))
+                        ]
+                        if not row.empty:
+                            val = row["value"].iloc[0]
+                            std = row["std_dev"].iloc[0]
+                            std = 0.0 if pd.isna(std) else std
+                            means.append(val)
+                            stds.append(std)
+                        else:
+                            means.append(0.0)
+                            stds.append(0.0)
+
+                    ax.errorbar(
+                        rates, means, yerr=stds, marker="o",
+                        label=f"{method} ({metric})", capsize=CAPSIZE
+                    )
+
+            ax.set_xlabel("Anomaly Rate")
+            ax.set_ylabel("Value")
+            ax.set_title("Metrics vs Anomaly Rate")
+            ax.set_xticks(rates)
+            ax.legend(loc="upper left", ncol=LEGEND_NCOL)
+            ax.grid(axis="y", alpha=GRID_ALPHA)
+            fig.tight_layout()
+            fig.savefig(os.path.join(figures_dir, "metrics_by_rate.png"), bbox_inches="tight")
+            plt.close(fig)
+
+
+def _create_pipeline_figure(figures_dir: str) -> None:
+    """Generates a pipeline diagram showing the data generation and detection workflow, saved as figures/generator_pipeline.png."""
+    fig, ax = plt.subplots(figsize=FIGURE_SIZE, dpi=FIGURE_DPI)
+    ax.set_xlim(0, PIPELINE_X_MAX)
+    ax.set_ylim(0, PIPELINE_Y_MAX)
+    ax.axis("off")
+
+    stages = [
+        ("1. Generate\nSynthetic\nPhysiological\nTelemetry", PIPELINE_STAGE_1_X),
+        ("2. Inject\nAnomalies at\nKnown\nPositions", PIPELINE_STAGE_2_X),
+        ("3. Baseline\nDetector\n(Z-score)", PIPELINE_STAGE_3_X),
+        ("4. Random\nSubspace\nEnsemble\nDetector", PIPELINE_STAGE_4_X),
+    ]
+
+    for text, x_center in stages:
+        ax.add_patch(
+            plt.Rectangle(
+                (x_center - PIPELINE_BOX_WIDTH / PIPELINE_HALF_WIDTH, PIPELINE_Y_CENTER - PIPELINE_BOX_HEIGHT / PIPELINE_HALF_WIDTH),
+                PIPELINE_BOX_WIDTH,
+                PIPELINE_BOX_HEIGHT,
+                facecolor=PIPELINE_BOX_COLOR,
+                edgecolor=PIPELINE_EDGE_COLOR,
+                linewidth=PIPELINE_EDGE_WIDTH,
+            )
+        )
+        ax.text(
+            x_center, PIPELINE_Y_CENTER, text,
+            ha="center", va="center",
+            fontsize=PIPELINE_FONTSIZE,
+            color=PIPELINE_BOX_TEXT_COLOR,
+            fontweight="bold",
+        )
+
+    for i in range(len(stages) - 1):
+        x_start = stages[i][1] + PIPELINE_BOX_WIDTH / PIPELINE_HALF_WIDTH
+        x_end = stages[i + 1][1] - PIPELINE_BOX_WIDTH / PIPELINE_HALF_WIDTH
+        ax.annotate(
+            "",
+            xy=(x_end, PIPELINE_Y_CENTER),
+            xytext=(x_start, PIPELINE_Y_CENTER),
+            arrowprops=dict(
+                arrowstyle="->",
+                color=PIPELINE_EDGE_COLOR,
+                lw=PIPELINE_ARROW_WIDTH,
+            ),
+        )
+
+    ax.set_title(
+        "Anomaly Detection Pipeline:\nSynthetic Physiological Telemetry",
+        fontsize=PIPELINE_FONTSIZE + FONT_SIZE_OFFSET,
+        fontweight="bold",
+    )
+
+    ax.text(
+        PIPELINE_TITLE_X, PIPELINE_TITLE_Y,
+        "Output: F1, Precision, Recall, AUC per method and anomaly rate",
+        ha="center", va="center",
+        fontsize=PIPELINE_FONTSIZE - FONT_SIZE_OFFSET,
+        style="italic",
+        color=PIPELINE_EDGE_COLOR,
+    )
+
+    ax.text(
+        PIPELINE_ANNOT_X, PIPELINE_ANNOT_Y,
+        "Ground truth: known anomaly positions for evaluation",
+        ha="center", va="center",
+        fontsize=PIPELINE_FONTSIZE - FONT_SIZE_OFFSET,
+        style="italic",
+        color=PIPELINE_EDGE_COLOR,
+    )
+
+    fig.savefig(os.path.join(figures_dir, "generator_pipeline.png"), bbox_inches="tight")
+    plt.close(fig)

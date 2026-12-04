@@ -15,7 +15,10 @@ from adk.hypergraph.schedule import vertex_of
 from adk.tools.building import edit_ast_node
 from adk.tools.building.ast_editor import MODULE_ALIASES, declared_names, split_existing_symbols, whole_module_loss
 from adk.orchestration.building.document_write import DocumentWriteMixin, _chapters_lost
+from adk.orchestration.building.import_hints import importable_names, own_declarations
+from adk.tools.verification.test_runner import undefined_names
 from adk.orchestration.common import (
+    available_package_imports,
     _normalized_files,
     _agent_for_path,
     MaterializationError,
@@ -65,6 +68,7 @@ class WriteGateMixin(DocumentWriteMixin):
         try:
             self._apply_builder_output(node_path, llm_output, originals, str((writer or {}).get("agent") or ""))
             self._enforce_spec_on_write(originals, llm_output)  # σ in the project hypergraph is the contract (A5)
+            self._reject_undefined_names(originals)
         except MaterializationError:
             for dest, before in originals.items():
                 if before is None:
@@ -73,6 +77,25 @@ class WriteGateMixin(DocumentWriteMixin):
                     dest.write_text(before, encoding="utf-8")
             raise
         self._record_written(node_path, originals, writer)
+
+    def _reject_undefined_names(self, originals: dict[Path, str | None]) -> None:
+        """Code that uses a name it never defines or imports is not saved (F821 at the write, like a syntax error).
+        02 of 1.12: the model named numbers for `MAGIC_NUMBER` (`VOTE_RATIO`, `N_AXIS_TREND`) and never assigned them;
+        8 such answers were saved and each cost a verification and a repair attempt (§LIII). The hint is the import
+        line from the one source of truth or the file's own planned constant (D2); the harness inserts nothing."""
+        h = self._project_h()
+        ws_root = self.workspace_dir.resolve()
+        found: list[str] = []
+        for dest in originals:
+            if dest.suffix != ".py" or not dest.is_file():
+                continue
+            rel = dest.relative_to(ws_root).as_posix()
+            missing = undefined_names(dest.read_text(encoding="utf-8", errors="replace"), rel)
+            imports = importable_names(h, rel, available_package_imports()) if missing else {}
+            own = own_declarations(h, rel) if missing else {}
+            found += [texts.undefined_name(rel, line, name, imports.get(name), own.get(name)) for line, name in missing]
+        if found:
+            raise MaterializationError(texts.undefined_names_rejected(found))
 
     def _planned_names(self, rel: str) -> set[str] | None:
         """Names the plan's interface declares for module `rel` (None: the plan has no interface for it)."""

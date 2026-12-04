@@ -2,6 +2,10 @@ import type { FlowText } from './flowSteps'
 
 /** The agents: what each does and when it runs. The prompt itself comes from `adk/agents/` (the base version, not an evolved one). */
 export const flowAgents: Record<string, FlowText> = {
+  topic_interviewer: {
+    label: 'topic_interviewer',
+    note: 'Tylko w eksperymencie z viewera: przed planem czyta wklejony temat i sam decyduje, czy dopytać autora (do 3 pytań zamkniętych, 2–4 opcje). Odpowiedzi trafiają do tematu, który czyta planista; jasny temat = brak pytań. Benchmarki go pomijają.',
+  },
   plan_outline: {
     label: 'plan_outline',
     note: 'Etap 1 planu: moduły z celem, zależnościami i obiecanymi nazwami, punkt wejścia, wykresy, metryki i rozdziały. Pisze go jeden agent, a poprawia na uwagach kodu i krytyka. Ten sam agent w trybie rewizji (pole revision) po nieudanej kolejce zwraca zarys i status każdego modułu: keep, change, new, remove.',

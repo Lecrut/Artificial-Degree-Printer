@@ -436,7 +436,7 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "tests/test_metrics.py": [("tester_no_assertions",)],
     "tests/test_weighted_a_star.py": [("tester_vacuous",)],
     "tests/test_core.py": [("tester_uses_undeclared_name",)],
-    "thesis.md#ch1": [("writer_invents_result_row",)],
+    "thesis.md#ch1": [("writer_invents_result_row",), ("writer_heading_marks",)],
     "thesis.md#ch2": [("writer_unknown_citation",)],
     "thesis.md#ch3": [("writer_bad_pointer",), ("writer_math_outside_dollar",)],
     "thesis.md#ch4": [("writer_types_project_value",), ("writer_roman_heading",)],
@@ -497,6 +497,9 @@ MISTAKES = {
     "tester_vacuous": m.whole(TESTS_VACUOUS),
     "tester_uses_undeclared_name": m.prepend("from core import octile_heuristic  # noqa: F401\n"),
     "writer_invents_result_row": m.chapter_appends(INVENTED_ROW),
+    # 03 of 1.12: `### III. Methodology` was appended as `## ### III. Methodology`; the PDF failed on
+    # `\section{\subsection{...}}`. Caught by: the write gate places it as its planned chapter.
+    "writer_heading_marks": m.chapter_title_prefixed("### "),
     "writer_unknown_citation": m.chapter_appends(UNKNOWN_CITATION),
     "writer_bad_pointer": m.chapter_appends(MISSING_SYMBOL),
     "writer_types_project_value": m.chapter_appends(TYPED_VALUE),
@@ -525,6 +528,7 @@ EVIDENCE = {
     "figures_magic_numbers": [("failed_file", "figures.py", "MAGIC_NUMBER")],
     # each at the task of its own chapter, not first at the defense
     "writer_invents_result_row": [("verdict", "thesis.md#ch1", "weighted_astar+expansions")],
+    "writer_heading_marks": [("not_in_thesis", "## #")],
     "writer_unknown_citation": [("event", "UNKNOWN_CITATIONS_DROPPED", "nowak2031imagined")],
     "writer_bad_pointer": [("verdict", "thesis.md#ch3", "octile_heuristic")],
     "writer_types_project_value": [("verdict", "thesis.md#ch4", "TYPED_PROJECT_NUMBER")],

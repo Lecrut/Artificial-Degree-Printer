@@ -57,7 +57,27 @@ const runEnd: Handler = (b, e) => {
   })
 }
 
+// The author in the loop (an experiment, `adk/core/human.py`): the interviewer's questions belong to the plan, gates to the defense.
+const humanKind = (e: RunEvent): EntryKind => str(e, 'asked_by') === 'topic_interviewer' ? 'plan' : 'review'
+
+const humanAsked: Handler = (b, e) => {
+  push(b, {
+    id: `human-asked:${str(e, 'id')}`, kind: humanKind(e), phase: phaseNow(b), ts: e.ts, status: 'waiting',
+    title: `Pytanie do autora: ${str(e, 'question')}`, subtitle: `pyta ${str(e, 'asked_by')}`,
+    details: list(e, 'options').map(t => line('opcja', t)),
+  })
+}
+
+const humanAnswered: Handler = (b, e) => {
+  push(b, {
+    id: `human-answered:${str(e, 'id')}`, kind: humanKind(e), phase: phaseNow(b), ts: e.ts, status: 'ok',
+    title: `Autor wybrał: ${str(e, 'choice')}`, subtitle: str(e, 'question'),
+  })
+}
+
 export const miscHandlers: Record<string, Handler> = {
+  HUMAN_ASKED: humanAsked,
+  HUMAN_ANSWERED: humanAnswered,
   H_BUILT: graphBuilt,
   H_EXTENDED: entry('graph', 'info', e => `Hipergraf rozszerzony: ${JSON.stringify(e.helpers ?? e.tests ?? e.imports ?? '')}`),
   RUN_RESUMED: resumed,

@@ -16,7 +16,9 @@ export function taskKey(task: string): LaunchTask | null {
 /** Arguments of `main.py` for a request: `--benchmark-task` takes the tasks as a comma-separated list.
  *  `resumeDir`: the folder holding the saved state of the run to continue (one task only). */
 export function launchArgs(request: LaunchRequest, resumeDir?: string): string[] {
+  const ask = request.askHuman ? ['--ask-human'] : []
+  if (request.thesis) return ['main.py', '--provider', request.provider, '--experiment', request.thesis.name, ...ask]
   const template = request.template ? ['--template', request.template] : []
   const resume = resumeDir ? ['--resume-from', resumeDir] : []
-  return ['main.py', '--provider', request.provider, '--benchmark-task', normalizeTasks(request.tasks).join(','), ...template, ...resume]
+  return ['main.py', '--provider', request.provider, '--benchmark-task', normalizeTasks(request.tasks).join(','), ...template, ...resume, ...ask]
 }

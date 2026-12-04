@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from adk.mocks.agents import MOCK_SECTIONS
+
 from pathlib import Path
 
 from adk.hypergraph import code_violations, load
@@ -19,7 +21,7 @@ from tests.support.tictactoe_interface import ENV_INTERFACE
 
 def _plan_of(interfaces: dict) -> dict:
     return {"interfaces": interfaces, "entrypoint": _ENTRY, "plots": _ENTRY,
-            "academic_blueprint": {"metrics": ["f1"], "parameters": "src/config.py", "planned_chapters": [{"index": 1, "title": "Wstęp", "role": "introduction"}]}}
+            "academic_blueprint": {"metrics": ["f1"], "parameters": "src/config.py", "planned_chapters": [{"index": 1, "title": "Wstęp", "role": "introduction", "sections": MOCK_SECTIONS}]}}
 
 
 _AGENT = (

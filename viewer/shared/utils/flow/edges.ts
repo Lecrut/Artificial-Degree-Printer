@@ -5,6 +5,8 @@ const edge = (from: string, to: string, label?: FlowEdgeLabel): FlowEdge => ({ f
 /** The arrows. A branch (`decision`) has a labelled arrow per answer; a jump block has none, it only points back in words. */
 export const FLOW_EDGES: FlowEdge[] = [
   edge('start', 'recon'),
+  edge('start', 'topic_interviewer'),
+  edge('topic_interviewer', 'recon'),
   edge('recon', 'plan_outline'),
   edge('plan_outline', 'outline_critic_guard'),
   edge('outline_critic_guard', 'd_outline'),

@@ -5,12 +5,12 @@
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement src/parameters.py: Centralizes all research parameters and technical constants for the experiment.. Implement every name its interface declares: its constants.",
+      "description": "Implement src/parameters.py: Define all research parameters including data generation settings, detector hyperparameters, seeds, and repetitions for the experiment.. Implement every name its interface declares: its constants.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "D2_1"
+        "task_id": "T5"
       },
       "files": [],
       "failures": 0
@@ -18,224 +18,279 @@
     "src/data_generator.py": {
       "kind": "code",
       "owner": "coder",
-      "state": "failed",
-      "description": "Implement src/data_generator.py: Generates synthetic physiological telemetry with known, injected anomalies for benchmarking.. Implement every name its interface declares: generate_telemetry.",
-      "attempts": 1,
+      "state": "verified",
+      "description": "Implement src/data_generator.py: Generate synthetic multi-channel physiological telemetry with injected anomalies at known positions for evaluation.. Implement every name its interface declares: generate_telemetry.",
+      "attempts": 3,
       "history": [
         {
-          "task_id": "V1_M4",
+          "task_id": "V1_M1",
           "issues": [
-            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: The results file (results.csv) reports F1_score=0.0, Sensitivity=0.0, and FPR=0.0 for both methods. This indicates a catastrophic failure in the experimental setup: the detector (EnsembleDetector) is failing to detect any anomalies, likely because the Z-score normalization uses global statistics that are inflated by the anomalies themselves, or the threshold is inappropriate for the generated noise levels. The thesis claims in Chapter 4 and 5 that the ensemble method 'prewyzsza' (exceeds) the baseline and confirms the hypothesis, which is directly contradicted by the 0.0 scores in the data. What is needed: Modify the data generator or detector logic to ensure anomalies are detectable. Specifically, the EnsembleDetector uses global median/MAD for normalization. If the ano"
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: The current experiment uses synthetic data that results in identical performance for the ensemble and baseline methods (F1 ≈ 0.117-0.225 for both, with identical standard deviations across all anomaly rates). The thesis statement claims the ensemble is 'more effective' (skuteczniej), but the evidence shows no difference. The lack of complex correlation structures in the generated data prevents the ensemble from demonstrating any advantage, rendering the experiment incapable of verifying the stated thesis. What is needed: Modify the data generator to produce multi-channel physiological signals with complex, non-linear cross-channel correlation structures and latent anomaly patterns that are not visible in individual 1D projections. This will allow the ensemble method, whi"
           ],
-          "version": "4e6d6de1384e"
+          "version": "af02ca58efff"
+        },
+        {
+          "task_id": "V1_M2",
+          "issues": [
+            "FINAL_REVIEW [change_method]: the reviewer of the whole thesis found that the work cannot support its claim as built: Rozdział 3 (sekcja 3.1) twierdzi, że anomalie są generowane jako 'izolowane, punktowe zaburzenia... występujące niezależnie w każdym z kanałów', sugerując globalne przesunięcie całego wektora cech (wszystkie 10 kanałów). Implementacja w `src/data_generator.py` pokazuje jednak, że anomalia jest wstrzykiwana tylko w losowym podzbiorze 2-3 cech (`n_features_to_shift`). Jest to fundamentalna niespójność metodologiczna, ponieważ opis w tezie uzasadnia wybór baseline'a i interpretację wyników (wysoka skuteczność Z-score) na błędnych założeniach o strukturze danych. What is needed: Zaktualizować opis generacji danych w Rozdziale 3.1, aby precyzyjnie oddawał implementację: anomalie są 'sparse' (rzadkie), wpływając na zaledwie 2-3 losowo wybrane kanały na próbkę, co utrudnia detek"
+          ],
+          "version": "7e1eb5d1ca0b"
+        },
+        {
+          "task_id": "V2_M1",
+          "issues": [
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: The current data generator only produces anomalies that are likely global (affecting all channels or a consistent subset visible to the Z-score). This makes the Z-score baseline nearly unbeatable, rendering the comparison with the ensemble method unable to validate the thesis statement ('skuteczniej'). An ablation or second experiment with *local* or *sparse* anomalies (affecting only a small subset of channels) is required to test the ensemble's hypothesis of decorrelation. What is needed: Modify the data generator to include a mode for injecting 'local' anomalies that affect only a random subset of features (subspace-level anomalies). Re-run the experiment to demonstrate whether the ensemble detector outperforms the global Z-score in this more challenging, realistic sc"
+          ],
+          "version": "5cc960d351a6"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "T5"
+        "task_id": "R3_1"
       },
       "files": [],
-      "failures": 1
+      "failures": 3
     },
-    "src/detectors.py": {
+    "src/baseline_detector.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement src/detectors.py: Implements the proposed random subspace ensemble detector and the baseline static Z-score detector with consistent data handling.. Implement every name its interface declares: EnsembleDetector, EnsembleDetector.__init__, EnsembleDetector.detect, ZScoreDetector, ZScoreDetector.__init__, ZScoreDetector.detect.",
-      "attempts": 3,
+      "description": "Implement src/baseline_detector.py: Implement a static univariate Z-score anomaly detector serving as the baseline comparison method.. Implement every name its interface declares: ZScoreDetector, ZScoreDetector.fit, ZScoreDetector.predict.",
+      "attempts": 1,
       "history": [
         {
-          "task_id": "R3_1",
+          "task_id": "T8",
           "issues": [
-            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:69: in test_ensemble_detector_detects_anomaly\nassert detected_in_neighborhood, f'Anomaly not detected near time {anomaly_time} (result={result[anomaly_time - 1:anomaly_time + 2]})'\nE AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\nE assert False\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\n1 failed, 8 passed in 0.10s"
+            "ANSWER_REJECTED: Symbol edits rejected (nothing from this answer was saved):\n- baseline_detector.py:ZScoreDetector: The new code of ZScoreDetector also contains STD_EPSILON; nothing was saved. Send every symbol as its own element of ast_edits, or the whole file in `files`."
           ],
-          "version": "52a191e39f75"
+          "version": "5af0c7f1c4eb"
+        },
+        {
+          "task_id": "T8",
+          "issues": [
+            "NOT_IMPLEMENTED [src/baseline_detector.py]: still without an implementation (only a stub body): ZScoreDetector.fit, ZScoreDetector.predict"
+          ],
+          "version": "5af0c7f1c4eb"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T8_FIX1"
+      },
+      "files": [],
+      "failures": 2
+    },
+    "src/subspace_detector.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement src/subspace_detector.py: Implement a random subspace ensemble anomaly detector using individual detectors on random feature subsets.. Implement every name its interface declares: SubspaceEnsemble, SubspaceEnsemble.__init__, SubspaceEnsemble.fit, SubspaceEnsemble.predict.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T11",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________ TestSubspaceEnsembleIntegration.test_full_pipeline_with_parameters ____________________________________________________________________________________________________________________\ntests\\test_subspace_detector.py:231: in test_full_pipeline_with_parameters\nensemble.fit(data)\nsrc\\subspace_detector.py:36: in fit\nd: int = min(self.subspace_dims[i], n_features)\n^^^^^^^^^^^^^^^^^^^^^\nE IndexError: list index out of range\nFAILED tests\\test_subspace_detector.py::TestSubspaceEnsembleIntegration::test_full_pipeline_with_parameters - IndexError: list index out of range\n1 failed, 11 passed in 0.12s"
+          ],
+          "version": "1dc982f56684"
+        },
+        {
+          "task_id": "T15",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 48, in <module>\nfn()\n~~^^\nFile \"src\\experiment.py\", line 53, in run_experiment\ne_detector.fit(X)\n~~~~~~~~~~~~~~^^^\nFile \"src\\subspace_detector.py\", line 36, in fit\nd: int = min(self.subspace_dims[i], n_features)\n~~~~~~~~~~~~~~~~~~^^^\nIndexError: list index out of range"
+          ],
+          "version": "1dc982f56684"
         },
         {
           "task_id": "V1_M5",
           "issues": [
-            "FINAL_REVIEW [change_method]: the reviewer of the whole thesis found that the work cannot support its claim as built: The EnsembleDetector calculates `robust_std` globally across all timesteps and channels. With a low anomaly rate (5%) and potentially low variance in the normal signal, the global MAD might be too small or the Z-scores of anomalies might not consistently exceed the threshold of 3.0 in the subspace. Furthermore, the test `test_ensemble_detector_detects_anomaly` passes with a simple spike, but the complex multi-channel synthetic data in `src/data_generator.py` results in 0.0 detection. This suggests a methodological flaw in how global statistics are applied to localized anomalies in a multi-channel context. What is needed: Investigate the detection logic. Consider using per-channel or per-subspace local statistics for the Z-score calculation instead of global statistics, or"
+            "FINAL_REVIEW [change_method]: the reviewer of the whole thesis found that the work cannot support its claim as built: The experiment results (results.csv) show that the `ensemble` method produces identical metrics and standard deviations to the `zscore` baseline across all anomaly rates and seeds. This occurs because the current implementation (`src/subspace_detector.py`) is functionally equivalent to the baseline: it uses hard voting with a threshold of `K/2` (10 out of 20), and since the anomalies are injected with high magnitude (5.0-10.0) across all features, any subspace containing even one anomalous feature will flag the sample. Consequently, almost all 20 detectors vote 'anomaly' for the same samples, making the ensemble a deterministic clone of the baseline rather than a diversified committee. This invalidates the core research objective of comparing a diversified committee again"
           ],
-          "version": "7ec0e7294c91"
+          "version": "7ea1ed0965e3"
         },
         {
-          "task_id": "R6_1",
+          "task_id": "V1_M7",
           "issues": [
-            "Pytest failure:\n___________________________________________________________________________________________________________________________ test_ensemble_detector_detect_returns_correct_shape ___________________________________________________________________________________________________________________________\ntests\\test_detectors.py:36: in test_ensemble_detector_detect_returns_correct_shape\nresult = detector.detect(signals)\n^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\detectors.py:36: in detect\nz_scores: np.ndarray = (sub_data - channel_means) / channel_stds\n^^^^^^^^^^^^^^^^^^^^^^^^\nE ValueError: operands could not be broadcast together with shapes (10,2) (10,)\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly ________________________________________________________________________",
-            "Traceback (most recent call last):\nFile \"<string>\", line 48, in <module>\nfn()\n~~^^\nFile \"src\\experiment.py\", line 15, in run_experiment\nensemble_preds = ensemble_det.detect(signals)\nFile \"src\\detectors.py\", line 36, in detect\nz_scores: np.ndarray = (sub_data - channel_means) / channel_stds\n~~~~~~~~~^~~~~~~~~~~~~~~\nValueError: operands could not be broadcast together with shapes (100,2) (100,)"
+            "FINAL_REVIEW [change_method]: the reviewer of the whole thesis found that the work cannot support its claim as built: The thesis (Chapter 3, Section 3.3) and experimental configuration (Chapter 4, Section 4.1) explicitly state that the ensemble aggregation is based on a 'quantyl 0.9' (quantile threshold) and that the decision threshold is 0.9. However, the code in `src/subspace_detector.py` implements a simple majority vote with a fixed divisor of 2 (`MAJORITY_DIVISOR: int = 2` and `threshold: float = self.n_subspaces / MAJORITY_DIVISOR`). With `N_SUBSPACES=20`, the code uses a threshold of 10 (strict majority), not 0.9 (which would imply a quantile-based or 90% threshold logic). This discrepancy explains why the results in `results.csv` show identical metrics for the baseline and ensemble methods (the ensemble is effectively just voting on the same z-score anomalies with a different, bu"
           ],
-          "version": "25e8acfe22fb"
-        },
-        {
-          "task_id": "R6_1",
-          "issues": [
-            "Pytest failure:\n___________________________________________________________________________________________________________________________ test_ensemble_detector_detect_returns_correct_shape ___________________________________________________________________________________________________________________________\ntests\\test_detectors.py:36: in test_ensemble_detector_detect_returns_correct_shape\nresult = detector.detect(signals)\n^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\detectors.py:28: in detect\nchannel_means: np.ndarray = data.mean(axis=N_AXIS_TREND)\n^^^^^^^^^^^^\nE NameError: name 'N_AXIS_TREND' is not defined\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly ____________________________________________________________________________________________________________________________",
-            "Ruff lint failure: src\\detectors.py:28:52: F821 Undefined name `N_AXIS_TREND`\nsrc\\detectors.py:29:50: F821 Undefined name `N_AXIS_TREND`\nsrc\\detectors.py:43:64: F821 Undefined name `N_AXIS_VOTES`\nsrc\\detectors.py:59:52: F821 Undefined name `N_AXIS_TREND`\nsrc\\detectors.py:60:50: F821 Undefined name `N_AXIS_TREND`\nFound 5 errors.",
-            "Traceback (most recent call last):\nFile \"<string>\", line 48, in <module>\nfn()\n~~^^\nFile \"src\\experiment.py\", line 15, in run_experiment\nensemble_preds = ensemble_det.detect(signals)\nFile \"src\\detectors.py\", line 28, in detect\nchannel_means: np.ndarray = data.mean(axis=N_AXIS_TREND)\n^^^^^^^^^^^^\nNameError: name 'N_AXIS_TREND' is not defined"
-          ],
-          "version": "d8f1b3b0cc03"
+          "version": "7ea1ed0965e3"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "R6_1_FIX2"
+        "task_id": "R1_2"
       },
       "files": [],
-      "failures": 10
+      "failures": 8
     },
     "src/evaluation.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement src/evaluation.py: Calculates detection metrics by comparing predictions against ground truth labels.. Implement every name its interface declares: calculate_metrics.",
-      "attempts": 1,
-      "history": [],
-      "last_writer": {
-        "agent": "seed_coder",
-        "task_id": "D1_3"
-      },
-      "files": [],
-      "failures": 0
-    },
-    "src/experiment.py": {
-      "kind": "entry",
-      "owner": "coder",
-      "state": "failed",
-      "description": "Implement src/experiment.py: Orchestrates the full experiment across seeds and repetitions, saving aggregated results to results.csv.. Implement every name its interface declares: run_experiment.",
+      "description": "Implement src/evaluation.py: Compute evaluation metrics (F1, Precision, Recall, AUC) for anomaly detection results against ground truth.. Implement every name its interface declares: compute_metrics.",
       "attempts": 1,
       "history": [
         {
-          "task_id": "V1_M1",
+          "task_id": "T12",
           "issues": [
-            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: The results.csv shows all metrics (F1, Sensitivity, FPR) for both 'ensemble' and 'zscore' methods are 0.0 with 0.0 std_dev. This contradicts the thesis statement and the text in Chapter 4/5 which claims the ensemble method outperforms the baseline. A result of 0.0 for both methods indicates the detectors failed to detect any anomalies (or ground truth labels were incorrect), making the comparison meaningless and the thesis claim unsupported by data. What is needed: Debug the data generation or detector implementation to ensure anomalies are actually detected. Re-run the experiment to obtain non-zero, discriminative metrics where the ensemble method demonstrably outperforms the Z-score baseline in Sensitivity and F1, as claimed."
+            "ANSWER_REJECTED: Symbol edits rejected (nothing from this answer was saved):\n- evaluation.py:compute_metrics: The new code of compute_metrics also contains AUC_SINGLE_CLASS; nothing was saved. Send every symbol as its own element of ast_edits, or the whole file in `files`."
           ],
-          "version": "57b5c92be59e"
+          "version": "f2a12884ea1c"
         },
         {
-          "task_id": "V1_M2",
+          "task_id": "T12",
           "issues": [
-            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: Eksperyment prowadzi do degenerate results (wszystkie metryki 0.0), co uniemożliwia testowanie tezy badawczej dotyczącej wyższej skuteczności. Przy obecnych parametrach (ANOMALY_RATE=0.05, Z_THRESHOLD=3.0, SUBSPACE_SIZE=2) detektory prawdopodobnie nie reagują na wstrzykane anomalie, co jest wynikiem błędnej konfiguracji testowej lub zbyt konserwatywnych progów. What is needed: Należy przeprowadzić nowy eksperyment z doboru parametrów (tuning), aby anomalia były wykrywalne (np. obniżenie progu Z-score, zwiększenie amplitudy anomalii w generatorze, lub zmiana rozmiaru podprzestrzeni/rozmieszczenia anomalii). Eksperyment musi dać wyniki, na podstawie których można porównać Sensitivity i F1 (niezwracając 0.0 dla obu metod), aby teza mogła być zweryfikowana empirycznie."
+            "NOT_IMPLEMENTED [src/evaluation.py]: still without an implementation (only a stub body): compute_metrics"
           ],
-          "version": "57b5c92be59e"
+          "version": "f2a12884ea1c"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "D2_5"
+        "task_id": "T12_FIX1"
       },
       "files": [],
       "failures": 2
     },
-    "src/figures.py": {
-      "kind": "code",
+    "src/experiment.py": {
+      "kind": "entry",
       "owner": "coder",
-      "state": "failed",
-      "description": "Implement src/figures.py: Generates figures from results.csv, including performance comparison and variance analysis.. Implement every name its interface declares: generate_figures.",
+      "state": "verified",
+      "description": "Implement src/experiment.py: Orchestrate the full experiment: data generation, detector training and prediction, metric computation, and results aggregation into results.csv.. Implement every name its interface declares: run_experiment.",
       "attempts": 2,
       "history": [
         {
-          "task_id": "T11",
+          "task_id": "V1_M4",
           "issues": [
-            "Ruff lint failure: src\\figures.py:58:9: F821 Undefined name `np`\nFound 1 error."
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: The experiment produces identical results for the 'zscore' and 'ensemble' methods across all metrics and settings (e.g., F1 mean 0.183, std 0.073 for both). This is caused by a methodological flaw in the data generation process: `src/data_generator.py` injects anomalies as a global vector shift (`X[anomaly_indices] += anomaly_directions * anomaly_magnitude`). Consequently, the anomaly is present in every feature. The baseline `ZScoreDetector` detects an anomaly if ANY channel exceeds the threshold. Since the anomaly affects all channels, the baseline effectively detects 100% of injected anomalies (given the magnitude vs. noise). The `SubspaceEnsemble` aggregates votes from subspaces; since every subspace also detects the global shift, the ensemble votes 100% for anomaly."
           ],
-          "version": "f1dd64a699e2"
+          "version": "b1f3ed11a297"
         },
         {
-          "task_id": "T11",
+          "task_id": "V1_M6",
           "issues": [
-            "Ruff lint failure: src\\figures.py:48:9: F821 Undefined name `np`\nFound 1 error."
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: The current experimental protocol uses a static list of subspace dimensions `[3, 5, 7]` repeated for all 20 subspaces. This results in a fixed set of subspace sizes (3, 5, or 7) for each detector, which may not fully explore the potential of random subspaces. Additionally, the identical results to the baseline suggest that the random subspace selection is not introducing sufficient variance or diversity in the detection process. A more rigorous experiment would involve varying the subspace dimensions more broadly or ensuring that the subspace selection introduces genuine diversity in the features analyzed. What is needed: Enhance the experimental design in `src/experiment.py` to allow for a wider range of subspace dimensions (e.g., randomly sampling dimensions from 1 to "
           ],
-          "version": "4f7a561a10e0"
+          "version": "b1f3ed11a297"
         },
         {
-          "task_id": "R4_2",
+          "task_id": "V1_M1",
           "issues": [
-            "MAGIC_NUMBER [src/figures.py]: numbers without a name (line 55: 0.35, line 71: 2, line 72: 5, line 95: 2): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, because every number is a decision of the research the thesis points at (the figures module is checked at the end)"
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: Eksperyment porównuje tylko metodę proponowaną do Z-score. Teza mówi o 'skuteczniej', ale brakuje ablacji (np. komitet bez losowania podprzestrzeni, albo komitet z pełną podprzestrzenią), która pozwoliłaby wyizolować, czy to mechanizm komitetowy, czy właśnie losowanie podprzestrzeni jest przyczyną gorszych wyników. Tekst w 4.4 spekuluje ('fragmentacja informacji'), ale nie ma na to dowodu eksperymentalnego wewnątrz rozdziału. What is needed: Dodaj do eksperymentu wariant detektora komitetowego, w którym detektory operują na pełnej przestrzeni cech (bez losowania podprzestrzeni), aby zweryfikować hipotezę o wpływie fragmentacji danych na spadek czułości."
           ],
-          "version": "fc090700ebb9"
+          "version": "d10de08f7bae"
         },
         {
           "task_id": "V1_M3",
           "issues": [
-            "FINAL_REVIEW [change_method]: the reviewer of the whole thesis found that the work cannot support its claim as built: Kod zawiera magic numbers (np. 0.35, 2, 5, 2) w funkcji generate_figures, co narusza standardy kodowania i utrudnia audytowalność decyzji badawczych dotyczących prezentacji wyników. What is needed: Przypisać stałym UPPER_CASE w module (np. BAR_WIDTH, CAP_SIZE, COLOR_PALETTE) wartościom magicznym używanym w src/figures.py, aby zapewnić transparentność i zgodność z wytycznymi projektu."
+            "FINAL_REVIEW [new_experiment]: the reviewer of the whole thesis found that the work cannot support its claim as built: Obecny eksperyment jest wadliwie zaprojektowany pod kątem weryfikacji tezy o przewadze komitetu. Teza zakłada, że losowe podprzestrzenie pomagają w detekcji anomalii w danych wielokanałowych. Jednak w obecnym setupie (anomalie rzadkie, a komitet wymaga wysokiego quorum/quantyle 0.9 do zgłoszenia anomalii), komitet ma niski recall (0.25), co jest gorsze niż baseline. Nie testuje się tu scenariusza, w którym komitet miałby przewagę (np. anomalie ukryte w podprzestrzeniach, wymagające agregacji). What is needed: Przeprowadzić dodatkowy eksperyment z 'masked' anomalies (anomalie widoczne tylko w podzbiorze cech) lub zmodyfikować strategię głosowania komitetu (np. majority vote zamiast quantyle 0.9), aby sprawdzić, czy w odpowiednich warunkach komitet rzeczywiście wykazuje pr"
           ],
-          "version": "fa5e9603c9da"
+          "version": "d10de08f7bae"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "R5_1"
+        "task_id": "R2_2"
       },
       "files": [],
-      "failures": 4
+      "failures": 6
+    },
+    "src/figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement src/figures.py: Generate publication-quality figures from results.csv including metric comparisons and variance plots.. Implement every name its interface declares: create_figures.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T14",
+          "issues": [
+            "NOT_IMPLEMENTED [src/figures.py]: still without an implementation (only a stub body): create_figures"
+          ],
+          "version": "781cfd77504d"
+        },
+        {
+          "task_id": "T18",
+          "issues": [
+            "MAGIC_NUMBER [src/figures.py]: numbers without a name (line 42: 0.8, line 63: 2, line 64: 0.5, line 70: 15, line 72: 0.3, line 93: 2, line 100: 15, line 102: 0.3, line 143: 0.5, line 150: 2, line 151: 0.3): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, because every number is a decision of the research the thesis points at (the figures module is checked at the end)",
+            "![…](figures/generator_pipeline.png): Figure reference 'figures/generator_pipeline.png' not found in workspace."
+          ],
+          "version": "2643389ed059"
+        },
+        {
+          "task_id": "R1_1",
+          "issues": [
+            "MAGIC_NUMBER [src/figures.py]: numbers without a name (line 177: 10, line 178: 6, line 183: 1.5, line 184: 3.5, line 185: 5.5, line 186: 7.5, line 189: 1.8, line 190: 1.2, line 191: 3.0, line 196: 2, line 214: 2, line 215: 2, line 230: 2, line 235: 5.0, line 235: 0.8, line 244: 5.0, line 244: 5.2): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, because every number is a decision of the research the thesis points at (the figures module is checked at the end)"
+          ],
+          "version": "f44402817dcd"
+        },
+        {
+          "task_id": "R1_1",
+          "issues": [
+            "MAGIC_NUMBER [src/figures.py]: numbers without a name (line 232: 2): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and a number compared with `.ndim` stay plain, because every number is a decision of the research the thesis points at (the figures module is checked at the end)"
+          ],
+          "version": "58ba89b2fb49"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "GATE_3_FIX_3_FIX_1"
+      },
+      "files": [],
+      "failures": 5
     },
     "tests/test_data_generator.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
       "description": "Unit tests of generate_telemetry from src/data_generator.py in tests/test_data_generator.py, through the declared interface only.",
-      "attempts": 2,
+      "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "D2_2"
+        "task_id": "T7"
       },
       "files": [],
       "failures": 0
     },
-    "tests/test_detectors.py": {
+    "tests/test_baseline_detector.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of EnsembleDetector, ZScoreDetector from src/detectors.py in tests/test_detectors.py, through the declared interface only.",
-      "attempts": 5,
-      "history": [
-        {
-          "task_id": "R2_1",
-          "issues": [
-            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:57: in test_ensemble_detector_detects_anomaly\nassert result[anomaly_time] == 1, f\"Anomaly not detected at time {anomaly_time} (result[anomaly_time]={result[anomaly_time]})\"\nE AssertionError: Anomaly not detected at time 25 (result[anomaly_time]=0)\nE assert 0 == 1\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected at time 25 (result[anomaly_time]=0)\n1 failed, 8 passed in 0.11s"
-          ],
-          "version": "26a4fefdc8db"
-        },
-        {
-          "task_id": "R2_1",
-          "issues": [
-            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:58: in test_ensemble_detector_detects_anomaly\nassert result[anomaly_time] == 1, f\"Anomaly not detected at time {anomaly_time} (result[anomaly_time]={result[anomaly_time]})\"\nE AssertionError: Anomaly not detected at time 50 (result[anomaly_time]=0)\nE assert 0 == 1\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected at time 50 (result[anomaly_time]=0)\n1 failed, 8 passed in 0.12s"
-          ],
-          "version": "955e51c1f74d"
-        },
-        {
-          "task_id": "R2_1",
-          "issues": [
-            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:59: in test_ensemble_detector_detects_anomaly\nassert detected_in_neighborhood, f'Anomaly not detected near time {anomaly_time} (result={result[anomaly_time - 1:anomaly_time + 2]})'\nE AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\nE assert False\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\n1 failed, 8 passed in 0.11s"
-          ],
-          "version": "2ced5086b4db"
-        },
-        {
-          "task_id": "R3_1",
-          "issues": [
-            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_ensemble_detector_detects_anomaly __________________________________________________________________________________________________________________________________\ntests\\test_detectors.py:59: in test_ensemble_detector_detects_anomaly\nassert detected_in_neighborhood, f'Anomaly not detected near time {anomaly_time} (result={result[anomaly_time - 1:anomaly_time + 2]})'\nE AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\nE assert False\nFAILED tests\\test_detectors.py::test_ensemble_detector_detects_anomaly - AssertionError: Anomaly not detected near time 50 (result=[0, 0, 0])\n1 failed, 8 passed in 0.12s"
-          ],
-          "version": "55b2ef930be9"
-        }
-      ],
+      "description": "Unit tests of ZScoreDetector from src/baseline_detector.py in tests/test_baseline_detector.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "R3_1"
+        "task_id": "T9"
       },
       "files": [],
-      "failures": 7
+      "failures": 0
+    },
+    "tests/test_subspace_detector.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of SubspaceEnsemble from src/subspace_detector.py in tests/test_subspace_detector.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T11_FIX1"
+      },
+      "files": [],
+      "failures": 0
     },
     "tests/test_evaluation.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of calculate_metrics from src/evaluation.py in tests/test_evaluation.py, through the declared interface only.",
+      "description": "Unit tests of compute_metrics from src/evaluation.py in tests/test_evaluation.py, through the declared interface only.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "D1_4"
+        "task_id": "T13"
       },
       "files": [],
       "failures": 0
@@ -254,7 +309,7 @@
     "references.bib": {
       "kind": "bib",
       "owner": "writer",
-      "state": "verified",
+      "state": "spec",
       "description": "",
       "attempts": 0,
       "history": [],
@@ -266,8 +321,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Wprowadzenie — Sformułowanie problemu detekcji anomalii w telemetrii fizjologicznej, przedstawienie tezy pracy, celów badawczych oraz zakresu opracowania.",
-      "attempts": 1,
+      "description": "Wstęp — Problem detekcji anomalii w telemetrii fizjologicznej, teza pracy, cele i zakres badania",
+      "attempts": 8,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -277,8 +332,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Przegląd metod detekcji anomalii — Analiza stanu wiedzy na temat metod detekcji anomalii w danych wielowymiarowych i szeregów czasowych, z uwzględnieniem przeglądów i modeli odpornych.",
-      "attempts": 2,
+      "description": "Przegląd literatury — Stan wiedzy na temat metod detekcji anomalii, komitetowych i opartych na podprzestrzeniach",
+      "attempts": 7,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -288,8 +343,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Proponowana metoda i rozwiązanie bazowe — Opis architektury komitetu detektorów na losowych podprzestrzeniach cech, algorytmu detekcji oraz zdefiniowania statycznego detektora Z-score jako rozwiązania bazowego.",
-      "attempts": 2,
+      "description": "Metodologia — Opis proponowanego detektora, rozwiązania bazowego, generatora danych i protokołu eksperymentu",
+      "attempts": 7,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -298,9 +353,9 @@
     "thesis.md#ch4": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "stale",
-      "description": "Eksperymenty i analiza wyników — Opis protokołu eksperymentalnego, prezentacja wyników porównawczych (F1, Sens, FPR) wraz z analizą rozrzutu wyników między powtórzeniami oraz interpretacja wykresów.",
-      "attempts": 2,
+      "state": "failed",
+      "description": "Eksperymenty i wyniki — Przeprowadzenie eksperymentu, prezentacja wyników z uwzględnieniem rozrzutu między powtórzeniami",
+      "attempts": 9,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -309,9 +364,9 @@
     "thesis.md#ch5": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "stale",
-      "description": "Wnioski i ograniczenia — Ocena poprawności tezy na podstawie wyników, omówienie ograniczeń metody oraz wskazanie kierunków dalszych badań.",
-      "attempts": 2,
+      "state": "failed",
+      "description": "Wnioski — Podsumowanie wyników, weryfikacja tezy, ograniczenia pracy i kierunki dalszych badań",
+      "attempts": 9,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -324,18 +379,35 @@
       "members": {
         "src/parameters.py": "P",
         "src/data_generator.py": "C",
-        "src/detectors.py": "C",
+        "src/baseline_detector.py": "C",
+        "src/subspace_detector.py": "C",
         "src/experiment.py": "C",
         "src/figures.py": "C"
       },
       "spec": {
         "import": "src.parameters",
         "symbols": {
-          "N_CHANNELS": {
+          "N_SAMPLES": {
             "kind": "const",
             "type": "int"
           },
-          "N_TIMESTEPS": {
+          "N_FEATURES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "ANOMALY_RATES": {
+            "kind": "const",
+            "type": "list"
+          },
+          "N_SUBSPACES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SUBSPACE_DIMS": {
+            "kind": "const",
+            "type": "list"
+          },
+          "N_SEEDS": {
             "kind": "const",
             "type": "int"
           },
@@ -343,37 +415,17 @@
             "kind": "const",
             "type": "int"
           },
-          "SEEDS": {
-            "kind": "const",
-            "type": "list[int]"
-          },
-          "ENSEMBLE_SIZE": {
-            "kind": "const",
-            "type": "int"
-          },
-          "N_SUBSPACES": {
-            "kind": "const",
-            "type": "int"
-          },
-          "ANOMALY_RATE": {
-            "kind": "const",
-            "type": "float"
-          },
           "Z_THRESHOLD": {
             "kind": "const",
             "type": "float"
           },
-          "VOTE_RATIO": {
+          "ENSEMBLE_QUANTILE": {
             "kind": "const",
             "type": "float"
           },
-          "SUBSPACE_SIZE": {
-            "kind": "const",
-            "type": "int"
-          },
           "FIGURE_SIZE": {
             "kind": "const",
-            "type": "tuple[int, int]"
+            "type": "tuple"
           },
           "FIGURE_DPI": {
             "kind": "const",
@@ -399,18 +451,24 @@
           "generate_telemetry": {
             "kind": "func",
             "params": [
+              "n_samples",
+              "n_features",
+              "anomaly_rate",
               "seed"
             ],
             "required": [
+              "n_samples",
+              "n_features",
+              "anomaly_rate",
               "seed"
             ]
           }
         },
         "uses": {
           "src/parameters.py": [
-            "ANOMALY_RATE",
-            "N_CHANNELS",
-            "N_TIMESTEPS"
+            "ANOMALY_RATES",
+            "N_FEATURES",
+            "N_SAMPLES"
           ]
         },
         "packages": [
@@ -420,100 +478,129 @@
       "fingerprint": null,
       "observed": []
     },
-    "I:src/detectors.py": {
+    "I:src/baseline_detector.py": {
       "type": "I",
       "members": {
-        "src/detectors.py": "P",
+        "src/baseline_detector.py": "P",
+        "src/subspace_detector.py": "C",
         "src/experiment.py": "C",
-        "tests/test_detectors.py": "T"
+        "tests/test_baseline_detector.py": "T"
       },
       "spec": {
-        "import": "src.detectors",
+        "import": "src.baseline_detector",
         "symbols": {
-          "N_AXIS_CHANNELS": {
-            "kind": "const",
-            "type": "int"
-          },
-          "EPSILON": {
-            "kind": "const",
-            "type": "float"
-          },
-          "MAD_TO_STD_FACTOR": {
-            "kind": "const",
-            "type": "float"
-          },
-          "EnsembleDetector": {
-            "kind": "class"
-          },
-          "EnsembleDetector.__init__": {
-            "kind": "method",
-            "params": [
-              "self",
-              "n_subspaces",
-              "seed"
-            ],
-            "required": [
-              "n_subspaces",
-              "seed"
-            ]
-          },
-          "EnsembleDetector.detect": {
-            "kind": "method",
-            "params": [
-              "self",
-              "signals"
-            ],
-            "required": [
-              "signals"
-            ]
-          },
-          "EnsembleDetector.n_subspaces": {
-            "kind": "attr"
-          },
-          "EnsembleDetector.seed": {
-            "kind": "attr"
-          },
-          "EnsembleDetector.subspace_indices": {
-            "kind": "attr"
-          },
           "ZScoreDetector": {
             "kind": "class"
           },
-          "ZScoreDetector.__init__": {
+          "ZScoreDetector.fit": {
             "kind": "method",
             "params": [
               "self",
-              "threshold"
+              "data"
             ],
             "required": [
-              "threshold"
+              "data"
             ]
           },
-          "ZScoreDetector.detect": {
+          "ZScoreDetector.predict": {
             "kind": "method",
             "params": [
               "self",
-              "signals"
+              "data"
             ],
             "required": [
-              "signals"
+              "data"
             ]
           },
-          "ZScoreDetector.threshold": {
+          "ZScoreDetector.means": {
+            "kind": "attr"
+          },
+          "ZScoreDetector.stds": {
             "kind": "attr"
           }
         },
         "uses": {
           "src/parameters.py": [
-            "N_CHANNELS",
-            "SUBSPACE_SIZE",
-            "VOTE_RATIO",
             "Z_THRESHOLD"
           ]
         },
         "packages": [
-          "numpy",
-          "random"
+          "numpy"
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:src/subspace_detector.py": {
+      "type": "I",
+      "members": {
+        "src/subspace_detector.py": "P",
+        "src/experiment.py": "C",
+        "tests/test_subspace_detector.py": "T"
+      },
+      "spec": {
+        "import": "src.subspace_detector",
+        "symbols": {
+          "SubspaceEnsemble": {
+            "kind": "class"
+          },
+          "SubspaceEnsemble.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "n_subspaces",
+              "subspace_dims",
+              "seed"
+            ],
+            "required": [
+              "n_subspaces",
+              "subspace_dims",
+              "seed"
+            ]
+          },
+          "SubspaceEnsemble.fit": {
+            "kind": "method",
+            "params": [
+              "self",
+              "data"
+            ],
+            "required": [
+              "data"
+            ]
+          },
+          "SubspaceEnsemble.predict": {
+            "kind": "method",
+            "params": [
+              "self",
+              "data"
+            ],
+            "required": [
+              "data"
+            ]
+          },
+          "SubspaceEnsemble.n_subspaces": {
+            "kind": "attr"
+          },
+          "SubspaceEnsemble.subspace_dims": {
+            "kind": "attr"
+          },
+          "SubspaceEnsemble.seed": {
+            "kind": "attr"
+          },
+          "SubspaceEnsemble.detectors": {
+            "kind": "attr"
+          }
+        },
+        "uses": {
+          "src/parameters.py": [
+            "ENSEMBLE_QUANTILE"
+          ],
+          "src/baseline_detector.py": [
+            "ZScoreDetector"
+          ]
+        },
+        "packages": [
+          "numpy"
         ]
       },
       "fingerprint": null,
@@ -529,20 +616,22 @@
       "spec": {
         "import": "src.evaluation",
         "symbols": {
-          "calculate_metrics": {
+          "compute_metrics": {
             "kind": "func",
             "params": [
-              "predictions",
-              "ground_truth"
+              "true_labels",
+              "pred_labels"
             ],
             "required": [
-              "predictions",
-              "ground_truth"
+              "true_labels",
+              "pred_labels"
             ]
           }
         },
         "uses": {},
-        "packages": []
+        "packages": [
+          "sklearn"
+        ]
       },
       "fingerprint": null,
       "observed": []
@@ -563,23 +652,30 @@
         },
         "uses": {
           "src/parameters.py": [
-            "ENSEMBLE_SIZE",
+            "ANOMALY_RATES",
+            "N_FEATURES",
             "N_REPETITIONS",
-            "SEEDS",
+            "N_SAMPLES",
+            "N_SEEDS",
+            "N_SUBSPACES",
+            "SUBSPACE_DIMS",
             "Z_THRESHOLD"
           ],
           "src/data_generator.py": [
             "generate_telemetry"
           ],
-          "src/detectors.py": [
-            "EnsembleDetector",
+          "src/baseline_detector.py": [
             "ZScoreDetector"
           ],
+          "src/subspace_detector.py": [
+            "SubspaceEnsemble"
+          ],
           "src/evaluation.py": [
-            "calculate_metrics"
+            "compute_metrics"
           ]
         },
         "packages": [
+          "numpy",
           "pandas"
         ]
       },
@@ -594,7 +690,7 @@
       "spec": {
         "import": "src.figures",
         "symbols": {
-          "generate_figures": {
+          "create_figures": {
             "kind": "func",
             "params": [],
             "required": []
@@ -602,13 +698,13 @@
         },
         "uses": {
           "src/parameters.py": [
+            "ANOMALY_RATES",
             "FIGURE_DPI",
             "FIGURE_SIZE"
           ]
         },
         "packages": [
           "matplotlib",
-          "numpy",
           "pandas"
         ]
       },
@@ -621,21 +717,23 @@
         "src/experiment.py": "P",
         "results.csv": "O",
         "src/figures.py": "C",
+        "src/baseline_detector.py": "C",
         "src/data_generator.py": "C",
-        "src/detectors.py": "C",
         "src/evaluation.py": "C",
-        "src/parameters.py": "C"
+        "src/parameters.py": "C",
+        "src/subspace_detector.py": "C"
       },
       "spec": {
         "entry": "src/experiment.py:run_experiment",
         "metrics": [
-          "F1_score",
-          "Sensitivity",
-          "False_Positive_Rate"
+          "f1",
+          "precision",
+          "recall",
+          "auc"
         ],
-        "plots": "src/figures.py:generate_figures"
+        "plots": "src/figures.py:create_figures"
       },
-      "fingerprint": "ed9ab5487323535dcb46d495e1ba1522cb27b73ab29dbd7ab2d87fd64364de5f",
+      "fingerprint": "fa8da9f15e6dd46c25b08850dfdfc5537ff2828981f8c0edd4797b5a1e0212ac",
       "observed": []
     },
     "N:thesis.md#ch1": {
@@ -645,10 +743,24 @@
         "references.bib": "C"
       },
       "spec": {
-        "title": "Wprowadzenie",
-        "focus": "Sformułowanie problemu detekcji anomalii w telemetrii fizjologicznej, przedstawienie tezy pracy, celów badawczych oraz zakresu opracowania.",
+        "title": "Wstęp",
+        "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, teza pracy, cele i zakres badania",
         "uses_results": false,
-        "role": "introduction"
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Zagadnienie detekcji anomalii w danych fizjologicznych",
+            "focus": "Wprowadzenie do problemu anomalii w telemetrii wielokanałowej i jego znaczenie praktyczne"
+          },
+          {
+            "title": "Teza pracy i cele badawcze",
+            "focus": "Formulacja tezy o skuteczności komitetów losowych podprzestrzeni oraz określenie celów eksperymentu"
+          },
+          {
+            "title": "Zakres pracy i struktura dokumentu",
+            "focus": "Ograniczenia badawcze, opis metodologii syntetycznej i układ kolejnych rozdziałów"
+          }
+        ]
       },
       "fingerprint": null,
       "observed": []
@@ -660,10 +772,28 @@
         "references.bib": "C"
       },
       "spec": {
-        "title": "Przegląd metod detekcji anomalii",
-        "focus": "Analiza stanu wiedzy na temat metod detekcji anomalii w danych wielowymiarowych i szeregów czasowych, z uwzględnieniem przeglądów i modeli odpornych.",
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy na temat metod detekcji anomalii, komitetowych i opartych na podprzestrzeniach",
         "uses_results": false,
-        "role": "literature"
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Klasyczne metody detekcji anomalii",
+            "focus": "Metody statystyczne, w tym Z-score, i ich ograniczenia w danych wielowymiarowych"
+          },
+          {
+            "title": "Metody komitetowe i ensemblove w detekcji anomalii",
+            "focus": "Koncepcja komitetów detektorów, ich odporność na szum i zmienność danych"
+          },
+          {
+            "title": "Detekcja anomalii w podprzestrzeniach cech",
+            "focus": "Podstawy teoretyczne losowych podprzestrzeni i ich zastosowanie w analizie danych"
+          },
+          {
+            "title": "Metody detekcji w danych fizjologicznych",
+            "focus": "Wyzwania specyficzne dla telemetrii fizjologicznej i podejścia stosowane w literaturze"
+          }
+        ]
       },
       "fingerprint": null,
       "observed": []
@@ -676,10 +806,32 @@
         "src/parameters.py": "C"
       },
       "spec": {
-        "title": "Proponowana metoda i rozwiązanie bazowe",
-        "focus": "Opis architektury komitetu detektorów na losowych podprzestrzeniach cech, algorytmu detekcji oraz zdefiniowania statycznego detektora Z-score jako rozwiązania bazowego.",
+        "title": "Metodologia",
+        "focus": "Opis proponowanego detektora, rozwiązania bazowego, generatora danych i protokołu eksperymentu",
         "uses_results": false,
-        "role": "method"
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator syntetycznych danych telemetrii",
+            "focus": "Proces generowania danych wielokanałowych z wstrzykiwaniem anomalii o znanym położeniu"
+          },
+          {
+            "title": "Detektor bazowy oparty na wartości Z",
+            "focus": "Matematyczny opis metody Z-score i jej zastosowanie jako punkt odniesienia"
+          },
+          {
+            "title": "Proponowany detektor komitetowy z losowymi podprzestrzeniami",
+            "focus": "Architektura komitetu, mechanizm losowania podprzestrzeni i agregacji wyników"
+          },
+          {
+            "title": "Metryki oceny i protokół eksperymentu",
+            "focus": "Definicje metryk F1, Precision, Recall, AUC oraz parametrów powtórzeń i ziaren losowości"
+          },
+          {
+            "title": "Środki i narzędzia implementacyjne",
+            "focus": "Oprogramowanie użyte w eksperymencie i struktura modułowa kodu"
+          }
+        ]
       },
       "fingerprint": null,
       "observed": [
@@ -695,12 +847,34 @@
         "src/parameters.py": "C"
       },
       "spec": {
-        "title": "Eksperymenty i analiza wyników",
-        "focus": "Opis protokołu eksperymentalnego, prezentacja wyników porównawczych (F1, Sens, FPR) wraz z analizą rozrzutu wyników między powtórzeniami oraz interpretacja wykresów.",
+        "title": "Eksperymenty i wyniki",
+        "focus": "Przeprowadzenie eksperymentu, prezentacja wyników z uwzględnieniem rozrzutu między powtórzeniami",
         "uses_results": true,
-        "role": "experiments"
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Konfiguracja eksperymentu i parametry",
+            "focus": "Szczegółowe wartości parametrów danych, detektorów i powtórzeń użytych w eksperymencie"
+          },
+          {
+            "title": "Wyniki metryk dla detektora bazowego",
+            "focus": "Średnie wartości metryk Z-score z odchyleniami standardowymi na wszystkich poziomach anomalii"
+          },
+          {
+            "title": "Wyniki metryk dla detektora komitetowego",
+            "focus": "Średnie wartości metryk komitetu z odchyleniami standardowymi i porównanie z bazą"
+          },
+          {
+            "title": "Analiza wrażliwości na parametry podprzestrzeni",
+            "focus": "Wpływ liczby podprzestrzeni i ich wymiaru na skuteczność detekcji"
+          },
+          {
+            "title": "Wizualizacja wyników i interpretacja",
+            "focus": "Opis wykresów, analiza rozrzutu wyników między powtórzeniami i wnioski pośrednie"
+          }
+        ]
       },
-      "fingerprint": "F1_score: ensemble > zscore; False_Positive_Rate: ensemble > zscore; Sensitivity: ensemble > zscore",
+      "fingerprint": "auc: ensemble ≈ zscore; f1: ensemble ≈ zscore; precision: ensemble ≈ zscore; recall: ensemble ≈ zscore",
       "observed": [
         "src/parameters.py"
       ]
@@ -710,33 +884,54 @@
       "members": {
         "thesis.md#ch5": "X",
         "references.bib": "C",
-        "results.csv": "C"
+        "results.csv": "C",
+        "src/parameters.py": "C"
       },
       "spec": {
-        "title": "Wnioski i ograniczenia",
-        "focus": "Ocena poprawności tezy na podstawie wyników, omówienie ograniczeń metody oraz wskazanie kierunków dalszych badań.",
+        "title": "Wnioski",
+        "focus": "Podsumowanie wyników, weryfikacja tezy, ograniczenia pracy i kierunki dalszych badań",
         "uses_results": true,
-        "role": "conclusions"
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy i podsumowanie wyników",
+            "focus": "Odpowiedź na pytanie badawcze: czy komitet wykrywa anomalie skuteczniej niż Z-score"
+          },
+          {
+            "title": "Ograniczenia pracy",
+            "focus": "Ograniczenia związane z danymi syntetycznymi, skalą eksperymentu i uproszczeniami metodycznymi"
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Propozycje rozwoju: dane rzeczywiste, adaptacja podprzestrzeni, rozszerzenie na inne typy anomalii"
+          }
+        ]
       },
-      "fingerprint": "F1_score: ensemble > zscore; False_Positive_Rate: ensemble > zscore; Sensitivity: ensemble > zscore",
-      "observed": []
+      "fingerprint": "auc: ensemble ≈ zscore; f1: ensemble ≈ zscore; precision: ensemble ≈ zscore; recall: ensemble ≈ zscore",
+      "observed": [
+        "src/parameters.py"
+      ]
     }
   },
   "order": [
     [
-      "I:src/data_generator.py",
+      "I:src/baseline_detector.py",
       "I:src/experiment.py"
     ],
     [
-      "I:src/data_generator.py",
+      "I:src/baseline_detector.py",
+      "I:src/subspace_detector.py"
+    ],
+    [
+      "I:src/baseline_detector.py",
       "R:run"
     ],
     [
-      "I:src/detectors.py",
+      "I:src/data_generator.py",
       "I:src/experiment.py"
     ],
     [
-      "I:src/detectors.py",
+      "I:src/data_generator.py",
       "R:run"
     ],
     [
@@ -753,11 +948,11 @@
     ],
     [
       "I:src/parameters.py",
-      "I:src/data_generator.py"
+      "I:src/baseline_detector.py"
     ],
     [
       "I:src/parameters.py",
-      "I:src/detectors.py"
+      "I:src/data_generator.py"
     ],
     [
       "I:src/parameters.py",
@@ -769,6 +964,18 @@
     ],
     [
       "I:src/parameters.py",
+      "I:src/subspace_detector.py"
+    ],
+    [
+      "I:src/parameters.py",
+      "R:run"
+    ],
+    [
+      "I:src/subspace_detector.py",
+      "I:src/experiment.py"
+    ],
+    [
+      "I:src/subspace_detector.py",
       "R:run"
     ],
     [

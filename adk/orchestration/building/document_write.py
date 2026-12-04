@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any
 
 from adk.core.models import read_json_state
+from adk.orchestration import agent_texts as texts
+from adk.orchestration.common import MaterializationError
 from adk.tools.building import edit_document_section
 from adk.tools.building.doc_editor import _extract_canonical_chapter_num, _extract_subsection_nums, split_section_title
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, ABSTRACT_KEYS
@@ -18,6 +20,7 @@ _NUMBERED = re.compile(
     r"^\s*(?:(?:rozdzia[łl]|chapter|section)\s+(?:\d+|[ivx]+)\b|\d+[.:)]|[ivx]+[.:)](?=\s))\s*[:.\-–—]?\s*", re.IGNORECASE
 )
 _LATEX_HEADING = re.compile(r"^\s*\\(?:sub)*section\*?\{(.*)\}\s*$")
+_MD_HEADING = re.compile(r"^\s*#+\s*")
 
 
 def _chapters_lost(existing: str, new: str) -> list[int]:
@@ -35,7 +38,7 @@ def _numbered_chapter_title(title: str, chapters: list[Any], literature: bool = 
     it was written and outside every check of its chapter (the mock of 03, 30.11: the literature chapter came first).
     §XLVII H11: `\\subsection{2.1 …}` as a title became `## \\subsection{…}` and `\\section{\\subsection{…}}` in the PDF;
     `Section III: …` and `IV. …` of a paper were no chapter and were sorted out of place (03, 04 of 30.11)."""
-    title = _LATEX_HEADING.sub(r"\1", title)
+    title = _MD_HEADING.sub("", _LATEX_HEADING.sub(r"\1", title))  # `### III. Methodology` became `## ### …` (03 of 1.12)
     if _extract_subsection_nums(title) is not None:
         return title  # `3.2 Formalizm` is a part of chapter 3, placed by the document editor
     bare = _NUMBERED.sub("", title.strip(), count=1)
@@ -49,6 +52,23 @@ def _numbered_chapter_title(title: str, chapters: list[Any], literature: bool = 
         number = _extract_canonical_chapter_num(title)
         return f"Rozdział {number}: {bare}" if number and bare != title.strip() else title
     return f"Rozdział {match.get('index') or planned.index(match) + 1}: {match['title']}"
+
+
+def _misplaced_section(title: str, chapters: list[Any]) -> str:
+    """Why a writer's section title has no place in the planned thesis (empty: it has one). A title that is neither a
+    planned chapter nor a numbered subsection used to be appended as a chapter of its own: 03 of 1.12 grew from 5 to
+    15 `## ` chapters (`A. Problem Formulation…`, `## ### III. Methodology`), the PDF failed on
+    `\\section{\\subsection{…}}` and the findings named chapters 9, 12 and 15 that no plan had (§LIII)."""
+    planned = [c for c in chapters if isinstance(c, dict) and str(c.get("title") or "").strip()]
+    if not planned:
+        return ""  # nothing to place it against; a plan without chapters is `PLAN_WITHOUT_CHAPTERS`
+    sub = _extract_subsection_nums(title)
+    number = sub[0] if sub else _extract_canonical_chapter_num(title)
+    indices = [int(c.get("index") or i + 1) for i, c in enumerate(planned)]
+    if number in indices:
+        return ""
+    allowed = [f"Rozdział {i}: {c['title']}" for i, c in zip(indices, planned)]
+    return texts.section_title_not_planned(title, allowed)
 
 
 class DocumentWriteMixin:
@@ -85,17 +105,21 @@ class DocumentWriteMixin:
         # The single-section shape is used only when there is no list (an answer may carry both).
         if not sections and llm_output.get("section_title") and llm_output.get("section_content"):
             sections = [{"section_title": llm_output["section_title"], "section_content": llm_output["section_content"]}]
+        placed: list[tuple[str, str]] = []
         for sec in sections:
             if isinstance(sec, dict):
                 title = sec.get("section_title") or sec.get("title")
                 body = sec.get("section_content") or sec.get("content")
                 if title and isinstance(body, str) and body.strip():
                     title, body = split_section_title(str(title), body)
-                    title = _numbered_chapter_title(title, chapters)
-                    body = self._known_citations_only(body)
-                    remember(doc_target)
-                    edit_document_section(doc_target, str(title), body)
-                    materialized_any = True
+                    placed.append((_numbered_chapter_title(title, chapters), body))
+        if misplaced := [p for title, _ in placed if (p := _misplaced_section(title, chapters))]:
+            raise MaterializationError(" ".join(misplaced))  # nothing of the answer is written
+        for title, body in placed:
+            body = self._known_citations_only(body)
+            remember(doc_target)
+            edit_document_section(doc_target, str(title), body)
+            materialized_any = True
 
         # The abstract and keywords, written with the conclusions (§XLI.5 B4): the publisher printed the thesis
         # statement as the abstract, the same Polish text as the English one, and generic template keywords.

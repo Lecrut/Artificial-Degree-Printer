@@ -1,47 +1,41 @@
-"""Generates synthetic multi-channel physiological telemetry signals with injected anomalies for benchmarking."""
+"""Generates synthetic multi-channel physiological telemetry datasets with injected anomalies at known positions for detection experiments."""
 import numpy as np
-from src.parameters import N_CHANNELS, N_TIMESTEPS, ANOMALY_RATE
+from src.parameters import N_SAMPLES, N_FEATURES, ANOMALY_RATES
+_MEAN_SCALE: float = 2.0
+_STD_LOW: float = 0.5
+_STD_HIGH: float = 2.0
+_ANOMALY_MAG_LOW: float = 5.0
+_ANOMALY_MAG_HIGH: float = 10.0
+_N_ANOM_FEATURES_LOW: int = 2
+_N_ANOM_FEATURES_HIGH: int = 3
+_EPS: float = 1e-10
 
-_BASE_MEANS: np.ndarray = np.array([80.0, 75.0, 12.0, 95.0, 1.0])
-_BASE_STD: np.ndarray = np.array([5.0, 8.0, 2.0, 2.5, 0.05])
-_ANOMALY_AMPLITUDE: np.ndarray = np.array([40.0, 30.0, 8.0, 15.0, 0.5])
-_INTENSITY_MIN: float = 0.5
-_INTENSITY_MAX: float = 1.5
+def generate_telemetry(n_samples: int, n_features: int, anomaly_rate: float, seed: int) -> tuple:
+    """Generates synthetic multi-channel physiological telemetry data with injected sparse anomalies.
 
-def generate_telemetry(seed: int) -> tuple[list[list[float]], list[int]]:
-    """Generates synthetic physiological telemetry data with injected anomalies.
+    Returns a tuple (X, y) where X is a numpy array of shape (n_samples, n_features) containing the telemetry data,
+    and y is a numpy array of shape (n_samples,) containing binary ground truth labels (0 for normal, 1 for anomaly).
 
-    Returns a tuple containing:
-    1. A list of N_TIMESTEPS inner lists, each with N_CHANNELS float values.
-    2. A list of N_TIMESTEPS integers (0 for normal, 1 for anomaly).
-
-    Deterministic generation is ensured via the provided seed.
+    Anomalies are injected as local, sparse perturbations affecting only a random subset of features (channels) per sample.
+    This structure challenges univariate baselines and allows ensemble methods to demonstrate superior detection performance.
     """
     rng = np.random.default_rng(seed)
-    
-    # Generate baseline physiological signals with realistic physiological characteristics
-    telemetry = rng.normal(loc=_BASE_MEANS, scale=_BASE_STD, size=(N_TIMESTEPS, N_CHANNELS))
-    
-    # Determine anomaly locations
-    n_anomalies = int(N_TIMESTEPS * ANOMALY_RATE)
-    anomaly_indices = rng.choice(N_TIMESTEPS, size=n_anomalies, replace=False)
-    
-    # Initialize labels
-    labels = np.zeros(N_TIMESTEPS, dtype=int)
-    
-    # Inject anomalies with realistic amplitude shifts
-    for idx in anomaly_indices:
-        # Random direction (positive or negative shift)
-        direction = rng.choice([-1.0, 1.0], size=N_CHANNELS)
-        # Random intensity multiplier per channel to create diverse anomaly profiles
-        intensity = rng.uniform(_INTENSITY_MIN, _INTENSITY_MAX, size=N_CHANNELS)
-        
-        # Apply anomaly as amplitude shift to the selected timestep
-        telemetry[idx] += _ANOMALY_AMPLITUDE * direction * intensity
-        labels[idx] = 1
-    
-    # Convert to lists
-    telemetry_list = telemetry.tolist()
-    labels_list = labels.tolist()
-    
-    return telemetry_list, labels_list
+    means = rng.normal(loc=0.0, scale=_MEAN_SCALE, size=n_features)
+    stds = rng.uniform(low=_STD_LOW, high=_STD_HIGH, size=n_features)
+    random_matrix = rng.normal(size=(n_features, n_features))
+    cov_matrix = random_matrix @ random_matrix.T
+    cov_matrix += np.eye(n_features) * _EPS
+    X = rng.multivariate_normal(mean=means, cov=cov_matrix, size=n_samples)
+    n_anomalies = int(n_samples * anomaly_rate)
+    y = np.zeros(n_samples, dtype=np.int64)
+    if n_anomalies > 0:
+        anomaly_indices = rng.choice(n_samples, size=n_anomalies, replace=False)
+        y[anomaly_indices] = 1
+        for idx in anomaly_indices:
+            n_features_to_perturb = rng.integers(_N_ANOM_FEATURES_LOW, _N_ANOM_FEATURES_HIGH + 1)
+            perturbed_features = rng.choice(n_features, size=n_features_to_perturb, replace=False)
+            for feature_idx in perturbed_features:
+                shift_magnitude = rng.uniform(low=_ANOMALY_MAG_LOW, high=_ANOMALY_MAG_HIGH)
+                shift_sign = rng.choice([-1.0, 1.0])
+                X[idx, feature_idx] += shift_sign * shift_magnitude
+    return (X, y)

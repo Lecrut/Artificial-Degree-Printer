@@ -6,10 +6,10 @@ import { snapshotByTask } from '#shared/utils/snapshots'
 import { KIND_ICON } from '~/utils/icons'
 import { labels } from '~/utils/labels'
 
-const props = defineProps<{ events: RunEvent[], at: RunRef | null }>()
+const props = defineProps<{ events: RunEvent[], at: RunRef | null, newestFirst?: boolean }>()
 provideRunAt(() => props.at)
 const emit = defineEmits<{ showCalls: [focus: CallsFocus] }>()
-const { phases, filters, phase, entries } = useTimeline(() => props.events)
+const { phases, filters, phase, entries } = useTimeline(() => props.events, () => Boolean(props.newestFirst))
 const opened = ref<number | null>(null)
 // A task that finished left a snapshot of the run: it can be resumed from there.
 const snapshotOf = computed(() => snapshotByTask(props.events))

@@ -78,7 +78,9 @@ def results_view(workspace: Path, outputs: list[str]) -> dict[str, Any]:
             comparisons.append({
                 "metric": metric, "higher": high["method"], "lower": low["method"],
                 "difference": format_number(abs(va - vb)),
-                "within_spread": bool(spread) and abs(va - vb) <= spread,
+                # Equal values are never "higher": 02 of 1.12 had 0.0 ± 0 for both methods and the writer was told
+                # `ensemble > zscore`, wrote that the method wins, and the conclusions never changed (§LIII).
+                "within_spread": abs(va - vb) <= spread,
             })
     return {"results": {"rows": shown, "comparisons": comparisons}}
 

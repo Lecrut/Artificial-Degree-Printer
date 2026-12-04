@@ -56,6 +56,9 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-11-30 | **Nagrane 01 i 02, naprawa rozdziału → §XLV** | otwarte z §XLIV.3: naprawa rozdziału jako zadanie rozdziału; nagrane projekty 01 i 02 (02 z przeprojektowaniem i REDESIGN_RESET); mock znalazł 4 kolejne błędy harnessu | **wdrożone z testami (594/594, ruff czysty, viewer 42/42)** |
 | 2026-11-30 | **Audyt XXVIII — przebieg 01–03 na `cabbage` (`qwen3.8:27b`), błędy harnessu vs prompty → §XLVI** | 01 i 03 `PLAN_REJECTED` przez brak cudzysłowów `str` w `sketch.py`; 02 przeszło kod i Gate 3 w 19. min, po czym przez 79 min niszczyło się w recenzji (`TYPED_PROJECT_NUMBER` na `^2` i `F1 = 2*P*R/(P+R)` w `$...$`, `REDESIGN` kodu od błędu rozdziału, ślepy `_document_context` na `#chN`, recenzent uciekający do Gemini i odrzucający rok 2026) | **wdrożone przed audytem: `call_cabbage` NDJSON, `sketch.py` dla `str`, provider w `thesis_reviewer` (598/598); plan H1–H4 + P1–P4 otwarty (§XLVI.5)** |
 | 2026-12-01 | **Audyt XXIX — przebieg 01–04 z 30.11 wieczorem (`cabbage`, `qwen3.8:27b`, commit `91a0066`) → §XLVII** | kod dochodzi do końca w 4/4 (pytest PASS, `results.csv`, wykresy); 01 `COMPLETED`, 02–04 padają na końcówce: lokalizator błędu PDF nie działa w trakcie przebiegu → naprawy PDF ślepe, jedna nadpisała całą pracę 03; TikZ bez `positioning` w szablonie PŁ; `\mu` poza `$`; `results.comparisons` 351 tys. zn. → przekroczone okno 64k; ostrzeżenia Gate 3 zamieniane w zadania dla pisarza; przeładowane ładunki audytorów i pisarza | **diagnoza H1–H15, P1–P7, Q1–Q8 (§XLVII.5); wdrożone bezsprzeczne: H1, H2, H4, H6 (część), H7, H8, H11, H12, H13, P1, Q1, Q2, Q4, Q6–Q8 (§XLVII.6, 610/610); podział plików i mocki: §XLVIII (614/614); podział agentów po rolach, bramka reguł, strażnik `adk/agents`: §XLIX (617/617); schemat metody: §L (618/618); H10 przez hipergraf: §LI (620/620); wyniki z `setting` (H9): §LII (624/624)** |
+| 2026-12-01 | **Audyt XXX — przebieg 01–03 z 1.12 (`cabbage`, `qwen3.8:27b`, commit `d1ed402`) → §LIII** | 3/3 `COMPLETED_WITH_GAPS`, PDF 01 i 02; 01: przeprojektowanie zgubiło przeciwnika (eksperyment `keep`), naprawy metryki zdegenerowanej kierowane do `figures.py`; 02: porównanie 0 ± 0 jako „ensemble > zscore”, kontrola zer pomijała wyniki bez `n_runs`, rozdziały `stale` opublikowane po zatrzymaniu; 03: fałszywy `TYPED_PROJECT_NUMBER` („8-connected” = `SEEDS`), tytuły spoza planu jako nowe rozdziały (15 rozdziałów, `\section{\subsection{…}}`), ostrzeżenie TeX zgłaszane jako błąd | **wdrożone: S1–S10 + 7 nowych nagranych błędów w mockach (§LIII.2–4, 638/638); otwarte: §LIII.5** |
+| 2026-12-02 | **Człowiek w pętli i własna praca z viewera → §LIV** | prośba użytkownika: wklejony temat pracy, agent sam decyduje, czy dopytać (pytania z opcjami), bramki promotora przez viewer, checkbox „pytaj użytkownika” w panelu uruchamiania, zakładka Pytania na żywo | **wdrożone: kanał `core/human.py`, agent `topic_interviewer`, `--experiment`/`--ask-human`, viewer (§LIV.2, 643/643); otwarte: §LIV.3** |
+| 2026-12-03 | **Praca za krótka: puste strony i rozdział pisany podrozdziałami → §LV** | zgłoszenie użytkownika: ~4 tys. słów na 23–39 stronach, połowa pustych | **wdrożone: `openany` i jedna pusta strona, `sections` w planie, writer po podrozdziale; otwarte: §LV.4** |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -6154,3 +6157,102 @@ Kontrakt `results.csv` (`method,metric,value` + `std_dev,n_runs`, jeden wiersz n
 - Moduł wykresów nie dostał osobnej wskazówki, jak rysować przekroje z `setting` (czyta `results.csv` jak każdy kod) — do obserwacji w przebiegu 03.
 - Pomysł użytkownika na przyszłość: przebudowa typu wyników na rekordy „nazwa, wartość, …” — nie ruszane.
 - `ref_compiler.py` ma 490 linii (przed zmianą 476).
+
+---
+
+# §LIII — 2026-12-01: przebieg 01–03 z 1.12 — ciche pominięcia i błędy struktury pracy (S1–S10 wdrożone; testy 638/638, ruff czysty)
+
+## §LIII.1. Diagnoza
+
+- **01** (77 min, 60 cykli, 6 przeplanowań): pierwotne środowisko miało przeciwnika wewnątrz `step`. Przeprojektowanie o 12:16 zdecydowało „usunąć przeciwnika ze środowiska, eksperyment przełącza tury”, ale `experiment.py` dostał status `keep`, więc nikt tego nie napisał: ten sam agent gra X i O, ocena zachłanna jest deterministyczna (200 identycznych partii), `win_rate` 1.0 ± 0. Kontrola metryki zdegenerowanej miała rację, ale `R4_3`, `R5_2`, `R6_2` były zadaniami na `figures.py`, który nie może tego naprawić. Rozdział 4 twierdzi, że przeciwnikiem był gracz losowy (niezgodność tekst ↔ kod, niczym niesprawdzana); wyciek pola `within_spread = false` do prozy.
+- **02**: wyniki 0.0 ± 0 dla obu metod przez cały czas (zmieniał się kod, odcisk `R:run` liczony z kodu). (a) `writer_context.results_view` miał `within_spread = bool(spread) and …` → 0 vs 0 to „ensemble > zscore”: pisarz dostał fałszywe porównanie, napisał przewagę metody (złapał to dopiero red team), a odcisk wniosków się nie zmieniał, więc hipergraf nie miał czego odesłać. (b) `_degenerate_metrics` wymagało `n_runs >= 2`; plik bez `n_runs` omijał kontrolę. (c) Gdy wyniki wreszcie się zmieniły (13:45:23), rozdziały 4 i 5 poszły do `stale` poprawnie, ale sekundę później `RUN_STOPPED` (przeplanowanie bez postępu) — opublikowane z tekstem „wszystko zero” przy F1 0.93/0.98.
+- **03**: (a) `literal_numbers._NUMBER` brał `8` z „8-connected grid” za `SEEDS = 8` → ~19 nieudanych werdyktów, podział `seed_writer` na fałszywym ustaleniu, ~40 min. (b) `doc_editor.edit_document_section` dopisywał tytuł niebędący rozdziałem planu (`### III. Methodology`, `A. Problem Formulation…`) jako `## {tytuł}` → 15 „rozdziałów”, ustalenia o rozdziałach 9/12/15, `\section{\subsection{III. Methodology}}` zatrzymał XeTeX. (c) `factual_audit._TEX_ERROR` dopasowywał pierwszą linię `thesis.tex:N:`, czyli `warning: … Underfull \hbox` — prawdziwy błąd (linia 164) nie dotarł do pisarza. Do tego `redteam_critic_guard` 15× po ~120k tokenów w pętli `Q*_PDF` (31% czasu LLM).
+
+## §LIII.2. Wdrożone
+
+- **S1** `literal_numbers._NUMBER`: liczba złączona łącznikiem ze słowem (`8-connected`, `2-D`) jest częścią terminu. Koszt: „10-fold” przy `K_FOLDS = 10` też nie zostanie zgłoszone.
+- **S2** `factual_audit._TEX_ERROR`: linia zaczynająca się od `warning:` nie jest błędem; zgłaszany jest pierwszy błąd, który zatrzymał kompilację.
+- **S3** `document_write._misplaced_section` (+ `agent_texts.section_title_not_planned`): sekcja pisarza musi być rozdziałem planu (po numerze) albo numerowanym podrozdziałem `N.k` rozdziału planu; inaczej odrzucenie całej odpowiedzi z listą dozwolonych tytułów (nic nie zapisane). `_numbered_chapter_title` zdejmuje wiodące `#`. Bez `planned_chapters` brak odniesienia (to łapie `PLAN_WITHOUT_CHAPTERS`). Mock: pisarz w naprawie oddawał nienumerowany tytuł fixture'a (`Tic-Tac-Toe Q-Learning Evaluation`) — teraz zaplanowany tytuł rozdziału, jak w drugiej gałęzi (§L).
+- **S4** `writer_context.results_view`: `within_spread = |a − b| <= spread` — równe wartości nigdy nie są „wyższe”.
+- **S5** `common._degenerate_metrics`: zwolniony tylko zadeklarowany pojedynczy przebieg (`n_runs = 1`); brak kolumny nie zwalnia.
+- **S10** (decyzja użytkownika: „takie wymyślone reguły powinien odrzucać”) `write_gate._reject_undefined_names`: po kontroli σ każdy plik `.py` zapisany przez odpowiedź przechodzi ruff `F821` (stdin, `test_runner.undefined_names`); nazwa nigdy nie zdefiniowana ani nie zaimportowana → odrzucenie całej odpowiedzi (wszystko albo nic), jak błąd składni. Rada: linia importu z jednego źródła prawdy albo stała z interfejsu pliku (D2: harness nic nie wstawia), inaczej „przypisz `NAME = value` na poziomie modułu”. 02 z 1.12: 8× `F821` (`VOTE_RATIO`, `N_AXIS_TREND`, `np`), 01: 6× — każde kosztowało weryfikację i próbę naprawy. `F821` w weryfikacji zostaje jako druga linia obrony. `test_runner.ruff_binary` wydzielone (jedno miejsce szukania ruff). Test: `tests/building/test_what_a_builder_is_shown.py::test_code_with_a_name_it_never_defines_is_not_saved_and_the_answer_says_how_to_fix_it`.
+- Przy okazji (nie ruszane): każdy `.py` w `tools/verification` spoza `BUILTIN_VERIFICATION_MODULES` jest uruchamiany jako „promowany walidator” na każdym pliku — `literal_numbers.py` i `results_format.py` też (bez skutku, exit 0).
+- Testy: `tests/documents/test_thesis_writing_material.py` (`test_a_number_joined_to_a_word_is_a_term_and_the_same_number_alone_is_a_value`, `test_a_writer_section_must_be_a_planned_chapter_or_a_numbered_subsection`, rozszerzony `test_a_latex_error_is_located_in_its_chapter`), `tests/verification/test_false_verified_guards.py::test_zeros_without_n_runs_are_degenerate_and_equal_values_are_no_comparison`. Wszystkie cztery padają na kodzie sprzed zmiany.
+
+## §LIII.3. Wdrożone (druga tura, decyzja użytkownika: „zrób S6–S9 oraz dodaj mocki”)
+
+- **S6** `replan._replan_failed`: gdy przeplanowanie jest wyczerpane, najpierw `_requeue_stale_chapters` (runda się nie liczy, `progress.pop()`), stop dopiero przy następnym wywołaniu; `generations._next_generation`: rozdziały `stale` przed przebudową kolejki i przed jej zatrzymaniem. `_finalize_with_gaps`: rozdział, który mimo to został `stale` (np. jego zadanie czeka na wierzchołek `failed`), trafia jawnie do braków (`agent_texts.chapter_left_stale`).
+- **S7** `verification/step.py`: kontrola metryk zdegenerowanych przy module z `R:run` pomija zadeklarowany moduł `plots` (czyta wyniki, nie może ich zmienić). Ustalenie zostaje przy entrypoincie, modułach metody i obronie.
+- **S8** `redesign_rules._kept_but_involved` (w `revision_violations`): (a) `keep` z uzasadnieniem zlecającym pracę (czasownik zmiany na początku albo po „must/should/needs to”), (b) uzasadnienie `change`/`new` wskazujące moduł `keep` (`plik.py` albo „the <stem> module”; sam rdzeń nazwy to zwykłe słowo — wąsko, żeby nie powtórzyć fałszywych alarmów z 03). Wytyczne wracają do projektanta (`REDESIGN_GUIDELINES.problems`).
+- **S9** `document_audit._audit_documents`: obrona z deterministycznymi ustaleniami (`ref_errors`) nie woła `redteam_critic_guard` (`skipped: defense_fails`) — jego uwagi i tak są słuchane dopiero po obronie, która przeszła.
+- Testy: `tests/hypergraph/test_stale_conclusions.py` (2: zera 0 ± 0 → „≈”, rozdział `stale` przed stopem; `stale` na końcu w brakach), `tests/replanning/test_redesign.py::test_a_kept_module_whose_reason_orders_work_or_is_given_work_by_a_change_is_refused` (z przypadkami, które nie mogą alarmować), `tests/verification/test_verification_scope_and_defense.py::test_the_red_team_is_not_called_while_the_harness_already_fails_the_defense`, rozszerzony `test_culprit_attribution.py::test_metrics_that_measure_nothing_fail_any_module_the_experiment_runs_and_the_defense` (pada bez S7).
+
+## §LIII.4. Mocki — nowe nagrane błędy (każdy pada na harnessie sprzed §LIII)
+
+- `recorded_anomaly`: `coder_undefined_names` (`plots_figure.py`: brak `import pandas as pd` + `FIGURE_RESOLUTION`; dowód: odrzucenie z linią importu i z „assign it at module level”), `experiment_measures_zero` (trzeci krok `experiment_run.py@redesigned`: 0.0 ± 0 bez `n_runs`; dowód: `failed_file` = `experiment_run.py`, nigdy `plots_figure.py`), `writer_unplanned_section` (rozdział 1 pod „A. Szczegóły realizacji”: odrzucenie), `writer_hyphen_term` („sygnał 5-kanałowy” przy `N_CHANNELS = 5`: nigdy `TYPED_PROJECT_NUMBER`), `designer_keeps_with_work` (`recorded._revision`: pierwszy kept moduł z „Update it to …”; dowód: `REDESIGN_GUIDELINES` z „status keep, but its reason asks for work”).
+- `recorded_pathfinding`: `writer_heading_marks` (rozdział 1 pod `### Wprowadzenie`; dowód: brak `## #` w pracy, rozdziały w kolejności).
+- `mistakes.chapter_title_prefixed`; `test_story_a_recorded_run.Run.holds`: dowody `no_verdict`, `no_failed_file`.
+- Sprawdzenie: harness sprzed zmian (`adk/orchestration`, `adk/tools` cofnięte, mocki zostają) → 9 testów historii pada (7 nowych błędów + końcowy stan 02 + kolejność rozdziałów 03). Dowód `no_failed_file plots_figure.py` w przebiegu mocka przechodzi trywialnie (wykresy nie są weryfikowane przy zerowych wynikach) — S7 pilnuje test jednostkowy.
+
+## §LIII.5. Otwarte
+
+- Zgodność opisu metody z kodem (01: „przeciwnikiem był gracz losowy” przy braku przeciwnika) — kod tego nie rozstrzygnie; kandydat: pytanie do audytora przy obronie (uwaga, nie blokada) albo kontrola przez test zachowania zaplanowany w interfejsie (np. „ruch przeciwnika po każdym kroku”).
+- `tools/verification/*.py` spoza `BUILTIN_VERIFICATION_MODULES` uruchamiane jako walidatory (`literal_numbers.py`, `results_format.py`).
+- Pomysł: S6 dla rozdziałów czekających na wierzchołek `failed` — dziś zostają `stale` i trafiają do braków.
+
+---
+
+# §LIV — 2026-12-02/03: człowiek w pętli i własna praca z viewera (testy 643/643, ruff czysty, viewer 53/53)
+
+## §LIV.1. Decyzje użytkownika
+
+- Pytają dwa źródła: agent dopytujący o temat **i** bramki promotora. Dopytywanie jest opcjonalne — **agent sam decyduje**, czy i o co pytać.
+- Bez osobnej zakładki: w panelu „Uruchom / konsola” na Na żywo przełącznik benchmark / własna praca i checkbox „pytaj użytkownika” (dla obu trybów).
+- Nazwa folderu własnej pracy: data + słowa tytułu (`2026-12-02_q-learning-kolko-krzyzyk`), edytowalna; zapis w `adk/workspace/experiments/<nazwa>/`.
+- Na żywo: zakładki Przegląd → Pytania (badge, historia pytań i odpowiedzi) → Oś czasu (najnowsze na górze) → Hipergraf → Agenci.
+
+## §LIV.2. Wdrożone
+
+- **Kanał** `adk/core/human.py::ask_human`: harness pisze `state/hitl_question.json` (`id`, `asked_by`, `question`, `options`), czeka bez limitu na `hitl_answer.json` z tym samym `id` i opcją z listy (wyjście = zatrzymanie przebiegu); zdarzenia `HUMAN_ASKED`/`HUMAN_ANSWERED`. Testy i mock: `set_human_handler`.
+- **Agent** `agents/planning/topic_interviewer.md` (LRM, przed planem): 0–3 pytań zamkniętych, 2–4 opcje, pierwsza = rekomendacja, w języku tematu; pusta lista przy jasnym temacie. Kształt pilnowany kodem (`experiment._questions`: pytanie z < 2 opcjami albo nie-obiekt odpada, duplikaty opcji usuwane). Odpowiedzi → `agent_texts.author_decisions` dopisane do tematu, który czyta planista.
+- **Bramki** GATE_1/2/3 (`_check_hitl_gate`) dostają `gate_approval_callback = experiment.gate_by_human` — bez zmian w orkiestratorze; „Wstrzymaj przebieg” = istniejący status `HITL_PAUSED`.
+- **Własna praca**: `main.py --experiment <nazwa>` → `experiment_spec` z `experiment.json` → `run_benchmark_suite(specs=…, output_root=experiments)`; `experiment.json` przeżywa kopiowanie wyników. `--ask-human` (`run_benchmark_suite(ask_human=True)`) działa też dla benchmarku; przy wznowieniu wywiad pomijany. `main.py --list-examples` = tematy benchmarków dla okna przykładów.
+- **Viewer**: `POST /api/launch` przyjmuje `askHuman` i `thesis`; `GET /api/live/question`, `POST /api/live/answer`; nazwy `RRRR-MM-DD_…` w `TASK_NAME`, źródła `results`/`live` i strumień czytają folder eksperymentów (`fsSource` z dwoma korzeniami, `live.sandboxOf`); oś czasu: pozycje „Pytanie do autora” / „Autor wybrał”; schemat przepływu z węzłem `topic_interviewer`. Szczegóły: `viewer/ARCHITECTURE.md` §9c.
+- Testy: `tests/orchestration/test_experiments_with_the_author.py` (definicja → zadanie, odpowiedzi w temacie, jasny temat bez pytań, bramka, kanał plikowy z wątkiem „viewera”); viewer: `experiment.test.ts`, `human.test.ts`, `timeline/human.test.ts`, `launch.test.ts`.
+- Sprawdzone na mocku przez API: własna praca (pytanie agenta + GATE_1/2/3 → `COMPLETED`) i benchmark 01 z `--ask-human` (pytanie + GATE_1/2 → `COMPLETED_WITH_GAPS`, jak bez pytań); zrzuty ekranu Na żywo (zakładki, historia pytań, oś czasu, panel).
+
+## §LIV.3. Otwarte
+
+- Wznawianie własnej pracy („Wznów od tego stanu”) i jej historia z commitów — nie ma (wznawianie przyjmuje zadania 01–04).
+- Kontekst bramki GATE_1 to cały blueprint — zapisany w pliku pytania, viewer go nie pokazuje.
+- `adk/workspace/experiments/` nie jest w `.gitignore` — eksperymenty trafią do commitów jak benchmarki.
+- Następny krok: freeze pracy → Overleaf → rewizja (plan w rozmowie z 02.12: eksport z makrami wskaźników i `\uwaga{}`, raport różnic kodem, triage uwag typami recenzenta, wznowienie z rozdziałami autora); do decyzji: format uwag, czy edycja autora przechodzi recenzję.
+
+# §LV — 2026-12-03: praca za krótka — puste strony i rozdział pisany podrozdziałami
+
+## §LV.1. Diagnoza (zgłoszenie użytkownika: „max 20 stron, połowa pusta”)
+
+- 01 z 1.12: 3 836 słów na 31 stronach PDF, ~12 pustych; 02: 4 387 słów na 39 stronach, ~14 pustych.
+- Puste strony: `report` z `twoside` i domyślnym `openright` (rozdział od nieparzystej) oraz trzy `\TPL@blankpage` w `\AtBeginDocument` klasy (po stronie tytułowej, po spisie treści, przed numeracją arabską).
+- Mało tekstu: jedno zadanie writera = cały rozdział w jednej odpowiedzi (400–1200 słów); plan nie miał podrozdziałów; długości nikt nie mierzy (recenzent dostaje `words_per_chapter` tylko jako podpowiedź). Ucięć odpowiedzi nie było.
+
+## §LV.2. Decyzje użytkownika
+
+- Puste strony: `openany`.
+- Egzekwowanie: **tylko struktura** — plan deklaruje podrozdziały, writer pisze po jednym; bez liczenia słów i bez blokad.
+- Docelowo: inżynierska 12–15 tys. słów, magisterska 18–22 tys., artykuł 4–5 tys. — jako wskazówka dla planu i krytyka szkicu.
+
+## §LV.3. Co zrobione
+
+- `templates/thesis_plodz/ThesisPLodz.cls`: `\LoadClass[11pt,a4paper,twoside,openany]{report}`; zostaje jedna pusta strona (odwrót karty tytułowej), pozostałe dwie `\TPL@blankpage` usunięte (po spisie treści `\clearpage`). 01 z 1.12 przekompilowane: 31 → 23 strony, bez pustych stron poza odwrotem tytułowej.
+- Plan: `planned_chapters[].sections` (`title`, `focus`); `plan_outline.md` podaje długości per typ (~25–35 / 40–50 / 8–12 podrozdziałów), `outline_critic_guard.md` patrzy na pokrycie jako wskazówkę.
+- Kod: `outline_violations` odrzuca rozdział z mniej niż `MIN_SECTIONS = 2` podrozdziałami (`texts.outline_chapter_sections`) — sama struktura; `hypergraph/build.py: planned_sections` przenosi je do `N:thesis.md#chN.spec["sections"]`.
+- Budowa: `builder._execute_builder_step` — pierwsze napisanie rozdziału z podrozdziałami to jedno wywołanie writera na podrozdział (`texts.write_section_task`: „ONLY section N.k”, przy pierwszym nagłówek rozdziału z wstępem, przy ostatnim to, co rozdział jeszcze winien — diagram metody, abstrakt). Każde wywołanie widzi wcześniejsze podrozdziały w `existing_content`. Zadanie, jego weryfikacja i naprawy zostają na poziomie rozdziału; naprawa (`repair_of` / `_FIX`) to nadal jedna odpowiedź. Wywołanie z odrzuceniem i ponowieniem wydzielone do `_answer_and_write`.
+- `seed_writer.md`: długość podrozdziału ~400–600 słów, kontynuacja bez powtórzeń.
+- Mocki: plan deklaruje `MOCK_SECTIONS`; writer na podrozdział k>1 odpowiada krótkim `### N.k` (`later_section`), na pierwszy całym rozdziałem — wstrzyknięte błędy nadal docierają do weryfikacji.
+- Testy (647/647, ruff czysty): `tests/documents/test_chapters_written_by_section.py` (kontrola planu, sekcje w H, jedno wywołanie na podrozdział w kolejności, naprawa jedną odpowiedzią); fikstury planów z `sections`.
+
+## §LV.4. Otwarte
+
+- Brak przebiegu na żywo z nowym planem — liczba słów do sprawdzenia na prawdziwym modelu (czy qwen pisze ~500 słów na podrozdział).
+- Przepisanie nieaktualnego rozdziału podrozdziałami zostawia stare `###` spoza planu, jeśli plan zmienił podrozdziały.

@@ -604,3 +604,24 @@ def test_failed_chapters_alone_never_trigger_a_code_redesign(tmp_path: Path) -> 
     orch._replan_failed(state)  # round 2: still only chapter failed -> must NOT redesign code
     assert [a for a, _p, _k in calls] == ["task_planner", "task_planner"]
     assert len(_events(orch, "REDESIGN_STARTED")) == before
+
+
+def test_a_kept_module_whose_reason_orders_work_or_is_given_work_by_a_change_is_refused() -> None:
+    """01 of 1.12: the opponent moved out of `environment.py` ("the experiment module controls the turn sequence") and
+    `experiment.py` was kept with "Update the experiment loop to alternate turns": nobody wrote the opponent (§LIII S8)."""
+    from adk.orchestration.recovery.redesign_rules import _kept_but_involved
+
+    recorded = {
+        "src/environment.py": {"status": "change", "why": "Remove internal opponent simulation, enabling the experiment module to control the turn sequence."},
+        "src/experiment.py": {"status": "keep", "why": "Update the experiment loop to manually alternate turns between the agent and the opponent."},
+    }
+    found = _kept_but_involved(recorded)
+    assert any("REVISION [src/experiment.py]: status keep, but its reason asks for work" in f for f in found)
+    assert any("REVISION [src/environment.py]: its reason gives work to src/experiment.py" in f for f in found)
+    # Reasons that keep a module or only mention its subject are no work (the false alarms of 03 of 1.12 cost a run).
+    quiet = {
+        "src/environment.py": {"status": "change", "why": "The step must return the opponent's move; the experiment stays as it is."},
+        "src/experiment.py": {"status": "keep", "why": "Verified; no update needed, it already calls step once per turn."},
+        "src/figures.py": {"status": "keep", "why": "It works."},
+    }
+    assert _kept_but_involved(quiet) == []

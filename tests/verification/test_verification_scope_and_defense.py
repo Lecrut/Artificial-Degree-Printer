@@ -205,3 +205,23 @@ def test_cross_role_writes_are_logged(tmp_path: Path) -> None:
     events = json.loads(orch.evolution_history_path.read_text(encoding="utf-8"))["events"]
     kinds = {e["type"]: e for e in events}
     assert kinds["CROSS_ROLE_WRITE"]["files"] == ["game.py"]
+
+
+def test_the_red_team_is_not_called_while_the_harness_already_fails_the_defense(tmp_path: Path) -> None:
+    """03 of 1.12: 15 red team calls at ~120k tokens while one typed number failed every defense; it is heard only
+    after a defense that passes (§LIII S9)."""
+    orch = _setup_test_orchestrator(tmp_path)
+    tasks = [{"task_id": "T5", "target_node": "thesis.md", "assigned_agent": "seed_writer", "status": "DONE"}]
+    orch.task_queue_path.write_text(json.dumps(tasks), encoding="utf-8")
+    (orch.workspace_dir / "thesis.md").write_text("# Wstęp\nWynik: \\ref_csv{results.csv:accuracy}.\n", encoding="utf-8")
+    called: list[str] = []
+
+    def agent(md, *_a, **_k):
+        called.append(Path(md).name)
+        return {"status": "ok", "output": {"status": "PASS", "issues": []}}
+
+    orch._call_agent = agent
+    report = orch._run_verification_step(tasks[-1], include_docs=True, is_final_gate=True)
+    assert report["status"] == "FAIL" and "redteam_critic_guard.md" not in called
+    val_data = json.loads(orch.validation_report_path.read_text(encoding="utf-8"))
+    assert val_data["supervisors"]["redteam_critic_guard"]["skipped"] == "defense_fails"

@@ -4,6 +4,8 @@ the same thing, otherwise the harness would build on a guess."""
 
 from __future__ import annotations
 
+import re
+from pathlib import PurePosixPath
 from typing import Any
 
 from adk.orchestration import agent_texts as texts
@@ -11,6 +13,27 @@ from adk.orchestration.planning.outline import changed_modules
 from adk.orchestration.run.routing import _canonical_path
 
 STATUSES = ("keep", "change", "new", "remove")
+# A reason that orders work: the change verb leads it, or follows "must / should / needs to".
+_WORK = r"(?:updat|chang|modif|rewrit|add|remov|adapt|adjust|extend|implement|refactor|replac)\w*"
+_ASKS_FOR_WORK = re.compile(rf"^\s*{_WORK}\b|\b(?:must|should|needs? to|has to|have to)\s+(?:be\s+)?{_WORK}\b", re.IGNORECASE)
+
+
+def _names(rel: str) -> re.Pattern[str]:
+    """`experiment.py` or "the experiment module" in a reason (the file's stem alone is an ordinary word)."""
+    stem = re.escape(PurePosixPath(rel).stem)
+    return re.compile(rf"\b{re.escape(PurePosixPath(rel).name)}\b|\bthe\s+{stem}(?:\s+\w+)?\s+module\b", re.IGNORECASE)
+
+
+def _kept_but_involved(decisions: dict[str, dict[str, str]]) -> list[str]:
+    """01 of 1.12: the designer moved the opponent out of `environment.py` ("the experiment module controls the turn
+    sequence") and gave `experiment.py` `keep` with the reason "Update the experiment loop to alternate turns". A kept
+    module is not redesigned, so nobody wrote the opponent and the agent played both sides (§LIII S8)."""
+    kept = [rel for rel, d in decisions.items() if d.get("status") == "keep"]
+    found = [texts.redesign_keep_asks_for_work(rel, decisions[rel]["why"]) for rel in kept if _ASKS_FOR_WORK.search(decisions[rel].get("why", ""))]
+    for rel, d in decisions.items():
+        if d.get("status") in ("change", "new"):
+            found += [texts.redesign_change_involves_kept(rel, other, d["why"]) for other in kept if other != rel and _names(other).search(d.get("why", ""))]
+    return found
 
 
 def decisions_of(output: Any) -> dict[str, dict[str, str]]:
@@ -89,6 +112,7 @@ def revision_violations(
         elif status == "keep" and rel in changed:
             found.append(texts.redesign_keep_changed(rel))
     found += [texts.redesign_name_taken(rel) for rel in sorted(after - before) if rel in workspace_files]
+    found += _kept_but_involved(decisions)
     redesigned = {rel for rel, d in decisions.items() if d.get("status") in ("change", "new", "remove")}
     if not (changed or removed or redesigned) and not found:
         found.append(texts.REDESIGN_NOTHING_CHANGES)

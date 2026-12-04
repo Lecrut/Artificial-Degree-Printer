@@ -45,6 +45,24 @@ def unparsable_code(errors: list[str]) -> str:
     )
 
 
+def undefined_name(rel: str, line: int, name: str, import_line: str | None, declared: str | None) -> str:
+    if import_line:
+        return f"{rel}:{line}: `{name}` is never defined or imported{IMPORT_HINT.format(import_line)}"
+    if declared:
+        return f"{rel}:{line}: `{name}` is never defined or imported{OWN_NAME_HINT.format(declared)}"
+    return (
+        f"{rel}:{line}: `{name}` is never defined or imported -- assign it at module level of this file "
+        "(a constant you name for a number needs its `NAME = value` line) or use a name that exists"
+    )
+
+
+def undefined_names_rejected(found: list[str]) -> str:
+    return (
+        "Code uses names it never defines or imports; nothing from this answer was saved. Fix the places below and "
+        "return the answer again in the same format:\n- " + "\n- ".join(found)
+    )
+
+
 def malformed_ast_edit(keys: list[str]) -> str:
     return (
         f"ast_edits element without the required 'symbol' or 'code' (it has keys: {keys}); every element is "
@@ -427,6 +445,17 @@ def outline_chapter_role(index: Any, role: Any, roles: tuple[str, ...]) -> str:
         f"{', '.join(roles)} (what its writer is given depends on it: results for `experiments` and `conclusions`, "
         "the code's concepts for `method`, the papers for `literature`)."
     )
+
+
+def outline_chapter_sections(index: Any, count: int) -> str:
+    return (
+        f"OUTLINE [academic_blueprint.planned_chapters]: chapter {index} declares {count} section(s); give each chapter "
+        f"at least {MIN_SECTIONS} `sections`, each with `title` and `focus`. The chapter is written section by section, "
+        "so its sections decide how much the thesis says."
+    )
+
+
+MIN_SECTIONS = 2
 MODULE_NO_SKETCH = "MODULE: the answer declared nothing: return the sketch of the module (`functions`, `classes` or `constants`)."
 
 
@@ -514,6 +543,20 @@ PYTEST_FAILS = "pytest fails"
 RESULTS_TASK = "The experiment produced no results file. Fix the code so that the experiment entrypoint writes the results."
 
 
+def write_section_task(description: str, number: str, title: str, focus: str, first: bool, last: bool) -> str:
+    """One call of a chapter written section by section (§LV): the section it writes, and what goes with the first
+    and the last section."""
+    parts = [
+        f"{description}\nThis call writes ONLY section {number} ({title}){f': {focus}' if focus else ''}, under the "
+        f"title \"{number} {title}\". The sections before it are in `existing_content`: continue them, do not repeat them."
+    ]
+    if first:
+        parts.append("As this is the first section, also return the chapter heading with a short lead-in (Form B).")
+    if last:
+        parts.append("This is the last section of the chapter: everything the chapter still owes (see `done_when`) goes here.")
+    return " ".join(parts)
+
+
 def write_chapter_task(number: Any) -> str:
     return f"Write Chapter {number} in thesis.md. Replace the section, do not append a second copy."
 
@@ -538,6 +581,22 @@ def thesis_rewrite_drops_chapters(lost: list[int]) -> str:
     return (
         f"The answer replaced the whole thesis.md and dropped chapter(s) {', '.join(map(str, lost))}; nothing was saved. "
         "Return only the section you change, as 'section_title' and 'section_content' (or 'sections')."
+    )
+
+
+def chapter_left_stale(vertex: str) -> str:
+    number = vertex.rpartition("#ch")[2]
+    return (
+        f"Rozdział {number} został napisany pod wcześniejsze wyniki eksperymentu i nie został przepisany po ich zmianie: "
+        "jego opis wyników może się z nimi nie zgadzać."
+    )
+
+
+def section_title_not_planned(title: str, allowed: list[str]) -> str:
+    return (
+        f"The section '{title}' is no chapter of the plan and no numbered subsection (N.k); nothing was saved. "
+        f"'section_title' is one of: {'; '.join(allowed) or 'a planned chapter'}, or a numbered subsection such as "
+        "'3.2 …' of one of them. Subsections without a number go inside 'section_content' as `### ` headings."
     )
 
 
@@ -657,6 +716,21 @@ def redesign_keep_changed(rel: str) -> str:
     return f"REVISION [{rel}]: status keep, but its entry in the outline differs from the old one (purpose, depends_on or provides); say change, or restore the entry."
 
 
+def redesign_keep_asks_for_work(rel: str, why: str) -> str:
+    return (
+        f"REVISION [{rel}]: status keep, but its reason asks for work ({why!r}); a kept module is not rewritten, so that "
+        "work would never be done. Say change and put the new responsibility in its outline entry, or give a reason "
+        "why the module stays as it is."
+    )
+
+
+def redesign_change_involves_kept(rel: str, other: str, why: str) -> str:
+    return (
+        f"REVISION [{rel}]: its reason gives work to {other} ({why!r}), but {other} has status keep and will not be "
+        f"rewritten. Say change for {other} and put that responsibility in its outline entry, or keep it in {rel}."
+    )
+
+
 def redesign_name_taken(rel: str) -> str:
     return f"REVISION [{rel}]: the workspace already has a file of this name that the outline does not plan; choose another path."
 
@@ -667,3 +741,9 @@ def redesign_change_feedback(rel: str, why: str) -> str:
 
 def redesign_implementation_failed(rel: str) -> str:
     return f"The description of {rel} is missing: the auditor did not answer; judge it by its declarations and its errors."
+
+
+def author_decisions(answers: list[tuple[str, str]]) -> str:
+    """The author's answers to the interviewer's questions, appended to the topic the planner reads."""
+    lines = "\n".join(f"- {question} -> {choice}" for question, choice in answers)
+    return f"\n\nDecisions of the thesis author (answers to questions before planning; follow them):\n{lines}"

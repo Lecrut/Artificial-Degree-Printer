@@ -198,6 +198,34 @@ class BuildingMixin:
             builder_payload["previous_rejected_answer"] = rejected_outputs[node_path]
 
         writer = {"agent": agent_id, "task_id": str(task.get("task_id", ""))}
+        sections = (builder_payload.get("chapter") or {}).get("sections") or []
+        if agent_id != "seed_writer" or not sections or task.get("repair_of") or _REPAIR_TASK.search(str(task.get("task_id") or "")):
+            return self._answer_and_write(agent_md, builder_payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
+        # A chapter with planned sections is written one section per answer (§LV): one answer of a whole chapter
+        # was 400-1200 words, and the theses of 1.12 had 4k words in 23 pages. The task and its verification stay
+        # the chapter's; each answer sees the sections written before it.
+        chapter = re.search(r"#ch(\d+)$", str(node_id))
+        llm_res: dict[str, Any] = {}
+        for k, section in enumerate(sections, 1):
+            number = f"{chapter.group(1) if chapter else '?'}.{k}"
+            document = full_target.read_text(encoding="utf-8") if full_target.exists() else ""
+            description = texts.write_section_task(
+                str(task.get("description", "")), number, section["title"], section["focus"], k == 1, k == len(sections)
+            )
+            payload = {
+                **builder_payload,
+                "task": {**builder_payload["task"], "description": description},
+                "existing_content": _document_context(document, description, str(node_id)) if len(document) > 1500 else document,
+            }
+            llm_res = self._answer_and_write(agent_md, payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
+        return llm_res
+
+
+    def _answer_and_write(
+        self, agent_md: Path, builder_payload: dict[str, Any], model_tier: str, node_path: str, task: dict[str, Any],
+        writer: dict[str, str], rejected_outputs: dict[str, Any], agent_id: str,
+    ) -> dict[str, Any]:
+        """One answer of the builder, written to its file; a rejected answer is retried once right away."""
         llm_res = self._call_agent(agent_md, builder_payload, model_tier=model_tier, provider=self.provider)
         try:
             self._materialize_workspace_artifact(node_path, llm_res.get("output", {}), writer=writer)

@@ -174,8 +174,11 @@ class VerificationMixin(DocumentAuditMixin, VerdictMixin):
         # turned the proposed method's scores into zeros was in the detector, verified long after the entrypoint (§XLII.3.1).
         # Only results of a run that succeeded are judged: after a failed run the file on disk is what that run rejected
         # (03 of 29.11: `weighted_a_star.py` failed three times on a zero read from a results.csv refused for its rows).
+        # The figures only read the results and cannot change them: 01 of 1.12 sent three repairs (`R4_3`, `R5_2`,
+        # `R6_2`) to `figures.py` for a `win_rate` of 1.0 ± 0 made by an experiment without an opponent (§LIII S7).
         elif (
             not is_final_gate and not self._last_experiment_error and h is not None
+            and node_path != declared_plots.partition(":")[0]
             and (run := h.edges.get("R:run")) is not None and run.members.get(node_path) in ("P", "C")
         ):
             if degenerate := _degenerate_metrics(self.workspace_dir):

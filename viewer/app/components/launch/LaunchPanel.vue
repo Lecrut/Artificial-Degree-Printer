@@ -4,11 +4,20 @@ import { useDisplay } from 'vuetify'
 import { formatDate } from '#shared/utils/format'
 import { labels } from '~/utils/labels'
 
-// Start, stop and the console of a benchmark, in a side panel beside the live view: logs and progress at once.
+// Start, stop and the console of a benchmark or an own thesis, in a side panel beside the live view: logs and progress at once.
 const open = defineModel<boolean>({ required: true })
 const { status, error, request, start, stop } = useLauncher()
+const { thesis, ready, rename, applyExample } = useOwnThesis()
+const { examples, pending, load } = useExperimentExamples()
 const { smAndDown } = useDisplay()
 const running = computed(() => status.value?.running ?? false)
+const own = ref(false)
+const examplesOpen = ref(false)
+
+function openExamples() {
+  examplesOpen.value = true
+  void load()
+}
 </script>
 
 <template>
@@ -23,7 +32,17 @@ const running = computed(() => status.value?.running ?? false)
         <v-btn :icon="mdiClose" variant="text" size="small" @click="open = false" />
       </div>
       <v-alert v-if="error" type="error" variant="tonal" density="compact" closable :text="error" @click:close="error = null" />
-      <LaunchForm v-model="request" :running="running" @start="start" @stop="stop" />
+      <LaunchForm
+        v-model="request"
+        v-model:thesis="thesis"
+        v-model:own="own"
+        :running="running"
+        :thesis-ready="ready"
+        @start="start(own ? { ...thesis } : null)"
+        @stop="stop"
+        @rename="rename"
+        @examples="openExamples"
+      />
       <div class="d-flex flex-wrap align-center ga-2">
         <span class="text-overline text-primary me-auto">{{ labels.launch.console }}</span>
         <v-chip v-if="running" color="primary" variant="flat">{{ labels.launch.running }} · PID {{ status?.pid }}</v-chip>
@@ -34,5 +53,6 @@ const running = computed(() => status.value?.running ?? false)
       </div>
       <LaunchConsoleTail :status="status" />
     </div>
+    <LaunchExamplesDialog v-model="examplesOpen" :examples="examples" :pending="pending" @pick="applyExample" />
   </v-navigation-drawer>
 </template>

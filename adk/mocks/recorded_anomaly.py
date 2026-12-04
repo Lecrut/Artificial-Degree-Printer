@@ -403,12 +403,13 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "baseline_zscore.py": [("coder_function_never_returns",)],
     "ensemble_rsd.py": [("coder_breaks_planned_signature",)],
     "evaluation.py": [("coder_magic_f1",)],
-    "experiment_run.py@redesigned": [("experiment_imports_removed_name",), ("experiment_row_per_seed",)],
+    "experiment_run.py@redesigned": [("experiment_imports_removed_name",), ("experiment_row_per_seed",), ("experiment_measures_zero",)],
+    "plots_figure.py": [("coder_undefined_names",)],
     "tests/test_ensemble_rsd.py": [("tester_reads_private_attribute",)],
     "tests/test_baseline_zscore.py": [("tester_uses_undeclared_name",)],
-    "thesis.md#ch1": [("writer_control_character",)],
+    "thesis.md#ch1": [("writer_control_character",), ("writer_unplanned_section",)],
     "thesis.md#ch2": [("writer_literature_number",)],
-    "thesis.md#ch3": [("writer_bad_pointer",)],
+    "thesis.md#ch3": [("writer_bad_pointer", "writer_hyphen_term")],
     "thesis.md#ch4": [("writer_wrong_results_file",)],
     "thesis.md#ch5": [("writer_forgets_abstract",)],
 }
@@ -417,6 +418,7 @@ WHOLE_RUN = (
     "module_critic_blocks_once",
     "second_module_critic_blocks",
     "module_fails_until_redesign",  # 02 of 29.11: inject_anomalies until the redesign dropped it
+    "designer_keeps_with_work",  # 01 of 1.12: a kept module whose reason orders work (`recorded._revision`)
     "reviewer_sends_back",
 )
 
@@ -434,6 +436,20 @@ MISTAKES = {
     # 02 of 29.11 (13x): the experiment kept importing what the redesign removed. IMPORT_OUTSIDE_SPEC.
     "experiment_imports_removed_name": m.replace("from data_generation import generate_dataset\n", "from data_generation import generate_dataset, inject_anomalies  # noqa: F401\n"),
     "experiment_row_per_seed": m.whole(EXPERIMENT_ROW_PER_SEED),
+    # 02 of 1.12: F1, sensitivity and FPR 0.0 ± 0 for both methods, no `n_runs`; the zero check skipped the rows and
+    # the writer was told the method wins. Caught by: `_degenerate_metrics` at the entrypoint, never at the figures.
+    "experiment_measures_zero": m.replace(
+        'writer.writerow(["method", "metric", "value", "std_dev", "n_runs"])\n'
+        "        for (method, metric), values in found.items():\n"
+        "            writer.writerow([method, metric, statistics.mean(values), statistics.stdev(values), len(values)])",
+        'writer.writerow(["method", "metric", "value", "std_dev"])\n'
+        "        for method, metric in found:\n"
+        "            writer.writerow([method, metric, 0.0, 0.0])",
+    ),
+    # 02 of 1.12 (8x F821: `VOTE_RATIO`, `N_AXIS_TREND`, `np`): a name never defined and an import left out.
+    "coder_undefined_names": m.both(
+        m.replace("import pandas as pd  # noqa: E402\n", ""), m.replace("dpi=FIGURE_DPI", "dpi=FIGURE_RESOLUTION"),
+    ),
     # 01 of 29.11 (`QLearningAgent._epsilon`): a test reads a private attribute. TEST_OUTSIDE_SPEC.
     "tester_reads_private_attribute": m.append(
         "\n\ndef test_the_subspaces_are_drawn() -> None:\n    detector = RSDetector(2, 3, 0.9, 1)\n"
@@ -445,6 +461,10 @@ MISTAKES = {
     # 03 of 29.11: a number from a paper typed into a sentence that cites it. LITERATURE_NUMBER.
     "writer_literature_number": m.chapter_appends(" Komitety poprawiają czułość o 12 procent {cite}."),
     "writer_bad_pointer": m.chapter_appends(" Decyzję podejmuje \\ref_ast{ensemble_rsd.py:RSDetector.fit_predict}."),
+    # 03 of 1.12: `### III. Methodology`, `A. Problem Formulation…` became chapters of their own (15 in the end).
+    "writer_unplanned_section": m.chapter_titled("A. Szczegóły realizacji"),
+    # 03 of 1.12: "8-connected" was `SEEDS = 8`; here `N_CHANNELS = 5`. Right as it is: never reported.
+    "writer_hyphen_term": m.chapter_appends(" Detektor przetwarza sygnał 5-kanałowy."),
     # 02 of 20.11 (§XXVII): a results file that does not exist. "no such file. The results are in results.csv".
     "writer_wrong_results_file": m.chapter_appends(" Pełne wyniki: \\ref_csv{results/metrics.csv:rsd+f1:value}."),
     # §XLI.5 B4: the conclusions without the abstract. ABSTRACT_MISSING.
@@ -465,6 +485,17 @@ EVIDENCE = {
     ],
     "experiment_imports_removed_name": [("rejected", "IMPORT_OUTSIDE_SPEC [experiment_run.py]: imports inject_anomalies")],
     "experiment_row_per_seed": [("data_failed", "columns outside the contract: seed")],
+    "experiment_measures_zero": [
+        ("failed_file", "experiment_run.py", "is exactly 0 in every run"),
+        ("no_failed_file", "plots_figure.py", "is exactly 0 in every run"),  # the figures cannot change the results
+    ],
+    "coder_undefined_names": [
+        ("answer_rejected", "`pd` is never defined or imported -- add the import line `import pandas as pd`"),
+        ("answer_rejected", "`FIGURE_RESOLUTION` is never defined or imported -- assign it at module level"),
+    ],
+    "designer_keeps_with_work": [("event", "REDESIGN_GUIDELINES", "status keep, but its reason asks for work")],
+    "writer_unplanned_section": [("answer_rejected", "'A. Szczegóły realizacji' is no chapter of the plan")],
+    "writer_hyphen_term": [("no_verdict", "thesis.md#ch3", "TYPED_PROJECT_NUMBER")],
     "tester_reads_private_attribute": [("rejected", "TEST_OUTSIDE_SPEC [tests/test_ensemble_rsd.py]")],
     "tester_uses_undeclared_name": [("rejected", "IMPORT_OUTSIDE_SPEC [tests/test_baseline_zscore.py]")],
     "writer_control_character": [("verdict", "thesis.md#ch1", "CONTROL_CHARACTER")],

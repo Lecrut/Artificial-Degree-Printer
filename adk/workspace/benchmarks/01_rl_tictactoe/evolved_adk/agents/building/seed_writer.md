@@ -10,7 +10,7 @@ Names written as `<...>` below are placeholders, never values to copy. `done_whe
 - `user_prompt`: the request the whole project answers.
 - `task`: what this call is for (`description`, `target_node`, and for a repair `repair_of` and `repair_focus`).
 - `target_file`: the file your answer is written to; `existing_content`: what it holds now (the outline of the document and the part the task works on).
-- `chapter`: the chapter this task writes — `title`, `focus`, `role` and `uses_results`; `planned_chapters`: every chapter of the thesis with its role.
+- `chapter`: the chapter this task writes — `title`, `focus`, `role`, `uses_results` and its planned `sections`; `planned_chapters`: every chapter of the thesis with its role.
 - `thesis_statement` (the claim and its success criterion), `baseline_comparison` and `metrics`: what the plan promised the thesis settles.
 - `references`: each key of `available_citation_keys` with its `title`, `authors` and `year`.
 - `may_cite`: every pointer target you may write (`available_ast_symbols`, `available_csv_rows`, `available_csv_columns`, `available_figures`).
@@ -41,7 +41,7 @@ A thesis is not a tour of the code that was produced. It explains the problem, t
 - **`experiments`**: the data and how it was generated or chosen; the protocol (repetitions, seeds, settings — each value as a pointer); the measures and why they decide the claim; the results in Table~\ref{tab:results} and the figures; an analysis that follows `results.comparisons`.
 - **`conclusions`**: whether the thesis statement holds, by the criterion it declared; what the results mean; limitations (the data, the settings, what was not tested); future work. Do not repeat the results table; refer to it. This chapter also returns the abstract (see §6).
 
-**Length:** write substance, not filler — typically 300–450 words per subsection, several subsections per chapter. One answer is cut off at about 20 000 characters, so a long chapter goes as several sections.
+**Length:** write substance, not filler. A chapter with planned sections (`chapter.sections`) is written one section per call: the task says which section, under the title `N.k <tytuł>`; write that section fully — about 400–600 words, its own subject developed with definitions, reasoning, formulas, examples or the discussion of results — and continue the sections already in `existing_content` without repeating them. Without planned sections, write the chapter as several `N.k` subsections. One answer is cut off at about 20 000 characters.
 
 ## 3. NUMBERS AND RESULTS
 - **Every number of the project is a pointer.** A setting of the code (`constants`) is written `\ref_ast{<file>:<CONSTANT>}`; a result is written `\ref_csv{<file>:<method>+<metric>:value}` (or `:std_dev`, `:n_runs`) — the aggregate over every setting — and a result of one setting `\ref_csv{<file>:<method>+<metric>@<setting>:value}` (`results.rows` with a `setting`; copy the target from `may_cite`); add `:pct` to print a fraction as a percentage (`\ref_csv{<file>:<method>+<metric>:value:pct}` prints 83.7% for 0.837). The values in `constants` and `results` are there for you to understand the work — never type them: a redesign changes them, and the harness rejects a chapter with a typed project value. A count that is not a value of the project ("dwie metody") is written as a word.

@@ -33,4 +33,12 @@ describe('launch', () => {
     expect(launchArgs({ tasks: ['3'], provider: 'mock', template: 'paper_ieee' }))
       .toEqual(['main.py', '--provider', 'mock', '--benchmark-task', '3', '--template', 'paper_ieee'])
   })
+
+  test('asking the author is one flag, for a benchmark and for an own thesis', () => {
+    expect(launchArgs({ tasks: ['1'], provider: 'mock', template: null, askHuman: true }))
+      .toEqual(['main.py', '--provider', 'mock', '--benchmark-task', '1', '--ask-human'])
+    const thesis = { name: '2026-12-02_x', title: 'X', topic: '', document: 'paper' as const }
+    expect(launchArgs({ tasks: ['1'], provider: 'mock', template: 'paper_ieee', askHuman: true, thesis }))
+      .toEqual(['main.py', '--provider', 'mock', '--experiment', '2026-12-02_x', '--ask-human'])
+  })
 })

@@ -11,7 +11,7 @@ Ten dokument jest źródłem prawdy dla kodu w `viewer/`; zmiana zasad = zmiana 
 | **Porównanie** | Czym różnią się przebiegi (do 4)? Czas, wywołania, czas obliczeń SML/LRM, ≈ tokeny, postęp w czasie, agenci — na wspólnych wykresach, z różnicą względem pierwszego. |
 | **Na żywo** | Co harness robi teraz? Co z planu jest gotowe, co padło, co się toczy, który agent myśli? |
 | **Przepływ** | Jak system działa krok po kroku? Który agent po którym, gdzie są rozgałęzienia i pętle, i jaki prompt ma każdy agent (klik w agenta). |
-| **Na żywo → panel „Uruchom / konsola”** | Start i stop benchmarku oraz konsola w panelu z prawej strony podglądu na żywo (dawna strona `/launch` przekierowuje tutaj z otwartym panelem). |
+| **Na żywo → panel „Uruchom / konsola”** | Start i stop benchmarku albo **własnej pracy** (wklejony temat → `adk/workspace/experiments/<data_słowa-tytułu>/`) oraz konsola w panelu z prawej strony podglądu na żywo (dawna strona `/launch` przekierowuje tutaj z otwartym panelem). Checkbox „pytaj użytkownika” = człowiek w pętli: pytania z opcjami pojawiają się na górze Na żywo (§9c). |
 
 Widok jednego przebiegu jest wspólny dla Historii i Na żywo: **Oś czasu** (plan i jego wykonanie), **Hipergraf**, **Agenci**, **Praca**.
 
@@ -44,7 +44,7 @@ ESLint pilnuje zasad z §3: zakaz bloków `<style>`, atrybutów i bindowań `sty
 4. **Typy w `shared/types`.** Jeden opis danych dla serwera i klienta; żadnych `any` w API.
 5. **Małe pliki.** Komponent ≤ ~120 linii, composable ≤ ~80, funkcja ≤ ~30. Jeden plik = jedna odpowiedzialność. Za duże → podział, nie wyjątek.
 6. **Nazwy po angielsku, teksty interfejsu po polsku.** Teksty interfejsu w `app/utils/labels.ts` i jego częściach `app/utils/labelParts/*` (jak `agent_texts.py` w harnessie).
-7. **Serwer tylko czyta**, z jednym wyjątkiem: `server/api/launch/*` uruchamia i zatrzymuje proces. Żadnych importów z `adk/`; styk z harnessem = pliki, git, CLI `main.py`.
+7. **Serwer tylko czyta**, z dwoma wyjątkami: `server/api/launch/*` uruchamia i zatrzymuje proces, przy czym start własnej pracy zapisuje jej `experiment.json`, a `POST /api/live/answer` zapisuje odpowiedź autora (`state/hitl_answer.json` w piaskownicy przebiegu). Żadnych importów z `adk/`; styk z harnessem = pliki, git, CLI `main.py`.
 8. **Błąd danych nie psuje strony.** Brakujący plik (stare commity nie mają `events.jsonl`) = pusta sekcja z informacją, nie wyjątek. **Ładowanie i błąd to dwa różne stany, żaden nie udaje „braku danych”:** w trakcie — `CommonPageSkeleton` albo szkielet w miejscu treści (komunikat „brak pliku” dopiero po załadowaniu); błąd serwera — `CommonLoadError` z „Spróbuj ponownie” (`refresh()` z `useFetch`/`useAsyncData`); strumień na żywo po odmowie ponawia połączenie co 3 s; szczegóły wywołania pokazują tylko odpowiedź dla wciąż otwartego kroku (szybkie ← → nie mieszają odpowiedzi). Teksty Vuetify (tabele, paginacja) po polsku: `locale: pl` w `vuetify.config.ts` — zmiana tego pliku wymaga restartu `bun run dev`.
 9. **Jeden kształt dla jednej rzeczy.** Okno elementu listy z ← → i Esc = `CommonBrowseDialog` + `useListDialog`; klikalna karta = `CommonHoverCard` (ramka w kolorze akcentu, bo cień na granacie jest niewidoczny); adresy przebiegu = `app/utils/runUrls.ts`; kolory statusów, werdyktów, tierów i kolejki = `shared/utils/colors.ts`; ikony = `app/utils/icons.ts`; JSON, który może być ucięty = `shared/utils/json.ts`. Nowy widok składa się z tych klocków, nie kopiuje ich.
 10. **Telefon też.** Bez poziomego przewijania strony przy 390 px; pasek zakładek pokazuje wtedy same ikony, hipergraf startuje w widoku macierzy.
@@ -95,6 +95,10 @@ Commity historii: `git log --format=%H%x09%aI%x09%s -- adk/workspace/benchmarks`
 | `GET /api/launch` | `LaunchStatus` (czy działa, PID, argumenty, ostatnie linie konsoli) |
 | `POST /api/launch` | start: `{ tasks, provider, template?, resume? }` → `main.py --benchmark-task … --provider …`; `resume: { source, ref }` (jedno zadanie) dodaje `--resume-from <folder stanu albo zip migawki>` (`resume.snapshot` = plik z `logs/snapshots/`): z dysku (`results`, `live` — odmowa, gdy przebieg pisał w ostatnich 2 min) albo wypakowany z commita (`git archive`). Przyciski „Wznów od tego stanu” (nagłówek przebiegu), „Wznów stąd” przy zadaniu na osi czasu i przy replayu hipergrafu (ostatnia migawka sprzed wybranego momentu; zielony = bez błędów) |
 | `DELETE /api/launch` | stop procesu |
+| `POST /api/launch` (cd.) | `askHuman: true` dodaje `--ask-human`; `thesis: { name, title, topic, document }` zamiast zadań = własna praca: zapis `experiment.json` (istniejąca nazwa = 409) i `main.py --experiment <name>` (§9c) |
+| `GET /api/experiments/examples` | `ExperimentExample[]` z `main.py --list-examples` (tematy benchmarków; czytane raz) |
+| `GET /api/live/question` | `LiveQuestion` (`task` + `HumanQuestion` z `state/hitl_question.json` bieżącego przebiegu) albo `null` (brak pytania lub odpowiedź już zapisana) |
+| `POST /api/live/answer` | `{ task, id, choice }` → `state/hitl_answer.json`; 409, gdy to pytanie już nie czeka albo opcji nie ma na liście |
 
 `:source` ∈ `git | results | live`. Każda trasa waliduje parametry (`zod` z `h3` `getValidatedRouterParams`), ścieżki plików nie mogą wyjść poza przebieg.
 
@@ -151,6 +155,14 @@ Zasady:
 
 - **Na żywo**: SSE `/api/live/stream` — serwer obserwuje pliki piaskownicy (odczyt przyrostowy `events.jsonl` od ostatniego offsetu oraz znaczniki zmian hipergrafu/kolejki i `agent_trace.jsonl`), wysyła nowe `RunEvent`, stan hipergrafu/kolejki oraz sygnał `trace` dla nowych wywołań agentów. Klient: `useLiveRun()` aktualizuje `events`, `hypergraph`, `queue` i `traceStamp`, dzięki czemu oś czasu, hipergraf i zakładka **Agenci** (lista wywołań, rozwinięty podgląd i otwarte okno szczegółów) odświeżają się na żywo. Dodatkowo tablica zadań (`v-row` z kolumnami: czeka / w toku / gotowe / padło / odłożone) i karta „Teraz” (otwarty `LLM_CALL_START`: agent, zadanie, model, sekundy).
 - **Uruchom**: formularz (`v-select` zadania 01–04 / cały pakiet, dostawca `mock`/`ollama`/`google`, szablon), Start/Stop, konsola (`v-sheet` z ostatnimi liniami). Serwer: jeden proces naraz (`child_process.spawn` z `.venv` Pythonem, `cwd` = korzeń repo), status w pamięci, `.env` nietykany (dostawca tylko flagą).
+
+## 9c. Własna praca i człowiek w pętli
+
+Bez osobnej strony: panel „Uruchom / konsola” na Na żywo ma przełącznik **benchmark / własna praca** i checkbox **„pytaj użytkownika”** (`--ask-human`, działa w obu trybach). Własna praca: tytuł, temat, rodzaj dokumentu (`inzynierska` / `magisterska` / `paper`), nazwa folderu (`experimentName`: data + do 4 słów tytułu bez polskich liter, `shared/utils/experiment.ts`; podąża za tytułem, dopóki autor jej nie zmieni; `useOwnThesis`), „Wstaw przykład z benchmarków” (okno z tematami 01–04 z `main.py --list-examples`). Start (`POST /api/launch` z `thesis`) zapisuje `adk/workspace/experiments/<nazwa>/experiment.json` (istniejąca nazwa = 409) i uruchamia `main.py --experiment <nazwa>`; harness prowadzi go przez runner benchmarków (piaskownica `experiments/_evolved_adk_state/<nazwa>`, wyniki w folderze eksperymentu, `experiment.json` przetrwa kopiowanie).
+
+Pytania: harness pisze `state/hitl_question.json` (`adk/core/human.py`: `id`, `asked_by`, `question`, `options`) i czeka na `hitl_answer.json` z tym samym `id`. Pytają: `topic_interviewer` przed planem — **sam decyduje**, czy pytać (0–3 pytań zamkniętych, odpowiedzi dopisane do tematu dla planisty) — oraz bramki promotora GATE_1/2/3 (zatwierdź / wstrzymaj). Na żywo odpytuje `GET /api/live/question` co 1,5 s (`useHumanQuestion`: pytanie bieżącego przebiegu, `liveTask`) i pokazuje je w zakładce **Pytania** (badge, gdy coś czeka; `LiveQuestionsPanel`: karta czekającego pytania + historia pytań i odpowiedzi z `HUMAN_ASKED`/`HUMAN_ANSWERED`, `shared/utils/human.ts`); klik = `POST /api/live/answer`.
+
+**Układ Na żywo (od 02.12):** zakładki Przegląd (połączenie, nagłówek przebiegu, „Teraz”, tablica kolejki) → Pytania → Oś czasu (tu **najnowsze na górze**, `RunTimeline newest-first`; w historii przebiegu kolejność bez zmian) → Hipergraf → Agenci. Na osi czasu `HUMAN_ASKED` / `HUMAN_ANSWERED` to pozycje „Pytanie do autora” / „Autor wybrał” (planu dla wywiadu, obrony dla bramek). Nazwy eksperymentów (`\d{4}-\d{2}-\d{2}_…`) przyjmuje `TASK_NAME`, a źródła `results`/`live` i strumień na żywo czytają je z folderu eksperymentów (`fsSource` z dwoma korzeniami, `live.ts`), więc „Na żywo” i przebieg na dysku działają jak dla benchmarku. Wznawianie eksperymentu i historia z commitów — jeszcze nie.
 
 ## 9a. Porównanie i nawigacja
 

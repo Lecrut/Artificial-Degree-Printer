@@ -9,6 +9,8 @@ const node = (id: string, kind: FlowKind, col: number, row: number): FlowNode =>
  */
 export const FLOW_NODES: FlowNode[] = [
   node('start', 'start', 0, 0),
+  // Only an experiment from the viewer (benchmarks/experiment): the interviewer may ask the author before planning.
+  node('topic_interviewer', 'agent', 1, 0),
   node('recon', 'step', 0, 1),
   // Planning, stage by stage (planning/stages): outline, one interface per module, tasks derived by code, the main critic.
   node('plan_outline', 'agent', 0, 2),

@@ -60,6 +60,10 @@ class Run:
         if kind == "failed_file":  # a failed verdict charged to that file
             file, text = args
             return any(e["status"] == "FAIL" and e["failed_file"] == file and text in json.dumps(e, ensure_ascii=False) for e in self.of("VERDICT"))
+        if kind in ("no_verdict", "no_failed_file"):  # what is right as it is was never reported there
+            place, text = args
+            key = "node" if kind == "no_verdict" else "failed_file"
+            return not any(e["status"] == "FAIL" and e[key] == place and text in json.dumps(e, ensure_ascii=False) for e in self.of("VERDICT"))
         if kind == "data_failed":
             return any(args[0] in e["error"] for e in self.of("DATA_FAILED"))
         if kind == "event":

@@ -191,6 +191,30 @@ def test_a_latex_error_is_located_in_its_chapter(tmp_path: Path):
     assert "thesis.md#ch5" in located and "Not loaded" in located and "otherlanguage" in located
     assert "outside the chapters" in pdf_error_location("error: thesis.compiled.tex:1: Undefined", tmp_path)
     assert pdf_error_location("no error line here", tmp_path) == ""
+    # 03 of 1.12: the warnings before the error stopped nothing; the error is the one reported (§LIII).
+    log = "warning: thesis.compiled.tex:1: Underfull \\hbox (badness 3849)\nerror: thesis.compiled.tex:7: Not loaded"
+    assert "thesis.md#ch5" in pdf_error_location(log, tmp_path) and "Underfull" not in pdf_error_location(log, tmp_path)
+
+
+def test_a_number_joined_to_a_word_is_a_term_and_the_same_number_alone_is_a_value():
+    """03 of 1.12: "an 8-connected grid" was `SEEDS = 8` and failed chapter 3 nineteen times (§LIII)."""
+    values = {8.0: ["\\ref_ast{params.py:SEEDS}"]}
+    assert typed_project_numbers("The grid is 8-connected, with 8-directional moves.", values) == []
+    assert typed_project_numbers("The experiment used 8 seeds.", values) == ["8 (= \\ref_ast{params.py:SEEDS})"]
+
+
+def test_a_writer_section_must_be_a_planned_chapter_or_a_numbered_subsection():
+    """03 of 1.12: `### III. Methodology` and `A. Problem Formulation…` were appended as chapters of their own; the
+    thesis grew to 15 chapters and `\\section{\\subsection{…}}` stopped the PDF (§LIII)."""
+    from adk.orchestration.building.document_write import _misplaced_section, _numbered_chapter_title
+
+    plan = [{"index": i, "title": t} for i, t in enumerate(["Introduction", "Related Work", "Methodology"], 1)]
+    assert _numbered_chapter_title("### III. Methodology", plan) == "Rozdział 3: Methodology"
+    for placed in ("Rozdział 3: Methodology", "3.2 Experimental Setup", "Related Work"):
+        assert _misplaced_section(_numbered_chapter_title(placed, plan), plan) == ""
+    for misplaced in ("A. Problem Formulation", "Rozdział 12: Methodology"):
+        finding = _misplaced_section(_numbered_chapter_title(misplaced, plan), plan)
+        assert "nothing was saved" in finding and "Rozdział 3: Methodology" in finding
 
 
 def test_a_claim_is_a_result_not_a_name_or_a_place_of_the_paper():

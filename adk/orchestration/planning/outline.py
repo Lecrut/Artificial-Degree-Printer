@@ -10,7 +10,7 @@ from typing import Any
 
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.run.routing import _canonical_path
-from adk.hypergraph.build import CHAPTER_ROLES, spec_from_stub
+from adk.hypergraph.build import CHAPTER_ROLES, planned_sections, spec_from_stub
 from adk.tools.verification.contract_check import is_contract_module
 
 _NAME = re.compile(r"[A-Za-z_][\w.]*")
@@ -210,6 +210,8 @@ def outline_violations(
         role = ch.get("role") if isinstance(ch, dict) else None
         if role not in CHAPTER_ROLES:
             found.append(texts.outline_chapter_role(ch.get("index", i) if isinstance(ch, dict) else i, role, CHAPTER_ROLES))
+        if len(sections := planned_sections(ch)) < texts.MIN_SECTIONS:  # structure only, no word counts (§LV)
+            found.append(texts.outline_chapter_sections(ch.get("index", i) if isinstance(ch, dict) else i, len(sections)))
     return list(dict.fromkeys(found))
 
 

@@ -41,7 +41,9 @@
 \ProcessKeyvalOptions*
 \ProcessOptions\relax
 
-\LoadClass[11pt,a4paper,twoside,openright]{report}
+% openany (2026-12-03, decyzja użytkownika): rozdział zaczyna się na następnej stronie, nie na nieparzystej —
+% układ dwustronny (marginesy lustrzane) zostaje, znikają puste strony przed rozdziałami.
+\LoadClass[11pt,a4paper,twoside,openany]{report}
 
 % --- Pakiety bazowe ---
 \RequirePackage{iftex}
@@ -208,10 +210,10 @@
 % --- Automatyczny skład części wstępnej ---
 \AtBeginDocument{%
   \TPL@maketitlepage%
-  \TPL@blankpage%
+  \TPL@blankpage% odwrót karty tytułowej; pozostałe puste strony usunięte razem z openany (2026-12-03)
   \pagenumbering{roman}%
   \tableofcontents%
-  \TPL@blankpage%
+  \clearpage%
 
   % Streszczenie w języku polskim
   \ifx\TPL@abstract\@empty\else%
@@ -235,7 +237,6 @@
     \clearpage%
   \fi%
 
-  \TPL@blankpage%
   \pagenumbering{arabic}%
   \setcounter{page}{1}%
 }

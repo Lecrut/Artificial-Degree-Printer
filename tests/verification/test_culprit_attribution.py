@@ -159,6 +159,11 @@ def test_metrics_that_measure_nothing_fail_any_module_the_experiment_runs_and_th
     assert module["status"] == "FAIL" and "measures nothing" in json.dumps(module)
     defense = orch._run_verification_step({"task_id": "FINAL", "target_node": "core.py"}, include_docs=False, is_final_gate=True)
     assert defense["status"] == "FAIL" and defense["failed_file"] == "core.py"
+    # The figures only read the results: 01 of 1.12 sent three repairs to `figures.py` for them (§LIII S7).
+    blueprint = json.loads(orch.blueprint_path.read_text(encoding="utf-8"))
+    orch.blueprint_path.write_text(json.dumps({**blueprint, "plots": "config.py:make_figures"}), encoding="utf-8")
+    figures = orch._run_verification_step({"task_id": "R6_2", "target_node": "config.py"}, include_docs=False)
+    assert "measures nothing" not in json.dumps(figures)
 
 
 def test_a_repair_about_code_goes_to_the_coder_even_when_it_targets_the_thesis(tmp_path: Path) -> None:

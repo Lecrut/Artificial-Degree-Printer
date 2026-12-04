@@ -264,6 +264,27 @@ def test_writers_get_what_the_keys_stand_for_and_what_the_plan_says_the_thesis_i
     assert context["available_citation_keys"] == ["deka2022arc"]
 
 
+def test_code_with_a_name_it_never_defines_is_not_saved_and_the_answer_says_how_to_fix_it(tmp_path: Path):
+    """02 of 1.12: `VOTE_RATIO` named for a number and never assigned, `np` used without its import; 8 such answers
+    were saved and each cost a verification and a repair attempt (§LIII)."""
+    import pytest
+
+    from adk.orchestration.common import MaterializationError
+
+    orch = _orch(tmp_path)
+    before = "def score(x: float) -> float:\n    return x\n"
+    (orch.workspace_dir / "core.py").write_text(before, encoding="utf-8")
+    broken = "def score(x: float) -> float:\n    return np.sqrt(x) > VOTE_RATIO\n"
+    with pytest.raises(MaterializationError) as refused:
+        orch._materialize_workspace_artifact("core.py", {"files": [{"filename": "core.py", "content": broken}]})
+    assert "core.py:2: `np` is never defined or imported -- add the import line `import numpy as np`" in str(refused.value)
+    assert "core.py:2: `VOTE_RATIO` is never defined or imported -- assign it at module level" in str(refused.value)
+    assert (orch.workspace_dir / "core.py").read_text(encoding="utf-8") == before  # nothing of the answer saved
+    fixed = "import numpy as np\n\nVOTE_RATIO = 0.5\n\n\n" + broken
+    orch._materialize_workspace_artifact("core.py", {"files": [{"filename": "core.py", "content": fixed}]})
+    assert (orch.workspace_dir / "core.py").read_text(encoding="utf-8") == fixed
+
+
 def test_a_repair_does_not_get_the_code_of_its_focus_symbols_twice(tmp_path: Path):
     """§XXXVIII.2 / P2: `repair_focus` carries the code to fix and `existing_content` carried the whole file with it again."""
     orch = _orch(tmp_path)
@@ -273,7 +294,7 @@ def test_a_repair_does_not_get_the_code_of_its_focus_symbols_twice(tmp_path: Pat
 
     def capture(_md: Any, payload: dict[str, Any], **_kw: Any) -> dict[str, Any]:
         seen.update(payload)
-        return {"status": "ok", "output": {"files": [{"filename": "core.py", "content": code}]}}
+        return {"status": "ok", "output": {"files": [{"filename": "core.py", "content": code.replace("undefined_name", "1")}]}}
 
     orch._call_agent = capture
     focus = symbol_sources(orch.workspace_dir, "core.py", ["broken"])

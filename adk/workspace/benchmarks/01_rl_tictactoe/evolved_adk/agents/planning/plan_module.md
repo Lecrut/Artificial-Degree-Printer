@@ -65,5 +65,4 @@ Return strictly one JSON object, no text outside it:
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When designing an interface that consumes metrics or results produced by a dependency, verify that the dependency's declared outputs (docstrings and function signatures) explicitly produce the exact values required, and align the consumer's docstrings and imports to only reference data that is guaranteed to exist, because planning against implied or assumed data leads to runtime failures and contract mismatches.
-- **RULE**: When the module declares metrics that require time-series or detailed experimental data not present in the standard results file, verify that the entrypoint explicitly writes this data to a dedicated source or extended format, and design the consumer to read from that specific source, because implicit assumptions about data availability break the contract between the experiment and visualization modules.
+- **RULE**: When designing a module interface, ensure every function signature explicitly accepts the data objects required to fulfill the module's declared purpose, and ensure docstring promises about output structure or columns align strictly with the metrics and parameters defined in the academic blueprint, because the interface is the contract that consumers and the harness rely on for integration and validation.

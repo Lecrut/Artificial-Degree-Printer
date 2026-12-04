@@ -12,4 +12,5 @@ export interface RunSource {
   readShared(rel: string): Promise<string | null>
 }
 
-export const TASK_NAME = /^\d{2}_[\w-]+$/
+/** A benchmark task (`01_rl_tictactoe`) or an experiment (`2026-12-02_q-learning`, `#shared/utils/experiment`). */
+export const TASK_NAME = /^(\d{2}|\d{4}-\d{2}-\d{2})_[\w-]+$/

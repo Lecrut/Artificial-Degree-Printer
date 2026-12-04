@@ -63,6 +63,3 @@ Return strictly one JSON object, no text outside it:
   "needs": {}
 }
 ```
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When defining a function's public interface, ensure the type annotations and docstring descriptions of the returned data structures are mutually consistent and accurately reflect the intended nesting and element types, because the interface is the single source of truth for both the coder's implementation and the consumer's interpretation of the data.

@@ -170,6 +170,11 @@ class DocumentAuditMixin:
                     "gate_3_approved": False,
                     "issues": [],
                 }
+            elif ref_errors:
+                # The defense fails on the harness's own findings, and the red team is heard only after a defense that
+                # passes: 03 of 1.12 called it 15 times at ~120k tokens (31% of the run's model time) while one typed
+                # number failed every defense (§LIII S9). It reads the thesis once that thesis can be defended.
+                redteam_audit = {"status": "SKIPPED_DEFENSE_FAILS", "skipped": "defense_fails", "verdict": "PASS", "gate_3_approved": False, "issues": []}
             else:
                 papers = self._literature_cards() if hasattr(self, "_literature_cards") else []
                 redteam_audit = self._call_agent(

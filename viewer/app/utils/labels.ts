@@ -10,6 +10,7 @@ import { historyLabels } from './labelParts/history'
 import { compareLabels } from './labelParts/compare'
 import { navLabels } from './labelParts/nav'
 import { flowLabels } from './labelParts/flow'
+import { experimentLabels } from './labelParts/experiment'
 
 // Every text of the interface (ARCHITECTURE.md §3.6).
 export const labels = {
@@ -89,4 +90,5 @@ export const labels = {
   graph: graphLabels,
   compare: compareLabels,
   nav: navLabels,
+  experiment: experimentLabels,
 }

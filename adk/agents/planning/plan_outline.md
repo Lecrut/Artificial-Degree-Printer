@@ -45,6 +45,7 @@ Names written as `<...>` below are placeholders for your own decisions, never va
   - `baseline_source` (with `literature`) — the `key` of the paper whose method the baseline reproduces, so the thesis compares the proposed method with published work on our own data; choose a paper whose method can be reimplemented within the experiment's time and packages, and plan that reimplementation as the baseline module. When no paper of the list fits, write `none: <why>` and use a classic method;
   - `metrics` — the names reported in `results.csv`, chosen so they decide the claim;
   - `planned_chapters` — `index`, `title`, `focus` and `role` for every chapter, sized to the document type. Titles are in the language of the document, because they appear in it: Polish for a thesis, English for a `paper`. `role` is one of `introduction` (problem, thesis statement, goals, scope), `literature` (the state of the art from the papers), `method` (the concept, the algorithm, how it was tested, the tools), `experiments` (protocol and results), `conclusions` (whether the claim holds, limitations); it decides what the chapter's writer is given. Titles carry no "Rozdział N:" prefix: the template numbers the chapters.
+  - `sections` of every chapter — at least two, each with `title` (no number: the harness numbers them N.1, N.2, …) and `focus` (what that section says). The writer writes the chapter one section per answer, a few hundred words each, so the sections decide how much the document says. Plan them for the length of the document type: an engineering thesis (`inzynierska`) runs to about 12–15 thousand words, a master's thesis (`magisterska`) to about 18–22 thousand, a `paper` to about 4–5 thousand — roughly 25–35, 40–50 and 8–12 sections in all. Each section has a subject of its own (a concept, a step of the method, one part of the protocol, one group of results), never a split of one subject into parts.
 - `missing_agent_specialization` (optional): a specialization no registered agent has, if the project truly needs one. Layer 4 creates the specialist, who then implements the modules.
 
 ## CORRECTING (`current_outline` + `feedback`)
@@ -100,7 +101,7 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
     "baseline_source": "<key of a paper in literature> | none: <why no paper fits>",
     "parameters": "<path>.py",
     "metrics": ["<metryka_1>", "<metryka_2>"],
-    "planned_chapters": [{"index": 1, "title": "<tytuł rozdziału>", "focus": "<zakres rozdziału>", "role": "introduction | literature | method | experiments | conclusions"}]
+    "planned_chapters": [{"index": 1, "title": "<tytuł rozdziału>", "focus": "<zakres rozdziału>", "role": "introduction | literature | method | experiments | conclusions", "sections": [{"title": "<tytuł podrozdziału>", "focus": "<o czym jest>"}]}]
   },
   "revision": {
     "modules": {"<path>.py": {"status": "keep | change | new | remove", "why": "<one sentence>"}},

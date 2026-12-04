@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from adk.mocks.agents import MOCK_SECTIONS
+
 import json
 from pathlib import Path
 from typing import Any
@@ -40,7 +42,7 @@ def test_an_unreadable_outline_goes_back_to_its_author_and_the_queue_is_derived(
     captured: list[tuple[str, dict]] = []
     plan = {**SPEC, "thesis_type": "inzynierska",
             "academic_blueprint": {"thesis_title": "Badanie RL", "metrics": ["win_rate"], "baseline_source": "none: a test of the outline stage", "parameters": "config.py",
-                                   "planned_chapters": [{"index": 1, "title": "Wstęp", "role": "introduction"}]}}
+                                   "planned_chapters": [{"index": 1, "title": "Wstęp", "role": "introduction", "sections": MOCK_SECTIONS}]}}
     starved = {"thesis_type": "inzynierska", "academic_blueprint": {"thesis_title": "Badanie RL"}}
 
     with patch("adk.orchestrator.call_agent", side_effect=_staged_agents(plan, captured, [starved])):

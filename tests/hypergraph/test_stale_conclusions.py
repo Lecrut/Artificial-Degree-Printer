@@ -77,3 +77,36 @@ def test_a_stale_chapter_whose_writer_named_no_chapter_gets_a_new_task(tmp_path:
     new = state.tasks[-1]
     assert new["task_id"] == new_id and new["status"] == "TODO" and new["assigned_agent"] == "seed_writer"
     assert orch._task_vertex(new) == "thesis.md#ch4"
+
+
+def test_equal_zeros_are_no_winner_and_a_stale_chapter_is_written_before_the_run_stops(tmp_path: Path):
+    """02 of 1.12: 0.0 ± 0 for both methods read as `proposed > baseline`, so the real results (0.93 against 0.98) did
+    not change the conclusion until late, and the run stopped one second after the chapters went stale (§LIII S4, S6)."""
+    orch = _orch(tmp_path)
+    rows = "method,metric,value,std_dev,n_runs\nbaseline,f1,{b},0.0,3\nproposed,f1,{p},0.0,3\n"
+    (orch.workspace_dir / "results.csv").write_text(rows.format(b=0.0, p=0.0), encoding="utf-8")
+    orch._record_data_produced()
+    task = {"task_id": "T9", "target_node": "thesis.md", "description": "Chapter 4: the results.", "status": "DONE"}
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[task])
+    orch._set_vertex_state("thesis.md#ch4", "verified")
+    assert load(orch.hypergraph_path).edges["N:thesis.md#ch4"].fingerprint == "f1: baseline ≈ proposed"
+
+    (orch.workspace_dir / "results.csv").write_text(rows.format(b=0.98, p=0.93), encoding="utf-8")
+    orch._record_data_produced()
+    assert orch._project_h().vertices["thesis.md#ch4"].state == "stale"
+
+    # Re-planning is spent: the stale chapter goes back to its writer first, the stop comes after it.
+    stops: list[list[str]] = []
+    orch._failed_vertices = lambda: ["model.py"]
+    orch._redesign_due = lambda *_a: False
+    orch._replan_exhausted = lambda _state, failed: stops.append(failed) or {"status": "COMPLETED_WITH_GAPS"}
+    orch.__dict__["_replan_progress"] = [3, 3, 3, 3]
+    assert "stop" not in orch._replan_failed(state) and task["status"] == "TODO" and stops == []
+    assert "stop" in orch._replan_failed(state) and stops == [["model.py"]]
+
+
+def test_a_chapter_still_stale_at_the_end_is_listed_among_the_gaps(tmp_path: Path):
+    orch = _orch(tmp_path)
+    orch._set_vertex_state("thesis.md#ch4", "stale")
+    closing = orch._finalize_with_gaps({}, {})
+    assert any(g["kind"] == "rozdział" and "Rozdział 4" in g["detail"] and "wcześniejsze wyniki" in g["detail"] for g in closing["gaps"])

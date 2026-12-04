@@ -75,6 +75,19 @@ def test_degenerate_metric_is_zero_without_spread_over_several_runs(tmp_path: Pa
     ]
 
 
+def test_zeros_without_n_runs_are_degenerate_and_equal_values_are_no_comparison(tmp_path: Path):
+    """02 of 1.12: F1, sensitivity and FPR 0.0 ± 0 for both methods, no `n_runs` column. The check skipped every row
+    and the writer was told `ensemble > zscore`, so it wrote that the method wins (§LIII)."""
+    from adk.orchestration.building.writer_context import results_view
+
+    (tmp_path / "results.csv").write_text(
+        "method,metric,value,std_dev\nensemble,F1_score,0.0,0.0\nzscore,F1_score,0.0,0.0\n", encoding="utf-8"
+    )
+    assert [f.split(" is ")[0] for f in _degenerate_metrics(tmp_path)] == ["Metric 'F1_score'"]
+    [comparison] = results_view(tmp_path, ["results.csv"])["results"]["comparisons"]
+    assert comparison["within_spread"] is True
+
+
 def test_every_declared_metric_is_named_in_the_entrypoint_interface():
     plan = {"run.py": _ENTRY}
     rules = {v.rule for v in code_violations(plan, "run.py:run", "", ["win_rate", "mean_td_error"])[1]}

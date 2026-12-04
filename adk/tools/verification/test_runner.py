@@ -52,6 +52,28 @@ def _run_tool(cmd: list[str], timeout: int, label: str, errors: list[str], **kwa
         return None
 
 
+def ruff_binary() -> str | None:
+    found = shutil.which("ruff")
+    venv_candidate = Path(sys.executable).parent / ("ruff.exe" if sys.platform == "win32" else "ruff")
+    return found or (str(venv_candidate) if venv_candidate.exists() else None)
+
+
+_UNDEFINED = re.compile(r":(\d+):\d+: F821 Undefined name `([^`]+)`")
+
+
+def undefined_names(source: str, filename: str) -> list[tuple[int, str]]:
+    """(line, name) of every name `source` uses but never defines or imports (ruff F821, read from stdin: the code
+    is judged before it reaches the disk). Empty without ruff."""
+    ruff_bin = ruff_binary()
+    if not ruff_bin:
+        return []
+    proc = _run_tool(
+        [ruff_bin, "check", "--isolated", "--select", "F821", "--output-format", "concise", "--stdin-filename", filename, "-"],
+        20, "Ruff", [], input=source,
+    )
+    return [(int(m.group(1)), m.group(2)) for m in _UNDEFINED.finditer(proc.stdout if proc else "")]
+
+
 def _condense_hang(output: str, w_dir: Path) -> str:
     """faulthandler's dump keeps the 'Timeout' line and the frames from workspace files (test -> code under test)."""
     if "Timeout (" not in output:
@@ -214,11 +236,7 @@ def run_isolated_tests(
                 errors.append(f"Pytest failure: {_condense_hang(output, w_dir)}")
 
     ruff_passed = True
-    ruff_bin = shutil.which("ruff")
-    if not ruff_bin:
-        venv_candidate = Path(sys.executable).parent / ("ruff.exe" if sys.platform == "win32" else "ruff")
-        if venv_candidate.exists():
-            ruff_bin = str(venv_candidate)
+    ruff_bin = ruff_binary()
     lint_warnings: list[str] = []
     if ruff_bin:
         # Judged files: the scope (or the whole workspace); mechanical fixes run on everything, they are free.

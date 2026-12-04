@@ -13,7 +13,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from adk.mocks.agents import SimulatedAgents, with_method_diagram
+from adk.mocks.agents import MOCK_SECTIONS, SimulatedAgents, later_section, with_method_diagram
 from adk.mocks.staged import outline_from_plan, staged_answer
 
 _CHAPTER = re.compile(r"(?:chapter|rozdzia[lł])\s*(\d+)", re.I)
@@ -73,7 +73,9 @@ class RecordedProjectAgents(SimulatedAgents):
                 "thesis_title": str(payload.get("user_prompt", ""))[:80], "thesis_statement": rp.THESIS_STATEMENT,
                 "baseline_comparison": rp.BASELINE_COMPARISON, "parameters": rp.PARAMETERS, "metrics": list(rp.METRICS),
                 "baseline_source": rp.BASELINE_SOURCE,
-                "planned_chapters": [{"index": i, "title": t, "focus": t, "role": r} for i, (t, r) in enumerate(rp.CHAPTERS, 1)],
+                "planned_chapters": [
+                    {"index": i, "title": t, "focus": t, "role": r, "sections": MOCK_SECTIONS} for i, (t, r) in enumerate(rp.CHAPTERS, 1)
+                ],
             },
             "missing_agent_specialization": self.scenario.missing_specialization,
         }
@@ -114,6 +116,10 @@ class RecordedProjectAgents(SimulatedAgents):
             rebuilt = rel in changed or rel in failed or f"tests/test_{Path(rel).stem}.py" in failed
             modules.append({**module, "provides": new_modules.get(rel, module)["provides"], "depends_on": new_modules.get(rel, module)["depends_on"]} if rebuilt else module)
             statuses[rel] = {"status": "change" if rebuilt else "keep", "why": getattr(self.rp, "REDESIGN_WHY", "its implementation failed") if rebuilt else "it works"}
+        kept = [rel for rel, s in statuses.items() if s["status"] == "keep"]
+        if kept and self._flaw("designer_keeps_with_work"):
+            # 01 of 1.12: `experiment.py` kept with "Update the experiment loop to alternate turns" (§LIII S8).
+            statuses[kept[0]]["why"] = "Update it to read the labels the redesigned data generator returns."
         return {**current, "modules": modules, "revision": {"modules": statuses, "diagnosis": {}}}
 
     # --- building ---------------------------------------------------------------------------------------------
@@ -158,6 +164,8 @@ class RecordedProjectAgents(SimulatedAgents):
         return {"test_file": target, "test_code": code, "summary": "Unit tests through the declared API."}
 
     def _writer(self, payload: dict[str, Any], _first: bool) -> dict[str, Any]:
+        if section := later_section(payload):
+            return section
         rp = self.rp
         task = payload.get("task") if isinstance(payload.get("task"), dict) else {}
         target = str(task.get("target_node") or "")

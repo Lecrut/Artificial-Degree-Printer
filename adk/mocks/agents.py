@@ -14,8 +14,25 @@ from adk.mocks.staged import outline_from_plan, staged_answer
 from adk.tools.verification.contract_check import stub_source
 
 _CHAPTER = re.compile(r"(?:chapter|rozdzia[lł])\s*(\d+)", re.I)
+_NUMBERED_TITLE = re.compile(r"^\s*(?:(?:chapter|rozdzia[lł])\s*\d+|\d+[.:)]|[ivx]+[.:)]\s)", re.I)
 _HELPER = 'FIGURE_DPI: int = 150\n"""Resolution of every saved figure."""\n'
 _PLOTS_DEF = re.compile(r"^def generate_plots(\(.*?\)(?: -> [^:\n]+)?):[ \t]*$", re.M)
+
+
+_LATER_SECTION = re.compile(r"writes ONLY section (\d+\.(\d+)) \(([^)]*)\)")
+# The sections every simulated plan declares for each chapter (§LV: a chapter is written section by section).
+MOCK_SECTIONS = [{"title": "Zakres", "focus": "o czym jest rozdział"}, {"title": "Omówienie", "focus": "rozwinięcie"}]
+
+
+def later_section(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """A writer's answer to a call for section N.k with k > 1: that section only, in a few plain sentences. The first
+    section's call is answered with the whole chapter, so a planted mistake stays until the verification."""
+    found = _LATER_SECTION.search(str((payload.get("task") or {}).get("description") or ""))
+    if not found or found.group(2) == "1":
+        return None
+    title = f"{found.group(1)} {found.group(3)}"
+    body = "Rozdział rozwija tu omówione wcześniej zagadnienia i wiąże je z celem pracy."
+    return {"section_title": title, "section_content": body, "summary": f"Wrote {title}."}
 
 
 def _broken_plots(script: str) -> str:
@@ -128,6 +145,11 @@ class SimulatedAgents:
             return {"status": "PASS", "issues": []}
         if agent == "plan_change_guard":
             return {"decision": "KEEP", "reason": "simulated: the interface stands"}
+        if agent == "topic_interviewer":
+            return {"questions": [{
+                "question": "Z jaką metodą bazową porównać wynik?", "options": ["Losowy przeciwnik", "Strategia heurystyczna"],
+                "why": "simulated: the baseline decides the experiment",
+            }]}
         if agent == "remediation_planner":
             return self._remediation(payload)
         if agent == "evolution_architect":
@@ -162,7 +184,8 @@ class SimulatedAgents:
         """The plan a good planner would make for the scenario (answered stage by stage through `staged_answer`)."""
         sc = self.scenario
         chapters = [
-            {"index": i, "title": title, "focus": title.partition(":")[2].strip() or title, "role": _chapter_role(i, len(sc.thesis_chapters))}
+            {"index": i, "title": title, "focus": title.partition(":")[2].strip() or title, "role": _chapter_role(i, len(sc.thesis_chapters)),
+             "sections": MOCK_SECTIONS}
             for i, (title, _body) in enumerate(sc.thesis_chapters, 1)
         ]
         return {
@@ -179,11 +202,11 @@ class SimulatedAgents:
                 "baseline_source": next((p["key"] for p in payload.get("literature") or [] if p.get("key")), "none: no papers were found"),
                 "metrics": list(sc.metrics),
                 "planned_chapters": chapters if sc.name != "default" else [
-                    {"index": 1, "title": "Wstęp i formalizacja problemu", "role": "introduction"},
-                    {"index": 2, "title": "Przegląd literatury i stan wiedzy", "role": "literature"},
-                    {"index": 3, "title": "Architektura i implementacja algorytmu", "role": "method"},
-                    {"index": 4, "title": "Ewaluacja empiryczna i analiza porównawcza wyników", "role": "experiments"},
-                    {"index": 5, "title": "Wnioski i podsumowanie badań", "role": "conclusions"},
+                    {"index": 1, "title": "Wstęp i formalizacja problemu", "role": "introduction", "sections": MOCK_SECTIONS},
+                    {"index": 2, "title": "Przegląd literatury i stan wiedzy", "role": "literature", "sections": MOCK_SECTIONS},
+                    {"index": 3, "title": "Architektura i implementacja algorytmu", "role": "method", "sections": MOCK_SECTIONS},
+                    {"index": 4, "title": "Ewaluacja empiryczna i analiza porównawcza wyników", "role": "experiments", "sections": MOCK_SECTIONS},
+                    {"index": 5, "title": "Wnioski i podsumowanie badań", "role": "conclusions", "sections": MOCK_SECTIONS},
                 ],
             },
             "missing_agent_specialization": self.scenario.missing_specialization,
@@ -363,6 +386,8 @@ class SimulatedAgents:
         return self._writer(payload, first)
 
     def _writer(self, payload: dict[str, Any], first: bool) -> dict[str, Any]:
+        if section := later_section(payload):
+            return section
         return with_method_diagram(self._writer_answer(payload, first), payload)
 
     def _writer_answer(self, payload: dict[str, Any], first: bool) -> dict[str, Any]:
@@ -374,6 +399,9 @@ class SimulatedAgents:
         chapters = sc.thesis_chapters
         if match and 1 <= int(match.group(1)) <= len(chapters):
             title, body = chapters[int(match.group(1)) - 1]
+            if not _NUMBERED_TITLE.match(title) and isinstance(payload.get("chapter"), dict):
+                # The fixture's own unnumbered title is no planned chapter; the write gate rejects it (§LIII).
+                title = f"Rozdział {match.group(1)}: {payload['chapter'].get('title')}"
             if first and self._flaw("writer_bad_pointer"):
                 body = body + "\n\nZob. \\ref_ast{core.py:no_such_symbol}."
             answer: dict[str, Any] = {"section_title": title, "section_content": body, "summary": f"Wrote {title}."}

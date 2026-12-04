@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 from typing import Any
 
+from adk.benchmarks.experiment import EXPERIMENTS_DIR, experiment_spec
 from adk.benchmarks.llm_logging import export_task_llm_interactions
 from adk.benchmarks.runner import run_benchmark_suite
 from adk.benchmarks.inputs import TICTACTOE_BENCHMARK_PROMPT
+from adk.benchmarks.tasks import BENCHMARK_TASKS
 from adk.core.connection import LLMConnectionManager
 from adk.core.llm_trace import get_llm_telemetry, reset_llm_telemetry
 from adk.core.logger import get_process_logger
@@ -214,6 +217,23 @@ def main() -> None:
         "(_evolved_adk_state/<zadanie>) albo folder wyników (benchmarks/<zadanie>). Zweryfikowane pliki nie są powtarzane.",
     )
     parser.add_argument(
+        "--experiment",
+        default=None,
+        help="Uruchom eksperyment z adk/workspace/experiments/<nazwa>/experiment.json (temat wklejony w viewerze); "
+        "z --ask-human agent może dopytać autora, a bramki promotora czekają na odpowiedź w viewerze.",
+    )
+    parser.add_argument(
+        "--ask-human",
+        action="store_true",
+        help="Człowiek w pętli (benchmark albo eksperyment): agent może dopytać przed planem, a bramki promotora "
+        "czekają na odpowiedź w viewerze (Na żywo).",
+    )
+    parser.add_argument(
+        "--list-examples",
+        action="store_true",
+        help="Wypisz tematy zadań benchmarkowych jako JSON (przykłady w formularzu eksperymentu w viewerze).",
+    )
+    parser.add_argument(
         "--template",
         "-T",
         default=None,
@@ -262,6 +282,29 @@ def main() -> None:
         print("=" * 80)
         return
 
+    if args.list_examples:
+        examples = [
+            {"task_id": t.task_id, "title": t.title_pl, "topic": t.prompt, "document": t.thesis_type}
+            for t in BENCHMARK_TASKS.values()
+        ]
+        print(json.dumps(examples, ensure_ascii=False))
+        return
+
+    if args.experiment:
+        simulate = None
+        if _simulated(args.provider):
+            from adk.mocks import install_simulated_agents as simulate
+        suite_res = run_benchmark_suite(
+            provider=args.provider,
+            output_root=EXPERIMENTS_DIR,
+            simulate_agents=simulate,
+            specs=[experiment_spec(args.experiment)],
+            ask_human=args.ask_human,
+        )
+        print(f"ZAKOŃCZONO EKSPERYMENT {args.experiment}: {suite_res['tasks'][0].get('orchestrator_status')}")
+        print(f"Wyniki: {EXPERIMENTS_DIR / args.experiment}")
+        return
+
     if args.benchmark_suite or args.benchmark_task:
         selected = [k.strip() for k in args.benchmark_task.split(',') if k.strip()] if args.benchmark_task else None
         simulate = None
@@ -273,6 +316,7 @@ def main() -> None:
             template_override=args.template,
             simulate_agents=simulate,
             resume_from=args.resume_from,
+            ask_human=args.ask_human,
         )
         print("=" * 80)
         print(

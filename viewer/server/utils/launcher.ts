@@ -5,7 +5,7 @@ import { launchArgs } from '#shared/utils/launch'
 import { REPO_ROOT } from './repo'
 
 const MAX_LINES = 500
-const PYTHON = process.env.ADK_PYTHON ?? join(REPO_ROOT, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
+export const PYTHON = process.env.ADK_PYTHON ?? join(REPO_ROOT, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
 
 // One benchmark at a time, started from the viewer; the harness itself is untouched (it runs as `main.py`).
 let child: ChildProcess | null = null
@@ -21,8 +21,12 @@ export function launchStatus(): LaunchStatus {
 }
 
 export function startLaunch(request: LaunchRequest, resumeDir?: string): LaunchStatus {
+  return startMain(launchArgs(request, resumeDir))
+}
+
+/** `main.py` with these arguments (a benchmark or an experiment); one process at a time. */
+function startMain(args: string[]): LaunchStatus {
   if (status.running) throw createError({ statusCode: 409, statusMessage: 'A benchmark is already running' })
-  const args = launchArgs(request, resumeDir)
   child = spawn(PYTHON, args, { cwd: REPO_ROOT, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' } })
   Object.assign(status, { running: true, pid: child.pid ?? null, args, startedAt: new Date().toISOString(), exitCode: null, lines: [] })
   child.stdout?.on('data', collect)

@@ -25,8 +25,8 @@ function matches(entry: TimelineEntry, filters: TimelineFilters): boolean {
   return text.some(t => t.toLowerCase().includes(query))
 }
 
-/** The timeline of a run's events, filtered, and the phase to scroll to. */
-export function useTimeline(events: MaybeRefOrGetter<RunEvent[]>) {
+/** The timeline of a run's events, filtered, and the phase to scroll to; `newestFirst` (the live view) turns it upside down. */
+export function useTimeline(events: MaybeRefOrGetter<RunEvent[]>, newestFirst: MaybeRefOrGetter<boolean> = false) {
   const timeline = computed(() => buildTimeline(toValue(events)))
   const filters = reactive<TimelineFilters>({
     kinds: ['plan', 'graph', 'agent', 'task', 'queue', 'replan', 'review', 'evolution', 'end'],
@@ -36,5 +36,6 @@ export function useTimeline(events: MaybeRefOrGetter<RunEvent[]>) {
   const entries = computed(() => timeline.value.entries.filter(entry => matches(entry, filters)))
   const phase = ref<PhaseId | null>(null)
   const visible = computed(() => (phase.value ? entries.value.filter(e => e.phase === phase.value) : entries.value))
-  return { phases: computed(() => timeline.value.phases), filters, phase, entries: visible }
+  const ordered = computed(() => (toValue(newestFirst) ? [...visible.value].reverse() : visible.value))
+  return { phases: computed(() => timeline.value.phases), filters, phase, entries: ordered }
 }

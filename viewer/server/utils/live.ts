@@ -4,18 +4,23 @@ import type { Hypergraph } from '#shared/types/hypergraph'
 import type { QueueTask } from '#shared/types/live'
 import type { RunEvent } from '#shared/types/run'
 import { parseJsonl } from '#shared/utils/events'
-import { REPO_ROOT, SANDBOX_DIR } from './repo'
+import { EXPERIMENT_NAME } from '#shared/utils/experiment'
+import { EXPERIMENT_SANDBOX_DIR, REPO_ROOT, SANDBOX_DIR } from './repo'
 import { runPath } from './runLayout'
 import { TASK_NAME } from './sources/types'
 import { parseJson } from '#shared/utils/json'
 
 const sandbox = resolve(REPO_ROOT, SANDBOX_DIR)
-const pathOf = (task: string, key: 'events' | 'trace' | 'hypergraph' | 'queue') => join(sandbox, task, runPath('live', key))
+const experimentSandbox = resolve(REPO_ROOT, EXPERIMENT_SANDBOX_DIR)
+export const sandboxOf = (task: string) => EXPERIMENT_NAME.test(task) ? experimentSandbox : sandbox
+const pathOf = (task: string, key: 'events' | 'trace' | 'hypergraph' | 'queue') => join(sandboxOf(task), task, runPath('live', key))
 const mtime = (path: string) => stat(path).then(s => s.mtimeMs).catch(() => 0)
 
-/** The sandbox whose events changed last: the running benchmark task, or the last one that ran. */
+const namesIn = async (folder: string) => (await readdir(folder).catch(() => [] as string[])).filter(name => TASK_NAME.test(name))
+
+/** The sandbox whose events changed last: the running benchmark task or experiment, or the last one that ran. */
 export async function liveTask(): Promise<string | null> {
-  const tasks = (await readdir(sandbox).catch(() => [] as string[])).filter(name => TASK_NAME.test(name))
+  const tasks = [...await namesIn(sandbox), ...await namesIn(experimentSandbox)]
   const times = await Promise.all(tasks.map(async task => ({ task, at: await mtime(pathOf(task, 'events')) })))
   const latest = times.filter(t => t.at > 0).sort((a, b) => b.at - a.at)[0]
   return latest?.task ?? null

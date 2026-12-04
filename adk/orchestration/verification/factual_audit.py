@@ -20,7 +20,9 @@ from adk.orchestration.verification.failure_kinds import _collect_report_issues
 
 _ROMAN = {"i": 1, "v": 5, "x": 10}
 # §XLVII H1: during the run the harness compiles `thesis.tex`; only publishing compiles `thesis.compiled.tex`.
-_TEX_ERROR = re.compile(r"(thesis(?:\.compiled)?\.tex):(\d+):\s*(.+)")
+# A `warning:` line has the same shape but stopped nothing (03 of 1.12: `Underfull \hbox` was reported as the error,
+# the real one, `\section{\subsection{…}}` at line 164, never reached the writer; §LIII).
+_TEX_ERROR = re.compile(r"^(?!warning:).*?(thesis(?:\.compiled)?\.tex):(\d+):\s*(.+)", re.MULTILINE)
 _TEX_CHAPTER = re.compile(r"^\\chapter\*?\{")
 _TEX_SECTION = re.compile(r"^\\section\*?\{")
 _MD_CHAPTER = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)

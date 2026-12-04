@@ -144,7 +144,8 @@ def _degenerate_metrics(workspace_dir: Path) -> list[str]:
             continue
         metric, method = str(row["metric"]).strip(), str(row.get("method") or "").strip()
         reported.setdefault(metric, set()).add(method)
-        if value == 0.0 and spread == 0.0 and runs >= 2:
+        # Only a declared single run is exempt: without `n_runs` (02 of 1.12) every 0.0 ± 0 passed unseen (§LIII).
+        if value == 0.0 and spread == 0.0 and runs != 1:
             zero.setdefault(metric, set()).add(method)
     found = [texts.metric_degenerate(m) for m, methods in zero.items() if methods == reported[m]]
     by_method: dict[str, list[str]] = {}

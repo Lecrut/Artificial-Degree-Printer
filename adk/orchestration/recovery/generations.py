@@ -210,6 +210,9 @@ class RecoveryMixin:
             _add("wskaźnik", err)
         for issue in audit.get("trigger_issues") or []:
             _add("ustalenie weryfikacji", issue)
+        h = self._project_h()
+        for vertex in sorted(v for v, x in (h.vertices.items() if h is not None else []) if x.kind == "chapter" and x.state == "stale"):
+            _add("rozdział", texts.chapter_left_stale(vertex))  # written against earlier results, never rewritten (§LIII S6)
         queue = read_json_state(self.task_queue_path) if self.task_queue_path.exists() else []
         for task in queue if isinstance(queue, list) else []:
             if isinstance(task, dict) and task.get("status") == "FAILED":
@@ -293,6 +296,8 @@ class RecoveryMixin:
 
     def _next_generation(self, state: _RunState, report: dict[str, Any]) -> dict[str, Any] | None:
         """Replace the queue with one built from the factual audit; the terminal payload when the budget is spent."""
+        if self._requeue_stale_chapters(state):  # chapters stale on new results first, also before the end (§LIII S6)
+            return None
         rebuilt = self._rebuild_queue(report, state.generation, state.seen_audit)
         if "stop" in rebuilt:
             stop = rebuilt["stop"]

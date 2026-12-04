@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from adk.mocks.agents import MOCK_SECTIONS
+
 import json
 from pathlib import Path
 from unittest.mock import patch
@@ -27,10 +29,10 @@ def test_lightweight_planning_payload_and_blueprint_persistence(tmp_path: Path) 
             "metrics": ["win_rate"],
             "baseline_source": "none: a test of the blueprint", "parameters": "config.py",
             "planned_chapters": [
-                {"index": 1, "title": "Wstęp i Cel Pracy", "role": "introduction"},
-                {"index": 2, "title": "Przegląd Literatury", "role": "literature"},
-                {"index": 3, "title": "Implementacja i Wyniki", "role": "experiments"},
-                {"index": 4, "title": "Wnioski", "role": "conclusions"},
+                {"index": 1, "title": "Wstęp i Cel Pracy", "role": "introduction", "sections": MOCK_SECTIONS},
+                {"index": 2, "title": "Przegląd Literatury", "role": "literature", "sections": MOCK_SECTIONS},
+                {"index": 3, "title": "Implementacja i Wyniki", "role": "experiments", "sections": MOCK_SECTIONS},
+                {"index": 4, "title": "Wnioski", "role": "conclusions", "sections": MOCK_SECTIONS},
             ],
         },
     }
@@ -56,11 +58,11 @@ def test_dynamic_chapter_planning_adapts_to_custom_structure(tmp_path: Path) -> 
     orch = _setup_test_orchestrator(tmp_path)
 
     custom_chapters = [
-        {"index": 1, "title": "Introduction", "focus": "Background and thesis", "role": "introduction"},
-        {"index": 2, "title": "Related Work", "focus": "2023-2026 competitors", "role": "literature"},
-        {"index": 3, "title": "Methodology", "focus": "Core mathematical algorithm", "role": "method"},
-        {"index": 4, "title": "Experiments", "focus": "Comparative benchmarks", "role": "experiments"},
-        {"index": 5, "title": "Conclusion", "focus": "Future research directions", "role": "conclusions"},
+        {"index": 1, "title": "Introduction", "focus": "Background and thesis", "role": "introduction", "sections": MOCK_SECTIONS},
+        {"index": 2, "title": "Related Work", "focus": "2023-2026 competitors", "role": "literature", "sections": MOCK_SECTIONS},
+        {"index": 3, "title": "Methodology", "focus": "Core mathematical algorithm", "role": "method", "sections": MOCK_SECTIONS},
+        {"index": 4, "title": "Experiments", "focus": "Comparative benchmarks", "role": "experiments", "sections": MOCK_SECTIONS},
+        {"index": 5, "title": "Conclusion", "focus": "Future research directions", "role": "conclusions", "sections": MOCK_SECTIONS},
     ]
     plan = {
         **SPEC,

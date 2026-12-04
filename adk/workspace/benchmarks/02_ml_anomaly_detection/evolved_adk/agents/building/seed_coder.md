@@ -84,5 +84,3 @@ Optional in any form: `"contract_change": {"reason": "<why a contracted signatur
 Do not include conversational filler or explanatory prose outside the JSON object.
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When performing arithmetic or logical operations on arrays or lists of unequal lengths, explicitly align their dimensions (e.g., via broadcasting, slicing, or aggregation) before applying the operation, because implicit shape mismatches cause runtime value errors that static type checking may not catch.
-- **RULE**: When referencing a constant or symbol defined in another module, explicitly include the import statement in the same answer, because the harness cannot infer implicit dependencies and missing imports result in undefined name errors.

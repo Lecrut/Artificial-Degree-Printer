@@ -220,6 +220,11 @@ class FragmentReplanMixin:
         progress.append(len(ever))
         stalled = len(progress) > REPLANS_WITHOUT_PROGRESS and progress[-1] <= progress[-1 - REPLANS_WITHOUT_PROGRESS]
         if stalled or len(progress) > MAX_REPLANS:
+            # Chapters made stale by the last results are written once more before the run ends: 02 of 1.12 stopped one
+            # second after chapters 4 and 5 went stale and published "every metric is 0" beside F1 0.93/0.98 (§LIII S6).
+            if self._requeue_stale_chapters(state):
+                progress.pop()
+                return {"tasks": state.tasks}
             return {"stop": self._replan_exhausted(state, failed)}
 
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}

@@ -1,3 +1,4 @@
+import type { OwnThesis } from './experiment'
 import type { Hypergraph } from './hypergraph'
 import type { RunEvent, SourceKind } from './run'
 
@@ -37,6 +38,10 @@ export interface LaunchRequest {
   template: 'thesis_plodz' | 'paper_ieee' | null
   /** Needs exactly one task. */
   resume?: ResumeFrom | null
+  /** The author answers in the viewer: the interviewer before planning and the promotor gates (`main.py --ask-human`). */
+  askHuman?: boolean
+  /** An own thesis instead of the suite tasks: saved as an experiment and run with `main.py --experiment`. */
+  thesis?: OwnThesis | null
 }
 
 export interface LaunchStatus {

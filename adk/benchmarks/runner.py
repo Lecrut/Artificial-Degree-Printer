@@ -15,6 +15,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
 from adk.benchmarks.llm_logging import export_task_llm_interactions  # noqa: E402
+from adk.benchmarks.experiment import DEFINITION_FILE, gate_by_human, interview  # noqa: E402
 from adk.benchmarks.resume import discard_staged, restore_run_state, stage_source  # noqa: E402
 from adk.benchmarks.tasks import BENCHMARK_TASKS, BenchmarkTaskSpec, get_benchmark_task  # noqa: E402
 from adk.core.connection import LLMConnectionManager  # noqa: E402
@@ -198,6 +199,8 @@ def run_benchmark_suite(
     template_override: str | None = None,
     simulate_agents: Callable[[str], Any] | None = None,
     resume_from: str | Path | None = None,
+    specs: list[BenchmarkTaskSpec] | None = None,
+    ask_human: bool = False,
 ) -> dict[str, Any]:
     """Run the self-expanding ADK benchmark suite, producing runnable code, LaTeX, HTML, and PDFs per task.
 
@@ -205,7 +208,10 @@ def run_benchmark_suite(
     without it the provider's model answers. The suite itself never knows which.
 
     `resume_from` (one task only): a sandbox or result folder of an earlier run (`adk.benchmarks.resume`); the task
-    continues from its state instead of planning from scratch."""
+    continues from its state instead of planning from scratch.
+
+    `specs` replaces `task_keys` with tasks that are not in the suite (an experiment, `benchmarks/experiment`).
+    `ask_human`: the author answers in the viewer: the interviewer's questions before planning and the promotor gates."""
     base_adk = Path(adk_root).resolve() if adk_root else Path(__file__).resolve().parent.parent
     bench_out_root = (
         Path(output_root).resolve()
@@ -226,7 +232,7 @@ def run_benchmark_suite(
             raise ValueError("resume_from needs exactly one benchmark task")
         staged_resume = stage_source(resume_from)  # the sandbox is wiped below, and the source may be it
 
-    selected_specs: list[BenchmarkTaskSpec] = (
+    selected_specs: list[BenchmarkTaskSpec] = specs or (
         [get_benchmark_task(k) for k in task_keys]
         if task_keys
         else list(BENCHMARK_TASKS.values())
@@ -296,12 +302,18 @@ def run_benchmark_suite(
                 include_docs=True,
                 provider=resolved_provider,
                 interactive_gates=False,
+                gate_approval_callback=gate_by_human(evolved_adk_dir) if ask_human else None,
             )
 
             adk_t0 = time.perf_counter()
             try:
+                user_prompt = (
+                    interview(spec, evolved_adk_dir, resolved_provider)
+                    if ask_human and staged_resume is None
+                    else spec.prompt
+                )
                 orch_res = orch.run(
-                    user_prompt=spec.prompt,
+                    user_prompt=user_prompt,
                     multi_cycle_waves=True,
                     template_name=effective_template,
                     thesis_type=effective_thesis_type,
@@ -347,9 +359,14 @@ def run_benchmark_suite(
 
             # Copy materialized workspace to its dedicated permanent directory: benchmarks/<slug>/
             task_dest_dir = bench_out_root / spec.slug
+            # An experiment's definition lives in its result folder (`benchmarks/experiment`) and outlasts the copy.
+            definition = task_dest_dir / DEFINITION_FILE
+            kept_definition = definition.read_bytes() if definition.exists() else None
             if task_dest_dir.exists():
                 shutil.rmtree(task_dest_dir)
             shutil.copytree(sandbox_ws, task_dest_dir)
+            if kept_definition is not None:
+                definition.write_bytes(kept_definition)
 
             # Snapshot the exact evolved ADK state (agents + state) for THIS specific benchmark
             task_adk_dest = task_dest_dir / "evolved_adk"

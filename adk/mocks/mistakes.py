@@ -126,6 +126,11 @@ def chapter_titled(title: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
     return lambda answer: {**answer, "section_title": title}
 
 
+def chapter_title_prefixed(prefix: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    """The planned title with Markdown heading marks of the writer's own (`### III. Methodology`, 03 of 1.12)."""
+    return lambda answer: {**answer, "section_title": prefix + answer["section_title"]}
+
+
 def whole_document(content: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
     """The answer replaces the whole thesis (`files`) instead of writing its chapter (03 of 30.11, `Q2_PDF`)."""
     return lambda _answer: {"files": [{"filename": "thesis.md", "content": content}], "summary": "Rewrote the document."}

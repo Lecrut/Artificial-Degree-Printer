@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
+from adk.mocks.agents import MOCK_SECTIONS
 from adk.mocks.staged import sketch_of, staged_answer
 from adk.orchestrator import NeuroSymbolicOrchestrator
 
@@ -56,8 +57,8 @@ def _base_plan() -> dict:
         "academic_blueprint": {
             "thesis_statement": "A+B=3", "metrics": ["score"], "parameters": "src/mod_a.py",
             "planned_chapters": [
-                {"index": 1, "title": "Wstęp", "role": "introduction"},
-                {"index": 2, "title": "Wyniki eksperymentu", "role": "experiments"},
+                {"index": 1, "title": "Wstęp", "role": "introduction", "sections": MOCK_SECTIONS},
+                {"index": 2, "title": "Wyniki eksperymentu", "role": "experiments", "sections": MOCK_SECTIONS},
             ],
         },
     }

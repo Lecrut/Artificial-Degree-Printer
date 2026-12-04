@@ -28,7 +28,9 @@ _INLINE_MATH = re.compile(r"\\\(.*?\\\)|(?<!\\)\$[^$\n]+?(?<!\\)\$", re.DOTALL)
 _OPTIONS = re.compile(r"(?<=[\w}])\[[^\]\n]*\]")
 # "rozdział 3", "rys. 2", "tabela 1", "Section 4", "eq. 2": numbers that name a place of the document
 _PLACE = re.compile(r"(?:rozdzia\w*|podrozdzia\w*|rysun\w*|rys\.|tabel\w*|tab\.|sekcj\w*|wz[oó]r\w*|r[oó]wnani\w*|chapter|figure|fig\.|table|section|eq\.|equation)\s*~?\s*\d+(?:\.\d+)*", re.IGNORECASE)
-_NUMBER = re.compile(r"(?<![\w.,\\])(\d+(?:[.,]\d+)?)(\s*%)?(?![\w])")
+# A number joined to a word by a hyphen is part of a term, not a value: `8-connected`, `2-D` (03 of 1.12: SEEDS = 8
+# failed chapter 3 nineteen times on "an 8-connected grid", §LIII).
+_NUMBER = re.compile(r"(?<![\w.,\\])(\d+(?:[.,]\d+)?)(\s*%)?(?![\w]|-[^\W\d_])")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")  # not the point of `83.7`: a sentence ends before a space
 _YEAR = range(1900, 2101)
 SENTENCE_SHOWN = 160

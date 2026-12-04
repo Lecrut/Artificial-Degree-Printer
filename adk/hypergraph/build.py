@@ -19,6 +19,16 @@ RESULTS_FILE = "results.csv"
 BIB_FILE = "references.bib"
 
 
+def planned_sections(chapter: Any) -> list[dict[str, str]]:
+    """The sections a planned chapter declares (`title`, `focus`), in order; those without a title are dropped (§LV)."""
+    raw = chapter.get("sections") if isinstance(chapter, dict) else None
+    sections = [
+        {"title": str(s.get("title") or "").strip(), "focus": str(s.get("focus") or "").strip()}
+        for s in (raw if isinstance(raw, list) else []) if isinstance(s, dict)
+    ]
+    return [s for s in sections if s["title"]]
+
+
 def _params(args: ast.arguments) -> tuple[list[str], list[str]]:
     """(all parameter names, the required ones) — `self`/`cls` excluded from the required list."""
     positional = args.posonlyargs + args.args
@@ -220,6 +230,8 @@ def build_from_plan(
             members[RESULTS_FILE] = "C"
             order.append(("R:run", f"N:{cid}"))
         spec = {"title": title, "focus": focus, "uses_results": uses_results, **({"role": role} if role in CHAPTER_ROLES else {})}
+        if sections := planned_sections(ch):  # the chapter is written section by section (§LV)
+            spec["sections"] = sections
         edges[f"N:{cid}"] = Edge(f"N:{cid}", "N", members, spec)
 
     h = Hypergraph(vertices, edges, sorted(set(order)))
