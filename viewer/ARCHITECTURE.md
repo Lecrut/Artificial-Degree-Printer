@@ -44,7 +44,7 @@ ESLint pilnuje zasad z §3: zakaz bloków `<style>`, atrybutów i bindowań `sty
 4. **Typy w `shared/types`.** Jeden opis danych dla serwera i klienta; żadnych `any` w API.
 5. **Małe pliki.** Komponent ≤ ~120 linii, composable ≤ ~80, funkcja ≤ ~30. Jeden plik = jedna odpowiedzialność. Za duże → podział, nie wyjątek.
 6. **Nazwy po angielsku, teksty interfejsu po polsku.** Teksty interfejsu w `app/utils/labels.ts` i jego częściach `app/utils/labelParts/*` (jak `agent_texts.py` w harnessie).
-7. **Serwer tylko czyta**, z dwoma wyjątkami: `server/api/launch/*` uruchamia i zatrzymuje proces, przy czym start własnej pracy zapisuje jej `experiment.json`, a `POST /api/live/answer` zapisuje odpowiedź autora (`state/hitl_answer.json` w piaskownicy przebiegu). Żadnych importów z `adk/`; styk z harnessem = pliki, git, CLI `main.py`.
+7. **Serwer tylko czyta**, z dwoma wyjątkami: `server/api/launch/*` uruchamia i zatrzymuje proces, przy czym start własnej pracy zapisuje jej `experiment.json`, a `POST /api/live/answer` zapisuje odpowiedź autora (`state/hitl_answer.json` w piaskownicy przebiegu), a `POST /api/live/queue` jego zmianę kolejki zadań (`state/queue_edits/<czas>_<id>.json`, §9d); kolejka uruchomień zapisuje swój stan w `viewer/.data/run_queue.json`. Żadnych importów z `adk/`; styk z harnessem = pliki, git, CLI `main.py`.
 8. **Błąd danych nie psuje strony.** Brakujący plik (stare commity nie mają `events.jsonl`) = pusta sekcja z informacją, nie wyjątek. **Ładowanie i błąd to dwa różne stany, żaden nie udaje „braku danych”:** w trakcie — `CommonPageSkeleton` albo szkielet w miejscu treści (komunikat „brak pliku” dopiero po załadowaniu); błąd serwera — `CommonLoadError` z „Spróbuj ponownie” (`refresh()` z `useFetch`/`useAsyncData`); strumień na żywo po odmowie ponawia połączenie co 3 s; szczegóły wywołania pokazują tylko odpowiedź dla wciąż otwartego kroku (szybkie ← → nie mieszają odpowiedzi). Teksty Vuetify (tabele, paginacja) po polsku: `locale: pl` w `vuetify.config.ts` — zmiana tego pliku wymaga restartu `bun run dev`.
 9. **Jeden kształt dla jednej rzeczy.** Okno elementu listy z ← → i Esc = `CommonBrowseDialog` + `useListDialog`; klikalna karta = `CommonHoverCard` (ramka w kolorze akcentu, bo cień na granacie jest niewidoczny); adresy przebiegu = `app/utils/runUrls.ts`; kolory statusów, werdyktów, tierów i kolejki = `shared/utils/colors.ts`; ikony = `app/utils/icons.ts`; JSON, który może być ucięty = `shared/utils/json.ts`. Nowy widok składa się z tych klocków, nie kopiuje ich.
 10. **Telefon też.** Bez poziomego przewijania strony przy 390 px; pasek zakładek pokazuje wtedy same ikony, hipergraf startuje w widoku macierzy.
@@ -95,10 +95,14 @@ Commity historii: `git log --format=%H%x09%aI%x09%s -- adk/workspace/benchmarks`
 | `GET /api/launch` | `LaunchStatus` (czy działa, PID, argumenty, ostatnie linie konsoli) |
 | `POST /api/launch` | start: `{ tasks, provider, template?, resume? }` → `main.py --benchmark-task … --provider …`; `resume: { source, ref }` (jedno zadanie) dodaje `--resume-from <folder stanu albo zip migawki>` (`resume.snapshot` = plik z `logs/snapshots/`): z dysku (`results`, `live` — odmowa, gdy przebieg pisał w ostatnich 2 min) albo wypakowany z commita (`git archive`). Przyciski „Wznów od tego stanu” (nagłówek przebiegu), „Wznów stąd” przy zadaniu na osi czasu i przy replayu hipergrafu (ostatnia migawka sprzed wybranego momentu; zielony = bez błędów) |
 | `DELETE /api/launch` | stop procesu |
+| `GET /api/launch/queue` | `RunQueueState` (`current`, `items`, `paused`, `finished`) |
+| `POST /api/launch/queue` | jak `POST /api/launch` → projekt na koniec kolejki (start od razu, gdy nic nie biegnie i kolejka nie jest wstrzymana) |
+| `PATCH /api/launch/queue` | `{ id, move: -1 \| 1 }`, `{ id, remove: true }`, `{ paused }`, `{ clearFinished: true }` |
 | `POST /api/launch` (cd.) | `askHuman: true` dodaje `--ask-human`; `thesis: { name, title, topic, document }` zamiast zadań = własna praca: zapis `experiment.json` (istniejąca nazwa = 409) i `main.py --experiment <name>` (§9c) |
 | `GET /api/experiments/examples` | `ExperimentExample[]` z `main.py --list-examples` (tematy benchmarków; czytane raz) |
 | `GET /api/live/question` | `LiveQuestion` (`task` + `HumanQuestion` z `state/hitl_question.json` bieżącego przebiegu) albo `null` (brak pytania lub odpowiedź już zapisana) |
 | `POST /api/live/answer` | `{ task, id, choice }` → `state/hitl_answer.json`; 409, gdy to pytanie już nie czeka albo opcji nie ma na liście |
+| `POST /api/live/queue` | `{ task, op: remove \| first \| add, task_id?, target_node?, description? }` → `{ id }`; plik w `state/queue_edits/` (zapis obok i `rename`); 409, gdy przebieg nie trwa albo to nie on jest na żywo (§9d) |
 
 `:source` ∈ `git | results | live`. Każda trasa waliduje parametry (`zod` z `h3` `getValidatedRouterParams`), ścieżki plików nie mogą wyjść poza przebieg.
 
@@ -163,6 +167,28 @@ Bez osobnej strony: panel „Uruchom / konsola” na Na żywo ma przełącznik *
 Pytania: harness pisze `state/hitl_question.json` (`adk/core/human.py`: `id`, `asked_by`, `question`, `options`) i czeka na `hitl_answer.json` z tym samym `id`. Pytają: `topic_interviewer` przed planem — **sam decyduje**, czy pytać (0–3 pytań zamkniętych, odpowiedzi dopisane do tematu dla planisty) — oraz bramki promotora GATE_1/2/3 (zatwierdź / wstrzymaj). Na żywo odpytuje `GET /api/live/question` co 1,5 s (`useHumanQuestion`: pytanie bieżącego przebiegu, `liveTask`) i pokazuje je w zakładce **Pytania** (badge, gdy coś czeka; `LiveQuestionsPanel`: karta czekającego pytania + historia pytań i odpowiedzi z `HUMAN_ASKED`/`HUMAN_ANSWERED`, `shared/utils/human.ts`); klik = `POST /api/live/answer`.
 
 **Układ Na żywo (od 02.12):** zakładki Przegląd (połączenie, nagłówek przebiegu, „Teraz”, tablica kolejki) → Pytania → Oś czasu (tu **najnowsze na górze**, `RunTimeline newest-first`; w historii przebiegu kolejność bez zmian) → Hipergraf → Agenci. Na osi czasu `HUMAN_ASKED` / `HUMAN_ANSWERED` to pozycje „Pytanie do autora” / „Autor wybrał” (planu dla wywiadu, obrony dla bramek). Nazwy eksperymentów (`\d{4}-\d{2}-\d{2}_…`) przyjmuje `TASK_NAME`, a źródła `results`/`live` i strumień na żywo czytają je z folderu eksperymentów (`fsSource` z dwoma korzeniami, `live.ts`), więc „Na żywo” i przebieg na dysku działają jak dla benchmarku. Wznawianie eksperymentu i historia z commitów — jeszcze nie.
+
+## 9d. Kolejka uruchomień (od 04.12)
+
+Projekty startują jeden po drugim: benchmarki, własne prace, wznowienia. W panelu „Uruchom / konsola” obok **Start** jest **„Dodaj do kolejki”**. Pola formularza zostają aktywne w trakcie przebiegu, żeby można było złożyć następny projekt. Przycisk **Kolejka** w nagłówku Na żywo otwiera boczny panel (`LaunchQueuePanel`; z panelem „Uruchom” wykluczają się nawzajem). W panelu:
+- co trwa (z kolejki albo „uruchomiony przyciskiem Start”);
+- projekty czekające, z przyciskami ↑ ↓ i „usuń”;
+- „Wstrzymaj / Wznów kolejkę”;
+- zakończone (kod wyjścia, „zatrzymany”, „nie wystartował: <powód>”) z przyciskiem „wyczyść”.
+
+Serwer (`server/utils/runQueue.ts`, stan w `viewer/.data/run_queue.json`, więc przeżywa restart viewera; harness o kolejce nie wie):
+- Dodanie (`POST /api/launch/queue`) sprawdza projekt tak jak Start (`parseLaunch` w `launchRequest.ts`). Gdy nic nie biegnie i kolejka nie jest wstrzymana, projekt rusza od razu.
+- Koniec procesu (`onLaunchEnd` w `launcher.ts`) uruchamia następny projekt.
+- Ręczny Stop wstrzymuje kolejkę.
+- Własna praca dostaje swój `experiment.json` dopiero przy starcie. Jej nazwa musi być wolna i nie może się powtarzać w kolejce (inaczej 409).
+- Projekt, który nie wystartuje, trafia do zakończonych z powodem, a kolejka idzie dalej.
+- Plugin `server/plugins/runQueue.ts` wczytuje kolejkę przy starcie serwera, więc działa też po przebiegu uruchomionym przyciskiem Start.
+
+**Zatrzymany przebieg** (`taskkill /F`, harness nie zdąży zapisać końca): po wyjściu procesu `server/utils/runEndMarker.ts` dopisuje do `events.jsonl` piaskownicy `RUN_END {status: STOPPED | CRASHED, by: viewer, exit_code}`, jeśli przebieg nie ma końca. To jedyna linia, którą viewer dopisuje do logu harnessu. Bez niej Na żywo pokazywało RUNNING w nieskończoność, a wznowienie z `live` odmawiało jako „wciąż pisze” (`liveIsQuiet` przepuszcza teraz log zakończony `RUN_END`). `STOPPED` i `INTERRUPTED` mają kolor ostrzeżenia, nie błędu. Przebieg zabity poza viewerem albo przed restartem viewera rozpoznaje strumień na żywo. Co 15 s (`markDeadRun`) sprawdza: brak końca w logu, log cichy od 60 s, launcher nic nie prowadzi, a PID z `state/harness.pid` (harness zapisuje go na starcie `run()`) nie żyje albo pliku nie ma. Wtedy dopisuje ten sam `RUN_END STOPPED` z `reason: process_gone`. Na Na żywo zatrzymany benchmark ma nad nagłówkiem `LiveStoppedAlert` z przyciskiem **„Dokończ”**: wznowienie z `live/current` z dostawcą jego ostatniego wywołania, na początek kolejki, kolejka rusza. Zakończone zadanie benchmarku z kodem ≠ 0 ma w kolejce przycisk **„Dokończ”**: wznowienie z `live/current` na początek kolejki (`POST /api/launch/queue?first=1`) i zdjęcie pauzy.
+
+Sprawdzone na dwóch, a potem trzech pracach na mocku: druga ruszyła sama po pierwszej, a Stop trzeciej wstrzymał kolejkę.
+
+**Edycja zadań przebiegu** (osobna rzecz, bez interfejsu od 04.12): `POST /api/live/queue` → `state/queue_edits/`, a w harnessie `adk/core/queue_edits.py` i `run/author_edits.py`: usuń / następne / dodaj prośbę `A<n>`, odpowiedź przez zdarzenie `QUEUE_EDITED`, pozycja „Autor …” na osi czasu.
 
 ## 9a. Porównanie i nawigacja
 

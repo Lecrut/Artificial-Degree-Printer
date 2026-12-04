@@ -22,6 +22,7 @@ from adk.core.logger import get_process_logger
 
 _LLM_TELEMETRY: dict[str, Any] = {
     "calls_count": 0,
+    "step_base": 0,
     "live_network_calls": 0,
     "total_inference_ms": 0.0,
     "prompt_tokens": 0,
@@ -36,6 +37,7 @@ _LLM_TELEMETRY: dict[str, Any] = {
 def reset_llm_telemetry() -> None:
     """Reset per-task LLM call counters, timing metrics, and full interaction records."""
     _LLM_TELEMETRY["calls_count"] = 0
+    _LLM_TELEMETRY["step_base"] = 0
     _LLM_TELEMETRY["live_network_calls"] = 0
     _LLM_TELEMETRY["total_inference_ms"] = 0.0
     _LLM_TELEMETRY["prompt_tokens"] = 0
@@ -44,6 +46,11 @@ def reset_llm_telemetry() -> None:
     _LLM_TELEMETRY["models_used"] = []
     _LLM_TELEMETRY["call_log"] = []
     _LLM_TELEMETRY["interactions"] = []
+
+
+def continue_llm_steps_after(last_step: int) -> None:
+    """A resumed run numbers its calls after the restored history, so no two calls of one timeline share a step."""
+    _LLM_TELEMETRY["step_base"] = int(last_step)
 
 
 def get_llm_telemetry() -> dict[str, Any]:
@@ -90,7 +97,7 @@ def start_call(
     if model_name not in _LLM_TELEMETRY["models_used"]:
         _LLM_TELEMETRY["models_used"].append(model_name)
     call = AgentCall(
-        step=int(_LLM_TELEMETRY["calls_count"]), agent=agent, agent_md=agent_md, provider=provider,
+        step=int(_LLM_TELEMETRY["step_base"]) + int(_LLM_TELEMETRY["calls_count"]), agent=agent, agent_md=agent_md, provider=provider,
         model_name=model_name, model_tier=model_tier, task_id=_task_id(user_payload), system_prompt=system_prompt,
         user_payload=user_payload, combined_prompt=combined_prompt,
     )

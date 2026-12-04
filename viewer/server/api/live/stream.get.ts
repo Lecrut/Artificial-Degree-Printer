@@ -1,7 +1,10 @@
 import type { LiveMessage } from '#shared/types/live'
+import { launchStatus } from '../../utils/launcher'
 import { eventsSince, liveState, liveTask, liveTraceStamp } from '../../utils/live'
+import { markDeadRun } from '../../utils/runEndMarker'
 
 const TICK_MS = 1000
+const DEAD_CHECK_TICKS = 15
 
 function startTicker(send: (message: LiveMessage) => Promise<void>) {
   let task: string | null | undefined
@@ -9,6 +12,7 @@ function startTicker(send: (message: LiveMessage) => Promise<void>) {
   let stamp = ''
   let trace = ''
   let busy = false
+  let ticks = 0
 
   return async () => {
     if (busy) return
@@ -23,6 +27,7 @@ function startTicker(send: (message: LiveMessage) => Promise<void>) {
         await send({ type: 'run', task })
       }
       if (!task) return
+      if (++ticks % DEAD_CHECK_TICKS === 0) await markDeadRun(task, launchStatus().running)
       const fresh = await eventsSince(task, offset)
       offset = fresh.offset
       if (fresh.events.length) await send({ type: 'events', events: fresh.events })

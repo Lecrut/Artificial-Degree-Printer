@@ -11,10 +11,18 @@ from adk.hypergraph import Hypergraph
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE
 from adk.orchestration.verification.factual_audit import thesis_missing_chapters
-from adk.orchestration.verification.thesis_checks import abstract_findings, chapter_sections, diagram_findings, front_matter_findings, typed_number_findings
+from adk.orchestration.verification.thesis_checks import (
+    abstract_findings,
+    chapter_sections,
+    diagram_findings,
+    front_matter_findings,
+    text_problem_findings,
+    typed_number_findings,
+)
 from adk.tools.building.literature_engine import current_year, planner_view
 from adk.tools.verification import compile_symbolic_references
 from adk.tools.verification.document_chars import control_characters
+from adk.tools.verification.ref_compiler import TEXT_PROBLEMS
 
 _POINTER_AT_START = re.compile(r"^\s*(?:\\ref_\w+\{[^}\n]*\}|!\[[^\]\n]*\]\([^)\n]*\))")
 
@@ -45,9 +53,12 @@ class DocumentAuditMixin:
         """A pointer that broke in a chapter already verified (written while its file did not exist yet, and excused
         then) sends that chapter back to its writer (`schedule._requeue_stale_chapters`): before, the next chapters
         failed on it and the chapter that held it was never asked (the mock of 02, 30.11)."""
+        self._send_back_chapters({(_chapter_of_pointer(self.workspace_dir, f), f) for f in findings}, h)
+
+    def _send_back_chapters(self, placed: set[tuple[int | None, str]], h: Hypergraph | None) -> None:
+        """(chapter, finding) pairs: each verified chapter goes back to its writer with its findings."""
         broken: dict[str, list[str]] = {}
-        for finding in findings:
-            number = _chapter_of_pointer(self.workspace_dir, finding)
+        for number, finding in sorted(placed, key=lambda p: (p[0] or 0, p[1])):
             vertex = f"{THESIS_FILE}#ch{number}"
             # `stale` too: new results may have changed its conclusions in the same moment (§LI), and its writer has
             # to hear about both.
@@ -107,7 +118,25 @@ class DocumentAuditMixin:
                     ref_errors = [e for e in ref_errors if e not in elsewhere]
                     contract_warnings += elsewhere
                     self._send_back_chapters_with(elsewhere, h)
+                # The text problems of the whole document, placed in their chapter and section (§LVI P3/P4): the own
+                # chapter's fail this task, another chapter's are warnings and send that chapter back.
+                thesis_md = self.workspace_dir / THESIS_FILE
+                own_text_problems: list[str] = []
+                if thesis_md.is_file() and any(e.startswith(TEXT_PROBLEMS) for e in ref_errors):
+                    placed = text_problem_findings(thesis_md.read_text(encoding="utf-8", errors="replace"))
+                    ref_errors = [e for e in ref_errors if not e.startswith(TEXT_PROBLEMS)]
+                    _, _, anchor = str(target_node).partition("#ch")
+                    if is_final_gate or not anchor.isdigit():
+                        own_text_problems = [f for found in placed.values() for f in found]
+                    else:
+                        own_text_problems = placed.get(int(anchor), [])
+                        others = {(n, f) for n, found in placed.items() if n != int(anchor) for f in found}
+                        contract_warnings += [f for _, f in sorted(others)]
+                        self._send_back_chapters(others, h)
                 pointer_errors = len(ref_errors)  # those may wait for a file a later task writes (filtered below)
+                # Not among those: a placed finding names thesis.md, which every later chapter writes (the mock of 02 for
+                # §LVI: chapter 2 passed with its own bare `\times`, found only by chapter 3).
+                ref_errors.extend(own_text_problems)
                 # §XLI.5 B2: a value of the project typed into the text instead of its pointer goes stale on a redesign.
                 parameters = str(blueprint_now.get("parameters") or "") if isinstance(blueprint_now, dict) else ""
                 ref_errors.extend(typed_number_findings(self.workspace_dir, str(target_node), is_final_gate, parameters or None))

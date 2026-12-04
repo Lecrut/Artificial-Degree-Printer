@@ -410,7 +410,7 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "thesis.md#ch1": [("writer_control_character",), ("writer_unplanned_section",)],
     "thesis.md#ch2": [("writer_literature_number",)],
     "thesis.md#ch3": [("writer_bad_pointer", "writer_hyphen_term")],
-    "thesis.md#ch4": [("writer_wrong_results_file",)],
+    "thesis.md#ch4": [("writer_wrong_results_file", "writer_ordinal_in_table_header"), ("writer_repair_cut_off",)],
     "thesis.md#ch5": [("writer_forgets_abstract",)],
 }
 WHOLE_RUN = (
@@ -467,6 +467,10 @@ MISTAKES = {
     "writer_hyphen_term": m.chapter_appends(" Detektor przetwarza sygnał 5-kanałowy."),
     # 02 of 20.11 (§XXVII): a results file that does not exist. "no such file. The results are in results.csv".
     "writer_wrong_results_file": m.chapter_appends(" Pełne wyniki: \\ref_csv{results/metrics.csv:rsd+f1:value}."),
+    # 02 of 4.12 (§LVI P10): "| Poziom anomalii 3 |" in a table header taken for a typed constant. Here `N_CHANNELS = 5`.
+    "writer_ordinal_in_table_header": m.chapter_appends("\n\n| Metryka | Kanał 5 |\n|---|---|\n| F1 | najwyższa |\n"),
+    # 02 of 4.12 (§LVI P1): the repair answer cut off at the output limit; the half must never be saved.
+    "writer_repair_cut_off": m.cut_off("UCIĘTA_POŁOWA"),
     # §XLI.5 B4: the conclusions without the abstract. ABSTRACT_MISSING.
     "writer_forgets_abstract": m.chapter_without("abstract"),
 }
@@ -503,6 +507,12 @@ EVIDENCE = {
     "writer_bad_pointer": [("verdict", "thesis.md#ch3", "RSDetector.fit_predict")],
     "writer_wrong_results_file": [("verdict", "thesis.md#ch4", "no such file")],
     "writer_forgets_abstract": [("verdict", "thesis.md#ch5", "ABSTRACT_MISSING")],
+    "writer_ordinal_in_table_header": [("no_verdict", "thesis.md#ch4", "TYPED_PROJECT_NUMBER")],
+    "writer_repair_cut_off": [
+        ("answer_rejected", "cut off at the answer limit"),
+        ("event", "ANSWER_CUT_OFF", "seed_writer"),
+        ("not_in_thesis", "UCIĘTA_POŁOWA"),
+    ],
 }
 EXPECTED_ROWS = {(method, metric) for method in ("zscore", "rsd") for metric in METRICS}
 EXPECTED_VALUES = {("rsd", "f1"): 0.8291, ("zscore", "f1"): 0.6484}  # the project after the redesign

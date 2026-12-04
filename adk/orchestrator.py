@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, Callable
 
@@ -8,6 +9,7 @@ from adk.core.connection import LLMConnectionManager
 from adk.core.llm import call_agent
 from adk.core.logger import get_process_logger
 from adk.core.models import read_json_state, write_json_state
+from adk.core.queue_edits import clear_edits
 from adk.tools.planning import (
     select_model_tier,
 )
@@ -38,6 +40,7 @@ from adk.orchestration.planning.spec import PlanSpecMixin
 from adk.orchestration.evolution.critic_evolution import PlanEvolutionMixin
 from adk.orchestration.planning.stages import PlanStagesMixin
 from adk.orchestration.run.schedule import SchedulerMixin
+from adk.orchestration.run.author_edits import AuthorEditsMixin
 from adk.orchestration.building.spec_gate import SpecGateMixin
 from adk.orchestration.recovery.generations import RecoveryMixin
 from adk.orchestration.run.resume import ResumeMixin
@@ -76,6 +79,7 @@ class NeuroSymbolicOrchestrator(
     PlanChangeMixin,
     SpecGateMixin,
     SchedulerMixin,
+    AuthorEditsMixin,
     ResumeMixin,
     SnapshotMixin,
     ThesisReviewMixin,
@@ -141,12 +145,17 @@ class NeuroSymbolicOrchestrator(
         multi_cycle_waves: bool = False,
         template_name: str | None = None,
         thesis_type: str | None = None,
-        resume: bool = False,
+        resume: str | None = None,
     ) -> dict[str, Any]:
         """Execute the full Neuro-Symbolic Harness pipeline: plan, build and verify each task, defend, deliver.
-        `resume`: the state of an earlier run is already in place (`adk.benchmarks.resume`); skip planning and go on."""
+        `resume`: the state of an earlier run (named by this label) is already in place (`adk.benchmarks.resume`); skip
+        planning and go on."""
         self.current_user_prompt = user_prompt
         self.multi_cycle_waves = multi_cycle_waves
+        clear_edits(self.state_dir)
+        # Who runs this sandbox: the viewer tells a run killed without its RUN_END from one still thinking.
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        (self.state_dir / "harness.pid").write_text(str(os.getpid()), encoding="utf-8")
         self.logger.log_step(
             "ORCHESTRATOR_START",
             f"Start scenariusza: enable_layer4={self.enable_layer4}, include_docs={self.include_docs}, multi_cycle_waves={multi_cycle_waves}",
@@ -156,7 +165,7 @@ class NeuroSymbolicOrchestrator(
             l4_res = self._run_evolution_step({"contradictory_requirements": True, "user_prompt": user_prompt})
             return {"status": "HITL_PAUSED", "layer4": l4_res}
 
-        planned = self._resume_phase() if resume else self._plan_phase(
+        planned = self._resume_phase(resume) if resume is not None else self._plan_phase(
             user_prompt,
             missing_agent_specialization=missing_agent_specialization,
             interactive_gates=interactive_gates,

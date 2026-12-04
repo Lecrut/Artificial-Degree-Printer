@@ -22,3 +22,10 @@ export function launchArgs(request: LaunchRequest, resumeDir?: string): string[]
   const resume = resumeDir ? ['--resume-from', resumeDir] : []
   return ['main.py', '--provider', request.provider, '--benchmark-task', normalizeTasks(request.tasks).join(','), ...template, ...resume, ...ask]
 }
+
+/** One queue item per suite task: several tasks in one `main.py` ran as a single item and could not be reordered or
+ *  removed one by one. An own thesis or a resumed run is one item already. */
+export function splitRuns(request: LaunchRequest): LaunchRequest[] {
+  if (request.thesis || request.resume) return [request]
+  return normalizeTasks(request.tasks).map(task => ({ ...request, tasks: [task] }))
+}

@@ -49,6 +49,13 @@ _ABOUT_LITERATURE = re.compile(r"\\ref_lit|\\cite|LITERATURE_NUMBER|citation|lit
 DOC_CONTEXT_BUDGET = 60000
 
 
+def sections_named(text: str, chapter: str, count: int) -> list[int]:
+    """The sections `N.k` of chapter `chapter` (1 <= k <= count) that `text` names, in order: the localized findings
+    of the harness ("Chapter 4, section 4.2") and the reviewer's ("w podsekcji 4.4", "Section 4.2 and 4.3")."""
+    found = {int(m.group(2)) for m in re.finditer(r"(?<![\d.,])(\d+)\.(\d+)(?![\d.,]\d)", text) if m.group(1) == chapter}
+    return sorted(k for k in found if 1 <= k <= count)
+
+
 def _document_context(document: str, task_description: str, target_node: str = "") -> str:
     """The outline of a long document plus the part the task works on: the whole target chapter (from `target_node`'s
     `#chN` anchor first, else `task_description`), or the chapters holding the pointers the task names, or (neither)
@@ -199,19 +206,32 @@ class BuildingMixin:
 
         writer = {"agent": agent_id, "task_id": str(task.get("task_id", ""))}
         sections = (builder_payload.get("chapter") or {}).get("sections") or []
-        if agent_id != "seed_writer" or not sections or task.get("repair_of") or _REPAIR_TASK.search(str(task.get("task_id") or "")):
+        if agent_id != "seed_writer" or not sections:
             return self._answer_and_write(agent_md, builder_payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
-        # A chapter with planned sections is written one section per answer (§LV): one answer of a whole chapter
-        # was 400-1200 words, and the theses of 1.12 had 4k words in 23 pages. The task and its verification stay
-        # the chapter's; each answer sees the sections written before it.
         chapter = re.search(r"#ch(\d+)$", str(node_id))
+        chapter_no = chapter.group(1) if chapter else "?"
+        base = str(task.get("description", ""))
+        # A repair or a review round changes the sections its findings name, one answer each; without a named section
+        # one answer returns only the sections it changes. One answer of a whole revised chapter (five sections, ~27k
+        # characters) ran into the output limit and was cut off (02 of 4.12, §LVI P1), and a review round rewrote every
+        # section anew and brought new faults each round (§LVI P7).
+        if task.get("repair_of") or task.get("review_round") or task.get("by_author") or _REPAIR_TASK.search(str(task.get("task_id") or "")):
+            named = sections_named(base, chapter_no, len(sections))
+            if not named:
+                payload = {**builder_payload, "task": {**builder_payload["task"], "description": base + texts.REVISE_CHANGED_SECTIONS_ONLY}}
+                return self._answer_and_write(agent_md, payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
+            plan = [texts.revise_section_task(base, f"{chapter_no}.{k}", sections[k - 1]["title"]) for k in named]
+        else:
+            # A chapter with planned sections is written one section per answer (§LV): one answer of a whole chapter
+            # was 400-1200 words, and the theses of 1.12 had 4k words in 23 pages. The task and its verification stay
+            # the chapter's; each answer sees the sections written before it.
+            plan = [
+                texts.write_section_task(base, f"{chapter_no}.{k}", s["title"], s["focus"], k == 1, k == len(sections))
+                for k, s in enumerate(sections, 1)
+            ]
         llm_res: dict[str, Any] = {}
-        for k, section in enumerate(sections, 1):
-            number = f"{chapter.group(1) if chapter else '?'}.{k}"
+        for description in plan:
             document = full_target.read_text(encoding="utf-8") if full_target.exists() else ""
-            description = texts.write_section_task(
-                str(task.get("description", "")), number, section["title"], section["focus"], k == 1, k == len(sections)
-            )
             payload = {
                 **builder_payload,
                 "task": {**builder_payload["task"], "description": description},
@@ -227,6 +247,8 @@ class BuildingMixin:
     ) -> dict[str, Any]:
         """One answer of the builder, written to its file; a rejected answer is retried once right away."""
         llm_res = self._call_agent(agent_md, builder_payload, model_tier=model_tier, provider=self.provider)
+        if isinstance(cut := (llm_res.get("output") or {}).get("cut_off"), int):
+            self.logger.log_event("ANSWER_CUT_OFF", task_id=task.get("task_id"), agent=agent_id, chars=cut)
         try:
             self._materialize_workspace_artifact(node_path, llm_res.get("output", {}), writer=writer)
         except MaterializationError as exc:

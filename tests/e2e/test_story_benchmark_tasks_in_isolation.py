@@ -81,7 +81,11 @@ def test_benchmark_runner_single_task_in_isolated_tmp(tmp_path: Path):
     assert [(e["node"], e["by"]) for e in of("TASK_REQUEUED")] == [("thesis.md#ch1", "POINTER_BROKEN")]
     assert not any(e["status"] == "FAIL" and "no_such_symbol" in json.dumps(e) for e in of("VERDICT"))
     cycles = {c["node_file"]: c for c in t_res["architecture_cycles"]}
-    assert sorted(cycles) == ["core.py"]  # the figures run failed after it (plot_run_fails)
+    # core.py: the figures run failed after it (plot_run_fails); thesis.md: the bare `\times` of section 2.2
+    # (writer_bare_math_in_section), placed in its chapter and revised by one answer for that section (§LVI).
+    assert sorted(cycles) == ["core.py", "thesis.md"]
+    bare = [e for e in of("VERDICT") if e["status"] == "FAIL" and "Math command outside math mode" in e["first_issue"]]
+    assert [(e["node"], "Chapter 2, section 2.2" in e["first_issue"]) for e in bare] == [("thesis.md#ch2", True)]  # its own chapter only
     assert all(c["w4_action"] == "FAST_FIX" and c["w3_post_remediation_status"] == "PASS" for c in cycles.values())
     assert "AGENT_CREATED" in t_res["evolution"]["new_events_in_task"]  # the missing specialization
 

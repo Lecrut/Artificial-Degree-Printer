@@ -208,3 +208,23 @@ def test_task_echoed_back_in_the_answer_is_ignored(tmp_path: Path) -> None:
         "a.py", {"task": {"task_id": "T1"}, "files": [{"filename": "a.py", "content": "A = 1\n"}]}
     )
     assert (orch.workspace_dir / "a.py").exists()
+
+
+def test_a_cut_off_answer_is_never_salvaged_from_inside(tmp_path: Path) -> None:
+    """§LVI P1, 02 of 4.12: a repair of five sections was cut off at the output limit; the first section's object
+    inside it was taken for the whole answer, so only 4.1 was saved and the faulty 4.2 stayed."""
+    from adk.core.llm import _parse_model_answer, json_cut_off
+
+    first = {"section_title": "4.1 Konfiguracja", "section_content": "Poprawiony tekst {z klamrami}."}
+    cut = json.dumps({"sections": [first, {"section_title": "4.2 Wyniki", "section_content": "Łącznie"}]}, ensure_ascii=False)[:-25]
+
+    assert json_cut_off(cut) and not json_cut_off(json.dumps(first)) and not json_cut_off("Wzór \frac{a}{b} i dalej {\"a\": 1}")
+    assert _extract_json_from_text(cut) is None
+    parsed = _parse_model_answer("seed_writer", cut)
+    assert parsed["cut_off"] == len(cut) and "sections" not in parsed and "section_title" not in parsed
+
+    orch = _orch(tmp_path)
+    orch.include_docs = True
+    with pytest.raises(MaterializationError, match="cut off at the answer limit"):
+        orch._materialize_workspace_artifact("thesis.md", parsed)
+    assert not (orch.workspace_dir / "thesis.md").exists()

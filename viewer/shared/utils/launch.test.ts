@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { launchArgs, normalizeTasks, taskKey } from './launch'
+import { launchArgs, normalizeTasks, splitRuns, taskKey } from './launch'
 
 describe('launch', () => {
   test('tasks come out in suite order, without repeats and unknown keys', () => {
@@ -40,5 +40,20 @@ describe('launch', () => {
     const thesis = { name: '2026-12-02_x', title: 'X', topic: '', document: 'paper' as const }
     expect(launchArgs({ tasks: ['1'], provider: 'mock', template: 'paper_ieee', askHuman: true, thesis }))
       .toEqual(['main.py', '--provider', 'mock', '--experiment', '2026-12-02_x', '--ask-human'])
+  })
+})
+
+describe('splitRuns', () => {
+  test('puts every suite task in its own queue item, in suite order', () => {
+    const runs = splitRuns({ tasks: ['3', '1'], provider: 'cabbage', template: null, askHuman: false })
+    expect(runs.map(r => r.tasks)).toEqual([['1'], ['3']])
+    expect(runs.every(r => r.provider === 'cabbage')).toBe(true)
+  })
+
+  test('keeps an own thesis and a resumed run whole', () => {
+    const thesis = { tasks: [], provider: 'mock' as const, template: null, thesis: { name: '2026-12-04_x', title: 'X', topic: 't', document: 'inzynierska' as const } }
+    expect(splitRuns(thesis)).toEqual([thesis])
+    const resumed = { tasks: ['2' as const], provider: 'mock' as const, template: null, resume: { source: 'results' as const, ref: 'current' } }
+    expect(splitRuns(resumed)).toEqual([resumed])
   })
 })

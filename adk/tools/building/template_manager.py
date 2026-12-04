@@ -344,10 +344,6 @@ def render_template_latex(
 \\keywordssecondary{{{esc_keywords_en}}}
 
 \\renewcommand{{\\texttt}}[1]{{\\ifmmode\\mathtt{{#1}}\\else{{\\normalfont\\ttfamily #1}}\\fi}}
-\\DeclareFontShape{{OMS}}{{cmsy}}{{m}}{{n}}{{<-> cmsy10}}{{}}
-\\DeclareFontShape{{OML}}{{cmm}}{{m}}{{it}}{{<-> cmmi10}}{{}}
-\\DeclareFontShape{{OT1}}{{cmr}}{{m}}{{n}}{{<-> cmr10}}{{}}
-\\DeclareFontShape{{OMX}}{{cmex}}{{m}}{{n}}{{<-> cmsy10}}{{}}
 
 \\begin{{document}}
 
@@ -422,10 +418,6 @@ def render_template_latex(
 \\pagestyle{{plain}}
 
 \\renewcommand{{\\texttt}}[1]{{\\ifmmode\\mathtt{{#1}}\\else{{\\normalfont\\ttfamily #1}}\\fi}}
-\\DeclareFontShape{{OMS}}{{cmsy}}{{m}}{{n}}{{<-> cmsy10}}{{}}
-\\DeclareFontShape{{OML}}{{cmm}}{{m}}{{it}}{{<-> cmmi10}}{{}}
-\\DeclareFontShape{{OT1}}{{cmr}}{{m}}{{n}}{{<-> cmr10}}{{}}
-\\DeclareFontShape{{OMX}}{{cmex}}{{m}}{{n}}{{<-> cmsy10}}{{}}
 
 \\begin{{document}}
 

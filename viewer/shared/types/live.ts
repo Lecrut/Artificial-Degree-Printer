@@ -13,6 +13,15 @@ export interface QueueTask {
   repair_attempts?: number
 }
 
+/** An edit of the live queue by the author, applied by the harness between two tasks (`adk/core/queue_edits.py`). */
+export interface QueueEdit {
+  op: 'remove' | 'first' | 'add'
+  task_id?: string
+  /** `add`: the file or chapter (`thesis.md#ch3`) the request is about, and the request. */
+  target_node?: string
+  description?: string
+}
+
 /** Messages of the live stream (`/api/live/stream`). */
 export type LiveMessage =
   | { type: 'run', task: string | null }
@@ -51,4 +60,31 @@ export interface LaunchStatus {
   startedAt: string | null
   exitCode: number | null
   lines: string[]
+}
+
+/** A run waiting in the viewer's run queue; it starts when the run before it ends. */
+export interface QueuedRun {
+  id: string
+  request: LaunchRequest
+  addedAt: string
+}
+
+/** A run the queue started (or could not start: `error`). `stopped`: stopped by the author, which pauses the queue. */
+export interface FinishedRun extends QueuedRun {
+  startedAt: string | null
+  endedAt: string
+  exitCode: number | null
+  stopped: boolean
+  error?: string
+  /** The last console lines of a run that ended with an error. */
+  tail?: string[]
+}
+
+export interface RunQueueState {
+  /** The request of the run going on now, when the queue started it. */
+  current: QueuedRun | null
+  items: QueuedRun[]
+  paused: boolean
+  /** Newest first, the last few. */
+  finished: FinishedRun[]
 }

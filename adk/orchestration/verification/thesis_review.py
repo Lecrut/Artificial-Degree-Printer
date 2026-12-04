@@ -22,6 +22,7 @@ from adk.tools.verification.ref_compiler import compile_symbolic_references
 
 MAX_REVIEW_ROUNDS = 5
 METHOD_CHANGE_ROUNDS = 2  # a new experiment or method only from the first readings; later ones edit text
+REVIEW_ROUNDS_WITHOUT_FEWER = 2  # the review stops when two rounds of revision left as many findings as before
 REVIEW_PAYLOAD_CHARS = 60_000  # ~18k tokens: room in a 32k window for the instructions and the answer
 CONDENSED_CHARS = 1500  # of each chapter's opening and close, for the reading of the whole in parts
 FINDING_TYPES = ("edit_section", "missing_literature", "new_experiment", "change_method")
@@ -82,10 +83,23 @@ class ThesisReviewMixin:
             # A late change of the method would rebuild a verified experiment right before the end (§XLI.11).
             self.logger.log_event("THESIS_REVIEW_METHOD_TOO_LATE", round=rounds + 1, findings=late)
             findings = [f for f in findings if f["type"] in _SECTION_TYPES]
+            # The next readings hear them as settled: they came back as `edit_section` every round (§LVI P8).
+            settled = getattr(self, "_review_settled", [])
+            self._review_settled = settled + [f["problem"] for f in late if f["problem"] not in settled]
+        if not self._literature_cards() and (uncitable := [f for f in findings if f["type"] == "missing_literature"]):
+            # No papers in the pool: nothing the writer could cite (02 of 4.12 asked five rounds in a row, §LVI P6).
+            self.logger.log_event("THESIS_REVIEW_NO_LITERATURE", round=rounds + 1, dropped=len(uncitable))
+            findings = [f for f in findings if f["type"] != "missing_literature"]
         self._review_rounds = rounds + 1
         self.logger.log_event("THESIS_REVIEWED", round=rounds + 1, accepted=accepted, findings=findings)
         print(f"  [RECENZJA {rounds + 1}/{MAX_REVIEW_ROUNDS}] {'przyjęta' if accepted else f'{len(findings)} uwag'}", flush=True)
         if accepted or not findings:
+            return False
+        # Converging means fewer findings: 18, 16, 15, 18 in 02 of 4.12 — every round rewrote and found as much anew.
+        counts = getattr(self, "_review_counts", []) + [len(findings)]
+        self._review_counts = counts
+        if len(counts) > REVIEW_ROUNDS_WITHOUT_FEWER and counts[-1] >= counts[-1 - REVIEW_ROUNDS_WITHOUT_FEWER]:
+            self.logger.log_event("THESIS_REVIEW_NO_PROGRESS", round=rounds + 1, counts=counts)
             return False
         # The places, not the wording: a model rephrases the same finding every round, and "no progress" never matched.
         signature = sorted({(f["type"], f["where"]) for f in findings})
@@ -110,6 +124,8 @@ class ThesisReviewMixin:
         whole condensed (each chapter's opening and close), merged: accepted only when every part is (§XLI.11: a long
         thesis overflowed the 32k window, and the provider cuts the *start* of the prompt — the reviewer's instructions)."""
         payload = {**self._review_payload(sections), "can_change_method": method_allowed}
+        if settled := getattr(self, "_review_settled", []):
+            payload["settled"] = settled
         prompt = self.agents_dir / "verification" / "thesis_reviewer.md"
         if len(json.dumps(payload, ensure_ascii=False)) <= REVIEW_PAYLOAD_CHARS:
             parts = [payload]

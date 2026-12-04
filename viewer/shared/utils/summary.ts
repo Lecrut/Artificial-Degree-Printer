@@ -3,9 +3,15 @@ import { count, str } from './events'
 
 const END_EVENTS = new Set(['RUN_END', 'RUN_STOPPED'])
 
+/** The end of the run, or null while it goes on: a resumed run carries the history of the one before, end included. */
+export function runEnd(events: RunEvent[]): RunEvent | null {
+  const last = [...events].reverse().find(e => END_EVENTS.has(e.event) || e.event === 'RUN_RESUMED')
+  return last && END_EVENTS.has(last.event) ? last : null
+}
+
 /** The headline numbers of one benchmark task, from its events. */
 export function summarizeRun(task: string, events: RunEvent[], title: string | null = null): TaskSummary {
-  const end = [...events].reverse().find(e => END_EVENTS.has(e.event))
+  const end = runEnd(events)
   const started = new Set(events.filter(e => e.event === 'TASK_START').map(e => str(e, 'task_id')))
   const done = new Set(events.filter(e => e.event === 'TASK_DONE').map(e => str(e, 'task_id')))
   return {

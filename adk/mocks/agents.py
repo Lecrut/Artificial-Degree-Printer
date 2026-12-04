@@ -19,7 +19,7 @@ _HELPER = 'FIGURE_DPI: int = 150\n"""Resolution of every saved figure."""\n'
 _PLOTS_DEF = re.compile(r"^def generate_plots(\(.*?\)(?: -> [^:\n]+)?):[ \t]*$", re.M)
 
 
-_LATER_SECTION = re.compile(r"writes ONLY section (\d+\.(\d+)) \(([^)]*)\)")
+_LATER_SECTION = re.compile(r"(writes|revises) ONLY section (\d+\.(\d+)) \(([^)]*)\)")
 # The sections every simulated plan declares for each chapter (§LV: a chapter is written section by section).
 MOCK_SECTIONS = [{"title": "Zakres", "focus": "o czym jest rozdział"}, {"title": "Omówienie", "focus": "rozwinięcie"}]
 
@@ -28,9 +28,10 @@ def later_section(payload: dict[str, Any]) -> dict[str, Any] | None:
     """A writer's answer to a call for section N.k with k > 1: that section only, in a few plain sentences. The first
     section's call is answered with the whole chapter, so a planted mistake stays until the verification."""
     found = _LATER_SECTION.search(str((payload.get("task") or {}).get("description") or ""))
-    if not found or found.group(2) == "1":
+    # A revision of one section (§LVI) is answered with that section, the first one too.
+    if not found or (found.group(3) == "1" and found.group(1) == "writes"):
         return None
-    title = f"{found.group(1)} {found.group(3)}"
+    title = f"{found.group(2)} {found.group(4)}"
     body = "Rozdział rozwija tu omówione wcześniej zagadnienia i wiąże je z celem pracy."
     return {"section_title": title, "section_content": body, "summary": f"Wrote {title}."}
 
@@ -170,6 +171,14 @@ class SimulatedAgents:
         if agent == "thesis_reviewer":
             # Accepts; with `reviewer_sends_back` the first reading returns the last chapter once (§XLI.5 C).
             last = max((int(n) for n in payload.get("words_per_chapter") or {}), default=0)
+            if last and "reviewer_never_converges" in self.scenario.flaws:
+                # 02 of 4.12: every reading finds as much as the one before, in other places (§LVI P7/P9).
+                self._flaw("reviewer_never_converges")
+                self.review_readings = getattr(self, "review_readings", 0) + 1
+                chapter = (self.review_readings - 1) % last + 1
+                finding = {"type": "edit_section", "where": f"thesis.md#ch{chapter}",
+                           "problem": f"W podrozdziale {chapter}.2 wywód jest powierzchowny.", "fix": "Rozwinąć argumentację."}
+                return {"verdict": "REVISE", "findings": [finding], "summary": "Jedna uwaga."}
             if last and self._flaw("reviewer_sends_back"):
                 finding = {"type": "edit_section", "where": f"thesis.md#ch{last}", "problem": "The conclusions repeat the analysis.", "fix": "Settle the thesis statement."}
                 return {"verdict": "REVISE", "findings": [finding], "summary": "One chapter to revise."}
@@ -387,6 +396,11 @@ class SimulatedAgents:
 
     def _writer(self, payload: dict[str, Any], first: bool) -> dict[str, Any]:
         if section := later_section(payload):
+            # 02 of 4.12: a later section of a chapter with `	imes` outside math; the check of the whole thesis must
+            # place it (chapter, section, passage) and the repair revise that section alone (§LVI P3/P4).
+            chapter = section["section_title"].partition(".")[0]
+            if chapter != "1" and "writes ONLY" in str(payload["task"]["description"]) and self._flaw("writer_bare_math_in_section"):
+                section = {**section, "section_content": section["section_content"] + " Łącznie daje to 5 \\times 3 pomiarów."}
             return section
         return with_method_diagram(self._writer_answer(payload, first), payload)
 

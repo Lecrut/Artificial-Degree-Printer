@@ -16,7 +16,7 @@ _SETTLED_VERTEX = ("verified", "failed")
 class ResumeMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
-    def _resume_phase(self) -> dict[str, Any]:
+    def _resume_phase(self, source: str = "") -> dict[str, Any]:
         """Instead of `_plan_phase`: {"tasks": queue} to continue, or {"stop": payload} when there is no state to continue."""
         h = self._project_h()
         queue = read_json_state(self.task_queue_path) if self.task_queue_path.exists() else []
@@ -48,7 +48,7 @@ class ResumeMixin:
         counts: dict[str, int] = {}
         for task in tasks:
             counts[str(task.get("status"))] = counts.get(str(task.get("status")), 0) + 1
-        self.logger.log_event("RUN_RESUMED", verified=verified, tasks=counts, reopened=reopened)
+        self.logger.log_event("RUN_RESUMED", **{"from": source}, verified=verified, tasks=counts, reopened=reopened)
         print(
             f"\n[WZNOWIENIE] Zweryfikowane (pomijane): {len(verified)} wierzchołków {verified}; zadania: {counts}.",
             flush=True,

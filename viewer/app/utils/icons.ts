@@ -1,7 +1,7 @@
 import {
   mdiAccountPlusOutline, mdiAlertCircleOutline, mdiCancel, mdiCheckCircleOutline, mdiCloseCircleOutline, mdiDna, mdiFileReplaceOutline,
   mdiFileTreeOutline, mdiFlagCheckered, mdiFlask, mdiGraphOutline, mdiInformationOutline, mdiPlaylistEdit, mdiProgressClock,
-  mdiRefresh, mdiShieldCheckOutline, mdiTimerSand, mdiWrenchOutline,
+  mdiRefresh, mdiShieldCheckOutline, mdiStopCircleOutline, mdiTimerSand, mdiWrenchOutline,
 } from '@mdi/js'
 import type { EntryKind, EntryStatus, TaskAttempt } from '#shared/types/timeline'
 
@@ -39,5 +39,6 @@ export function runStatusIcon(status: string): string {
   if (status === 'COMPLETED') return mdiCheckCircleOutline
   if (status === 'COMPLETED_WITH_GAPS') return mdiAlertCircleOutline
   if (status === 'RUNNING') return mdiProgressClock
+  if (status === 'STOPPED' || status === 'INTERRUPTED') return mdiStopCircleOutline
   return mdiCloseCircleOutline
 }

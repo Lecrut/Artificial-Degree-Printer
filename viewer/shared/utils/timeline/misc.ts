@@ -45,6 +45,7 @@ const resumed: Handler = (b, e) => {
   push(b, {
     id: `resumed:${b.entries.length}`, kind: 'graph', phase: 'building', ts: e.ts, status: 'info',
     title: 'Wznowiono przebieg ze stanu', subtitle: str(e, 'from'),
+    details: [line('zweryfikowane (pomijane)', list(e, 'verified').join(', ') || '—', 'ok')],
   })
 }
 
@@ -75,7 +76,20 @@ const humanAnswered: Handler = (b, e) => {
   })
 }
 
+// The author's edit of the live queue (`adk/core/queue_edits.py`), applied between two tasks or refused with a reason.
+const QUEUE_OPS: Record<string, string> = { remove: 'usunął', first: 'przesunął na początek', add: 'dodał prośbę' }
+
+const queueEdited: Handler = (b, e) => {
+  const ok = e.accepted === true
+  push(b, {
+    id: `queue-edit:${str(e, 'id')}`, kind: 'queue', phase: phaseNow(b), ts: e.ts, status: ok ? 'info' : 'warn',
+    title: `Autor ${QUEUE_OPS[str(e, 'op')] ?? str(e, 'op')}${str(e, 'task_id') ? ` ${str(e, 'task_id')}` : ''}`,
+    subtitle: ok ? undefined : `odrzucone: ${str(e, 'reason')}`,
+  })
+}
+
 export const miscHandlers: Record<string, Handler> = {
+  QUEUE_EDITED: queueEdited,
   HUMAN_ASKED: humanAsked,
   HUMAN_ANSWERED: humanAnswered,
   H_BUILT: graphBuilt,

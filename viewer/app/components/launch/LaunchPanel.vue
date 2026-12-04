@@ -7,6 +7,7 @@ import { labels } from '~/utils/labels'
 // Start, stop and the console of a benchmark or an own thesis, in a side panel beside the live view: logs and progress at once.
 const open = defineModel<boolean>({ required: true })
 const { status, error, request, start, stop } = useLauncher()
+const { error: queueError, enqueue } = useRunQueue()
 const { thesis, ready, rename, applyExample } = useOwnThesis()
 const { examples, pending, load } = useExperimentExamples()
 const { smAndDown } = useDisplay()
@@ -32,14 +33,16 @@ function openExamples() {
         <v-btn :icon="mdiClose" variant="text" size="small" @click="open = false" />
       </div>
       <v-alert v-if="error" type="error" variant="tonal" density="compact" closable :text="error" @click:close="error = null" />
+      <v-alert v-if="queueError" type="error" variant="tonal" density="compact" closable :text="queueError" @click:close="queueError = null" />
       <LaunchForm
         v-model="request"
         v-model:thesis="thesis"
         v-model:own="own"
         :running="running"
         :thesis-ready="ready"
-        @start="start(own ? { ...thesis } : null)"
+        @start="!own && request.tasks.length > 1 ? enqueue({ ...request, thesis: null }) : start(own ? { ...thesis } : null)"
         @stop="stop"
+        @enqueue="enqueue({ ...request, thesis: own ? { ...thesis } : null })"
         @rename="rename"
         @examples="openExamples"
       />

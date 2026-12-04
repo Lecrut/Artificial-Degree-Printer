@@ -80,6 +80,7 @@ export const taskHandlers: Record<string, Handler> = {
   TASK_DEFERRED: finish('waiting'),
   LLM_CALL_START: llmCall,
   LLM_CALL_END: llmCall,
+  ANSWER_CUT_OFF: note('fail', 'rejected', e => `odpowiedź ucięta na limicie modelu (${num(e, 'chars')} znaków)`),
   BUILDER_ANSWER_REJECTED: note('fail', 'rejected', e => `odpowiedź odrzucona: ${lastLine(str(e, 'error')).slice(0, 300)}`),
   SPEC_WRITE_REJECTED: note('fail', 'rejected', e => `zapis odrzucony: ${[...list(e, 'violations'), ...list(e, 'refusals')][0] ?? ''}`),
   SPEC_AMENDED: note('ok', 'plan-change', e => `interfejs ${str(e, 'module')} zmieniony: ${str(e, 'reason')}`),

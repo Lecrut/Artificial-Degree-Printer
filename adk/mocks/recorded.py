@@ -133,7 +133,7 @@ class RecordedProjectAgents(SimulatedAgents):
         body = rp.CHAPTER_TEXT[number].replace("{cite}", rp.RESEARCH_CITE)
         return {"research_stage": stage, "section_title": rp.CHAPTERS[number - 1][0], "literature_review_section": body, "summary": f"{stage} literature review."}
 
-    def _builder(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def _builder(self, payload: dict[str, Any]) -> dict[str, Any] | str:
         target = str(payload.get("target_file") or "").replace("\\", "/")
         if target.startswith("tests/") or Path(target).name.startswith("test_"):
             return self._tester(target)
@@ -163,7 +163,7 @@ class RecordedProjectAgents(SimulatedAgents):
             code = self.rp.MISTAKES[mistake](code)
         return {"test_file": target, "test_code": code, "summary": "Unit tests through the declared API."}
 
-    def _writer(self, payload: dict[str, Any], _first: bool) -> dict[str, Any]:
+    def _writer(self, payload: dict[str, Any], _first: bool) -> dict[str, Any] | str:
         if section := later_section(payload):
             return section
         rp = self.rp
@@ -185,6 +185,6 @@ class RecordedProjectAgents(SimulatedAgents):
             answer["abstract"] = dict(rp.ABSTRACT)
         for mistake in self._next(f"thesis.md#ch{number}"):
             answer = rp.MISTAKES[mistake](answer)
-        if "section_content" not in answer:  # an answer of another shape (the whole document in `files`)
+        if not isinstance(answer, dict) or "section_content" not in answer:  # raw text, or another shape (`files`)
             return answer
         return with_method_diagram({**answer, "section_content": answer["section_content"].replace("{cite}", cite)}, payload)

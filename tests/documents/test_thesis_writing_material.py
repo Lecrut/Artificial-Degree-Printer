@@ -93,6 +93,14 @@ def test_a_value_of_the_project_typed_into_the_text_is_reported_with_its_pointer
     assert len(found) == 4  # chapter and figure numbers, the year, the list mark, the cited and the drawn 50 stay
 
 
+def test_the_header_row_of_a_table_names_columns_and_is_not_a_typed_value():
+    """§LVI P10, 02 of 4.12: "| Poziom anomalii 3 |" in a header was taken for a typed `SUBSPACE_DIMS`."""
+    values = {50.0: ["\\ref_ast{detector.py:WINDOW_SIZE}"]}
+    table = "| Metryka | Okno 50 |\n|---|---|\n| F1 | 50 |\n"
+
+    assert typed_project_numbers(table, values) == ["50 (= \\ref_ast{detector.py:WINDOW_SIZE})"]  # the cell, not the header
+
+
 def test_the_chapter_of_the_task_is_checked_and_the_conclusions_need_the_abstract(tmp_path: Path):
     orch, h = _project(tmp_path)
     (orch.workspace_dir / "thesis.md").write_text(

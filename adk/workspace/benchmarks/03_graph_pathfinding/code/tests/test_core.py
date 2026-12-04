@@ -1,145 +1,101 @@
 import math
+import numpy as np
 import pytest
+from core import DIAGONAL_COST, generate_obstacle_grid, search_grid
 
-import core
-from core import generate_obstacle_grid, search_grid, DIAGONAL_COST
-
-def test_diagonal_cost():
-    """Test that DIAGONAL_COST is the correct square root of 2."""
-    assert isinstance(DIAGONAL_COST, float)
-    assert math.isclose(DIAGONAL_COST, math.sqrt(2), rel_tol=1e-9)
+def test_diagonal_cost_value():
+    """Test that DIAGONAL_COST is approximately sqrt(2)."""
+    assert math.isclose(DIAGONAL_COST, math.sqrt(2), rel_tol=1e-09)
 
 def test_generate_obstacle_grid_shape():
-    """Test that the generated grid has the correct dimensions."""
+    """Test that the grid has the correct shape and type."""
     size = 10
-    grid = generate_obstacle_grid(size=size, density=0.5, seed=42)
-    assert isinstance(grid, list)
+    density = 0.1
+    seed = 42
+    grid = generate_obstacle_grid(size, density, seed)
     assert len(grid) == size
     for row in grid:
-        assert isinstance(row, list)
         assert len(row) == size
-
-def test_generate_obstacle_grid_values():
-    """Test that grid cells contain only 0s and 1s."""
-    size = 10
-    grid = generate_obstacle_grid(size=size, density=0.5, seed=42)
     for row in grid:
         for cell in row:
             assert cell in [0, 1]
 
-def test_generate_obstacle_grid_boundaries():
-    """Test that the top row and rightmost column are always free (0)."""
-    size = 15
-    grid = generate_obstacle_grid(size=size, density=0.8, seed=123)
-    
-    # Top row (index 0) must be free
-    for col in range(size):
-        assert grid[0][col] == 0
-    
-    # Rightmost column (index size-1) must be free
-    for row in range(size):
-        assert grid[row][size - 1] == 0
-
-def test_generate_obstacle_grid_density_zero():
-    """Test that density=0 results in no obstacles in the free area."""
-    size = 10
-    grid = generate_obstacle_grid(size=size, density=0.0, seed=42)
-    for row in range(size):
-        for col in range(size):
-            # With density 0, no obstacles should be generated randomly
-            assert grid[row][col] == 0
-
-def test_generate_obstacle_grid_density_one():
-    """Test that density=1 results in obstacles everywhere except boundaries."""
-    size = 10
-    grid = generate_obstacle_grid(size=size, density=1.0, seed=42)
-    for row in range(size):
-        for col in range(size):
-            # Boundaries are forced to be 0
-            if row == 0 or col == size - 1:
-                assert grid[row][col] == 0
-            else:
-                assert grid[row][col] == 1
-
-def test_generate_obstacle_grid_reproducibility():
-    """Test that the same seed produces the same grid."""
-    size = 10
-    grid1 = generate_obstacle_grid(size=size, density=0.5, seed=42)
-    grid2 = generate_obstacle_grid(size=size, density=0.5, seed=42)
+def test_generate_obstacle_grid_deterministic():
+    """Test that the grid generation is deterministic with the same seed."""
+    size = 5
+    density = 0.2
+    seed = 123
+    grid1 = generate_obstacle_grid(size, density, seed)
+    grid2 = generate_obstacle_grid(size, density, seed)
     assert grid1 == grid2
 
-def test_search_grid_empty_path():
-    """Test searching when start and goal are the same."""
-    grid = [[0, 0], [0, 0]]
-    cost, expanded = search_grid(grid, (0, 0), (0, 0))
-    assert cost == 0
-    # Expansions can be 1 or 0 depending on implementation details, but must be non-negative
-    assert expanded >= 0
+def test_generate_obstacle_grid_start_goal_free():
+    """Test that the start and goal cells are always free."""
+    for seed in [0, 1, 42, 999]:
+        size = 8
+        density = 0.5
+        grid = generate_obstacle_grid(size, density, seed)
+        assert grid[0][0] == 0
+        assert grid[size - 1][size - 1] == 0
 
-def test_search_grid_straight_path():
-    """Test a simple horizontal path."""
-    #    0 0 0
-    #    0 0 0
-    #    0 0 0
-    grid = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
-    cost, _ = search_grid(grid, (0, 0), (0, 2))
-    # Path: (0,0) -> (0,1) -> (0,2). Cost = 1 + 1 = 2.
-    assert math.isclose(cost, 2.0)
-
-def test_search_grid_diagonal_path():
-    """Test a diagonal path."""
-    #    0 0 0
-    #    0 0 0
-    #    0 0 0
-    grid = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
-    cost, _ = search_grid(grid, (0, 0), (1, 1))
-    # Path: (0,0) -> (1,1). Cost = sqrt(2).
-    assert math.isclose(cost, DIAGONAL_COST)
-
-def test_search_grid_unreachable():
-    """Test searching when the goal is unreachable due to obstacles."""
-    #    0 1 0
-    #    0 1 0
-    #    0 1 0
-    grid = [[0, 1, 0], [0, 1, 0], [0, 1, 0]]
-    cost, _ = search_grid(grid, (0, 0), (0, 2))
-    assert math.isinf(cost)
-
-def test_search_grid_obstacle_block():
-    """Test that the algorithm navigates around obstacles."""
-    #    0 1 0
-    #    0 0 0
-    #    0 0 0
-    grid = [[0, 1, 0], [0, 0, 0], [0, 0, 0]]
-    cost, _ = search_grid(grid, (0, 0), (0, 2))
-    # Direct path is blocked by (0,1).
-    # Path 1: (0,0) -> (1,1) -> (0,2). Cost = sqrt(2) + sqrt(2) = 2*sqrt(2) ≈ 2.828
-    # Path 2: (0,0) -> (1,0) -> (1,1) -> (1,2) -> (0,2). Cost = 1 + 1 + 1 + 1 = 4
-    # Path 3: (0,0) -> (1,0) -> (2,0)... longer
-    # The shortest path is indeed the diagonal one.
-    expected_cost = 2 * DIAGONAL_COST
-    assert math.isclose(cost, expected_cost)
-
-def test_search_grid_large_grid():
-    """Test searching on a larger grid to ensure stability."""
-    size = 5
-    grid = generate_obstacle_grid(size=size, density=0.1, seed=42)
-    cost, expanded = search_grid(grid, (0, 0), (size - 1, size - 1))
-    # Since top row and rightmost col are free, a path must exist along the boundary
-    assert cost < float('inf')
+def test_search_grid_simple_path():
+    """Test search on a grid with a direct path."""
+    grid = [[0 for _ in range(5)] for _ in range(5)]
+    start = (0, 0)
+    goal = (4, 4)
+    cost, expanded = search_grid(grid, start, goal)
+    expected_cost = 4 * math.sqrt(2)
+    assert math.isclose(cost, expected_cost, rel_tol=1e-05)
     assert expanded > 0
 
-def test_search_grid_cost_consistency():
-    """Test that the cost matches the sum of steps for a known path."""
-    # 5x5 empty grid
+def test_search_grid_blocked():
+    """Test search when no path exists."""
     size = 5
-    grid = [[0]*size for _ in range(size)]
+    grid = [[0 for _ in range(size)] for _ in range(size)]
+    grid[0][1] = 1
+    grid[1][0] = 1
+    grid[1][1] = 1
+    start = (0, 0)
+    goal = (4, 4)
+    cost, expanded = search_grid(grid, start, goal)
+    assert cost == math.inf
+    assert expanded >= 1
+
+def test_search_grid_no_start_no_goal():
+    """Test that if start or goal are obstacles, no path is found."""
+    size = 5
+    grid = [[0 for _ in range(size)] for _ in range(size)]
+    grid[0][0] = 1
+    grid[0][1] = 1
+    grid[1][0] = 1
+    grid[1][1] = 1
     start = (0, 0)
     goal = (4, 4)
     cost, _ = search_grid(grid, start, goal)
-    
-    # The optimal path in an 8-connected grid from (0,0) to (4,4) uses 4 diagonal steps.
-    # Each diagonal step costs sqrt(2).
-    # Total cost = 4 * sqrt(2)
-    expected_cost = 4 * DIAGONAL_COST
-    assert math.isclose(cost, expected_cost)
+    assert cost == math.inf
+    grid = [[0 for _ in range(size)] for _ in range(size)]
+    grid[4][4] = 1
+    grid[3][3] = 1
+    grid[3][4] = 1
+    grid[4][3] = 1
+    start = (0, 0)
+    goal = (4, 4)
+    cost, _ = search_grid(grid, start, goal)
+    assert cost == math.inf
+
+def test_search_grid_expanded_nodes_positive():
+    """Test that expanded_nodes is always positive when search is performed."""
+    grid = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+    start = (0, 0)
+    goal = (2, 2)
+    cost, expanded = search_grid(grid, start, goal)
+    assert expanded > 0
+
+def test_search_grid_path_cost_optimal():
+    """Test that the found path cost is optimal (shortest path)."""
+    grid = [[0, 1, 0], [0, 0, 0], [0, 1, 0]]
+    start = (0, 0)
+    goal = (2, 2)
+    cost, _ = search_grid(grid, start, goal)
+    expected_cost = 2 * math.sqrt(2)
+    assert math.isclose(cost, expected_cost, rel_tol=1e-05)

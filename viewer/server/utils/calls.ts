@@ -2,6 +2,7 @@ import type { AgentCallDetail, AgentCallSummary } from '#shared/types/calls'
 import { parseTraceCalls, toCallDetail } from '#shared/utils/calls'
 import type { LoadedCall, TraceRow } from '#shared/utils/calls'
 import { parseJsonLines } from '#shared/utils/json'
+import { runEnd } from '#shared/utils/summary'
 import { readAgentPrompt } from './agentPrompts'
 import { readEvents } from './runBundle'
 import { runPath } from './runLayout'
@@ -16,7 +17,7 @@ const parsedCommits = new Map<string, Promise<LoadedCall[]>>()
 
 async function parse(source: RunSource, task: string): Promise<LoadedCall[]> {
   const [events, rows] = await Promise.all([readEvents(source, task), readTrace(source, task)])
-  const activeLive = source.kind === 'live' && !events.some(e => e.event === 'RUN_END' || e.event === 'RUN_STOPPED')
+  const activeLive = source.kind === 'live' && !runEnd(events)
   return parseTraceCalls(rows, events, activeLive)
 }
 

@@ -35,6 +35,9 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")  # not the point of `83.7`: a se
 _YEAR = range(1900, 2101)
 SENTENCE_SHOWN = 160
 _PLAIN = {0.0, 1.0}
+# The header row of a markdown table (the row above `|---|`) names columns, often numbered ("Poziom anomalii 3" was
+# taken for a typed SUBSPACE_DIMS, 02 of 4.12, §LVI P10).
+_TABLE_HEADER = re.compile(r"^[ \t]*\|[^\n]*\|[ \t]*\n(?=[ \t]*\|[ \t:]*-{3,})", re.MULTILINE)
 
 
 def project_values(workspace: Path, parameters: str | None = None) -> dict[float, list[str]]:
@@ -112,7 +115,7 @@ def typed_project_numbers(text: str, values: dict[float, list[str]], *, with_sen
     Places of the document, math formulas, years, and sentences that cite a paper are left alone."""
     if not values:
         return []
-    clean = _prose_only(text)
+    clean = _TABLE_HEADER.sub("\n", _prose_only(text))
     found: list[str] = []
     for sentence in _SENTENCE_END.split(clean):
         if "\\cite{" in sentence or "\\ref_lit{" in sentence:

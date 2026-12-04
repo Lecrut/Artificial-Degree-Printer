@@ -223,6 +223,38 @@ AI_FLUFF_BLACKLIST: tuple[str, ...] = (
 )
 
 
+DOUBLED_BACKSLASH = "Doubled backslash before a command"
+DOUBLED_BACKSLASH_FIX = "write a single backslash, the document does not compile."
+MATH_OUTSIDE_MATH = "Math command outside math mode"
+MATH_OUTSIDE_MATH_FIX = "wrap every mathematical expression in $...$ (inline) or $$...$$ (display); LaTeX fails otherwise."
+# Problems of the text itself, found over the whole document; `thesis_checks.text_problem_findings` places them.
+TEXT_PROBLEMS = (DOUBLED_BACKSLASH, MATH_OUTSIDE_MATH)
+
+_MATH_REGIONS = re.compile(
+    r"```[\s\S]*?```|`[^`\n]+`|\\(?:texttt|verb)\{[^}]*\}|\$\$[\s\S]*?\$\$|(?<!\\)\$[^$\n]+?(?<!\\)\$"
+    r"|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)"
+    r"|\\begin\{(?:equation|align|gather|multline|flalign|alignat|math|displaymath|tikzpicture)\*?\}[\s\S]*?"
+    r"\\end\{(?:equation|align|gather|multline|flalign|alignat|math|displaymath|tikzpicture)\*?\}"
+)
+# §XLVII H12: `\mu = \ref_ast{…}` in prose (04 of 30.11) passed and stopped the PDF.
+_MATH_ONLY = re.compile(
+    r"\\(?:mathbf|mathcal|mathbb|mathrm|mathtt|mathit|mathsf|boldsymbol|bm|sum|prod|int|oint|frac|dfrac|tfrac|sqrt|binom"
+    r"|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|kappa|lambda|mu|nu|xi|pi|rho|sigma"
+    r"|tau|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega"
+    r"|le|leq|ge|geq|neq|approx|cdot|times|infty|partial|nabla)\b"
+)
+
+
+def bare_math_commands(text: str) -> list[tuple[int, str]]:
+    """(offset in `text`, command) of every math-only command written outside math mode."""
+    outside = _MATH_REGIONS.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)  # offsets kept
+    return [(m.start(), m.group(0)) for m in _MATH_ONLY.finditer(outside)]
+
+
+def doubled_backslashes(text: str) -> list[tuple[int, str]]:
+    return [(m.start(), m.group(0)) for m in re.finditer(r"\\{2,}[A-Za-z]+", text)]
+
+
 def compile_symbolic_references(
     doc_path: str | Path,
     workspace_dir: str | Path = "workspace",
@@ -414,40 +446,14 @@ def compile_symbolic_references(
     errors[:] = list(dict.fromkeys(errors))  # one message per distinct problem
 
     # A doubled backslash before a command is a JSON escape that survived: LaTeX stops on it.
-    doubled = sorted(set(re.findall(r"\\{2,}[A-Za-z]+", text)))
+    doubled = sorted({command for _, command in doubled_backslashes(text)})
     if doubled:
-        errors.append(
-            f"Doubled backslash before a command ({', '.join(doubled[:5])}): write a single backslash, "
-            "the document does not compile."
-        )
+        errors.append(f"{DOUBLED_BACKSLASH} ({', '.join(doubled[:5])}): {DOUBLED_BACKSLASH_FIX}")
 
     # Math-mode-only commands written in plain prose crash XeTeX (`! LaTeX Error: \mathbf allowed only in math mode`, 02).
-    prose_body = text.split("\\begin{document}", 1)[-1]
-    outside_math = re.sub(
-        r"```[\s\S]*?```|`[^`\n]+`|\\(?:texttt|verb)\{[^}]*\}|\$\$[\s\S]*?\$\$|(?<!\\)\$[^$\n]+?(?<!\\)\$"
-        r"|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)"
-        r"|\\begin\{(?:equation|align|gather|multline|flalign|alignat|math|displaymath|tikzpicture)\*?\}[\s\S]*?"
-        r"\\end\{(?:equation|align|gather|multline|flalign|alignat|math|displaymath|tikzpicture)\*?\}",
-        " ",
-        prose_body,
-    )
-    bare_math = sorted(
-        set(
-            re.findall(
-                # §XLVII H12: `\mu = \ref_ast{…}` in prose (04 of 30.11) passed and stopped the PDF.
-                r"\\(?:mathbf|mathcal|mathbb|mathrm|mathtt|mathit|mathsf|boldsymbol|bm|sum|prod|int|oint|frac|dfrac|tfrac|sqrt|binom"
-                r"|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|kappa|lambda|mu|nu|xi|pi|rho|sigma"
-                r"|tau|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega"
-                r"|le|leq|ge|geq|neq|approx|cdot|times|infty|partial|nabla)\b",
-                outside_math,
-            )
-        )
-    )
+    bare_math = sorted({command for _, command in bare_math_commands(text.split("\\begin{document}", 1)[-1])})
     if bare_math:
-        errors.append(
-            f"Math command outside math mode ({', '.join(bare_math[:5])}): wrap every mathematical expression in $...$ "
-            "(inline) or $$...$$ (display); LaTeX fails otherwise."
-        )
+        errors.append(f"{MATH_OUTSIDE_MATH} ({', '.join(bare_math[:5])}): {MATH_OUTSIDE_MATH_FIX}")
 
     # Check balanced TikZ environments if present
     tikz_begins = len(re.findall(r"\\begin\{tikzpicture\}", compiled_text))

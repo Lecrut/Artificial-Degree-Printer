@@ -95,7 +95,14 @@ export const reviewHandlers: Record<string, Handler> = {
   THESIS_REVIEW_METHOD_TOO_LATE: (b, e) => { openReview(b, e.ts, num(e, 'round')).details.push(...findingLines(e.findings, 'pominięto (późna runda)')) },
   THESIS_REVIEWED: reviewed,
   THESIS_SENT_BACK: sentBack,
-  THESIS_REVIEW_NO_PROGRESS: (b, e) => { (b.lastReview ?? openReview(b, e.ts, num(e, 'round'))).details.push(line('stop', 'te same miejsca uwag co w poprzedniej rundzie', 'info')) },
+  THESIS_REVIEW_NO_PROGRESS: (b, e) => {
+    // §LVI: since 4.12 also when two rounds left as many findings as before (`counts`)
+    const counts = list(e, 'counts')
+    const why = counts.length ? `liczba uwag nie maleje: ${counts.join(' → ')}` : 'te same miejsca uwag co w poprzedniej rundzie'
+    const target = b.lastReview ?? openReview(b, e.ts, num(e, 'round'))
+    target.details.push(line('stop', why, 'info'))
+  },
+  THESIS_REVIEW_NO_LITERATURE: (b, e) => { openReview(b, e.ts, num(e, 'round')).details.push(line('pominięto', `${num(e, 'dropped')} uwag o literaturze: pula prac jest pusta`, 'warn')) },
   THESIS_ACCEPTED_OVER_REVIEW: (b, e) => {
     push(b, { id: `review:limit:${b.entries.length}`, kind: 'review', phase: 'defense', ts: e.ts, status: 'warn', title: 'Praca przyjęta po limicie rund recenzji', subtitle: `rundy: ${num(e, 'rounds')}` })
   },

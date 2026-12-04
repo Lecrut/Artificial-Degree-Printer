@@ -21,10 +21,12 @@ export function ownThesis(body: Partial<OwnThesis> | null | undefined): OwnThesi
   return valid ? { name: String(body!.name), title, topic, document } : null
 }
 
+export const experimentExists = (name: string) => readFile(join(REPO_ROOT, EXPERIMENTS_DIR, name, DEFINITION)).then(() => true, () => false)
+
 /** Saves `experiment.json` in a new folder of `adk/workspace/experiments`; an existing name is refused, nothing is overwritten. */
 export async function saveThesis(thesis: OwnThesis): Promise<void> {
   const folder = join(REPO_ROOT, EXPERIMENTS_DIR, thesis.name)
-  if (await readFile(join(folder, DEFINITION)).then(() => true, () => false)) {
+  if (await experimentExists(thesis.name)) {
     throw createError({ statusCode: 409, statusMessage: 'An experiment with this name already exists' })
   }
   await mkdir(folder, { recursive: true })

@@ -17,6 +17,11 @@ VERTEX_BUDGET = 8  # tasks (first build + repairs) on one vertex in one run, ove
 _OPEN = ("TODO", "WAITING")
 
 
+def _requested(task: dict[str, Any]) -> bool:
+    """A finding of the final review or a request of the author: new work, not one more repair of the vertex."""
+    return bool(task.get("review_round") or task.get("by_author"))
+
+
 class SchedulerMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
@@ -92,6 +97,9 @@ class SchedulerMixin:
         h.vertices[vertex].state = state
         if state == "verified":
             self._record_conclusions(h, vertex)
+            # Its own verification passed: what another chapter's check reported in it is gone; sending it back again
+            # rewrote a chapter that was already right (the mock of 02 for §LVI).
+            self.__dict__.get("_pointers_broken", {}).pop(vertex, None)
         save(h, self.hypergraph_path)
         self.logger.log_event("VERTEX_STATE", vertex=vertex, state=state, **why)
 
@@ -100,6 +108,7 @@ class SchedulerMixin:
         h = self._project_h()
         announced: set[str] = set()
         while True:
+            self._apply_author_edits(state)  # the author's edits of the queue in the viewer, between two tasks
             planned = {v for t in state.tasks if t.get("status") in _OPEN and (v := self._task_vertex(t))}
             pick: tuple[int, dict[str, Any]] | None = None
             for idx, task in enumerate(state.tasks):
@@ -107,7 +116,7 @@ class SchedulerMixin:
                     continue
                 vertex = self._task_vertex(task)
                 # A finding of the final review is a new request, not one more repair (its rounds are capped there).
-                if vertex and h is not None and h.vertices[vertex].attempts >= VERTEX_BUDGET and not task.get("review_round"):
+                if vertex and h is not None and h.vertices[vertex].attempts >= VERTEX_BUDGET and not _requested(task):
                     task["status"] = "FAILED"
                     self.logger.log_event("VERTEX_BUDGET_SPENT", vertex=vertex, task_id=task.get("task_id"))
                     continue
@@ -126,7 +135,10 @@ class SchedulerMixin:
             task["status"] = "TODO"
             vertex = self._task_vertex(task)
             if vertex and h is not None:
-                h.vertices[vertex].attempts += 1
+                # A finding of the final review is a new request, not a failed attempt: counting it spent ch4's budget in
+                # five review rounds, and its one real failure got three empty re-plans (02 of 4.12, §LVI P5).
+                if not _requested(task):
+                    h.vertices[vertex].attempts += 1
                 save(h, self.hypergraph_path)
                 self._fresh_description(h, task)
             yield idx, task

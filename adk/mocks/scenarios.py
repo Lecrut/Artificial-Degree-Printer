@@ -23,6 +23,7 @@ FLAWS = (
     "outline_promises_with_keywords",  # the first outline writes its promises as `class X: <Class>` / `def f()` (02, 2026-11-22)
     "second_module_critic_blocks",  # the critic of a second module blocks too: two places, so the planner is evolved
     "plot_run_fails",  # the first figures script raises when the harness runs it after the experiment (DATA_FAILED, 01)
+    "writer_bare_math_in_section",  # a later section of a chapter has `\times` outside math (02 of 4.12, §LVI P3/P4)
 )
 ENTRYPOINT = "core.py:train_and_evaluate"
 

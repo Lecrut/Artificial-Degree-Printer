@@ -65,4 +65,5 @@ Return strictly one JSON object, no text outside it:
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When designing a module interface, ensure every function signature explicitly accepts the data objects required to fulfill the module's declared purpose, and ensure docstring promises about output structure or columns align strictly with the metrics and parameters defined in the academic blueprint, because the interface is the contract that consumers and the harness rely on for integration and validation.
+- **RULE**: When describing a function's behaviour in a docstring, state only the observable contract that holds for every input, not a transient implementation strategy or dependency workflow, because ambiguous or self-contradictory internal details prevent the coder from implementing a consistent interface that satisfies the consumers.
+- **RULE**: When describing the outputs or metrics of an experiment or figure, explicitly verify that every declared metric is computable for every method or agent being compared, or explicitly restrict the metric to the specific agent that possesses the required state, because declaring a metric that is impossible to compute for some baseline or agent creates an unimplementable interface where the figure or experiment cannot be generated from the declared data source.

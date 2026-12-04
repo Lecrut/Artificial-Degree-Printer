@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { mdiAccountQuestionOutline, mdiChartTimelineVariant, mdiConsoleLine, mdiGraphOutline, mdiPlayCircleOutline, mdiPulse, mdiRobotOutline, mdiViewDashboardOutline } from '@mdi/js'
+import { mdiAccountQuestionOutline, mdiChartTimelineVariant, mdiConsoleLine, mdiGraphOutline, mdiPlayCircleOutline, mdiPlaylistPlay, mdiPulse, mdiRobotOutline, mdiViewDashboardOutline } from '@mdi/js'
 import type { CallsFocus } from '#shared/types/calls'
 import { humanExchanges } from '#shared/utils/human'
+import { STOPPED_STATUSES } from '#shared/utils/live'
 import { labels } from '~/utils/labels'
 
 const { task, events, hypergraph, queue, traceStamp, connected, loaded, failed, reconnect, summary, at } = useLiveRun()
@@ -12,6 +13,10 @@ const tab = ref('overview')
 const focusCalls = ref<CallsFocus | null>(null)
 // The launch panel opens from the header, the empty state, or `?console=1` (the old /launch address).
 const panel = ref(useRoute().query.console === '1')
+// The run queue (projects started one after another); one side panel at a time.
+const queuePanel = ref(false)
+watch(panel, (now) => { if (now) queuePanel.value = false })
+watch(queuePanel, (now) => { if (now) panel.value = false })
 
 function showCalls(next: CallsFocus) {
   focusCalls.value = { ...next }
@@ -23,10 +28,12 @@ function showCalls(next: CallsFocus) {
   <div class="d-flex flex-column ga-6">
     <CommonPageHeader :icon="mdiPulse" :title="labels.live.title" :subtitle="labels.live.subtitle">
       <template #actions>
+        <v-btn :prepend-icon="mdiPlaylistPlay" :color="queuePanel ? 'primary' : undefined" :variant="queuePanel ? 'flat' : 'tonal'" :text="labels.launch.queue.open" @click="queuePanel = !queuePanel" />
         <v-btn :prepend-icon="mdiConsoleLine" :color="panel ? 'primary' : undefined" :variant="panel ? 'flat' : 'tonal'" :text="labels.launch.open" @click="panel = !panel" />
       </template>
     </CommonPageHeader>
     <LaunchPanel v-model="panel" />
+    <LaunchQueuePanel v-model="queuePanel" />
     <CommonLoadError v-if="!loaded && failed" :message="labels.common.reconnecting" @retry="reconnect()" />
     <CommonPageSkeleton v-else-if="!loaded" :tiles="7" />
     <v-empty-state
@@ -56,6 +63,7 @@ function showCalls(next: CallsFocus) {
               <v-chip :color="connected ? 'success' : 'error'" variant="flat">{{ connected ? labels.live.connected : labels.live.disconnected }}</v-chip>
               <v-progress-circular v-if="running" indeterminate color="primary" size="20" width="2" />
             </div>
+            <LiveStoppedAlert v-if="STOPPED_STATUSES.has(summary.status)" :task="task" :status="summary.status" :events="events" />
             <RunHeader :summary="summary" :at="at" />
             <v-row>
               <v-col cols="12" lg="4"><LiveNowCard :events="events" :running="running" /></v-col>

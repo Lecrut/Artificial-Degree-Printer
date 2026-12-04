@@ -1,0 +1,16 @@
+import type { LaunchRequest } from '#shared/types/live'
+import { labels } from './labels'
+
+/** What a queued run is, in a line: its suite tasks, own thesis or resumed task. */
+export function runTitle(request: LaunchRequest): string {
+  const q = labels.launch.queue
+  if (request.thesis) return `${q.own}: ${request.thesis.title}`
+  const tasks = request.tasks.map(t => labels.launch.tasks[t] ?? t).join(', ')
+  return request.resume ? `${q.resumed}: ${tasks}` : tasks
+}
+
+/** Its settings as short chips: provider, template, the author in the loop, where a resume starts from. */
+export function runChips(request: LaunchRequest): string[] {
+  const resume = request.resume ? `${request.resume.source} ${request.resume.ref.slice(0, 7)}${request.resume.snapshot ? ` · ${request.resume.snapshot}` : ''}` : null
+  return [request.provider, request.template, request.askHuman ? labels.launch.queue.askHuman : null, resume].filter((c): c is string => Boolean(c))
+}

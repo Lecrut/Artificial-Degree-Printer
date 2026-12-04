@@ -13,6 +13,14 @@ from adk.orchestration.common import GAPS_SECTION_TITLE
 from adk.orchestration.verification.factual_audit import _chapter_number
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, FRONT_MATTER
 from adk.tools.verification.literal_numbers import literature_numbers_without_pointer, project_values, typed_project_numbers
+from adk.tools.verification.ref_compiler import (
+    DOUBLED_BACKSLASH,
+    DOUBLED_BACKSLASH_FIX,
+    MATH_OUTSIDE_MATH,
+    MATH_OUTSIDE_MATH_FIX,
+    bare_math_commands,
+    doubled_backslashes,
+)
 
 _CHAPTER_HEADING = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
 
@@ -28,6 +36,32 @@ def chapter_sections(thesis_text: str) -> dict[int, str]:
         if number is not None and number not in sections:
             sections[number] = thesis_text[m.end(): heads[i + 1].start() if i + 1 < len(heads) else len(thesis_text)]
     return sections
+
+
+_SECTION_HEADING = re.compile(r"^###\s+(\d+\.\d+)\b", re.MULTILINE)
+
+
+def text_problem_findings(thesis_text: str) -> dict[int, list[str]]:
+    """The whole-document text problems (`ref_compiler.TEXT_PROBLEMS`) placed: chapter -> findings naming the section
+    and the passage. Found over the whole thesis, a bare `\\times` of chapter 4 failed chapter 5 three times, and its
+    writer, told no place, rewrote the wrong sections (02 of 4.12, §LVI P3/P4)."""
+    found: dict[int, list[str]] = {}
+    for number, chapter in sorted(chapter_sections(thesis_text).items()):
+        heads = [(m.start(), m.group(1)) for m in _SECTION_HEADING.finditer(chapter)]
+        hits: dict[tuple[str, str], list[tuple[int, str]]] = {}
+        for problem, located in ((DOUBLED_BACKSLASH, doubled_backslashes(chapter)), (MATH_OUTSIDE_MATH, bare_math_commands(chapter))):
+            for offset, command in located:
+                section = next((s for start, s in reversed(heads) if start <= offset), "")
+                hits.setdefault((section, problem), []).append((offset, command))
+        for (section, problem), located in hits.items():
+            offset = located[0][0]
+            line_start = chapter.rfind("\n", 0, offset) + 1
+            line_end = chapter.find("\n", offset)
+            passage = chapter[max(line_start, offset - 80): min(line_end if line_end >= 0 else len(chapter), offset + 60)]
+            fix = DOUBLED_BACKSLASH_FIX if problem == DOUBLED_BACKSLASH else MATH_OUTSIDE_MATH_FIX
+            commands = sorted({c for _, c in located})
+            found.setdefault(number, []).append(texts.text_problem_in_section(number, section, problem, commands, passage.strip(), fix))
+    return found
 
 
 def typed_number_findings(workspace: Path, target_node: str, whole_thesis: bool = False, parameters: str | None = None) -> list[str]:

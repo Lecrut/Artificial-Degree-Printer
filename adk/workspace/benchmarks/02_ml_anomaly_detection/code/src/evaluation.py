@@ -1,33 +1,24 @@
-"""Computes standard anomaly detection evaluation metrics including F1, precision, recall, and AUC."""
-from sklearn.metrics import roc_auc_score, f1_score, precision_score, recall_score
-import numpy as np
+"""Provides functions to calculate classification metrics (precision, recall, F1) from binary predictions and ground truth labels."""
 
-AUC_SINGLE_CLASS: float = 0.5
+NEGATIVE_LABEL: int = 0
+POSITIVE_LABEL: int = 1
+F1_WEIGHT: float = 2.0
+ZERO_VALUE: float = 0.0
 
-def compute_metrics(true_labels: list[int], pred_labels: list[int]) -> dict:
-    """Computes classification metrics by comparing ground-truth binary labels with predicted binary labels.
 
-    Args:
-        true_labels: A list of ground-truth integers (0 for normal, 1 for anomaly) of length N.
-        pred_labels: A list of predicted integers (0 for normal, 1 for anomaly) of length N.
+def calculate_metrics(y_true: list[int], y_pred: list[int]) -> dict[str, float]:
+    """Calculates precision, recall, and F1 score. Returns a dict with keys 'precision', 'recall', and 'f1'. Each value is a float in [0, 1]. Handles edge cases where the denominator is zero by returning 0.0. Both inputs must be lists of the same length containing binary values (0 or 1)."""
+    tp = sum(1 for t, p in zip(y_true, y_pred) if t == POSITIVE_LABEL and p == POSITIVE_LABEL)
+    fp = sum(1 for t, p in zip(y_true, y_pred) if t == NEGATIVE_LABEL and p == POSITIVE_LABEL)
+    fn = sum(1 for t, p in zip(y_true, y_pred) if t == POSITIVE_LABEL and p == NEGATIVE_LABEL)
 
-    Returns:
-        A dictionary with string keys 'f1', 'precision', 'recall', and 'auc', each mapping to a float representing the computed metric. If the data contains only one class, AUC is defined as 0.5 to indicate non-separability."""
-    true = np.array(true_labels)
-    pred = np.array(pred_labels)
+    precision_denom = tp + fp
+    recall_denom = tp + fn
 
-    f1 = f1_score(true, pred, zero_division=0)
-    precision = precision_score(true, pred, zero_division=0)
-    recall = recall_score(true, pred, zero_division=0)
+    precision = float(tp / precision_denom) if precision_denom > 0 else ZERO_VALUE
+    recall = float(tp / recall_denom) if recall_denom > 0 else ZERO_VALUE
 
-    if np.unique(true).size == 1:
-        auc = AUC_SINGLE_CLASS
-    else:
-        auc = roc_auc_score(true, pred)
+    f1_denom = precision + recall
+    f1 = float(F1_WEIGHT * precision * recall / f1_denom) if f1_denom > 0 else ZERO_VALUE
 
-    return {
-        "f1": float(f1),
-        "precision": float(precision),
-        "recall": float(recall),
-        "auc": float(auc)
-    }
+    return {"precision": precision, "recall": recall, "f1": f1}

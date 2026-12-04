@@ -1,11 +1,13 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { LaunchTask, ResumeFrom } from '#shared/types/live'
+import { parseJsonl } from '#shared/utils/events'
 import { taskKey } from '#shared/utils/launch'
-import { BENCHMARKS_DIR, REPO_ROOT, SANDBOX_DIR, gitBuffer } from './repo'
+import { runEnd } from '#shared/utils/summary'
+import { BENCHMARKS_DIR, REPO_ROOT, SANDBOX_DIR } from './repo'
 import { runSource } from './sources'
 
 const run = promisify(execFile)
@@ -13,9 +15,12 @@ const run = promisify(execFile)
 const LIVE_QUIET_MS = 120_000
 export const SNAPSHOT_FILE = /^\d{3}_[\w.-]+\.zip$/
 
+// A run whose events end (`RUN_END`, also the one the viewer writes for a run it stopped) is over, however recent.
 async function liveIsQuiet(slug: string): Promise<boolean> {
-  const events = await stat(join(REPO_ROOT, SANDBOX_DIR, slug, 'workspace', 'logs', 'events.jsonl')).catch(() => null)
-  return !events || Date.now() - events.mtimeMs > LIVE_QUIET_MS
+  const path = join(REPO_ROOT, SANDBOX_DIR, slug, 'workspace', 'logs', 'events.jsonl')
+  const events = await stat(path).catch(() => null)
+  if (!events || Date.now() - events.mtimeMs > LIVE_QUIET_MS) return true
+  return runEnd(parseJsonl(await readFile(path, 'utf-8'))) !== null
 }
 
 async function extractCommit(sha: string, slug: string): Promise<string> {
@@ -27,13 +32,12 @@ async function extractCommit(sha: string, slug: string): Promise<string> {
   return join(target, folder)
 }
 
-/** One snapshot zip of a commit, written to a temporary file (the harness reads files, not git). */
+/** One snapshot zip of a commit, inside its extracted run folder: the harness takes the history up to the snapshot
+ *  from the logs next to it. */
 async function extractSnapshot(sha: string, slug: string, file: string): Promise<string> {
-  const bytes = await gitBuffer(['show', `${sha}:${BENCHMARKS_DIR}/${slug}/logs/snapshots/${file}`])
-  if (!bytes) throw createError({ statusCode: 404, statusMessage: 'No such snapshot in that commit' })
-  const target = join(await mkdtemp(join(tmpdir(), 'adk-resume-')), file)
-  await writeFile(target, bytes)
-  return target
+  const path = join(await extractCommit(sha, slug), 'logs', 'snapshots', file)
+  if (!(await stat(path).catch(() => null))) throw createError({ statusCode: 404, statusMessage: 'No such snapshot in that commit' })
+  return path
 }
 
 async function onDiskSnapshot(from: ResumeFrom, slug: string, file: string): Promise<string> {

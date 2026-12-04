@@ -19,7 +19,7 @@ from adk.benchmarks.experiment import DEFINITION_FILE, gate_by_human, interview 
 from adk.benchmarks.resume import discard_staged, restore_run_state, stage_source  # noqa: E402
 from adk.benchmarks.tasks import BENCHMARK_TASKS, BenchmarkTaskSpec, get_benchmark_task  # noqa: E402
 from adk.core.connection import LLMConnectionManager  # noqa: E402
-from adk.core.llm_trace import get_llm_telemetry, reset_llm_telemetry  # noqa: E402
+from adk.core.llm_trace import continue_llm_steps_after, get_llm_telemetry, reset_llm_telemetry  # noqa: E402
 from adk.core.logger import set_process_log_dir  # noqa: E402
 from adk.core.models import read_json_state, reset_runtime_state, write_json_state  # noqa: E402
 from adk.orchestrator import NeuroSymbolicOrchestrator  # noqa: E402
@@ -280,6 +280,7 @@ def run_benchmark_suite(
             )
             if staged_resume is not None:
                 restored = restore_run_state(staged_resume, evolved_adk_dir)
+                continue_llm_steps_after(int(restored["last_step"]))
                 print(f"    WZNOWIENIE ze stanu ({restored['kind']}): {restored['files']} plików w przestrzeni roboczej", flush=True)
             sandbox_ws = evolved_adk_dir / "workspace"
             # Live per-task logs (harness_process.log, agent_trace.jsonl) in the task's own logs/ folder; it is
@@ -317,7 +318,7 @@ def run_benchmark_suite(
                     multi_cycle_waves=True,
                     template_name=effective_template,
                     thesis_type=effective_thesis_type,
-                    resume=staged_resume is not None,
+                    resume=Path(resume_from).name if staged_resume is not None else None,
                 )
             except Exception as exc:  # noqa: BLE001 - a crashed run must still leave a status and its artifacts
                 import traceback

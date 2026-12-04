@@ -14,6 +14,7 @@ const sandbox = resolve(REPO_ROOT, SANDBOX_DIR)
 const experimentSandbox = resolve(REPO_ROOT, EXPERIMENT_SANDBOX_DIR)
 export const sandboxOf = (task: string) => EXPERIMENT_NAME.test(task) ? experimentSandbox : sandbox
 const pathOf = (task: string, key: 'events' | 'trace' | 'hypergraph' | 'queue') => join(sandboxOf(task), task, runPath('live', key))
+export const eventsPath = (task: string) => pathOf(task, 'events')
 const mtime = (path: string) => stat(path).then(s => s.mtimeMs).catch(() => 0)
 
 const namesIn = async (folder: string) => (await readdir(folder).catch(() => [] as string[])).filter(name => TASK_NAME.test(name))

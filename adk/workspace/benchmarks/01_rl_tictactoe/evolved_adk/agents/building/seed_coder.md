@@ -84,4 +84,4 @@ Optional in any form: `"contract_change": {"reason": "<why a contracted signatur
 Do not include conversational filler or explanatory prose outside the JSON object.
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When implementing a function that receives a game state, verify that the state is valid (contains a legal move or a terminal condition) before executing any logic that assumes a valid move exists, because unvalidated state assumptions lead to unhandled errors during execution.
+- **RULE**: When interacting with another module's API, read the actual source code of that module to verify parameter lists and return types before writing your implementation, because the planned interface specification can be inaccurate or the actual implementation may differ from the plan.

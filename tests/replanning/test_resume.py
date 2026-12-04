@@ -27,6 +27,20 @@ def test_a_result_folder_is_unbundled_into_the_flat_workspace(tmp_path: Path):
     assert read_json_state(root / "state" / "hitl_flag.json")["active"] is False  # the flag of the run did not
 
 
+def test_the_papers_and_the_abstract_left_at_the_top_of_a_result_folder_come_back(tmp_path: Path):
+    """§LVI P6, 02 of 4.12: `literature.json` stayed behind, the resumed run had no citation keys, and the review asked
+    for citations five rounds in a row."""
+    source = small_result_folder(tmp_path)
+    (source / "literature.json").write_text('[{"key": "smith2020", "title": "T"}]', encoding="utf-8")
+    (source / "abstract.json").write_text('{"pl": "Streszczenie."}', encoding="utf-8")
+    root = _sandbox(tmp_path)
+
+    restore_run_state(stage_source(source), root)
+
+    assert "smith2020" in (root / "workspace" / "literature.json").read_text(encoding="utf-8")
+    assert (root / "workspace" / "abstract.json").is_file()
+
+
 def test_a_sandbox_is_staged_before_it_can_be_wiped(tmp_path: Path):
     root = _sandbox(tmp_path)
     restore_run_state(stage_source(small_result_folder(tmp_path)), root)
@@ -36,6 +50,28 @@ def test_a_sandbox_is_staged_before_it_can_be_wiped(tmp_path: Path):
     shutil.rmtree(root)  # what `_prepare_evolved_adk_sandbox(reset=True)` does to it
     assert (staged / "workspace" / "src" / "mod_a.py").is_file()
     assert not (staged / "workspace" / "logs").exists()
+    assert (staged / "history" / "events.jsonl").read_text(encoding="utf-8") == "x"  # the whole history, apart
+
+
+def test_the_whole_history_of_a_finished_run_comes_along(tmp_path: Path):
+    from adk.core.llm_trace import continue_llm_steps_after, get_llm_telemetry, reset_llm_telemetry, start_call
+
+    source = small_result_folder(tmp_path)
+    (source / "logs" / "snapshots").mkdir(parents=True)
+    (source / "logs" / "snapshots" / "001_T1.zip").write_bytes(b"")
+    (source / "logs" / "events.jsonl").write_text(
+        '{"event": "LLM_CALL_START", "step": 7}\n{"event": "RUN_END", "status": "STOPPED"}\n', encoding="utf-8")
+    root = _sandbox(tmp_path)
+    restored = restore_run_state(stage_source(source), root)
+    logs = root / "workspace" / "logs"
+    assert restored["last_step"] == 7 and (logs / "snapshots" / "001_T1.zip").is_file()
+    assert (logs / "events.jsonl").read_text(encoding="utf-8").endswith('"STOPPED"}\n')
+    reset_llm_telemetry()
+    continue_llm_steps_after(restored["last_step"])
+    call = start_call(agent_md="a.md", agent="a", provider="mock", model_name="m", model_tier="SML", system_prompt="",
+                      user_payload={}, combined_prompt="")
+    assert call.step == 8 and get_llm_telemetry()["calls_count"] == 1
+    reset_llm_telemetry()
 
 
 def test_a_folder_without_state_is_not_a_run(tmp_path: Path):

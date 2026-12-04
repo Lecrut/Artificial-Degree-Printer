@@ -39,6 +39,24 @@ def test_a_snapshot_is_saved_after_every_task_and_resumes(tmp_path: Path):
     assert not any("logs/" in n or n.endswith((".pdf", ".png")) for n in names)
 
     root = _sandbox(tmp_path / "again")
-    restore_run_state(stage_source(first), root)
-    planned = NeuroSymbolicOrchestrator(adk_root=root, provider="mock")._resume_phase()
+    second = log_dir / "snapshots" / saved[1]["file"]
+    restored = restore_run_state(stage_source(second), root)
+    # The history up to that snapshot comes along: the resumed run continues the same timeline.
+    logs = root / "workspace" / "logs"
+    history = [json.loads(line) for line in (logs / "events.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert history[-1] == saved[1] and history == events[: events.index(saved[1]) + 1]
+    assert sorted(p.name for p in (logs / "snapshots").glob("*.zip")) == [saved[0]["file"], saved[1]["file"]]
+    steps = [e["step"] for e in history if e["event"] == "LLM_CALL_START"]
+    assert restored["last_step"] == max(steps)
+    trace = [json.loads(line) for line in (logs / "agent_trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert trace and max(r["step"] for r in trace) <= max(steps)
+
+    set_process_log_dir(logs)
+    try:
+        planned = NeuroSymbolicOrchestrator(adk_root=root, provider="mock")._resume_phase(second.name)
+    finally:
+        set_process_log_dir(None)
     assert planned["tasks"]
+    appended = [json.loads(line) for line in (logs / "events.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert appended[: len(history)] == history and appended[-1]["event"] == "RUN_RESUMED"
+    assert appended[-1]["from"] == second.name

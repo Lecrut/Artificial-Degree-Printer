@@ -11,6 +11,7 @@ and its test pass for nothing."""
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -142,4 +143,15 @@ def chapter_without(field: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
         if field not in answer:
             raise ValueError(f"the recorded mistake expects {field!r} in the clean answer")
         return {k: v for k, v in answer.items() if k != field}
+    return change
+
+
+def cut_off(marker: str) -> Callable[[dict[str, Any]], str]:
+    """The raw answer of a model cut off at its output limit (02 of 4.12: a repair of five sections, 27k characters,
+    stopped inside the second; the first section's object was saved as the whole answer, §LVI P1). The first section
+    carries `marker`, so a salvaged half shows in the thesis."""
+    def change(answer: dict[str, Any]) -> str:
+        first = {"section_title": answer["section_title"], "section_content": f"{marker} {answer['section_content']}"}
+        whole = json.dumps({"sections": [first, {"section_title": "Druga część", "section_content": answer["section_content"]}]}, ensure_ascii=False)
+        return whole[: len(whole) - len(answer["section_content"]) // 2]
     return change

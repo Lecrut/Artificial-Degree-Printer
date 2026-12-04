@@ -1,0 +1,374 @@
+{
+  "failed": [
+    "figures.py"
+  ],
+  "files": {
+    "config.py": {
+      "file": "config.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "core.py",
+        "experiment.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 12,
+      "fingerprint": "d033b976957634ede5f5fc9f359a13cc2cab0cd67bfdee7dbf6dbd9bd7cb139b",
+      "imports": [],
+      "constants": [
+        "GRID_SIZE",
+        "OBSTACLE_DENSITY",
+        "SEED",
+        "GRID_SIZES",
+        "OBSTACLE_DENSITIES",
+        "N_REPEATS",
+        "SEEDS",
+        "EPS",
+        "WEIGHTS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "config.py": [
+          "GRID_SIZE",
+          "OBSTACLE_DENSITY",
+          "SEED"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_core.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 63,
+      "fingerprint": "6c7041afbf6705a458833b332278994687aeabd3082c537bbd65aaf7131034cc",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [
+        "DIAGONAL_COST"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "Returns a size x size grid as a list of lists of integers, where 1 represents an obstacle and 0 represents a free cell. The grid is generate",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Performs a Dijkstra search on an 8-connected grid where a straight step has a cost of 1.0 and a diagonal step has a cost of DIAGONAL_COST (s",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Creates a seeded random number generator and generates a 2D list of size x size integers where each cell is 1 if the random value is less than density, else 0. It explicitly sets the top-left (0,0) and bottom-right (size-1, size-1) cells to 0 to ensure they are free. Returns the grid as a list of lists of integers.",
+          "search_grid": "Executes a Dijkstra algorithm using a min-heap to find the shortest path from start to goal on the provided grid. It explores 8 neighbors with straight steps costing 1.0 and diagonal steps costing sqrt(2), tracking visited nodes and current best distances. Returns a tuple of the total path cost (or infinity if no path) and the count of nodes expanded (popped from the queue)."
+        },
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "heuristics.py": {
+      "file": "heuristics.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "weighted_astar.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_heuristics.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 14,
+      "fingerprint": "c14c4ab1b8006bee661078b404951a1324bf44b20eafa83ce862ef2a47007d7d",
+      "imports": [],
+      "constants": [
+        "SQRT_TWO"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "octile_distance",
+          "signature": "octile_distance(node: tuple[int, int], goal: tuple[int, int]) -> float",
+          "docstring": "Returns the octile distance between node and goal, which is the minimum cost path length ignoring obstacles. The coordinates (x, y) correspo",
+          "calls": [
+            "abs",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "weighted_heuristic",
+          "signature": "weighted_heuristic(node: tuple[int, int], goal: tuple[int, int], weight: float) -> float",
+          "docstring": "Returns the weighted octile distance between node and goal, calculated as weight * octile_distance(node, goal). The weight parameter scales ",
+          "calls": [
+            "octile_distance"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "octile_distance": "Takes two coordinate tuples and calculates the horizontal and vertical distances using absolute differences. It returns a float computed by multiplying the minimum of the two distances by sqrt(2) and adding the absolute difference between them. No state is modified and no external functions are called besides built-ins.",
+          "weighted_heuristic": "Takes a node, a goal, and a float weight. It calls `octile_distance` to get the base distance and multiplies that result by the provided weight. It returns the scaled float value."
+        },
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "weighted_astar.py": {
+      "file": "weighted_astar.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "heuristics.py": [
+          "weighted_heuristic"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_astar.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 86,
+      "fingerprint": "aae90f797487da9e5c076805de46e1b567f9afc3cf36ef98fc5f717366eb8652",
+      "imports": [
+        "import heapq",
+        "from heuristics import weighted_heuristic"
+      ],
+      "constants": [
+        "EPS",
+        "ORTHOGONAL_COST",
+        "DIAGONAL_COST"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "weighted_astar",
+          "signature": "weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]",
+          "docstring": "Finds a path from start to goal on an 8-connected grid using weighted A*.",
+          "calls": [
+            "float",
+            "g_scores.get",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "weighted_heuristic"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "weighted_astar": "Takes a 2D grid, start and goal coordinates, and a float weight. Returns a tuple containing the path cost (float) and the number of expanded nodes (int). It initializes a priority queue, expands nodes using 8-neighborhood movement rules (blocking diagonal moves through corners), and terminates when the goal is popped or the queue is empty."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "weighted_astar: Uses a constant `EPS` (1e-09) for floating-point comparisons which is not declared in the planned interface, though the planned body was abstract."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "config.py": [],
+        "core.py": [
+          "generate_obstacle_grid",
+          "search_grid"
+        ],
+        "weighted_astar.py": [
+          "weighted_astar"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 93,
+      "fingerprint": "e73ab28df8dba5953a40a1c7ddfe7c60e1381962dfa22fafa08712cac33941b5",
+      "imports": [
+        "import csv",
+        "import config",
+        "from core import generate_obstacle_grid, search_grid",
+        "from weighted_astar import weighted_astar"
+      ],
+      "constants": [
+        "METRICS",
+        "CSV_FIELDNAMES",
+        "RESULTS_FILENAME"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Executes the comparison experiment for all combinations of grid sizes, obstacle densities, weights, and seeds.",
+          "calls": [
+            "a_data['expanded_nodes'].append",
+            "a_data['path_cost'].append",
+            "a_data['suboptimality'].append",
+            "all_values.extend",
+            "csv.DictWriter",
+            "d_data['expanded_nodes'].append",
+            "d_data['path_cost'].append",
+            "d_data['suboptimality'].append",
+            "float",
+            "generate_obstacle_grid",
+            "len",
+            "method_data.items"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Iterates through all grid sizes, obstacle densities, and seeds defined in `config`. For each combination, it generates a grid, runs `search_grid` for Dijkstra and `weighted_astar` for each weight in `config.WEIGHTS`, and records 'expanded_nodes', 'path_cost', and 'suboptimality' for each method and setting. It aggregates the collected values by calculating the mean and population standard deviatio"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_experiment: The function writes to 'results.csv' but does not create parent directories if the current working directory is not writable or does not exist, potentially raising an unhandled OSError."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "figures.py -- MAGIC_NUMBER: numbers without a name (line 66: 8): give each value a module-level UPPER_CASE constant and use the name (a default parameter too: `steps: int = N_STEPS`; a constant assigned inside a function does not count); only 0, 1, -1, the exponents `** 2`, `** 0.5`, `2 * np.pi` and"
+      ],
+      "parses": true,
+      "lines": 78,
+      "fingerprint": "4c84e38c66b52f8204e68a519fcdf4c043faaaae4cfaa0ab8997b98ba7248dc2",
+      "imports": [
+        "import os",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt"
+      ],
+      "constants": [
+        "NUM_AXES",
+        "_RESULTS_FILE",
+        "_FIGURES_DIR",
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_BAR_WIDTH",
+        "_TICK_ANGLE",
+        "_CAP_SIZE",
+        "_METRIC_LABELS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Reads results.csv from the workspace root and generates comparison plots, writing them to the figures/ directory.",
+          "calls": [
+            "_METRIC_LABELS.keys",
+            "_plot_metric_comparison",
+            "ax.bar",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "ax.tick_params",
+            "data[data['metric'] == metric].copy",
+            "df['setting'].fillna",
+            "df['setting'].fillna('').astype"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "create_figures": "Reads `results.csv` if it exists and is not empty, otherwise returns immediately without creating files. Parses the DataFrame, normalizes the `setting` column to treat empty strings, NaN, and 'nan' as the aggregate category, and splits the data into aggregate rows and rows for specific settings. For each group, it calls a nested helper to generate a figure with three subplots (one per metric in `_"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "create_figures: Uses the magic number 8 for the x-axis tick label size in `ax.tick_params`, which was flagged in the card errors.",
+          "create_figures: The error bar values are computed from the `std_dev` column if present, but if the column is missing or all NaN, it defaults to 0.0, resulting in bars without error caps."
+        ]
+      }
+    }
+  }
+}

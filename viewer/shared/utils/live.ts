@@ -45,8 +45,18 @@ export function activeTask(events: RunEvent[]): string | null {
 export function boardColumns(queue: QueueTask[], active: string | null = null): Record<BoardColumn, QueueTask[]> {
   const columns = Object.fromEntries(BOARD_COLUMNS.map(c => [c, [] as QueueTask[]])) as Record<BoardColumn, QueueTask[]>
   for (const task of queue) {
+    if (task.status === 'REMOVED') continue // removed by the author: the queue panel lists it
     const status = task.task_id === active ? 'IN_PROGRESS' : task.status
     columns[(BOARD_COLUMNS as readonly string[]).includes(status) ? status as BoardColumn : 'TODO'].push(task)
   }
   return columns
+}
+
+/** Statuses of a run that stopped before its end and can go on from its saved state. */
+export const STOPPED_STATUSES = new Set(['STOPPED', 'CRASHED', 'INTERRUPTED'])
+
+/** The model provider the run used (its last agent call), to finish it with the same one. */
+export function runProvider(events: RunEvent[]): string | null {
+  const call = [...events].reverse().find(e => e.event === 'LLM_CALL_START' && str(e, 'provider'))
+  return call ? str(call, 'provider') : null
 }

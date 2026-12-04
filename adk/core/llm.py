@@ -11,7 +11,7 @@ from adk.core.llm_trace import fail_call, finish_call, start_call
 from adk.core.models import forced_tier, resolve_adk_path
 
 # (agent name, system prompt, payload, tier) -> parsed output
-AgentSimulator = Callable[[str, str, dict[str, Any], str], dict[str, Any]]
+AgentSimulator = Callable[[str, str, dict[str, Any], str], dict[str, Any] | str]
 _CUSTOM_LLM_HANDLER: AgentSimulator | None = None
 
 # Wall-clock budget for one whole model call. The per-request socket timeout does not bound a stalled stream.
@@ -50,6 +50,32 @@ def set_llm_handler(handler: AgentSimulator | None) -> None:
     _CUSTOM_LLM_HANDLER = handler
 
 
+def json_cut_off(text: str) -> bool:
+    """The JSON that starts at the first `{`/`[` of `text` never closes: the answer was cut off (the provider's
+    `done_reason` cannot be trusted for it — cabbage reported `stop` for cut-off answers, 02 of 4.12)."""
+    start = min((i for i in (text.find("{"), text.find("[")) if i >= 0), default=-1)
+    if start < 0:
+        return False
+    depth, in_string, escaped = 0, False, False
+    for ch in text[start:]:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch in "{[":
+            depth += 1
+        elif ch in "}]":
+            depth -= 1
+            if depth == 0:
+                return False
+    return True
+
+
 def _extract_json_from_text(text: str) -> dict[str, Any] | list[Any] | None:
     """Robustly extract a JSON object or list from raw model output (handling <think> blocks, markdown fences, and prose)."""
     if not text or not text.strip():
@@ -72,6 +98,11 @@ def _extract_json_from_text(text: str) -> dict[str, Any] | list[Any] | None:
             return json.loads(fenced_body)
         except json.JSONDecodeError:
             pass
+
+    # A cut-off answer is not searched for an object inside it: the first section of a cut-off list of sections was
+    # taken for the whole answer and the chapter's repair saved only that section (02 of 4.12, §LVI P1).
+    if json_cut_off(cleaned):
+        return None
 
     # 4. Scan for the first valid JSON object '{...}' or array '[...]' using raw_decode
     decoder = json.JSONDecoder()
@@ -114,6 +145,8 @@ def _parse_model_answer(agent: str, raw_response_str: str) -> dict[str, Any]:
             "status": "FAIL",
             "issues": [f"Model returned non-JSON format: {raw_response_str[:120]}..."],
         }
+        if json_cut_off(raw_response_str):
+            parsed_output["cut_off"] = len(raw_response_str)
         stem = agent.lower()
         if any(w in stem for w in ("writer", "researcher", "sota")):
             # Only accept raw response if it is actual markdown prose and not broken JSON
@@ -186,8 +219,11 @@ def call_agent(
     api_res: dict[str, Any] = {}
     try:
         if _CUSTOM_LLM_HANDLER is not None:
-            parsed_output = _CUSTOM_LLM_HANDLER(path.stem, system_prompt, user_payload, model_tier)
-            raw_response_str = json.dumps(parsed_output, ensure_ascii=False, indent=2)
+            answer = _CUSTOM_LLM_HANDLER(path.stem, system_prompt, user_payload, model_tier)
+            if isinstance(answer, str):  # raw text, as a model sends it: parsed the same way (a cut-off answer)
+                raw_response_str, parsed_output = answer, _parse_model_answer(path.stem, answer)
+            else:
+                parsed_output, raw_response_str = answer, json.dumps(answer, ensure_ascii=False, indent=2)
         elif active_provider in ("google", "ollama", "cabbage"):
             # The wall-clock limit covers the whole call; urlopen's own timeout only bounds a single socket
             # operation, so a stalled stream never returns.

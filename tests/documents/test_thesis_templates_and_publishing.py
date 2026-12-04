@@ -443,3 +443,14 @@ def test_the_paper_keeps_its_title_and_loses_only_a_pasted_one() -> None:
     tex = "\\documentclass{IEEEtran}\n\\begin{document}\n\\title{T}\n\\maketitle\n\\section{A}\nx\n\\maketitle\ny\n\\end{document}\n"
     out = _sanitize_unresolved_latex_tags(tex)
     assert out.count("\\maketitle") == 1 and out.index("\\maketitle") < out.index("\\section{A}")
+
+
+def test_both_templates_keep_the_standard_math_fonts(tmp_path: Path):
+    """02 of 4.12: the templates remapped the math extension font (OMX/cmex) to cmsy10, so in the PDF the sum came
+    out as a calligraphic P and every fraction bar as a black block. The math fonts are LaTeX's own."""
+    spec = get_benchmark_task("02_ml_anomaly_detection")
+    for template in ("thesis_plodz", "paper_ieee"):
+        ws = tmp_path / template
+        ws.mkdir()
+        tex = render_template_latex(spec=spec, workspace_dir=ws, template_name=template).read_text(encoding="utf-8")
+        assert "DeclareFontShape" not in tex, template

@@ -105,3 +105,97 @@ def test_a_finding_is_usable_only_with_a_place_a_problem_and_a_fix():
         ("edit_section", "thesis.md#ch3"), ("change_method", "baseline.py"), ("new_experiment", ""),
     ]
     assert MAX_REVIEW_ROUNDS == 5
+
+
+def _reviewing(tmp_path: Path, answers: list[list[dict]]):
+    """An orchestrator whose reviewer answers each round with the next list of findings; sends nothing back for real."""
+    from adk.orchestration.common import _RunState
+    from tests.support.failed_vertex_project import _planned
+
+    orch, _h = _planned(tmp_path)
+    (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1: Wstęp\nTekst.\n", encoding="utf-8")
+    payloads: list[dict] = []
+
+    def reviewer(_prompt, payload, *_a, **_k):
+        payloads.append(payload)
+        return {"status": "ok", "output": {"verdict": "REVISE", "findings": answers[min(len(payloads), len(answers)) - 1]}}
+
+    orch._call_agent = reviewer
+    orch._send_back = lambda *_a, **_k: None
+    return orch, _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[]), payloads
+
+
+def _edit(problem: str) -> dict:
+    return {"type": "edit_section", "where": "thesis.md#ch1", "problem": problem, "fix": "f"}
+
+
+def test_the_review_stops_when_two_rounds_leave_as_many_findings(tmp_path: Path) -> None:
+    """02 of 4.12: 18, 16, 15, 18 findings — each round rewrote the chapters and found as much anew (§LVI P9)."""
+    lit = {"type": "missing_literature", "where": "thesis.md#ch1", "problem": "p", "fix": "f"}
+    # different places each round, so the older rule (the same places as the round before) does not decide
+    orch, state, _ = _reviewing(tmp_path, [[_edit("a"), _edit("b")], [lit], [_edit("d"), lit]])
+    (orch.workspace_dir / "literature.json").write_text('[{"key": "smith2020", "title": "T"}]', encoding="utf-8")
+    seen = len(orch.logger.events_path.read_text(encoding="utf-8").splitlines()) if orch.logger.events_path.exists() else 0
+
+    assert [orch._review_thesis(state) for _ in range(3)] == [True, True, False]  # 2, 1, then 2 again: not fewer
+    assert [e["counts"] for e in _events(orch, seen) if e["event"] == "THESIS_REVIEW_NO_PROGRESS"] == [[2, 1, 2]]
+
+
+def test_a_method_finding_cut_as_too_late_is_settled_for_the_next_readings(tmp_path: Path) -> None:
+    """§LVI P8: an ablation refused after round 2 came back as `edit_section` in every later round."""
+    from adk.orchestration.verification import thesis_review
+
+    late = {"type": "new_experiment", "where": "", "problem": "No ablation of the subspaces.", "fix": "Add one."}
+    orch, state, payloads = _reviewing(tmp_path, [[late, _edit("a")], [_edit("b")]])
+    orch._review_rounds = thesis_review.METHOD_CHANGE_ROUNDS
+
+    orch._review_thesis(state)
+    orch._review_thesis(state)
+
+    assert "settled" not in payloads[0] and payloads[1]["settled"] == ["No ablation of the subspaces."]
+
+
+def test_without_papers_a_finding_asking_for_citations_is_dropped(tmp_path: Path) -> None:
+    """§LVI P6: with an empty pool the reviewer asked five rounds in a row for citations the writer could not give."""
+    literature = {"type": "missing_literature", "where": "thesis.md#ch1", "problem": "No citations.", "fix": "Cite."}
+    orch, state, _ = _reviewing(tmp_path, [[literature]])
+
+    assert orch._review_thesis(state) is False  # nothing left to send back
+
+
+def test_a_review_round_does_not_spend_the_budget_of_the_chapter(tmp_path: Path) -> None:
+    """§LVI P5: five review rounds spent chapter 4's budget of 8, and its one real failure got three empty re-plans."""
+    from adk.orchestration.common import _RunState
+    from tests.support.failed_vertex_project import _planned
+
+    orch, _h = _planned(tmp_path)
+    tasks = [{"task_id": f"V{i}_1", "target_node": "thesis.md#ch1", "assigned_agent": "seed_writer", "status": "TODO", "review_round": i} for i in (1, 2)]
+    tasks.append({"task_id": "T1", "target_node": "thesis.md#ch1", "assigned_agent": "seed_writer", "status": "TODO"})
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=tasks)
+
+    for _idx, task in orch._task_order(state):
+        task["status"] = "DONE"
+
+    assert orch._project_h().vertices["thesis.md#ch1"].attempts == 1  # T1 only
+
+
+def test_a_review_that_never_converges_stops_and_revises_only_the_named_sections(tmp_path: Path) -> None:
+    """02 of 4.12 replayed by the mocks: every reading finds as much as the one before, in another chapter. The loop
+    stops on the count, before its last rounds, and each round revises the one section named, not the chapter."""
+    from adk.mocks import install_simulated_agents
+    from tests.support.adk_sandbox import _clone_adk_env
+
+    agents = install_simulated_agents(flaws={"reviewer_never_converges"})
+    orch = NeuroSymbolicOrchestrator(adk_root=_clone_adk_env(tmp_path), enable_layer4=False, provider="mock")
+    seen = len(orch.logger.events_path.read_text(encoding="utf-8").splitlines()) if orch.logger.events_path.exists() else 0
+    traced = len(orch.logger.trace_jsonl_path.read_text(encoding="utf-8").splitlines()) if orch.logger.trace_jsonl_path.exists() else 0
+    result = orch.run("Zbuduj moduł walidacji parametrów")
+
+    events = _events(orch, seen)
+    assert result["status"] == "COMPLETED" and agents.flaws_left == set()
+    assert [e["counts"] for e in events if e["event"] == "THESIS_REVIEW_NO_PROGRESS"] == [[1, 1, 1]]
+    assert len([e for e in events if e["event"] == "THESIS_REVIEWED"]) == 3 < MAX_REVIEW_ROUNDS
+    review_calls = [json.loads(line) for line in orch.logger.trace_jsonl_path.read_text(encoding="utf-8").splitlines()[traced:]]
+    asked = [str(r["user_payload"]["task"]["description"]) for r in review_calls
+             if r.get("phase") == "request" and str((r.get("user_payload") or {}).get("task", {}).get("task_id", "")).startswith("V")]
+    assert asked and all("revises ONLY section" in d and ".2 (" in d for d in asked)  # one section per round, never all

@@ -105,6 +105,14 @@ def tests_belong_to_tester(files: list[str]) -> str:
 
 
 def unknown_answer_shape(node_path: str, carried: list[str], schema: Any) -> str:
+    if "cut_off" in carried:  # the JSON never closed: the answer ran into the model's output limit (§LVI P1)
+        if node_path.endswith((".md", ".tex")):
+            return (
+                f"The answer for '{node_path}' was not saved: it was cut off at the answer limit (about 25 000 "
+                "characters) before its JSON closed. Return less in one answer: only the sections you change, each "
+                "under its own title in 'sections' — never the whole chapter again."
+            )
+        return f"The answer for '{node_path}' was not saved: it was cut off at the answer limit before its JSON closed. Return only the symbols you change, in 'ast_edits'."
     if "raw_response" in carried:  # not JSON at all: cut off, or reasoning inside a code string (2026-11-21, 01/02)
         if node_path.endswith((".md", ".tex")):
             return (
@@ -362,6 +370,11 @@ OUTLINE_NO_CHAPTERS = (
 )
 
 
+def text_problem_in_section(chapter: int, section: str, problem: str, commands: list[str], passage: str, fix: str) -> str:
+    where = f"section {section}" if section else "the chapter's lead-in"
+    return f"thesis.md, Chapter {chapter}, {where} -- {problem} ({', '.join(commands)}) in «{passage}»: {fix}"
+
+
 def typed_project_numbers(chapter: int, typed: list[str]) -> str:
     return (
         f"TYPED_PROJECT_NUMBER [thesis.md, Chapter {chapter}]: these numbers are values of the project typed into the text: "
@@ -379,6 +392,14 @@ def review_section_task(target: str, findings: list[str]) -> str:
         "reviewer's findings come from the compiled preview, so in `thesis.md` never type project or paper numbers "
         "literally — write `\\ref_ast`, `\\ref_csv` and `\\ref_lit` pointers (or words when no pointer exists), cite "
         "only `available_citation_keys`, and name no code files or identifiers."
+    )
+
+
+def author_request_task(target: str, request: str) -> str:
+    """A task the author added to the live queue in the viewer (`adk/core/queue_edits.py`)."""
+    return (
+        f"Revise {target} at the request of the thesis author, who read it and asks: {request.strip()} "
+        "Change what the request is about and keep what is right, and keep every rule of your prompt."
     )
 
 
@@ -557,6 +578,21 @@ def write_section_task(description: str, number: str, title: str, focus: str, fi
     return " ".join(parts)
 
 
+def revise_section_task(description: str, number: str, title: str) -> str:
+    """One call of a repair or a review round, for one section its findings name (§LVI P1/P7)."""
+    return (
+        f"{description}\nThis call revises ONLY section {number} ({title}). Its current text is in `existing_content`: "
+        "change in it what the findings above say about this section and keep the rest of it word for word. Return "
+        f"the whole revised section under the title \"{number} {title}\". The other sections are not yours in this call."
+    )
+
+
+REVISE_CHANGED_SECTIONS_ONLY = (
+    "\nReturn only the sections you change, each whole under its own title in 'sections' (Form B); the sections you "
+    "do not return stay as they are. Never return the whole chapter: one answer is cut off at about 25 000 characters."
+)
+
+
 def write_chapter_task(number: Any) -> str:
     return f"Write Chapter {number} in thesis.md. Replace the section, do not append a second copy."
 
@@ -667,7 +703,10 @@ def replan_latest_errors(errors: list[str]) -> str:
 def chapter_pointers_broken(findings: list[str]) -> str:
     """Appended by the harness to a chapter sent back because a pointer in it does not resolve now (written before
     its file existed, the check waited; a later chapter's verification found it)."""
-    return "\n\nA pointer in this chapter does not resolve. Fix these and keep the rest of the text:\n" + "\n".join(f"- {f}" for f in findings)
+    return (
+        "\n\nA check of the whole thesis found these in this chapter (a pointer that does not resolve, or text LaTeX "
+        "cannot compile). Fix these and keep the rest of the text:\n" + "\n".join(f"- {f}" for f in findings)
+    )
 
 
 def results_conclusions_changed(was: str, now: str, pointers_broken: bool = False) -> str:
