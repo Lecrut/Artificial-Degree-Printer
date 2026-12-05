@@ -95,7 +95,16 @@ class RepairMixin(RepairCycleMixin):
                 _test_to_review(h, produced_by, self.__dict__.setdefault("_reviewed_tests", set()), self.__dict__.setdefault("_pending_review", set()))
                 if h is not None else None
             )
-            if attempt <= FAST_REPAIR_ATTEMPTS or review:
+            fast = attempt <= FAST_REPAIR_ATTEMPTS or review
+            if fast and self._new_pattern(state, failed_agent, category, hits):
+                # E1 (§LVII.5): the pattern is judged when it appears, not only once a task has used up its fast
+                # repairs. 03 of 4.12 repaired every task fast and never asked the architect, with `run:TypeError` and
+                # `pytest:assert` of the coder in four tasks each. The repair goes on the fast path either way.
+                print(f"  [WARSTWA 4: WZORZEC PRZY SZYBKIEJ NAPRAWIE] {failed_agent}: '{category}' w {len(hits)} zadaniach", flush=True)
+                evo_res = self._evolve_on_pattern(state, task, node_id, failed_agent, failed_file, category, hits, issues_list)
+                if evo_res.get("action") == "REPORT_HARNESS_BUG":
+                    task["harness_bug"] = evo_res.get("details", {})
+            if fast:
                 # Fast path: the findings are deterministic and self-describing (syntax, import, ruff, pytest,
                 # contracts), so the author of the failed file gets them verbatim, right away, with no planner
                 # and no evolution in between. 2026-11-13: that detour cost ~1.5 min per failure.
@@ -219,7 +228,6 @@ class RepairMixin(RepairCycleMixin):
                 print(f"  [WARSTWA 4: POMINIĘTA] Kategoria '{category}' wystąpiła dotąd w jednym zadaniu; ewolucja czeka na wzorzec.", flush=True)
             else:
                 run_evolution = True
-                state.seen_evo.add(evo_key)
 
             if run_evolution:
                 print(
@@ -227,38 +235,7 @@ class RepairMixin(RepairCycleMixin):
                     f"kategoria: {category} w {len(hits)} zadaniach)...",
                     flush=True,
                 )
-                evo_res = self._run_evolution_step(
-                    {
-                        # The architect sees the pattern (several incidents, different files), not one report.
-                        "pattern": {
-                            "category": category,
-                            "occurrences": len(hits),
-                            "tasks": sorted(hits),
-                            "examples": list(hits.values())[:3],
-                            # What each task works on: a split by role needs to see where the failures concentrate.
-                            "roles": {
-                                str(t.get("task_id")): role
-                                for t in state.tasks
-                                if t.get("task_id") in hits and (role := self._task_role(t))
-                            },
-                            # Every role of this agent so far, with how its tasks went: a split needs roles it does
-                            # well beside the ones it fails (30.11: only the failing roles were sent, so no split).
-                            "role_record": self._role_record(state, failed_agent),
-                        },
-                        "validation_report": {
-                            "status": "FAIL",
-                            "failed_file": failed_file,
-                            "failed_agent": failed_agent,
-                            "issues": _fit_items(issues_list)[:3],
-                        },
-                        "failed_agent": failed_agent,
-                        "agent_failure_count": state.agent_failures[failed_agent],
-                        "cycle_index": state.replan_count,
-                        "task_id": task.get("task_id"),
-                        "target_node": node_id,
-                    },
-                    tasks_in_memory=state.tasks,
-                )
+                evo_res = self._evolve_on_pattern(state, task, node_id, failed_agent, failed_file, category, hits, issues_list)
                 cycle_trace["w4_action"] = str(evo_res.get("action") or evo_res.get("decision") or "MUTATE_AGENT")
                 if evo_res.get("action") == "REPORT_HARNESS_BUG":
                     task["harness_bug"] = evo_res.get("details", {})
@@ -318,6 +295,52 @@ class RepairMixin(RepairCycleMixin):
             # 2026-11-13 spent 35 cycles on one task and never got past it.
             break
         return report, None
+
+    def _new_pattern(self, state: _RunState, failed_agent: str, category: str, hits: dict[str, str]) -> bool:
+        """A failure category of one agent in at least two different tasks, not yet evolved in this run, of a kind a
+        prompt rule can change (not enforced by the harness, not unclassified)."""
+        return (
+            self.enable_layer4 and len(hits) >= 2 and (failed_agent, category) not in state.seen_evo
+            and category not in HARNESS_ENFORCED_CATEGORIES and category != UNCLASSIFIED_CATEGORY
+        )
+
+    def _evolve_on_pattern(
+        self, state: _RunState, task: dict[str, Any], node_id: str, failed_agent: str, failed_file: str,
+        category: str, hits: dict[str, str], issues_list: list[Any],
+    ) -> dict[str, Any]:
+        """One call of the Evolution Architect on the pattern (several incidents, different files), not one report."""
+        state.seen_evo.add((failed_agent, category))
+        return self._run_evolution_step(
+            {
+                "pattern": {
+                    "category": category,
+                    "occurrences": len(hits),
+                    "tasks": sorted(hits),
+                    "examples": list(hits.values())[:3],
+                    # What each task works on: a split by role needs to see where the failures concentrate.
+                    "roles": {
+                        str(t.get("task_id")): role
+                        for t in state.tasks
+                        if t.get("task_id") in hits and (role := self._task_role(t))
+                    },
+                    # Every role of this agent so far, with how its tasks went: a split needs roles it does
+                    # well beside the ones it fails (30.11: only the failing roles were sent, so no split).
+                    "role_record": self._role_record(state, failed_agent),
+                },
+                "validation_report": {
+                    "status": "FAIL",
+                    "failed_file": failed_file,
+                    "failed_agent": failed_agent,
+                    "issues": _fit_items(issues_list)[:3],
+                },
+                "failed_agent": failed_agent,
+                "agent_failure_count": state.agent_failures[failed_agent],
+                "cycle_index": state.replan_count,
+                "task_id": task.get("task_id"),
+                "target_node": node_id,
+            },
+            tasks_in_memory=state.tasks,
+        )
 
     def _role_record(self, state: _RunState, agent: str) -> dict[str, dict[str, int]]:
         """Per task role of `agent`: tasks done at the first try, done after a repair, failed (open tasks are not

@@ -22,6 +22,7 @@ from adk.orchestration.common import (
     _agent_for_path,
 )
 from adk.orchestration.verification.failure_kinds import _collect_report_issues, _issue_signature
+from adk.tools.verification.findings import PDF, POINTER, kind_of
 
 
 _POINTER_FINDING = re.compile(
@@ -29,9 +30,21 @@ _POINTER_FINDING = re.compile(
 )
 
 
-def _is_pointer_finding(text: str) -> bool:
-    """A finding of the pointer compiler (`ref_compiler`): it concerns the thesis, whatever file it names."""
-    return bool(_POINTER_FINDING.search(text.strip()))
+def _is_pointer_finding(finding: str) -> bool:
+    """A finding of the pointer compiler (`ref_compiler`): it concerns the thesis, whatever file it names. A finding
+    that kept its fields says so itself (F3); plain text (after JSON) is recognised by its wording."""
+    if (kind := kind_of(finding)) is not None:
+        return kind == POINTER
+    return bool(_POINTER_FINDING.search(finding.strip()))
+
+
+def _is_pdf_failure(finding: str) -> bool:
+    """A failure of the PDF build: it gets a `*_PDF` task, which passes only when the PDF compiles (G2). Read from
+    the finding's kind (F3); by its wording only for plain text, because a reworded message turned a PDF failure into
+    a writer's task that passed without compiling (§LVII.10)."""
+    if (kind := kind_of(finding)) is not None:
+        return kind == PDF
+    return any(token in finding.lower() for token in ("pdf", "tectonic", "latex"))
 
 
 class RecoveryMixin:
@@ -48,7 +61,7 @@ class RecoveryMixin:
             and _is_document(str(report.get("failed_file") or ""))
             and not _is_document(target_file)
             and (self.workspace_dir / "results.csv").is_file()
-            and all(_is_pointer_finding(str(i)) for i in issues)
+            and all(_is_pointer_finding(i if isinstance(i, str) else str(i)) for i in issues)
         )
 
     def _tasks_from_audit(self, audit: dict[str, Any], generation: int) -> list[dict[str, Any]]:
@@ -126,12 +139,12 @@ class RecoveryMixin:
         content_findings: list[str] = []
         for issue in audit.get("trigger_issues") or []:
             text = str(issue)
-            if text in handled or _waits_for_results(text) or any(tok in text.lower() for tok in ("tectonic", "latex", "kompilacja pdf", texts.PDF_FAILED.lower())):
+            if text in handled or _waits_for_results(text) or _is_pdf_failure(issue if isinstance(issue, str) else text):
                 continue
             named = [p for p in known_files if re.search(rf"(?<![\w/]){re.escape(Path(p).name)}\b", text)]
             # A finding about a pointer in the thesis names the code file the pointer aims at, but the pointer is
             # the writer's (N bag): on 2026-11-16 "Symbol 'CONFIG' not found in 'config.py'" went to the coder (X6).
-            if named and not _is_pointer_finding(text):
+            if named and not _is_pointer_finding(issue if isinstance(issue, str) else text):
                 target = self._repair_target(named[0])
                 tasks.append(
                     {
@@ -161,9 +174,9 @@ class RecoveryMixin:
                 }
             )
 
-        trigger_raw = " ".join(str(item) for item in (audit.get("trigger_issues") or []))
-        trigger_text = trigger_raw.lower()
-        if any(token in trigger_text for token in ("pdf", "tectonic", "latex")):
+        pdf_failures = [str(i) for i in audit.get("trigger_issues") or [] if _is_pdf_failure(i if isinstance(i, str) else str(i))]
+        if pdf_failures:
+            trigger_raw = " ".join(pdf_failures)
             # §XLII.3.3: the chapter the LaTeX error is in, when the PDF report located it, and the error as written.
             located = re.search(r"thesis\.md#ch(\d+)", trigger_raw)
             tasks.append(
@@ -173,6 +186,7 @@ class RecoveryMixin:
                     "target_node": f"{THESIS_FILE}#ch{located.group(1)}" if located else THESIS_FILE,
                     "assigned_agent": "seed_writer",
                     "status": "TODO",
+                    "compile_pdf": True,  # its verification compiles the PDF (G2)
                 }
             )
         if not tasks:
@@ -210,6 +224,8 @@ class RecoveryMixin:
             _add("wskaźnik", err)
         for issue in audit.get("trigger_issues") or []:
             _add("ustalenie weryfikacji", issue)
+        for finding in audit.get("review_blocking") or []:  # F5: what the reviewer still found blocking at the end
+            _add("recenzja", f"{finding.get('where') or 'eksperyment'}: {finding.get('problem')} Poprawka: {finding.get('fix')}")
         h = self._project_h()
         for vertex in sorted(v for v, x in (h.vertices.items() if h is not None else []) if x.kind == "chapter" and x.state == "stale"):
             _add("rozdział", texts.chapter_left_stale(vertex))  # written against earlier results, never rewritten (§LIII S6)

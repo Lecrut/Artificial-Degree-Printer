@@ -12,14 +12,18 @@ from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import GAPS_SECTION_TITLE
 from adk.orchestration.verification.factual_audit import _chapter_number
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, FRONT_MATTER
+from adk.tools.verification.findings import TEXT, Finding
 from adk.tools.verification.literal_numbers import literature_numbers_without_pointer, project_values, typed_project_numbers
 from adk.tools.verification.ref_compiler import (
     DOUBLED_BACKSLASH,
     DOUBLED_BACKSLASH_FIX,
+    ESCAPED_NEWLINE,
+    ESCAPED_NEWLINE_FIX,
     MATH_OUTSIDE_MATH,
     MATH_OUTSIDE_MATH_FIX,
     bare_math_commands,
     doubled_backslashes,
+    escaped_newlines,
 )
 
 _CHAPTER_HEADING = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
@@ -49,7 +53,11 @@ def text_problem_findings(thesis_text: str) -> dict[int, list[str]]:
     for number, chapter in sorted(chapter_sections(thesis_text).items()):
         heads = [(m.start(), m.group(1)) for m in _SECTION_HEADING.finditer(chapter)]
         hits: dict[tuple[str, str], list[tuple[int, str]]] = {}
-        for problem, located in ((DOUBLED_BACKSLASH, doubled_backslashes(chapter)), (MATH_OUTSIDE_MATH, bare_math_commands(chapter))):
+        for problem, located in (
+            (DOUBLED_BACKSLASH, doubled_backslashes(chapter)),
+            (MATH_OUTSIDE_MATH, bare_math_commands(chapter)),
+            (ESCAPED_NEWLINE, escaped_newlines(chapter)),
+        ):
             for offset, command in located:
                 section = next((s for start, s in reversed(heads) if start <= offset), "")
                 hits.setdefault((section, problem), []).append((offset, command))
@@ -58,9 +66,10 @@ def text_problem_findings(thesis_text: str) -> dict[int, list[str]]:
             line_start = chapter.rfind("\n", 0, offset) + 1
             line_end = chapter.find("\n", offset)
             passage = chapter[max(line_start, offset - 80): min(line_end if line_end >= 0 else len(chapter), offset + 60)]
-            fix = DOUBLED_BACKSLASH_FIX if problem == DOUBLED_BACKSLASH else MATH_OUTSIDE_MATH_FIX
+            fix = {DOUBLED_BACKSLASH: DOUBLED_BACKSLASH_FIX, MATH_OUTSIDE_MATH: MATH_OUTSIDE_MATH_FIX}.get(problem, ESCAPED_NEWLINE_FIX)
             commands = sorted({c for _, c in located})
-            found.setdefault(number, []).append(texts.text_problem_in_section(number, section, problem, commands, passage.strip(), fix))
+            message = texts.text_problem_in_section(number, section, problem, commands, passage.strip(), fix)
+            found.setdefault(number, []).append(Finding(message, kind=TEXT, file="thesis.md", chapter=number, section=section, passage=passage.strip()))
     return found
 
 

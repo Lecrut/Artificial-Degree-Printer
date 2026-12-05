@@ -41,6 +41,29 @@ def test_the_papers_and_the_abstract_left_at_the_top_of_a_result_folder_come_bac
     assert (root / "workspace" / "abstract.json").is_file()
 
 
+def test_every_restored_entry_of_the_bundle_manifest_survives_packing_and_unbundling(tmp_path: Path):
+    """F8 (§LVII.6): packing and resuming read one table, so a workspace file is either restored or knowingly left."""
+    from adk.benchmarks.resume import _unbundle
+    from adk.tools.building.output_bundle import BUNDLE_MANIFEST, organize_benchmark_output_bundle
+
+    run = tmp_path / "run"
+    files = {"src/mod.py": "X = 1\n", "thesis_plodz.cls": "% class\n"}
+    for workspace_rel, _bundle_rel, _restored in BUNDLE_MANIFEST:
+        files[f"{workspace_rel}/fig.png" if workspace_rel == "figures" else workspace_rel] = f"{workspace_rel}\n"
+    for rel, text in files.items():
+        (run / rel).parent.mkdir(parents=True, exist_ok=True)
+        (run / rel).write_text(text, encoding="utf-8")
+    organize_benchmark_output_bundle(run)
+    back = tmp_path / "back"
+    back.mkdir()
+    _unbundle(run, back)
+
+    left = {w for w, _b, restored in BUNDLE_MANIFEST if not restored}
+    expected = {rel for rel in files if rel not in left}
+    assert {p.relative_to(back).as_posix() for p in back.rglob("*") if p.is_file()} == expected
+    assert all((back / rel).read_text(encoding="utf-8") == files[rel] for rel in expected)
+
+
 def test_a_sandbox_is_staged_before_it_can_be_wiped(tmp_path: Path):
     root = _sandbox(tmp_path)
     restore_run_state(stage_source(small_result_folder(tmp_path)), root)

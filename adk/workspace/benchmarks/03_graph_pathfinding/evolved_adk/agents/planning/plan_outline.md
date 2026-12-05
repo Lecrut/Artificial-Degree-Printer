@@ -44,6 +44,7 @@ Names written as `<...>` below are placeholders for your own decisions, never va
   - `baseline_comparison` — the method the proposed one is compared with, on the same data and metrics;
   - `baseline_source` (with `literature`) — the `key` of the paper whose method the baseline reproduces, so the thesis compares the proposed method with published work on our own data; choose a paper whose method can be reimplemented within the experiment's time and packages, and plan that reimplementation as the baseline module. When no paper of the list fits, write `none: <why>` and use a classic method;
   - `metrics` — the names reported in `results.csv`, chosen so they decide the claim;
+  - `hypothesis` — the direction the claim expects, as the rows of `results.csv` will show it: `method` (the name of the proposed method in its `method` column), `baseline` (the baseline's name there), `metric` (one of `metrics`, the one that decides) and `better` (`higher` or `lower`). After the experiment the harness computes from the results whether the hypothesis is confirmed, refuted or undecided; the thesis reports that status, so either outcome is a result;
   - `planned_chapters` — `index`, `title`, `focus` and `role` for every chapter, sized to the document type. Titles are in the language of the document, because they appear in it: Polish for a thesis, English for a `paper`. `role` is one of `introduction` (problem, thesis statement, goals, scope), `literature` (the state of the art from the papers), `method` (the concept, the algorithm, how it was tested, the tools), `experiments` (protocol and results), `conclusions` (whether the claim holds, limitations); it decides what the chapter's writer is given. Titles carry no "Rozdział N:" prefix: the template numbers the chapters.
   - `sections` of every chapter — at least two, each with `title` (no number: the harness numbers them N.1, N.2, …) and `focus` (what that section says). The writer writes the chapter one section per answer, about 800–1100 words each in a thesis and 400–600 in a paper, so the sections decide how much the document says. Plan them for the length of the document type: an engineering thesis (`inzynierska`) runs to about 15–18 thousand words, a master's thesis (`magisterska`) to about 20–25 thousand, a `paper` to about 4–5 thousand — roughly 16–20, 22–28 and 8–10 sections in all. Each section has a subject of its own (a concept, a step of the method, one part of the protocol, one group of results), never a split of one subject into parts.
 - `missing_agent_specialization` (optional): a specialization no registered agent has, if the project truly needs one. Layer 4 creates the specialist, who then implements the modules.
@@ -60,6 +61,8 @@ When `revision` is present the project is already built, the queue ended and mod
 - `failed`: the modules that failed.
 - `implementation`: for every module of the project what its file really is: `state` (`verified` means only that the file passed its own tests, not that it works with the others), `implemented`, `declares` (signatures), `does` (what each function does, said by an auditor who read the code), `matches_interface`, `suspicious`, `lacks_planned` (names the plan declares and the file lacks), `uses`, `used_by`, `tests`, `errors`. You see no bodies.
 - `unresolved_errors`: the last errors of each failed module.
+- `rejected_writes`, when present: for a failed module, the answers of its author that the harness refused before saving, by rule (`rule`, `times`, one `example`). A file that is still a stub may be one whose every answer was refused: then it is not "waiting for an implementation", and the refusals say why.
+- `interface_suspects`, when present: modules whose author was refused many times by the same rule. Judge the interface first: when the refused answers are ordinary, consistent Python and the interface is what they break, change the interface (`status: change`) and say so in `why`.
 - `run_error`: the traceback of the last run of the experiment, when it failed.
 - `earlier_rounds`: your own earlier revisions in this run, each with the modules it changed, added or removed (`status`, `why`) and its `outcome` (`not built`: its plan could not be built, with the reason; `applied`: it was built and the failures came back). Do not reverse a decision of an earlier round (a state encoding, the owner of a responsibility, a module's interface) unless the errors show that decision as the cause: a reversal is a new decision, and its `why` names the error that proves it. A design that was applied and failed again is not wrong for being old; look for what the errors say. The `status` of an earlier round is history, not a default: a module that is `verified` now and is not in `failed` is `keep` this round, whatever its status was before.
 - `sources`: only after you asked for code (see below): the code of the files you named.
@@ -75,6 +78,7 @@ Decide where the cause is: in the module that failed, in a neighbour it calls (a
 
 Rules:
 - A `keep` entry is identical to the old one, word for word.
+- The task is fixed: `thesis_title`, `thesis_statement`, `baseline_comparison`, `baseline_source`, `metrics` and `hypothesis` of `academic_blueprint` are copied unchanged. A redesign repairs the code, never the question the thesis answers.
 - Change as little as the errors demand. Every module you change is redesigned and its tests are written again; everything you keep stays as it is. A module that passed and that the errors do not name stays `keep`, unless it is the cause.
 - Do not remove a module to hide a failure, and do not add one that nothing imports.
 - If nothing in the design is wrong (the failed modules only need to be written again), mark every module `keep`: the harness then re-plans the failed modules itself.
@@ -101,6 +105,7 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
     "baseline_source": "<key of a paper in literature> | none: <why no paper fits>",
     "parameters": "<path>.py",
     "metrics": ["<metryka_1>", "<metryka_2>"],
+    "hypothesis": {"method": "<proposed method as in results.csv>", "baseline": "<baseline as in results.csv>", "metric": "<metryka_1>", "better": "higher | lower"},
     "planned_chapters": [{"index": 1, "title": "<tytuł rozdziału>", "focus": "<zakres rozdziału>", "role": "introduction | literature | method | experiments | conclusions", "sections": [{"title": "<tytuł podrozdziału>", "focus": "<o czym jest>"}]}]
   },
   "revision": {

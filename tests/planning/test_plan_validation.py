@@ -67,6 +67,20 @@ def test_undeclared_uses_duplicate_modules_and_missing_packages_are_violations()
     assert "PACKAGE_UNAVAILABLE" in _rules(code_violations(no_package, _ENTRY)[1])
 
 
+def test_a_method_planned_without_self_is_a_violation_but_static_and_class_methods_are_not():
+    """01 of 4.12 (§LVII.1, G1): `step(action)` without `self` became a stub no instance could call."""
+    env = (
+        '"""Game."""\n\n\nclass Env:\n    """Board."""\n\n'
+        '    def step(action: int) -> int:\n        """One move."""\n\n'
+        '    @staticmethod\n    def size() -> int:\n        """Cells."""\n\n'
+        '    @classmethod\n    def empty(cls) -> "Env":\n        """New game."""\n\n'
+        '    def reset(self) -> None:\n        """Clear."""\n'
+    )
+    found = [v for v in code_violations({**_GOOD, "src/env.py": env}, _ENTRY)[1] if v.rule == "METHOD_WITHOUT_SELF"]
+    assert len(found) == 1 and found[0].vertex == "src/env.py"
+    assert "Env.step" in found[0].detail and "size" not in found[0].detail and "empty" not in found[0].detail
+
+
 def test_planning_returns_violations_to_the_planner_then_builds_h_and_stubs(tmp_path: Path):
     """The module whose interface the code rejects goes back to its author alone (§XVI); then H and the stubs."""
     from adk.mocks.staged import sketch_of

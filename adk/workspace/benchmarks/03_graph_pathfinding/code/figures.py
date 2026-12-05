@@ -1,115 +1,125 @@
-"""Generates the comparison plots from results.csv for the paper using named constants for structural dimensions and visual parameters."""
+"""Generates publication-ready matplotlib figures from the experimental results CSV file."""
 import os
-import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import pandas as pd
 
-NUM_AXES: int = 3
-TICK_LABEL_SIZE: int = 8
-FIG_WIDTH_FACTOR: float = 4.0
-FIG_HEIGHT: float = 4.0
-BAR_WIDTH: float = 0.8
-BAR_ALPHA: float = 0.8
-X_TICK_ROTATION: int = 45
-SAVE_DPI: int = 150
-CENTER_DIVISOR: float = 2.0
-HALF_WIDTH: float = 0.5
-TEXT_HEIGHT_DIVISOR: float = 2.0
+RESULTS_FILE: str = 'results.csv'
+FIGURES_DIR: str = 'figures'
+_DPI: int = 300
+_FIG_SIZE_NODES: tuple[float, float] = (8.0, 5.0)
+_FIG_SIZE_RATIO: tuple[float, float] = (8.0, 5.0)
+_FONT_SIZE_LABELS: int = 12
+_FONT_SIZE_TITLE: int = 14
+_FONT_SIZE_BAR_LABEL: int = 10
+_COLOR_DIJKSTRA: str = '#2E4A7A'
+_COLOR_ASTAR: str = '#C23B3B'
+_HATCH_PATTERN: str = '//'
+_ALPHA_BOX: float = 0.7
+_ALPHA_GRID: float = 0.7
+_ALPHA_BAR: float = 0.8
+_BAR_WIDTH: float = 0.6
+_LABEL_PADDING: int = 3
 
-
-def create_figures() -> None:
-    """Reads `results.csv` from the workspace root and generates comparison plots, writing them to the `figures/` directory."""
-    if not os.path.exists('results.csv'):
+def generate_figures() -> None:
+    """Reads results.csv, aggregates the experimental data, and writes two PNG figures into the figures/ directory.
+    
+    Creates 'expanded_nodes.png' (a box plot of expanded_nodes for dijkstra and weighted_astar) 
+    and 'sub_optimality_ratio.png' (a bar chart of the mean sub_optimality_ratio for weighted_astar 
+    across different weights).
+    """
+    if not os.path.exists(RESULTS_FILE):
         return
-    df = pd.read_csv('results.csv')
+    try:
+        df = pd.read_csv(RESULTS_FILE)
+    except (pd.errors.EmptyDataError, pd.errors.ParserError, FileNotFoundError):
+        return
     if df.empty:
         return
-    if 'setting' not in df.columns:
-        df['setting'] = ''
-    
-    metrics = [m for m in df['metric'].unique() if m in ['expanded_nodes', 'path_cost', 'suboptimality']]
-    if not metrics:
+    os.makedirs(FIGURES_DIR, exist_ok=True)
+    _plot_expanded_nodes(df)
+    _plot_sub_optimality_ratio(df)
+
+def _plot_expanded_nodes(df: pd.DataFrame) -> None:
+    """Creates a box plot comparing expanded_nodes for Dijkstra and Weighted A*."""
+    nodes_df = df[df['metric'] == 'expanded_nodes'].copy()
+    if nodes_df.empty:
         return
-    metrics = metrics[:NUM_AXES]
+    if 'setting' in nodes_df.columns:
+        nodes_df = nodes_df[nodes_df['setting'].isna() | (nodes_df['setting'] == '')]
+    if nodes_df.empty:
+        return
+    dijkstra_data = nodes_df[nodes_df['method'] == 'dijkstra']['value'].dropna().tolist()
+    astar_data = nodes_df[nodes_df['method'] == 'weighted_astar']['value'].dropna().tolist()
+    if not dijkstra_data and (not astar_data):
+        return
+    fig, ax = plt.subplots(figsize=_FIG_SIZE_NODES)
+    data = []
+    labels = []
+    colors = []
+    if dijkstra_data:
+        data.append(dijkstra_data)
+        labels.append('Dijkstra')
+        colors.append(_COLOR_DIJKSTRA)
+    if astar_data:
+        data.append(astar_data)
+        labels.append('Weighted A*')
+        colors.append(_COLOR_ASTAR)
+    if data:
+        bp = ax.boxplot(data, patch_artist=True)
+        ax.set_xticklabels(labels)
+        for patch, color in zip(bp['boxes'], colors):
+            patch.set_facecolor(color)
+            patch.set_alpha(_ALPHA_BOX)
+            if color == _COLOR_ASTAR:
+                patch.set_hatch(_HATCH_PATTERN)
+    ax.set_ylabel('Expanded Nodes', fontsize=_FONT_SIZE_LABELS)
+    ax.set_title('Node Expansion Comparison: Dijkstra vs. Weighted A*', fontsize=_FONT_SIZE_TITLE)
+    ax.grid(axis='y', linestyle='--', alpha=_ALPHA_GRID)
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIGURES_DIR, 'expanded_nodes.png'), dpi=_DPI)
+    plt.close(fig)
 
-    fig, axes = plt.subplots(1, len(metrics), figsize=(FIG_WIDTH_FACTOR * len(metrics), FIG_HEIGHT))
-    if len(metrics) == 1:
-        axes = [axes]
-
-    methods = df['method'].unique().tolist()
-    colors = ['tab:blue', 'tab:orange', 'tab:green', 'tab:red', 'tab:purple', 'tab:brown']
-
-    for ax, metric in zip(axes, metrics):
-        metric_df = df[df['metric'] == metric]
-        if metric_df.empty:
-            ax.set_title(f'{metric} (No Data)')
-            continue
-            
-        has_settings = metric_df['setting'].apply(lambda x: str(x).strip() != '').any()
-        
-        if has_settings:
-            # Convert settings to string for safe sorting, preserving original key for lookup
-            raw_settings = [s for s in metric_df['setting'].unique() if str(s).strip() != '']
-            sorted_settings = sorted(raw_settings, key=lambda x: str(x))
-            
-            all_methods = []
-            for setting in sorted_settings:
-                setting_df = metric_df[metric_df['setting'] == setting]
-                setting_methods = setting_df['method'].unique().tolist()
-                all_methods.extend(setting_methods)
-            all_methods = list(dict.fromkeys(all_methods))
-
-            bar_width = BAR_WIDTH / len(sorted_settings)
-            x_positions = np.arange(len(all_methods))
-            
-            for i, setting in enumerate(sorted_settings):
-                setting_df = metric_df[metric_df['setting'] == setting]
-                values = []
-                for m in all_methods:
-                    row = setting_df[setting_df['method'] == m]
-                    if row.empty:
-                        values.append(0)
-                    else:
-                        values.append(row['value'].mean())
-                
-                offsets = x_positions - (bar_width * len(sorted_settings) / CENTER_DIVISOR) + bar_width * (i + HALF_WIDTH)
-                bars = ax.bar(offsets, values, bar_width, label=f'{setting}', color=colors[i % len(colors)], alpha=BAR_ALPHA)
-                for bar in bars:
-                    height = bar.get_height()
-                    ax.text(bar.get_x() + (bar.get_width() / TEXT_HEIGHT_DIVISOR), height, f'{height:.2f}', ha='center', va='bottom', fontsize=TICK_LABEL_SIZE)
-            
-            ax.set_xticks(x_positions)
-            ax.set_xticklabels(all_methods, rotation=X_TICK_ROTATION, ha='right')
-            ax.set_ylabel(metric)
-            ax.set_title(f'{metric} by Method and Setting')
-            ax.legend()
-        else:
-            values = []
-            for m in methods:
-                row = metric_df[metric_df['method'] == m]
-                if row.empty:
-                    values.append(0)
-                else:
-                    values.append(row['value'].mean())
-            
-            x = np.arange(len(methods))
-            bars = ax.bar(x, values, color=colors[:len(methods)], alpha=BAR_ALPHA)
-            for bar in bars:
-                height = bar.get_height()
-                ax.text(bar.get_x() + (bar.get_width() / TEXT_HEIGHT_DIVISOR), height, f'{height:.2f}', ha='center', va='bottom', fontsize=TICK_LABEL_SIZE)
-            
-            ax.set_xticks(x)
-            ax.set_xticklabels(methods, rotation=X_TICK_ROTATION, ha='right')
-            ax.set_ylabel(metric)
-            ax.set_title(f'{metric} (Aggregate)')
-
-    for ax in axes:
-        ax.tick_params(axis='both', which='major', labelsize=TICK_LABEL_SIZE)
-    plt.tight_layout()
-    
-    if not os.path.exists('figures'):
-        os.makedirs('figures')
-    plt.savefig('figures/comparison_plots.png', dpi=SAVE_DPI, bbox_inches='tight')
+def _plot_sub_optimality_ratio(df: pd.DataFrame) -> None:
+    """Creates a bar chart of mean sub_optimality_ratio for Weighted A* across weights."""
+    ratio_df = df[(df['metric'] == 'sub_optimality_ratio') & (df['method'] == 'weighted_astar')].copy()
+    if ratio_df.empty:
+        return
+    if 'setting' in ratio_df.columns:
+        ratio_df = ratio_df[ratio_df['setting'].notna() & (ratio_df['setting'] != '')]
+    if ratio_df.empty:
+        return
+    weight_groups = {}
+    for _, row in ratio_df.iterrows():
+        setting = row['setting']
+        weight = None
+        if setting:
+            parts = setting.split(';')
+            for part in parts:
+                if '=' in part:
+                    key, val = part.split('=', 1)
+                    if key.strip() == 'weight':
+                        try:
+                            weight = float(val)
+                            break
+                        except ValueError:
+                            continue
+        if weight is not None:
+            if weight not in weight_groups:
+                weight_groups[weight] = []
+            weight_groups[weight].append(row['value'])
+    if not weight_groups:
+        return
+    weights = sorted(weight_groups.keys())
+    means = [sum(weight_groups[w]) / len(weight_groups[w]) for w in weights]
+    fig, ax = plt.subplots(figsize=_FIG_SIZE_RATIO)
+    bars = ax.bar(weights, means, color=_COLOR_ASTAR, alpha=_ALPHA_BAR, width=_BAR_WIDTH)
+    ax.bar_label(bars, fmt='%.3f', padding=_LABEL_PADDING, fontsize=_FONT_SIZE_BAR_LABEL)
+    ax.set_xlabel('Weight (w)', fontsize=_FONT_SIZE_LABELS)
+    ax.set_ylabel('Mean Sub-Optimality Ratio', fontsize=_FONT_SIZE_LABELS)
+    ax.set_title('Path Sub-Optimality of Weighted A* vs. Weight', fontsize=_FONT_SIZE_TITLE)
+    ax.grid(axis='y', linestyle='--', alpha=_ALPHA_GRID)
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIGURES_DIR, 'sub_optimality_ratio.png'), dpi=_DPI)
     plt.close(fig)

@@ -49,3 +49,6 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When testing a metric that is undefined or degenerate for a specific input distribution (such as a single class or constant predictions), assert the exact return value defined by the library's behavior for that case, or skip the test if the metric is documented as undefined, because relying on intuition about what the metric 'should' be leads to failures when the implementation correctly returns the mathematical limit or error value.

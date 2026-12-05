@@ -1,101 +1,90 @@
 import pytest
+from typing import List
 import numpy as np
-from src.evaluation import calculate_metrics
+from evaluation import evaluate_predictions
 
-def test_perfect_detection():
-    """Test that perfect detection yields perfect metrics."""
-    y_true = [1, 1, 1, 1, 0, 0, 0, 0]
-    y_pred = [1, 1, 1, 1, 0, 0, 0, 0]
-    result = calculate_metrics(y_true, y_pred)
-    assert 'precision' in result
-    assert 'recall' in result
-    assert 'f1' in result
-    assert result['precision'] == 1.0
-    assert result['recall'] == 1.0
-    assert result['f1'] == 1.0
+def test_perfect_detection() -> None:
+    """Test case where predictions are perfectly correct (all ones for anomalies, zeros for normal)."""
+    y_true: List[int] = [0, 0, 1, 1]
+    y_pred: List[float] = [0.0, 0.0, 1.0, 1.0]
+    metrics = evaluate_predictions(y_true, y_pred)
+    assert metrics['f1_score'] == 1.0
+    assert metrics['precision'] == 1.0
+    assert metrics['recall'] == 1.0
+    assert 0.0 <= metrics['auc_roc'] <= 1.0
 
-def test_no_detection():
-    """Test that predicting no anomalies yields zero metrics."""
-    y_true = [1, 1, 1, 0, 0, 0, 0, 0]
-    y_pred = [0, 0, 0, 0, 0, 0, 0, 0]
-    result = calculate_metrics(y_true, y_pred)
-    assert result['precision'] == 0.0
-    assert result['recall'] == 0.0
-    assert result['f1'] == 0.0
+def test_perfect_detection_with_scores():
+    """Test with continuous scores that are perfectly separated."""
+    y_true: List[int] = [0, 0, 1, 1]
+    y_pred: List[float] = [0.1, 0.2, 0.9, 0.95]
+    metrics = evaluate_predictions(y_true, y_pred)
+    assert metrics['f1_score'] == 1.0
+    assert metrics['precision'] == 1.0
+    assert metrics['recall'] == 1.0
+    assert metrics['auc_roc'] == 1.0
 
-def test_all_detected_false_positives():
-    """Test scenario where all predictions are positive but only some are true."""
-    y_true = [1, 1, 0, 0, 0, 0, 0, 0]
-    y_pred = [1, 1, 1, 1, 1, 1, 1, 1]
-    result = calculate_metrics(y_true, y_pred)
-    assert result['precision'] == pytest.approx(0.25)
-    assert result['recall'] == pytest.approx(1.0)
-    assert result['f1'] == pytest.approx(0.4)
+def test_no_anomalies():
+    """Test case where y_true has no anomalies (all zeros)."""
+    y_true: List[int] = [0, 0, 0, 0]
+    y_pred: List[float] = [0.1, 0.2, 0.3, 0.4]
+    metrics = evaluate_predictions(y_true, y_pred)
+    assert metrics['f1_score'] == 1.0
+    assert metrics['precision'] == 1.0
+    assert metrics['recall'] == 1.0
+    assert isinstance(metrics['auc_roc'], float)
 
-def test_no_true_positives():
-    """Test scenario where no anomalies are present in ground truth, but some are predicted."""
-    y_true = [0, 0, 0, 0, 0, 0, 0, 0]
-    y_pred = [1, 1, 0, 0, 0, 0, 0, 0]
-    result = calculate_metrics(y_true, y_pred)
-    assert result['precision'] == 0.0
-    assert result['recall'] == 0.0
-    assert result['f1'] == 0.0
+def test_all_false_positives() -> None:
+    """Test case where predictions claim anomalies for all normal points."""
+    y_true: List[int] = [1, 1, 0, 0]
+    y_pred: List[float] = [0.0, 0.0, 0.0, 0.0]
+    metrics = evaluate_predictions(y_true, y_pred)
+    assert metrics['f1_score'] == 0.0
+    assert 0.0 <= metrics['auc_roc'] <= 1.0
 
-def test_no_predicted_positives():
-    """Test scenario where no anomalies are predicted, but some are present."""
-    y_true = [1, 1, 0, 0, 0, 0, 0, 0]
-    y_pred = [0, 0, 0, 0, 0, 0, 0, 0]
-    result = calculate_metrics(y_true, y_pred)
-    assert result['precision'] == 0.0
-    assert result['recall'] == 0.0
-    assert result['f1'] == 0.0
+def test_inverted_predictions():
+    """Test with continuous scores perfectly inverted."""
+    y_true: List[int] = [0, 0, 1, 1]
+    y_pred: List[float] = [0.9, 0.95, 0.1, 0.2]
+    metrics = evaluate_predictions(y_true, y_pred)
+    assert metrics['f1_score'] == 0.0
+    assert metrics['precision'] == 0.0
+    assert metrics['recall'] == 0.0
+    assert metrics['auc_roc'] == 0.0
 
-def test_mixed_detection():
-    """Test a mixed scenario with partial detection."""
-    y_true = [1, 1, 1, 0, 0, 0, 0, 0]
-    y_pred = [1, 1, 0, 1, 0, 0, 0, 0]
-    result = calculate_metrics(y_true, y_pred)
-    expected = 2.0 / 3.0
-    assert result['precision'] == pytest.approx(expected)
-    assert result['recall'] == pytest.approx(expected)
-    assert result['f1'] == pytest.approx(expected)
+def test_partial_detection():
+    """Test with partial correctness."""
+    y_true: List[int] = [0, 1, 0, 1]
+    y_pred: List[float] = [0.6, 0.8, 0.2, 0.4]
+    metrics = evaluate_predictions(y_true, y_pred)
+    assert metrics['precision'] == 0.5
+    assert metrics['recall'] == 0.5
+    assert metrics['f1_score'] == 0.5
+    assert metrics['auc_roc'] == 0.75
 
-def test_input_length_mismatch():
-    """Test behavior when input lists have different lengths.
+def test_mismatched_lengths():
+    """Test that ValueError is raised for mismatched lengths."""
+    y_true: List[int] = [0, 1, 0]
+    y_pred: List[float] = [0.1, 0.2]
+    with pytest.raises(ValueError):
+        evaluate_predictions(y_true, y_pred)
 
-    The interface states 'Both inputs must be lists of the same length'.
-    Since the implementation does not raise ValueError for this case,
-    it likely handles it (e.g., by truncating or padding). This test
-    verifies that the function completes without crashing (no unhandled
-    exceptions like IndexError or TypeError) and returns a valid dict.
-    """
-    y_true = [1, 1]
-    y_pred = [1, 1, 0]
-    try:
-        result = calculate_metrics(y_true, y_pred)
-        assert isinstance(result, dict)
-        assert 'precision' in result
-        assert 'recall' in result
-        assert 'f1' in result
-    except Exception as e:
-        assert isinstance(e, Exception)
+def test_binary_predictions_auc() -> None:
+    """Test AUC calculation for binary predictions (0/1)."""
+    y_true: List[int] = [0, 1]
+    y_pred: List[float] = [0.0, 1.0]
+    metrics = evaluate_predictions(y_true, y_pred)
+    assert 0.0 <= metrics['auc_roc'] <= 1.0
+    y_true2: List[int] = [0, 1]
+    y_pred2: List[float] = [1.0, 0.0]
+    metrics2 = evaluate_predictions(y_true2, y_pred2)
+    assert 0.0 <= metrics2['auc_roc'] <= 1.0
 
-def test_non_binary_values():
-    """Test behavior when input lists contain non-binary values.
-
-    The interface states inputs must contain binary values (0 or 1).
-    Since the implementation does not raise ValueError for this case,
-    it likely handles it (e.g., treating any non-zero as 1 or ignoring).
-    This test verifies that the function completes without crashing
-    and returns a valid dict.
-    """
-    y_true = [1, 2]
-    y_pred = [1, 1]
-    try:
-        result = calculate_metrics(y_true, y_pred)
-        assert isinstance(result, dict)
-        assert 'precision' in result
-        assert 'recall' in result
-        assert 'f1' in result
-    except Exception as e:
-        assert isinstance(e, Exception)
+def test_empty_sequences():
+    """Test with empty sequences."""
+    y_true: List[int] = []
+    y_pred: List[float] = []
+    metrics = evaluate_predictions(y_true, y_pred)
+    assert metrics['f1_score'] == 1.0
+    assert metrics['precision'] == 1.0
+    assert metrics['recall'] == 1.0
+    assert 'auc_roc' in metrics

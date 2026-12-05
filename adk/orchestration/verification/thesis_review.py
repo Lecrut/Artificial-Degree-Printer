@@ -18,6 +18,7 @@ from adk.orchestration.common import THESIS_FILE, _RunState
 from adk.orchestration.verification.thesis_checks import chapter_sections
 from adk.tools.building.literature_engine import current_year, planner_view
 from adk.tools.building.thesis_layout import ABSTRACT_FILE
+from adk.tools.verification.hypothesis import hypothesis_status
 from adk.tools.verification.ref_compiler import compile_symbolic_references
 
 MAX_REVIEW_ROUNDS = 5
@@ -27,6 +28,9 @@ REVIEW_PAYLOAD_CHARS = 60_000  # ~18k tokens: room in a 32k window for the instr
 CONDENSED_CHARS = 1500  # of each chapter's opening and close, for the reading of the whole in parts
 FINDING_TYPES = ("edit_section", "missing_literature", "new_experiment", "change_method")
 _SECTION_TYPES = ("edit_section", "missing_literature")
+# F5 (§LVII.6): what makes a finding blocking is decided here, not by how many there are. Fewer findings than the round
+# before is not a thesis without defects; the loop goes on blocking ones and the review is accepted when none is left.
+BLOCKING_KINDS = ("contradicts_results", "missing_element", "unsupported_claim", "method_error")
 _CHAPTER = re.compile(r"(?:thesis\.md)?#?ch(?:apter)?\s*(\d+)", re.IGNORECASE)
 
 
@@ -50,7 +54,11 @@ def review_findings(output: Any, chapters: set[int], modules: set[str]) -> tuple
             where = f"{THESIS_FILE}#ch{int(m.group(1))}"
         elif where not in modules:
             where = ""  # the experiment as a whole: its entrypoint
-        usable.append({"type": kind, "where": where, "problem": problem, "fix": fix})
+        # A change of the method is blocking by its nature; a text finding only when it says which kind of defect it is.
+        blocking = kind not in _SECTION_TYPES or (
+            str(raw.get("severity") or "").lower() == "blocking" and str(raw.get("blocking_kind") or "") in BLOCKING_KINDS
+        )
+        usable.append({"type": kind, "where": where, "problem": problem, "fix": fix, "blocking": blocking})
     return accepted, usable
 
 
@@ -59,7 +67,8 @@ class ThesisReviewMixin:
 
     def _review_thesis(self, state: _RunState) -> bool:
         """One round of the final review. True when it sent work back (the run loop goes on), False when the thesis
-        stands: accepted, nothing usable found, the same findings as the round before, or the rounds spent."""
+        stands: no blocking finding left, the same findings as the round before, or the rounds spent. In the last two
+        cases the blocking findings still standing stay in `_review_open` and the run ends with them as gaps (F5)."""
         thesis = self.workspace_dir / THESIS_FILE
         if not self.include_docs or not thesis.is_file():
             return False
@@ -91,9 +100,16 @@ class ThesisReviewMixin:
             self.logger.log_event("THESIS_REVIEW_NO_LITERATURE", round=rounds + 1, dropped=len(uncitable))
             findings = [f for f in findings if f["type"] != "missing_literature"]
         self._review_rounds = rounds + 1
+        # F5: minor findings are the author's report, never a round of revision; the verdict alone accepts nothing.
+        if minor := [f for f in findings if not f.get("blocking")]:
+            self.logger.log_event("THESIS_REVIEW_MINOR", round=rounds + 1, findings=minor)
+        findings = [f for f in findings if f.get("blocking")]
+        accepted = not findings
+        # What stands now: listed as gaps if the review stops before it is gone (no progress, rounds spent).
+        self._review_open = findings
         self.logger.log_event("THESIS_REVIEWED", round=rounds + 1, accepted=accepted, findings=findings)
-        print(f"  [RECENZJA {rounds + 1}/{MAX_REVIEW_ROUNDS}] {'przyjęta' if accepted else f'{len(findings)} uwag'}", flush=True)
-        if accepted or not findings:
+        print(f"  [RECENZJA {rounds + 1}/{MAX_REVIEW_ROUNDS}] {'przyjęta' if accepted else f'{len(findings)} uwag blokujących'}", flush=True)
+        if accepted:
             return False
         # Converging means fewer findings: 18, 16, 15, 18 in 02 of 4.12 — every round rewrote and found as much anew.
         counts = getattr(self, "_review_counts", []) + [len(findings)]
@@ -163,6 +179,7 @@ class ThesisReviewMixin:
             "abstract": (self.workspace_dir / ABSTRACT_FILE).read_text(encoding="utf-8") if (self.workspace_dir / ABSTRACT_FILE).is_file() else "",
             "figures": sorted(p.name for p in (self.workspace_dir / "figures").glob("*")) if (self.workspace_dir / "figures").is_dir() else [],
             **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "baseline_source", "metrics", "thesis_type") if blueprint.get(k)},
+            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / "results.csv")) else {}),
             **({"literature": planner_view(papers)} if papers else {}),
             "modules": sorted(v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")),
         }

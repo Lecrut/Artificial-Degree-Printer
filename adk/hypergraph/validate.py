@@ -200,6 +200,20 @@ def _docstring_references(
     return [Violation("DOCSTRING_UNDECLARED", detail, rel, rel) for detail in dict.fromkeys(found)]
 
 
+def _methods_without_self(source: str) -> list[str]:
+    """`Class.method` of every method declared without `self`/`cls` first and without `@staticmethod`: the plan of 01
+    of 4.12 declared `TicTacToeEnvironment.step(action)`, the stubs took no instance, and the gate rejected the
+    coder's correct `step(self, action)` 15 times (§LVII.1, G1)."""
+    found = []
+    for cls in (n for n in ast.parse(source).body if isinstance(n, ast.ClassDef)):
+        for m in (n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))):
+            decorators = {ast.unparse(d).rpartition(".")[2] for d in m.decorator_list}
+            first = (m.args.posonlyargs + m.args.args)[:1]
+            if "staticmethod" not in decorators and not (first and first[0].arg in ("self", "cls")):
+                found.append(f"{cls.name}.{m.name}")
+    return found
+
+
 def code_violations(
     interfaces: dict[str, str], entrypoint: str | None, plots: str | None = None, metrics: list[str] | None = None
 ) -> tuple[dict[str, dict[str, Any]], list[Violation]]:
@@ -225,6 +239,13 @@ def code_violations(
         # The figures module is checked at the end of the run, not in its plan (§XLII.3.5).
         if not Path(rel).name.startswith("test_") and rel != (plots or "").partition(":")[0] and (magic := magic_numbers(source)):
             found.append(Violation("MAGIC_NUMBER", magic_number_detail(magic), rel, rel))
+        if unbound := _methods_without_self(source):
+            found.append(Violation(
+                "METHOD_WITHOUT_SELF",
+                f"{', '.join(unbound)} take no instance: write `self` (or `cls` with @classmethod) as the first parameter, "
+                "or mark the method @staticmethod",
+                rel, rel,
+            ))
     planned_tops = {dotted.split(".")[0] for dotted in modules}
     for rel in specs:
         found += _docstring_references(rel, interfaces[rel], specs, modules, interfaces)

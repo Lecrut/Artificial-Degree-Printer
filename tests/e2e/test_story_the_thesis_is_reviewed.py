@@ -78,7 +78,7 @@ def test_the_red_team_is_heard_its_finding_sends_the_chapter_back(tmp_path: Path
     orch, _h = _planned(tmp_path)
     (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1: Wstęp\nMetoda jest lepsza.\n", encoding="utf-8")
     redteam_answer = {"verdict": "REVISE", "findings": [
-        {"type": "edit_section", "where": "thesis.md#ch1", "problem": "Claims superiority; the method scores 0.", "fix": "Report the zeros and their cause."},
+        {"type": "edit_section", "where": "thesis.md#ch1", "problem": "Claims superiority; the method scores 0.", "fix": "Report the zeros and their cause.", "severity": "blocking", "blocking_kind": "contradicts_results"},
         {"type": "edit_section", "where": "thesis.md#ch9", "problem": "p", "fix": "f"},  # no such chapter: dropped
     ]}
     orch._redteam_findings = orch._usable_redteam_findings(redteam_answer)
@@ -107,6 +107,20 @@ def test_a_finding_is_usable_only_with_a_place_a_problem_and_a_fix():
     assert MAX_REVIEW_ROUNDS == 5
 
 
+def test_only_blocking_findings_send_the_thesis_back_and_minor_ones_are_reported(tmp_path: Path) -> None:
+    """F5 (§LVII.6): "fewer findings" is not "no defects" — the thesis is accepted when no blocking finding is left."""
+    minor = {"type": "edit_section", "where": "thesis.md#ch1", "problem": "Could be clearer.", "fix": "f", "severity": "minor"}
+    unnamed = {"type": "edit_section", "where": "thesis.md#ch1", "problem": "p", "fix": "f", "severity": "blocking"}  # no kind
+    method = {"type": "change_method", "where": "core.py", "problem": "p", "fix": "f"}  # blocking by its nature
+    _, findings = review_findings({"findings": [minor, unnamed, _edit("a"), method]}, {1}, {"core.py"})
+    assert [f["blocking"] for f in findings] == [False, False, True, True]
+
+    orch, state, _ = _reviewing(tmp_path, [[minor]])
+    seen = len(orch.logger.events_path.read_text(encoding="utf-8").splitlines()) if orch.logger.events_path.exists() else 0
+    assert orch._review_thesis(state) is False and orch._review_open == []  # accepted, nothing left open
+    assert [e["event"] for e in _events(orch, seen) if e["event"] == "THESIS_REVIEW_MINOR"] == ["THESIS_REVIEW_MINOR"]
+
+
 def _reviewing(tmp_path: Path, answers: list[list[dict]]):
     """An orchestrator whose reviewer answers each round with the next list of findings; sends nothing back for real."""
     from adk.orchestration.common import _RunState
@@ -126,12 +140,12 @@ def _reviewing(tmp_path: Path, answers: list[list[dict]]):
 
 
 def _edit(problem: str) -> dict:
-    return {"type": "edit_section", "where": "thesis.md#ch1", "problem": problem, "fix": "f"}
+    return {"type": "edit_section", "where": "thesis.md#ch1", "problem": problem, "fix": "f", "severity": "blocking", "blocking_kind": "contradicts_results"}
 
 
 def test_the_review_stops_when_two_rounds_leave_as_many_findings(tmp_path: Path) -> None:
     """02 of 4.12: 18, 16, 15, 18 findings — each round rewrote the chapters and found as much anew (§LVI P9)."""
-    lit = {"type": "missing_literature", "where": "thesis.md#ch1", "problem": "p", "fix": "f"}
+    lit = {"type": "missing_literature", "where": "thesis.md#ch1", "problem": "p", "fix": "f", "severity": "blocking", "blocking_kind": "missing_element"}
     # different places each round, so the older rule (the same places as the round before) does not decide
     orch, state, _ = _reviewing(tmp_path, [[_edit("a"), _edit("b")], [lit], [_edit("d"), lit]])
     (orch.workspace_dir / "literature.json").write_text('[{"key": "smith2020", "title": "T"}]', encoding="utf-8")
@@ -192,7 +206,9 @@ def test_a_review_that_never_converges_stops_and_revises_only_the_named_sections
     result = orch.run("Zbuduj moduł walidacji parametrów")
 
     events = _events(orch, seen)
-    assert result["status"] == "COMPLETED" and agents.flaws_left == set()
+    # F5 (§LVII.6): the findings the loop could not close are not dropped, they end the run as gaps of the review
+    assert result["status"] == "COMPLETED_WITH_GAPS" and result["reason"] == "REVIEW_BLOCKING_LEFT" and agents.flaws_left == set()
+    assert any(g["kind"] == "recenzja" for g in result["gaps"])
     assert [e["counts"] for e in events if e["event"] == "THESIS_REVIEW_NO_PROGRESS"] == [[1, 1, 1]]
     assert len([e for e in events if e["event"] == "THESIS_REVIEWED"]) == 3 < MAX_REVIEW_ROUNDS
     review_calls = [json.loads(line) for line in orch.logger.trace_jsonl_path.read_text(encoding="utf-8").splitlines()[traced:]]

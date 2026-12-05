@@ -271,6 +271,23 @@ def test_the_designer_gets_the_audit_the_plan_and_the_errors_and_no_body(tmp_pat
         assert [k for k in sorted(sent) if f"`{k}`" not in prompt] == [], agent
 
 
+def test_the_designer_sees_the_refused_answers_and_is_asked_about_the_interface(tmp_path: Path) -> None:
+    """F1 (§LVII.6): in 01 of 4.12 the designer saw only "the file is still a stub" and kept the interface three times;
+    the 15 refusals of `step(self, action)` that kept it a stub never reached it."""
+    orch, plan_out, state = _project(tmp_path)
+    plan_out["_plan"] = _base_plan()
+    calls = _agents(orch, plan_out, lambda payload, _n: _split_outline(payload["current_outline"]))
+    refusal = "Write rejected: the answer breaks the specification.\n- API_SIGNATURE [src/mod_b.py]: helper_b(self) breaks the interface ()"
+    for _ in range(3):
+        orch._count_rejected_write("src/mod_b.py", refusal)
+    orch._redesign_failed(state, ["src/mod_b.py"])
+
+    revision = next(p for a, p, _k in calls if a == "plan_outline")["revision"]
+    assert revision["rejected_writes"]["src/mod_b.py"][0]["rule"] == "API_SIGNATURE"
+    assert revision["rejected_writes"]["src/mod_b.py"][0]["times"] == 3
+    assert "src/mod_b.py: 3 answers" in revision["interface_suspects"][0]
+
+
 def test_the_tests_of_what_uses_a_redesigned_module_are_verified_again(tmp_path: Path) -> None:
     def change_mod_a(payload: dict, _n: int) -> dict:
         current = payload["current_outline"]
@@ -625,3 +642,22 @@ def test_a_kept_module_whose_reason_orders_work_or_is_given_work_by_a_change_is_
         "src/figures.py": {"status": "keep", "why": "It works."},
     }
     assert _kept_but_involved(quiet) == []
+
+
+def test_a_redesign_may_not_change_the_question_the_thesis_answers(tmp_path: Path) -> None:
+    """F6 (§LVII.6): the claim, the compared methods and the metrics stay as planned whatever the results show."""
+    import copy
+
+    from adk.orchestration.planning.outline import outline_of
+
+    _orch, plan_out, _state = _project(tmp_path)
+    old = outline_of(plan_out["outline"])
+    old["academic_blueprint"].update({"thesis_statement": "A beats B on accuracy.", "metrics": ["accuracy"]})
+    answer = _split_outline(plan_out["outline"])
+    new, decisions = outline_of(answer), decisions_of(answer)
+    new["academic_blueprint"] = copy.deepcopy(old["academic_blueprint"])
+    new["academic_blueprint"]["thesis_statement"] = "A  beats B on accuracy."  # whitespace only: the same
+    assert revision_violations(old, new, decisions, set()) == []
+    new["academic_blueprint"].update({"thesis_statement": "A matches B.", "metrics": ["latency"]})
+    found = [v for v in revision_violations(old, new, decisions, set()) if "fixed part of the task" in v]
+    assert [v.split("]")[0] for v in found] == ["REVISION [academic_blueprint.thesis_statement", "REVISION [academic_blueprint.metrics"]

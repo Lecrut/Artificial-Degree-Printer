@@ -149,4 +149,5 @@ def _collect_report_issues(report: dict[str, Any]) -> list[str]:
     for supervisor in (report.get("supervisors") or {}).values():
         if isinstance(supervisor, dict):
             items.extend(supervisor.get("issues") or [])
-    return list(dict.fromkeys(str(item).strip() for item in items if str(item).strip()))
+    # A finding that is already clean text stays the object it is, with its fields (F3).
+    return list(dict.fromkeys(item if isinstance(item, str) and item == item.strip() else str(item).strip() for item in items if str(item).strip()))

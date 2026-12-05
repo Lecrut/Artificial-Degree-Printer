@@ -24,12 +24,8 @@ import zipfile
 from pathlib import Path
 
 from adk.orchestration.run.snapshots import STATE_FILES
+from adk.tools.building.output_bundle import BUNDLE_MANIFEST, CLASS_DIR, CLASS_PATTERNS, CODE_DIR
 
-# Rendered from thesis.md and the results: the run builds them again.
-_DERIVED = {"thesis.compiled.md", "thesis.compiled.tex", "thesis.tex", "thesis.html", "thesis.pdf", "thesis.compiled.pdf"}
-# Left at the top of a result folder by `output_bundle`: the run's papers (without them the resumed run had no citation
-# keys and the final review asked for citations five rounds in a row, 02 of 4.12, §LVI P6) and the abstract.
-_ROOT_FILES = ("literature.json", "abstract.json")
 _SKIP = shutil.ignore_patterns("logs", "__pycache__", ".ruff_cache", ".pytest_cache", "llm_interactions.*")
 
 
@@ -120,20 +116,20 @@ def stage_source(source: str | Path) -> Path:
 
 
 def _unbundle(source: Path, workspace: Path) -> None:
-    """Inverse of `output_bundle`: code/ -> root, thesis sources and class files -> root, results -> root, and the
-    workspace files the bundle leaves at the top of the folder (`_ROOT_FILES`)."""
-    for name in _ROOT_FILES:
-        if (source / name).is_file():
-            shutil.copy2(source / name, workspace / name)
-    if (source / "code").is_dir():
-        shutil.copytree(source / "code", workspace, dirs_exist_ok=True)
-    for path in (source / "thesis").glob("*") if (source / "thesis").is_dir() else []:
-        if path.is_file() and path.name not in _DERIVED:
-            shutil.copy2(path, workspace / path.name)
-    if (source / "results" / "results.csv").is_file():
-        shutil.copy2(source / "results" / "results.csv", workspace / "results.csv")
-    if (source / "results" / "figures").is_dir():
-        shutil.copytree(source / "results" / "figures", workspace / "figures", dirs_exist_ok=True)
+    """Inverse of `output_bundle`, by its manifest (`BUNDLE_MANIFEST`): code/ -> root, class files -> root, and every
+    entry marked restored back to its workspace path; what the run renders again stays behind."""
+    if (source / CODE_DIR).is_dir():
+        shutil.copytree(source / CODE_DIR, workspace, dirs_exist_ok=True)
+    for path in [p for pattern in CLASS_PATTERNS for p in (source / CLASS_DIR).glob(pattern)]:
+        shutil.copy2(path, workspace / path.name)
+    for workspace_rel, bundle_rel, restored in BUNDLE_MANIFEST:
+        src = source / bundle_rel
+        if not restored:
+            continue
+        if src.is_dir():
+            shutil.copytree(src, workspace / workspace_rel, dirs_exist_ok=True)
+        elif src.is_file():
+            shutil.copy2(src, workspace / workspace_rel)
 
 
 def restore_run_state(source: str | Path, sandbox_root: str | Path) -> dict[str, int | str]:

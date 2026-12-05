@@ -12,6 +12,7 @@ from adk.orchestration import agent_texts as texts
 from adk.orchestration.run.routing import _canonical_path
 from adk.hypergraph.build import CHAPTER_ROLES, planned_sections, spec_from_stub
 from adk.tools.verification.contract_check import is_contract_module
+from adk.tools.verification.hypothesis import hypothesis_problems
 
 _NAME = re.compile(r"[A-Za-z_][\w.]*")
 _KEYWORD = re.compile(r"(?:async\s+)?(?:class|def|function|const|constant)\s+", re.I)
@@ -206,6 +207,8 @@ def outline_violations(
     source = str(blueprint.get("baseline_source") or "").strip()
     if need_chapters and literature_keys and source not in literature_keys and not source.lower().startswith("none:"):
         found.append(texts.outline_baseline_source(source, sorted(literature_keys)))
+    if need_chapters:  # F6: the hypothesis the results settle names a declared metric and a direction
+        found += hypothesis_problems(blueprint.get("hypothesis"), list(blueprint.get("metrics") or []))
     for i, ch in enumerate(blueprint.get("planned_chapters") or [] if need_chapters else [], 1):
         role = ch.get("role") if isinstance(ch, dict) else None
         if role not in CHAPTER_ROLES:

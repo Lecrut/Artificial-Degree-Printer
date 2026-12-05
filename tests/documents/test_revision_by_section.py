@@ -70,3 +70,39 @@ def test_a_repair_naming_no_section_asks_for_the_changed_sections_only(tmp_path:
                                 "assigned_agent": "seed_writer", "repair_of": "T1"}, "SML")
 
     assert len(calls) == 1 and texts.REVISE_CHANGED_SECTIONS_ONLY.strip() in calls[0]["task"]["description"]
+
+
+def test_a_repair_may_answer_with_edits_of_the_named_passages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """F2 (§LVII.6): the edited passage changes and nothing else of the text is touched."""
+    orch, calls = _writer_orch(tmp_path, monkeypatch)
+    _written(orch)
+    before = (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8")
+    monkeypatch.setattr(orch, "_call_agent", lambda _md, payload, **_k: calls.append(payload) or {
+        "output": {"edits": [{"find": "Stary cel.", "replace": "Nowy cel."}], "summary": "s"}
+    })
+
+    orch._execute_builder_step({
+        "task_id": "T1_FIX1", "target_node": "thesis.md#ch1", "assigned_agent": "seed_writer", "repair_of": "T1",
+        "description": "Fix thesis.md#ch1: thesis.md, Chapter 1, section 1.2 -- the aim overstates the result",
+    }, "SML")
+
+    assert (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8") == before.replace("Stary cel.", "Nowy cel.")
+
+
+def test_edits_that_do_not_apply_leave_the_text_as_it_was_and_say_why(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from adk.orchestration.common import MaterializationError
+
+    orch, _calls = _writer_orch(tmp_path, monkeypatch)
+    _written(orch)
+    before = (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8")
+    cases = {
+        "occurs 2 times": [{"find": "Stary", "replace": "Nowy"}],
+        "is not in thesis.md": [{"find": "Brak takiego zdania.", "replace": "x"}],
+        "drops the heading": [{"find": "### 1.3 Układ\nStary układ.", "replace": "Nowy układ."}],
+        "needs 'find'": [{"replace": "x"}],
+    }
+    for reason, edits in cases.items():
+        # the first edit applies, the second does not: nothing of the answer is saved
+        with pytest.raises(MaterializationError, match=reason):
+            orch._materialize_workspace_artifact("thesis.md", {"edits": [{"find": "Stary cel.", "replace": "Nowy cel."}, *edits]})
+        assert (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8") == before

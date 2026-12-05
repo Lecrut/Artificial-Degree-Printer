@@ -16,6 +16,7 @@ from adk.tools.verification import (
 )
 from adk.orchestration.common import _fit_items
 from adk.orchestration.verification.failure_kinds import _collect_report_issues
+from adk.tools.verification.findings import PDF, Finding
 
 
 _ROMAN = {"i": 1, "v": 5, "x": 10}
@@ -27,6 +28,7 @@ _TEX_CHAPTER = re.compile(r"^\\chapter\*?\{")
 _TEX_SECTION = re.compile(r"^\\section\*?\{")
 _MD_CHAPTER = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
 LINE_SHOWN = 200
+_UNDEFINED_AT = re.compile(r"^l\.\d+ .*?(\\[A-Za-z@À-ž]+)\s*$", re.MULTILINE)
 
 
 def pdf_error_location(log_text: str, workspace: Path) -> str:
@@ -47,7 +49,11 @@ def pdf_error_location(log_text: str, workspace: Path) -> str:
     if heading_index == 0 or heading_index > len(headings):
         return texts.pdf_error_outside_chapters(shown, m.group(3).strip())
     chapter = _chapter_number(headings[heading_index - 1]) or heading_index
-    return texts.pdf_error_in_chapter(chapter, shown, m.group(3).strip())
+    error = m.group(3).strip()
+    # TeX prints the input line up to the token it could not resolve: `l.207 ...Z-score\ndla` names `\ndla` (G3).
+    undefined = _UNDEFINED_AT.search(log_text) if "Undefined control sequence" in error else None
+    named = texts.undefined_latex_command(undefined.group(1)) if undefined else ""
+    return texts.pdf_error_in_chapter(chapter, shown, error) + named
 
 
 def _error_excerpt(log_text: str, context: int = 6) -> str:
@@ -171,7 +177,7 @@ class FactualAuditMixin:
             "chapters_missing": chapters_missing,
             "symbolic_errors": symbolic_errors,
             "csv_columns": csv_columns,
-            "trigger_issues": [str(item) for item in trigger_issues],
+            "trigger_issues": trigger_issues,  # as they are: a finding keeps its kind (F3)
         }
         write_json_state(self.state_dir / "factual_audit.json", audit)
         return audit
@@ -183,7 +189,7 @@ class FactualAuditMixin:
             return None
         thesis_md = self.workspace_dir / "thesis.md"
         if not thesis_md.exists():
-            return {"status": "FAIL", "issues": [texts.NO_THESIS_FOR_PDF]}
+            return {"status": "FAIL", "issues": [Finding(texts.NO_THESIS_FOR_PDF, kind=PDF, file="thesis.md")]}
         try:
             from adk.benchmarks.tasks import BenchmarkTaskSpec
             from adk.tools.building.thesis_publisher import build_latex_source, compile_latex_to_pdf
@@ -209,7 +215,7 @@ class FactualAuditMixin:
             pdf_path = self.workspace_dir / "thesis.pdf"
             compiled = compile_latex_to_pdf(tex_path, pdf_path)
         except Exception as exc:
-            return {"status": "FAIL", "issues": [f"{texts.PDF_FAILED}: {exc}"]}
+            return {"status": "FAIL", "issues": [Finding(f"{texts.PDF_FAILED}: {exc}", kind=PDF, file="thesis.md")]}
         if compiled and pdf_path.exists() and pdf_path.read_bytes()[:5] == b"%PDF-":
             return None
         log_path = self.workspace_dir / "logs" / "tectonic.log"
@@ -217,4 +223,7 @@ class FactualAuditMixin:
         located = pdf_error_location(full_log, self.workspace_dir)
         log_text = _error_excerpt(full_log) if full_log else texts.NO_TECTONIC_LOG
         # §XLII.3.3: the place first — three rebuilds of 02 (28.11) got only the tail of the log and changed nothing.
-        return {"status": "FAIL", "issues": [f"{texts.PDF_FAILED}.{' ' + located if located else ''}\n{log_text}"]}
+        # F3: the failure says it is the PDF's, so the queue rebuild gives it a `*_PDF` task checked by compiling (G2)
+        # whatever its message says; the wording used to decide that (§LVII.10).
+        message = f"{texts.PDF_FAILED}.{' ' + located if located else ''}\n{log_text}"
+        return {"status": "FAIL", "issues": [Finding(message, kind=PDF, file="thesis.md")]}

@@ -16,6 +16,7 @@ from adk.tools.building import edit_ast_node
 from adk.tools.building.ast_editor import MODULE_ALIASES, declared_names, split_existing_symbols, whole_module_loss
 from adk.orchestration.building.document_write import DocumentWriteMixin, _chapters_lost
 from adk.orchestration.building.import_hints import importable_names, own_declarations
+from adk.tools.verification.ref_compiler import escaped_newlines
 from adk.tools.verification.test_runner import undefined_names
 from adk.orchestration.common import (
     available_package_imports,
@@ -69,6 +70,7 @@ class WriteGateMixin(DocumentWriteMixin):
             self._apply_builder_output(node_path, llm_output, originals, str((writer or {}).get("agent") or ""))
             self._enforce_spec_on_write(originals, llm_output)  # σ in the project hypergraph is the contract (A5)
             self._reject_undefined_names(originals)
+            self._reject_escaped_newlines(originals)
         except MaterializationError:
             for dest, before in originals.items():
                 if before is None:
@@ -96,6 +98,23 @@ class WriteGateMixin(DocumentWriteMixin):
             found += [texts.undefined_name(rel, line, name, imports.get(name), own.get(name)) for line, name in missing]
         if found:
             raise MaterializationError(texts.undefined_names_rejected(found))
+
+    def _reject_escaped_newlines(self, originals: dict[Path, str | None]) -> None:
+        """Text with a new `\\n` meant as a line break is not saved: LaTeX reads it as an undefined command (02 of
+        4.12, `\\ndla` in TikZ, three PDF repairs that never saw it; §LVII.2, G3). Only what the answer added counts,
+        so an old fault elsewhere in the document does not reject someone else's answer."""
+        found: list[str] = []
+        for dest, before in originals.items():
+            if dest.suffix != ".md" or not dest.is_file():
+                continue
+            text = dest.read_text(encoding="utf-8", errors="replace")
+            old = {hit for _, hit in escaped_newlines(before or "")}
+            for offset, hit in escaped_newlines(text):
+                if hit not in old:
+                    line_start = text.rfind("\n", 0, offset) + 1
+                    found.append(f"«{text[max(line_start, offset - 60): offset + 40].strip()}» ({hit})")
+        if found:
+            raise MaterializationError(texts.escaped_newlines_rejected(list(dict.fromkeys(found))))
 
     def _planned_names(self, rel: str) -> set[str] | None:
         """Names the plan's interface declares for module `rel` (None: the plan has no interface for it)."""

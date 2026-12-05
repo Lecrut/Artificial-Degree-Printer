@@ -63,6 +63,30 @@ def undefined_names_rejected(found: list[str]) -> str:
     )
 
 
+def escaped_newlines_rejected(found: list[str]) -> str:
+    return (
+        "The text has a literal \\n where you meant a line break; LaTeX reads \\n followed by a word as an undefined "
+        "command and the PDF does not compile. Nothing from this answer was saved. Inside a TikZ node or a table cell "
+        "write \\\\ (two backslashes) for a line break; in prose start a new line. Fix every place below and return the "
+        "answer again in the same format:\n- " + "\n- ".join(found)
+    )
+
+
+def interface_suspect(vertex: str, rule: str, times: int) -> str:
+    """F1 (§LVII.6): the question a redesign starts from when one rule refused the author's answers again and again."""
+    return (
+        f"{vertex}: {times} answers of its author were refused by {rule}. Before deciding the file only needs an "
+        "implementation, judge whether its interface is what is wrong (see rejected_writes): when the refused answers "
+        "agree with each other and with ordinary Python, change the interface."
+    )
+
+
+def undefined_latex_command(command: str) -> str:
+    """The command TeX could not resolve, named for the writer (02 of 4.12 saw only the passage and moved words)."""
+    hint = " It is \\n meant as a line break: write \\\\ inside a TikZ node or a table cell." if command.startswith("\\n") else ""
+    return f" The undefined command is {command}.{hint}"
+
+
 def malformed_ast_edit(keys: list[str]) -> str:
     return (
         f"ast_edits element without the required 'symbol' or 'code' (it has keys: {keys}); every element is "
@@ -583,7 +607,8 @@ def revise_section_task(description: str, number: str, title: str) -> str:
     return (
         f"{description}\nThis call revises ONLY section {number} ({title}). Its current text is in `existing_content`: "
         "change in it what the findings above say about this section and keep the rest of it word for word. Return "
-        f"the whole revised section under the title \"{number} {title}\". The other sections are not yours in this call."
+        "the edits of the passages you change ('edits': [{find, replace}], Form C), or the whole revised section under "
+        f"the title \"{number} {title}\" when it needs content it does not have. The other sections are not yours in this call."
     )
 
 
@@ -611,6 +636,25 @@ def critic_task(numbered: str) -> str:
 
 def pdf_task(log: str) -> str:
     return f"Compiling thesis.pdf failed. Fix the passage of thesis.md named below so that LaTeX builds. {log}"
+
+
+def text_edit_malformed(i: int) -> str:
+    return f"edit {i}: needs 'find' (a passage of thesis.md, copied exactly) and 'replace' (its new text, may be empty)"
+
+
+def text_edit_not_unique(i: int, find: str, count: int) -> str:
+    quoted = find if len(find) <= 80 else find[:77] + "..."
+    if count == 0:
+        return f"edit {i}: 'find' {quoted!r} is not in thesis.md; copy the passage exactly as it stands in 'existing_content'"
+    return f"edit {i}: 'find' {quoted!r} occurs {count} times in thesis.md; quote more of the passage around it so it occurs once"
+
+
+def text_edit_drops_heading(i: int, heading: str) -> str:
+    return f"edit {i}: 'replace' drops the heading {heading!r} that 'find' holds; keep every heading line"
+
+
+def text_edits_rejected(problems: list[str]) -> str:
+    return "Nothing of the answer was saved: " + "; ".join(problems) + "."
 
 
 def thesis_rewrite_drops_chapters(lost: list[int]) -> str:
@@ -753,6 +797,14 @@ def redesign_status_mismatch(rel: str, status: str, reason: str) -> str:
 
 def redesign_keep_changed(rel: str) -> str:
     return f"REVISION [{rel}]: status keep, but its entry in the outline differs from the old one (purpose, depends_on or provides); say change, or restore the entry."
+
+
+def redesign_task_constant(field: str) -> str:
+    return (
+        f"REVISION [academic_blueprint.{field}]: a fixed part of the task — the topic, the claim, the compared methods and "
+        "the metrics stay as planned whatever the results; copy it unchanged. A hypothesis the results do not confirm is a "
+        "valid result of the thesis, not a reason to change the question."
+    )
 
 
 def redesign_keep_asks_for_work(rel: str, why: str) -> str:

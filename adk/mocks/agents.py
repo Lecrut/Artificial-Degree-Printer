@@ -24,6 +24,9 @@ _LATER_SECTION = re.compile(r"(writes|revises) ONLY section (\d+\.(\d+)) \(([^)]
 MOCK_SECTIONS = [{"title": "Zakres", "focus": "o czym jest rozdział"}, {"title": "Omówienie", "focus": "rozwinięcie"}]
 
 
+_BARE_MATH = " Łącznie daje to 5 \\times 3 pomiarów."
+
+
 def later_section(payload: dict[str, Any]) -> dict[str, Any] | None:
     """A writer's answer to a call for section N.k with k > 1: that section only, in a few plain sentences. The first
     section's call is answered with the whole chapter, so a planted mistake stays until the verification."""
@@ -177,10 +180,12 @@ class SimulatedAgents:
                 self.review_readings = getattr(self, "review_readings", 0) + 1
                 chapter = (self.review_readings - 1) % last + 1
                 finding = {"type": "edit_section", "where": f"thesis.md#ch{chapter}",
-                           "problem": f"W podrozdziale {chapter}.2 wywód jest powierzchowny.", "fix": "Rozwinąć argumentację."}
+                           "problem": f"W podrozdziale {chapter}.2 wniosek nie wynika z wyników.", "fix": "Oprzeć wniosek na tabeli wyników.",
+                           "severity": "blocking", "blocking_kind": "unsupported_claim"}
                 return {"verdict": "REVISE", "findings": [finding], "summary": "Jedna uwaga."}
             if last and self._flaw("reviewer_sends_back"):
-                finding = {"type": "edit_section", "where": f"thesis.md#ch{last}", "problem": "The conclusions repeat the analysis.", "fix": "Settle the thesis statement."}
+                finding = {"type": "edit_section", "where": f"thesis.md#ch{last}", "problem": "The conclusions do not settle the thesis statement.", "fix": "Settle the thesis statement.",
+                           "severity": "blocking", "blocking_kind": "missing_element"}
                 return {"verdict": "REVISE", "findings": [finding], "summary": "One chapter to revise."}
             return {"verdict": "ACCEPT", "findings": [], "summary": "The thesis can be defended."}
         if agent.endswith("researcher"):
@@ -210,6 +215,8 @@ class SimulatedAgents:
                 "parameters": next((rel for rel in sc.interfaces() if rel.endswith("config.py")), ENTRYPOINT.partition(":")[0]),
                 "baseline_source": next((p["key"] for p in payload.get("literature") or [] if p.get("key")), "none: no papers were found"),
                 "metrics": list(sc.metrics),
+                # F6: the mock experiments write `proposed` and `baseline` rows; the first metric decides.
+                **({"hypothesis": {"method": "proposed", "baseline": "baseline", "metric": sc.metrics[0], "better": "higher"}} if sc.metrics else {}),
                 "planned_chapters": chapters if sc.name != "default" else [
                     {"index": 1, "title": "Wstęp i formalizacja problemu", "role": "introduction", "sections": MOCK_SECTIONS},
                     {"index": 2, "title": "Przegląd literatury i stan wiedzy", "role": "literature", "sections": MOCK_SECTIONS},
@@ -400,7 +407,10 @@ class SimulatedAgents:
             # place it (chapter, section, passage) and the repair revise that section alone (§LVI P3/P4).
             chapter = section["section_title"].partition(".")[0]
             if chapter != "1" and "writes ONLY" in str(payload["task"]["description"]) and self._flaw("writer_bare_math_in_section"):
-                section = {**section, "section_content": section["section_content"] + " Łącznie daje to 5 \\times 3 pomiarów."}
+                section = {**section, "section_content": section["section_content"] + _BARE_MATH}
+            if "revises ONLY" in str(payload["task"]["description"]) and _BARE_MATH in str(payload.get("existing_content") or ""):
+                # F2: the repair edits the one passage the finding names instead of writing the section again
+                return {"edits": [{"find": _BARE_MATH, "replace": " Łącznie daje to $5 \\times 3$ pomiarów."}], "summary": "Math in $...$."}
             return section
         return with_method_diagram(self._writer_answer(payload, first), payload)
 

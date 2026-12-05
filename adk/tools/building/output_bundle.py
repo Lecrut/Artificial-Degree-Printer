@@ -20,6 +20,31 @@ from adk.tools.building.thesis_publisher import (
 )
 from adk.tools.verification.ref_compiler import compile_symbolic_references
 
+# F8 (§LVII.6): one table of where a workspace file goes in the result folder. `organize_benchmark_output_bundle` moves
+# by it and `resume._unbundle` puts back by it, so a file added here is packed and restored alike (a file known to only
+# one side was lost on resume: the papers, 02 of 4.12, §LVI P6).
+# (workspace path, path in the result folder, restored on resume: False for what the run renders again or only logs)
+BUNDLE_MANIFEST: tuple[tuple[str, str, bool], ...] = (
+    ("thesis.md", "thesis/thesis.md", True),
+    ("references.bib", "thesis/references.bib", True),
+    ("thesis.pdf", "thesis/thesis.pdf", False),
+    ("thesis.html", "thesis/thesis.html", False),
+    ("thesis.compiled.md", "thesis/thesis.compiled.md", False),
+    ("thesis.tex", "thesis/thesis.tex", False),
+    ("thesis.compiled.tex", "thesis/thesis.compiled.tex", False),
+    ("results.csv", "results/results.csv", True),
+    ("figures", "results/figures", True),
+    ("literature.json", "literature.json", True),
+    ("abstract.json", "abstract.json", True),
+    ("llm_interactions.md", "logs/llm_interactions.md", False),
+    ("llm_interactions.jsonl", "logs/llm_interactions.jsonl", False),
+    ("agent_trace.jsonl", "logs/agent_trace.jsonl", False),
+)
+# By pattern, both ways too: the code with its package paths is moved to code/, the template's class files are copied
+# to thesis/.
+CODE_DIR = "code"
+CLASS_DIR, CLASS_PATTERNS = "thesis", ("*.cls", "*.sty")
+
 
 def _entry_file(w_dir: Path, code_dir: str, entrypoint: str | None) -> str:
     rel = str(entrypoint or "").partition(":")[0]
@@ -135,7 +160,7 @@ def organize_benchmark_output_bundle(task_dir: Path | str, spec: BenchmarkTaskSp
     if not root.exists():
         return {}
 
-    code_dir = root / "code"
+    code_dir = root / CODE_DIR
     thesis_dir = root / "thesis"
     results_dir = root / "results"
     logs_dir = root / "logs"
@@ -145,7 +170,7 @@ def organize_benchmark_output_bundle(task_dir: Path | str, spec: BenchmarkTaskSp
 
     # 1. Code files (*.py) with their package paths (2026-11-20: only the root was copied, `src/` was lost and
     # `code/` stayed empty).
-    not_code = {"code", "thesis", "results", "logs", "evolved_adk", "figures", "__pycache__", ".ruff_cache"}
+    not_code = {CODE_DIR, "thesis", "results", "logs", "evolved_adk", "figures", "__pycache__", ".ruff_cache"}
     for p in sorted(root.rglob("*.py")):
         rel = p.relative_to(root)
         if not p.is_file() or not_code & set(rel.parts) or p.name == "adk_benchmark_summary.py":
@@ -159,56 +184,29 @@ def organize_benchmark_output_bundle(task_dir: Path | str, spec: BenchmarkTaskSp
             if parent != Path(".") and (root / parent).is_dir() and not any((root / parent).iterdir()):
                 (root / parent).rmdir()
 
-    # 2. Thesis & academic docs and template class assets
-    thesis_files = [
-        "thesis.pdf",
-        "thesis.html",
-        "thesis.md",
-        "thesis.compiled.md",
-        "thesis.tex",
-        "thesis.compiled.tex",
-        "references.bib",
-    ]
-    for name in thesis_files:
-        src = root / name
-        if src.exists() and src.is_file():
-            dest = thesis_dir / name
-            if dest.exists():
-                dest.unlink()
-            shutil.move(str(src), str(dest))
+    # 2. The files of the manifest: thesis sources and renderings, results, figures, logs.
+    for src_rel, dest_rel, _restored in BUNDLE_MANIFEST:
+        src, dest = root / src_rel, root / dest_rel
+        if src == dest or not src.exists():
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.is_dir():
+            shutil.rmtree(dest)
+        elif dest.exists():
+            dest.unlink()
+        shutil.move(str(src), str(dest))
+    if (results_dir / "figures").is_dir():  # the thesis compiles from thesis/ and needs its figures there
+        shutil.copytree(str(results_dir / "figures"), str(thesis_dir / "figures"), dirs_exist_ok=True)
 
-    # Also preserve/copy .cls and .sty class files to thesis_dir
-    for cls_p in list(root.glob("*.cls")) + list(root.glob("*.sty")):
+    # 3. The template's class files are copied: the workspace keeps them for a later compilation.
+    for cls_p in [p for pattern in CLASS_PATTERNS for p in root.glob(pattern)]:
         if cls_p.is_file():
-            dest = thesis_dir / cls_p.name
+            dest = root / CLASS_DIR / cls_p.name
             if dest.exists():
                 dest.unlink()
             shutil.copy2(str(cls_p), str(dest))
 
     # One PDF of the thesis: thesis/thesis.pdf. A copy in the task folder went out of step with it (2026-11-18).
-
-    # 3. Results & Empirical Data
-    if (root / "results.csv").exists():
-        dest = results_dir / "results.csv"
-        if dest.exists():
-            dest.unlink()
-        shutil.move(str(root / "results.csv"), str(dest))
-
-    if (root / "figures").exists() and (root / "figures").is_dir():
-        dest_figures = results_dir / "figures"
-        if dest_figures.exists():
-            shutil.rmtree(dest_figures)
-        shutil.move(str(root / "figures"), str(dest_figures))
-        shutil.copytree(str(dest_figures), str(thesis_dir / "figures"), dirs_exist_ok=True)
-
-    # 4. Telemetry and LLM Logs
-    for name in ("llm_interactions.md", "llm_interactions.jsonl", "agent_trace.jsonl"):
-        src = root / name
-        if src.exists() and src.is_file():
-            dest = logs_dir / name
-            if dest.exists():
-                dest.unlink()
-            shutil.move(str(src), str(dest))
 
     # Clean up intermediate compiled pdf if left behind
     for stray_pdf in list(root.glob("thesis.compiled.pdf")) + list(thesis_dir.glob("thesis.compiled.pdf")):

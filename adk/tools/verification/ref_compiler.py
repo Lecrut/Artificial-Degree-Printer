@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from adk.core.models import resolve_adk_path
+from adk.tools.verification.findings import POINTER, TEXT, Finding
 from adk.tools.verification.results_format import SETTING, canonical_setting, row_key, split_selector
 from adk.tools.verification.test_runner import iter_workspace_python_files
 
@@ -227,8 +228,20 @@ DOUBLED_BACKSLASH = "Doubled backslash before a command"
 DOUBLED_BACKSLASH_FIX = "write a single backslash, the document does not compile."
 MATH_OUTSIDE_MATH = "Math command outside math mode"
 MATH_OUTSIDE_MATH_FIX = "wrap every mathematical expression in $...$ (inline) or $$...$$ (display); LaTeX fails otherwise."
+ESCAPED_NEWLINE = "Literal \\n (an escaped line break) where LaTeX reads a command"
+ESCAPED_NEWLINE_FIX = (
+    "\\n is no line break in LaTeX, it compiles to an undefined command; inside a TikZ node or a table cell write \\\\ "
+    "(two backslashes), in prose start a new line."
+)
 # Problems of the text itself, found over the whole document; `thesis_checks.text_problem_findings` places them.
-TEXT_PROBLEMS = (DOUBLED_BACKSLASH, MATH_OUTSIDE_MATH)
+TEXT_PROBLEMS = (DOUBLED_BACKSLASH, MATH_OUTSIDE_MATH, ESCAPED_NEWLINE)
+# LaTeX commands that begin with `n`: `\node`, `\noindent`, `\neq` are commands, `\ndla` is a JSON escape of a line break.
+_N_COMMANDS = frozenset(
+    "newline newpage noindent nobreak nolinebreak nopagebreak normalsize normalfont nonumber nolimits nocite null "
+    "newcommand newenvironment newtheorem newlength newcounter numberline nameref node nu ne neq neg nabla not notin "
+    "ni natural nexists nearrow nwarrow nleq ngeq nless ngtr nmid nparallel nsubseteq nsupseteq nleftarrow nrightarrow".split()
+)
+_ESCAPED_N = re.compile(r"(?<!\\)\\n(?![A-Za-z])|(?<!\\)\\(n[A-Za-zÀ-ž]+)")
 
 _MATH_REGIONS = re.compile(
     r"```[\s\S]*?```|`[^`\n]+`|\\(?:texttt|verb)\{[^}]*\}|\$\$[\s\S]*?\$\$|(?<!\\)\$[^$\n]+?(?<!\\)\$"
@@ -253,6 +266,12 @@ def bare_math_commands(text: str) -> list[tuple[int, str]]:
 
 def doubled_backslashes(text: str) -> list[tuple[int, str]]:
     return [(m.start(), m.group(0)) for m in re.finditer(r"\\{2,}[A-Za-z]+", text)]
+
+
+def escaped_newlines(text: str) -> list[tuple[int, str]]:
+    """(offset, text) of every `\\n` a model meant as a line break (`\\ndla`, `\\n$X$`), math and TikZ included: 02 of
+    4.12 had four in two TikZ figures and three PDF repairs never saw them (§LVII.2, G3)."""
+    return [(m.start(), m.group(0)) for m in _ESCAPED_N.finditer(text) if not m.group(1) or m.group(1) not in _N_COMMANDS]
 
 
 def compile_symbolic_references(
@@ -455,6 +474,10 @@ def compile_symbolic_references(
     if bare_math:
         errors.append(f"{MATH_OUTSIDE_MATH} ({', '.join(bare_math[:5])}): {MATH_OUTSIDE_MATH_FIX}")
 
+    escaped = sorted({found for _, found in escaped_newlines(text)})
+    if escaped:
+        errors.append(f"{ESCAPED_NEWLINE} ({', '.join(escaped[:5])}): {ESCAPED_NEWLINE_FIX}")
+
     # Check balanced TikZ environments if present
     tikz_begins = len(re.findall(r"\\begin\{tikzpicture\}", compiled_text))
     tikz_ends = len(re.findall(r"\\end\{tikzpicture\}", compiled_text))
@@ -485,6 +508,8 @@ def compile_symbolic_references(
         compiled_out = d_path.with_name(f"{d_path.stem}.compiled{d_path.suffix}")
         compiled_out.write_text(compiled_text, encoding="utf-8")
 
+    # F3 (§LVII.6): each finding says what it is, so routing does not have to guess it from the wording.
+    errors = [Finding(e, kind=TEXT if e.startswith(TEXT_PROBLEMS) else POINTER, file=d_path.name) for e in errors]
     return {
         "status": "PASS" if not errors else "FAIL",
         "errors": errors,

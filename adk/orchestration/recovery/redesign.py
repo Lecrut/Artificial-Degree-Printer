@@ -37,6 +37,7 @@ ATTEMPTS_PER_ROUND = 2  # tries per round a run may spend, whether or not they e
 _RUN_ERROR_CHARS = 800
 _ERRORS_PER_VERTEX = 3
 SOURCES_CHARS = 8000  # of each file the designer asked to read
+SUSPECT_REFUSALS = 3  # answers refused by one rule on one vertex after which its interface is in question (F1)
 
 
 def _users_closure(h: Hypergraph, modules: set[str]) -> set[str]:
@@ -185,6 +186,14 @@ class RedesignMixin:
             "unresolved_errors": {v: [e[:600] for e in _latest_errors(h.vertices[v].history)[:_ERRORS_PER_VERTEX]] for v in failed},
             **({"run_error": run_error[:_RUN_ERROR_CHARS]} if run_error else {}),
         }
+        # F1 (§LVII.6): the answers the gate refused, by rule. A file left a stub because every answer was refused
+        # read as "not implemented yet" (01 of 4.12); the same rule refused again and again asks about the interface.
+        refused = {v: rows for v in failed if (rows := self._rejected_writes(v))}
+        if refused:
+            revision["rejected_writes"] = refused
+            suspects = [texts.interface_suspect(v, e["rule"], e["times"]) for v, rows in refused.items() for e in rows if e["times"] >= SUSPECT_REFUSALS]
+            if suspects:
+                revision["interface_suspects"] = suspects
         if earlier := self.__dict__.get("_redesign_history"):
             # §XXXI P2: without its own earlier decisions the designer turned "string states" of round 1 into "numpy arrays"
             # in round 2, and both were built.

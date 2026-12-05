@@ -12,7 +12,7 @@ from adk.orchestration.building.writer_context import results_view
 from adk.orchestration.verification.factual_audit import _chapter_number, _error_excerpt, pdf_error_location
 from adk.tools.building.doc_editor import _extract_canonical_chapter_num, _extract_subsection_nums
 from adk.tools.building.template_manager import render_template_latex
-from adk.tools.verification.ref_compiler import compile_symbolic_references
+from adk.tools.verification.ref_compiler import compile_symbolic_references, escaped_newlines
 
 
 def test_a_latex_error_of_the_run_is_located_in_its_chapter_of_a_thesis_template(tmp_path: Path):
@@ -26,6 +26,22 @@ def test_a_latex_error_of_the_run_is_located_in_its_chapter_of_a_thesis_template
     (tmp_path / "thesis.tex").write_text("\n".join(tex), encoding="utf-8")
     located = pdf_error_location("x\nerror: thesis.tex:8: Package PGF Math Error\ny", tmp_path)
     assert "thesis.md#ch2" in located and "below=of" in located
+
+
+def test_an_undefined_command_is_named_and_an_escaped_line_break_is_explained(tmp_path: Path):
+    """02 of 4.12 (G3): the repair saw only the passage of `\\ndla` and moved words around for three generations."""
+    (tmp_path / "thesis.md").write_text("## Rozdział 1: Wstęp\nA.\n", encoding="utf-8")
+    tex = ["\\documentclass{x}", "\\begin{document}", "\\chapter{Wstęp}", "\\node (z) {Z-score\\ndla};", "\\end{document}"]
+    (tmp_path / "thesis.tex").write_text("\n".join(tex), encoding="utf-8")
+    log = "error: thesis.tex:4: Undefined control sequence\n! Undefined control sequence.\nl.4 \\node (z) {Z-score\\ndla\n"
+    located = pdf_error_location(log, tmp_path)
+    assert "The undefined command is \\ndla." in located and "write \\\\" in located
+
+
+def test_an_escaped_line_break_is_a_text_problem_but_latex_commands_on_n_are_not():
+    text = "\\node (a) {Dane\\n$X$}; \\node (b) {Z-score\\ndla}; \\noindent $a \\neq b$, \\newline \\nu"
+    assert [hit for _, hit in escaped_newlines(text)] == ["\\n", "\\ndla"]
+    assert escaped_newlines("tekst \\\\ndla w tabeli") == []  # a doubled backslash is its own problem
 
 
 def test_the_pdf_repair_gets_the_error_not_the_tail_of_the_log():

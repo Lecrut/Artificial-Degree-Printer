@@ -40,11 +40,14 @@ Return strictly one valid JSON object, nothing outside it:
       "type": "edit_section | missing_literature | new_experiment | change_method",
       "where": "thesis.md#ch<N> | <module>.py",
       "problem": "<what is wrong, with the passage or the numbers, e.g. Chapter 5 claims 'znacząca przewaga' but the difference on the declared metric is smaller than the standard deviation>",
-      "fix": "<what the chapter must say or what the experiment must measure instead>"
+      "fix": "<what the chapter must say or what the experiment must measure instead>",
+      "severity": "blocking | minor",
+      "blocking_kind": "contradicts_results | missing_element | unsupported_claim | method_error (blocking only)"
     }
   ]
 }
 ```
 - `edit_section` / `missing_literature`: `where` = `thesis.md#ch<N>` (the chapter numbers are in the headings of `compiled_docs`).
 - `new_experiment` / `change_method`: `where` = a module of `code_files`, or empty for the experiment as a whole.
-- `"verdict": "ACCEPT"` with no findings when the thesis could be defended as it is.
+- `severity`: `blocking` when the thesis cannot be defended with it (`blocking_kind`: `contradicts_results` — the text disagrees with the results; `missing_element` — something the thesis needs is absent; `unsupported_claim` — nothing supports the claim; `method_error` — the method, the baseline or the experiment is wrong, every `new_experiment` and `change_method`), `minor` for wording, style or depth. Only blocking findings send the thesis back.
+- `"verdict": "ACCEPT"` with no blocking findings when the thesis could be defended as it is.

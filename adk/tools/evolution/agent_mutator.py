@@ -29,6 +29,15 @@ _HARNESS_TOPICS = re.compile(
     r"(?i)\b(?:triple[- ]?quot\w*|potrójn\w*|cudzysł\w*|indent\w*|wcięc\w*|parenthes\w*|bracket\w*|nawias\w*"
     r"|sys\.path|'files'|\"files\"|src\.\s*prefix|prefiks\w*\s+src)"
 )
+# E4 (§LVII.5): the plan is the contract the harness enforces; a rule teaching an agent to doubt or bypass it fights the
+# gate. 01 of 4.12 gave the coder "read the actual source code … the planned interface specification can be inaccurate".
+_DOUBTS_THE_PLAN = re.compile(
+    r"(?i)\b(?:plan\w*|interface\w*|specification\w*|spec|contract\w*|stub\w*|interfejs\w*|specyfikacj\w*|kontrakt\w*)\b"
+    r"[^.;]{0,60}\b(?:can|may|might|could|is|are|be)\s+(?:be\s+)?(?:inaccurate|wrong|incorrect|outdated|unreliable|mistaken)"
+    r"|\b(?:ignore|bypass|deviate from|override|disregard|do not trust|don't trust|instead of)\b[^.;]{0,30}"
+    r"\b(?:the\s+)?(?:plan\w*|planned interface|specification|interface|contract)"
+    r"|\b(?:actual|real) (?:source )?code\b[^.;]{0,60}\b(?:instead of|rather than|over|not)\b[^.;]{0,30}\b(?:plan|interface|specification)"
+)
 
 
 def _tokens(text: str) -> set[str]:
@@ -78,6 +87,8 @@ def rule_rejection_reason(rule: str, forbidden_names: set[str], existing_rules: 
         return "encodes a symptom (error code, exception type, line number) instead of a working method"
     if _HARNESS_TOPICS.search(rule):
         return "concerns what the harness enforces (syntax, answer shape, imports)"
+    if _DOUBTS_THE_PLAN.search(rule):
+        return "teaches the agent to doubt or bypass the planned interface, which the harness enforces as the contract"
     for old in existing_rules:
         if _similarity(rule, old) >= 0.6 or _paraphrase_overlap(rule, old) >= PARAPHRASE_OVERLAP:
             return f"repeats an existing rule: {old[:80]}"

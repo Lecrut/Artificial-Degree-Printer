@@ -82,10 +82,15 @@ def _attributes_used(tree: ast.Module, rel: str, modules: dict[str, str]) -> lis
     return used
 
 
+def _without_instance(params: list[str]) -> list[str]:
+    return params[1:] if params[:1] in (["self"], ["cls"]) else params
+
+
 def _compatible(want: dict[str, Any], got: dict[str, Any]) -> bool:
     """A callable keeps its promise when every planned parameter is still there, in the planned order, and every
     parameter it now requires was required by the plan (anything added has a default)."""
-    planned, actual = want.get("params") or [], got.get("params") or []
+    # The instance parameter is not part of the promise: a plan that forgot `self` must not reject code that has it (G1).
+    planned, actual = (_without_instance(want.get("params") or []), _without_instance(got.get("params") or []))
     return actual[: len(planned)] == planned and set(got.get("required") or []) <= set(want.get("required") or [])
 
 

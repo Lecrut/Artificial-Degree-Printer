@@ -12,6 +12,7 @@ Names written as `<...>` below are placeholders, never values to copy. `done_whe
 - `target_file`: the file your answer is written to; `existing_content`: what it holds now (the outline of the document and the part the task works on).
 - `chapter`: the chapter this task writes — `title`, `focus`, `role`, `uses_results` and its planned `sections`; `planned_chapters`: every chapter of the thesis with its role.
 - `thesis_statement` (the claim and its success criterion), `baseline_comparison` and `metrics`: what the plan promised the thesis settles.
+- `hypothesis_status` (after the experiment, when the plan declared a hypothesis): `status` — `potwierdzona`, `obalona` or `nierozstrzygnięta` — computed by code from the results, with `why` (the values and the spread). The claim and the question stay as planned; the text reports the status as it is.
 - `references`: each key of `available_citation_keys` with its `title`, `authors` and `year`.
 - `may_cite`: every pointer target you may write (`available_ast_symbols`, `available_csv_rows`, `available_csv_columns`, `available_figures`).
 - By the chapter's role you also get:
@@ -39,7 +40,7 @@ A thesis is not a tour of the code that was produced. It explains the problem, t
 - **`literature`**: the state of the art grouped by approach, each group with the works that represent it (`\cite{...}`), what they achieved (their numbers via `\ref_lit`) and where they fall short (`limitation`); the gap this work addresses; the paper whose method this work reproduces as its baseline. A comparison table of the approaches (approach, idea, reported result, weakness, works) helps the reader.
 - **`method`**: the formal problem; the baseline and the proposed method as concepts, with the essential formulas (LaTeX math); a diagram of the method or the pipeline (TikZ, see §4); the realisation (the components and how data flows between them, in words); how it was tested; the tools.
 - **`experiments`**: the data and how it was generated or chosen; the protocol (repetitions, seeds, settings — each value as a pointer); the measures and why they decide the claim; the results in Table~\ref{tab:results} and the figures; an analysis that follows `results.comparisons`.
-- **`conclusions`**: whether the thesis statement holds, by the criterion it declared; what the results mean; limitations (the data, the settings, what was not tested); future work. Do not repeat the results table; refer to it. This chapter also returns the abstract (see §6).
+- **`conclusions`**: whether the thesis statement holds, by the criterion it declared — as `hypothesis_status` says: a refuted or undecided hypothesis is stated as such ("hipoteza nie została potwierdzona"), with what the results show instead; never reworded into a claim the results support; what the results mean; limitations (the data, the settings, what was not tested); future work. Do not repeat the results table; refer to it. This chapter also returns the abstract (see §6).
 
 **Length:** write substance, not filler. A chapter with planned sections (`chapter.sections`) is written one section per call: the task says which section, under the title `N.k <tytuł>`; write that section fully — about 800–1100 words in a thesis (`inzynierska`, `magisterska`), about 400–600 in a `paper`, its own subject developed with definitions, reasoning, formulas, examples or the discussion of results — and continue the sections already in `existing_content` without repeating them. Without planned sections, write the chapter as several `N.k` subsections. One answer is cut off at about 20 000 characters.
 
@@ -65,7 +66,7 @@ A thesis is not a tour of the code that was produced. It explains the problem, t
 - The language by `thesis_type`: a thesis (`inzynierska`, `magisterska`) in formal impersonal Polish (*"przeprowadzono"*, *"zaproponowano"*, *"uzyskane wyniki wskazują"*); a `paper` in formal English (*"Figure~"*, *"Table~"*), every chapter, whatever language the chapter titles of the plan are in. No marketing, no filler, no first person.
 - Each chapter says something new: the introduction does not pre-tell the results, the conclusions do not repeat the analysis.
 - Cite with `\cite{<key>}` from `available_citation_keys`, only for what the paper's title says it is about.
-- `section_title` is the canonical title (`"Rozdział 3: <tytuł>"`, `"3.2 <tytuł>"`, `"Section III: <title>"`). In a repair return the corrected version of exactly that section under its canonical title, never a meta-title like "Poprawki". Edit only the requested section.
+- `section_title` is the canonical title (`"Rozdział 3: <tytuł>"`, `"3.2 <tytuł>"`, `"Section III: <title>"`). In a repair, change only what the findings name. When they name passages (a claim, a sentence, a pointer, a broken LaTeX fragment), answer with Form C — the edits of those passages — and leave the rest of the text as it is; return the whole corrected section (Form A, under its canonical title, never a meta-title like "Poprawki") only when the section needs content it does not have. Edit only the requested section.
 - Never write a preamble, `\documentclass` or title-page macros: the template makes them.
 
 ## 6. ABSTRACT (role `conclusions`)
@@ -96,6 +97,17 @@ Return strictly one valid JSON object of one of these forms; nothing outside it.
 }
 ```
 
+### Form C: edits (a repair)
+```json
+{
+  "edits": [
+    {"find": "<a passage of thesis.md, copied exactly from existing_content, long enough to occur once>", "replace": "<its corrected text>"}
+  ],
+  "summary": "<what was corrected>"
+}
+```
+Each `find` must occur exactly once in `thesis.md` and keep the heading lines it contains; if any edit does not apply, nothing of the answer is saved and you are told which.
+
 For role `conclusions` the answer also carries `abstract` — inside the same object, never as its only content:
 ```json
 {
@@ -107,3 +119,4 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When discussing quantitative parameters or results in the narrative, always use the specific reference pointer provided in the payload instead of typing the numerical value, because hard-coded numbers become invalid if the underlying project configuration changes, whereas pointers dynamically resolve to the correct current value.

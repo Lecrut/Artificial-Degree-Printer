@@ -254,6 +254,7 @@ OUTPUT_SCHEMA = (
     "literature_review_section + section_title + research_stage",
     "section_title + section_content",
     "sections[{section_title, section_content}]",
+    "edits[{find, replace}] (thesis.md)",
 )
 # Keys that describe an answer rather than carry an artifact.
 _METADATA_KEYS = {

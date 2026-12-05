@@ -92,12 +92,6 @@ def signature_replace(name: str, old: str, new: str) -> Callable[[dict[str, Any]
     return change
 
 
-def constant_adds(line: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
-    def change(sketch: dict[str, Any]) -> dict[str, Any]:
-        return {**sketch, "constants": [*sketch.get("constants", []), line]}
-    return change
-
-
 def imports_add(line: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
     def change(sketch: dict[str, Any]) -> dict[str, Any]:
         return {**sketch, "imports": [*sketch.get("imports", []), line]}

@@ -17,6 +17,7 @@ from adk.orchestration.building.interface_view import interface_for_test, interf
 from adk.orchestration.building.writer_context import writer_material
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S
 from adk.tools.building.thesis_publisher import _parse_bibtex_items
+from adk.tools.verification.hypothesis import hypothesis_status
 from adk.tools.verification.results_format import row_key
 
 
@@ -178,6 +179,8 @@ class ContextMixin:
             # What the chapters have to say, as approved in the plan: the introduction states the thesis, the experiments
             # compare with the baseline on these metrics, the conclusions settle the thesis (§XXXVIII.3).
             **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "metrics") if blueprint.get(k)},
+            # F6: whether the results confirm the hypothesis is computed, not judged by the writer.
+            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / "results.csv")) else {}),
             "template_name": blueprint.get("template_name", "thesis_plodz"),
             **self._literature_slice(),
         }

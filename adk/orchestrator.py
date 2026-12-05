@@ -241,6 +241,10 @@ class NeuroSymbolicOrchestrator(
             # The whole thesis read with its values (§XLI.5 C): its findings send sections or the method back.
             if self._review_thesis(state):
                 continue
+            if open_findings := getattr(self, "_review_open", []):
+                # F5 (§LVII.6): a review that stopped with blocking findings is no accepted thesis; they are its gaps.
+                closing = self._finalize_with_gaps({"review_blocking": open_findings}, final_report)
+                return state.outcome(status="COMPLETED_WITH_GAPS", reason="REVIEW_BLOCKING_LEFT", gaps=closing["gaps"], validation_report=final_report)
 
             if not self._check_hitl_gate(
                 gate_name="GATE_3_DEFENSE_APPROVAL",

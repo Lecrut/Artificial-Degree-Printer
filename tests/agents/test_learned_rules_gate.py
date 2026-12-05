@@ -27,6 +27,24 @@ def test_rules_from_the_2026_11_13_run_are_rejected() -> None:
     assert rule_rejection_reason("Use sys.path manipulation so imports resolve.", names, [])
 
 
+def test_a_rule_teaching_to_doubt_the_plan_is_rejected_and_the_planners_rules_of_4_12_pass() -> None:
+    """E4 (§LVII.5): the coder of 01 of 4.12 learned that the plan "can be inaccurate"; the plan is the contract."""
+    doubt = (
+        "When interacting with another module's API, read the actual source code of that module to verify parameter "
+        "lists and return types before writing your implementation, because the planned interface specification can be "
+        "inaccurate or the actual implementation may differ from the plan."
+    )
+    assert "doubt or bypass" in str(rule_rejection_reason(doubt, set(), []))
+    assert rule_rejection_reason("If the tests disagree, ignore the planned interface and follow the tests.", set(), [])
+    planner = (
+        "When describing the outputs or metrics of an experiment or figure, explicitly verify that every declared metric "
+        "is computable for every method being compared, because declaring a metric that is impossible to compute creates "
+        "an unimplementable interface."
+    )
+    assert rule_rejection_reason(planner, set(), []) is None
+    assert rule_rejection_reason("Before writing a test, read the docstring of the planned interface and test only the behaviour it promises.", set(), []) is None
+
+
 def test_a_planners_rule_about_docstrings_and_a_reason_naming_the_failure_pass() -> None:
     """30.11: two rules of `plan_module` were refused for the word "docstring" (its contract, no check of the harness)
     and a rule of the coder for "…, because omitting a member causes runtime AttributeError" (§XLIX)."""
@@ -148,10 +166,10 @@ def test_evolution_waits_for_a_pattern_across_tasks(tmp_path: Path):
     # §XXVII: every task gets both author repairs (no `Q3` shortcut for a vertex of H); the first one's pattern is
     # still one task, so no evolution.
     assert actions[:3] == ["FAST_FIX", "FAST_FIX", "SKIPPED_NO_PATTERN"]
-    # The sixth cycle is the architect's own decision (the mock splits an agent with many failures); the third
-    # task repeats the same category and gets no second rule.
-    assert not actions[5].startswith("SKIPPED")
-    assert len(evolutions) == 1
+    # E1 (§LVII.5): the pattern is judged when it appears — at the first fast repair of the second task (cycle 4), not
+    # once that task has used up its fast repairs; its full cycle then finds the rule already given.
+    assert actions[3] == "FAST_FIX" and actions[5] == "SKIPPED_SAME_FAILURE"
+    assert len(evolutions) == 1 and evolutions[0]["cycle_index"] == 4
     pattern = evolutions[0]["pattern"]
     assert pattern["category"] == "pytest:AssertionError" and pattern["occurrences"] == 2
     assert len(pattern["examples"]) == 2

@@ -60,6 +60,7 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-12-02 | **Człowiek w pętli i własna praca z viewera → §LIV** | prośba użytkownika: wklejony temat pracy, agent sam decyduje, czy dopytać (pytania z opcjami), bramki promotora przez viewer, checkbox „pytaj użytkownika” w panelu uruchamiania, zakładka Pytania na żywo | **wdrożone: kanał `core/human.py`, agent `topic_interviewer`, `--experiment`/`--ask-human`, viewer (§LIV.2, 643/643); otwarte: §LIV.3** |
 | 2026-12-03 | **Praca za krótka: puste strony i rozdział pisany podrozdziałami → §LV** | zgłoszenie użytkownika: ~4 tys. słów na 23–39 stronach, połowa pustych | **wdrożone: `openany` i jedna pusta strona, `sections` w planie, writer po podrozdziale; otwarte: §LV.4** |
 | 2026-12-04 | **Audyt wznowionego przebiegu 02 z 4.12 (`COMPLETED_WITH_GAPS`) → §LVI** | ucięta naprawa rozdziału zapisana jako jeden podrozdział, błąd całego dokumentu obciąża każdy rozdział, budżet zjadany przez recenzję, pusta pula literatury po wznowieniu, recenzja bez zbieżności | **wdrożone W1–W8 (W8 w wersji okrojonej), mocki 4.12; otwarte: §LVI.8** |
+| 2026-12-04 | **Audyt XXXI — przebieg 01–03 z 4.12 (`cabbage`, `qwen3.8:27b`, commit `e0a2f65`) → §LVII** | 03 `PASS` (13 przeplanowań); 01 `COMPLETED_WITH_GAPS` (10 luk): plan zapisał metody klasy bez `self`, bramka `API_SIGNATURE` egzekwowała zepsuty plan (15× odrzucony poprawny kod), `SPEC_KEPT` odwrócił winę; 02 `COMPLETED_WITH_GAPS` (1 luka): `\n` z JSON-a w węzłach TikZ, naprawy `*_PDF` z werdyktem PASS bez kompilacji | **wdrożone 2026-12-05 (§LVII.9): G1–G4, E1, E4, F1, F2, F3 (krok 1), F5, F6, F8, F9, dług techniczny z §LVII.7; F4 i F7 do sprawdzenia; mocki z nagrań (§LVII.8)** |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -6338,4 +6339,192 @@ Kontrakt `results.csv` (`method,metric,value` + `std_dev,n_runs`, jeden wiersz n
 ## §LVI.9. Autor edytuje kolejkę na żywo (2026-12-04)
 
 Viewer (panel „Kolejka” na Na żywo, `viewer/ARCHITECTURE.md` §9d) pisze zmiany do `state/queue_edits/`; `SchedulerMixin._task_order` przed wyborem każdego zadania woła `_apply_author_edits` (`run/author_edits.py`, kanał plików `core/queue_edits.py`, wzór jak `core/human.py`). Operacje: `remove` (tylko `TODO`/`WAITING` → `REMOVED`), `first` (przed pierwszym otwartym), `add` (zadanie `A<n>`, `by_author`, `texts.author_request_task`, tylko na wierzchołku `code`/`entry`/`test`/`chapter` z treścią). `by_author` jak `review_round`: nie zwiększa `attempts`, w builderze idzie ścieżką poprawki podrozdziałów. Każda zmiana → `QUEUE_EDITED {id, op, task_id, accepted, reason?}`. `run()` czyści zaległe pliki. Test: `tests/e2e/test_story_the_author_edits_the_queue.py` (prośba na rozdziale 2 czeka na `results.csv` jak każde zadanie — zgodnie z H).
+
+# §LVII. Audyt XXXI — przebieg 01–03 z 4.12 (`cabbage`, `qwen3.8:27b`, commit `e0a2f65`)
+
+Źródła: `adk/workspace/benchmarks/0{1,2,3}_*/logs/events.jsonl`, `llm_interactions.jsonl`, `evolved_adk/state/validation_report.json`, `scripts/analyze_run.py --date 2026-12-04`. Benchmark 04 w tym przebiegu nie był uruchamiany (stan z 30.11).
+
+| zadanie | wynik | luki | stop |
+|---|---|---|---|
+| 01_rl_tictactoe | `COMPLETED_WITH_GAPS` | 10 (pytest, brak rozdziałów 4–6, zadania T4, R1_1, D1_1, D1_2, D2_5 `FAILED`) | `PRZEPLANOWANIE BEZ POSTEPU. NIEUDANE: ttt_environment.py` |
+| 02_ml_anomaly_detection | `COMPLETED_WITH_GAPS` | 1 (PDF: `Undefined control sequence`, rozdz. 3) | `AUDYT PLIKOW SIE NIE ZMIENIL` po Q1–Q3 `_PDF` |
+| 03_graph_pathfinding | `PASS` | 0 | — (13 przeplanowań, 12 cykli FAST_FIX) |
+
+## §LVII.1. 01: plan bez `self`, bramka egzekwuje zepsuty plan
+
+- `plan_module` zapisał interfejs `TicTacToeEnvironment` z metodami `def reset():`, `def step(action):`, `def valid_actions():` — bez `self`. Stuby (`SKELETON_FROM_PLAN`) powstały dosłownie z planu. Nic tego nie złapało: `_stub_problems` tylko importuje stuby (import przechodzi), `module_critic_guard` nie zauważył.
+- Koder pisał poprawnie `def step(self, action)`. `_compatible` (`hypergraph/observe.py:85`) porównuje `actual[:len(planned)] == planned` → `['self','action'] ≠ ['action']` → `API_SIGNATURE: TicTacToeEnvironment.step(self, action) breaks the interface (action)`. 28× `SPEC_WRITE_REJECTED`, 15× `BUILDING_RETRY` z tym samym powodem na tym samym pliku.
+- Tester: `TEST_INVALID_ON_STUBS: TicTacToeEnvironment.reset() takes 0 positional arguments but 1 was given` — stub naprawdę nie miał `self`, więc test był poprawny, a odrzucony (D1_2 `FAILED`).
+- `plan_change_guard` → 2× `SPEC_KEPT` z uzasadnieniem „implementacja pominęła `self`” — odwrócona wina (to plan pominął).
+- `evolution_architect` trafnie: `HARNESS_BUG_REPORTED` („missing `self` … generation or harness enforcement bug”) — bez skutku w przebiegu.
+- Dwa redesigny (`REDESIGN_APPLIED` runda 1 i 2) odtworzyły ten sam wzorzec; jeden `REDESIGN_FALLBACK` („no guidelines that pass the checks”). Model zaczął obchodzić bramkę `@staticmethod` / `cls` (widoczne w rozumowaniu w `llm_interactions.md`).
+- Skutek: `ttt_environment.py` zablokowany, łańcuch zależnych zadań `WAITING`, rozdziały 4–6 nienapisane. Czas LLM: 38% pierwsza budowa, 35% naprawy.
+
+## §LVII.2. 02: `\n` z JSON-a w TikZ, naprawa PDF z fałszywym PASS
+
+- Q1_PDF naprawił inny błąd (`Missing } inserted` przy `\\{1, \dots, K\}`) — skutecznie.
+- Q2_PDF, Q3_PDF: `Undefined control sequence` w rozdz. 3. Writer w węzłach TikZ użył `\n` jako złamania linii (`{Obliczenie lokalnego Z-score\ndla kanałów …}`) — artefakt escapowania JSON (`\\n` w odpowiedzi). W LaTeX-u `\ndla` to niezdefiniowana komenda; złamanie linii w węźle to `\\`.
+- Zadanie dostało log z `l.207 … Z-score\ndla`, ale komunikat nie nazywa komendy (`\ndla`) ani nie mówi, że `\n` nie jest złamaniem linii. Writer tylko przestawiał słowa (`dla\nkanałów` → `Z-score\ndla`).
+- Werdykt `Q*_PDF` za każdym razem `PASS`: lokalna weryfikacja rozdziału nie kompiluje PDF. Trzy generacje bez postępu → stop.
+- W tym samym rozdziale są kolejne `\n` (linie 112, 116, 159 `thesis.md`); kompilacja pokazuje tylko pierwszy błąd, więc nawet trafna naprawa szłaby po jednym na generację.
+
+## §LVII.3. Wnioski u podstaw
+
+1. **Błędy mechaniczne łapie kod, nie LLM.** Obie porażki są wykrywalne AST/regexem w milisekundach; diagnoza przez LLM zawiodła w obu (`SPEC_KEPT` z odwróconą winą, writer nie rozpoznał `\n`). Rozszerzenie zasady „kontrakty egzekwowane, nie promptowane” na sam plan (por. §LVI.8 p. 1).
+2. **Powtarzalne identyczne naruszenie = podejrzany jest spec.** 15 identycznych odrzuceń jednej reguły na jednym pliku to sygnał, że plan może być zły; dziś system zawsze karze autora. Brak ścieżki „bramka wątpi w plan”; `HARNESS_BUG_REPORTED` nie ma konsumenta.
+3. **Brak fałszywych zielonych.** Werdykt naprawy musi mierzyć to, co mierzy bramka końcowa (PDF → kompilacja). Do przejrzenia: gdzie jeszcze lokalna weryfikacja jest słabsza niż końcowa.
+4. **Koszt pierwszej budowy.** 01: 35% czasu LLM na naprawy; 03: 13 przeplanowań mimo `PASS`.
+
+## §LVII.4. Propozycje (wdrożone 2026-12-05, §LVII.9)
+
+- **G1 (§LVII.1)** Reguła planu w `hypergraph/validate.py` (obok `_stub_problems`): metoda w klasie bez pierwszego parametru `self`/`cls` i bez `@staticmethod`/`@classmethod` → naruszenie planu, planner poprawia przed budową. Dodatkowo `_compatible` porównuje parametry z pominięciem wiodącego `self`/`cls` po obu stronach. Test na interfejsie `TicTacToeEnvironment` z 4.12.
+- **G2 (§LVII.2)** Zadanie `*_PDF` przechodzi dopiero po udanej kompilacji PDF (ta sama wyrocznia co bramka końcowa).
+- **G3 (§LVII.2)** Deterministyczny lint `thesis.md` przed kompilacją (rozszerzenie `TEXT_PROBLEMS` w `ref_compiler.py`): `\n` + litera i podobne artefakty escapowania, wszystkie wystąpienia naraz, ze wskazówką „złamanie linii to `\\`”. Komunikat błędu LaTeX-a nazywa niezdefiniowaną komendę z logu (`\ndla`), nie tylko cytuje fragment.
+- **G4 (§LVII.3 p. 2, do przemyślenia)** Konsument dla `HARNESS_BUG_REPORTED` / N identycznych `SPEC_WRITE_REJECTED`: przekazanie sporu do planu (otwarcie modułu w planie) zamiast kolejnej próby autora.
+
+## §LVII.5. Ewolucja: jak często działa i dlaczego rzadko
+
+**Przebieg 4.12 v2:** `evolution_architect` wołany tylko w 01 (5×: 3 mutacje — 2× `plan_module`, 1× `seed_coder` — 1 `HARNESS_BUG_REPORTED`, 1 split `seed_coder` → `core_module_coder` + `visualization_coder`). 02 i 03: 0 wywołań. Split o 18:50:34, koniec przebiegu 18:53:22: `core_module_coder` 4 wywołania (3 porażki), `visualization_coder` 0.
+
+**Historia (commity benchmarków):** `AGENT_CREATED` tylko w 02 w commitach 14–17.11 (`dyn_anomaly_ml_specialist`, prawdopodobnie ten sam plik przenoszony między commitami); od 18.11 żadnego nowego agenta od zera. Splity: 3, wszystkie od 1.12 (1.12/03 `seed_writer` → `narrative` 15 wywołań + `technical` 4; 4.12 v1/01 `seed_coder` → `module_coder` 35 wywołań + `experiment_coder`; 4.12 v2/01 jw.). Mutacje: 22–29.11 zwykle 3–15 na zadanie z `PROMPT_CONSOLIDATED`; od 30.11 0–4, konsolidator nie wołany (próg `DEFAULT_COMPACTION_THRESHOLD = 4` reguł nieosiągany). Zastrzeżenie: commity przenoszą stan zadań nieuruchamianych ponownie (04 identyczne od 30.11 do 4.12).
+
+**Jakość w 01:** żadna reguła nie trafiła w przyczynę (brak `self` w planie, §LVII.1). Reguły `plan_module` dotyczą docstringów i metryk. Reguła `seed_coder` — *„read the actual source code … the planned interface specification can be inaccurate”* — uczy nieufności wobec planu, wbrew zasadzie kontraktów egzekwowanych w kodzie.
+
+**Dlaczego rzadko (kod):**
+- `category_hits` zbiera porażki także ze ścieżki FAST_FIX (`recovery/repair.py:84-87`), ale decyzja W4 zapada dopiero po wyczerpaniu szybkich prób (`repair.py:192-222`). W 03 każde zadanie naprawiono w 1–2 szybkich próbach, więc wzorce `run:TypeError` (4 zadania) i `pytest:assert` (4 zadania) nigdy nie zostały ocenione.
+- `BUILDER_ANSWER_REJECTED` (ucięty JSON, niezdefiniowane nazwy, `ast_edits` zastępujący cały plik — 3× w 03) nie trafia do kategorii porażek.
+- `HARNESS_ENFORCED_CATEGORIES` (`harness`, `spec`) wykluczone z W4 — słusznie dla mutacji autora (w 01 reguła byłaby zła), ale sygnał przepada zamiast trafić do planu (G4).
+
+**Decyzja użytkownika (2026-12-05): nie wymuszać ewolucji, poluzować tam, gdzie jest ślepa. Przyjęte E1 i E4; E2 (odrzucenia przed zapisem jako kategorie) i E3 (= G4) bez decyzji. Splity bez zmian (powinny wynikać z ról, §XLIX).**
+
+- **E1 (przyjęte)** Wzorzec sprawdzany przy każdej porażce, także w ścieżce szybkiej naprawy, nie dopiero po wyczerpaniu szybkich prób. Warunki bez zmian: ≥ 2 różne zadania, raz na (agent, kategoria) w przebiegu, bez `HARNESS_ENFORCED_CATEGORIES` i `generic`. Ewolucja odpala się, gdy wzorzec się pojawia, a naprawa idzie dalej szybką ścieżką. Test: sekwencja porażek z 03 (`run:TypeError` u `seed_coder` w dwóch zadaniach, obie naprawione przez FAST_FIX) → jedno wywołanie architekta.
+- **E4 (przyjęte)** Filtr jakości reguł w `tools/evolution/agent_mutator.py::rule_rejection_reason`: odrzucić regułę, która każe agentowi nie ufać planowi / interfejsowi / specyfikacji albo omijać ją (wzorzec z 4.12: „the planned interface specification can be inaccurate”, „read the actual source … before”), z powodem w `MUTATION_REJECTED`. Test na regule z 4.12.
+- **Miara:** w następnym przebiegu `evolution_architect` w 03 > 0; skuteczność reguły z `category_log` (`_effective_rules`) — kategoria z regułą ma występować rzadziej. Jeśli nie występuje rzadziej, E1 do wycofania.
+
+## §LVII.6. Błędy u podstaw — decyzje użytkownika (2026-12-05)
+
+Przegląd §LVI.8 (p. 1–8) i G4 z §LVII.4 z uwagami użytkownika. Numeracja: F1–F9. Uwagi użytkownika cytowane w skrócie.
+
+### F1. Zły plan nie ma skutecznej drogi powrotu (= G4) — **wdrożone (§LVII.9)**
+
+Pytanie użytkownika: „czy nie wyłapiemy tego patu w przeplanowaniu i nie poprawimy planu?” Sprawdzone na 01 z 4.12: **mechanizm jest, trzy poziomy, i żaden nie zadziałał — bo dowód nie doszedł tam, gdzie zapada decyzja.**
+
+| poziom | kto | widział odrzucenia `API_SIGNATURE`? | decyzja |
+|---|---|---|---|
+| `_amend_spec_if_wrong` | `plan_change_guard` (18:04:59) | tak (3×) | `SPEC_KEPT` — „koder pominął `self`” (odwrócona wina) |
+| przeplanowanie | `task_planner` (`REPLANNED` r. 1–6) | tak (1–2×) | nowe zadania na ten sam plik; `interfaces_changed: []` za każdym razem |
+| przeprojektowanie | `plan_outline` + `plan_module` (`REDESIGN_*` 18:08–18:19) | **nie (0 z 15)** | „plik jest stubem, interfejs dobry, brakuje implementacji” → `keep` / przepisanie bez zmiany sygnatur |
+
+Przeprojektowanie dostaje stan plików i porażki testów. Ponieważ każda odpowiedź kodera została odrzucona, plik został stubem — więc diagnoza „brak implementacji” była logiczna na tym, co widziało. Dopiero trzecia próba (18:36, po zmianie zestawu porażek) wpadła na `self`, kwadrans przed stopem.
+
+**Kierunek:** nie nowy mechanizm, tylko dowód do istniejącego:
+- akta przeprojektowania (`dossier`) dostają historię odrzuconych zapisów wierzchołka: reguła, komunikat bramki, fragment odrzuconej odpowiedzi (sygnatura, którą autor chciał napisać);
+- N identycznych `SPEC_WRITE_REJECTED` (ta sama reguła, ten sam symbol) albo `HARNESS_BUG_REPORTED` na wierzchołku → przeprojektowanie startuje z pytaniem „czy interfejs jest zły?”, a nie „dlaczego plik jest stubem?”;
+- `plan_change_guard` dostaje to samo i deterministyczny fakt z AST: „odrzucona wersja różni się od planu tylko parametrem `self`” (po G1 ten konkretny przypadek nie przejdzie planu, ale klasa „autor ma rację, plan nie” zostaje).
+
+### F2. Poprawka prozy jako edycja, nie ponowne wygenerowanie — **wdrożone (§LVII.9)**
+
+Użytkownik: „fajnie, pozwoli oszczędzić tokeny”. Poprawka = `edits: [{find, replace}]` na fragmencie wskazanym przez uwagę; reszta tekstu nietknięta. Zysk podwójny: krótsza odpowiedź (mniej tokenów wyjścia, brak ucięć) i brak nowych usterek w nietkniętym tekście (pętla może się zbiec). `find` musi występować dokładnie raz, inaczej odrzucenie z komunikatem (jak `edit_version`). Pierwsze pisanie podrozdziału bez zmian. Otwarte: czy usterki czysto mechaniczne (goła matematyka, `\n` w TikZ, podwójny backslash) harness poprawia sam — koliduje z D2/D3, osobna decyzja.
+
+### F3. Uwagi weryfikacji jako dane, nie napisy — **krok 1 wdrożony (§LVII.9), reszta migracji otwarta**
+
+Użytkownik: „fajne”. Uwaga = rekord `{kind, file, chapter, section, passage, message, blocking}`; routing (kto winny, czy czeka na plik, czy to wskaźnik) czyta pola, `message` tylko do wyświetlenia. Usuwa klasę błędów z §LVI.7 (zmiana brzmienia komunikatu zmieniała adresata). Migracja stopniowa: najpierw producenci uwag w weryfikacji dokumentu (`thesis_checks`, `document_audit`, `ref_compiler`), potem konsumenci (`generations._tasks_from_audit`, `_is_pointer_finding`, `_waits_for_results`).
+
+### F4. Rozdziały jako osobne pliki — **na przyszłość, wymaga sprawdzenia**
+
+Użytkownik: „nie jestem przekonany, wymaga sprawdzenia”. Przed decyzją zmierzyć na logach 1.12 i 4.12, ile kosztuje dziś jeden plik:
+- ile uwag w werdyktach rozdziałów dotyczyło cudzego rozdziału (ostrzeżenie + odesłanie, `_send_back_chapters`);
+- ile kaskad `POINTER_BROKEN` i zadań wstrzymanych filtrem „plik zapisze późniejsze zadanie”;
+- ile minut LLM poszło na naprawy rozdziałów wywołane cudzym błędem.
+
+Jeśli to pojedyncze przypadki — zostaje jeden plik. Przebudowa dotyka publikacji, wznawiania, viewera i wskaźników.
+
+### F5. Recenzja z bezwzględnym kryterium akceptacji — **wdrożone (§LVII.9)**
+
+Użytkownik: „to, że mamy mniejsze gówno, nie znaczy, że nie mamy gówna”. Stan dziś (sprawdzone): `THESIS_REVIEW_NO_PROGRESS` (`thesis_review.py:101-108`) kończy pętlę i **pozostałe uwagi przepadają** — praca idzie dalej jak przyjęta, uwagi nie trafiają do luk (`_finalize_with_gaps`). Licznik mówi, kiedy przestać naprawiać, nie, czy praca jest dobra.
+
+**Kierunek:**
+- każda uwaga recenzenta ma `blocking` z listy typów ustalonej w kodzie: sprzeczność z wynikami / liczbą w `results.csv`, brak wymaganego elementu (rozdział, rysunek, porównanie z bazą, odpowiedź na pytanie badawcze), twierdzenie bez pokrycia w wynikach lub literaturze, błąd merytoryczny metody. Reszta (styl, „można rozwinąć”) = raport bez pętli;
+- akceptacja = **zero uwag blokujących**, nie spadek ich liczby;
+- stop z braku postępu albo budżetu przy niezerowych blokujących → uwagi blokujące idą do luk (`COMPLETED_WITH_GAPS`, sekcja braków w pracy), nigdy nie znikają;
+- powiązane z F3 (uwaga recenzenta to też rekord z `blocking`).
+
+### F6. Teza aktualizowana po wynikach, w granicach zadania — **wdrożone (§LVII.9)**
+
+Użytkownik: „ważne, żeby to nie było sprzeczne z początkowymi założeniami zadania”. Rozdzielić w blueprincie dwie rzeczy:
+- **stałe z zadania** (temat, pytanie badawcze, porównywane metody, dane, kryteria oceny z promptu) — nienaruszalne, writer i recenzent dostają je jak dziś;
+- **hipoteza kierunkowa** („komitet lepszy od z-score”) — po wynikach dostaje status `potwierdzona` / `obalona` / `nierozstrzygnięta` wyliczony z `results.csv` (porównanie z bazą, istotność), a writer pisze wnioski zgodnie ze statusem: „hipoteza się nie potwierdziła” jest poprawnym wynikiem pracy.
+
+Nigdy: przeformułowanie pytania badawczego pod wyniki, zmiana porównywanych metod, zmiana kryteriów. Kontrola w kodzie: pola „stałe z zadania” po wynikach muszą być identyczne jak przed. Do sprawdzenia przy wdrożeniu: czy to `thesis_statement` podtrzymywał konflikt w 02 (rundy 3–5).
+
+### F7. Limit wyjścia w projekcie zadania — **do sprawdzenia**
+
+Użytkownik: „skoro podrozdziały działają, to chyba nie ma co; zapisać do sprawdzenia”. Dla pisarza §LV raczej wystarcza. Ale w 4.12 ucięte były odpowiedzi **kodera**: 01 — `T4_FIX1` (niezamknięty JSON `ttt_environment.py`) i `D1_4_FIX2` (`trainer.py` ucięty na limicie), 03 — `T6_FIX1` (testera). Sprawdzić w kolejnym przebiegu: liczba `ANSWER_CUT_OFF` i odrzuceń „cut off” per agent; jeśli kod się powtarza — szacunek długości (plik + testy) vs limit przed wywołaniem.
+
+### F8. Jeden manifest stanu przebiegu — **wdrożone (§LVII.9)**
+
+Użytkownik: „dopisz”. Jedna tabela „plik stanu → miejsce w paczce wyników” używana przez `output_bundle` (pakowanie) i `resume._unbundle` (wznowienie); `_ROOT_FILES` znika. Test: pakowanie → rozpakowanie → identyczny zestaw plików stanu (dla każdego wpisu tabeli).
+
+### F9. Mocki z nagrań prawdziwych przebiegów — **wdrożone (§LVII.8)**
+
+Użytkownik: „zrób te mocki jak najlepiej”. Ręczne mocki zostają (scenariusze, których model jeszcze nie pokazał); dochodzi odtwarzanie na poziomie pojedynczego wywołania: (stan sprzed wywołania, ładunek, surowa odpowiedź) → prawdziwy parser i bramka zapisu → werdykt. Pełne odtworzenie przebiegu odrzucone: po zmianie promptów czy kolejności zadań rozjeżdża się przypisanie odpowiedzi do wywołań.
+
+## §LVII.7. Dług techniczny (przegląd 2026-12-05)
+
+Narzędzia: `vulture` (≥ 60%), `coverage` (pełny `pytest`, 667/667, 6 min 45 s), `ruff` (czysty), złożoność `C901` > 25.
+
+- **Pokrycie 91%** (10 838 instrukcji, 934 niewykonane). Poniżej 70%: `tools/building/thesis_publisher.py` 67%, `core/llm.py` 69%.
+- **Funkcje nigdy niewykonane przez testy — wszystkie na ścieżkach awaryjnych końca przebiegu, gdzie przebiegi faktycznie padają:**
+  - `RecoveryMixin._next_generation` (`recovery/generations.py`, wołana z `orchestrator.py:215-233`): pętla po porażce bramki końcowej (Q1…Q3 → koniec z lukami). Testowane są tylko części (`_rebuild_queue`, `_finalize_with_gaps`). Tą ścieżką 02 z 4.12 spędziło trzy generacje `*_PDF` z fałszywym PASS — bez scenariusza e2e G2 nie ma czym sprawdzić.
+  - `_missing_chapter_tasks` (`orchestration/common.py`, `orchestrator.py:397`): brakujące rozdziały przy bramce końcowej (sytuacja 01: rozdz. 4–6).
+  - `_inline_safe_bibliography`, `_balance_braces` (`thesis_publisher.py`): awaryjne leczenie bibliografii przy nieudanej kompilacji.
+  - drobne: `_probe_cabbage_tags`, wewnętrzne `_repl*` sanitizerów LaTeX.
+- **Martwy kod:** tylko `mocks/mistakes.py::constant_adds`. Pozostałe trafienia vulture fałszywe (`self.__dict__.get("_replan_uncovered")`, nazwy używane w testach/mockach).
+- **Kopia kodu produkcyjnego w mockach:** `mocks/paper_catalogs.py::format_bibtex` + `_clean_bib_field` (l. 1594–1648) identyczne z `tools/building/literature_engine.py:70-100`; mock buduje BibTeX scenariuszy swoją kopią → po zmianie formatu w produkcji mocki podają stary kształt, testy przechodzą. Poprawka: import.
+- **Drobne duplikaty:** `_is_test` w `hypergraph/observe.py` i `verification/attribution.py` (różnią się warunkiem `.py`); `_read_csv_rows` w `template_manager.py` i `thesis_publisher.py`.
+- **Złożoność > 25:** `ref_compiler.compile_symbolic_references` 56, `write_gate._apply_builder_output` 47, `evolution._run_evolution_step` 41, `thesis_publisher.compile_latex_to_pdf` 35, `verification/step._run_verification_step` 30. Bez akcji teraz; dzielić przy najbliższej zmianie danej funkcji.
+- **Repozytorium:** `benchmark_summary.json` 22 MB w każdym commicie — 21 MB to `tasks[].llm_telemetry.interactions`, kopia `logs/llm_interactions.jsonl` (zostawić w podsumowaniu liczby, bez interakcji). W korzeniu: `gemini-code-1792501985121.txt` (plan z 20.10), `proxy_test.py` (ręczny skrypt), `adk_architecture.txt` (25.11; `CODEBASE_MAP.md` sam ostrzega, że nieaktualny) — do przeniesienia do `documentation/` albo usunięcia (decyzja użytkownika). `adk/workspace/experiments/` poza `.gitignore` (§LIV.3).
+
+**Zrobione 2026-12-05 (§LVII.9):** scenariusz e2e „porażka bramki końcowej → przebudowa kolejki → koniec z lukami” (pokrywa `_next_generation`, `_missing_chapter_tasks`), usunięcie `constant_adds`, import `format_bibtex` w mockach.
+
+## §LVII.8. Mocki z nagrań (F9)
+
+**Jednostka odtworzenia = jedno wywołanie budowniczego**, nie cały przebieg: (stan sprzed wywołania, surowa odpowiedź modelu) → prawdziwy `_parse_model_answer` i bramka zapisu → werdykt (zapisane / odrzucone z komunikatem). Pełne odtworzenie przebiegu odrzucone (po zmianie promptu albo kolejności zadań odpowiedzi trafiają do innych wywołań).
+
+- `adk/mocks/replay.py`: `recorded_calls(logs)` czyta `llm_interactions.jsonl` (wywołania `seed_coder*`, `seed_tester*`, `seed_writer*`), `snapshot_before` wybiera ostatni `logs/snapshots/NNN_TASK.zip` sprzed wywołania, `prelude` to wcześniejsze wywołania tego samego zadania od migawki (stan wewnątrz zadania, którego migawka nie ma), `replay_on_state` odtwarza je i samo wywołanie na świeżym orkiestratorze. `freeze(logs, step, dest, expect)` zapisuje przypadek: `call.json` (źródło, oczekiwany werdykt, preludium, wywołanie) + `state.zip`.
+- `scripts/freeze_replay_case.py --logs <run>/logs --step N --name <case> --saved yes|no --why "<…>" [--message-has …] [--known-bug …]` → `tests/replay/cases/<case>/`.
+- `tests/replay/test_replayed_answers.py`: (1) werdykt bramki = oczekiwany, a odrzucenie zawiera `message_has`; przypadek z `known_bug` to `xfail(strict=True)`, więc naprawa błędu wymusza zdjęcie znacznika. (2) Dzisiejszy parser daje to samo co nagrany `parsed` dla preludium i wywołania (zmiana parsera, która zmienia sens nagranej odpowiedzi, wychodzi od razu).
+- **Walidacja na prawdziwych przebiegach 4.12:** 01 78/78, 02 38/38, 03 88/90 wywołań odtworzonych z tym samym werdyktem co na żywo (204/206). Dwie różnice w 03: przeprojektowanie między migawką a wywołaniem zresetowało pliki (`REDESIGN_RESET`), czego migawka sprzed resetu nie wie. Ograniczenie znane: przypadków z okna po resecie nie zamrażać.
+- **Przypadki (6):** `coder_writes_self_the_plan_forgot` (01 krok 42, zapisane — z G1 plan bez `self` jest naruszeniem planu, a odpowiedź z `self` przechodzi), `coder_self_hid_the_real_error` (01 krok 37, odrzucone `MAGIC_NUMBER` — fałszywe `API_SIGNATURE` zasłaniało prawdziwy błąd), `writer_tikz_newline_escape` (02 krok 70, odrzucone z `\n` w komunikacie — G3), `coder_config_saved` (03 krok 22), `coder_ast_edit_named_after_module` (03 krok 31, „WHOLE file”), `coder_uses_undefined_constant` (03 krok 55, „never defined”).
+- **Wniosek z odtworzenia:** z G1 zadania T4_FIX2 i R1_1 w 01 zostałyby zapisane; przy nagranym planie błąd `MAGIC_NUMBER` był niewidoczny za `API_SIGNATURE`.
+
+## §LVII.9. Wdrożone (2026-12-05, decyzja użytkownika: „zrób od razu wszystko, co wpisałeś do audytu”)
+
+- **G1** `hypergraph/validate.py::_methods_without_self` → naruszenie `METHOD_WITHOUT_SELF` (z `@staticmethod`/`@classmethod` w porządku); `observe._compatible` porównuje parametry bez wiodącego `self`/`cls`.
+- **G2** zadanie `*_PDF` ma `compile_pdf: True`; `verification/step.py` dokłada do błędów raport kompilacji, więc naprawa PDF przechodzi tylko z PDF-em.
+- **G3** `ref_compiler.escaped_newlines` (`\n` + litera poza białą listą komend LaTeX-a) w `TEXT_PROBLEMS` i w bramce zapisu (`_reject_escaped_newlines`, tylko nowe trafienia); `pdf_error_location` nazywa niezdefiniowaną komendę z logu i podpowiada `\\` dla `\n…`.
+- **G4 / F1** `spec_gate._count_rejected_write` liczy odrzucenia per wierzchołek i reguła (z przykładem); przeprojektowanie dostaje `rejected_writes`, a od 3 odrzuceń jednej reguły `interface_suspects`; `plan_change_guard` dostaje `rejected_writes`. Prompty `plan_outline`, `plan_change_guard`.
+- **E1** wzorzec sprawdzany przy każdej porażce, także w szybkiej ścieżce (`repair._new_pattern`, `_evolve_on_pattern`); naprawa idzie dalej szybką ścieżką. **E4** `agent_mutator.rule_rejection_reason` odrzuca regułę uczącą nieufności wobec planu.
+- **F2** odpowiedź `edits: [{find, replace}]` dla `thesis.md` (`document_write.apply_text_edits`): `find` dokładnie raz, nagłówki zostają, jedna zła edycja → nic nie zapisane. Prompt pisarza: forma C przy naprawie; `revise_section_task` proponuje edycje. Mock: naprawa gołego `\times` idzie edycją (e2e w `test_story_benchmark_tasks_in_isolation`).
+- **F3 (krok 1)** `tools/verification/findings.Finding` — `str` z polami `{kind, file, chapter, section, passage, blocking}` i `record()`. Producenci: `ref_compiler` (`pointer`/`text`), `thesis_checks.text_problem_findings` (`text` z rozdziałem, sekcją, fragmentem), `document_audit` (`missing_chapter`). Konsument: `_is_pointer_finding` czyta `kind`, regex tylko dla tekstu po JSON-ie; `_collect_report_issues` nie gubi pól. **Otwarte:** `_waits_for_results`, routing w `_tasks_from_audit` po plikach, uwagi w stanie kolejki (JSON gubi pola — potrzebny zapis `record()`). Krok 2 (porażka PDF jako `kind=PDF`) w §LVII.10.
+- **F5** recenzent i czerwony zespół podają `severity` + `blocking_kind`; `review_findings` liczy `blocking` (zmiana metody zawsze, uwaga tekstowa tylko z dozwolonym rodzajem); drobne do `THESIS_REVIEW_MINOR`; akceptacja = zero blokujących; stop z blokującymi → `COMPLETED_WITH_GAPS`, `reason=REVIEW_BLOCKING_LEFT`, luki rodzaju „recenzja”.
+- **F6** `tools/verification/hypothesis.py`: `hypothesis` w blueprincie (`method`, `baseline`, `metric`, `better`), status `potwierdzona`/`obalona`/`nierozstrzygnięta` z wierszy zbiorczych `results.csv` (różnica vs 2 błędy standardowe przy `n_runs`, inaczej łączne odchylenie); `hypothesis_status` w ładunku pisarza i recenzenta; `TASK_CONSTANTS` (tytuł, teza, porównanie, źródło bazy, metryki, hipoteza) przy przeprojektowaniu muszą zostać bez zmian (`redesign_task_constant`). Walidacja planu: metryka hipotezy jest w `metrics`, kierunek `higher|lower` (hipoteza opcjonalna dla starszych planów).
+- **F8** `output_bundle.BUNDLE_MANIFEST` (+ `CODE_DIR`, `CLASS_PATTERNS`) używany przez pakowanie i `resume._unbundle`; `_ROOT_FILES` i `_DERIVED` usunięte; test pakowanie → rozpakowanie dla każdego wpisu.
+- **Dług techniczny:** `tests/e2e/test_story_the_pdf_never_compiles.py` (PDF nigdy się nie kompiluje → Q1–Q3 `_PDF` z `compile_pdf`, żadna nie przechodzi → `QUEUE_REBUILD_EXHAUSTED` z luką), test `_missing_chapter_tasks`, `constant_adds` usunięte, mocki importują `format_bibtex`.
+- **Do sprawdzenia w następnym przebiegu:** `evolution_architect` w 03 > 0 (E1); `interface_suspects` przy powtarzalnych odrzuceniach; udział odpowiedzi `edits` w naprawach i ich odrzuceń; `hypothesis_status` w 02 (czy konflikt z rund 3–5 znika); F4 i F7 jak w §LVII.6.
+
+## §LVII.10. Błąd PDF rozpoznawany po słowach komunikatu (znaleziony przez mocki 2026-12-05, naprawiony)
+
+**Znalezisko.** Przy pisaniu scenariusza e2e „PDF nigdy się nie kompiluje” (§LVII.7) pierwsza wersja podała raport porażki bez słów `pdf`/`tectonic`/`latex`. `_tasks_from_audit` zrobił z niego zadanie `Q1_CRITIC` (pisarz, „popraw uwagi”), nie `Q1_PDF` — a `*_CRITIC` przechodzi bez kompilacji. To ten sam fałszywy PASS co w 02 z 4.12 (§LVII.2), tylko obok G2: G2 działa wyłącznie na zadaniach `*_PDF`.
+
+**Dlaczego uśpiony.** Prawdziwy raport `_pdf_failure_report` zaczyna się od `texts.PDF_FAILED = "PDF compilation failed"`, więc dziś trafia do `*_PDF`. Wystarczyło przeformułować to zdanie w `agent_texts.py` (albo log bez tych słów przy `NO_TECTONIC_LOG`), żeby G2 przestało działać bez żadnego czerwonego testu. Rodzaj naprawy wynikał z brzmienia komunikatu — klasa błędów, którą F3 ma usunąć.
+
+**Naprawa (F3, krok 2).**
+- `_pdf_failure_report` zwraca uwagi `Finding(kind=PDF)` (wszystkie trzy drogi: brak `thesis.md`, wyjątek, nieudana kompilacja).
+- `_audit_factual_state` nie zamienia już `trigger_issues` na `str` (gubiło pola).
+- `generations._is_pdf_failure`: rodzaj z pola; słowa tylko dla zwykłego tekstu (uwaga po JSON-ie). Używany w obu miejscach `_tasks_from_audit`: pominięcie w uwagach pisarza i utworzenie `*_PDF`. Zadanie `*_PDF` dostaje już tylko porażki PDF, nie cały tekst wszystkich uwag (wcześniej słowo „LaTeX” w dowolnej uwadze dodawało zadanie PDF).
+
+**Dowód.** `tests/e2e/test_story_the_pdf_never_compiles.py` uruchamia prawdziwy `_pdf_failure_report` (podmieniona tylko kompilacja na porażkę) w dwóch wariantach: komunikaty jak w kodzie i przeformułowane bez słów `pdf`/`latex`/`tectonic`. W obu każda przebudowa kolejki daje `*_PDF` (żadnego `*_CRITIC`), żadne `*_PDF` nie przechodzi, koniec `QUEUE_REBUILD_EXHAUSTED` z porażką w lukach. Kontrola: z wyłączonym odczytem rodzaju wariant przeformułowany pada (porażka idzie do pisarza) — test łapie ten błąd. Pełne testy 697/697, `ruff` czysty.
+
+**Zostaje z F3:** `_waits_for_results` (wciąż po słowach `csv`/`ref_csv`), routing uwag po nazwach plików w `_tasks_from_audit`, uwagi w stanie kolejki i w `factual_audit.json` (JSON zapisuje sam tekst — przy wznowieniu działa tylko awaryjne rozpoznanie po słowach).
 

@@ -216,6 +216,10 @@ class VerificationMixin(DocumentAuditMixin, VerdictMixin):
             code_audit=code_audit, declared_metrics=declared_metrics, metric_findings=metric_findings,
             contract_warnings=contract_warnings,
         )
+        # A PDF repair is judged by the PDF (G2): 02 of 4.12 passed three `*_PDF` tasks on the chapter checks alone,
+        # while LaTeX still failed on the same line, and spent its three queue rebuilds on them.
+        if current_task.get("compile_pdf") and (pdf_failure := self._pdf_failure_report()) is not None:
+            ref_errors = [*ref_errors, *pdf_failure.get("issues", [texts.PDF_FAILED])]
 
         # §XI B0: an error is what the harness proved (pytest, ruff, σ, pointers, declared metrics); the
         # opinions of the model auditors are warnings, reported and never repaired. On 2026-11-18 the red team

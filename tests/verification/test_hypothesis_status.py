@@ -1,0 +1,39 @@
+"""F6 (§LVII.6): the hypothesis of the plan gets its status from `results.csv`, by code."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from adk.tools.verification.hypothesis import CONFIRMED, REFUTED, UNDECIDED, hypothesis_problems, hypothesis_status
+
+_H = {"method": "committee", "baseline": "zscore", "metric": "f1", "better": "higher"}
+
+
+def _results(tmp_path: Path, rows: str) -> Path:
+    path = tmp_path / "results.csv"
+    path.write_text("method,metric,value,std_dev,n_runs,setting\n" + rows, encoding="utf-8")
+    return path
+
+
+def test_the_status_follows_the_difference_and_its_spread(tmp_path: Path) -> None:
+    better = _results(tmp_path, "committee,f1,0.80,0.02,10,\nzscore,f1,0.70,0.02,10,\ncommittee,f1,0.1,0,1,size=8\n")
+    assert hypothesis_status(_H, better)["status"] == CONFIRMED  # the row with a setting is not the aggregate
+    assert hypothesis_status({**_H, "better": "lower"}, better)["status"] == REFUTED
+    close = _results(tmp_path, "committee,f1,0.71,0.05,10,\nzscore,f1,0.70,0.05,10,\n")
+    status = hypothesis_status(_H, close)
+    assert status["status"] == UNDECIDED and "within the spread" in status["why"]
+    # without n_runs the spread is the combined standard deviation: 0.1 apart with sd 0.08 each is within it
+    no_runs = _results(tmp_path, "committee,f1,0.80,0.08,,\nzscore,f1,0.70,0.08,,\n")
+    assert hypothesis_status(_H, no_runs)["status"] == UNDECIDED
+
+
+def test_a_missing_row_leaves_it_undecided_and_no_hypothesis_gives_no_status(tmp_path: Path) -> None:
+    only_ours = _results(tmp_path, "committee,f1,0.80,0.02,10,\n")
+    assert "`zscore`" in hypothesis_status(_H, only_ours)["why"]
+    assert hypothesis_status(None, only_ours) is None and hypothesis_status(_H, tmp_path / "none.csv") is None
+
+
+def test_a_planned_hypothesis_names_a_declared_metric_and_a_direction() -> None:
+    assert hypothesis_problems(None, ["f1"]) == [] and hypothesis_problems(_H, ["f1"]) == []
+    found = hypothesis_problems({**_H, "metric": "auc", "better": "more"}, ["f1"])
+    assert any("not one of `metrics`" in p for p in found) and any("`better`" in p for p in found)

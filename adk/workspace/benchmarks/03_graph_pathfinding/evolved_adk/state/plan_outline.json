@@ -2,56 +2,48 @@
   "modules": [
     {
       "file": "config.py",
-      "purpose": "Holds the research parameters (sizes, densities, repetitions, seeds) for the experiment.",
+      "purpose": "Holds all research parameters: grid sizes, obstacle densities, A* weights, repetitions, seeds, and start/goal coordinates.",
       "depends_on": [],
       "provides": [
-        "GRID_SIZES: list[int]",
-        "OBSTACLE_DENSITIES: list[float]",
-        "N_REPEATS: int",
-        "SEEDS: list[int]",
-        "EPS: float",
-        "WEIGHTS: list[float]"
+        "SEED",
+        "GRID_SIZE",
+        "OBSTACLE_DENSITY",
+        "GRID_SIZES",
+        "OBSTACLE_DENSITIES",
+        "WEIGHTS",
+        "N_REPETITIONS",
+        "SEEDS",
+        "START_POS",
+        "GOAL_POS"
       ]
     },
     {
       "file": "core.py",
-      "purpose": "Provides the seeded grid generator and the baseline Dijkstra search on the 8-connected grid.",
+      "purpose": "Provides the shared grid generator and the baseline Dijkstra search algorithm for 8-connected grids.",
       "depends_on": [
         "config.py"
       ],
       "provides": [
-        "generate_obstacle_grid(size: int, density: float, seed: int) -> list[list[int]]",
-        "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]"
+        "generate_obstacle_grid",
+        "search_grid"
       ]
     },
     {
-      "file": "heuristics.py",
-      "purpose": "Implements the octile distance heuristic for the grid and its weighted variant.",
+      "file": "octile_astar.py",
+      "purpose": "Implements the weighted A* search algorithm using the octile distance heuristic on 8-connected grids.",
       "depends_on": [
         "core.py"
       ],
       "provides": [
-        "octile_distance(node: tuple[int, int], goal: tuple[int, int]) -> float",
-        "weighted_heuristic(node: tuple[int, int], goal: tuple[int, int], weight: float) -> float"
-      ]
-    },
-    {
-      "file": "weighted_astar.py",
-      "purpose": "Implements the weighted A* search algorithm using the weighted octile heuristic.",
-      "depends_on": [
-        "core.py",
-        "heuristics.py"
-      ],
-      "provides": [
-        "weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]"
+        "weighted_octile_astar"
       ]
     },
     {
       "file": "experiment.py",
-      "purpose": "Runs the comparison experiment with start and goal fixed at opposite corners, aggregating results into results.csv.",
+      "purpose": "Orchestrates the experimental evaluation across all grid sizes, densities, weights, and seeds, writing results to results.csv.",
       "depends_on": [
         "core.py",
-        "weighted_astar.py",
+        "octile_astar.py",
         "config.py"
       ],
       "provides": [
@@ -60,106 +52,110 @@
     },
     {
       "file": "figures.py",
-      "purpose": "Generates the comparison plots from results.csv for the paper using named constants for all structural dimensions and visual parameters.",
+      "purpose": "Reads experimental results and generates comparative plots of node expansion and path optimality.",
       "depends_on": [],
       "provides": [
-        "NUM_AXES: int",
-        "TICK_LABEL_SIZE: int",
-        "create_figures() -> None"
+        "generate_figures() -> None"
       ]
     }
   ],
   "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:create_figures",
+  "plots": "figures.py:generate_figures",
   "academic_blueprint": {
-    "thesis_title": "Heuristic Pathfinding Optimization on Spatial Grids: Weighted Octile A* vs. Dijkstra",
-    "thesis_statement": "Weighted A* with octile distance reduces the number of expanded nodes compared to baseline Dijkstra on 8-connected grids, at the cost of suboptimal path costs which remain within a bounded factor of the optimal cost.",
-    "baseline_comparison": "Baseline Dijkstra (8-connected) from core.py is compared against Weighted A* with octile heuristics and weights 1.0, 1.5, and 2.0 on identical grids and start-goal pairs (opposite corners).",
-    "baseline_source": "none: No specific paper in the literature list provides a directly re-implemtable weighted octile A* baseline; the baseline is the existing Dijkstra implementation in the project, which serves as the standard exact search method.",
+    "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+    "thesis_statement": "Weighted A* with the octile distance heuristic reduces the number of expanded nodes compared to Dijkstra on 8-connected spatial grids, while the sub-optimality of the found paths remains within an acceptable range (sub-optimality ratio < 1.2).",
+    "baseline_comparison": "Comparison of weighted A* (with octile heuristic) against the existing baseline Dijkstra implementation on the same grid instances, evaluating both the number of expanded nodes and the cost of the found paths.",
+    "baseline_source": "none: The scope explicitly requires comparing with the existing baseline Dijkstra implementation in the project, not a reimplementation of a method from the literature list.",
     "parameters": "config.py",
     "metrics": [
       "expanded_nodes",
       "path_cost",
-      "suboptimality"
+      "sub_optimality_ratio"
     ],
+    "hypothesis": {
+      "method": "weighted_astar",
+      "baseline": "dijkstra",
+      "metric": "expanded_nodes",
+      "better": "lower"
+    },
     "planned_chapters": [
       {
         "index": 1,
-        "title": "Introduction",
-        "focus": "Problem definition, thesis statement, and the goal of comparing weighted A* with Dijkstra.",
+        "title": "Wprowadzenie",
+        "focus": "Problematyka optymalizacji algorytmów wyszukiwania ścieżek, postawiona teza i cele pracy.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Problem Background",
-            "focus": "The need for efficient pathfinding on spatial grids and the trade-off between search speed and path optimality."
+            "title": "Motywacja",
+            "focus": "Wymaga wydajnego planowania ścieżek w środowiskach o dużej złożoności."
           },
           {
-            "title": "Thesis Statement and Scope",
-            "focus": "The claim that weighted octile A* reduces node expansions, and the parameters used to test it."
+            "title": "Teza i cel pracy",
+            "focus": "Sformułowanie hipotezy dotyczącej wpływu wagi heurystycznej na efektywność wyszukiwania."
           }
         ]
       },
       {
         "index": 2,
-        "title": "Related Work",
-        "focus": "State of the art in heuristic search, A* variants, and the specific use of octile distance.",
+        "title": "Stan badań",
+        "focus": "Przegląd klasyków (Dijkstra, A*) i heurystyk (dystans oktylowy, ważone A*).",
         "role": "literature",
         "sections": [
           {
-            "title": "Heuristic Search Algorithms",
-            "focus": "Overview of Dijkstra, A*, and the concept of weighted heuristics in the literature."
+            "title": "Algorytmy Dijkstry i A*",
+            "focus": "Porównanie klasyków wyszukiwania ścieżek i ich ograniczeń."
           },
           {
-            "title": "Grid-Based Pathfinding",
-            "focus": "Specifics of 8-connected grids and the octile distance metric."
+            "title": "Heurystyka oktylowa",
+            "focus": "Dopasowanie metryki do siatki 8-złączonej i własności dopuszczalności."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Methodology",
-        "focus": "Description of the weighted A* algorithm, the octile heuristic, and the experimental setup.",
+        "title": "Opis metody",
+        "focus": "Implementacja ważonego A*, metryka oktylowa i porównanie z bazowym Dijkstrą.",
         "role": "method",
         "sections": [
           {
-            "title": "Weighted Octile A* Algorithm",
-            "focus": "The priority function f(n) = g(n) + w * h(n) and the properties of the octile heuristic."
+            "title": "Ważony A*",
+            "focus": "Mechanizm modyfikacji kolejki priorytetowej i wpływu parametru wagi."
           },
           {
-            "title": "Experimental Design",
-            "focus": "Grid sizes, obstacle densities, number of repetitions, and the definition of the success metrics."
+            "title": "Metryka oktylowa",
+            "focus": "Matematyczne podstawy i implementacja estymatora odległości."
           }
         ]
       },
       {
         "index": 4,
-        "title": "Experiments and Results",
-        "focus": "Protocol, results of the node expansion comparison, and analysis of path suboptimality.",
+        "title": "Eksperyment",
+        "focus": "Zaplanowanie doświadczenia, analiza wyników i ich wizualizacja.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Search Efficiency Results",
-            "focus": "Comparison of the number of expanded nodes between weighted A* and Dijkstra across different settings."
+            "title": "Protokół badawczy",
+            "focus": "Parametry siatek, gęstości przeszkód, wagi i ziarna losowe."
           },
           {
-            "title": "Path Optimality Analysis",
-            "focus": "Analysis of the cost of paths found by weighted A* versus the optimal paths found by Dijkstra."
+            "title": "Wyniki eksperymentu",
+            "focus": "Kwantyfikacja oszczędności w liczbie węzłów i kosztu ścieżki."
           }
         ]
       },
       {
         "index": 5,
-        "title": "Conclusions",
-        "focus": "Whether the weighted A* met the success criteria, limitations of the study, and future work.",
+        "title": "Wnioski",
+        "focus": "Odpowiedź na postawioną tezę, ograniczenia pracy i kierunki dalszych badań.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Discussion of Findings",
-            "focus": "Interpretation of the trade-off between efficiency and optimality."
+            "title": "Sporządzić wyniki",
+            "focus": "Rozstrzygnięcie hipotezy w kontekście przyjętych założeń."
           },
           {
-            "title": "Limitations and Future Work",
-            "focus": "Constraints of the current grid-based experiment and potential extensions to more complex topologies."
+            "title": "Ograniczenia i przyszłość",
+            "focus": "Kierunki rozwoju dla algorytmu na większych siatkach."
           }
         ]
       }

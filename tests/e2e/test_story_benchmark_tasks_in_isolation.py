@@ -91,6 +91,7 @@ def test_benchmark_runner_single_task_in_isolated_tmp(tmp_path: Path):
 
     compiled_md = Path(t_res["artifacts"]["compiled_md_path"]).read_text(encoding="utf-8")
     compiled_tex = Path(t_res["artifacts"]["compiled_tex_path"]).read_text(encoding="utf-8")
+    assert "Łącznie daje to $5 \\times 3$ pomiarów." in compiled_md  # the repair edited that passage (F2)
     assert "Rozdział 1: Wstęp, Cel i Teza Pracy" in compiled_md
     assert "Rozdział 6: Podsumowanie, Wnioski i Kierunki Rozwoju" in compiled_md
     assert "\\ref_ast{" not in compiled_md

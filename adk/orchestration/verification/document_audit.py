@@ -22,6 +22,7 @@ from adk.orchestration.verification.thesis_checks import (
 from adk.tools.building.literature_engine import current_year, planner_view
 from adk.tools.verification import compile_symbolic_references
 from adk.tools.verification.document_chars import control_characters
+from adk.tools.verification.findings import MISSING_CHAPTER, Finding
 from adk.tools.verification.ref_compiler import TEXT_PROBLEMS
 
 _POINTER_AT_START = re.compile(r"^\s*(?:\\ref_\w+\{[^}\n]*\}|!\[[^\]\n]*\]\([^)\n]*\))")
@@ -151,7 +152,8 @@ class DocumentAuditMixin:
                         expected_ch = self._expected_chapters()
                         missing_ch = thesis_missing_chapters(md_thesis.read_text(encoding="utf-8", errors="ignore"), expected_ch)
                         if missing_ch:
-                            ref_errors.append(texts.missing_chapters([f"Chapter {i} ({expected_ch[i]})" for i in missing_ch]))
+                            message = texts.missing_chapters([f"Chapter {i} ({expected_ch[i]})" for i in missing_ch])
+                            ref_errors.append(Finding(message, kind=MISSING_CHAPTER, file="thesis.md"))
                 if not is_final_gate:
                     pending_files = self._get_pending_future_files(current_task)
                     # Placeholders (`<file>:<method>`) and wrong CSV file names (`...: no such file. The results are in

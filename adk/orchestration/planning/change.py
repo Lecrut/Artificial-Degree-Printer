@@ -117,6 +117,8 @@ class PlanChangeMixin:
                 "interface": interfaces.get(module, ""),
                 "repeated_findings": [str(i) for i in issues if any(f"{r} [" in str(i) for r, _ in repeated)][:4],
                 "previous_attempts": history,
+                # F1: every refusal of this module by rule, not only the last two (01 of 4.12: `SPEC_KEPT` twice).
+                "rejected_writes": self._rejected_writes(owner or module),
                 "used_by": users,
                 "implementation": implementation,
             },

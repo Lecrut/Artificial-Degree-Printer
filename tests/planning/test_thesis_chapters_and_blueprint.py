@@ -138,3 +138,16 @@ def test_a_subsection_heading_in_the_title_does_not_replace_the_chapter(tmp_path
 def test_roman_chapter_numbers_count():
     thesis = "## Rozdział I: A\n\n## Rozdział 2: B\n\n## Rozdział VI: C\n"
     assert thesis_missing_chapters(thesis, {n: "" for n in range(1, 7)}) == [3, 4, 5]
+
+
+def test_the_defense_gives_a_writer_task_for_each_chapter_it_reports_missing():
+    """§LVII.7: the path of 01 of 4.12 (chapters 4-6 missing at the final gate) had no test."""
+    from adk.orchestration import agent_texts as texts
+    from adk.orchestration.common import _missing_chapter_tasks
+
+    report = texts.missing_chapters(["Chapter 4 (Wyniki)", "Chapter 6 (Wnioski)"]) + "; other finding"  # as document_audit writes it
+    tasks = _missing_chapter_tasks(report, {4: "Wyniki", 5: "Dyskusja", 6: "Wnioski"})
+    assert [(t["task_id"], t["covers"], t["assigned_agent"]) for t in tasks] == [
+        ("GATE_3_CH4_FIX", "chapter 4", "seed_writer"), ("GATE_3_CH6_FIX", "chapter 6", "seed_writer"),
+    ]
+    assert "Wyniki" in tasks[0]["description"] and _missing_chapter_tasks("all chapters present", {4: "Wyniki"}) == []

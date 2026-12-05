@@ -154,3 +154,29 @@ def test_category_uses_the_full_exception_name_not_the_truncated_summary() -> No
         "E   AssertionError: no results\nFAILED test_e.py::test_run - AssertionEr...\n"
     )
     assert _issue_category([truncated]) == "pytest:AssertionError"
+
+
+def test_a_finding_that_says_what_it_is_is_routed_by_that_not_by_its_wording(tmp_path: Path) -> None:
+    """F3 (§LVII.6): the wording of a message used to decide its addressee (§LVI.7)."""
+    import json
+
+    from adk.orchestration.recovery.generations import _is_pointer_finding
+    from adk.orchestration.verification.failure_kinds import _collect_report_issues
+    from adk.tools.verification import compile_symbolic_references
+    from adk.tools.verification.findings import POINTER, TEXT, Finding
+
+    reworded = Finding("core.py has no `trainer` for the chapter to cite", kind=POINTER, file="thesis.md")
+    mentions_pointer = Finding("Math command outside math mode near the pointer", kind=TEXT, file="thesis.md", chapter=2)
+    assert _is_pointer_finding(reworded) and not _is_pointer_finding(mentions_pointer)
+    import copy
+
+    assert copy.deepcopy(mentions_pointer).record() == mentions_pointer.record()  # reports are deep-copied on the way
+    assert _is_pointer_finding(json.loads(json.dumps(str(reworded)))) is False  # plain text again: read by its wording
+    assert _is_pointer_finding("Symbol 'x' not found in 'core.py'")  # the fallback for text that lost its fields
+    # the producers fill the fields, and collecting a report keeps them
+    (tmp_path / "thesis.md").write_text("## Rozdział 1: Wstęp\nZob. \\ref_ast{core.py:missing}. A $x$ i \\times y.\n", encoding="utf-8")
+    errors = compile_symbolic_references(tmp_path / "thesis.md", tmp_path)["errors"]
+    assert errors and {e.kind for e in errors} >= {POINTER}
+    collected = _collect_report_issues({"supervisors": {"refs": {"issues": errors}}})
+    assert [getattr(c, "kind", None) for c in collected] == [e.kind for e in errors]
+    assert collected[0].record()["message"] == str(errors[0]) and collected[0].record()["file"] == "thesis.md"

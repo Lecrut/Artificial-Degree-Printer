@@ -71,6 +71,30 @@ def _misplaced_section(title: str, chapters: list[Any]) -> str:
     return texts.section_title_not_planned(title, allowed)
 
 
+_HEADING_LINE = re.compile(r"^#{2,}\s+.*$", re.MULTILINE)
+
+
+def apply_text_edits(text: str, edits: list[Any]) -> tuple[str, list[str]]:
+    """F2 (§LVII.6): `text` with each `{find, replace}` applied in turn, and why any could not be. `find` must occur
+    exactly once in the text as it stands, and a heading it holds must stay in `replace` (a lost `## ` heading merged
+    two chapters). One problem rejects the whole answer, so a partly applied repair is never saved."""
+    problems: list[str] = []
+    for i, edit in enumerate(edits, 1):
+        find = edit.get("find") if isinstance(edit, dict) else None
+        replace = edit.get("replace") if isinstance(edit, dict) else None
+        if not isinstance(find, str) or not find.strip() or not isinstance(replace, str):
+            problems.append(texts.text_edit_malformed(i))
+            continue
+        if (count := text.count(find)) != 1:
+            problems.append(texts.text_edit_not_unique(i, find, count))
+            continue
+        if lost := [h for h in _HEADING_LINE.findall(find) if h not in replace]:
+            problems.append(texts.text_edit_drops_heading(i, lost[0]))
+            continue
+        text = text.replace(find, replace, 1)
+    return text, problems
+
+
 class DocumentWriteMixin:
     """Part of NeuroSymbolicOrchestrator (through WriteGateMixin); relies on the attributes set in its __init__."""
 
@@ -119,6 +143,19 @@ class DocumentWriteMixin:
             body = self._known_citations_only(body)
             remember(doc_target)
             edit_document_section(doc_target, str(title), body)
+            materialized_any = True
+
+        # F2 (§LVII.6): a repair as edits of the passages a finding names; the rest of the text stays as it was, so a
+        # repair costs the edited passages, not the section, and adds no new defects to text nobody asked to change.
+        edits = llm_output.get("edits")
+        if isinstance(edits, list) and edits and node_path.endswith((".md", ".tex")):
+            remember(doc_target)
+            current = doc_target.read_text(encoding="utf-8") if doc_target.exists() else ""
+            known = [{**e, "replace": self._known_citations_only(e["replace"])} if isinstance(e, dict) and isinstance(e.get("replace"), str) else e for e in edits]
+            edited, problems = apply_text_edits(current, known)
+            if problems:
+                raise MaterializationError(texts.text_edits_rejected(problems))  # nothing of the answer is written
+            doc_target.write_text(edited, encoding="utf-8")
             materialized_any = True
 
         # The abstract and keywords, written with the conclusions (§XLI.5 B4): the publisher printed the thesis

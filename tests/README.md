@@ -138,6 +138,15 @@ Historie: cały system na symulowanych agentach, od zlecenia do pracy. Każdy pl
 | `test_story_a_run_with_repairs.py` | 5 | Story: a run in which the first answers are wrong the way a small model is wrong (a stub left in, a broken signature): the harness repairs them, verifies the repaired tasks and the run completes; the events tell what happened. |
 | `test_story_benchmark_tasks_in_isolation.py` | 3 | Story: benchmark tasks run in an isolated sandbox (the first task with its logs, results and PDF, the federated task 4) and a sandbox starts with empty logs. |
 | `test_story_resume_from_a_snapshot.py` | 1 | Story: a run is resumed from the snapshot taken after a task, and what is verified is not built again. |
+| `test_story_the_pdf_never_compiles.py` | 2 | Story: the defense passes but the PDF never compiles (the real check runs, only the build fails); with its messages as written and reworded without "PDF/LaTeX", every rebuild gives a `*_PDF` task checked by compiling (G2), none passes, and the run ends `QUEUE_REBUILD_EXHAUSTED` with the failure as a gap (§LVII.7, §LVII.10). |
+
+## `replay/`
+
+Odpowiedzi modeli z prawdziwych przebiegów odtworzone na prawdziwym parserze i bramce zapisu (§LVII.8, F9). Przypadek = `cases/<nazwa>/` (`call.json`: źródło, oczekiwany werdykt, preludium; `state.zip`: stan z migawki sprzed wywołania), zamrażany przez `scripts/freeze_replay_case.py`.
+
+| plik | testy | co sprawdza |
+|---|---|---|
+| `test_replayed_answers.py` | 2 × przypadki | The gate saves or refuses each recorded answer as the case expects (with `message_has` in the refusal; a `known_bug` case is a strict xfail), and today's parser reads the recorded answers as they were read live. |
 
 ## `support/`
 

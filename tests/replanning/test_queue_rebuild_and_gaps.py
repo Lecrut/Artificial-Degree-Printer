@@ -54,6 +54,23 @@ def test_exhausted_budget_delivers_work_with_listed_gaps(tmp_path: Path):
     assert hitl.get("current_gate") != "GATE_QUEUE_REBUILD_EXHAUSTED"
 
 
+def test_a_pdf_repair_passes_only_when_the_pdf_compiles(tmp_path: Path):
+    """02 of 4.12 (G2): three `*_PDF` repairs passed on the chapter checks while LaTeX failed on the same line."""
+    orch = _orch_with_workspace(tmp_path, {"thesis.md": "## Rozdział 1: Wstęp\n\nTekst.\n"})
+    tasks = orch._tasks_from_audit(
+        {"pytest_status": "PASS", "csv_columns": ["method"], "trigger_issues": ["PDF compilation failed. thesis.md#ch1 l.4"]}, 1
+    )
+    pdf_task = next(t for t in tasks if t["task_id"].endswith("_PDF"))
+    assert pdf_task["compile_pdf"] is True and pdf_task["target_node"] == "thesis.md#ch1"
+
+    orch._pdf_failure_report = lambda: {"status": "FAIL", "issues": ["PDF compilation failed. Undefined control sequence \\ndla"]}
+    failed = orch._run_verification_step(dict(pdf_task), include_docs=False)
+    assert failed["status"] == "FAIL" and "\\ndla" in json.dumps(failed)
+
+    orch._pdf_failure_report = lambda: None
+    assert orch._run_verification_step(dict(pdf_task), include_docs=False)["status"] == "PASS"
+
+
 def test_critic_findings_become_tasks_with_ids(tmp_path: Path):
     from tests.support.planned_projects import with_plan
 

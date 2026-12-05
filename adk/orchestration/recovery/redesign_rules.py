@@ -11,6 +11,7 @@ from typing import Any
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.planning.outline import changed_modules
 from adk.orchestration.run.routing import _canonical_path
+from adk.tools.verification.hypothesis import changed_constants
 
 STATUSES = ("keep", "change", "new", "remove")
 # A reason that orders work: the change verb leads it, or follows "must / should / needs to".
@@ -113,6 +114,8 @@ def revision_violations(
             found.append(texts.redesign_keep_changed(rel))
     found += [texts.redesign_name_taken(rel) for rel in sorted(after - before) if rel in workspace_files]
     found += _kept_but_involved(decisions)
+    # F6 (§LVII.6): a redesign fixes the design of the code, never the research question it answers.
+    found += [texts.redesign_task_constant(k) for k in changed_constants(old.get("academic_blueprint") or {}, new.get("academic_blueprint") or {})]
     redesigned = {rel for rel, d in decisions.items() if d.get("status") in ("change", "new", "remove")}
     if not (changed or removed or redesigned) and not found:
         found.append(texts.REDESIGN_NOTHING_CHANGES)

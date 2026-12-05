@@ -23,6 +23,7 @@ from adk.tools.verification import compile_symbolic_references
 
 _ISSUE_LIMIT = 900
 _NOISE_LINE = re.compile(r"^\s*(=+.*=+|-{5,}|[.FEsx\s]*\[\s*\d+%\])\s*$")  # pytest banners and progress bars
+_REJECTED_RULE = re.compile(r"^- ([A-Z][A-Z_]+) \[", re.MULTILINE)  # `- API_SIGNATURE [ttt_environment.py]: …`
 
 
 def _essence(text: str) -> str:
@@ -96,6 +97,26 @@ class SpecGateMixin:
         del history[:-4]
         h.vertices[vertex].failures += 1
         save(h, self.hypergraph_path)
+
+    def _count_rejected_write(self, rel: str, message: str) -> None:
+        """Count a refused answer on its vertex, per rule, with one example (F1, §LVII.6): the verdicts the redesign
+        reads ended with "the file is still a stub", and the 15 refusals of `step(self, action)` that made it one were
+        never in front of the designer (01 of 4.12)."""
+        h = self._project_h()
+        vertex = h.owner_of(rel) if h is not None else None
+        if vertex is None:
+            return
+        rules = _REJECTED_RULE.findall(message) or [message.splitlines()[0][:60]]
+        counts = self.__dict__.setdefault("_refusals_by_vertex", {}).setdefault(vertex, {})
+        for rule in dict.fromkeys(rules):
+            entry = counts.setdefault(rule, {"rule": rule, "times": 0, "example": ""})
+            entry["times"] += 1
+            entry["example"] = _essence(message)[:600]
+
+    def _rejected_writes(self, vertex: str) -> list[dict[str, Any]]:
+        """The refused answers of `vertex` by rule, most frequent first."""
+        counts = self.__dict__.get("_refusals_by_vertex", {}).get(vertex, {})
+        return sorted(counts.values(), key=lambda e: -e["times"])
 
     def _vertex_failures(self, rel: str) -> int:
         h = self._project_h()

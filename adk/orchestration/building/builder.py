@@ -263,6 +263,7 @@ class BuildingMixin:
             self._record_evolution_event(
                 {"type": "BUILDER_ANSWER_REJECTED", "task_id": task.get("task_id"), "agent": agent_id, "error": str(exc)[:2000]}
             )
+            self._count_rejected_write(node_path, str(exc))
             retry_payload = {
                 **{k: v for k, v in builder_payload.items() if k != "previous_rejected_answer"},  # the newer rejection replaces the older
                 "rejected_answer": {
@@ -280,6 +281,7 @@ class BuildingMixin:
                 # (§XXIX D6): it must not push the vertex to the large model.
                 h = self._project_h()
                 self._remember_verdict(h.owner_of(node_path) if h is not None else None, task.get("task_id"), [f"ANSWER_REJECTED: {exc2}"])
+                self._count_rejected_write(node_path, str(exc2))
                 rejected_outputs[node_path] = {
                     "error": str(exc2),
                     "output": llm_res.get("output", {}),
