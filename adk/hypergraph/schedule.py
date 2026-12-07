@@ -11,7 +11,7 @@ from adk.hypergraph.model import Hypergraph
 # "Section 1.1 (Introduction)", matched no chapter, and chapter 1 stayed `spec` although its task was DONE.
 _CHAPTER = re.compile(r"(?:chapter|rozdzia[lł]u?|section|sekcj[ai]|podrozdzia[lł]u?)\s*(\d+)", re.I)
 HAS_CONTENT = {"impl", "written", "drafted", "verified"}
-CONTENT_STATE = {"code": "impl", "entry": "impl", "test": "written", "chapter": "drafted", "research": "drafted", "bib": "drafted"}
+CONTENT_STATE = {"code": "impl", "entry": "impl", "test": "written", "chapter": "drafted", "section": "drafted", "bib": "drafted"}
 
 
 def vertex_of(h: Hypergraph, target: str, description: str = "") -> str | None:
@@ -29,11 +29,11 @@ def vertex_of(h: Hypergraph, target: str, description: str = "") -> str | None:
 FAILED = "failed"  # a vertex whose task used up its repairs; what depends on it waits for the re-plan (§XI A)
 
 
-def readiness(h: Hypergraph, vertex: str, planned: set[str]) -> list[str]:
+def readiness(h: Hypergraph, vertex: str) -> list[str]:
     """Why `vertex` cannot be worked on yet (empty: it can). A module waits for the modules it uses to have an
     implementation (it is written against their σ, but runs on their code) and never builds on a failed one; a
     test waits for its module to be verified (2026-11-18: the tests of a failed qagent.py ran and were blamed for
-    it); a chapter waits for the results it cites, for planned research and for the code it cites."""
+    it); a chapter waits for the results it cites, and for the code it cites."""
     v = h.vertices[vertex]
     reasons: list[str] = []
     if v.kind in ("code", "entry"):
@@ -54,8 +54,6 @@ def readiness(h: Hypergraph, vertex: str, planned: set[str]) -> list[str]:
                 continue
             if source.kind == "data" and source.state != "verified":
                 reasons.append(f"{member}: the experiment has not produced current results")
-            elif source.kind == "research" and member in planned and source.state not in HAS_CONTENT:
-                reasons.append(f"{member} is not written yet")
             elif source.state == FAILED:
                 reasons.append(f"{member} failed; it waits for its re-plan")
     return reasons

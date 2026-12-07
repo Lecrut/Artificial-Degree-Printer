@@ -148,7 +148,7 @@ def _parse_model_answer(agent: str, raw_response_str: str) -> dict[str, Any]:
         if json_cut_off(raw_response_str):
             parsed_output["cut_off"] = len(raw_response_str)
         stem = agent.lower()
-        if any(w in stem for w in ("writer", "researcher", "sota")):
+        if "writer" in stem:
             # Only accept raw response if it is actual markdown prose and not broken JSON
             stripped_raw = raw_response_str.strip()
             if stripped_raw and not stripped_raw.startswith(("{", "[")):

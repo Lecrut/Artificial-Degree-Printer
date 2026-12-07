@@ -40,7 +40,7 @@ def test_another_chapters_text_problem_does_not_fail_this_chapter_and_sends_that
         {"task_id": "T2", "target_node": "thesis.md#ch2", "assigned_agent": "seed_writer"}, include_docs=True, is_final_gate=False
     )
 
-    issues = " ".join(report["supervisors"]["symbolic_auditor"]["issues"])
+    issues = " ".join(report["supervisors"]["pointer_compiler"]["issues"])
     assert "Math command outside math mode" not in issues
     assert orch._project_h().vertices["thesis.md#ch1"].state == "stale"
     assert "section 1.2" in " ".join(orch._pointers_broken["thesis.md#ch1"])
@@ -56,4 +56,4 @@ def test_the_chapter_holding_the_problem_fails_with_its_place(tmp_path: Path):
     )
 
     assert report["status"] == "FAIL"
-    assert any("Chapter 1, section 1.2 -- Math command outside math mode" in i for i in report["supervisors"]["symbolic_auditor"]["issues"])
+    assert any("Chapter 1, section 1.2 -- Math command outside math mode" in i for i in report["supervisors"]["pointer_compiler"]["issues"])

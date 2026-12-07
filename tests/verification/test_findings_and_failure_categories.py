@@ -28,11 +28,10 @@ def test_failure_category_ignores_the_file() -> None:
 
 
 def test_every_gate_rejection_wrapper_is_harness_not_generic_and_outweighs_quoted_errors() -> None:
-    """§VI.9 P2: two of the three builder-exception wrappers fell into `generic` (2026-11-14)."""
+    """§VI.9 P2: two of the three builder-exception wrappers (one left with the repair cycle, §LX) fell into `generic` (2026-11-14)."""
     for wrapper in (
         texts.task_exception("T3", "n2", "a.py", texts.spec_breach(["API_MISSING [a.py]: f"], [])),
         texts.fast_repair_exception("T3_FIX1", "a.py", texts.symbol_edits_rejected(["a.py:f: SyntaxError"])),
-        texts.repair_task_exception("T3_FIX", "n2", "a.py", texts.unparsable_code(["a.py:3: invalid syntax"])),
     ):
         assert _issue_category([wrapper]) == "harness", wrapper
     assert _issue_category(["Import contract violation: env.py imports TicTacToe from game.py"]) == "contract"
@@ -46,7 +45,7 @@ def test_collect_report_issues_reads_supervisor_issues():
         "status": "FAIL",
         "supervisors": {
             "code_auditor": {"status": "FAIL", "issues": ["Pytest failure: AttributeError: module 'core' has no attribute 'x'"]},
-            "symbolic_auditor": {"status": "SKIPPED_OUT_OF_EDGE_SCOPE", "issues": []},
+            "pointer_compiler": {"status": "SKIPPED_OUT_OF_EDGE_SCOPE", "issues": []},
             "redteam_critic_guard": {"status": "FAIL", "issues": ["Pytest failure: AttributeError: module 'core' has no attribute 'x'"]},
         },
         "issues": ["builder crashed"],
@@ -90,9 +89,8 @@ def test_real_pytest_errors_come_first_in_code_audit(tmp_path: Path, monkeypatch
     assert report["status"] == "FAIL"
     issues = report["supervisors"]["code_auditor"]["issues"]
     assert "is_terminal" in issues[0]
-    # An intermediate task is judged on the deterministic findings alone; the LLM auditor reads only at Gate 3.
+    # The deterministic findings alone: the model auditor reads a module only once its tests pass (§LIX).
     assert "LLM paraphrase of the failure" not in issues
-    assert report["supervisors"]["code_auditor"]["skipped"] == "deterministic_only"
     # The test reads a name the interface of core.py does not declare: σ names the exact violation (I bag in H).
     assert any("IMPORT_OUTSIDE_SPEC" in v and "is_terminal" in v for v in report["contract_violations"])
 

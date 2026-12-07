@@ -1,4 +1,4 @@
-"""Write gate, the document part: chapter titles numbered by the plan, the writer's and the researchers' sections, and
+"""Write gate, the document part: chapter titles numbered by the plan, the writer's sections, and
 the abstract. Split from `write_gate.py` (§XLVIII), which keeps the code part and the all-or-nothing rule."""
 
 from __future__ import annotations
@@ -32,9 +32,8 @@ def _chapters_lost(existing: str, new: str) -> list[int]:
     return sorted(numbers(existing) - numbers(new))
 
 
-def _numbered_chapter_title(title: str, chapters: list[Any], literature: bool = False) -> str:
-    """`Wnioski` -> `Rozdział 5: Wnioski` for a planned chapter (by its title, or the literature chapter for the
-    literature stage); a title that numbers itself keeps its number. A chapter without a number was appended where
+def _numbered_chapter_title(title: str, chapters: list[Any]) -> str:
+    """`Wnioski` -> `Rozdział 5: Wnioski` for a planned chapter (by its title); a title that numbers itself keeps its number. A chapter without a number was appended where
     it was written and outside every check of its chapter (the mock of 03, 30.11: the literature chapter came first).
     §XLVII H11: `\\subsection{2.1 …}` as a title became `## \\subsection{…}` and `\\section{\\subsection{…}}` in the PDF;
     `Section III: …` and `IV. …` of a paper were no chapter and were sorted out of place (03, 04 of 30.11)."""
@@ -46,8 +45,6 @@ def _numbered_chapter_title(title: str, chapters: list[Any], literature: bool = 
         return title
     planned = [c for c in chapters if isinstance(c, dict) and str(c.get("title") or "").strip()]
     match = next((c for c in planned if str(c["title"]).strip().lower() == bare.lower()), None)
-    if match is None and literature:
-        match = next((c for c in planned if c.get("role") == "literature"), None)
     if match is None:
         number = _extract_canonical_chapter_num(title)
         return f"Rozdział {number}: {bare}" if number and bare != title.strip() else title
@@ -105,24 +102,6 @@ class DocumentWriteMixin:
         doc_target = self.workspace_dir / node_path if node_path.endswith((".md", ".tex")) else (self.workspace_dir / "thesis.md")
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         chapters = blueprint.get("planned_chapters") if isinstance(blueprint, dict) and isinstance(blueprint.get("planned_chapters"), list) else []
-
-        # literature review (researchers); the discoverer extends the background section instead of replacing it
-        lit_section = llm_output.get("literature_review_section")
-        if isinstance(lit_section, str) and lit_section.strip():
-            sec_title, body = split_section_title(str(llm_output.get("section_title") or "Analiza Stanu Wiedzy (SOTA)"), lit_section)
-            sec_title = _numbered_chapter_title(sec_title, chapters, literature=True)
-            lit_section = body = self._known_citations_only(body)
-            if str(llm_output.get("research_stage") or "").strip().lower() == "discoverer" and doc_target.exists():
-                m_sec = re.search(
-                    rf"^##+\s+{re.escape(sec_title)}\s*$(.*?)(?=^##\s+|\Z)",
-                    doc_target.read_text(encoding="utf-8", errors="ignore"),
-                    re.MULTILINE | re.DOTALL,
-                )
-                if m_sec and lit_section.strip() not in m_sec.group(1):
-                    body = m_sec.group(1).strip() + "\n\n" + lit_section.strip()
-            remember(doc_target)
-            edit_document_section(doc_target, sec_title, body)
-            materialized_any = True
 
         # thesis sections (writer): one section, or a list of sections
         sections = llm_output.get("sections") if isinstance(llm_output.get("sections"), list) else []

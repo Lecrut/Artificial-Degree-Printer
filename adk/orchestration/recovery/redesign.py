@@ -76,7 +76,8 @@ def _carry_over(old: Hypergraph, new: Hypergraph, rebuild: set[str], failed: set
         if edge.type == "N" and set(edge.observed) & rebuild:
             for vid, role in edge.members.items():
                 if role == "X" and vid in new.vertices and new.vertices[vid].state == "verified":
-                    new.vertices[vid].state = "stale"
+                    for stale_vid in (vid, *new.sections_of(vid)):
+                        new.vertices[stale_vid].state = "stale"
     run, results = new.edges.get("R:run"), new.vertices.get(RESULTS_FILE)
     if run is not None and results is not None and results.state == "verified" and rebuild & set(run.members):
         results.state = "stale"

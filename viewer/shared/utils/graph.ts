@@ -22,8 +22,10 @@ export interface GraphElements {
   links: GraphLink[]
 }
 
-/** Short name of a vertex: `tests/test_core.py` → `test_core.py`, `thesis.md#ch3` → `rozdz. 3`. */
+/** Short name of a vertex: `tests/test_core.py` → `test_core.py`, `thesis.md#ch3` → `rozdz. 3`, `thesis.md#ch3.2` → `podrozdz. 3.2`. */
 export function vertexLabel(id: string): string {
+  const section = /#ch(\d+\.\d+)$/.exec(id)
+  if (section) return `podrozdz. ${section[1]}`
   const chapter = /#ch(\d+)$/.exec(id)
   return chapter ? `rozdz. ${chapter[1]}` : id.split('/').at(-1) ?? id
 }

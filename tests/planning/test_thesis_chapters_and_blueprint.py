@@ -122,17 +122,14 @@ def test_expected_chapters_follow_the_blueprint(tmp_path: Path):
 
 
 def test_a_subsection_heading_in_the_title_does_not_replace_the_chapter(tmp_path: Path) -> None:
-    """02: the discoverer's `section_title` was `Rozdział 2: …\n### 2.2 …`; chapter 2 of T2 (2582 characters) was lost."""
+    """02: a `section_title` was `Rozdział 2: …\n### 2.2 …`; chapter 2 of T2 (2582 characters) was lost."""
     orch = _make_orch(tmp_path)
     orch.include_docs = True
     title = "Rozdział 2: Przegląd literatury"
     orch._materialize_workspace_artifact("thesis.md", {
-        "research_stage": "background", "section_title": title, "literature_review_section": "Tło problemu."}, writer={})
-    orch._materialize_workspace_artifact("thesis.md", {
-        "research_stage": "discoverer", "section_title": f"{title}\n### 2.2 Najnowsze prace",
-        "literature_review_section": "Nowe metody."}, writer={})
+        "section_title": f"{title}\n### 2.2 Najnowsze prace", "section_content": "Nowe metody."}, writer={})
     text = (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8")
-    assert "Tło problemu." in text and "### 2.2 Najnowsze prace" in text and "Nowe metody." in text
+    assert f"## {title}" in text and "### 2.2 Najnowsze prace" in text and "Nowe metody." in text
 
 
 def test_roman_chapter_numbers_count():
@@ -140,14 +137,17 @@ def test_roman_chapter_numbers_count():
     assert thesis_missing_chapters(thesis, {n: "" for n in range(1, 7)}) == [3, 4, 5]
 
 
-def test_the_defense_gives_a_writer_task_for_each_chapter_it_reports_missing():
-    """§LVII.7: the path of 01 of 4.12 (chapters 4-6 missing at the final gate) had no test."""
-    from adk.orchestration import agent_texts as texts
-    from adk.orchestration.common import _missing_chapter_tasks
+def test_the_defense_gives_a_writer_task_for_each_chapter_it_reports_missing(tmp_path):
+    """§LVII.7: the path of 01 of 4.12 (chapters 4-6 missing at the final gate) had no test. Since §LX each missing
+    chapter is its own task on its chapter, so the writer gets `chapter` in the payload."""
+    from adk.orchestration.common import _RunState
+    from tests.support.planned_projects import with_plan
+    from tests.support.run_loop_fixtures import _orch_with_workspace
 
-    report = texts.missing_chapters(["Chapter 4 (Wyniki)", "Chapter 6 (Wnioski)"]) + "; other finding"  # as document_audit writes it
-    tasks = _missing_chapter_tasks(report, {4: "Wyniki", 5: "Dyskusja", 6: "Wnioski"})
-    assert [(t["task_id"], t["covers"], t["assigned_agent"]) for t in tasks] == [
-        ("GATE_3_CH4_FIX", "chapter 4", "seed_writer"), ("GATE_3_CH6_FIX", "chapter 6", "seed_writer"),
-    ]
-    assert "Wyniki" in tasks[0]["description"] and _missing_chapter_tasks("all chapters present", {4: "Wyniki"}) == []
+    orch = _orch_with_workspace(tmp_path, {"thesis.md": "## Rozdział 5: Dyskusja\n\nTekst.\n"})
+    with_plan(orch, {}, chapters=[{"index": n, "title": t, "focus": ""} for n, t in ((4, "Wyniki"), (5, "Dyskusja"), (6, "Wnioski"))])
+    state = _RunState(user_prompt="", max_retries=1, multi_cycle_waves=False)
+    added = orch._route_audit(state, {"pytest_status": "PASS", "csv_columns": ["method"], "chapters_missing": [4, 6]}, 1)
+    assert added == ["Q1_CH4", "Q1_CH6"]
+    assert [(t["target_node"], t["assigned_agent"]) for t in state.tasks] == [("thesis.md#ch4", "seed_writer"), ("thesis.md#ch6", "seed_writer")]
+    assert "Wyniki" in state.tasks[0]["description"]

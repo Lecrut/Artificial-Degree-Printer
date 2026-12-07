@@ -387,7 +387,6 @@ CHAPTER_TEXT = {
         "Z-score myli się rzadziej. Dalsze badania powinny objąć anomalie rozłożone na kilka kanałów."
     ),
 }
-RESEARCH_CITE = r"\cite{breunig2000lof}"
 ABSTRACT = {
     "pl": "Praca porównuje komitet detektorów na losowych podprzestrzeniach z detektorem Z-score na danych syntetycznych.",
     "en": "The thesis compares a random subspace ensemble with the Z-score detector on synthetic telemetry.",

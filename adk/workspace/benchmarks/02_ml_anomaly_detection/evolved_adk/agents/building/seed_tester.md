@@ -51,4 +51,4 @@ For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_m
 Do not output conversational text or markdown wrappers outside the JSON.
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When testing a metric that is undefined or degenerate for a specific input distribution (such as a single class or constant predictions), assert the exact return value defined by the library's behavior for that case, or skip the test if the metric is documented as undefined, because relying on intuition about what the metric 'should' be leads to failures when the implementation correctly returns the mathematical limit or error value.
+- **RULE**: When validating statistical outputs where the 'anomaly' and 'normal' distributions have overlapping means or high variance, assert on the relative ordering of the specific instances or use a statistically derived margin (e.g., based on standard deviation) instead of a fixed absolute offset, because fixed numerical thresholds are fragile and will fail when the stochastic nature of the algorithm produces valid but variable results.

@@ -10,7 +10,7 @@ export interface FlowNode {
   row: number
 }
 
-export type FlowEdgeLabel = 'yes' | 'no' | 'code' | 'test' | 'doc' | 'research' | 'more' | 'budget' | 'spent'
+export type FlowEdgeLabel = 'yes' | 'no' | 'code' | 'test' | 'doc' | 'budget' | 'spent'
 
 export interface FlowEdge {
   from: string

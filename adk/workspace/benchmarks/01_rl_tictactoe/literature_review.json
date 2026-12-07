@@ -1,0 +1,87 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "Accelerated Target Updates for Q-learning",
+   "year": "2019",
+   "key": "weng2019accelerated",
+   "approach": "Addresses the convergence speed of the standard tabular Q-learning algorithm by proposing accelerated target update variants to improve training performance.",
+   "evaluated_on": "Commonly adopted reinforcement learning test problems including the FrozenLake grid world, discrete-time LQR problems, and Atari 2600 games; metrics compare convergence performance against vanilla Q-learning.",
+   "reported": [
+    1
+   ],
+   "limits": "Focuses on algorithmic acceleration for general MDPs and grid worlds rather than specifically analyzing or optimizing for the finite-state, zero-sum nature of tic-tac-toe against random opponents."
+  },
+  {
+   "title": "Improving Fictitious Play Reinforcement Learning with Expanding Models",
+   "year": "2019",
+   "key": "qin2019improving",
+   "approach": "Applies a fictitious play framework combined with reinforcement learning and expanding models to address convergence and exploration challenges in zero-sum games.",
+   "evaluated_on": "Kuhn poker, a grid-world Treasure Hunting game, and Mini-RTS environments; evaluates alleviation of forgetting and convergence in stochastic games.",
+   "reported": [],
+   "limits": "Relies on deep neural network models for the expanding components, which introduces complexity beyond the scope of a simple tabular Q-learning baseline, and does not specifically target the tic-tac-toe domain."
+  },
+  {
+   "title": "Federated Offline Reinforcement Learning: Collaborative Single-Policy Coverage Suffices",
+   "year": "2024",
+   "key": "woo2024federated",
+   "approach": "Develops FedLCB-Q, a variant of model-free tabular Q-learning tailored for federated offline reinforcement learning in finite-horizon episodic MDPs.",
+   "evaluated_on": "Finite-horizon episodic tabular MDPs; analyzes sample complexity and synchronization schedules for linear speedup in federated settings.",
+   "reported": [],
+   "limits": "Specifically targets federated offline RL with multiple agents and offline datasets, which is a different problem setup from online tabular Q-learning against a random opponent in a single-agent context like tic-tac-toe."
+  },
+  {
+   "title": "A Deeper Look at Experience Replay",
+   "year": "2017",
+   "key": "zhang2017deeper",
+   "approach": "Analyzes the utility of experience replay in reinforcement learning, specifically investigating the impact of replay buffer size and proposing a method to mitigate negative influences of large buffers.",
+   "evaluated_on": "Simple grid world and challenging domains like Atari games; evaluates the role of replay buffer hyper-parameters on learning performance.",
+   "reported": [
+    1
+   ],
+   "limits": "Primarily focused on deep reinforcement learning and experience replay mechanisms, which are less directly relevant to the basic tabular Q-learning update rule without a replay buffer, though relevant for training stability."
+  },
+  {
+   "title": "Teacher-student curriculum learning for reinforcement learning",
+   "year": "2022",
+   "key": "schraner2022teacherstude",
+   "approach": "Proposes a teacher-student curriculum learning approach to address sample inefficiency in reinforcement learning by progressively increasing task difficulty.",
+   "evaluated_on": "Grid world and Google Football environments; evaluates sample efficiency and performance improvement over standard RL training.",
+   "reported": [],
+   "limits": "Focuses on curriculum design and deep RL sample efficiency, which is a different aspect of optimization compared to the core tabular Q-learning algorithm implementation and parameter tuning for a finite MDP like tic-tac-toe."
+  }
+ ],
+ "directions": [
+  {
+   "title": "Optymalizacja parametrów uczenia Q-Learningu dla gry w kółko i krzyżyk",
+   "builds_on": "none: brak w literaturze odniesień bezpośredniej implementacji tabular Q-learning na kółku i krzyżyku z pełnym bilansem hyperparametrów, klasyczny Q-learning jest bazą",
+   "gap": "Praca weng2019accelerated analizuje przyspieszanie zbieżności w środowiskach grid-world, ale nie rozważa specyficznych parametrów (alpha, epsilon decay, gamma) dla małego, skończonego MDP jakim jest kółko i krzyżyk przeciwko przeciwnikowi losowemu. Brak jest szczegółowej analizy wpływu budżetu treni",
+   "proposal": "Implementacja agenta Q-Learning z wyszukiwaniem hiperparametrów (siatka) dla alpha, gamma i strategii dekay epsilon. Porównanie standardowego Q-Learning z wariantem wykorzystującym optymalnie dobraną stawkę uczenia względem losowego gracza.",
+   "hypothesis": "Odpowiedni dobór alpha i gamma oraz szybki spadek epsilon pozwoli agentowi osiągnąć win rate > 90% przeciwko losowemu przeciwnikowi w znacznie mniejszej liczbie epizodów niż agent z parametrami domyślnymi.",
+   "metric": "Win rate (odsetek wygranych) w zależności od liczby epizodów treningowych, porównanie krzywych dla różnych zestawów parametrów."
+  },
+  {
+   "title": "Porównanie strategii eksploracji (Epsilon-Greedy vs UCB) w Q-Learningu",
+   "builds_on": "none: klasyczne algorytmy Q-Learning z różnymi mechanizmami eksploracji jako baza porównawcza",
+   "gap": "Literatura (weng2019accelerated, zhang2017deeper) koncentruje się na mechanizmach aktualizacji lub replikacji doświadczeń, ale nie porównuje bezpośrednio skuteczności podstawowych strategii eksploracji w kontekście małego, deterministycznego gry zero-sum. Schraner2022teacherstude dotyczy kursu uczen",
+   "proposal": "Implementacja dwóch wariantów Q-Learning: jednego ze strategią Epsilon-Greedy (z różnymi początkowymi epsilon) i drugiego z UCB1 (Upper Confidence Bound). Ewaluacja na tym samym budżecie treningowym przeciwko losowemu przeciwnikowi.",
+   "hypothesis": "Strategia UCB1 może wykazać lepszą wydajność próbkową (sample efficiency) na wczesnym etapie uczenia w porównaniu z Epsilon-Greedy o stałym szybko zmieniającym się epsilon, co przełoży się na szybsze dojście do stabilnego poziomu gry.",
+   "metric": "Średnia liczba epizodów potrzebna do osiągnięcia progu win rate 95%, oraz porównanie krzywych uczenia (reward vs epizod)."
+  },
+  {
+   "title": "Analiza wpływu horyzontu dyskontowania (gamma) na wartość funkcji wartości w skończonym MDP",
+   "builds_on": "none: klasyczny Q-learning jako baza, analiza parametryczna",
+   "gap": "Weng2019accelerated i inne prace traktują parametry jako stałe do optymalizacji liczbowej, ale nie analizują teoretycznego i empirycznego wpływu gamma na stabilność uczącej się funkcji wartości w grach o skończonej długości (maks. 9 ruchów). Brak jest analizy, jak bliskość gamma do 1 wpływa na nadmi",
+   "proposal": "Eksperyment z systematycznym zmianą parametru gamma w zakresie [0.0, 1.0] w krokach 0.1. Analiza jakościowej zmiany polityki agenta i wartości stanów kluczowych (np. środkowy pole) podczas uczenia.",
+   "hypothesis": "Zbyt niski gamma (blisko 0) sprawi, że agent będzie grał 'krótkowzrocznie' (nie blokując przeciwnika), a optymalny zakres gamma dla kółka i krzyżyka leży w okolicach 0.9-1.0, gdzie agent skutecznie przewiduje zakończenie gry.",
+   "metric": "Win rate jako funkcja parametru gamma po ustalonej liczbie epizodów, oraz heatmapa wartości funkcji wartości Q dla wybranych stanów."
+  }
+ ],
+ "direction": {
+  "title": "Optymalizacja parametrów uczenia Q-Learningu dla gry w kółko i krzyżyk",
+  "builds_on": "none: brak w literaturze odniesień bezpośredniej implementacji tabular Q-learning na kółku i krzyżyku z pełnym bilansem hyperparametrów, klasyczny Q-learning jest bazą",
+  "gap": "Praca weng2019accelerated analizuje przyspieszanie zbieżności w środowiskach grid-world, ale nie rozważa specyficznych parametrów (alpha, epsilon decay, gamma) dla małego, skończonego MDP jakim jest kółko i krzyżyk przeciwko przeciwnikowi losowemu. Brak jest szczegółowej analizy wpływu budżetu treni",
+  "proposal": "Implementacja agenta Q-Learning z wyszukiwaniem hiperparametrów (siatka) dla alpha, gamma i strategii dekay epsilon. Porównanie standardowego Q-Learning z wariantem wykorzystującym optymalnie dobraną stawkę uczenia względem losowego gracza.",
+  "hypothesis": "Odpowiedni dobór alpha i gamma oraz szybki spadek epsilon pozwoli agentowi osiągnąć win rate > 90% przeciwko losowemu przeciwnikowi w znacznie mniejszej liczbie epizodów niż agent z parametrami domyślnymi.",
+  "metric": "Win rate (odsetek wygranych) w zależności od liczby epizodów treningowych, porównanie krzywych dla różnych zestawów parametrów."
+ }
+}

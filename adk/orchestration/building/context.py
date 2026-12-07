@@ -109,7 +109,7 @@ class ContextMixin:
                 self.workspace_dir, h, blueprint if isinstance(blueprint, dict) else {}, context["chapter"].get("role"),
                 outputs, context["may_cite"]["available_figures"],
             ))
-        elif v.kind in ("research", "bib"):
+        elif v.kind == "bib":
             context.update(self._literature_slice())
         if v.history:
             context["previous_attempts"] = list(v.history)
@@ -118,21 +118,6 @@ class ContextMixin:
     @staticmethod
     def _with_interface(source: str) -> dict[str, str]:
         return {"interface": source} if source else {}
-
-    def _h_slice(self, vertex: str | None) -> dict[str, Any]:
-        """The bags of one vertex for a planner: members with their roles, σ, and the state of every member."""
-        h = self._project_h()
-        if h is None or vertex is None or vertex not in h.vertices:
-            return {}
-        bags: dict[str, Any] = {}
-        for edge_id in sorted(h.edges_of(vertex)):
-            edge = h.edges[edge_id]
-            spec = {k: v for k, v in edge.spec.items() if k in ("import", "symbols", "entry", "metrics", "title", "focus")}
-            bags[edge_id] = {
-                "members": {m: {"role": role, "state": h.vertices[m].state if m in h.vertices else None} for m, role in edge.members.items()},
-                "spec": spec,
-            }
-        return {"vertex": vertex, "kind": h.vertices[vertex].kind, "state": h.vertices[vertex].state, "bags": bags}
 
     def _literature_slice(self) -> dict[str, Any]:
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}

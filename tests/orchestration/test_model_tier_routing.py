@@ -92,9 +92,8 @@ def test_a_module_is_designed_on_the_small_model_and_corrected_on_the_large_one(
 def test_the_model_follows_the_vertex_its_kind_and_the_failure() -> None:
     assert [select_model_tier(f) for f in (0, 1, 2)] == ["SML", "SML", "LRM"]
     assert [select_model_tier(f, kind="chapter") for f in (2, 3)] == ["SML", "LRM"]  # a thesis chapter waits one failure longer
-    assert [select_model_tier(f, kind="research") for f in (2, 3)] == ["SML", "LRM"] and select_model_tier(2, kind="test") == "LRM"
+    assert [select_model_tier(f, kind="bib") for f in (2, 3)] == ["SML", "LRM"] and select_model_tier(2, kind="test") == "LRM"
     assert [select_model_tier(f, mechanical=True) for f in (2, 3, 4)] == ["SML", "SML", "LRM"]
-    assert select_model_tier(remediation=True) == "LRM" and select_model_tier(0, mechanical=True, remediation=True) == "LRM"
 
 
 def test_a_failure_is_mechanical_when_every_finding_names_its_own_fix() -> None:
@@ -136,20 +135,20 @@ def test_a_new_contract_starts_the_small_model_again(tmp_path: Path) -> None:
     assert h.vertices["run.py"].failures == 0 and orch._vertex_failures("game.py") == 0
 
 
-def test_the_auditors_of_the_defense_run_on_the_small_model(tmp_path: Path) -> None:
+def test_the_red_team_of_the_review_runs_on_the_small_model(tmp_path: Path) -> None:
+    """The red team reads in the review round (§LX); the code auditor reads a module once its tests pass (§LIX)."""
     orch, _h = _planned(tmp_path)
-    orch.include_docs = False
     (orch.workspace_dir / "config.py").write_text(config_source(fx.TICTACTOE_CONFIG_AST_NODES), encoding="utf-8")
-    (orch.workspace_dir / "core.py").write_text(fx.TICTACTOE_CORE_CODE, encoding="utf-8")
+    (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1: Wstęp\nTekst.\n", encoding="utf-8")
     tiers: dict[str, str] = {}
 
     def agent(md: Any, *_a: Any, **kw: Any) -> dict:
         tiers[Path(md).stem] = kw.get("model_tier", "")
-        return {"status": "ok", "output": {"status": "PASS", "issues": []}}
+        return {"status": "ok", "output": {"findings": []}}
 
     orch._call_agent = agent
-    orch._run_verification_step({"task_id": "FINAL", "target_node": "core.py"}, include_docs=False, is_final_gate=True)
-    assert tiers.get("code_auditor") == "SML" and tiers.get("redteam_critic_guard") == "SML"
+    assert orch._redteam_reading({1: "Tekst."}, set()) == []
+    assert tiers == {"redteam_critic_guard": "SML"}
 
 
 def test_until_the_harness_is_closed_every_call_gets_the_large_model(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -161,7 +160,7 @@ def test_until_the_harness_is_closed_every_call_gets_the_large_model(monkeypatch
     monkeypatch.setenv("HARNESS_FORCE_TIER", "none")
     assert select_model_tier(0) == "SML" and select_planning_tier("plan_module", attempt=1) == "SML"
     monkeypatch.setenv("HARNESS_FORCE_TIER", "sml")  # a single small tier is possible too (the later experiment)
-    assert select_model_tier(5, remediation=True) == "SML" and select_planning_tier("plan_outline") == "SML"
+    assert select_model_tier(5) == "SML" and select_planning_tier("plan_outline") == "SML"
 
 
 def test_a_call_that_names_the_small_model_itself_follows_the_switch(monkeypatch: pytest.MonkeyPatch) -> None:

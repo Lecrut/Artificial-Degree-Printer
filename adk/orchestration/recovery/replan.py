@@ -85,7 +85,7 @@ class FragmentReplanMixin:
         """Whether the task's vertex now has to wait (readiness on H), e.g. a test whose module just failed."""
         h = self._project_h()
         vertex = self._task_vertex(task)
-        return h is not None and vertex is not None and bool(readiness(h, vertex, set()))
+        return h is not None and vertex is not None and bool(readiness(h, vertex))
 
     def _code_vertex_of(self, report: dict[str, Any]) -> str | None:
         """The code or test vertex a failed verdict blames, if it blames one."""
@@ -253,7 +253,7 @@ class FragmentReplanMixin:
         covered |= {str(g.get("vertex")) for g in out.get("gaps") or [] if isinstance(g, dict)}
         # A failed vertex whose own dependencies did not fail has no excuse to stay without a task or a gap
         # (2026-11-22: synth_data.py in 02 and q_agent.py in 01 were skipped round after round).
-        uncovered = [v for v in failed if v not in covered and not readiness(h, v, set())]
+        uncovered = [v for v in failed if v not in covered and not readiness(h, v)]
         self._replan_uncovered = uncovered
         self.logger.log_event(
             "REPLANNED", round=len(progress), failed=failed, tasks=[t["task_id"] for t in tasks],

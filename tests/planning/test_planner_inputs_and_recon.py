@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from adk.core.llm import call_agent
-from adk.tools.planning import scout_domain_conventions
+from adk.tools.planning.research_recon import PAPER_FIELDS
+from adk.tools.planning import bibliography, scout_literature
 
 _ARXIV_ATOM = b"""<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
@@ -80,25 +81,19 @@ def test_call_planning_agents():
         assert verdict["output"]["status"] == "PASS", critic
 
 
-def test_scout_domain_conventions_routes_research_and_prescribes_nothing():
-    """Reconnaissance routes the research by degree and takes its literature from the installed paper source (here
-    the simulated catalog); it never prescribes the project (§XIII F3) and builds no table of contents (F4)."""
-    recon_rl = scout_domain_conventions("01_rl_tictactoe", thesis_type="inzynierska")
-    assert recon_rl["research_routing"] == ["background_researcher"]
-    assert recon_rl["citation_source"] == "catalog"
-    assert len(recon_rl["available_citation_keys"]) >= 10
-    assert not any(key in recon_rl for key in ("task_key", "domain", "algorithm_focus", "standard_metrics", "canonical_baselines", "common_structural_patterns"))
-    assert "@" in recon_rl["verified_bibtex"]
-
-    recon_anom = scout_domain_conventions("02_ml_anomaly_detection", thesis_type="magisterska")
-    assert recon_anom["research_routing"] == ["background_researcher", "discoverer_researcher"]
-
-    recon_fl = scout_domain_conventions("04_federated_learning", thesis_type="paper")
-    assert recon_fl["research_routing"] == ["discoverer_researcher"]
+def test_scout_literature_finds_papers_and_prescribes_nothing():
+    """The search takes its papers from the installed paper source (here the simulated catalog), each paper once; it
+    never prescribes the project (§XIII F3) and builds no table of contents (F4): only paper cards."""
+    source, papers = scout_literature("01_rl_tictactoe")
+    keys = [p["key"] for p in papers]
+    assert source == "catalog" and len(keys) >= 10 and len(set(keys)) == len(keys)
+    assert all(set(p) <= {*PAPER_FIELDS, "entry_type", "venue", "volume", "pages", "publisher", "eprint", "url"} for p in papers)
+    assert bibliography(papers).count("@") == len(papers)
 
 
-def test_research_first_task_ordering_in_planner():
-    """The derived queue of every benchmark (§XVI) puts the research first and a chapter last."""
+def test_no_researcher_tasks_in_the_queue():
+    """The derived queue of every benchmark (§XVI): the state of the art is reviewed in planning (§LIX), so the queue
+    starts with a chapter and ends with one, and no task goes to a researcher."""
     from adk.benchmarks import BENCHMARK_TASKS
     from adk.mocks.agents import SimulatedAgents
     from adk.mocks.scenarios import SCENARIOS
@@ -109,8 +104,9 @@ def test_research_first_task_ordering_in_planner():
         agents = SimulatedAgents(SCENARIOS[task_id])
         outline = outline_of(agents("plan_outline", "", {"user_prompt": spec.prompt}, "LRM"))
         assert outline["academic_blueprint"]["planned_chapters"], task_id
-        tasks = planned_tasks(outline, SCENARIOS[task_id].interfaces(), spec.thesis_type, True, set())
-        assert tasks[0]["target_node"] == "thesis.md" and "researcher" in tasks[0]["assigned_agent"], task_id
+        tasks = planned_tasks(outline, SCENARIOS[task_id].interfaces(), True, set())
+        assert not [t for t in tasks if "researcher" in t["assigned_agent"]], task_id
+        assert tasks[0]["target_node"] == "thesis.md" and tasks[0]["assigned_agent"] == "seed_writer", task_id
         assert tasks[-1]["target_node"] == "thesis.md" and tasks[-1]["assigned_agent"] == "seed_writer", task_id
 
 
@@ -171,7 +167,7 @@ def test_vertical_feature_slices_in_single_task_planner():
     assert "thesis_title" in blueprint and "thesis_statement" in blueprint
     assert len(blueprint["planned_chapters"]) >= 4
 
-    tasks = planned_tasks(outline_of(outline_from_plan({**SPEC, "academic_blueprint": blueprint})), SPEC["interfaces"], "inzynierska", True, set())
+    tasks = planned_tasks(outline_of(outline_from_plan({**SPEC, "academic_blueprint": blueprint})), SPEC["interfaces"], True, set())
     target_nodes = [t["target_node"] for t in tasks]
     assert {"config.py", "core.py", "tests/test_core.py", "thesis.md"} <= set(target_nodes)
     assert target_nodes.index("core.py") < target_nodes.index("tests/test_core.py")
@@ -179,40 +175,31 @@ def test_vertical_feature_slices_in_single_task_planner():
 
 def test_unknown_topic_gets_no_borrowed_methodology(monkeypatch):
     from adk.tools.building.literature_engine import set_paper_source
-    from adk.tools.planning.research_recon import scout_domain_conventions
 
     set_paper_source(None)
     _fake_arxiv(monkeypatch, None)
-    recon = scout_domain_conventions("Kompresja modeli językowych metodą destylacji wiedzy")
-    assert not any(key in recon for key in ("task_key", "domain", "algorithm_focus", "standard_metrics", "canonical_baselines", "common_structural_patterns"))
-    assert recon["available_citation_keys"] == []
+    assert scout_literature("Kompresja modeli językowych metodą destylacji wiedzy")[1] == []
 
 
 def test_live_recon_leaves_metrics_and_structure_to_the_plan(monkeypatch):
     from adk.tools.building.literature_engine import set_paper_source
-    from adk.tools.planning.research_recon import scout_domain_conventions
 
     set_paper_source(None)  # the harness's own source: arXiv
     calls = _fake_arxiv(monkeypatch, _ARXIV_ATOM)
-    recon = scout_domain_conventions("tabular Q-Learning for Tic-Tac-Toe")
-    assert not any(key in recon for key in ("task_key", "domain", "algorithm_focus", "standard_metrics", "canonical_baselines", "common_structural_patterns"))
-    # Literature comes from arXiv only, with the arXiv identifier in every BibTeX entry.
+    source, papers = scout_literature("tabular Q-Learning for Tic-Tac-Toe")
+    # Literature comes from arXiv only, with the arXiv identifier in every BibTeX entry; both searches, the paper once.
     assert calls and all("export.arxiv.org" in url for url in calls)
-    assert recon["citation_source"] == "arxiv"
-    assert recon["available_citation_keys"] == ["lovelace2023tabular"]
-    assert "eprint = {2301.01234}" in recon["verified_bibtex"]
-    assert "archivePrefix = {arXiv}" in recon["verified_bibtex"]
+    assert source == "arxiv" and [p["key"] for p in papers] == ["lovelace2023tabular"]
+    assert "eprint = {2301.01234}" in bibliography(papers)
+    assert "archivePrefix = {arXiv}" in bibliography(papers)
 
 
 def test_live_recon_without_arxiv_gets_no_substitute_literature(monkeypatch):
     from adk.tools.building.literature_engine import set_paper_source
-    from adk.tools.planning.research_recon import scout_domain_conventions
 
     set_paper_source(None)
     _fake_arxiv(monkeypatch, None)
-    recon = scout_domain_conventions("tabular Q-Learning for Tic-Tac-Toe")
-    assert recon["available_citation_keys"] == []
-    assert recon["verified_bibtex"] == ""
+    assert scout_literature("tabular Q-Learning for Tic-Tac-Toe")[1] == []
 
 
 def test_benchmark_prompts_dictate_no_files_values_or_metrics():

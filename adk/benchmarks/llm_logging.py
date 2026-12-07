@@ -15,7 +15,7 @@ def _map_agent_layer(agent_stem: str) -> str:
     if "guard" in name or "critic" in name:
         # Ogólne guardy/krytycy jeśli nie redteam
         return "Warstwa 1 (Planowanie / Gate HITL)"
-    if "coder" in name or "tester" in name or "writer" in name or "researcher" in name or "specialist" in name:
+    if "coder" in name or "tester" in name or "writer" in name or "specialist" in name:
         return "Warstwa 2 (Generatory Artefaktów)"
     if "evolution" in name or "architect" in name or "consolidator" in name:
         return "Warstwa 4 (Autonomiczna Samoewolucja)"

@@ -16,8 +16,13 @@ from pathlib import Path
 from typing import Any
 
 EDGE_TYPES = ("I", "R", "N", "S")
-ROLES = ("P", "C", "T", "O", "X")  # producer, consumer/source, test, output, citing chapter
-VERTEX_KINDS = ("code", "entry", "test", "data", "figure", "chapter", "bib", "research")
+ROLES = ("P", "C", "T", "O", "X", "S")  # producer, consumer/source, test, output, citing chapter, section of the chapter
+VERTEX_KINDS = ("code", "entry", "test", "data", "figure", "chapter", "section", "bib")
+
+
+def section_id(chapter: str, k: int) -> str:
+    """`thesis.md#ch4` + 2 → `thesis.md#ch4.2`: a planned section of a chapter, its own vertex (§LVIII.4)."""
+    return f"{chapter}.{k}"
 
 
 def module_import_path(rel_path: str) -> str:
@@ -107,6 +112,12 @@ class Hypergraph:
     def tested_module(self, test: str) -> str | None:
         """The module a test vertex tests (the producer of the I bag it is a T member of)."""
         return next((self.producer(e.id) for e in self.edges.values() if e.type == "I" and e.members.get(test) == "T"), None)
+
+    def sections_of(self, chapter: str) -> list[str]:
+        """The section vertices of a chapter (the S members of its N bag), in order."""
+        edge = self.edges.get(f"N:{chapter}")
+        found = [m for m, role in edge.members.items() if role == "S"] if edge else []
+        return sorted(found, key=lambda s: int(s.rpartition(".")[2]))
 
     def output_producer(self, rel: str) -> str | None:
         """The vertex that produces an output (results, figures): the producer of the R bag it is an O member of."""

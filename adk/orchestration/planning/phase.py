@@ -1,4 +1,4 @@
-"""Layer 1: reconnaissance, task plan, blueprint and promotor gates 1-2."""
+"""Layer 1: the literature, the plan, the blueprint and promotor gates 1-2."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any, Callable
 
-from adk.tools.building.literature_engine import LITERATURE_FILE, planner_view
+from adk.tools.building.literature_engine import LITERATURE_FILE, REVIEW_FILE, planner_view
 
 from adk.core.models import read_json_state, write_json_state
 from adk.tools.building.template_manager import (
@@ -16,7 +16,7 @@ from adk.tools.building.template_manager import (
     resolve_template_name,
 )
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S
-from adk.tools.planning import scout_domain_conventions
+from adk.tools.planning import bibliography, scout_literature
 from adk.orchestration.common import (
     _looks_like_workspace_path,
     available_package_imports,
@@ -84,27 +84,26 @@ class PlanningMixin:
         detected_template = str(tpl_detection.get("template_name") or "thesis_plodz")
         template_is_certain = bool(tpl_detection.get("is_certain", False))
 
-        initial_recon = scout_domain_conventions(
-            user_prompt, thesis_type=detected_thesis_type
-        )
-        initial_recon.pop("verified_bibtex", None)  # written once, from the planned recon below
-        found_papers = initial_recon.pop("papers", [])  # the planner reads them (§XLI.5 A2); the cards go to disk below
         # Only what was detected about the request; domain, metrics, baselines and chapters are the plan's (§XIII F3).
         domain_summary = {
             "detected_thesis_type": detected_thesis_type,
             "detected_template_name": detected_template,
             "template_is_certain": template_is_certain,
         }
-
-        # Natychmiast zapisujemy bazowy academic_blueprint na dysk dla Layer 2 workers
-        base_blueprint = {
+        write_json_state(self.blueprint_path, {
             "thesis_type": detected_thesis_type,
             "template_name": detected_template,
             "template_certain": template_is_certain,
             "thesis_title": user_prompt,
-            "literature_recon": initial_recon,
-        }
-        write_json_state(self.blueprint_path, base_blueprint)
+        })
+        # What the experiment and so a direction of the work must fit.
+        bounds = {"available_packages": sorted(available_package_imports().values()), "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S}
+
+        # Stage 0 (§LIX.2 pt 2): the papers for the topic, the state of the art and the direction of the work. A run
+        # without a thesis cites nothing and needs none of it.
+        source, found_papers = scout_literature(user_prompt) if self.include_docs else ("", [])
+        literature = self._literature_stage(user_prompt, found_papers, bounds)
+        papers = literature["papers"]
 
         plan_payload: dict[str, Any] = {
             "user_prompt": user_prompt,
@@ -114,11 +113,12 @@ class PlanningMixin:
             "domain_context": domain_summary,
             "detected_template": tpl_detection,
             # What the planner cannot see otherwise (2026-11-20: 04 planned on torch, 03 never saw its baseline).
-            "available_packages": sorted(available_package_imports().values()),
+            **bounds,
             "existing_files": _existing_code(self.workspace_dir),
-            "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S,
-            # The papers found for the topic: the baseline is a method of one of them, reproduced on our data (§XLI.5 A2).
-            **({"literature": planner_view(found_papers)} if found_papers and self.include_docs else {}),
+            # The papers on the topic: the baseline is a method of one of them, reproduced on our data (§XLI.5 A2);
+            # what the researchers made of them, and the direction the work takes (§LIX).
+            **({"literature": planner_view(papers)} if papers else {}),
+            **{k: literature[v] for k, v in (("state_of_the_art", "state_of_the_art"), ("research_direction", "direction")) if literature.get(v)},
         }
         # Planning in stages (§XVI): outline, then each module's interface, then the tasks, then the whole plan under
         # the main critic. A finding reopens only the part it is about; an unexecutable plan stops the run.
@@ -154,24 +154,20 @@ class PlanningMixin:
                     default_thesis_type=planned_thesis_type,
                 )
 
-        recon_report = scout_domain_conventions(
-            user_prompt, thesis_type=planned_thesis_type
-        )
         blueprint_raw = dict(plan_out.get("academic_blueprint") or {})
         blueprint_raw["interfaces"] = interfaces
-        # The verified bibliography goes to disk, not into every prompt; the recon keeps only the keys.
-        verified_bibtex = str(recon_report.pop("verified_bibtex", "") or "")
-        papers = recon_report.pop("papers", [])
-        if verified_bibtex.strip():
+        # The verified bibliography and the cards go to disk, not into every prompt; the blueprint keeps only the keys.
+        if papers:
             self.workspace_dir.mkdir(parents=True, exist_ok=True)
-            (self.workspace_dir / "references.bib").write_text(verified_bibtex.strip() + "\n", encoding="utf-8")
+            (self.workspace_dir / "references.bib").write_text(bibliography(papers).strip() + "\n", encoding="utf-8")
             (self.workspace_dir / LITERATURE_FILE).write_text(json.dumps(papers, ensure_ascii=False, indent=1), encoding="utf-8")
-            print(
-                f"  [LITERATURA] {recon_report.get('citation_source')}: {len(recon_report.get('available_citation_keys') or [])} zweryfikowanych pozycji "
-                "zapisanych w references.bib.",
-                flush=True,
-            )
-        blueprint_raw["literature_recon"] = recon_report
+            print(f"  [LITERATURA] {source}: {len(papers)} zweryfikowanych pozycji zapisanych w references.bib.", flush=True)
+        if literature.get("state_of_the_art"):  # what the literature chapter is written from (`writer_context.papers_view`)
+            review = {k: literature[k] for k in ("state_of_the_art", "directions", "direction")}
+            (self.workspace_dir / REVIEW_FILE).write_text(json.dumps(review, ensure_ascii=False, indent=1), encoding="utf-8")
+        blueprint_raw["literature_recon"] = {"citation_source": source, "available_citation_keys": [str(p["key"]) for p in papers]}
+        if literature.get("direction"):
+            blueprint_raw["research_direction"] = literature["direction"]
         blueprint_raw["thesis_type"] = planned_thesis_type
         blueprint_raw["template_name"] = planned_template
         blueprint_raw["template_certain"] = bool(template_is_certain or plan_out.get("template_name"))
@@ -213,10 +209,10 @@ class PlanningMixin:
         toc_chapters = toc_structure.get("chapters", []) if isinstance(toc_structure, dict) else toc_structure
         self.logger.log_step(
             "PLANNING_RECON_TOC",
-            f"Rekonesans literatury ({len(recon_report.get('available_citation_keys') or [])} pozycji) i spis tresci planu ({len(toc_chapters)} rozdzialow, typ={planned_thesis_type})",
+            f"Rekonesans literatury ({len(papers)} pozycji) i spis tresci planu ({len(toc_chapters)} rozdzialow, typ={planned_thesis_type})",
             {
                 "thesis_type": planned_thesis_type,
-                "citations": len(recon_report.get("available_citation_keys") or []),
+                "citations": len(papers),
                 "chapters_count": len(toc_chapters),
             },
         )
@@ -251,7 +247,7 @@ class PlanningMixin:
                 for t in raw_tasks
                 if isinstance(t, dict)
                 and not str(t.get("target_node", "")).partition("#")[0].endswith((".md", ".tex"))
-                and t.get("assigned_agent") not in ("seed_writer", "sota_researcher", "background_researcher", "discoverer_researcher")
+                and t.get("assigned_agent") != "seed_writer"
             ]
         else:
             tasks = [t for t in raw_tasks if isinstance(t, dict)]
@@ -260,16 +256,15 @@ class PlanningMixin:
         self.hypergraph = self._build_project_hypergraph(interfaces, blueprint_raw, tasks)
 
         # Gate 1 Promotor Checkpoint (Scope & Thesis Statement Approval)
-        gate1_name = str(plan_out.get("hitl_gate") or "GATE_1_OUTLINE_APPROVAL")
         if not self._check_hitl_gate(
-            gate_name=gate1_name,
+            gate_name="GATE_1_OUTLINE_APPROVAL",
             context_payload={"tasks_count": len(tasks), "academic_blueprint": plan_out.get("academic_blueprint")},
             interactive_gates=interactive_gates,
             gate_approval_callback=gate_approval_callback,
         ):
             return {"stop": {
                 "status": "HITL_PAUSED",
-                "gate": gate1_name,
+                "gate": "GATE_1_OUTLINE_APPROVAL",
                 "hitl": read_json_state(self.hitl_flag_path),
                 "tasks": tasks,
                 "replan_count": 0,

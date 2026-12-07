@@ -973,7 +973,6 @@ FEDERATED_PLOT_SCRIPT = 'from __future__ import annotations\n\nimport csv\nfrom 
 
 FEDERATED_BIBTEX = get_domain_bibtex("04_federated_learning", stage="discoverer")
 
-FEDERATED_SOTA_CONTENT = 'Podstawy zbieżności uczenia sfederowanego sformułowali McMahan i in. \\cite{mcmahan2017communication} w algorytmie FedAvg oraz Li i in. \\cite{li2020federated} w proksymalnym FedProx. Najnowszy stan wiedzy (2023--2026) dowodzi, że silna heterogeniczność danych (Dirichlet skew) prowadzi do dryfu wag lokalnych (client drift), co udokumentowali Wang i in. \\cite{wang2023tackling} (NeurIPS 2023) oraz Karimireddy i in. \\cite{karimireddy2024scaffold} (JMLR 2024). W monografii Kairouza i in. \\cite{kairouz2024advances} wykazano potrzebę elastycznej regularyzacji w obliczu opóźnionych węzłów (stragglers), a Zhao i in. \\cite{zhao2023noniid} (ICLR 2023) określili empiryczne granice stabilności. Istniejącą luką badawczą pozostaje weryfikowalny symbolicznie algorytm adaptacyjny o zerowym narzucie C-rozszerzeń, co stanowi główny wkład niniejszej pracy.'
 
 
 FEDERATED_TIKZ = (

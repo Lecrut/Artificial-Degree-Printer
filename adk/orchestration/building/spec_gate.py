@@ -96,7 +96,24 @@ class SpecGateMixin:
         history.append({"task_id": task_id, "issues": [_short(i) for i in issues[:3]], "version": version})
         del history[:-4]
         h.vertices[vertex].failures += 1
+        self._remember_in_sections(h, vertex, task_id, [_short(i) for i in issues])
         save(h, self.hypergraph_path)
+
+    def _remember_in_sections(self, h: Hypergraph, chapter: str, task_id: Any, issues: list[str]) -> list[str]:
+        """The sections of `chapter` a finding names (`4.2`, "section 4.2") get it in their history and are open again;
+        the chapter's other sections keep their state (§LVIII.4). Returns the sections named. The caller saves H."""
+        from adk.orchestration.building.builder import sections_named
+
+        sections = h.sections_of(chapter)
+        named: list[str] = []
+        for issue in issues if sections else []:
+            for k in sections_named(issue, chapter.rpartition("#ch")[2], len(sections)):
+                section = h.vertices[sections[k - 1]]
+                section.history.append({"task_id": task_id, "issues": [issue]})
+                del section.history[:-4]
+                section.state = "drafted" if section.state == "verified" else section.state
+                named.append(section.id)
+        return sorted(set(named))
 
     def _count_rejected_write(self, rel: str, message: str) -> None:
         """Count a refused answer on its vertex, per rule, with one example (F1, §LVII.6): the verdicts the redesign

@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 from adk.orchestration import agent_texts as texts
 from adk.core.connection import LLMConnectionManager
+from adk.core.human import AuthorChannel
 from adk.core.llm import call_agent
 from adk.core.logger import get_process_logger
 from adk.core.models import read_json_state, write_json_state
@@ -17,9 +18,7 @@ from adk.orchestration.common import (
     _fit_items,
     THESIS_FILE,
     _declared_vs_measured_metrics,
-    _missing_chapter_tasks,
     _RunState,
-    _agent_for_path,
     MaterializationError,
 )
 from adk.orchestration.verification.failure_kinds import _issue_signature, _collect_report_issues
@@ -35,6 +34,7 @@ from adk.orchestration.recovery.replan import FragmentReplanMixin
 from adk.orchestration.recovery.implementation_audit import ImplementationAuditMixin
 from adk.orchestration.recovery.redesign import RedesignMixin
 from adk.orchestration.evolution.evolution import EvolutionMixin
+from adk.orchestration.planning.literature import LiteratureStageMixin
 from adk.orchestration.planning.phase import PlanningMixin
 from adk.orchestration.planning.spec import PlanSpecMixin
 from adk.orchestration.evolution.critic_evolution import PlanEvolutionMixin
@@ -75,6 +75,7 @@ class NeuroSymbolicOrchestrator(
     GatesMixin,
     PlanSpecMixin,
     PlanStagesMixin,
+    LiteratureStageMixin,
     PlanEvolutionMixin,
     PlanChangeMixin,
     SpecGateMixin,
@@ -97,6 +98,7 @@ class NeuroSymbolicOrchestrator(
         max_replan_retries: int = 5,
         interactive_gates: bool = False,
         gate_approval_callback: Callable[[str, dict[str, Any]], bool] | None = None,
+        ask_author: AuthorChannel | None = None,
     ) -> None:
         self.adk_root = Path(adk_root) if adk_root else Path(__file__).resolve().parent
         self.state_dir = self.adk_root / "state"
@@ -109,6 +111,9 @@ class NeuroSymbolicOrchestrator(
         self.max_replan_retries = max_replan_retries
         self.interactive_gates = interactive_gates
         self.gate_approval_callback = gate_approval_callback
+        # Who answers the author's questions during a run (the research direction, a contradiction the architect finds):
+        # `(question, options, asked_by, context) -> option`; None when nobody does (a benchmark without the viewer).
+        self.ask_author = ask_author
         self.current_user_prompt: str = ""
         self.logger = get_process_logger()
 
@@ -138,7 +143,6 @@ class NeuroSymbolicOrchestrator(
         self,
         user_prompt: str,
         missing_agent_specialization: str | None = None,
-        contradictory_requirements: bool = False,
         max_replan_retries: int | None = None,
         interactive_gates: bool | None = None,
         gate_approval_callback: Callable[[str, dict[str, Any]], bool] | None = None,
@@ -161,9 +165,6 @@ class NeuroSymbolicOrchestrator(
             f"Start scenariusza: enable_layer4={self.enable_layer4}, include_docs={self.include_docs}, multi_cycle_waves={multi_cycle_waves}",
             {"user_prompt": user_prompt, "multi_cycle_waves": multi_cycle_waves},
         )
-        if contradictory_requirements and self.enable_layer4:
-            l4_res = self._run_evolution_step({"contradictory_requirements": True, "user_prompt": user_prompt})
-            return {"status": "HITL_PAUSED", "layer4": l4_res}
 
         planned = self._resume_phase(resume) if resume is not None else self._plan_phase(
             user_prompt,
@@ -198,44 +199,27 @@ class NeuroSymbolicOrchestrator(
                     return replanned["stop"]
                 continue
 
-            # A task that failed for another vertex's fault runs once more when that vertex has been repaired (§XXXII P1);
-            # a chapter whose results changed their conclusion after it was verified is written again (§XLII.5).
-            if self._requeue_blamed(state) + self._requeue_stale_chapters(state):
+            # A task that failed for another vertex's fault runs once more when that vertex has been repaired (§XXXII P1).
+            if self._requeue_blamed(state):
                 continue
 
-            # A failed task leaves the workspace in an unknown state: audit it before defending the thesis.
-            # WAITING (only with H): planned work whose dependencies never turned ready in this generation.
-            if any(isinstance(t, dict) and t.get("status") in ("FAILED", "WAITING") for t in state.tasks):
-                health = self._run_verification_step(
-                    state.tasks[-1] if state.tasks else {"target_node": self._entry_file() or THESIS_FILE, "task_id": "QUEUE_FINAL"},
-                    include_docs=self.include_docs,
-                    is_final_gate=False,
-                )
-                if health.get("status") != "PASS":
-                    stop = self._next_generation(state, health)
-                    if stop is not None:
-                        return stop
+            # Final defense (Gate 3): code, results and every chapter at once, then the PDF. What fails is routed like
+            # any other finding (§LX): a module's fault to the re-plan, a chapter's to its writer, and the loop goes on.
+            # No health check before it: it checked a part of the same and led to the same routes (§LX.2 pt 4).
+            defense_task = state.tasks[-1] if state.tasks else {"target_node": THESIS_FILE, "task_id": "FINAL_DEFENSE"}
+            print("\n  [WARSTWA 3: BRAMKA KONCOWA OBRONY PRACY (GATE_3_DEFENSE_APPROVAL)] Pelna walidacja kodu, CSV i rozdzialow pracy...", flush=True)
+            final_report = self._run_verification_step(defense_task, include_docs=self.include_docs, is_final_gate=True)
+            failure = final_report if final_report.get("status") != "PASS" else self._pdf_failure_report()
+            if failure is not None:
+                # 2026-11-18: the defense failed on qagent.py and the writer of chapter 6 was sent to repair it 21 times.
+                if failure is final_report and self._code_vertex_of(final_report) is not None and self._mark_failed(final_report, defense_task):
                     continue
-
-            # Final defense (Gate 3): full validation of code, results and every chapter, with repair cycles.
-            final_report = self._defend(state, state.tasks[-1] if state.tasks else {"target_node": THESIS_FILE, "task_id": "FINAL_DEFENSE"})
-            if final_report.get("status") == "PASS":
-                pdf_report = self._pdf_failure_report()
-                if pdf_report is not None:
-                    print("  [PDF] Kompilacja nie przeszła. Audyt stanu i nowa kolejka.", flush=True)
-                    stop = self._next_generation(state, pdf_report)
-                    if stop is not None:
-                        return stop
-                    continue
-            else:
-                if self._failed_vertices():
-                    continue  # a code vertex failed the defense: it is re-planned, not handed to the writer
-                stop = self._next_generation(state, final_report)
+                print(f"  [OBRONA NIE PRZESZLA] {'; '.join(_fit_items(_collect_report_issues(failure)))[:600]}", flush=True)
+                stop = self._next_generation(state, failure)
                 if stop is not None:
                     return stop
                 continue
-
-            if self._requeue_stale_chapters(state):  # the defense may have run the experiment again (Φ_R) and changed a conclusion
+            if self._chapters_to_send_back():  # the defense may have run the experiment again (Φ_R) and changed a conclusion
                 continue
 
             # The whole thesis read with its values (§XLI.5 C): its findings send sections or the method back.
@@ -325,9 +309,7 @@ class NeuroSymbolicOrchestrator(
             report.setdefault("issues", []).append(builder_error_msg)
             report.setdefault("errors", []).append(builder_error_msg)
 
-        report, stop = self._repair_task(state, task, report, node_id, node_file)
-        if stop is not None:
-            return stop
+        report = self._repair_task(state, task, report, node_id, node_file)
 
         if report["status"] == "PASS":
             task["status"] = "DONE"
@@ -362,51 +344,3 @@ class NeuroSymbolicOrchestrator(
             flush=True,
         )
         return None
-
-
-    def _defend(self, state: _RunState, defense_task: dict[str, Any]) -> dict[str, Any]:
-        """Gate 3: full validation of code, results and every chapter, repaired with the shared repair cycle."""
-        print(
-            "\n  [WARSTWA 3: BRAMKA KONCOWA OBRONY PRACY (GATE_3_DEFENSE_APPROVAL)] Pelna walidacja kodu, CSV i 6 rozdzialow pracy...",
-            flush=True,
-        )
-        final_report = self._run_verification_step(defense_task, include_docs=self.include_docs, is_final_gate=True)
-        if final_report.get("status") != "PASS" and self._code_vertex_of(final_report) is not None:
-            # 2026-11-18: the defense failed on qagent.py and the writer of chapter 6 was sent to repair it 21 times.
-            self._mark_failed(final_report, defense_task)
-            return final_report
-        retries = 0
-        while final_report.get("status") != "PASS" and retries < state.max_retries:
-            retries += 1
-            state.replan_count += 1
-            issues = _collect_report_issues(final_report)
-            shown = "; ".join(_fit_items(issues)) or texts.DEFENSE_DEFECT
-            print(
-                f"\n  [WARSTWA 3 -> ODRZUCENIE OBRONY GATE 3] Proba naprawy #{retries}: {shown}\n"
-                f"  [POWROT DO WARSTWY 1: REMEDIACJA OBRONY] Synteza zadan naprawczych dla Gate 3...",
-                flush=True,
-            )
-            def_node, def_file = self._resolve_target_node(str(final_report.get("failed_file") or THESIS_FILE), fallback=THESIS_FILE)
-            errors = self._repair_cycle(
-                state,
-                final_report,
-                failed_task={
-                    "task_id": f"GATE_3_FIX_{retries}",
-                    "target_node": def_node,
-                    "assigned_agent": _agent_for_path(def_file),
-                },
-                node_id=def_node,
-                directive=texts.defense_directive(shown),
-                fallback_description=texts.defense_fallback(shown),
-                extra_tasks=_missing_chapter_tasks("; ".join(issues), self._planned_chapter_titles()),
-                append_to_queue=state.multi_cycle_waves,
-            )
-            print(f"  [WARSTWA 3: RE-AUDYT GATE 3] Ponowna weryfikacja obrony po naprawie #{retries}...", flush=True)
-            final_report = self._run_verification_step(
-                defense_task, include_docs=self.include_docs, is_final_gate=True
-            )
-            if errors:
-                final_report.setdefault("warnings", []).extend(errors)
-        if final_report.get("status") != "PASS":
-            print(f"  [KOLEJKA PRZERWANA] Obrona Gate 3 nie przeszła po {retries} próbach. Audyt stanu i nowa kolejka.", flush=True)
-        return final_report

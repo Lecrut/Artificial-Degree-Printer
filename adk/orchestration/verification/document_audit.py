@@ -1,5 +1,5 @@
-"""Layer 3, the document part of a verification: the pointer compiler, the checks of the text, and at the defense
-the symbolic auditor and the red team. Split from `step.py` (§XLVIII); `step.py` decides what is an error."""
+"""Layer 3, the document part of a verification: the pointer compiler and the checks of the text. Split from
+`step.py` (§XLVIII); `step.py` decides what is an error. The red team reads the thesis in the review round (§LX)."""
 
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ from adk.orchestration.verification.thesis_checks import (
     text_problem_findings,
     typed_number_findings,
 )
-from adk.tools.building.literature_engine import current_year, planner_view
 from adk.tools.verification import compile_symbolic_references
 from adk.tools.verification.document_chars import control_characters
 from adk.tools.verification.findings import MISSING_CHAPTER, Finding
@@ -56,14 +55,15 @@ class DocumentAuditMixin:
         failed on it and the chapter that held it was never asked (the mock of 02, 30.11)."""
         self._send_back_chapters({(_chapter_of_pointer(self.workspace_dir, f), f) for f in findings}, h)
 
-    def _send_back_chapters(self, placed: set[tuple[int | None, str]], h: Hypergraph | None) -> None:
-        """(chapter, finding) pairs: each verified chapter goes back to its writer with its findings."""
+    def _send_back_chapters(self, placed: set[tuple[int | None, str]], h: Hypergraph | None, any_state: bool = False) -> None:
+        """(chapter, finding) pairs: each verified chapter goes back to its writer with its findings; with `any_state`
+        (the findings of the defense, §LX) every chapter does, whatever its state."""
         broken: dict[str, list[str]] = {}
         for number, finding in sorted(placed, key=lambda p: (p[0] or 0, p[1])):
             vertex = f"{THESIS_FILE}#ch{number}"
             # `stale` too: new results may have changed its conclusions in the same moment (§LI), and its writer has
             # to hear about both.
-            if number is not None and h is not None and vertex in h.vertices and h.vertices[vertex].state in ("verified", "stale"):
+            if number is not None and h is not None and vertex in h.vertices and (any_state or h.vertices[vertex].state in ("verified", "stale")):
                 broken.setdefault(vertex, []).append(finding)
         for vertex, found in broken.items():
             self.__dict__.setdefault("_pointers_broken", {})[vertex] = found
@@ -79,17 +79,11 @@ class DocumentAuditMixin:
         effective_include_docs: bool,
         h: Hypergraph | None,
         blueprint_now: Any,
-        snapshot: dict[str, Any],
-        code_audit: dict[str, Any],
-        declared_metrics: list[str],
-        metric_findings: list[str],
         contract_warnings: list[str],
-    ) -> tuple[list[str], dict[str, Any], dict[str, Any]]:
-        """The pointer and text findings (`ref_errors`) with the symbolic and red-team audits of one verification.
-        A pointer of another chapter is added to `contract_warnings` (a warning) and sends that chapter back."""
+    ) -> tuple[list[str], dict[str, Any]]:
+        """The pointer and text findings (`ref_errors`) with the pointer audit of one verification. A pointer of
+        another chapter is added to `contract_warnings` (a warning) and sends that chapter back."""
         ref_errors: list[str] = []
-        symbolic_reports: dict[str, Any] = {}
-        compiled_docs: dict[str, str] = {}
 
         if is_doc_scope:
             if effective_include_docs:
@@ -99,13 +93,6 @@ class DocumentAuditMixin:
                     if ".compiled." in doc_file.name:
                         continue
                     comp = compile_symbolic_references(doc_file, self.workspace_dir)
-                    symbolic_reports[doc_file.name] = {
-                        "status": comp["status"],
-                        "errors": comp["errors"],
-                        "resolved_references": comp["resolved_references"],
-                        "stale_csv_files": comp["stale_csv_files"],
-                    }
-                    compiled_docs[doc_file.name] = comp["compiled_text"]
                     if comp["status"] == "FAIL":
                         ref_errors.extend(comp["errors"])
                     # §XXXII P2: a control character (a JSON-eaten backslash) fails the PDF with no line to repair.
@@ -171,74 +158,21 @@ class DocumentAuditMixin:
                         )
                     ]
 
-                if is_final_gate:
-                    symbolic_audit = self._call_agent(
-                        self.agents_dir / "verification" / "symbolic_auditor.md",
-                        {
-                            "issues": ref_errors,
-                            "symbolic_reports": symbolic_reports,
-                            "csv_files": snapshot["csv_files"],
-                            "bib_files": snapshot["bib_files"],
-                        },
-                        model_tier="SML",
-                        provider=self.provider,
-                    )["output"]
-                else:
-                    # The pointer compiler's findings are exact and carry their fix hints; a small model reading
-                    # them only reworded them (2026-11-15: `\ref_csv{<file>}`, duplicates in every CRITIC, 26 calls).
-                    symbolic_audit = {"status": "FAIL" if ref_errors else "PASS", "issues": list(ref_errors), "skipped": "deterministic_only"}
+                # The pointer compiler's findings are exact and carry their fix hints; a model reading them only reworded
+                # them (2026-11-15: `\ref_csv{<file>}`, duplicates in every CRITIC, 26 calls; §LIX: the symbolic auditor).
+                pointer_audit = {"status": "FAIL" if ref_errors else "PASS", "issues": list(ref_errors)}
             else:
-                symbolic_audit = {
+                pointer_audit = {
                     "status": "PASS",
                     "issues": [],
                     "skipped": "include_docs=False",
                 }
-
-            if not is_final_gate:
-                redteam_audit = {
-                    "status": "SKIPPED_INTERMEDIATE_TASK",
-                    "verdict": "PASS",
-                    "gate_3_approved": False,
-                    "issues": [],
-                }
-            elif ref_errors:
-                # The defense fails on the harness's own findings, and the red team is heard only after a defense that
-                # passes: 03 of 1.12 called it 15 times at ~120k tokens (31% of the run's model time) while one typed
-                # number failed every defense (§LIII S9). It reads the thesis once that thesis can be defended.
-                redteam_audit = {"status": "SKIPPED_DEFENSE_FAILS", "skipped": "defense_fails", "verdict": "PASS", "gate_3_approved": False, "issues": []}
-            else:
-                papers = self._literature_cards() if hasattr(self, "_literature_cards") else []
-                redteam_audit = self._call_agent(
-                    self.agents_dir / "verification" / "redteam_critic_guard.md",
-                    {
-                        "current_year": current_year(),
-                        "issues": code_audit.get("issues", []) + symbolic_audit.get("issues", []),
-                        "code_audit": code_audit,
-                        "symbolic_audit": symbolic_audit,
-                        "code_files": snapshot["code_files"],
-                        "csv_files": snapshot["csv_files"],
-                        "bib_files": snapshot["bib_files"],
-                        **({"literature": planner_view(papers)} if papers else {}),
-                        "compiled_docs": compiled_docs,
-                        # The pre-registration: what the plan said it would measure, and what was measured.
-                        "declared_metrics": declared_metrics,
-                        "metric_registration_findings": metric_findings,
-                    },
-                    model_tier="SML",
-                    provider=self.provider,
-                )["output"]
         else:
-            symbolic_audit = {
-                "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
-                "verdict": "PASS",
-                "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
-                "issues": [],
-            }
-            redteam_audit = {
+            pointer_audit = {
                 "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
                 "verdict": "PASS",
                 "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
                 "issues": [],
             }
 
-        return ref_errors, symbolic_audit, redteam_audit
+        return ref_errors, pointer_audit

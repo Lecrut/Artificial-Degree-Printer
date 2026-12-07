@@ -12,6 +12,7 @@ from adk.hypergraph.oracles import is_stub
 from adk.hypergraph.schedule import CONTENT_STATE, readiness, vertex_of
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE, _RunState
+from adk.tools.verification.findings import PDF, kind_of
 
 VERTEX_BUDGET = 8  # tasks (first build + repairs) on one vertex in one run, over all queue generations
 _OPEN = ("TODO", "WAITING")
@@ -46,6 +47,10 @@ class SchedulerMixin:
             write_json_state(self.task_queue_path, state.tasks)
         return again
 
+    def _chapters_to_send_back(self) -> bool:
+        """Whether a chapter waits to go back to its writer (`_requeue_stale_chapters`, run by `_task_order`)."""
+        return bool(self.__dict__.get("_conclusions_changed") or self.__dict__.get("_pointers_broken"))
+
     def _requeue_stale_chapters(self, state: _RunState) -> list[str]:
         """Chapters made stale by new conclusions (`_stale_chapters_on_new_conclusions`): the last task that wrote each
         goes back to TODO with what changed. Before, 02 of 2026-11-28 ended claiming the proposed method wins while
@@ -58,6 +63,7 @@ class SchedulerMixin:
             v: ("POINTER_BROKEN", texts.chapter_pointers_broken(found) + (texts.results_conclusions_changed(*changed[v], pointers_broken=True) if v in changed else ""))
             for v, found in broken.items()
         })
+        broken_found = dict(broken)
         changed.clear()
         broken.clear()
         open_vertices = {self._task_vertex(t) for t in state.tasks if t.get("status") in _OPEN}
@@ -73,6 +79,11 @@ class SchedulerMixin:
                 state.tasks.append(task)
             base = str(task.setdefault("results_base_description", task.get("planned_description") or task.get("description") or ""))
             task.update({"status": "TODO", "repair_attempts": 0, "description": base + note})
+            # A LaTeX error of the chapter: its task passes only when the PDF compiles (G2).
+            if any(kind_of(f) == PDF for f in broken_found.get(vertex, [])):
+                task["compile_pdf"] = True
+            else:
+                task.pop("compile_pdf", None)
             if "planned_description" in task:
                 task["planned_description"] = task["description"]
             self.logger.log_event("TASK_REQUEUED", task_id=task.get("task_id"), node=vertex, by=reason)
@@ -92,7 +103,17 @@ class SchedulerMixin:
 
     def _set_vertex_state(self, vertex: str, state: str, **why: Any) -> None:
         h = self._project_h()
-        if h is None or vertex not in h.vertices or h.vertices[vertex].state == state:
+        if h is None or vertex not in h.vertices:
+            return
+        # A chapter's verdict is its sections' too, except "drafted": a failed check reopens only the sections its
+        # findings name (`_remember_in_sections`), the others keep what they had (§LVIII.4). Also when the chapter
+        # keeps its state: a revision of a verified chapter re-wrote sections that its new verdict now covers.
+        sections = [s for s in h.sections_of(vertex) if h.vertices[s].state != state] if state != CONTENT_STATE["chapter"] else []
+        for section in sections:
+            h.vertices[section].state = state
+        if h.vertices[vertex].state == state:
+            if sections:
+                save(h, self.hypergraph_path)
             return
         h.vertices[vertex].state = state
         if state == "verified":
@@ -109,7 +130,9 @@ class SchedulerMixin:
         announced: set[str] = set()
         while True:
             self._apply_author_edits(state)  # the author's edits of the queue in the viewer, between two tasks
-            planned = {v for t in state.tasks if t.get("status") in _OPEN and (v := self._task_vertex(t))}
+            # The one place chapters sent back become tasks (§LX.2 pt 6): by new conclusions, by a broken pointer found
+            # in another chapter's check, by the defense.
+            self._requeue_stale_chapters(state)
             pick: tuple[int, dict[str, Any]] | None = None
             for idx, task in enumerate(state.tasks):
                 if task.get("status") not in _OPEN:
@@ -120,7 +143,7 @@ class SchedulerMixin:
                     task["status"] = "FAILED"
                     self.logger.log_event("VERTEX_BUDGET_SPENT", vertex=vertex, task_id=task.get("task_id"))
                     continue
-                reasons = readiness(h, vertex, planned) if vertex and h is not None and not task.pop("force_ready", False) else []
+                reasons = readiness(h, vertex) if vertex and h is not None and not task.pop("force_ready", False) else []
                 if reasons:
                     task["status"] = "WAITING"
                     if str(task.get("task_id")) not in announced:
@@ -170,21 +193,9 @@ class SchedulerMixin:
         thesis = self.workspace_dir / THESIS_FILE
         if h is None or not thesis.is_file():
             return
-        chapters = sorted(int(v.rpartition("#ch")[2]) for v in h.vertices if v.startswith(f"{THESIS_FILE}#ch"))
+        chapters = sorted(int(v.rpartition("#ch")[2]) for v, x in h.vertices.items() if x.kind == "chapter")
         titles = self._planned_chapter_titles()
         expected = {n: titles.get(n, "") for n in chapters}
         missing = set(thesis_missing_chapters(thesis.read_text(encoding="utf-8", errors="replace"), expected))
         for number in (n for n in chapters if n not in missing):
             self._set_vertex_state(f"{THESIS_FILE}#ch{number}", "verified" if passed else "drafted", task_id=task.get("task_id"))
-
-    def _carry_over(self, tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Planned work a queue generation did not get to: it goes on into the next one (02, 2026-11-16: the
-        rebuilt queues held only repairs, and the blocked implementation of the entrypoint never ran — X1)."""
-        carried = [
-            {**t, "status": "TODO"}
-            for t in tasks
-            if t.get("status") in _OPEN and "_FIX" not in str(t.get("task_id", ""))
-        ]
-        if carried:
-            self.logger.log_event("TASKS_CARRIED", task_ids=[t.get("task_id") for t in carried])
-        return carried

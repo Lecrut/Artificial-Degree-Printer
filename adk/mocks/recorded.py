@@ -124,14 +124,9 @@ class RecordedProjectAgents(SimulatedAgents):
 
     # --- building ---------------------------------------------------------------------------------------------
 
-    def _researcher(self, agent: str) -> dict[str, Any]:
-        """The literature stage writes the literature chapter under its planned title (an extra heading would shift
-        every chapter after it: the k-th heading is chapter k)."""
-        rp = self.rp
-        number = [r for _t, r in rp.CHAPTERS].index("literature") + 1
-        stage = "discoverer" if "discoverer" in agent else "background"
-        body = rp.CHAPTER_TEXT[number].replace("{cite}", rp.RESEARCH_CITE)
-        return {"research_stage": stage, "section_title": rp.CHAPTERS[number - 1][0], "literature_review_section": body, "summary": f"{stage} literature review."}
+    def _builds_on(self, _first_key: str) -> str:
+        """The recorded plan's baseline source, so the outline builds on the direction (§LIX)."""
+        return self.rp.BASELINE_SOURCE
 
     def _builder(self, payload: dict[str, Any]) -> dict[str, Any] | str:
         target = str(payload.get("target_file") or "").replace("\\", "/")

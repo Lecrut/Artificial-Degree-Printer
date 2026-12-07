@@ -13,7 +13,8 @@ Usage (from the repository root):
 Sections: LLM calls per sandbox/agent/model, builder answer rejections, verification findings that triggered
 repairs (grouped), harness events (PRZERWANIE, ORCHESTRATOR_*, LLM_CALL_START without an answer), outcomes from
 events.jsonl (task DONE/FAILED/BLOCKED, verdict culprits, LLM minutes on first builds vs repairs vs diagnosis; runs
-since 2026-11-16), and the final state of every sandbox (task statuses, failure categories, evolution events). Mock calls are skipped.
+since 2026-11-16), mechanism checks (evolution rules, spec-gate rules, writer `edits`, hypothesis status), the final
+status and gap list from validation_report.json, and the final state of every sandbox (task statuses, failure categories, evolution events). Mock calls are skipped.
 """
 
 from __future__ import annotations
@@ -86,7 +87,8 @@ def section_findings(rows: list[dict], grep: str | None) -> None:
             continue
         desc = str(task.get("description", ""))
         # Task texts for the model are English since §VI.12a; the Polish marker is kept for older runs.
-        i = max(desc.find("FIX (verification findings):"), desc.find("NAPRAW (ustalenia weryfikacji):"))
+        i = max(desc.find("FIX (verification findings):"), desc.find("NAPRAW (ustalenia weryfikacji):"),
+                desc.find("keep everything else as it is:"))
         if i < 0:
             continue
         for item in desc[i:].split("\n- ")[1:]:
@@ -163,8 +165,8 @@ def section_sandboxes() -> None:
         print(f"   events {collections.Counter(e.get('type') for e in hist).most_common(10)}")
 
 
-_DIAGNOSIS_AGENTS = {"remediation_planner", "evolution_architect", "redteam_critic_guard", "code_auditor", "symbolic_auditor"}
-_PLANNING_AGENTS = {"task_planner", "plan_outline", "outline_critic_guard", "plan_module", "module_critic_guard", "plan_critic_guard", "plan_change_guard", "background_researcher", "discoverer_researcher", "sota_researcher"}
+_DIAGNOSIS_AGENTS = {"evolution_architect", "redteam_critic_guard", "code_auditor"}
+_PLANNING_AGENTS = {"task_planner", "plan_outline", "outline_critic_guard", "plan_module", "module_critic_guard", "plan_critic_guard", "plan_change_guard", "background_researcher", "discoverer_researcher"}
 
 
 def _work_kind(agent: str, task_id: str) -> str:
@@ -213,6 +215,44 @@ def section_events() -> None:
             print(f"  {e['ts']} {e['event']}: {e.get('status') or e.get('reason')}")
 
 
+def section_result() -> None:
+    """Final status and gap list from the task's `validation_report.json` (next to `logs/`)."""
+    path = LOGS_DIR.parent / "evolved_adk" / "state" / "validation_report.json"
+    print("\n=== RESULT AND GAPS (validation_report.json) ===")
+    if not path.exists():
+        print("  no validation_report.json next to this log folder")
+        return
+    rep = json.loads(path.read_text(encoding="utf-8"))
+    print(f"  status={rep.get('status')} failed={rep.get('failed_task_id')} {rep.get('failed_file')} ({rep.get('failed_agent')})")
+    for g in rep.get("gaps", []):
+        detail = re.sub(r"\s+", " ", str(g.get("detail", "")))
+        print(f"   - [{g.get('kind')}] {detail[:260]}")
+
+
+def section_checks(rows: list[dict]) -> None:
+    """Signals of the mechanisms added in §LVII.9: evolution, spec-gate pressure, text edits, hypothesis status."""
+    path = LOGS_DIR / "events.jsonl"
+    events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if path.exists() else []
+    print("\n=== MECHANISM CHECKS ===")
+    for e in events:
+        if e["event"] == "AGENT_MUTATED":
+            d = e.get("details") or {}
+            print(f"  mutated {d.get('agent')}: {str(d.get('injected_rule'))[:200]}")
+    spec = collections.Counter(re.sub(r"\s.*", "", v) for e in events if e["event"] == "SPEC_WRITE_REJECTED" for v in e.get("violations", []))
+    print("  spec-gate rejections by rule:", dict(spec.most_common()))
+    payloads = [json.dumps(r.get("user_payload"), ensure_ascii=False) for r in rows]
+    print("  payloads with interface_suspects:", sum('"interface_suspects": [{' in p or '"interface_suspects": {"' in p for p in payloads),
+          "| with rejected_writes:", sum('"rejected_writes": {"' in p or '"rejected_writes": [{' in p for p in payloads))
+    writer = [r for r in rows if r["_agent"] == "seed_writer"]
+    edits = sum(isinstance(r.get("parsed_output"), dict) and bool(r["parsed_output"].get("edits")) for r in writer)
+    print(f"  seed_writer answers with `edits`: {edits}/{len(writer)}")
+    status = collections.Counter(
+        f"{h.get('status')}: {str(h.get('why'))[:120]}" for r in rows
+        if isinstance(r.get("user_payload"), dict) and isinstance(h := r["user_payload"].get("hypothesis_status"), dict))
+    for k, v in status.most_common(3):
+        print(f"  hypothesis_status x{v}: {k}")
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")  # Polish findings print as mojibake in a cp1250 console otherwise
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -232,6 +272,8 @@ def main() -> None:
         section_findings(rows, args.grep)
     section_harness_log(args.date, args.since, args.until)
     section_events()
+    section_checks(rows)
+    section_result()
     section_sandboxes()
 
 

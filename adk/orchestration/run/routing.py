@@ -36,7 +36,7 @@ def _canonical_path(raw: str) -> str:
 
 # What a task works on, as a role an agent can be specialised in (split children and created specialists declare
 # `roles` in the registry). A chapter's role comes from the plan (`role` of the chapter, §XLI.5 B1).
-_ROLE_OF_KIND = {"code": "module", "entry": "experiment", "test": "test", "research": "research"}
+_ROLE_OF_KIND = {"code": "module", "entry": "experiment", "test": "test"}
 
 
 def _active_successor(agents: dict[str, dict[str, Any]], agent_id: str, role: str | None) -> str | None:

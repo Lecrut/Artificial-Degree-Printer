@@ -199,32 +199,16 @@ def test_benchmark_tasks_use_distinct_thesis_types(tmp_path: Path):
     assert "\\documentclass[conference]{IEEEtran}" in content4
 
 
-def test_two_researchers_and_three_tier_routing():
-    """Verify 2-researcher architecture (background_researcher & discoverer_researcher) and 3-tier routing."""
-    from adk.benchmarks import BENCHMARK_TASKS
+def test_the_researchers_are_planners_and_build_nothing():
+    """§LIX: the two researchers review the literature in planning (stage 0); the registry of builders holds no
+    researcher, and their prompts live with the planners."""
     from adk.core.models import read_json_state
-    from adk.mocks.agents import SimulatedAgents
-    from adk.mocks.scenarios import SCENARIOS
 
-    reg_path = Path(__file__).resolve().parent.parent.parent / "adk" / "state" / "agent_registry.json"
-    agents = read_json_state(reg_path)["agents"]
-    assert agents["background_researcher"]["active"] is True
-    assert agents["discoverer_researcher"]["active"] is True
-
-    def _research(key: str) -> list[str]:
-        """The researchers of the derived queue (§XVI) for the benchmark's document type."""
-        from adk.orchestration.planning.outline import outline_of
-        from adk.orchestration.planning.tasks import planned_tasks
-
-        spec = BENCHMARK_TASKS[key]
-        outline = outline_of(SimulatedAgents(SCENARIOS[key])("plan_outline", "", {"user_prompt": "x"}, "LRM"))
-        tasks = planned_tasks(outline, SCENARIOS[key].interfaces(), spec.thesis_type, True, set())
-        return [t["assigned_agent"] for t in tasks if "researcher" in t["assigned_agent"]]
-
-    assert _research("01_rl_tictactoe") == ["background_researcher"]
-    assert _research("02_ml_anomaly_detection") == ["background_researcher", "discoverer_researcher"]
-    for key in ("03_graph_pathfinding", "04_federated_learning"):
-        assert _research(key) == ["discoverer_researcher"]
+    adk_dir = Path(__file__).resolve().parent.parent.parent / "adk"
+    agents = read_json_state(adk_dir / "state" / "agent_registry.json")["agents"]
+    assert not [a for a in agents if "researcher" in a]
+    assert {p.stem for p in (adk_dir / "agents" / "planning").glob("*_researcher.md")} == {"background_researcher", "discoverer_researcher"}
+    assert not list((adk_dir / "agents" / "building").glob("*_researcher.md"))
 
 
 def test_detect_template_from_prompt_and_live_mock_isolation(tmp_path: Path):
@@ -372,7 +356,7 @@ def test_thesis_publisher_generates_pdf_tex_html_and_runner(tmp_path: Path):
     (ws / "core.py").write_text(sc.core_code, encoding="utf-8")
     (ws / "test_core.py").write_text(sc.test_code, encoding="utf-8")
     (ws / "plot_results.py").write_text(sc.plot_script, encoding="utf-8")
-    (ws / "references.bib").write_text(sc.background_bibtex + "\n" + sc.discoverer_bibtex, encoding="utf-8")
+    (ws / "references.bib").write_text(fx.ANOMALY_BIBTEX, encoding="utf-8")
     (ws / "thesis.md").write_text("".join(f"## {t}\n{c}\n\n" for t, c in sc.thesis_chapters), encoding="utf-8")
 
     pub = publish_workspace_thesis_bundle(

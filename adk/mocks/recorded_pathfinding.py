@@ -388,7 +388,6 @@ CHAPTER_TEXT = {
         "Ograniczeniem badania są losowe siatki jednego rozmiaru; dalsze prace powinny objąć mapy rzeczywiste."
     ),
 }
-RESEARCH_CITE = r"\cite{dijkstra1959note,hart1968formal}"  # the classic papers of the offline catalog
 ABSTRACT = {
     "pl": "Praca porównuje ważony algorytm A* z heurystyką oktylową z algorytmem Dijkstry na losowych siatkach.",
     "en": "The thesis compares weighted A* with the octile heuristic against Dijkstra's algorithm on random grids.",

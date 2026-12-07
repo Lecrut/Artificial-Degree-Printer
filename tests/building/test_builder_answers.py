@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -14,7 +13,6 @@ from adk.orchestrator import NeuroSymbolicOrchestrator
 from tests.support.adk_sandbox import _clone_adk_env
 from tests.support.config_module_source import CONFIG
 from tests.support.orchestrator_sandbox import _orch
-from tests.support.results_pointer_workspace import _CSV, _report, _workspace
 
 
 def _events(orch: NeuroSymbolicOrchestrator) -> list[dict]:
@@ -68,25 +66,6 @@ def test_an_answer_that_is_no_json_is_told_so() -> None:
     from adk.orchestration import agent_texts as texts
 
     assert "not valid JSON" in texts.unknown_answer_shape("src/a.py", ["error", "issues", "raw_response"], {})
-
-
-def test_a_prose_repair_that_breaks_the_experiment_is_restorable(tmp_path: Path):
-    from adk.orchestration.building.builder import BuildingMixin
-
-    ws = _workspace(tmp_path)
-    (ws / "experiment.py").write_text("OLD = 1\n", encoding="utf-8")
-    me = SimpleNamespace(workspace_dir=ws, _last_experiment_error="")
-    guard = BuildingMixin._guard_results_from_prose_fix(me, _report([]), "experiment.py")
-    assert guard is not None
-    (ws / "experiment.py").write_text("BROKEN = 2\n", encoding="utf-8")
-    (ws / "results.csv").unlink()
-    BuildingMixin._restore_files(me, guard)
-    assert (ws / "experiment.py").read_text(encoding="utf-8") == "OLD = 1\n"
-    assert (ws / "results.csv").read_text(encoding="utf-8") == _CSV
-    # Not a document failure, no results, or the experiment already failing: nothing to guard.
-    assert BuildingMixin._guard_results_from_prose_fix(me, {"failed_file": "agent.py"}, "experiment.py") is None
-    me._last_experiment_error = "KeyError"
-    assert BuildingMixin._guard_results_from_prose_fix(me, _report([]), "experiment.py") is None
 
 
 def test_robust_json_extraction_with_think_tags_and_prose():

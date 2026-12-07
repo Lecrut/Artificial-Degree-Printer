@@ -59,34 +59,32 @@ def test_a_failure_blocks_only_what_depends_on_it_and_nothing_is_lost(tmp_path: 
     orch = _spec_orch(tmp_path / "again")
     tasks = _tasks(("T1", "src/config.py"), ("T2", "src/data_generator.py"), ("T3", "src/config.py"))
     assert _run_order(orch, tasks, fail={"T1", "T3"}) == ["T1", "T3"]
-    assert tasks[1]["status"] == "WAITING"  # the generator waits for config, it is not dropped
-    carried = orch._carry_over(tasks)
-    assert [t["task_id"] for t in carried] == ["T2"] and carried[0]["status"] == "TODO"
+    assert tasks[1]["status"] == "WAITING"  # the generator waits for config, it is not dropped (the queue is never replaced, §LX)
 
 
 def test_a_results_chapter_waits_for_current_results():
     """01: the conclusions claimed the thesis was not confirmed while no results existed."""
     h, _ = _h()
     assert vertex_of(h, "thesis.md", "[Increment 3] Write Chapter 4 (Results) of thesis.md") == "thesis.md#ch4"
-    assert readiness(h, "thesis.md#ch4", set()) == ["results.csv: the experiment has not produced current results"]
-    assert readiness(h, "thesis.md#ch1", set()) == []
+    assert readiness(h, "thesis.md#ch4") == ["results.csv: the experiment has not produced current results"]
+    assert readiness(h, "thesis.md#ch1") == []
     h.vertices["results.csv"].state = "verified"
-    assert readiness(h, "thesis.md#ch4", set()) == []
+    assert readiness(h, "thesis.md#ch4") == []
 
 
 def test_a_test_waits_for_its_module_to_be_verified(tmp_path: Path):
     _orch_, h = _planned(tmp_path)
     h.vertices["core.py"].state = "impl"
-    assert readiness(h, "tests/test_core.py", set()) == ["core.py is not verified yet"]
+    assert readiness(h, "tests/test_core.py") == ["core.py is not verified yet"]
     h.vertices["core.py"].state = "verified"
-    assert readiness(h, "tests/test_core.py", set()) == []
+    assert readiness(h, "tests/test_core.py") == []
 
 
 def test_a_module_never_builds_on_a_failed_one(tmp_path: Path):
     _orch_, h = _planned(tmp_path)
     assert "config.py" in h.edges["I:core.py"].spec.get("uses", {})
     h.vertices["config.py"].state = FAILED
-    assert readiness(h, "core.py", set()) == ["config.py failed; it waits for its re-plan"]
+    assert readiness(h, "core.py") == ["config.py failed; it waits for its re-plan"]
 
 
 def test_a_task_failing_for_another_vertex_is_deferred_to_it(tmp_path: Path):

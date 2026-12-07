@@ -298,6 +298,13 @@ def test_mathematics_is_not_a_magic_number_a_decision_still_is() -> None:
     assert magic_numbers(source) == ["line 7: 2"]
 
 
+def test_an_index_is_a_position_not_a_value_a_slice_bound_still_is() -> None:
+    """02 of 5.12: `d[2]` (the third field of a tuple) failed `figures.py` at the defense three times and stopped the
+    run (§LVIII H1). An index, also negative or in a tuple (`a[:, 3]`), stays plain; `x[:500]` is a decision."""
+    source = "def f(d, a, x):\n    return d[2], d[-2], a[:, 3], x[:500]\n"
+    assert magic_numbers(source) == ["line 2: 500"]
+
+
 def test_a_wrong_result_that_survived_prompt_evolution_is_not_called_a_harness_bug(tmp_path: Path) -> None:
     """01 of 29.11: four `HARNESS_BUG_REPORTED` for a minimax that did not prefer the shorter win (`assert 1 == 8`).
     Repairs stop all the same; the record says the agent is stuck. An exception that survived stays a harness suspect."""

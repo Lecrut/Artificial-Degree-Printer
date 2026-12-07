@@ -61,6 +61,9 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-12-03 | **Praca za krótka: puste strony i rozdział pisany podrozdziałami → §LV** | zgłoszenie użytkownika: ~4 tys. słów na 23–39 stronach, połowa pustych | **wdrożone: `openany` i jedna pusta strona, `sections` w planie, writer po podrozdziale; otwarte: §LV.4** |
 | 2026-12-04 | **Audyt wznowionego przebiegu 02 z 4.12 (`COMPLETED_WITH_GAPS`) → §LVI** | ucięta naprawa rozdziału zapisana jako jeden podrozdział, błąd całego dokumentu obciąża każdy rozdział, budżet zjadany przez recenzję, pusta pula literatury po wznowieniu, recenzja bez zbieżności | **wdrożone W1–W8 (W8 w wersji okrojonej), mocki 4.12; otwarte: §LVI.8** |
 | 2026-12-04 | **Audyt XXXI — przebieg 01–03 z 4.12 (`cabbage`, `qwen3.8:27b`, commit `e0a2f65`) → §LVII** | 03 `PASS` (13 przeplanowań); 01 `COMPLETED_WITH_GAPS` (10 luk): plan zapisał metody klasy bez `self`, bramka `API_SIGNATURE` egzekwowała zepsuty plan (15× odrzucony poprawny kod), `SPEC_KEPT` odwrócił winę; 02 `COMPLETED_WITH_GAPS` (1 luka): `\n` z JSON-a w węzłach TikZ, naprawy `*_PDF` z werdyktem PASS bez kompilacji | **wdrożone 2026-12-05 (§LVII.9): G1–G4, E1, E4, F1, F2, F3 (krok 1), F5, F6, F8, F9, dług techniczny z §LVII.7; F4 i F7 do sprawdzenia; mocki z nagrań (§LVII.8)** |
+| 2026-12-06 | **Audyt XXXII — przebieg 01–04 z 5.12 (`cabbage`, `qwen3.8:27b`, pierwszy po §LVII.9) → §LVIII** | 4/4 `COMPLETED_WITH_GAPS`; 02 zatrzymane przez fałszywe `MAGIC_NUMBER` (`d[2]`); 01: plan z `epsilon` jako atrybutem i metodą; 04: FedAvg dodaje pełne wagi jak różnice (strata 11.4, wariancja 1e-30), recenzent to widzi, ale nie ma drogi do kodu; F6 nierozstrzygnięte przez nazwy metod | **wdrożone 2026-12-06 (§LVIII.5): H1, H2, H4, podrozdziały jako wierzchołki H; H3 odłożone** |
+| 2026-12-06 | **Przegląd XXXIII — treść promptów agentów → §LIX** | badacze nie szukają (robi to kod) i dublują pisarza; `code_auditor` sprawdza to, co kod, a semantycznych błędów nikt nie łapie przed recenzją; `symbolic_auditor`, `remediation_planner`, `sota_researcher` martwe lub przestarzałe; czerwony zespół sprzeczny z recenzentem; HITL architekta nie dociera do viewera | **wdrożone (§LIX.3)** |
+| 2026-12-06 | **Przegląd XXXIV — drogi naprawy → §LX** | pięć dróg naprawy (szybka, przeplanowanie, zadania recenzji, cykl naprawy, kolejka z audytu); dwie ostatnie zgadują cel z tekstu uwag: obrona 01 z 5.12 naprawiała cały `thesis.md` jednym wywołaniem (`ANSWER_CUT_OFF`), `Q1_PDF` w 04 celował w całą pracę przy błędzie w rozdziale 2 | **wdrożone (§LX.3)** |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -6528,3 +6531,151 @@ Narzędzia: `vulture` (≥ 60%), `coverage` (pełny `pytest`, 667/667, 6 min 45 
 
 **Zostaje z F3:** `_waits_for_results` (wciąż po słowach `csv`/`ref_csv`), routing uwag po nazwach plików w `_tasks_from_audit`, uwagi w stanie kolejki i w `factual_audit.json` (JSON zapisuje sam tekst — przy wznowieniu działa tylko awaryjne rozpoznanie po słowach).
 
+
+# §LVIII. Audyt XXXII — przebieg 01–04 z 5.12 (`cabbage`, `qwen3.8:27b`, kod z §LVII.9)
+
+Źródła: `adk/workspace/benchmarks/0{1,2,3,4}_*/logs/events.jsonl`, `agent_trace.jsonl`, `evolved_adk/state/validation_report.json`, `scripts/analyze_run.py` (rozszerzony o sekcje `MECHANISM CHECKS` i `RESULT AND GAPS`; sekcja `FINDINGS` znów czyta opisy napraw — zmienił się nagłówek w `agent_texts.py`).
+
+| zadanie | LLM | koniec | luki |
+|---|---|---|---|
+| 01_rl_tictactoe | 75 min | `PRZEPLANOWANIE BEZ POSTEPU. NIEUDANE: tictactoe/agent.py` | pytest `agent.py`, eksperyment `TypeError: 'float' object is not callable`, T5 i R4_1 `FAILED` |
+| 02_ml_anomaly_detection | 50 min | `PRZEPLANOWANIE BEZ POSTEPU. NIEUDANE: figures.py` | `MAGIC_NUMBER [figures.py] line 53: 2`, PDF (`stealth'` w TikZ) |
+| 03_graph_pathfinding | 75 min | koniec kolejki | 3× recenzja (cel `(31, 31)` opisany jako róg siatki, liczności przebiegów) |
+| 04_federated_learning | 116 min | koniec kolejki | 7× recenzja (FedAvg „nie zbiega”, hipoteza „nierozstrzygnięta” wbrew danym) |
+
+## §LVIII.1. Przyczyny (potwierdzone w logach i kodzie)
+
+- **H1. `MAGIC_NUMBER` na indeksie (`hypergraph/oracles.py::magic_number_nodes`).** Liczba w `d[2]` (indeks krotki) jest zgłaszana jak wartość badania. W 02 `figures.py` sprawdzany dopiero na obronie (§XLII.3.5) → `failed` → przeprojektowanie (2 wywołania wytycznych) → przeplanowanie; ×3, potem stop. Naprawa PDF przez to nie nastąpiła. `MAGIC_NUMBER` to też najczęstsze odrzucenie zapisu: 9 (01), 3 (02), 22 (04).
+- **H2. Plan deklaruje tę samą nazwę jako atrybut i metodę (01).** `plan_module` dał `attributes: ["epsilon: float"]` i `epsilon(self) -> float`. Walidacja planu tego nie łapie (G1 dodało tylko `METHOD_WITHOUT_SELF`), więc `API_KIND` raz żąda atrybutu (T9), raz metody (D1_5); koder, tester i eksperyment rozjeżdżają się, przeprojektowanie poprawia plan za późno. Na końcu `__init__` przypisuje float do `self.epsilon` i przesłania metodę.
+- **H3. F6 porównuje nazwy dosłownie (`tools/verification/hypothesis.py::_aggregate`).** Hipoteza: `FedProx`/`FedAvg`, `RandomSubspaceEnsemble`/`ZScoreDetector`; `results.csv`: `fedprox`/`fedavg`, `ensemble`/`zscore`. W 02 i 04 każdy ładunek (12 i 68) ma `nierozstrzygnięta: results.csv has no aggregate value`. W 04 pisarz pisze „nierozstrzygnięta”, recenzent wytyka sprzeczność z danymi. W 03 (nazwy zgodne) działa: `potwierdzona`.
+- **H4. Błąd w kodzie widoczny tylko dla recenzenta (04).** `model.fit` zwraca pełne wagi lokalne, `server.aggregate_avg` dodaje ich średnią do wag globalnych jak różnicę → wagi rosną, strata staje na `-log(_EPSILON)` ≈ 11.4 z wariancją 1e-30. FedProx liczy `w + (mean − w)/(1+μ)` i „wygrywa”. Testy modułów przechodzą (każdy zgodny z własnym docstringiem; rozjazd jest w znaczeniu kontraktu, typy `np.ndarray` go nie widzą). Recenzent pisze wprost „characteristic of a code bug”, ale jego uwaga (`edit_section`) trafia do pisarza, a po rundach do luk; status `PASS`. `new_experiment`/`change_method` nie pasują — metoda jest dobra, kod błędny.
+
+## §LVIII.2. Co zadziałało (pozycje „do sprawdzenia” z §LVII.9)
+
+- E1: mutacje w 02 (1), 03 (1), 04 (4); reguły dotyczą ról, nie są łatkami.
+- F2: `edits` pisarza 20/37 (03), 20/46 (04), 9/34 (01), 1/18 (02); odrzucenie „passage not in thesis.md” raz na zadanie.
+- F6 przy zgodnych nazwach (03); w 01 przeprojektowanie samo zmieniło etykietę CSV na `Q-Learning`.
+- `interface_suspects`: 0 we wszystkich zadaniach (próg 3 odrzuceń jednej reguły na wierzchołek nie został osiągnięty); `rejected_writes` 2–6 ładunków na zadanie.
+
+## §LVIII.3. Decyzje użytkownika (2026-12-06)
+
+- **H1, H2, H4 — wdrożyć.** H3 — nie teraz.
+- **Podrozdziały jako wierzchołki H** (zamiast tylko `spec["sections"]` na worku rozdziału): w hipergrafie widać dziś całe rozdziały; podrozdział ma mieć własny stan, historię i naprawę (§LVIII.4).
+
+## §LVIII.4. Podrozdziały w H — projekt
+
+Cel: uwaga o tekście (kontrola, recenzja, wskaźnik) cofa jeden podrozdział, nie cały rozdział (§LVI P3/P4/P7: przepisanie całego rozdziału przynosi nowe usterki i zjada czas). Szczegóły wdrożenia i odstępstwa — §LVIII.5.
+
+- **Wierzchołek** `thesis.md#chN.k` (rodzaj `section`, opis = tytuł — focus), członek worka `N:thesis.md#chN` z nową rolą `S`; `Hypergraph.sections_of(rozdział)`.
+- **Zadania zostają na poziomie rozdziału.** Pisanie po podrozdziale i poprawka tylko nazwanych podrozdziałów (`builder.sections_named`, §LV/§LVI) już działały; podrozdział nie jest celem zadania, więc harmonogram, budżet i routing się nie zmieniają.
+- **Stan:** zapisany podrozdział → `drafted` + `last_writer`; werdykt rozdziału `verified`/`stale`/`failed`/`spec` przechodzi na jego podrozdziały, `drafted` (nieudana kontrola) — nie; uwaga nazywająca `N.k` (weryfikacja przez `_remember_verdict`, recenzja przez `_send_back`) trafia do historii podrozdziału i cofa go z `verified` do `drafted`.
+
+## §LVIII.5. Wdrożone (2026-12-06)
+
+- **H1** `oracles.magic_number_nodes`: stała całkowita w indeksie subskrypcji (`d[2]`, `d[-2]`, `a[:, 3]`) nie jest magiczną liczbą; granice wycinka (`x[:500]`) nadal są. Test `test_an_index_is_a_position_not_a_value_a_slice_bound_still_is`.
+- **H2** `validate._attributes_that_are_methods` → `ATTRIBUTE_IS_METHOD` w `code_violations` (nazwa w klasie jako atrybut i metoda, `@property` dozwolone); wraca do autora modułu jak każde naruszenie planu. Test przez prawdziwy `sketch_to_source` ze szkicem jak w 01.
+- **H4** recenzja: typ `code_bug` (`thesis_review.FINDING_TYPES`), w każdej rundzie (odcinane po `METHOD_CHANGE_ROUNDS` są tylko `new_experiment`/`change_method`), blokujący z natury; moduł `failed` z `texts.review_code_bug_issue` w historii („metoda zostaje, kod jest błędny, sprawdź, co moduł zwraca i co zakładają wywołujący”) → przeplanowanie. Prompty `thesis_reviewer.md` (nowy pkt 2 „liczby są możliwe”) i `redteam_critic_guard.md` (widzi kod). Test `test_a_code_bug_fails_its_module_in_any_round_a_late_change_of_the_method_does_not`.
+- **Podrozdziały w H** (§LVIII.4): `model.section_id`, `VERTEX_KINDS`/`ROLES`, `build.build_from_plan`, `CONTENT_STATE["section"]`, `builder._section_written`, `spec_gate._remember_in_sections`, `schedule._set_vertex_state` (przekazuje werdykt także, gdy rozdział stanu nie zmienia — złapane przez `test_story_a_recorded_run`: poprawiony rozdział `verified` zostawiał podrozdziały `drafted`), `_chapter_states_from_thesis` po rodzaju `chapter`, `redesign` (rozdział `stale` → jego podrozdziały też). Viewer: `vertexLabel` „podrozdz. N.k”, `KIND_ORDER`.
+- `scripts/analyze_run.py`: sekcje `MECHANISM CHECKS` i `RESULT AND GAPS`, nowy nagłówek opisu naprawy w `FINDINGS`.
+
+**Otwarte:** H3 (F6 a etykiety CSV) — decyzja: nie teraz. Końcowy alarm `MAGIC_NUMBER` dla `figures.py` nadal idzie ciężką ścieżką (przeprojektowanie); po H1 fałszywy alarm z 02 znika, ale prawdziwa liczba stylu na obronie dalej kosztuje rundę przeprojektowania. `code_bug` po ostatniej rundzie recenzji nie ma już czytania, które sprawdzi poprawione wyniki.
+
+# §LIX. Przegląd XXXIII — treść promptów agentów (2026-12-06)
+
+Przegląd 22 promptów po treści (nie po długości): co każdy agent dostaje w ładunku, co kod robi z jego odpowiedzią i czy jego praca nie jest już czyjaś.
+
+## §LIX.1. Ustalenia
+
+- **Badacze (`background_researcher`, `discoverer_researcher`)** nie szukają: wyszukiwanie w arXiv robi kod przed planowaniem (`research_recon`, przebiegi `background` = trafność i `discoverer` = ostatnie 3 lata), a „jak poprawić stan wiedzy” robi `plan_outline` przy okazji wszystkiego innego (wybór `baseline_source`, hipoteza). Badacze są zadaniami pisania rozdziału 2 z samymi kluczami i tytułami (bez kart, bez `\ref_lit`), na sztywno „Rozdział 2 / 2.1 / 2.2”; pisarz roli `literature` przepisuje potem ten sam rozdział z pełnymi kartami (04 z 5.12: 2 min później). Luka: nikt nie ocenia, które znalezione prace są na temat (wyszukiwanie po słowach kluczowych), a analiza stanu wiedzy i luki dzieje się w przeciążonym zarysie.
+- **`sota_researcher`** nigdy nie jest wołany; odpowiada `\subsection{}` (LaTeX) zamiast Markdowna.
+- **`code_auditor`** każe sprawdzać pytest, ruff, stuby i adnotacje — to robi kod; wołany tylko na obronie (mały model), wynik to ostrzeżenia. Prawdziwa luka jest gdzie indziej: kod przechodzi testy i kontrakty, a robi coś błędnego (test dopasowany do kodu, wynik na sztywno, połknięty wyjątek, wyciek danych testowych, metryka liczona inaczej niż nazwa) — dziś łapie to dopiero recenzja (`code_bug`, §LVIII H4), najpóźniej i najdrożej.
+- **`symbolic_auditor`** dostaje znaleziska kompilatora wskaźników i przepisuje je (Mermaid, którego pisarz ma zakazanego; świeżość po mtime zamiast odcisku). Istnienie wskaźników sprawdza kompilator (blokuje), sens — `thesis_reviewer` czyta pracę z podstawionymi wartościami.
+- **`remediation_planner`**: prompt z poprzedniej generacji („HITL Promotor feedback”, którego w ładunku nie ma; „kanoniczny tytuł”, `_FIX_1`); logika = „DIAGNOSE FIRST” `task_planner`. Szybka naprawa (autor pliku, 2 próby) go nie używa; po niej przy winowajcy w H jest pomijany (`REMEDIATION_SKIPPED`). Wołany tylko, gdy winowajca nie jest wierzchołkiem, i w naprawie obrony; w 5.12: 01 — obrona, 02/03 — 0, 04 — 6× pominięty.
+- **`redteam_critic_guard`** vs `thesis_reviewer`: sekcja literatury kieruje do usuwanych badaczy; „flag and reject fluff” wbrew recenzentowi (styl = `minor`); brak `settled` i `hypothesis_status` → wraca do spraw zamkniętych i może podważyć status hipotezy policzony przez kod; brak sekcji INPUTS. Unikalne: zgodność wzorów/diagramów z kodem i `code_bug`.
+- **`evolution_architect`, decyzja `HITL`**: pytanie trafia do `hitl_flag.json`, którego viewer nie czyta (`viewer/server/utils/human.ts` czyta `hitl_question.json`); z viewera przebieg kończy się `HITL_PAUSED` bez pytania, bez viewera pytanie jest pomijane. Prompt każe pytać o akceptację struktury (to robią bramki w kodzie), przykład `CREATE_TOOL` to walidator `sys.exit(0)`.
+- **Martwe:** `plan_out.get("hitl_gate")` (żaden planista go nie zwraca), parametr `run(contradictory_requirements=...)` (tylko test), drugi rekonesans literatury po planowaniu (to samo wyszukiwanie drugi raz), `RESEARCH_STAGES`, `research_routing`, rodzaj wierzchołka `research` (zadania badaczy celują w `thesis.md`, więc nie powstaje).
+- **Drobne w zostających:** `seed_writer` nie mówi, jakie groty TikZ (02 z 5.12 padło na `stealth'`); `seed_coder` („każdy parametr eksperymentu to stała z interfejsu”) sprzeczny z `plan_module` (stałe techniczne prywatne, `_FIG_WIDTH`).
+- **Bramki człowieka** (Bramka 1/2 po planowaniu, Bramka 3 po recenzji, wywiad tematu, edycje kolejki) są w kodzie, nie w agentach — żadna zmiana poniżej ich nie usuwa.
+
+## §LIX.2. Decyzje użytkownika (2026-12-06) i projekt
+
+„Wpisz do audytu i rób, przeniesienie badaczy też, w całości; całościowo i z usunięciem długu technicznego.”
+
+1. **Usunąć** `sota_researcher`, `symbolic_auditor`, `remediation_planner`. Naprawa obrony bez plannera: jedno zadanie z dokładnymi problemami do autora winnego pliku (+ brakujące rozdziały), dalsza logika `_repair_cycle` bez zmian.
+2. **Badacze → planowanie (etap 0, przed zarysem)**, nazwy zostają, prompty w `agents/planning/`:
+   - kod szuka w arXiv (oba przebiegi dla każdego typu pracy);
+   - `background_researcher` — **stan wiedzy**: z kart wybiera prace na temat (reszta wypada z puli i z `references.bib`), dla każdej: podejście, na czym oceniane, co raportuje (identyfikatory `claims`, nigdy liczby), ograniczenia; może poprosić o ≤2 dodatkowe zapytania (kod szuka, badacz czyta jeszcze raz). Kod sprawdza klucze i identyfikatory;
+   - `discoverer_researcher` — **luka i kierunek**: 2–3 kierunki (luka, na czym się opiera = klucz pracy, propozycja, hipoteza, metryka), w granicach pakietów i czasu eksperymentu; kod sprawdza klucz;
+   - **autor wybiera kierunek** w viewerze (`ask_human`, ten sam kanał co wywiad); bez autora — pierwszy;
+   - `plan_outline` dostaje stan wiedzy i wybrany kierunek; `baseline_source` musi być pracą, na której kierunek się opiera (egzekwowane w `outline_violations`);
+   - rozdział 2 pisze `seed_writer` (rola `literature`) ze stanem wiedzy jako materiałem.
+3. **`code_auditor` — audytor semantyczny modułu**, wołany na zadaniu modułu (`code`/`entry`), gdy testy i kontrakty przeszły, przed `verified`. Dostaje kod, planowany interfejs, testy modułu i kartę faktów (`implementation_audit.source_facts`). Zamknięta lista typów: `test_fits_code`, `hardcoded_result`, `swallowed_error`, `test_data_leak`, `metric_mismatch`, `not_the_planned_method`. Znalezisko musi wskazać istniejącą funkcję pliku (sprawdza kod), inaczej odpada. Blokuje: wierzchołek raz na przebieg; po tej naprawie jego dalsze uwagi to ostrzeżenia. Test dopasowany do kodu → autor testu.
+4. **Czerwony zespół** — tylko zgodność kod ↔ praca ↔ wyniki; dostaje `hypothesis_status` (nie podważa) i `settled`; bez sekcji literatury i stylu; sekcja INPUTS.
+5. **HITL architekta** — prawdziwe pytanie do autora (`ask_human`) z 2–4 opcjami w sprawie sprzeczności, której nie rozstrzygnie agent; odpowiedź dopisana do tematu jako decyzja autora (jak po wywiadzie), przebieg idzie dalej; bez kanału do autora — pominięte z wpisem w logu. Usunąć martwe `hitl_gate` i `contradictory_requirements`.
+6. Prompty: groty `-Stealth` (`seed_writer`), stałe techniczne prywatne (`seed_coder`), `CREATE_TOOL` z prawdziwym walidatorem.
+
+## §LIX.3. Wdrożone (2026-12-06)
+
+**Agenci:** 19 promptów (było 22). Usunięte: `building/sota_researcher.md`, `verification/symbolic_auditor.md`, `planning/remediation_planner.md`. Przeniesione (`git mv`) i przepisane: `planning/background_researcher.md`, `planning/discoverer_researcher.md`. Przepisane: `verification/code_auditor.md`, `verification/redteam_critic_guard.md`. Rejestr builderów (`state/agent_registry.json`): tylko `seed_coder`, `seed_tester`, `seed_writer`.
+
+1. **Etap 0 planowania** (`orchestration/planning/literature.py`, `LiteratureStageMixin`): `phase.py` szuka raz (`research_recon.scout_literature`; drugi rekonesans po planie usunięty), `background_researcher` → `reviewed` (klucze i id twierdzeń sprawdza kod; `off_topic` wypada z puli i `references.bib` = `bibliography(papers)`; do `EXTRA_QUERIES = 2` zapytań → `more_papers` i drugie czytanie z `previous_review`), `discoverer_researcher` → `directions_of` (`builds_on` z przeczytanych albo `none: <powód>`, do `DIRECTIONS = 3`), wybór autora `gates._ask_author` (kanał `core.human.author_channel`, `orchestrator(ask_author=)`, w benchmarku z `--ask-human`), bez odpowiedzi pierwszy kierunek. Zarys dostaje `state_of_the_art` i `research_direction`; `outline_violations(..., direction_key)` → `texts.outline_not_the_direction`. Zapis: `literature.json`, `literature_review.json` (`REVIEW_FILE`), `blueprint.research_direction` i `literature_recon`. Pisarz ról `literature`/`introduction` dostaje stan wiedzy i kierunek (`writer_context._review_view`). Zdarzenia `LITERATURE_REVIEWED`, `LITERATURE_REVIEW_EMPTY`; konsola `[PLAN 0/4: STAN WIEDZY]`.
+2. **Bez zadań badaczy w kolejce:** usunięte `RESEARCH_STAGES`, `task_templates.research_task`, parametr `thesis_type` w `planned_tasks`, rodzaj wierzchołka `research` (`model.VERTEX_KINDS`, `schedule.CONTENT_STATE`, `readiness` bez parametru `planned`, `build._RESEARCH_AGENTS`, `routing._ROLE_OF_KIND`, `complexity_router.DOCUMENT_KINDS`), kształt odpowiedzi `literature_review_section`/`research_stage` (`document_write`, `common.OUTPUT_SCHEMA`), `_numbered_chapter_title(literature=)`, gałęzie badaczy w `builder.py`, `core/llm.py`, `llm_logging.py`, `scout_domain_conventions`/`research_routing`.
+3. **Audytor kodu** (`orchestration/verification/code_audit.py`, `CodeAuditMixin._code_audit`): w `step.py` po zaliczonych testach i kontraktach modułu `code`/`entry` (nie stub, nie zadanie dokumentu, nie bramka końcowa), LRM; ładunek `file`, `source`, `planned_interface`, `tests`, `experiment_metrics`. `audit_findings`: typ z `CODE_AUDIT_TYPES`, `problem` i `fix`, plik z ładunku, `test_fits_code` tylko w pliku testu (inne typy tylko w module), funkcja istniejąca w pliku (`defined_functions`). Znalezisko oblewa zadanie (`texts.code_audit_finding`, `CODE_AUDIT <typ> [plik > funkcja]`, kategoria i odcisk `audit:<typ>` w `failure_kinds`); `AUDIT_BLOCKS_PER_VERTEX = 1`, potem ostrzeżenia; ten sam kod i testy nie są czytane drugi raz (odcisk sha256). Zdarzenie `CODE_AUDITED`. Na bramce końcowej audytor nie działa; `code_audit` w raporcie liczy kod (błędy testów), `symbolic_audit` → `pointer_audit`, klucz `supervisors.pointer_compiler`. **Odstępstwo od §LIX.2 pkt 3:** bez karty faktów (`source_facts`) — audytor czyta cały kod, karta powtarzałaby go.
+4. **Czerwony zespół** (`document_audit.py`): ładunek `code_files`, `csv_files`, `compiled_docs`, `declared_metrics`, `metric_registration_findings` + `hypothesis_status` (gdy plan ma hipotezę i są wyniki) i `settled` (`_review_settled`); bez literatury (`planner_view`) i bib w migawce (`_collect_workspace_snapshot`).
+5. **Naprawa bez planisty:** `_repair_cycle` bez wywołania modelu — `extra_tasks` (brakujące rozdziały) albo jedno `<id>_FIX` z uwagami, routowane do autora (`_code_file_of_description`, `_pointer_fix_is_writers` bez zmian); `_repair_task` zwraca sam raport; usunięte `remediation_directive`, `defense_directive`, `pointer_mismatch`, klucz `covers`, `select_model_tier(remediation=)`, blok `HITL_PAUSED`/`HITL_AUTO_BYPASS` w naprawie, martwe `context._h_slice`.
+6. **HITL architekta:** `evolution._ask_author_on_pattern` — pytanie i 2–4 opcje (`MAX_AUTHOR_OPTIONS`), odpowiedź dopisana do `current_user_prompt` (`texts.author_decision_during_run`); `HITL_ANSWERED`/`HITL_NO_AUTHOR`/`HITL_UNUSABLE`. Architekt dostaje `author_available` (i `user_prompt`, gdy ktoś odpowiada). Usunięte `hitl_gate` (planowanie) i `run(contradictory_requirements=)`. Bramki 1–3 bez zmian (`hitl_flag.json` zostaje dla nich).
+7. **Prompty:** `seed_writer` (groty `-{Stealth}`, wejścia `state_of_the_art`/`research_direction`), `seed_coder` (stałe techniczne prywatne), `plan_outline` (`baseline_source` = `builds_on`), `evolution_architect` (bez bramek i promotora, HITL z `options`, `CREATE_TOOL` z prawdziwym walidatorem i próbkami).
+8. **Mocki:** odpowiedzi `background_researcher` (wszystkie karty, pierwsze twierdzenie) i `discoverer_researcher` (kierunek na pierwszej pracy; `recorded` — na `BASELINE_SOURCE` nagrania), `code_auditor` → `{"findings": []}`; `_plan` bierze `baseline_source` z `research_direction`. Usunięte `_remediation`, `_researcher`, pola scenariuszy `background_*`/`discoverer_*`, `RESEARCH_CITE`, `FEDERATED_SOTA_CONTENT`.
+9. **Viewer:** diagram (`flow/nodes.ts`, `edges.ts`): wyszukiwanie → `background_researcher` → `discoverer_researcher` → „Autor wybiera kierunek” → zarys; `s_verify` → `code_auditor` → „Zadanie przeszło?”; obrona = „kontrole bez modelu” → czerwony zespół; „Cykl naprawy” zamiast planisty; etykiety `research`/`more` usunięte; `KIND_ORDER` bez `research`; `DEFENSE_AGENTS` = czerwony zespół. Przy okazji: brakujący import `num` w `timeline/tasks.ts` (oś czasu padała na `ANSWER_CUT_OFF`, test przebiegu 01).
+10. **Testy:** nowe `tests/verification/test_code_auditor.py`, `tests/planning/test_literature_stage.py`, `tests/agents/test_architect_asks_the_author.py`, czerwony zespół z `hypothesis_status`/`settled` w `test_verification_scope_and_defense.py`; przepisane testy rekonesansu, kolejki, routingu modeli, atrybucji, obrony i e2e. Wynik: pytest 716 passed (7:56); `ruff` czysto; viewer `bun test` 59/59.
+11. **Dokumentacja:** `CODEBASE_MAP.md` (etap 0, audytor kodu, cykl naprawy, HITL), `documentation/architecture.md`, `documentation/workflow.md`, `viewer/ARCHITECTURE.md`. `adk_architecture.txt` to historyczna specyfikacja (opisuje m.in. nieistniejące `initial_task_planner.md`, `task_critic_guard.md`) — nie aktualizowana.
+
+**Do sprawdzenia w przebiegu na żywo:** czy badacz literatury odsiewa prace spoza tematu bez gubienia trafnych; czy kierunki mieszczą się w czasie eksperymentu; ile modułów blokuje audytor kodu i czy jego znaleziska są trafne (`CODE_AUDITED`); pytanie o kierunek w viewerze.
+
+# §LX. Przegląd XXXIV — drogi naprawy (2026-12-06)
+
+## §LX.1. Ustalenia
+
+Porażka weryfikacji ma dziś pięć dróg, każda z własnym kodem i budżetem:
+- **A. szybka naprawa** (`repair._repair_task`): autor pliku, 2 próby, w trakcie zadania;
+- **B. przeplanowanie** (`replan._replan_failed`, `redesign`): wierzchołek `failed` po kolejce → zadania `R…`/`D…`;
+- **C. zadania recenzji** (`thesis_review._send_back`): rozdział z uwagami → zadanie pisarza `V…` w kolejce, z `chapter` w ładunku;
+- **D. cykl naprawy** (`repair_cycle._repair_cycle`): po szybkich naprawach (tylko dla pliku spoza H) i w obronie (`_defend`, `GATE_3_FIX_k`), budowany od razu poza kolejką;
+- **E. kolejka z audytu** (`generations._tasks_from_audit`, `Q<n>`): po porażce obrony, PDF albo kontroli stanu; cel zgadywany z tekstu uwag (regex na nazwach plików, słowa „pointer”/„pdf”).
+
+A, B, C opierają się na H (winowajca, autor, rozdział). D i E zgadują cel z tekstu. Dowody z 5.12:
+- 01: `GATE_3_FIX_1_FIX` — pisarz dostał cały `thesis.md` ze wszystkimi uwagami, `ANSWER_CUT_OFF`, odpowiedź odrzucona; bez `chapter` w ładunku;
+- 04: `Q1_PDF` celował w `thesis.md`, choć błąd PDF wskazywał rozdział 2 (8 wywołań);
+- gałąź D po szybkich naprawach (plik spoza H): 0 razy w 4 przebiegach; `REMEDIATION_SKIPPED` (plik w H): 2× w 01, 6× w 04;
+- kontrola stanu przed obroną (`QUEUE_FINAL`, weryfikacja niekońcowa) sprawdza podzbiór tego, co obrona, i prowadzi do tej samej kolejki E;
+- czerwony zespół wołany na obronie daje tylko ostrzeżenia, jego uwagi czekają w `_redteam_findings` na recenzję;
+- `_requeue_stale_chapters` wołane w trzech miejscach pętli.
+
+## §LX.2. Decyzja użytkownika (2026-12-06) i projekt
+
+„Wpisz do audytu i rób 1–6.” Po zmianie trzy drogi: A bez zmian, **kod → `failed` → B**, **tekst → zadanie rozdziału (C)**.
+
+1. **Obrona → zadania rozdziałów.** Uwagi obrony dotyczące tekstu dzielone po rozdziałach (miejsce wskaźnika, rozdział błędu, brakujący rozdział); każdy rozdział = jedno zadanie pisarza w kolejce z `chapter` w ładunku, jak w recenzji; pętla idzie dalej i obrona rusza ponownie. Uwaga bez rozdziału → jedno zadanie na pracę (jak dziś). Uwaga o kodzie → wierzchołek `failed` → B (jak dziś porażka kodu na obronie). Budżet: budżet wierzchołka (`VERTEX_BUDGET`) i licznik pokoleń jako bezpiecznik. Pętla `_defend` z `_repair_cycle` znika.
+2. **Po szybkich naprawach zawsze `failed` → B**; gałąź `_repair_cycle` dla pliku spoza H znika. Z punktem 1 znika `repair_cycle.py`; `_code_file_of_description` (uwaga o kodzie wysłana pisarzowi → koder) przechodzi do routingu zadań.
+3. **Kolejka z audytu → te same drogi:** błąd kodu (pytest, brak wyników) → `failed` winnego modułu → B; tekst i PDF → zadania rozdziałów z pkt 1 (rozdział błędu PDF z `pdf_error_location`). `generations.py` zostaje z licznikiem pokoleń, zakończeniem z listą braków i audytem stanu do raportu.
+4. **Bez kontroli stanu przed obroną** — od razu obrona.
+5. **Czerwony zespół w rundzie recenzji** (obok recenzenta), nie na obronie; kontrola zarejestrowanych metryk zostaje na obronie pod własną nazwą.
+6. **Nieaktualne rozdziały w harmonogramie** — jedno miejsce zamiast trzech.
+
+Przed zmianą: przegląd uwag obrony z nagranych przebiegów 01–04 (czy każda ma rozdział albo moduł).
+
+## §LX.3. Wdrożone (2026-12-06)
+
+Po zmianie porażka ma trzy drogi: **A** szybka naprawa u autora (bez zmian), **kod → `failed` → przeplanowanie (B)**, **tekst → zadanie rozdziału (C)**. Drogi D (cykl naprawy) i E (kolejka z audytu) zniknęły.
+
+1. **Obrona w pętli `run`** (`orchestrator.py`, `_defend` usunięte): weryfikacja `is_final_gate=True`, potem PDF. Porażka kodu → `_mark_failed` i przeplanowanie (bez zmian, bez licznika pokoleń); każda inna porażka obrony albo PDF → `generations._next_generation` (audyt stanu, licznik pokoleń, stop z listą braków po 4 pokoleniach albo powtórzonym audycie od 3.; `_rebuild_queue` wchłonięte).
+2. **`_route_audit`** zamiast `_tasks_from_audit`: błąd pytesta → plik z diagnostyki (`_workspace_paths_in`, pochodne przez `_repair_target`), bez pliku → moduł eksperymentu; brak wyników → moduł eksperymentu; uwaga nazywająca plik `.py` (nie wskaźnik, nie PDF) → ten moduł. Moduł: `_remember_verdict` + `_mark_failed` → przeplanowanie; poza H (brak planu) → zadanie `Q<n>_<moduł>` u autora. Brakujący rozdział → `Q<n>_CH<N>` na `thesis.md#chN` (tytuł z planu). Uwaga o tekście → rozdział (`_chapter_of_finding`: pole `chapter` znaleziska, rozdział wskaźnika, `thesis.md#chN`/`Chapter N` w treści) → `_send_back_chapters(any_state=True)` → `_requeue_stale_chapters` (ostatnie zadanie rozdziału wraca z uwagami; błąd PDF ustawia mu `compile_pdf`). Reszta → jedno `Q<n>_THESIS` (z `compile_pdf`, gdy jest wśród nich błąd PDF). Uwagi o wynikach czekają, póki kod jest czerwony albo nie ma wyników (U9). Zdarzenie `FINDINGS_ROUTED` (zamiast `QUEUE_REBUILT`). Kolejka nie jest już zastępowana: `schedule._carry_over` usunięte, a lista braków pomija zadania FAILED, których wierzchołek jest już `verified`.
+3. **Bez cyklu naprawy:** `recovery/repair_cycle.py` usunięty (`_repair_cycle`, `_code_file_of_description`); w `repair._repair_task` po szybkich naprawach i W4 zawsze koniec → `failed` (`w1_remediation_task_id = "REPLAN"`; zdarzenie `REMEDIATION_SKIPPED` znika). Reguła §XLII.3.6 (uwaga o kodzie nie trafia do pisarza) żyje w `_route_audit`. Usunięte też `_pointer_fix_is_writers`, `builder._guard_results_from_prose_fix`/`_restore_files` (pisarz nie dostaje już zadań na plikach kodu), `common._missing_chapter_tasks`, teksty `repair_task_exception`, `producer_change_reverted`, `DEFENSE_DEFECT`, `section_context`, `previous_attempt_failed`, `defense_fallback`, `MISSING_CHAPTERS_PATTERN`, `chapter_covers`, `fix_code_task`, `fix_finding_task`, `pdf_task`, `close_task`.
+4. **Bez kontroli stanu przed obroną** (`QUEUE_FINAL`): po kolejce, przeplanowaniu i `_requeue_blamed` od razu obrona.
+5. **Czerwony zespół w rundzie recenzji:** `thesis_review._redteam_reading` po `_read_thesis` w każdej rundzie (SML; ładunek jak dotąd, `compiled_docs` = `thesis.md` i streszczenie); jego uwagi przez `review_findings` dołączają do uwag recenzenta (`REDTEAM_FINDINGS_HEARD`). Z obrony usunięte: wywołanie w `document_audit._audit_documents` (zwraca teraz `(ref_errors, pointer_audit)`), `_redteam_findings`, `_usable_redteam_findings`, statusy `SKIPPED_INTERMEDIATE_TASK`/`SKIPPED_DEFENSE_FAILS`, `gate_3_approved`, `opinion_warnings`. Kontrola zarejestrowanych metryk zostaje na obronie pod własnym kluczem `supervisors.metric_registration`; `verdict._supervisor_pass(sup)` bez parametru bramki. Zdarzenie `VERDICT` obrony ma `defense: true` (obrona nie woła modelu, viewer nie miał po czym jej poznać). Prompt `redteam_critic_guard`: „w każdej rundzie recenzji, obok recenzenta”.
+6. **Odesłane rozdziały w jednym miejscu:** `_requeue_stale_chapters` woła tylko `schedule._task_order` (na początku każdego wyboru zadania); w `run` zostało pytanie `_chapters_to_send_back()` po zaliczonej obronie (eksperyment uruchomiony na obronie mógł zmienić wnioski). Usunięte wywołania w `run` przed obroną i w `_next_generation`.
+7. **Viewer** (bez działającego przebiegu): diagram — `d_vertex` i `s_cycle` usunięte (wzorzec → „Zadanie nieudane”), obrona bez czerwonego zespołu, „Audyt stanu i rozesłanie uwag”, czerwony zespół po `thesis_reviewer`; oś czasu — `FINDINGS_ROUTED` (`misc.ts`), `VERDICT` z `defense: true` otwiera obronę, wywołanie czerwonego zespołu przy otwartej recenzji należy do niej (stare przebiegi bez zmian); `summary.ts` liczy `FINDINGS_ROUTED`. Nowy test `shared/utils/timeline/defense.test.ts`.
+8. **Testy:** przepisane na nowe drogi `test_queue_rebuild_and_gaps.py` (oscylacja i budżet przez `_next_generation`, błąd PDF do swojego rozdziału z `compile_pdf`, uwagi obrony do modułu/rozdziału/całości), atrybucja (uwaga o kodzie → moduł, wskaźnik → pisarz; lint → plik; pochodna → producent), obrona bez modelu, czerwony zespół w recenzji (ładunek, SML, rozdział odesłany), brakujące rozdziały, e2e PDF (`FINDINGS_ROUTED`, zadania z `compile_pdf`), e2e recenzji (mock czerwonego zespołu); usunięty test strażnika wyników. Wynik: pytest 713 passed (14:15); `ruff` czysto; viewer `bun test` 60/60, `eslint` czysto.
+9. **Dokumentacja:** `CODEBASE_MAP.md` (naprawa, obrona, `generations`, `schedule`, `document_audit`, bez `repair_cycle.py`), `documentation/architecture.md`, `documentation/workflow.md`, `viewer/ARCHITECTURE.md`.
+
+**Do sprawdzenia w przebiegu na żywo:** `FINDINGS_ROUTED` — czy uwagi obrony trafiają do rozdziałów, a nie do `Q<n>_THESIS`; błąd PDF z rozdziałem → zadanie tego rozdziału z `compile_pdf`; moduł po szybkich naprawach od razu w przeplanowaniu; liczba wywołań czerwonego zespołu w rundach recenzji i czy jego uwagi idą do rozdziałów.

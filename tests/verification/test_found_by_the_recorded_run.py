@@ -48,7 +48,6 @@ def test_the_write_gate_numbers_a_planned_chapter_and_leaves_other_titles() -> N
     assert _numbered_chapter_title("Wnioski", _CHAPTERS) == "Rozdział 5: Wnioski"
     assert _numbered_chapter_title("Rozdział 5: Wnioski", _CHAPTERS) == "Rozdział 5: Wnioski"
     assert _numbered_chapter_title("2. Literatura i luka badawcza", _CHAPTERS) == "Rozdział 2: Literatura i luka badawcza"
-    assert _numbered_chapter_title("Analiza Stanu Wiedzy (SOTA)", _CHAPTERS, literature=True) == "Rozdział 2: Tło teoretyczne"
     assert _numbered_chapter_title("3.2 Formalizm", _CHAPTERS) == "3.2 Formalizm"  # a part of chapter 3
     assert _numbered_chapter_title("Dodatek", _CHAPTERS) == "Dodatek"
 

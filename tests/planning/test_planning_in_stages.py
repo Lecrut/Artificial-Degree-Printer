@@ -333,22 +333,18 @@ def test_the_specialist_the_caller_asked_for_implements_the_modules(tmp_path: Pa
 def test_the_tasks_follow_from_the_outline_and_the_interfaces() -> None:
     plan = _base_plan()
     outline = outline_of(outline_from_plan(plan))
-    tasks = planned_tasks(outline, plan["interfaces"], "inzynierska", True, set())
+    tasks = planned_tasks(outline, plan["interfaces"], True, set())
     targets = [(t["target_node"], t["assigned_agent"]) for t in tasks]
-    assert targets[0] == ("thesis.md", "background_researcher")
-    assert targets[1] == ("thesis.md", "seed_writer") and "Chapter 1" in tasks[1]["description"]
+    assert targets[0] == ("thesis.md", "seed_writer") and "Chapter 1" in tasks[0]["description"]  # no researcher (§LIX)
     assert ("tests/test_mod_a.py", "seed_tester") in targets and ("tests/test_mod_b.py", "seed_tester") in targets
     assert not any(t.endswith(("test_experiment.py", "test_figures.py")) for t, _ in targets)  # called by the harness
     assert targets.index(("src/mod_a.py", "seed_coder")) + 1 == targets.index(("tests/test_mod_a.py", "seed_tester"))
     assert "Chapter 2" in tasks[-1]["description"]  # results after the code
     method = {**outline, "academic_blueprint": {**outline["academic_blueprint"], "planned_chapters": [
         {"index": 1, "title": "Wstęp i cel", "role": "introduction"}, {"index": 2, "title": "Metoda i architektura", "role": "method"}, {"index": 3, "title": "Przegląd literatury", "role": "literature"}]}}
-    order = [" ".join(t["description"].split()[:2]) for t in planned_tasks(method, plan["interfaces"], "paper", True, set())]
-    assert order[:3] == ["Literature review", "Chapter 1", "Chapter 3"] and order[-1] == "Chapter 2"  # a chapter on the method waits for the code
-    assert [t["assigned_agent"] for t in planned_tasks(outline, plan["interfaces"], "magisterska", True, set())][:2] == [
-        "background_researcher", "discoverer_researcher"]
-    assert planned_tasks(outline, plan["interfaces"], "paper", True, set())[0]["assigned_agent"] == "discoverer_researcher"
-    assert all(t["target_node"].endswith(".py") for t in planned_tasks(outline, plan["interfaces"], "paper", False, set()))
+    order = [" ".join(t["description"].split()[:2]) for t in planned_tasks(method, plan["interfaces"], True, set())]
+    assert order[:2] == ["Chapter 1", "Chapter 3"] and order[-1] == "Chapter 2"  # a chapter on the method waits for the code
+    assert all(t["target_node"].endswith(".py") for t in planned_tasks(outline, plan["interfaces"], False, set()))
 
 
 def test_a_revised_outline_that_drops_a_name_the_frozen_consumers_import_still_settles(tmp_path: Path) -> None:

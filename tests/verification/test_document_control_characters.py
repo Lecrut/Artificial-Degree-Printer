@@ -28,6 +28,6 @@ def test_the_chapter_task_fails_with_the_line_when_the_thesis_holds_a_control_ch
     report = orch._run_verification_step(
         {"task_id": "T1", "target_node": "thesis.md#ch1", "assigned_agent": "seed_writer"}, include_docs=True, is_final_gate=False
     )
-    issues = report["supervisors"]["symbolic_auditor"]["issues"]
+    issues = report["supervisors"]["pointer_compiler"]["issues"]
     assert report["status"] == "FAIL" and report["failed_agent"] == "seed_writer"
     assert any("CONTROL_CHARACTER [thesis.md]: line 2" in i and "\\x08" in i and "doubled" in i for i in issues)

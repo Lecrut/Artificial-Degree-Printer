@@ -129,15 +129,13 @@ describe('buildTimeline: redesign', () => {
     expect(entries[1]).toMatchObject({ title: 'Przeprojektowanie nie doszło do skutku', subtitle: 'no guidelines that pass the checks' })
   })
 
-  it('captures Gate 3 auditors, thesis review rounds, redesign auditors and evolution_architect', () => {
+  it('captures the Gate 3 red team of runs before §LX, thesis review rounds, redesign auditors and evolution_architect', () => {
     const { entries } = buildTimeline([
       at('1', 'TASK_START', { task_id: 'T18', node: 'thesis.md#ch5', agent: 'seed_writer' }),
       at('2', 'LLM_CALL_END', { step: 50, task_id: 'T18', agent: 'seed_writer', elapsed_s: 12 }),
       at('3', 'VERDICT', { task_id: 'T18', status: 'PASS' }),
       at('3', 'TASK_DONE', { task_id: 'T18' }),
       // Gate 3 runs after TASK_DONE with task_id: null, and emits VERDICT carrying the last task's id:
-      at('4', 'LLM_CALL_END', { step: 51, task_id: null, agent: 'code_auditor', elapsed_s: 3 }),
-      at('4', 'LLM_CALL_END', { step: 52, task_id: null, agent: 'symbolic_auditor', elapsed_s: 2 }),
       at('4', 'LLM_CALL_END', { step: 53, task_id: null, agent: 'redteam_critic_guard', elapsed_s: 5 }),
       at('4', 'VERDICT', { task_id: 'T18', status: 'PASS' }),
       // Thesis review:
@@ -155,8 +153,8 @@ describe('buildTimeline: redesign', () => {
     expect(t18!.attempts).toHaveLength(1) // Gate 3's VERDICT did NOT leak onto T18
     expect(gate3).toMatchObject({
       kind: 'review', phase: 'defense', status: 'ok', title: 'Obrona końcowa (Gate 3 #1)',
-      llm: { calls: 3, seconds: 10, agents: ['code_auditor', 'symbolic_auditor', 'redteam_critic_guard'] },
-      steps: [51, 52, 53],
+      llm: { calls: 1, seconds: 5, agents: ['redteam_critic_guard'] },
+      steps: [53],
     })
     expect(review1).toMatchObject({
       kind: 'review', phase: 'defense', status: 'warn', title: 'Recenzja pracy 1',

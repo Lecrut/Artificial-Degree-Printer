@@ -154,8 +154,6 @@ class SimulatedAgents:
                 "question": "Z jaką metodą bazową porównać wynik?", "options": ["Losowy przeciwnik", "Strategia heurystyczna"],
                 "why": "simulated: the baseline decides the experiment",
             }]}
-        if agent == "remediation_planner":
-            return self._remediation(payload)
         if agent == "evolution_architect":
             return self._architect(payload)
         if agent == "prompt_consolidator":
@@ -168,9 +166,10 @@ class SimulatedAgents:
                 "discarded_redundant_rules_count": max(0, len(rules) - 1),
                 "summary": f"Consolidated {len(rules)} prompt rules.",
             }
-        if agent in ("code_auditor", "symbolic_auditor", "redteam_critic_guard"):
-            issues = list(payload.get("issues", []))
-            return {"status": "FAIL" if issues else "PASS", "issues": issues}
+        if agent == "code_auditor":
+            return {"findings": []}
+        if agent == "redteam_critic_guard":
+            return {"verdict": "ACCEPT", "findings": [], "summary": "The code, the results and the text agree."}
         if agent == "thesis_reviewer":
             # Accepts; with `reviewer_sends_back` the first reading returns the last chapter once (§XLI.5 C).
             last = max((int(n) for n in payload.get("words_per_chapter") or {}), default=0)
@@ -188,8 +187,10 @@ class SimulatedAgents:
                            "severity": "blocking", "blocking_kind": "missing_element"}
                 return {"verdict": "REVISE", "findings": [finding], "summary": "One chapter to revise."}
             return {"verdict": "ACCEPT", "findings": [], "summary": "The thesis can be defended."}
-        if agent.endswith("researcher"):
-            return self._researcher(agent)
+        if agent == "background_researcher":
+            return self._state_of_the_art(payload)
+        if agent == "discoverer_researcher":
+            return self._directions(payload)
         return self._builder(payload)
 
     # --- planning ---------------------------------------------------------------------------------------------
@@ -211,9 +212,9 @@ class SimulatedAgents:
                 "thesis_title": str(payload.get("user_prompt", ""))[:80],
                 "thesis_statement": sc.thesis_statement,
                 "baseline_comparison": "The proposed method against the baseline on the declared metrics.",
-                # The baseline reproduces the first paper found (§XLI.5 A2); without papers, a classic method.
+                # The baseline reproduces the paper the chosen direction builds on (§LIX); without one, a classic method.
                 "parameters": next((rel for rel in sc.interfaces() if rel.endswith("config.py")), ENTRYPOINT.partition(":")[0]),
-                "baseline_source": next((p["key"] for p in payload.get("literature") or [] if p.get("key")), "none: no papers were found"),
+                "baseline_source": str((payload.get("research_direction") or {}).get("builds_on") or "none: no papers were found"),
                 "metrics": list(sc.metrics),
                 # F6: the mock experiments write `proposed` and `baseline` rows; the first metric decides.
                 **({"hypothesis": {"method": "proposed", "baseline": "baseline", "metric": sc.metrics[0], "better": "higher"}} if sc.metrics else {}),
@@ -288,29 +289,7 @@ class SimulatedAgents:
                 tasks.append({"target_node": vertex, "description": f"Rewrite {vertex}: the earlier attempts failed", "assigned_agent": agent})
         return {"tasks": tasks}
 
-    def _remediation(self, payload: dict[str, Any]) -> dict[str, Any]:
-        report = payload.get("error_report") or {}
-        failed = payload.get("failed_task") or {}
-        failed_agent = report.get("failed_agent") or failed.get("assigned_agent", "seed_coder")
-        registry = (payload.get("agent_registry") or {}).get("agents", {})
-        if failed_agent in registry and not registry[failed_agent].get("active", True):
-            failed_agent = next(
-                (cid for cid, meta in registry.items() if meta.get("parent_agent") == failed_agent and meta.get("active", True)),
-                failed_agent,
-            )
-        target = report.get("failed_file") or failed.get("target_node") or "thesis.md"
-        return {
-            "root_cause_diagnosis": f"Verification failed on {target}.",
-            "remediation_strategy": "Fix the file the findings name and verify again.",
-            "surgical_tasks": [{
-                "task_id": f"{report.get('failed_task_id') or failed.get('task_id', 'T1')}_FIX",
-                "description": f"Fix {target}", "target_node": target, "assigned_agent": failed_agent, "status": "TODO",
-            }],
-        }
-
     def _architect(self, payload: dict[str, Any]) -> dict[str, Any]:
-        if payload.get("contradictory_requirements"):
-            return {"action": "HITL", "decision": "HITL", "question": "Wykryto sprzeczne wymagania projektowe. Proszę o doprecyzowanie priorytetu."}
         if payload.get("missing_specialization"):
             return {
                 "action": "CREATE_AGENT", "decision": "CREATE_AGENT", "specialization": payload["missing_specialization"],
@@ -356,18 +335,28 @@ class SimulatedAgents:
 
     # --- building -----------------------------------------------------------------------------------------------
 
-    def _researcher(self, agent: str) -> dict[str, Any]:
-        sc = self.scenario
-        stage = "discoverer" if "discoverer" in agent else "background"
-        section = (sc.discoverer_section if stage == "discoverer" else sc.background_section) or sc.background_section
-        if not section:
-            section = "Foundations of the problem follow \\cite{sutton2018reinforcement}."
-        title = sc.thesis_chapters[1][0] if len(sc.thesis_chapters) >= 2 else "Rozdział 2: Przegląd literatury"
+    def _state_of_the_art(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Every paper on the topic, with the first of its claims; no extra searches."""
         return {
-            "research_stage": stage,
-            "section_title": title, "literature_review_section": section,
-            "summary": f"{stage} literature review with its bibliography.",
+            "state_of_the_art": [
+                {"key": p["key"], "approach": str(p.get("methodology") or p.get("title") or ""), "evaluated_on": str(p.get("dataset") or ""),
+                 "reported": [c["id"] for c in (p.get("claims") or [])[:1]], "limits": str(p.get("limitation") or "")}
+                for p in payload.get("papers") or [] if p.get("key")
+            ],
+            "off_topic": [], "more_queries": [],
         }
+
+    def _directions(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """One direction that builds on the first paper of the state of the art."""
+        first = next((str(e["key"]) for e in payload.get("state_of_the_art") or [] if e.get("key")), "")
+        return {"directions": [{
+            "title": "Porównanie proponowanej metody z metodą bazową", "gap": f"{first} leaves the comparison open",
+            "builds_on": self._builds_on(first), "proposal": self.scenario.thesis_statement or "the proposed method",
+            "hypothesis": "the proposal against the baseline", "metric": (self.scenario.metrics or ["score"])[0],
+        }]}
+
+    def _builds_on(self, first_key: str) -> str:
+        return first_key or "none: no papers were found"
 
     def _builder(self, payload: dict[str, Any]) -> dict[str, Any]:
         sc = self.scenario

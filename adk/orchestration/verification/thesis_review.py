@@ -13,8 +13,9 @@ import re
 from typing import Any
 
 from adk.core.models import read_json_state
+from adk.hypergraph import save
 from adk.orchestration import agent_texts as texts
-from adk.orchestration.common import THESIS_FILE, _RunState
+from adk.orchestration.common import THESIS_FILE, _declared_vs_measured_metrics, _RunState
 from adk.orchestration.verification.thesis_checks import chapter_sections
 from adk.tools.building.literature_engine import current_year, planner_view
 from adk.tools.building.thesis_layout import ABSTRACT_FILE
@@ -26,8 +27,11 @@ METHOD_CHANGE_ROUNDS = 2  # a new experiment or method only from the first readi
 REVIEW_ROUNDS_WITHOUT_FEWER = 2  # the review stops when two rounds of revision left as many findings as before
 REVIEW_PAYLOAD_CHARS = 60_000  # ~18k tokens: room in a 32k window for the instructions and the answer
 CONDENSED_CHARS = 1500  # of each chapter's opening and close, for the reading of the whole in parts
-FINDING_TYPES = ("edit_section", "missing_literature", "new_experiment", "change_method")
+FINDING_TYPES = ("edit_section", "missing_literature", "new_experiment", "change_method", "code_bug")
 _SECTION_TYPES = ("edit_section", "missing_literature")
+# A change of the method only in the first rounds; a defect of the code at any round: results it produced are not
+# results (04 of 5.12: FedAvg added whole weights as updates, loss 11.4 ± 1e-30, and the text explained it, §LVIII H4).
+_METHOD_TYPES = ("new_experiment", "change_method")
 # F5 (§LVII.6): what makes a finding blocking is decided here, not by how many there are. Fewer findings than the round
 # before is not a thesis without defects; the loop goes on blocking ones and the review is accepted when none is left.
 BLOCKING_KINDS = ("contradicts_results", "missing_element", "unsupported_claim", "method_error")
@@ -81,17 +85,16 @@ class ThesisReviewMixin:
         modules = {v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")}
         method_allowed = rounds < METHOD_CHANGE_ROUNDS
         accepted, findings = self._read_thesis(sections, modules, method_allowed)
-        # The red team's findings from the defense join this round (§XLII.3.7): same routes, same rounds, same stop.
-        redteam = [f for f in getattr(self, "_redteam_findings", []) if f not in findings]
-        self._redteam_findings = []
-        if redteam:
+        # The red team reads in the same round (§LX.2 pt 5), its findings take the same routes, rounds and stop
+        # (§XLII.3.7: in 02 of 28.11 it said five times "the proposed method scores 0, the thesis calls it better" at the
+        # defense, and nobody acted).
+        if redteam := [f for f in self._redteam_reading(sections, modules) if f not in findings]:
             self.logger.log_event("REDTEAM_FINDINGS_HEARD", round=rounds + 1, findings=redteam)
             findings += redteam
-            accepted = False
-        if not method_allowed and (late := [f for f in findings if f["type"] not in _SECTION_TYPES]):
+        if not method_allowed and (late := [f for f in findings if f["type"] in _METHOD_TYPES]):
             # A late change of the method would rebuild a verified experiment right before the end (§XLI.11).
             self.logger.log_event("THESIS_REVIEW_METHOD_TOO_LATE", round=rounds + 1, findings=late)
-            findings = [f for f in findings if f["type"] in _SECTION_TYPES]
+            findings = [f for f in findings if f["type"] not in _METHOD_TYPES]
             # The next readings hear them as settled: they came back as `edit_section` every round (§LVI P8).
             settled = getattr(self, "_review_settled", [])
             self._review_settled = settled + [f["problem"] for f in late if f["problem"] not in settled]
@@ -126,14 +129,33 @@ class ThesisReviewMixin:
         self._send_back(state, findings, rounds + 1)
         return True
 
-    def _usable_redteam_findings(self, redteam_output: Any) -> list[dict[str, str]]:
-        """The red team's answer at the defense as review findings with a real place (chapters of thesis.md, code
-        modules of H); an answer in the old shape (`issues` only) gives none."""
-        thesis = self.workspace_dir / THESIS_FILE
-        sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")) if thesis.is_file() else {}
-        h = self._project_h()
-        modules = {v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")}
-        return review_findings(redteam_output, set(sections), modules)[1]
+    def _redteam_reading(self, sections: dict[int, str], modules: set[str]) -> list[dict[str, str]]:
+        """The red team's reading: only whether code, results and text agree (§LIX.2 pt 4), told what the code computed
+        of the hypothesis and what the review settled. Its answer as review findings with a real place (chapters of
+        thesis.md, code modules of H); an answer in another shape gives none."""
+        snapshot = self._collect_workspace_snapshot()
+        blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
+        blueprint = blueprint if isinstance(blueprint, dict) else {}
+        declared = [str(m) for m in blueprint.get("metrics") or []]
+        docs = [d for d in (THESIS_FILE, ABSTRACT_FILE) if (self.workspace_dir / d).is_file()]
+        compiled = {d: compile_symbolic_references(self.workspace_dir / d, self.workspace_dir, write_compiled=False).get("compiled_text") or "" for d in docs}
+        status = hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / "results.csv")
+        answer = self._call_agent(
+            self.agents_dir / "verification" / "redteam_critic_guard.md",
+            {
+                "code_files": snapshot["code_files"],
+                "csv_files": snapshot["csv_files"],
+                "compiled_docs": compiled,
+                # The pre-registration: what the plan said it would measure, and what was measured.
+                "declared_metrics": declared,
+                "metric_registration_findings": _declared_vs_measured_metrics(declared, self.workspace_dir),
+                **({"hypothesis_status": status} if status else {}),
+                **({"settled": settled} if (settled := getattr(self, "_review_settled", [])) else {}),
+            },
+            model_tier="SML",
+            provider=self.provider,
+        )
+        return review_findings(answer.get("output") if answer.get("status") == "ok" else None, set(sections), modules)[1]
 
     def _read_thesis(self, sections: dict[int, str], modules: set[str], method_allowed: bool) -> tuple[bool, list[dict[str, str]]]:
         """One reading of the whole thesis when it fits the model's context; otherwise every chapter on its own and the
@@ -201,16 +223,22 @@ class ThesisReviewMixin:
         for f in findings:
             if f["type"] in _SECTION_TYPES:
                 by_chapter.setdefault(f["where"], []).append(f)
+        h = self._project_h()
         for i, (target, items) in enumerate(sorted(by_chapter.items()), 1):
+            notes = [f"{f['problem']} — {f['fix']}" for f in items]
             state.tasks.append({
                 "task_id": f"V{round_no}_{i}", "target_node": target, "assigned_agent": "seed_writer", "status": "TODO",
-                "description": texts.review_section_task(target, [f"{f['problem']} — {f['fix']}" for f in items]),
+                "description": texts.review_section_task(target, notes),
                 "review_round": round_no,
             })
+            if h is not None and target in h.vertices:  # the sections it names are open again (§LVIII.4)
+                self._remember_in_sections(h, target, f"V{round_no}_{i}", notes)
+        if h is not None:
+            save(h, self.hypergraph_path)
         for i, f in enumerate((f for f in findings if f["type"] not in _SECTION_TYPES), 1):
             module = f["where"] or self._entry_file() or ""
             task = {"task_id": f"V{round_no}_M{i}", "target_node": module}
-            issue = texts.review_method_issue(f["type"], f["problem"], f["fix"])
+            issue = (texts.review_code_bug_issue if f["type"] == "code_bug" else texts.review_method_issue)(f["type"], f["problem"], f["fix"])
             self._remember_verdict(module, task["task_id"], [issue])
             self._mark_failed({"failed_file": module, "issues": [issue]}, task)
         self.logger.log_event("THESIS_SENT_BACK", round=round_no, chapters=sorted(by_chapter),

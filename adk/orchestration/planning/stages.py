@@ -24,6 +24,7 @@ from adk.hypergraph.validate import code_violations
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.building.interface_view import interface_view
 from adk.orchestration.planning.existing_code import _with_existing
+from adk.orchestration.planning.literature import direction_paper
 from adk.orchestration.planning.outline import (
     changed_modules, dependents, existing_names, kept_as_is, module_entry, module_files, module_order, outline_of, outline_view,
     outline_violations, provided_name, structure_facts,
@@ -152,7 +153,8 @@ class PlanStagesMixin:
                 self.logger.log_event("PLAN_OUTLINE_CHECKED", attempt=attempt, modules=[], problems=fb, critic=[])
                 continue
             literature_keys = {str(p.get("key")) for p in plan_payload.get("literature") or [] if p.get("key")}
-            problems = outline_violations(candidate, existing, bool(self.include_docs), literature_keys)
+            direction_key = direction_paper(plan_payload.get("research_direction"))
+            problems = outline_violations(candidate, existing, bool(self.include_docs), literature_keys, direction_key)
             critic: list[str] = []
             if not problems and critic_left and attempt < OUTLINE_ROUNDS:
                 verdict = self._critic_review("outline_critic_guard.md", {
@@ -335,16 +337,11 @@ class PlanStagesMixin:
         """The whole plan from the outline, the accepted interfaces and the tasks derived from them."""
         files = module_files(outline)
         interfaces = _with_existing({"interfaces": {r: accepted[r] for r in files if r in accepted}}, existing)["interfaces"]
-        detected = plan_payload.get("detected_template") if isinstance(plan_payload.get("detected_template"), dict) else {}
-        thesis_type = str(
-            (detected.get("thesis_type") if detected.get("is_certain") else None) or outline.get("thesis_type")
-            or detected.get("thesis_type") or "inzynierska"
-        )
         kept = {r for r in existing if interfaces.get(r) == existing[r]}
         # The specialist (from the outline, or asked for by the caller) implements the modules, once Layer 4 can create it.
         specialist = (outline.get("missing_agent_specialization") or plan_payload.get("missing_agent_specialization")) if self.enable_layer4 else None
         outline = {**outline, "missing_agent_specialization": specialist}
-        tasks = planned_tasks(outline, interfaces, thesis_type, bool(self.include_docs), kept)
+        tasks = planned_tasks(outline, interfaces, bool(self.include_docs), kept)
         blueprint = {**outline["academic_blueprint"], "entrypoint": outline["entrypoint"], "plots": outline["plots"]}
         plan_out = {
             "tasks": tasks, "interfaces": interfaces, "entrypoint": outline["entrypoint"], "academic_blueprint": blueprint,

@@ -1,5 +1,5 @@
-"""Repair of a failed task: fast fixes by the file's author, then one pattern-gated evolution step and one planner cycle
-(`repair_cycle.py`)."""
+"""Repair of a failed task: fast fixes by the file's author, then one pattern-gated evolution step; what is still failing
+goes to the re-plan (§LX)."""
 
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ from adk.orchestration.common import (
     THESIS_FILE,
 )
 from adk.orchestration.planning.change import _spec_findings
-from adk.orchestration.recovery.repair_cycle import RepairCycleMixin
 from adk.orchestration.verification.failure_kinds import (
     is_mechanical_failure,
     _issue_signature,
@@ -32,7 +31,7 @@ from adk.orchestration.verification.failure_kinds import (
 )
 
 
-class RepairMixin(RepairCycleMixin):
+class RepairMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
     def _planned_interface(self, modules: list[str]) -> str:
@@ -48,9 +47,9 @@ class RepairMixin(RepairCycleMixin):
         report: dict[str, Any],
         node_id: str,
         node_file: str,
-    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
-        """W3(FAIL) -> fast fix by the file's author (twice, no W4/W1) -> one W4 (pattern-gated) -> W1 -> W2 -> W3.
-        A task that is still failing after that is left as a gap; the queue moves on (Audit IV §IV.7 pkt 6)."""
+    ) -> dict[str, Any]:
+        """W3(FAIL) -> fast fix by the file's author (twice, no W4/W1) -> one W4 (pattern-gated). A task still failing
+        after that fails its vertex, which the re-plan takes; the queue moves on (Audit IV §IV.7 pkt 6, §LX)."""
         t_id = str(task.get("task_id", "T1"))
         t_desc = str(task.get("description", texts.NO_DESCRIPTION))
         task["repair_attempts"] = 0
@@ -85,10 +84,6 @@ class RepairMixin(RepairCycleMixin):
             hits = state.category_hits.setdefault((failed_agent, category), {})
             hits.setdefault(t_id, (issues_list[0] if issues_list else issues_summary)[:400])
             self._log_failure_category(state.replan_count, failed_agent, category, t_id)
-            # The findings travel once, in the report. Repeating them here doubled the planner's and the
-            # architect's input (2026-11-12: ~46k characters per call, 87-90% of it two copies of pytest output).
-            remediation_directive = texts.remediation_directive(t_id, node_id, node_file)
-
             h = self._project_h()
             produced_by = self._repair_target(failed_file)
             review = (
@@ -184,10 +179,10 @@ class RepairMixin(RepairCycleMixin):
                 if report["status"] != "PASS" and signature_before and (
                     _issue_signature({"issues": _collect_report_issues(report)}) == signature_before
                 ) and not _spec_findings(_collect_report_issues(report)) and not review and (
-                    h is None or failed_file not in h.vertices  # a vertex's `O7` below skips the planner: no shortcut (§XXVII)
+                    h is None or failed_file not in h.vertices  # a vertex keeps its second attempt (§XXVII)
                 ):
                     # §XIV Q3: the same error after the author's repair (01: T1 and T2 three times each) — this
-                    # author will not fix it here; go straight to the full cycle (repair planner) instead. Not for a
+                    # author will not fix it here; go straight to the re-plan instead (§LX). Not for a
                     # breach of σ: the next attempt first lets the planner judge the interface (`_amend_spec_if_wrong`),
                     # which the shortcut used to skip.
                     self.logger.log_event("REPAIR_SAME_ERROR", task_id=t_id, target=fast_target, attempt=attempt)
@@ -198,7 +193,7 @@ class RepairMixin(RepairCycleMixin):
                 state.architecture_cycles.append(cycle_trace)
                 continue
 
-            # One full cycle. W4 only for a pattern: the same category of failure of the same agent in at least
+            # The fast repairs are spent. W4 only for a pattern: the same category of failure of the same agent in at least
             # two different tasks, never for what the harness itself enforces, and once per (agent, category).
             # (The environment is fixed, D1: a missing package is an L1 finding, never an evolution matter.)
             evo_key = (failed_agent, category)
@@ -242,59 +237,14 @@ class RepairMixin(RepairCycleMixin):
                     state.architecture_cycles.append(cycle_trace)
                     break
                 print(f"  [WARSTWA 4 -> DECYZJA] Wykonano akcje ewolucyjna: {cycle_trace['w4_action']}", flush=True)
-                if evo_res.get("action") == "HITL" or evo_res.get("decision") == "HITL":
-                    if self.interactive_gates or self.gate_approval_callback is not None:
-                        return report, state.outcome(status="HITL_PAUSED", layer4=evo_res)
-                    print(
-                        f"  [WARSTWA 4: AUTONOMICZNA KONTYNUACJA] Agent ewolucyjny zasugerował HITL dla {failed_agent}, "
-                        f"ale tryb jest nieinteraktywny (interactive_gates=False). Kontynuuję autonomiczne próby naprawy...",
-                        flush=True,
-                    )
-                    self._record_evolution_event(
-                        {
-                            "type": "HITL_AUTO_BYPASS",
-                            "failed_agent": failed_agent,
-                            "task_id": task.get("task_id"),
-                            "reason": "Non-interactive autonomous mode active",
-                        }
-                    )
+                # `HITL` was asked and answered inside the step (the answer joined the topic, §LIX.2 pt 5): the repair goes on.
 
-            h = self._project_h()
-            if h is not None and failed_file in h.vertices:
-                # O7 (Audit VI A9): the oracle named the culprit and its author already had the local attempts; a
-                # planner's prose diagnosis of a known fault cost ~30% of the LLM time (T2). The vertex keeps its
-                # history and comes back in the next generation.
-                cycle_trace["w1_remediation_task_id"] = "SKIPPED_CULPRIT_KNOWN"
-                state.architecture_cycles.append(cycle_trace)
-                self.logger.log_event("REMEDIATION_SKIPPED", task_id=t_id, culprit=failed_file)
-                break
-            print(f"  [POWROT DO WARSTWY 1: REMEDIACJA] Planowanie chirurgicznej naprawy dla zadania {t_id}...", flush=True)
-            remediation_errors = self._repair_cycle(
-                state,
-                report,
-                failed_task=task,
-                node_id=node_id,
-                directive=remediation_directive,
-                fallback_description=texts.previous_attempt_failed(issues_summary, node_id, node_file),
-                cycle_trace=cycle_trace,
-            )
-            print(f"  [WARSTWA 3: RE-WERYFIKACJA] Ponowny audyt zadania {t_id} po petli W4 -> W1 -> W2...", flush=True)
-            report = self._run_verification_step(task, include_docs=self.include_docs, is_final_gate=False)
-            if remediation_errors:
-                report["status"] = "FAIL"
-                report.setdefault("issues", []).extend(remediation_errors)
-                report.setdefault("errors", []).extend(remediation_errors)
-            cycle_trace["w3_post_remediation_status"] = report["status"]
+            # §LX.2 pt 2: what the author's repairs did not fix fails its vertex (`_execute_task`), and the re-plan takes
+            # it with its history. A cycle of one more repair task, outside H only, ran 0 times in the four runs of 5.12.
+            cycle_trace["w1_remediation_task_id"] = "REPLAN"
             state.architecture_cycles.append(cycle_trace)
-            print(
-                f"  [CYKL #{state.replan_count} ZAKONCZONY] W2 -> W3(FAIL) -> W4({cycle_trace['w4_action']}) -> "
-                f"W1({cycle_trace['w1_remediation_task_id']}) -> W2 -> W3({report['status']})",
-                flush=True,
-            )
-            # One planner cycle per task. A task that still fails is a gap in the delivery, listed in the thesis;
-            # 2026-11-13 spent 35 cycles on one task and never got past it.
             break
-        return report, None
+        return report
 
     def _new_pattern(self, state: _RunState, failed_agent: str, category: str, hits: dict[str, str]) -> bool:
         """A failure category of one agent in at least two different tasks, not yet evolved in this run, of a kind a

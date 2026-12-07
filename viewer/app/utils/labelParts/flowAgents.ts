@@ -40,15 +40,11 @@ export const flowAgents: Record<string, FlowText> = {
   },
   background_researcher: {
     label: 'background_researcher',
-    note: 'Pierwszy etap badań literatury: podstawy dziedziny. Plan wybiera etapy według typu pracy: magisterska ma podstawy i najnowsze prace, artykuł tylko najnowsze, pozostałe podstawy.',
+    note: 'Planowanie, etap 0: czyta karty prac znalezionych na arXiv i mówi, jaki jest stan wiedzy: co każda praca robi, na czym ją oceniono, co raportuje (numery twierdzeń, nie liczby) i czego nie rozwiązuje. Odsiewa prace spoza tematu (znikają z bibliografii) i może raz poprosić o dwa dodatkowe wyszukiwania. Kod sprawdza każdy klucz i numer twierdzenia.',
   },
   discoverer_researcher: {
     label: 'discoverer_researcher',
-    note: 'Drugi etap badań: najnowsze prace (mniej więcej z ostatnich trzech lat), ich metody oceny i luka badawcza, którą wypełnia ta praca. Występuje w pracach magisterskich i artykułach.',
-  },
-  sota_researcher: {
-    label: 'sota_researcher (opcjonalnie)',
-    note: 'Przegląd literatury (stan wiedzy) z zweryfikowanych kluczy bibliograficznych. Etapowy plan przydziela dziś badania agentom background i discoverer, więc ten pojawia się tylko, gdy plan sam go wskaże.',
+    note: 'Planowanie, etap 0: na podstawie stanu wiedzy proponuje 2–3 kierunki pracy: lukę, pracę bazową (jej metoda to baseline), propozycję, hipotezę i metrykę. Kierunek musi się zmieścić w zainstalowanych pakietach i limicie czasu eksperymentu. Autor wybiera kierunek; bez autora obowiązuje pierwszy.',
   },
   task_planner: {
     label: 'task_planner',
@@ -66,25 +62,17 @@ export const flowAgents: Record<string, FlowText> = {
     label: 'prompt_consolidator',
     note: 'Gdy agent zbierze w sekcji LEARNED RULES cztery reguły, mechanizm zmiany promptu (agent_mutator) wzywa konsolidatora, który redaguje prompt całościowo, żeby nie rósł i nie sprzeczał sam sobie.',
   },
-  remediation_planner: {
-    label: 'remediation_planner',
-    note: 'Planuje chirurgiczną naprawę dla plików spoza hipergrafu (np. thesis.md). Dla kodu z hipergrafu jest pomijany: te naprawy przejmuje przeplanowanie.',
-  },
   implementation_auditor: {
     label: 'implementation_auditor',
     note: 'Audyt implementacji (mały model, jedno wywołanie na plik, wynik zapamiętany po odcisku pliku): czyta kod jednego modułu i opisuje słowami, co każda funkcja bierze, zwraca i jak liczy, czy plik zgadza się z interfejsem z planu i co jest podejrzane. Jedyne miejsce, w którym czyta się ciała funkcji; projektant dostaje same opisy. Fakty (deklaracje, wywołania, wyjątki, kto kogo używa, testy, błędy) liczy kod z drzewa AST, więc nie da się ich zmyślić.',
   },
   code_auditor: {
     label: 'code_auditor',
-    note: 'Obrona końcowa, krok 1 (mały model): ocena kodu na podstawie raportu testów. Działa tylko w Gate 3; przy zadaniach pośrednich weryfikacja jest deterministyczna.',
-  },
-  symbolic_auditor: {
-    label: 'symbolic_auditor',
-    note: 'Obrona końcowa, krok 2 (mały model): ocena wskaźników, plików CSV i bibliografii w pracy. Działa tylko w Gate 3.',
+    note: 'Audyt modułu po zaliczonych testach (duży model): szuka tego, czego testy nie widzą — test dopasowany do kodu, wynik wpisany na sztywno, połknięty wyjątek, dane testowe w uczeniu, metryka liczona inaczej, niż mówi nazwa, inna metoda niż w planie. Uwaga blokuje tylko, gdy ma znany typ i wskazuje funkcję, która istnieje w pliku; jeden wierzchołek blokuje raz, potem uwagi są ostrzeżeniami. Ten sam kod nie jest czytany drugi raz.',
   },
   redteam_critic_guard: {
     label: 'redteam_critic_guard',
-    note: 'Obrona końcowa, krok 3: czerwony zespół ocenia całość. Nie blokuje obrony, ale jego uwagi (miejsce, problem, poprawka) dołączają do rundy recenzji: rozdział wraca do pisarza, zła metoda do przeplanowania.',
+    note: 'W każdej rundzie recenzji, obok recenzenta: czerwony zespół sprawdza zgodność kodu, wyników i tekstu (czy praca twierdzi to, co pokazują wyniki, i czy kod liczy to, co opisuje praca). Dostaje status hipotezy policzony przez kod i to, co recenzent już rozstrzygnął, więc tego nie otwiera. Jego uwagi idą tymi samymi drogami co uwagi recenzenta.',
   },
   thesis_reviewer: {
     label: 'thesis_reviewer',

@@ -327,7 +327,6 @@ CHAPTER_TEXT = {
         "prace powinny objąć silniejszego przeciwnika."
     ),
 }
-RESEARCH_CITE = r"\cite{sutton2018reinforcement}"
 ABSTRACT = {
     "pl": "Praca bada tabelaryczny Q-learning w grze w kółko i krzyżyk przeciw graczowi losowemu.",
     "en": "The thesis studies tabular Q-learning in tic-tac-toe against a random player.",

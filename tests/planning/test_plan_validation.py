@@ -81,6 +81,24 @@ def test_a_method_planned_without_self_is_a_violation_but_static_and_class_metho
     assert "Env.step" in found[0].detail and "size" not in found[0].detail and "empty" not in found[0].detail
 
 
+def test_a_name_planned_as_attribute_and_method_is_a_violation_a_property_is_not():
+    """01 of 5.12 (§LVIII H2): the sketch of `plan_module` declared `epsilon: float` and `epsilon(self) -> float`."""
+    from adk.orchestration.planning.sketch import sketch_to_source
+
+    sketch = {"docstring": "Agent.", "classes": [{
+        "name": "QLearningAgent", "docstring": "Learns.", "attributes": ["q_table: dict[str, list[float]]", "epsilon: float"],
+        "methods": [
+            {"signature": "__init__(self) -> None", "docstring": "Empty table."},
+            {"signature": "epsilon(self) -> float", "docstring": "The exploration rate."},
+            {"signature": "q_table(self) -> dict", "docstring": "The table.", "decorators": ["property"]},
+        ],
+    }]}
+    source = sketch_to_source(sketch)
+    found = [v for v in code_violations({**_GOOD, "src/agent.py": source}, _ENTRY)[1] if v.rule == "ATTRIBUTE_IS_METHOD"]
+    assert len(found) == 1 and found[0].vertex == "src/agent.py"
+    assert "QLearningAgent.epsilon" in found[0].detail and "q_table" not in found[0].detail
+
+
 def test_planning_returns_violations_to_the_planner_then_builds_h_and_stubs(tmp_path: Path):
     """The module whose interface the code rejects goes back to its author alone (§XVI); then H and the stubs."""
     from adk.mocks.staged import sketch_of

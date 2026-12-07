@@ -6,7 +6,6 @@ import os
 import time
 from pathlib import Path
 
-from adk.core.llm import call_agent
 from adk.orchestration.building.context import _results_targets
 from adk.orchestration.building.write_gate import _plain_symbol
 from adk.orchestrator import NeuroSymbolicOrchestrator
@@ -144,7 +143,7 @@ def test_pending_results_do_not_excuse_ref_csv_or_placeholder_in_early_chapter(t
         include_docs=True,
         is_final_gate=False,
     )
-    issues = report["supervisors"]["symbolic_auditor"]["issues"]
+    issues = report["supervisors"]["pointer_compiler"]["issues"]
     assert report["status"] == "FAIL"
     assert any("No results exist yet" in i or "<file>" in i for i in issues)
     assert not any("figures/f1.png" in i for i in issues)  # genuine pending figure still waits
@@ -203,14 +202,6 @@ def test_ref_compiler_resolves_and_checks_timestamps(tmp_path: Path):
     comp_stale = compile_symbolic_references(doc_file, ws)
     assert comp_stale["status"] == "FAIL"
     assert "results.csv" in comp_stale["stale_csv_files"]
-
-    auditor_res = call_agent(
-        "agents/verification/symbolic_auditor.md",
-        {"issues": comp_stale["errors"]},
-        model_tier="SML",
-        provider="mock",
-    )
-    assert auditor_res["output"]["status"] == "FAIL"
 
     # Test BibTeX citation check, malformed tag detection, and AI fluff scanner
     os.utime(csv_file, (now + 10, now + 10))
@@ -290,8 +281,12 @@ def test_a_chapter_may_cite_what_h_holds(tmp_path: Path):
 
 def test_results_pointer_findings_wait_for_green_code_and_refs_join_the_critic(tmp_path: Path) -> None:
     """U9: Q1-Q4 each gave the writer CRITIC + REFS on \\ref_csv while results.csv did not exist."""
+    from adk.orchestration.common import _RunState
+
     orch = _orch(tmp_path)
-    red = orch._tasks_from_audit(
+    red = _RunState(user_prompt="", max_retries=1, multi_cycle_waves=False)
+    orch._route_audit(
+        red,
         {
             "pytest_status": "FAIL",
             "pytest_errors": ["pytest nie przechodzi"],
@@ -300,17 +295,17 @@ def test_results_pointer_findings_wait_for_green_code_and_refs_join_the_critic(t
         },
         1,
     )
-    ids = [t["task_id"] for t in red]
-    assert not any(i.endswith("_REFS") for i in ids)
-    critic = next(t for t in red if t["task_id"].endswith("_CRITIC"))
+    [critic] = [t for t in red.tasks if t["task_id"] == "Q1_THESIS"]
     assert "ref_ast{Agent.move}" in critic["description"] and "ref_csv" not in critic["description"]
 
-    green = orch._tasks_from_audit(
+    green = _RunState(user_prompt="", max_retries=1, multi_cycle_waves=False)
+    orch._route_audit(
+        green,
         {"pytest_status": "PASS", "csv_columns": ["method"], "symbolic_errors": ["CSV row 'x' does not exist"], "trigger_issues": ["Teza bez liczby."]},
         2,
     )
-    assert [t["task_id"] for t in green] == ["Q2_CRITIC"]
-    assert "[K1]" in green[0]["description"] and "[K2]" in green[0]["description"]
+    assert [t["task_id"] for t in green.tasks] == ["Q2_THESIS"]
+    assert "[K1]" in green.tasks[0]["description"] and "[K2]" in green.tasks[0]["description"]
 
 
 def test_a_pointer_finding_names_the_pointer_so_the_repair_sees_the_chapter_that_holds_it(tmp_path: Path) -> None:

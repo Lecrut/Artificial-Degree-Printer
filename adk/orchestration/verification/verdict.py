@@ -17,10 +17,8 @@ from adk.orchestration.verification.attribution import (
 )
 
 
-def _supervisor_pass(sup: dict[str, Any], is_final_gate: bool) -> bool:
-    if is_final_gate and sup.get("gate_3_approved") is False:
-        return False
-    return sup.get("status") in ("PASS", "SKIPPED_OUT_OF_EDGE_SCOPE", "SKIPPED_INTERMEDIATE_TASK")
+def _supervisor_pass(sup: dict[str, Any]) -> bool:
+    return sup.get("status") in ("PASS", "SKIPPED_OUT_OF_EDGE_SCOPE")
 
 
 class VerdictMixin:
@@ -36,7 +34,7 @@ class VerdictMixin:
         h: Hypergraph | None,
         spec_found: list[Any],
         code_audit: dict[str, Any],
-        symbolic_audit: dict[str, Any],
+        pointer_audit: dict[str, Any],
         test_res: dict[str, Any],
         contract_violations: list[str],
         metric_errors: list[str],
@@ -45,9 +43,6 @@ class VerdictMixin:
         declared_entry: str,
     ) -> tuple[str | None, str | None]:
         """(failed file, failed agent) of a verification; (None, None) when it passed."""
-
-        def _is_supervisor_pass(sup: dict[str, Any]) -> bool:
-            return _supervisor_pass(sup, is_final_gate)
 
         failed_file = None
         failed_agent = None
@@ -85,9 +80,9 @@ class VerdictMixin:
                     for p in self._workspace_paths_in(str(issue))
                 ]
                 failed_file = next((p for p in named if scope_paths is None or p in scope_paths), None)
-                if failed_file is None and metric_errors and _is_supervisor_pass(code_audit) and _is_supervisor_pass(symbolic_audit):
+                if failed_file is None and metric_errors and _supervisor_pass(code_audit) and _supervisor_pass(pointer_audit):
                     failed_file = declared_entry.partition(":")[0] or None  # results lack a metric: the experiment's
-                if failed_file is None and is_final_gate and _is_supervisor_pass(code_audit) and not _is_supervisor_pass(symbolic_audit):
+                if failed_file is None and is_final_gate and _supervisor_pass(code_audit) and not _supervisor_pass(pointer_audit):
                     # A finding about the document (missing chapters, pointers) is the thesis's, not the code of the task
                     # the gate happens to follow (2026-11-21, 01: figures.py was marked failed for missing chapters).
                     failed_file = THESIS_FILE

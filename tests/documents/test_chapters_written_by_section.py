@@ -30,9 +30,30 @@ def test_a_chapter_without_two_sections_keeps_the_outline_from_becoming_a_plan()
 
 
 def test_the_planned_sections_reach_the_chapter_in_the_hypergraph():
-    h, _ = build_from_plan(_GOOD, _ENTRY, [], [{"index": 1, "title": "Wstęp", "role": "introduction", "sections": _SECTIONS}], ["f1"])
+    h, found = build_from_plan(_GOOD, _ENTRY, [], [{"index": 1, "title": "Wstęp", "role": "introduction", "sections": _SECTIONS}], ["f1"])
 
     assert h.edges["N:thesis.md#ch1"].spec["sections"] == _SECTIONS
+    # §LVIII.4: each section its own vertex, an S member of the chapter's bag; H stays valid
+    assert h.sections_of("thesis.md#ch1") == ["thesis.md#ch1.1", "thesis.md#ch1.2", "thesis.md#ch1.3"]
+    assert h.vertices["thesis.md#ch1.2"].kind == "section" and h.vertices["thesis.md#ch1.2"].description == "Cel i teza — teza pracy"
+    assert not [v for v in found if v.vertex and "#ch1." in v.vertex]
+
+
+def test_a_finding_reopens_the_section_it_names_and_the_chapters_verdict_is_its_sections(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """§LVIII.4: the sections are written one by one, verified with their chapter; a finding on 1.2 opens 1.2 only."""
+    orch, _calls = _writer_orch(tmp_path, monkeypatch)
+    task = {"task_id": "T1", "target_node": "thesis.md#ch1", "description": "Chapter 1 (Wstęp) in thesis.md", "assigned_agent": "seed_writer"}
+    orch._execute_builder_step(task, "SML")
+    h = orch._project_h()
+    sections = h.sections_of("thesis.md#ch1")
+    assert [h.vertices[s].state for s in sections] == ["drafted"] * 3 and h.vertices[sections[0]].last_writer["task_id"] == "T1"
+
+    orch._on_task_result(task, True)
+    assert [h.vertices[s].state for s in sections] == ["verified"] * 3
+
+    orch._remember_verdict("thesis.md#ch1", "T1", ["thesis.md, Chapter 1, section 1.2 -- Math command outside math mode (\\times)"])
+    assert [h.vertices[s].state for s in sections] == ["verified", "drafted", "verified"]
+    assert "\\times" in h.vertices["thesis.md#ch1.2"].history[-1]["issues"][0] and not h.vertices["thesis.md#ch1.1"].history
 
 
 def _writer_orch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[dict[str, Any]]]:

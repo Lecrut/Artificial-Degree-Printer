@@ -18,9 +18,6 @@ from adk.tools.verification.contract_check import public_api
 # written once it exists (a chapter on the method cites symbols that must be there; one on results waits for them).
 _NEEDS_NO_CODE = re.compile(r"wst[ęe]p|\bcel\b|literatur|przegl[ąa]d|stan\w*\s+(?:wiedzy|bada)|introduc|background|related work|state of the art", re.I)
 
-# Literature review before the writing: foundations (I stopień), foundations then recent work (II), recent work (paper).
-RESEARCH_STAGES = {"magisterska": ("background", "discoverer"), "paper": ("discoverer",)}
-
 
 def _tested(rel: str, source: str, outline: dict[str, Any]) -> list[str]:
     """Public functions and classes of a module worth a unit test: everything but the functions the harness calls
@@ -42,19 +39,13 @@ def _chapter_tasks(outline: dict[str, Any]) -> tuple[list[dict[str, str]], list[
 
 
 def planned_tasks(
-    outline: dict[str, Any], interfaces: dict[str, str], thesis_type: str, include_docs: bool, kept: set[str]
+    outline: dict[str, Any], interfaces: dict[str, str], include_docs: bool, kept: set[str]
 ) -> list[dict[str, Any]]:
-    """Research, then the introduction and literature chapters, then every module followed by its unit tests
+    """The introduction and literature chapters (the state of the art is reviewed in planning, stage 0), then every module followed by its unit tests
     (dependencies first), then the other chapters. Existing modules kept as they are get no task."""
     coder = str(outline.get("missing_agent_specialization") or "seed_coder")
     tasks: list[dict[str, str]] = []
     early, late = _chapter_tasks(outline) if include_docs else ([], [])
-    if include_docs:
-        stages = RESEARCH_STAGES.get(thesis_type, ("background",))
-        tasks += [
-            {"description": templates.research_task(stage), "target_node": THESIS_FILE, "assigned_agent": f"{stage}_researcher"}
-            for stage in stages
-        ]
     tasks += early
     for rel in module_order(outline):
         if rel in kept or rel not in interfaces:

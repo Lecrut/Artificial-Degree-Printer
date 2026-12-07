@@ -26,6 +26,7 @@ describe('hypergraph view', () => {
     expect(links.find(l => l.id === 'm:N:thesis.md#ch2:core.py')).toMatchObject({ label: 'C', observed: true })
     expect(links.filter(l => l.group === 'order')).toHaveLength(1)
     expect(vertexLabel('thesis.md#ch2')).toBe('rozdz. 2')
+    expect(vertexLabel('thesis.md#ch2.3')).toBe('podrozdz. 2.3')
   })
 
   it('replays the state changes from the states after planning to the saved graph', () => {

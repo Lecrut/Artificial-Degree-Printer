@@ -3,7 +3,8 @@ import type { DetailLine, TimelineEntry } from '../../types/timeline'
 import { list, num, str } from '../events'
 import { line, push, recordLlm, type Builder, type Handler } from './builder'
 
-const DEFENSE_AGENTS = new Set(['code_auditor', 'symbolic_auditor', 'redteam_critic_guard'])
+// Runs before §LX (6.12) called the red team at the defense; since then it reads in the review round, after the reviewer.
+const DEFENSE_AGENTS = new Set(['redteam_critic_guard'])
 
 type RawFinding = { type?: string, where?: string, problem?: string, fix?: string }
 
@@ -40,7 +41,7 @@ function findingLines(raw: unknown, labelPrefix?: string): DetailLine[] {
 export function reviewCall(b: Builder, e: RunEvent): boolean {
   const agent = str(e, 'agent')
   if (str(e, 'task_id')) return false
-  if (agent === 'thesis_reviewer') {
+  if (agent === 'thesis_reviewer' || (agent === 'redteam_critic_guard' && b.review)) {
     recordLlm(openReview(b, e.ts), e)
     return true
   }
@@ -53,7 +54,7 @@ export function reviewCall(b: Builder, e: RunEvent): boolean {
 
 /** Handles a Gate 3 `VERDICT` instead of attaching it to the last completed task. */
 export function defenseVerdict(b: Builder, e: RunEvent): boolean {
-  if (!b.defense && str(e, 'task_id') !== 'GATE_3_DEFENSE') return false
+  if (!b.defense && e.defense !== true && str(e, 'task_id') !== 'GATE_3_DEFENSE') return false
   const entry = openDefense(b, e.ts)
   const ok = str(e, 'status') === 'PASS'
   entry.status = ok ? 'ok' : 'fail'

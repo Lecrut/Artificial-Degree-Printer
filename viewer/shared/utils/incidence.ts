@@ -25,7 +25,7 @@ export interface IncidenceMatrix {
   cells: Record<string, Record<string, IncidenceCell>>
 }
 
-const KIND_ORDER = ['entry', 'code', 'test', 'data', 'figure', 'bib', 'research', 'chapter']
+const KIND_ORDER = ['entry', 'code', 'test', 'data', 'figure', 'bib', 'chapter', 'section']
 const TYPE_ORDER = ['I', 'R', 'N']
 
 /** H as a map: one row per vertex, one column per bag (hyperedge), the role where a vertex is a member. */

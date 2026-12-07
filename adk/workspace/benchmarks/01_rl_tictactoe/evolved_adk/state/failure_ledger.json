@@ -1,119 +1,357 @@
 {
-  "failures": [],
+  "failures": [
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:AssertionError\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T5\"], \"examples\": [\"Pytest failure: ....FF....                                                                                                                                                                                                                                                                                           [100%]\\n====================================================================================\", \"Pytest failure: .....F....                                                                                                                                                                                                                                                                                           [100%]\\n====================================================================================\"], \"roles\": {\"T5\": \"test\", \"R1_1\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_game.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: .....F....                                                                                                                                                                                                                                                                                           [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_______________________________________________________________________________________________________________________________________ TestTicTacToeGame.test_draw _______________________________________________________________________________________________________________________________________\\ntests\\\\test_game.py:130: in test_draw\\n    assert next_state['winner'] == 'draw'\\nE   AssertionError: assert 'X' == 'draw'\\nE     \\nE     - draw\\nE     + X\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_game.py::TestTicTacToeGame::test_draw - AssertionError: assert 'X' == 'draw'\\n1 failed, 9 passed in 0.08s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 4, \"cycle_index\": 12, \"task_id\": \"R1_1\", \"target_node\": \"tests/test_game.py\"}",
+      "injected_rule": "When testing a decision outcome that depends on game logic (e.g., winner determination), set up the minimal specific state required to trigger that outcome and assert the result, because complex game states often have hidden edge cases where one player wins before the intended draw or loss occurs."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"run:AttributeError\", \"occurrences\": 2, \"tasks\": [\"R2_1\", \"T11\"], \"examples\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\experiment.py\\\", line 145, in run_experiment\\n    agent_default.train(game_train, N_EPISODES_PER_RUN)\\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \\\"D:\\\\studia-loc\", \"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\experiment.py\\\", line 139, in run_experiment\\n    _train_agent(agent_default, game_train, N_EPISODES_PER_RUN)\\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  Fil\"], \"roles\": {\"T11\": \"experiment\", \"R2_1\": \"experiment\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 1, \"failed\": 0}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 3}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tictactoe/experiment.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\experiment.py\\\", line 139, in run_experiment\\n    _train_agent(agent_default, game_train, N_EPISODES_PER_RUN)\\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\experiment.py\\\", line 37, in _train_agent\\n    return agent.train(game, episodes)\\n           ~~~~~~~~~~~^^^^^^^^^^^^^^^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\qlearning.py\\\", line 33, in train\\n    state = game.state()\\n            ^^^^^^^^^^\\nAttributeError: 'TicTacToeGame' object has no attribute 'state'\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 12, \"cycle_index\": 17, \"task_id\": \"R2_1\", \"target_node\": \"tictactoe/experiment.py\"}",
+      "injected_rule": "When implementing a component that interacts with an external class from another module, verify that every attribute or method you plan to call is explicitly declared in that module's `specification` interface before writing the code, because the interface is the only source of truth for the public API and prevents `AttributeError` due to hallucinated or missing properties."
+    },
+    {
+      "agent": "seed_coder_core_module_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:metric_mismatch\", \"occurrences\": 2, \"tasks\": [\"R3_1\", \"T4\"], \"examples\": [\"CODE_AUDIT metric_mismatch [tictactoe/game.py > TicTacToeGame.step]: The docstring specifies that the reward should be -1.0 for the player who just lost, but the code sets reward = 0.0 when the current player moves and creates a winning line for the opponent (implying the current player lost). This incorrect reward signal will lead to incorrect learning signals in the reinforcement learning experi\", \"CODE_AUDIT metric_mismatch [tictactoe/experiment.py > _evaluate_agent]: The function computes 'win_rate' based on a 'wins' counter that is only incremented if the agent (X) wins. However, the 'avg_reward' metric is calculated as the mean of total_reward, which includes -1.0 for losses and 0.0 for draws. While 'win_rate' and 'avg_reward' are distinct, the docstring and context imply a standard win-\"], \"roles\": {\"T4\": \"module\", \"R3_1\": \"experiment\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 1, \"failed\": 0}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tictactoe/experiment.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT metric_mismatch [tictactoe/experiment.py > _evaluate_agent]: The function computes 'win_rate' based on a 'wins' counter that is only incremented if the agent (X) wins. However, the 'avg_reward' metric is calculated as the mean of total_reward, which includes -1.0 for losses and 0.0 for draws. While 'win_rate' and 'avg_reward' are distinct, the docstring and context imply a standard win-rate (wins/total) vs average reward. The code is actually consistent for 'win_rate' (wins/episodes). Wait, looking closer at 'avg_reward': it sums final_rewards. If the agent draws, it gets 0. If it loses, -1. If it wins, 1. This is a valid average reward. Is there a mismatch? Let's re-read the 'win_rate' logic. `wins` is incremented on X win. `win_rate = wins / episodes`. This is correct. `avg_reward = total_reward / episodes`. This is correct. Let's look for other issues. Fix: No change needed for this specific point, checking others. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 17, \"cycle_index\": 22, \"task_id\": \"R3_1\", \"target_node\": \"tictactoe/experiment.py\"}",
+      "injected_rule": "When implementing functions that return or compute performance metrics, strictly verify that the calculation logic for each metric (e.g., win rate, average reward) is consistent with its mathematical definition and the values assigned in the simulation loop, because a mismatch between the aggregation formula and the underlying event values results in invalid research data that silently corrupts the experiment's validity."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"T13\", \"T2\"], \"examples\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 2]: these numbers are values of the project typed into the text: 3 (= \\\\ref_ast{academic_blueprint/parameters.py:N_RUNS}) in “Ponieważ liczba możliwych konfiguracji jest ograniczona (maksymalnie 3 ), tablica pozostaje mała i zarządzalna, co eliminuje problemy z „klątwą wymiarowości” ty”. Write the pointer given after each instead of the number: a redesign ch\", \"thesis.md, Chapter 4, section 4.1 -- Math command outside math mode (\\\\gamma) in «nym przyjęto $\\\\alpha$ = \\\\ref_ast{academic_blueprint/parameters.py:ALPHA}$ oraz $\\\\gamma$ = \\\\ref_ast{academic_blueprint/parameters.py:GAMMA}$.»: wrap every mathematical expression in $...$ (inline) or $$...$$ (display); LaTeX fails otherwise.\"], \"roles\": {\"T2\": \"literature\", \"T13\": \"experiments\"}, \"role_record\": {\"introduction\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"literature\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"method\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"experiments\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"thesis.md, Chapter 4, section 4.1 -- Math command outside math mode (\\\\gamma) in «nym przyjęto $\\\\alpha$ = \\\\ref_ast{academic_blueprint/parameters.py:ALPHA}$ oraz $\\\\gamma$ = \\\\ref_ast{academic_blueprint/parameters.py:GAMMA}$.»: wrap every mathematical expression in $...$ (inline) or $$...$$ (display); LaTeX fails otherwise.\", \"TYPED_PROJECT_NUMBER [thesis.md, Chapter 4]: these numbers are values of the project typed into the text: 42 (= \\\\ref_ast{academic_blueprint/parameters.py:SEEDS}) in “W przypadku ziarna losowości \\\\ref_ast{academic_blueprint/parameters.py:SEEDS}, wynoszącego 42, wariant dostrojony osiągnął wynik \\\\ref_csv{results.csv:qlearn_tun”; 123 (= \\\\ref_ast{academic_blueprint/parameters.py:SEEDS}) in “Natomiast przy ziarnie 123, dostrojenie dało efekt w postaci wyniku \\\\ref_csv{results.csv:qlearn_tuned+win_rate@alpha=0.2;gamma=0.95;seed=123:value} w stosunku d”; 456 (= \\\\ref_ast{academic_blueprint/parameters.py:SEEDS}) in “Najbardziej wyraźną przewagę wariantu dostrojonego widać przy ziarnie 456, gdzie osiągnięto \\\\ref_csv{results.csv:qlearn_tuned+win_rate@alpha=0.2;gamma=0.95;seed”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 2, \"cycle_index\": 23, \"task_id\": \"T13\", \"target_node\": \"thesis.md#ch4\"}",
+      "injected_rule": "When mentioning project parameters, ensure every mathematical symbol is explicitly wrapped in inline math delimiters ($...$) and use a pointer reference for the value instead of a typed number, because the harness enforces a strict separation between math mode symbols and text-mode values."
+    },
+    {
+      "agent": "seed_coder_core_module_coder",
+      "context": "{\"pattern\": {\"category\": \"run:TypeError\", \"occurrences\": 2, \"tasks\": [\"R1_2\", \"R4_1\"], \"examples\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\experiment.py\\\", line 174, in run_experiment\\n    _train_agent(agent_default, game_train, N_EPISODES_PER_RUN)\\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  Fil\", \"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\experiment.py\\\", line 84, in run_experiment\\n    _train_agent(agent_default, game_train, N_EPISODES_PER_RUN)\\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File\"], \"roles\": {\"R1_2\": \"experiment\", \"R4_1\": \"experiment\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 1, \"failed\": 0}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tictactoe/qlearning.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\experiment.py\\\", line 84, in run_experiment\\n    _train_agent(agent_default, game_train, N_EPISODES_PER_RUN)\\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\experiment.py\\\", line 21, in _train_agent\\n    return agent.train(game, episodes)\\n           ~~~~~~~~~~~^^^^^^^^^^^^^^^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\qlearning.py\\\", line 39, in train\\n    self.update(state, action, reward, next_state, done)\\n    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\tictactoe\\\\qlearning.py\\\", line 76, in update\\n    target_q = reward + self.gamma * next_max_q\\n               ~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~\\nTypeError: unsupported operand type(s) for +: 'dict' and 'float'\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 18, \"cycle_index\": 25, \"task_id\": \"R4_1\", \"target_node\": \"tictactoe/experiment.py\"}",
+      "injected_rule": "When a method performs arithmetic with an object returned by a method of another module, extract the specific value from the returned container explicitly before the operation, because the container structure is defined by the external module's interface and the arithmetic operators are not applicable to the container itself."
+    }
+  ],
   "category_log": [
     {
       "cycle": 1,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "tictactoe/game.py"
-    },
-    {
-      "cycle": 2,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "tictactoe/game.py"
-    },
-    {
-      "cycle": 3,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "tictactoe/game.py"
-    },
-    {
-      "cycle": 4,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "tictactoe/game.py"
+      "task_id": "tictactoe/qlearning.py"
     },
     {
       "cycle": 1,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T5"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T2"
     },
     {
       "cycle": 2,
       "agent": "seed_coder",
       "category": "harness",
-      "task_id": "T5"
+      "task_id": "T4"
     },
     {
       "cycle": 3,
       "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T5"
+      "category": "audit:metric_mismatch",
+      "task_id": "T4"
     },
     {
       "cycle": 4,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R1_1"
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T5"
     },
     {
       "cycle": 5,
-      "agent": "seed_coder",
-      "category": "pytest:ValueError",
-      "task_id": "T6"
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T5"
     },
     {
       "cycle": 6,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T9"
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T5"
     },
     {
       "cycle": 7,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "V1_3"
+      "agent": "seed_coder",
+      "category": "pytest:TypeError",
+      "task_id": "T7"
     },
     {
       "cycle": 8,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "V1_4"
-    },
-    {
-      "cycle": 5,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "tictactoe/game.py"
+      "agent": "seed_coder",
+      "category": "pytest:AttributeError",
+      "task_id": "T7"
     },
     {
       "cycle": 9,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D2_3"
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "T11"
     },
     {
       "cycle": 12,
-      "agent": "seed_coder",
-      "category": "run:TypeError",
-      "task_id": "R3_1"
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R1_1"
     },
     {
       "cycle": 13,
       "agent": "seed_coder",
       "category": "pytest:assert",
-      "task_id": "R4_1"
+      "task_id": "R1_1"
     },
     {
       "cycle": 14,
       "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R4_1"
+      "category": "run:TypeError",
+      "task_id": "R1_2"
     },
     {
       "cycle": 15,
       "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R4_1"
+      "category": "run:TypeError",
+      "task_id": "R1_2"
     },
     {
       "cycle": 16,
       "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R1_2"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder",
       "category": "pytest:assert",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
       "task_id": "R4_1"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_coder_core_module_coder",
+      "category": "run:TypeError",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder_core_module_coder",
+      "category": "run:TypeError",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_coder_core_module_coder",
+      "category": "run:TypeError",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_coder_core_module_coder",
+      "category": "harness",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_coder_core_module_coder",
+      "category": "run:TypeError",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_coder_core_module_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_coder_core_module_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder_core_module_coder",
+      "category": "run:TypeError",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_coder_core_module_coder",
+      "category": "run:TypeError",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_coder_core_module_coder",
+      "category": "run:TypeError",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_coder_core_module_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_coder_core_module_coder",
+      "category": "run:IndexError",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_coder_core_module_coder",
+      "category": "pytest:TypeError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_coder_core_module_coder",
+      "category": "pytest:TypeError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_coder_core_module_coder",
+      "category": "pytest:ValueError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_coder_core_module_coder",
+      "category": "harness",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_tester",
+      "category": "pytest:KeyError",
+      "task_id": "D2_4"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "seed_tester",
+      "rule": "When testing a decision outcome that depends on game logic (e.g., winner determination), set up the minimal specific state required to trigger that outcome and assert the result, because complex game states often have hidden edge cases where one player wins before the intended draw or loss occurs.",
+      "category": "pytest:AssertionError",
+      "cycle": 12
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When implementing a component that interacts with an external class from another module, verify that every attribute or method you plan to call is explicitly declared in that module's `specification` interface before writing the code, because the interface is the only source of truth for the public API and prevents `AttributeError` due to hallucinated or missing properties.",
+      "category": "run:AttributeError",
+      "cycle": 17
+    },
+    {
+      "agent": "seed_coder_core_module_coder",
+      "rule": "When implementing functions that return or compute performance metrics, strictly verify that the calculation logic for each metric (e.g., win rate, average reward) is consistent with its mathematical definition and the values assigned in the simulation loop, because a mismatch between the aggregation formula and the underlying event values results in invalid research data that silently corrupts the experiment's validity.",
+      "category": "audit:metric_mismatch",
+      "cycle": 22
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When mentioning project parameters, ensure every mathematical symbol is explicitly wrapped in inline math delimiters ($...$) and use a pointer reference for the value instead of a typed number, because the harness enforces a strict separation between math mode symbols and text-mode values.",
+      "category": "document",
+      "cycle": 23
+    },
+    {
+      "agent": "seed_coder_core_module_coder",
+      "rule": "When a method performs arithmetic with an object returned by a method of another module, extract the specific value from the returned container explicitly before the operation, because the container structure is defined by the external module's interface and the arithmetic operators are not applicable to the container itself.",
+      "category": "run:TypeError",
+      "cycle": 25
     }
   ]
 }

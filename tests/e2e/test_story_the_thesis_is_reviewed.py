@@ -11,6 +11,9 @@ from adk.orchestration.verification.thesis_review import MAX_REVIEW_ROUNDS, revi
 from adk.orchestrator import NeuroSymbolicOrchestrator
 
 
+_NO_REDTEAM_FINDINGS = {"status": "ok", "output": {"findings": []}}  # the red team reads in every round (§LX)
+
+
 def _events(orch, seen: int) -> list[dict]:
     return [json.loads(line) for line in orch.logger.events_path.read_text(encoding="utf-8").splitlines()[seen:]]
 
@@ -46,6 +49,26 @@ def test_a_finding_about_the_method_fails_its_module_for_the_replan(tmp_path: Pa
     assert state.tasks == []  # no writer task: the re-plan takes the module
 
 
+def test_a_code_bug_fails_its_module_in_any_round_a_late_change_of_the_method_does_not(tmp_path: Path) -> None:
+    """04 of 5.12 (§LVIII H4): FedAvg added whole weights as updates (loss 11.4 ± 1e-30); the reviewer called it a code
+    bug, but as `edit_section` it reached the writer only, and the thesis explained the defect as the method's behaviour."""
+    from adk.hypergraph.schedule import FAILED
+    from adk.orchestration.verification import thesis_review
+
+    bug = {"type": "code_bug", "where": "core.py", "problem": "Loss 11.4 with std 1e-30 in every run.", "fix": "Aggregate deltas, not weights."}
+    late = {"type": "change_method", "where": "core.py", "problem": "p", "fix": "f"}
+    _, [found] = review_findings({"findings": [bug]}, {1}, {"core.py"})
+    assert found["blocking"] is True and found["where"] == "core.py"
+
+    orch, state, _ = _reviewing(tmp_path, [[bug, late]])
+    del orch._send_back  # the real routing
+    orch._review_rounds = thesis_review.METHOD_CHANGE_ROUNDS  # a late reading
+    assert orch._review_thesis(state) is True
+    vertex = orch._project_h().vertices["core.py"]
+    assert vertex.state == FAILED and "FINAL_REVIEW [code_bug]" in str(vertex.history[-1]) and "the method stays" in str(vertex.history[-1])
+    assert not any("[change_method]" in str(h) for h in vertex.history) and state.tasks == []
+
+
 def test_a_long_thesis_is_read_in_parts_and_a_late_reading_does_not_change_the_method(tmp_path: Path, monkeypatch) -> None:
     from adk.orchestration.common import _RunState
     from adk.orchestration.verification import thesis_review
@@ -57,7 +80,9 @@ def test_a_long_thesis_is_read_in_parts_and_a_late_reading_does_not_change_the_m
     seen: list[dict] = []
     method = {"type": "change_method", "where": "core.py", "problem": "p", "fix": "f"}
 
-    def reviewer(_prompt, payload, *_a, **_k):
+    def reviewer(prompt, payload, *_a, **_k):
+        if "redteam" in str(prompt):
+            return _NO_REDTEAM_FINDINGS
         seen.append(payload)
         return {"status": "ok", "output": {"verdict": "REVISE", "findings": [method]}}
 
@@ -71,7 +96,8 @@ def test_a_long_thesis_is_read_in_parts_and_a_late_reading_does_not_change_the_m
 
 def test_the_red_team_is_heard_its_finding_sends_the_chapter_back(tmp_path: Path) -> None:
     """02 of 28.11: the red team said five times that the proposed method scores 0 while the thesis calls it better;
-    as a warning nobody acted on it (§XLII.3.7). Its finding now joins the review round, even when the reviewer accepts."""
+    as a warning nobody acted on it (§XLII.3.7). It reads in the review round (§LX), and its finding sends the chapter
+    back even when the reviewer accepts."""
     from adk.orchestration.common import _RunState
     from tests.support.failed_vertex_project import _planned
 
@@ -81,14 +107,13 @@ def test_the_red_team_is_heard_its_finding_sends_the_chapter_back(tmp_path: Path
         {"type": "edit_section", "where": "thesis.md#ch1", "problem": "Claims superiority; the method scores 0.", "fix": "Report the zeros and their cause.", "severity": "blocking", "blocking_kind": "contradicts_results"},
         {"type": "edit_section", "where": "thesis.md#ch9", "problem": "p", "fix": "f"},  # no such chapter: dropped
     ]}
-    orch._redteam_findings = orch._usable_redteam_findings(redteam_answer)
-    assert [f["where"] for f in orch._redteam_findings] == ["thesis.md#ch1"]
-    orch._call_agent = lambda *_a, **_k: {"status": "ok", "output": {"verdict": "ACCEPT", "findings": []}}
+    orch._call_agent = lambda prompt, *_a, **_k: {
+        "status": "ok", "output": redteam_answer if "redteam" in str(prompt) else {"verdict": "ACCEPT", "findings": []},
+    }
     state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[])
     assert orch._review_thesis(state) is True
-    [task] = state.tasks
+    [task] = state.tasks  # chapter 9 does not exist: dropped
     assert task["target_node"] == "thesis.md#ch1" and task["assigned_agent"] == "seed_writer" and "scores 0" in task["description"]
-    assert orch._redteam_findings == []  # heard once
 
 
 def test_a_finding_is_usable_only_with_a_place_a_problem_and_a_fix():
@@ -130,7 +155,9 @@ def _reviewing(tmp_path: Path, answers: list[list[dict]]):
     (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1: Wstęp\nTekst.\n", encoding="utf-8")
     payloads: list[dict] = []
 
-    def reviewer(_prompt, payload, *_a, **_k):
+    def reviewer(prompt, payload, *_a, **_k):
+        if "redteam" in str(prompt):
+            return _NO_REDTEAM_FINDINGS
         payloads.append(payload)
         return {"status": "ok", "output": {"verdict": "REVISE", "findings": answers[min(len(payloads), len(answers)) - 1]}}
 

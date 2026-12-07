@@ -9,6 +9,9 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.hypergraph import save
+from adk.hypergraph.model import section_id
+from adk.hypergraph.schedule import CONTENT_STATE
 from adk.orchestration import agent_texts as texts
 from adk.tools.verification.results_format import SETTING, row_key
 from adk.core.models import read_json_state
@@ -179,11 +182,9 @@ class BuildingMixin:
             "available_packages": available_package_imports(),
             **self._context_for(self._task_vertex(task), node_path),
         }
-        # Text writers do not import anything, and the literature review may not point at code or results (§XXXVIII.2).
-        if agent_id in ("seed_writer", "background_researcher"):
+        # Text writers do not import anything.
+        if agent_id == "seed_writer":
             builder_payload.pop("available_packages")
-        if agent_id == "background_researcher":
-            builder_payload.pop("may_cite", None)
         # A repair of the text that is not about the literature needs no paper cards: 02 of 30.11 sent 39.5k characters
         # of them to each of three repairs of one TikZ line (§XLVII P1).
         if _REPAIR_TASK.search(str(task.get("task_id") or "")) and not _ABOUT_LITERATURE.search(str(task.get("description") or "")):
@@ -192,10 +193,7 @@ class BuildingMixin:
         if done_when:
             builder_payload["done_when"] = done_when
         # A repair sees the tests it has to satisfy, not only a prose summary of their failure.
-        is_doc_or_research_agent = _is_document(node_path) or agent_id in (
-            "seed_writer", "background_researcher", "discoverer_researcher", "sota_researcher"
-        )
-        if task.get("repair_of") and not is_doc_or_research_agent:
+        if task.get("repair_of") and not (_is_document(node_path) or agent_id == "seed_writer"):
             failing = self._failing_test_sources()
             if failing:
                 builder_payload["failing_tests"] = failing
@@ -220,17 +218,17 @@ class BuildingMixin:
             if not named:
                 payload = {**builder_payload, "task": {**builder_payload["task"], "description": base + texts.REVISE_CHANGED_SECTIONS_ONLY}}
                 return self._answer_and_write(agent_md, payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
-            plan = [texts.revise_section_task(base, f"{chapter_no}.{k}", sections[k - 1]["title"]) for k in named]
+            plan = [(k, texts.revise_section_task(base, f"{chapter_no}.{k}", sections[k - 1]["title"])) for k in named]
         else:
             # A chapter with planned sections is written one section per answer (§LV): one answer of a whole chapter
             # was 400-1200 words, and the theses of 1.12 had 4k words in 23 pages. The task and its verification stay
             # the chapter's; each answer sees the sections written before it.
             plan = [
-                texts.write_section_task(base, f"{chapter_no}.{k}", s["title"], s["focus"], k == 1, k == len(sections))
+                (k, texts.write_section_task(base, f"{chapter_no}.{k}", s["title"], s["focus"], k == 1, k == len(sections)))
                 for k, s in enumerate(sections, 1)
             ]
         llm_res: dict[str, Any] = {}
-        for description in plan:
+        for k, description in plan:
             document = full_target.read_text(encoding="utf-8") if full_target.exists() else ""
             payload = {
                 **builder_payload,
@@ -238,7 +236,18 @@ class BuildingMixin:
                 "existing_content": _document_context(document, description, str(node_id)) if len(document) > 1500 else document,
             }
             llm_res = self._answer_and_write(agent_md, payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
+            self._section_written(str(node_id), k, writer)
         return llm_res
+
+    def _section_written(self, chapter: str, k: int, writer: dict[str, str]) -> None:
+        """The section vertex of an accepted answer: written, by whom (§LVIII.4); verified only with its chapter."""
+        h = self._project_h()
+        section = h.vertices.get(section_id(chapter, k)) if h is not None else None
+        if section is None:
+            return
+        section.state, section.last_writer = CONTENT_STATE["section"], dict(writer)
+        save(h, self.hypergraph_path)
+        self.logger.log_event("VERTEX_STATE", vertex=section.id, state=section.state, task_id=writer.get("task_id"))
 
 
     def _answer_and_write(
@@ -330,10 +339,9 @@ class BuildingMixin:
         return found
 
     def _collect_workspace_snapshot(self) -> dict[str, Any]:
-        """Collect current code, CSV, and BibTeX contents in workspace/ for Layer 3 supervisor context."""
+        """The code and the results files in workspace/, for the red team at the defense."""
         code_files: dict[str, str] = {}
         csv_files: dict[str, str] = {}
-        bib_files: dict[str, str] = {}
         if self.workspace_dir.exists():
             for p in sorted(self.workspace_dir.rglob("*")):
                 if not p.is_file() or "__pycache__" in p.parts or p.name == ".gitkeep":
@@ -346,13 +354,7 @@ class BuildingMixin:
                     code_files[rel] = p.read_text(encoding="utf-8", errors="ignore")
                 elif p.suffix == ".csv":
                     csv_files[rel] = p.read_text(encoding="utf-8", errors="ignore")
-                elif p.suffix == ".bib":
-                    bib_files[rel] = p.read_text(encoding="utf-8", errors="ignore")
-        return {
-            "code_files": code_files,
-            "csv_files": csv_files,
-            "bib_files": bib_files,
-        }
+        return {"code_files": code_files, "csv_files": csv_files}
 
     def _experiment_still_stubbed(self) -> bool:
         """A module the experiment runs (a code member of R in H) is still a stub: running it can only raise
@@ -373,30 +375,6 @@ class BuildingMixin:
             except (SyntaxError, ValueError):
                 continue  # an unparsable module is the syntax guard's finding; the run shows the real error
         return False
-
-    def _guard_results_from_prose_fix(self, report: dict[str, Any], target_file: str) -> dict[str, bytes | None] | None:
-        """A repair of a document that edits code, while the experiment works and its results exist, may not leave
-        the experiment broken (2026-11-24, 01: the writer's pointer error became a rewrite of experiment.py, the
-        results were lost). Returns the files to restore if it does, else None (nothing to guard)."""
-        if not (
-            _is_document(str(report.get("failed_file") or ""))
-            and target_file.endswith(".py")
-            and not self._last_experiment_error
-            and (self.workspace_dir / "results.csv").is_file()
-        ):
-            return None
-        return {
-            name: (self.workspace_dir / name).read_bytes() if (self.workspace_dir / name).is_file() else None
-            for name in (target_file, "results.csv")
-        }
-
-    def _restore_files(self, snapshot: dict[str, bytes | None]) -> None:
-        for name, content in snapshot.items():
-            path = self.workspace_dir / name
-            if content is None:
-                path.unlink(missing_ok=True)
-            else:
-                path.write_bytes(content)
 
     def _refresh_experiment_after_code(self, node_id: str) -> None:
         """After any change to Python code, results are whatever the declared entrypoint just wrote."""

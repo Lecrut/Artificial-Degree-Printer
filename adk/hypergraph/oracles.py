@@ -63,6 +63,13 @@ def magic_number_nodes(tree: ast.Module) -> list[ast.Constant]:
                     exempt.add(id(number))
         if isinstance(node, ast.Compare) and any(_name_of(side) == "ndim" for side in (node.left, *node.comparators)):
             exempt.update(id(side) for side in (node.left, *node.comparators) if isinstance(side, ast.Constant))
+        # An index picks a position of a structure (`row[2]`, `a[:, 3]`), it is not a value of the research (02 of
+        # 5.12: `d[2]` of a tuple stopped the run, §LVIII H1). Slice bounds (`x[:500]`) stay numbers.
+        if isinstance(node, ast.Subscript):
+            for item in node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]:
+                item = item.operand if isinstance(item, ast.UnaryOp) and isinstance(item.op, ast.USub) else item
+                if isinstance(item, ast.Constant) and isinstance(item.value, int):
+                    exempt.add(id(item))
     found: list[ast.Constant] = []  # `-1` is `USub(1)`: its constant is the plain 1
     for node in ast.walk(tree):
         if not isinstance(node, ast.Constant) or id(node) in exempt:

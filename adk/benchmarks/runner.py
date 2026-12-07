@@ -19,6 +19,7 @@ from adk.benchmarks.experiment import DEFINITION_FILE, gate_by_human, interview 
 from adk.benchmarks.resume import discard_staged, restore_run_state, stage_source  # noqa: E402
 from adk.benchmarks.tasks import BENCHMARK_TASKS, BenchmarkTaskSpec, get_benchmark_task  # noqa: E402
 from adk.core.connection import LLMConnectionManager  # noqa: E402
+from adk.core.human import author_channel  # noqa: E402
 from adk.core.llm_trace import continue_llm_steps_after, get_llm_telemetry, reset_llm_telemetry  # noqa: E402
 from adk.core.logger import set_process_log_dir  # noqa: E402
 from adk.core.models import read_json_state, reset_runtime_state, write_json_state  # noqa: E402
@@ -211,7 +212,8 @@ def run_benchmark_suite(
     continues from its state instead of planning from scratch.
 
     `specs` replaces `task_keys` with tasks that are not in the suite (an experiment, `benchmarks/experiment`).
-    `ask_human`: the author answers in the viewer: the interviewer's questions before planning and the promotor gates."""
+    `ask_human`: the author answers in the viewer: the interviewer's questions before planning, the research direction,
+    a contradiction the evolution architect finds, and the promotor gates."""
     base_adk = Path(adk_root).resolve() if adk_root else Path(__file__).resolve().parent.parent
     bench_out_root = (
         Path(output_root).resolve()
@@ -304,6 +306,7 @@ def run_benchmark_suite(
                 provider=resolved_provider,
                 interactive_gates=False,
                 gate_approval_callback=gate_by_human(evolved_adk_dir) if ask_human else None,
+                ask_author=author_channel(evolved_adk_dir / "state") if ask_human else None,
             )
 
             adk_t0 = time.perf_counter()

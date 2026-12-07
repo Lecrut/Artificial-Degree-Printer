@@ -166,11 +166,13 @@ def _declared_call(outline: dict[str, Any], field: str) -> list[str]:
 
 
 def outline_violations(
-    outline: dict[str, Any], existing: dict[str, str], need_chapters: bool, literature_keys: set[str] | None = None
+    outline: dict[str, Any], existing: dict[str, str], need_chapters: bool, literature_keys: set[str] | None = None,
+    direction_key: str | None = None,
 ) -> list[str]:
     """Every reason the outline cannot become a plan, found by code (each once). `need_chapters`: the run writes a
     thesis, so the outline declares its chapters and metrics. `literature_keys`: the papers the planner read; the
-    baseline then names the one whose method it reproduces, or says why none fits (§XLI.5 A2)."""
+    baseline then names the one whose method it reproduces, or says why none fits (§XLI.5 A2). `direction_key`: the
+    paper the chosen direction of the work builds on (§LIX); the baseline reproduces that one."""
     files = module_files(outline)
     if not files:
         return [texts.OUTLINE_NO_MODULES]
@@ -207,6 +209,8 @@ def outline_violations(
     source = str(blueprint.get("baseline_source") or "").strip()
     if need_chapters and literature_keys and source not in literature_keys and not source.lower().startswith("none:"):
         found.append(texts.outline_baseline_source(source, sorted(literature_keys)))
+    elif need_chapters and direction_key and source != direction_key:
+        found.append(texts.outline_not_the_direction(source, direction_key))
     if need_chapters:  # F6: the hypothesis the results settle names a declared metric and a direction
         found += hypothesis_problems(blueprint.get("hypothesis"), list(blueprint.get("metrics") or []))
     for i, ch in enumerate(blueprint.get("planned_chapters") or [] if need_chapters else [], 1):

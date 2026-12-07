@@ -88,6 +88,13 @@ class GatesMixin:
         self._record_evolution_event({"type": "HITL_TRIGGERED", "gate": gate_name, "question": question})
         return False
 
+    def _ask_author(self, question: str, options: list[str], asked_by: str, context: dict[str, Any] | None = None) -> str | None:
+        """The author's choice among `options`, or None when nobody answers in this run (no viewer, a benchmark)."""
+        if self.ask_author is None:
+            return None
+        choice = self.ask_author(question, options, asked_by, context or {})
+        return choice if choice in options else None
+
     def _shout_problem_stop(self, reason: str) -> None:
         """Console and process log. A stop because of a problem must be impossible to miss."""
         banner = "\n".join(

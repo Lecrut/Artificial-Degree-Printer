@@ -18,6 +18,8 @@ _RUFF_CONCISE = re.compile(r"(\S+?\.py):\d+:\d+: ([A-Z]{1,4}\d{3,4})\b")
 _TRACEBACK_EXC = re.compile(r"^([A-Za-z_]\w*(?:Error|Exception)):", re.MULTILINE)
 _PYTEST_FINDING = re.compile(r"(?:FAILED|ERROR)\s+(\S+?\.py)(?:::(\S+))?(?:\s+-\s+(\w+))?")
 _FILE_FINDING = re.compile(r"\b(Syntax|Import) error in (\S+?\.py)")
+# A finding of the code auditor (`agent_texts.code_audit_finding`): its type is the kind of mistake, its file the place.
+_CODE_AUDIT = re.compile(r"CODE_AUDIT (\w+) \[(\S+?\.py) > ")
 # pytest `E   ValueError: ...` / `E   Failed: DID NOT RAISE` — the full exception name of a failed test
 _PYTEST_E_LINE = re.compile(r"^E\s+([A-Za-z_]\w*(?:Error|Exception|Exit|Failed|Interrupt))\b", re.MULTILINE)
 
@@ -34,6 +36,7 @@ def _issue_fingerprints(issue: str) -> list[str]:
         f"{Path(path).name}::{test or '*'}:{exc or 'fail'}" for path, test, exc in _PYTEST_FINDING.findall(issue)
     ]
     found += [f"{path}:{kind}Error" for kind, path in _FILE_FINDING.findall(issue)]
+    found += [f"{Path(path).name}:audit:{kind}" for kind, path in _CODE_AUDIT.findall(issue)]
     if found:
         return found
     # No recognisable diagnostic: mask numbers and quoted/backticked names, keep the wording.
@@ -85,6 +88,10 @@ def _issue_category(issues: list[Any]) -> str:
             continue
         if _GATE_REJECTION.search(text):
             counts["harness"] += 1
+            continue
+        if audited := _CODE_AUDIT.findall(text):
+            # A way of working an agent can learn (a test fitted to the code, a swallowed exception): never mechanical.
+            counts.update(f"audit:{kind}" for kind, _ in audited)
             continue
         counts.update(code for code, _ in _RUFF_FINDING.findall(text))
         counts.update(code for _, code in _RUFF_CONCISE.findall(text))

@@ -7,6 +7,7 @@ from typing import Any
 
 from adk.orchestration.verification.attribution import _is_test, _traceback_files
 from adk.orchestration import agent_texts as texts
+from adk.orchestration.verification.code_audit import CodeAuditMixin
 from adk.orchestration.verification.document_audit import DocumentAuditMixin
 from adk.orchestration.verification.verdict import VerdictMixin, _supervisor_pass
 from adk.core.models import ValidationReport, read_json_state, write_json_state
@@ -50,7 +51,7 @@ def _task_scope(node_path: str, written: set[str], h: Hypergraph | None) -> dict
     return {"files": sorted(files), "tests": sorted(tests)}
 
 
-class VerificationMixin(DocumentAuditMixin, VerdictMixin):
+class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
     def _run_verification_step(
@@ -141,9 +142,6 @@ class VerificationMixin(DocumentAuditMixin, VerdictMixin):
         if contract_violations:
             test_res["errors"] = contract_violations + list(test_res.get("errors") or [])
             test_res["status"] = "FAIL"
-        snapshot = self._collect_workspace_snapshot()
-        if scope_paths is not None:
-            snapshot["code_files"] = {k: v for k, v in snapshot["code_files"].items() if k in scope_paths}
 
         # Only attach experiment errors to tasks that govern the results: the results file itself or the entrypoint
         # module that writes it (since U5 no task targets results.csv, so the error reached no one otherwise).
@@ -186,81 +184,35 @@ class VerificationMixin(DocumentAuditMixin, VerdictMixin):
                 test_res["status"] = "FAIL"
                 self._mark_results("stale", "METRICS_FAILED", only="verified")
 
-        if is_doc_scope and not is_final_gate:
-            code_audit = {
-                "verdict": "PASS",
-                "issues": [],
-                "status": "PASS",
-                "skipped": "is_doc_scope",
-            }
-        elif not is_final_gate:
-            # The findings of py_compile, the import check, ruff, pytest and the contracts are deterministic and
-            # already worded for the repair; a model reading them added 41 calls and ~10 min to the 2026-11-13
-            # run and nothing to the diagnosis. The LLM auditor stays for the Gate 3 review.
-            code_audit = {"verdict": "PASS", "issues": [], "status": "PASS", "skipped": "deterministic_only"}
-        else:
-            code_audit = self._call_agent(
-                self.agents_dir / "verification" / "code_auditor.md",
-                {
-                    "issues": test_res["errors"],
-                    "test_report": test_res,
-                    "code_files": snapshot["code_files"],
-                },
-                model_tier="SML",
-                provider=self.provider,
-            )["output"]
+        # What the tests cannot see (§LIX.2 pt 3): a module that passed its tests and contracts is read by the code
+        # auditor before it is verified; a finding it backs with a function of the file fails the task like a test.
+        if not is_doc_scope and not is_final_gate and not test_res.get("errors") and test_res.get("status") == "PASS":
+            blocking, overruled = self._code_audit(current_task, node_path, h)
+            contract_warnings += overruled
+            if blocking:
+                test_res["errors"] = list(blocking)
+                test_res["status"] = "FAIL"
 
-        ref_errors, symbolic_audit, redteam_audit = self._audit_documents(
+        ref_errors, pointer_audit = self._audit_documents(
             current_task, str(target_node), is_doc_scope=is_doc_scope, is_final_gate=is_final_gate,
-            effective_include_docs=effective_include_docs, h=h, blueprint_now=blueprint_now, snapshot=snapshot,
-            code_audit=code_audit, declared_metrics=declared_metrics, metric_findings=metric_findings,
-            contract_warnings=contract_warnings,
+            effective_include_docs=effective_include_docs, h=h, blueprint_now=blueprint_now, contract_warnings=contract_warnings,
         )
         # A PDF repair is judged by the PDF (G2): 02 of 4.12 passed three `*_PDF` tasks on the chapter checks alone,
         # while LaTeX still failed on the same line, and spent its three queue rebuilds on them.
         if current_task.get("compile_pdf") and (pdf_failure := self._pdf_failure_report()) is not None:
             ref_errors = [*ref_errors, *pdf_failure.get("issues", [texts.PDF_FAILED])]
 
-        # §XI B0: an error is what the harness proved (pytest, ruff, σ, pointers, declared metrics); the
-        # opinions of the model auditors are warnings, reported and never repaired. On 2026-11-18 the red team
-        # failed all 24 defenses by rewording pytest, and every reworded copy went to the repair as work.
-        opinion_warnings: list[str] = []
-
-        def _is_supervisor_pass(sup: dict[str, Any]) -> bool:
-            return _supervisor_pass(sup, is_final_gate)
-
-        # Enforce deterministic symbolic ground truth so small LLMs (e.g. gemma4:e2b) cannot ignore
-        # real pytest/ruff/ref_compiler errors OR hallucinate failures when all deterministic checks pass.
-        # The approval of the defense is counted by the harness below, from the metric errors, and written into the red
-        # team's audit; no auditor's own answer decides it, and a field of that name in the answer of the other auditors
-        # is nobody's decision (`_is_supervisor_pass` would read it as a veto).
-        for audit in (code_audit, symbolic_audit):
-            audit.pop("gate_3_approved", None)
-        deterministic_code_fail = bool(
-            test_res.get("status") == "FAIL" or test_res.get("errors")
+        # §XI B0: an error is what the harness proved (pytest, ruff, σ, pointers, declared metrics, a code auditor's
+        # finding backed by a function of the file). The red team, a model's reading, is heard in the review round
+        # (§LX.2 pt 5); on 2026-11-18 it failed all 24 defenses by rewording pytest.
+        code_errors = list(dict.fromkeys(str(err) for err in (test_res.get("errors") or [])))
+        code_audit = (
+            {"status": "FAIL", "issues": code_errors or [texts.contract_mismatch(current_task.get("task_id"), target_node)]}
+            if test_res.get("status") == "FAIL" or code_errors
+            else {"status": "PASS", "issues": []}
         )
-        if deterministic_code_fail:
-            code_audit["status"] = "FAIL"
-            # The errors are pytest's, ruff's and the contracts'; the model auditor's issues become warnings.
-            real_errors = list(dict.fromkeys(str(err) for err in (test_res.get("errors") or [])))
-            opinion_warnings += [str(i) for i in (code_audit.get("issues") or []) if str(i) not in real_errors]
-            code_audit["issues"] = real_errors or [texts.contract_mismatch(current_task.get("task_id"), target_node)]
-        elif code_audit.get("status") != "PASS":
-            opinion_warnings += [str(i) for i in (code_audit.get("issues") or [])]
-            code_audit["status"] = "PASS"
-            code_audit["issues"] = []
-
-        if is_doc_scope:
-            deterministic_doc_fail = bool(ref_errors)
-            if deterministic_doc_fail:
-                symbolic_audit["status"] = "FAIL"
-                # The errors are the pointer compiler's; the model auditor's issues become warnings.
-                opinion_warnings += [str(i) for i in (symbolic_audit.get("issues") or []) if str(i) not in ref_errors]
-                symbolic_audit["issues"] = list(ref_errors) or [texts.pointer_mismatch(current_task.get("task_id"), target_node)]
-            elif effective_include_docs:
-                opinion_warnings += [str(i) for i in (symbolic_audit.get("issues") or [])]
-                symbolic_audit["status"] = "PASS"
-                symbolic_audit["issues"] = []
+        if is_doc_scope and ref_errors:  # a PDF failure may have joined the pointer compiler's findings above
+            pointer_audit = {"status": "FAIL", "issues": list(ref_errors)}
 
         # Only a declared metric that was never measured blocks; a measured extra one is a warning (it was blocking
         # too, against the docstring of `_declared_vs_measured_metrics`).
@@ -268,30 +220,15 @@ class VerificationMixin(DocumentAuditMixin, VerdictMixin):
         metric_errors = [f for f in metric_findings if f in unmeasured] if is_final_gate else []
         if is_final_gate:  # and metrics that measure nothing (§XLII.3.1: 02 defended a method scoring 0 in every run)
             metric_errors += _degenerate_metrics(self.workspace_dir)
-        if is_final_gate:
-            # The defense is blocked by code, pointers (above) and metrics (counted by the harness). The red team does
-            # not block it, but it is heard (§XLII.3.7: in 02 of 28.11 it said five times "the proposed method scores 0,
-            # the thesis calls it better" and nobody acted): its findings join the next round of the thesis review,
-            # which sends a chapter to its writer or a module to a re-plan.
-            # They wait for a defense that passes: the next defense overwrote them (the mock of 03, 30.11: the finding
-            # of a defense that failed on the figures was never heard). The review clears them once heard.
-            waiting = list(getattr(self, "_redteam_findings", []) or [])
-            self._redteam_findings = waiting + [f for f in self._usable_redteam_findings(redteam_audit) if f not in waiting]
-            opinion_warnings += [str(i) for i in (redteam_audit.get("issues") or [])]
-            redteam_audit["issues"] = metric_errors
-            redteam_audit["status"] = "FAIL" if metric_errors else "PASS"
-            redteam_audit["gate_3_approved"] = not metric_errors
+        # The pre-registration, counted by the harness: what the plan said it would measure (defense only).
+        metric_audit = {"status": "FAIL" if metric_errors else "PASS", "issues": metric_errors}
 
-        overall_pass = (
-            _is_supervisor_pass(code_audit)
-            and _is_supervisor_pass(symbolic_audit)
-            and _is_supervisor_pass(redteam_audit)
-        )
+        overall_pass = _supervisor_pass(code_audit) and _supervisor_pass(pointer_audit) and _supervisor_pass(metric_audit)
 
         # The failed file is the one the findings name (R4 pt 3), and the blamed agent is its author (R5).
         failed_file, failed_agent = self._blame(
             current_task, node_path, overall_pass=overall_pass, is_final_gate=is_final_gate, h=h, spec_found=spec_found,
-            code_audit=code_audit, symbolic_audit=symbolic_audit, test_res=test_res, contract_violations=contract_violations,
+            code_audit=code_audit, pointer_audit=pointer_audit, test_res=test_res, contract_violations=contract_violations,
             metric_errors=metric_errors, scope_paths=scope_paths, governs_results=governs_results, declared_entry=declared_entry,
         )
 
@@ -303,16 +240,16 @@ class VerificationMixin(DocumentAuditMixin, VerdictMixin):
             failed_agent=failed_agent,
             supervisors={
                 "code_auditor": code_audit,
-                "symbolic_auditor": symbolic_audit,
-                "redteam_critic_guard": redteam_audit,
+                "pointer_compiler": pointer_audit,
+                "metric_registration": metric_audit,
             },
             summary="All Layer 3 gates passed." if overall_pass else "Layer 3 verification failed.",
         ).to_dict()
         if contract_violations and not overall_pass:
             report["contract_violations"] = contract_violations
-        # Non-blocking findings (closure of declared parameters, mechanical lint, opinions of the model auditors):
-        # reported, never repaired.
-        warnings = list(dict.fromkeys([*contract_warnings, *opinion_warnings]))
+        # Non-blocking findings (closure of declared parameters, mechanical lint, a code auditor overruled): reported,
+        # never repaired.
+        warnings = list(dict.fromkeys(contract_warnings))
         if warnings:
             report["warnings"] = warnings[:20]
 
@@ -329,6 +266,7 @@ class VerificationMixin(DocumentAuditMixin, VerdictMixin):
             failed_file=failed_file, failed_agent=failed_agent, first_issue=(found[0] if found else str(issues[0])[:400]) if issues else None,
             findings=found,
             errors=len(issues) if not overall_pass else 0, warnings=len(warnings),
+            **({"defense": True} if is_final_gate else {}),  # the defense calls no model the viewer could see it by (§LX)
         )
         return report
 

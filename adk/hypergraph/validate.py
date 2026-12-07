@@ -214,6 +214,21 @@ def _methods_without_self(source: str) -> list[str]:
     return found
 
 
+def _attributes_that_are_methods(source: str) -> list[str]:
+    """`Class.name` declared both as an attribute and as a method (not a property): 01 of 5.12 planned
+    `epsilon: float` and `epsilon(self) -> float`; `API_KIND` then demanded an attribute at one write and a method at
+    the next, and the instance's float hid the method (§LVIII H2)."""
+    found = []
+    for cls in (n for n in ast.parse(source).body if isinstance(n, ast.ClassDef)):
+        attributes = {t.id for s in cls.body if isinstance(s, (ast.Assign, ast.AnnAssign))
+                      for t in (s.targets if isinstance(s, ast.Assign) else [s.target]) if isinstance(t, ast.Name)}
+        for m in (n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))):
+            decorators = {ast.unparse(d).rpartition(".")[2] for d in m.decorator_list}
+            if m.name in attributes and "property" not in decorators:
+                found.append(f"{cls.name}.{m.name}")
+    return found
+
+
 def code_violations(
     interfaces: dict[str, str], entrypoint: str | None, plots: str | None = None, metrics: list[str] | None = None
 ) -> tuple[dict[str, dict[str, Any]], list[Violation]]:
@@ -244,6 +259,13 @@ def code_violations(
                 "METHOD_WITHOUT_SELF",
                 f"{', '.join(unbound)} take no instance: write `self` (or `cls` with @classmethod) as the first parameter, "
                 "or mark the method @staticmethod",
+                rel, rel,
+            ))
+        if clashes := _attributes_that_are_methods(source):
+            found.append(Violation(
+                "ATTRIBUTE_IS_METHOD",
+                f"{', '.join(clashes)} are declared both as an attribute and as a method; in Python the instance value "
+                "hides the method. Keep one: rename the attribute (e.g. `_epsilon` or `epsilon_value`) or drop the method",
                 rel, rel,
             ))
     planned_tops = {dotted.split(".")[0] for dotted in modules}

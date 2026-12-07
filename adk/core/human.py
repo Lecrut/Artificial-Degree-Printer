@@ -20,6 +20,8 @@ ANSWER_FILE = "hitl_answer.json"
 
 HumanHandler = Callable[[str, list[str]], str]
 _HANDLER: HumanHandler | None = None
+# What the orchestrator asks the author through during a run: `(question, options, asked_by, context) -> option`.
+AuthorChannel = Callable[[str, list[str], str, dict[str, Any]], str]
 
 
 def set_human_handler(handler: HumanHandler | None) -> None:
@@ -62,3 +64,12 @@ def ask_human(
         (state_dir / QUESTION_FILE).unlink(missing_ok=True)
     logger.log_event("HUMAN_ANSWERED", id=qid, asked_by=asked_by, question=question, choice=choice)
     return choice
+
+
+def author_channel(state_dir: Path) -> AuthorChannel:
+    """The author answering in the viewer, for the questions of a run (`NeuroSymbolicOrchestrator.ask_author`)."""
+
+    def ask(question: str, options: list[str], asked_by: str, context: dict[str, Any]) -> str:
+        return ask_human(state_dir, question, options, asked_by=asked_by, context=context)
+
+    return ask

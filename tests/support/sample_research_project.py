@@ -37,7 +37,6 @@ def _rules(violations) -> set[str]:
 def _h():
     tasks = [
         {"task_id": "T1", "target_node": "tests/test_data_generator.py", "description": "tests", "assigned_agent": "seed_tester"},
-        {"task_id": "T2", "target_node": "docs/literature_review.md", "description": "survey", "assigned_agent": "background_researcher"},
     ]
     chapters = [{"index": 1, "title": "Wstęp", "focus": "cel"}, {"index": 4, "title": "Wyniki", "focus": "eksperyment"}]
     return build_from_plan(_GOOD, _ENTRY, tasks, chapters, ["f1"])

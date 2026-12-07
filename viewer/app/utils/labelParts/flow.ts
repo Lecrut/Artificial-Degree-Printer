@@ -21,8 +21,6 @@ export const flowLabels = {
     code: 'kod',
     test: 'test',
     doc: 'dokument',
-    research: 'literatura',
-    more: 'kolejny etap',
     budget: 'jest budżet',
     spent: 'wyczerpany',
   } satisfies Record<FlowEdgeLabel, string>,

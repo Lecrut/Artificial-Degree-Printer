@@ -16,6 +16,7 @@ PaperSource = Callable[[str, "str | None"], list[dict[str, Any]]]
 _PAPER_SOURCE: tuple[str, PaperSource] | None = None
 
 LITERATURE_FILE = "literature.json"  # the cards of the run's papers in the workspace (§XLI.5 A1)
+REVIEW_FILE = "literature_review.json"  # the state of the art and the direction of the work (§LIX, `planning.literature`)
 RECENT_LITERATURE_YEARS = 3
 ABSTRACT_CHARS = 1500
 

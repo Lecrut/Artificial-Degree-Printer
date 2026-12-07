@@ -11,14 +11,12 @@ from adk.mocks.scenarios import config_source
 from adk.orchestration.common import _RunState
 from adk.orchestration.verification.attribution import _pytest_culprits, _traceback_culprit
 from adk.orchestration.verification.findings import repair_findings
-from adk.orchestration.recovery.generations import RecoveryMixin
 from adk.orchestrator import NeuroSymbolicOrchestrator
 from adk.tools.verification import test_runner
 from tests.support.failed_vertex_project import _CONFIG as _CONFIG_failed_vertex_project
 from tests.support.failed_vertex_project import _planned
 from tests.support.orchestrator_sandbox import _orch
 from tests.support.planned_projects import with_plan
-from tests.support.results_pointer_workspace import _report, _workspace
 from tests.support.run_loop_fixtures import _orch_with_workspace
 from tests.support.sample_research_project import _EXPERIMENT_IFACE, _spec_orch
 from tests.support.workspace_files import _write
@@ -72,21 +70,21 @@ def test_verification_blames_the_side_that_breaks_the_specification(tmp_path: Pa
     assert any("IMPORT_OUTSIDE_SPEC" in str(i) for i in report.get("issues", []) + report.get("errors", []) + [report])
 
 
-def test_with_a_known_culprit_the_remediation_planner_is_skipped(tmp_path: Path):
+def test_with_a_known_culprit_both_fast_repairs_go_to_its_author(tmp_path: Path):
     orch = _spec_orch(tmp_path)
     orch.enable_layer4 = False
     calls: list[str] = []
     orch._execute_builder_step = lambda task, **_kw: calls.append(task["task_id"])
-    orch._repair_cycle = lambda *_a, **_k: calls.append("PLANNER") or []
+    orch._repair_cycle = lambda *_a, **_k: calls.append("CYCLE") or []
     failing = {"status": "FAIL", "failed_file": "src/config.py", "failed_agent": "seed_coder",
                "issues": ["API_MISSING [src/config.py]: lacks SEEDS"], "errors": []}
     orch._run_verification_step = lambda *_a, **_k: dict(failing)
     task = {"task_id": "T2", "target_node": "src/config.py", "description": "config", "assigned_agent": "seed_coder"}
     state = _RunState(user_prompt="p", max_retries=3, multi_cycle_waves=True, tasks=[task])
-    report, stop = orch._repair_task(state, task, dict(failing), "src/config.py", "src/config.py")
-    assert stop is None and report["status"] == "FAIL"
-    # A breach of σ keeps both fast attempts (the planner may judge the interface between them, §XIX); no remediation planner.
-    assert calls == ["T2_FIX1", "T2_FIX2"]
+    report = orch._repair_task(state, task, dict(failing), "src/config.py", "src/config.py")
+    assert report["status"] == "FAIL"
+    # A breach of σ keeps both fast attempts (the planner may judge the interface between them, §XIX), then one cycle.
+    assert calls[:2] == ["T2_FIX1", "T2_FIX2"]
 
 
 def test_a_pytest_failure_points_at_the_deepest_frame_in_the_workspace(tmp_path: Path):
@@ -120,14 +118,11 @@ def test_the_defense_blames_the_thesis_for_a_document_finding_not_the_last_code_
     (orch.workspace_dir / "config.py").write_text(config_source(fx.TICTACTOE_CONFIG_AST_NODES), encoding="utf-8")
     (orch.workspace_dir / "core.py").write_text(fx.TICTACTOE_CORE_CODE, encoding="utf-8")
     (orch.workspace_dir / "thesis.md").write_text("# Praca\n\nWynik: \\ref_csv{no_such_file.csv}\n", encoding="utf-8")
-    # As in 01: the model code auditor calls the code a FAIL (an opinion: it becomes a warning, not an error).
-    answers = {"code_auditor.md": {"status": "FAIL", "issues": ["environment.py: invalid syntax"]}}
-    orch._call_agent = lambda md, *_a, **_k: {"status": "ok", "output": dict(answers.get(Path(md).name, {"status": "PASS", "issues": []}))}
+    orch._call_agent = lambda _md, *_a, **_k: {"status": "ok", "output": {"status": "PASS", "issues": []}}
     report = orch._run_verification_step({"task_id": "R3_1", "target_node": "core.py"}, include_docs=True, is_final_gate=True)
     assert report["status"] == "FAIL" and report["failed_file"] == "thesis.md"
     # 03 of 30.11: the thesis has no vertex of its own, and the agent of the last code task was blamed (§XLVII H7).
     assert report["failed_agent"] == "seed_writer"
-    assert "environment.py: invalid syntax" in report["warnings"]
 
 
 def test_a_failed_figures_run_fails_the_task_of_the_plots_module(tmp_path: Path) -> None:
@@ -166,53 +161,22 @@ def test_metrics_that_measure_nothing_fail_any_module_the_experiment_runs_and_th
     assert "measures nothing" not in json.dumps(figures)
 
 
-def test_a_repair_about_code_goes_to_the_coder_even_when_it_targets_the_thesis(tmp_path: Path) -> None:
-    """02 of 28.11: `R5_1_FIX_3` "Remove the unused ERROR_COLOR parameter from plots.py" was sent to the writer on
-    thesis.md, and the writer pasted LaTeX into the thesis (§XLII.3.6)."""
+def test_a_finding_about_code_goes_to_its_module_and_a_pointer_finding_to_the_writer(tmp_path: Path) -> None:
+    """02 of 28.11: "Remove the unused ERROR_COLOR parameter from plots.py" was sent to the writer on thesis.md, and the
+    writer pasted LaTeX into the thesis (§XLII.3.6). 2026-11-16: "Symbol 'CONFIG' not found in 'config.py'" went to the
+    coder, though the pointer is the writer's (X6). Since §LX the module's finding fails it for the re-plan."""
     orch, _h = _planned(tmp_path)
     (orch.workspace_dir / "plot_results.py").write_text("def generate_plots() -> None:\n    pass\n", encoding="utf-8")
     (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1: Wstęp\nTekst.\n", encoding="utf-8")
-    proposed = {"tasks": [
-        {"task_id": "R5_1_FIX_3", "target_node": "thesis.md", "assigned_agent": "seed_writer",
-         "description": "Remove the unused ERROR_COLOR parameter from plot_results.py to eliminate lint warnings."},
-        {"task_id": "R5_1_FIX_4", "target_node": "thesis.md", "assigned_agent": "seed_writer",
-         "description": "Rewrite chapter 1 so that it cites plot_results.py figures."},
-    ]}
-    built: list[dict] = []
-    orch._call_agent = lambda _md, _payload, **_kw: {"status": "ok", "output": proposed}
-    orch._execute_builder_step = lambda task, *_a, **_k: built.append(dict(task)) or {"status": "ok", "output": {}}
-    orch._materialize_workspace_artifact = lambda *_a, **_k: None
-    task = {"task_id": "R5_1", "target_node": "core.py", "description": "Implement core.py", "assigned_agent": "seed_coder"}
-    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[task])
-    orch._repair_cycle(state, {"status": "FAIL", "issues": ["x"]}, task, "core.py", "do it", "fallback")
-    routed = {t["task_id"]: (t["target_node"], t["assigned_agent"]) for t in built}
-    assert routed["R5_1_FIX_3"] == ("plot_results.py", "seed_coder")
-    assert routed["R5_1_FIX_4"][1] == "seed_writer"  # about the text: stays with the writer
-
-
-def test_the_repair_planner_never_sees_the_warnings(tmp_path: Path):
-    """03 of 30.11: the planner turned an F841 of a test and unused constants of figures.py into tasks, and they went to
-    the writer of thesis.md (§XI B0, §XLVII H6)."""
-    orch, _h = _planned(tmp_path)
-    seen: list[dict] = []
-    orch._call_agent = lambda _md, payload, **_kw: seen.append(payload) or {"status": "ok", "output": {"tasks": []}}
-    orch._execute_builder_step = lambda *_a, **_k: {"status": "ok", "output": {}}
-    task = {"task_id": "R5_1", "target_node": "core.py", "description": "Implement core.py", "assigned_agent": "seed_coder"}
-    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[task])
-    report = {"status": "FAIL", "issues": ["x"], "warnings": ["tests\\test_core.py:103:5: F841 Local variable `size`"]}
-    orch._repair_cycle(state, report, task, "core.py", "do it", "fallback")
-    assert seen and "warnings" not in seen[0]["error_report"] and "F841" not in json.dumps(seen[0])
-
-
-def test_pointer_findings_stay_with_the_writer_while_results_exist(tmp_path: Path):
-    fixed = RecoveryMixin._pointer_fix_is_writers
-    me = SimpleNamespace(workspace_dir=tmp_path)
-    issues = ["Column 'q_learning+win_rate' not found in 'results.csv'"]
-    assert not fixed(me, _report(issues), "experiment.py")  # no results yet: the producer may be at fault
-    _workspace(tmp_path)
-    assert fixed(me, _report(issues), "experiment.py")
-    assert not fixed(me, _report(issues), "thesis.md")  # already the writer's
-    assert not fixed(me, _report(issues + ["Unbalanced TikZ environment: 1 begin vs 0 end."]), "experiment.py")
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=False)
+    added = orch._route_audit(state, {"pytest_status": "PASS", "csv_columns": ["method"], "trigger_issues": [
+        "Remove the unused ERROR_COLOR parameter from plot_results.py to eliminate lint warnings.",
+        "Symbol 'ERROR_COLOR' not found in 'plot_results.py'",
+    ]}, 1)
+    assert orch._project_h().vertices["plot_results.py"].state == "failed"
+    [thesis_task] = [t for t in state.tasks if t["task_id"] in added]
+    assert thesis_task["assigned_agent"] == "seed_writer" and "Symbol 'ERROR_COLOR'" in thesis_task["description"]
+    assert "Remove the unused" not in thesis_task["description"]
 
 
 def test_audit_routes_lint_error_to_the_file_that_failed(tmp_path: Path):
@@ -222,10 +186,10 @@ def test_audit_routes_lint_error_to_the_file_that_failed(tmp_path: Path):
         "Ruff lint failure: F841 Local variable `plot_df` is assigned to but never used\n"
         f"  --> {ws}\\plot_results.py:17:9\n"
     )
-    tasks = orch._tasks_from_audit({"pytest_status": "FAIL", "pytest_errors": [err]}, 1)
-    assert [t["target_node"] for t in tasks] == ["plot_results.py"]
-    node_id, node_path = orch._resolve_target_node(tasks[0]["target_node"], task=tasks[0])
-    assert node_path == "plot_results.py"
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=False)
+    orch._route_audit(state, {"pytest_status": "FAIL", "pytest_errors": [err]}, 1)
+    # No plan to re-plan from: the file's author gets the errors as a task of its own.
+    assert [(t["target_node"], t["assigned_agent"]) for t in state.tasks] == [("plot_results.py", "seed_coder")]
 
 
 def test_audit_redirects_derived_artifact_to_its_producer(tmp_path: Path):
@@ -236,14 +200,11 @@ def test_audit_redirects_derived_artifact_to_its_producer(tmp_path: Path):
             "results.csv": "method,metric,value\n",
         },
     )
-    from tests.support.planned_projects import with_plan
-
     with_plan(orch, {"core.py": '"""Core."""\n\n\ndef run() -> None:\n    """Run."""\n'}, "core.py:run")
-    tasks = orch._tasks_from_audit(
-        {"pytest_status": "FAIL", "pytest_errors": ['File "results.csv", line 1\n  bad', "FAILED results.py"]}, 1
-    )
-    targets = {t["target_node"] for t in tasks}
-    assert "results.csv" not in targets
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=False)
+    orch._route_audit(state, {"pytest_status": "FAIL", "pytest_errors": ['File "results.csv", line 1\n  bad']}, 1)
+    assert orch._project_h().vertices["core.py"].state == "failed"
+    assert "results.csv" not in {t["target_node"] for t in state.tasks}
 
 
 def test_import_failure_caused_by_a_sibling_is_not_this_files_error(tmp_path: Path) -> None:

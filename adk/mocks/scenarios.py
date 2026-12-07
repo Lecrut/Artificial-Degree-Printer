@@ -47,10 +47,6 @@ class MockScenario:
     thesis_statement: str = ""
     metrics: list[str] = field(default_factory=list)
     thesis_chapters: list[tuple[str, str]] = field(default_factory=list)
-    background_bibtex: str = ""
-    background_section: str = ""
-    discoverer_bibtex: str = ""
-    discoverer_section: str = ""
     missing_specialization: str | None = None
     flaws: frozenset[str] = frozenset()
     recorded: str | None = None  # the module of `adk/mocks/` whose recorded project the agents answer from
@@ -87,8 +83,6 @@ SCENARIOS: dict[str, MockScenario] = {
         ),
         metrics=["win_rate", "draw_rate", "loss_rate"],
         thesis_chapters=fx.TICTACTOE_THESIS_CHAPTERS,
-        background_bibtex=fx.TICTACTOE_BIBTEX,
-        background_section=fx.TICTACTOE_SOTA_CONTENT,
         flaws=_ALL_FLAWS,
     ),
     "02_ml_anomaly_detection": MockScenario(
@@ -103,10 +97,6 @@ SCENARIOS: dict[str, MockScenario] = {
         ),
         metrics=["precision", "recall", "f1_score", "false_alarm_rate"],
         thesis_chapters=fx.ANOMALY_THESIS_CHAPTERS,
-        background_bibtex=fx.ANOMALY_BACKGROUND_BIBTEX,
-        background_section=fx.ANOMALY_BACKGROUND_CONTENT,
-        discoverer_bibtex=fx.ANOMALY_DISCOVERER_BIBTEX,
-        discoverer_section=fx.ANOMALY_DISCOVERER_CONTENT,
         missing_specialization="anomaly_ml_specialist",
         flaws=_ALL_FLAWS,
     ),
@@ -122,8 +112,6 @@ SCENARIOS: dict[str, MockScenario] = {
         ),
         metrics=["success_rate", "path_optimality", "avg_expanded_nodes", "speedup_factor"],
         thesis_chapters=fx.PATHFINDING_THESIS_CHAPTERS,
-        discoverer_bibtex=fx.PATHFINDING_BIBTEX,
-        discoverer_section=fx.PATHFINDING_SOTA_CONTENT,
         missing_specialization="graph_optimization_specialist",
         # The project and the mistakes of the live run of 29.11 (and of 27.-28.11), not the fixtures above.
         flaws=frozenset(recorded_pathfinding.RECORDED_FLAWS),
@@ -159,8 +147,6 @@ SCENARIOS: dict[str, MockScenario] = {
         ),
         metrics=["final_accuracy", "straggler_resilience_rate"],
         thesis_chapters=fx.FEDERATED_THESIS_CHAPTERS,
-        discoverer_bibtex=fx.FEDERATED_BIBTEX,
-        discoverer_section=fx.FEDERATED_SOTA_CONTENT,
         missing_specialization="federated_ml_specialist",
         flaws=_ALL_FLAWS,
     ),

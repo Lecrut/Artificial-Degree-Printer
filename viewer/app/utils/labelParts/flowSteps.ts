@@ -19,8 +19,12 @@ export const flowSteps: Record<string, FlowText> = {
     note: 'Użytkownik podaje temat pracy i wybiera zadanie benchmarku (main.py --benchmark-task N). Dalej harness działa sam; człowiek może tylko zatwierdzać bramki.',
   },
   recon: {
-    label: 'Rekonesans: literatura i konwencje dziedziny',
-    note: 'Narzędzia harnessu zbierają literaturę i konwencje dziedziny. Wynik jest materiałem dla planisty; to nie jest agent z promptem.',
+    label: 'Wyszukiwanie literatury',
+    note: 'Narzędzia harnessu szukają prac na temat pracy w źródle prac (domyślnie arXiv): najtrafniejszych i najnowszych, każdą raz. To nie jest agent z promptem; prace oceniają badacze w etapie 0.',
+  },
+  s_direction: {
+    label: 'Autor wybiera kierunek pracy',
+    note: 'Pytanie do autora w viewerze: który z zaproponowanych kierunków. Bez autora (benchmark) obowiązuje pierwszy. Zarys musi oprzeć metodę bazową na pracy, na której buduje wybrany kierunek; kierunek i stan wiedzy dostaje też pisarz wstępu i rozdziału o literaturze.',
   },
   d_outline: {
     label: 'Zarys przyjęty?',
@@ -34,7 +38,7 @@ export const flowSteps: Record<string, FlowText> = {
   j_module: { label: '↩ Poprawka interfejsu modułu', note: 'Autor modułu poprawia tylko ten interfejs; zależne moduły sprawdza kod i cofa tylko te, które się zepsuły.' },
   s_tasks: {
     label: 'Zadania wyprowadza kod',
-    note: 'Etap 3 planu bez modelu: z zarysu i interfejsów kod buduje listę zadań (badania, rozdziały wstępne, każdy moduł z testami, pozostałe rozdziały).',
+    note: 'Etap 3 planu bez modelu: z zarysu i interfejsów kod buduje listę zadań (rozdziały wstępne, każdy moduł z testami, pozostałe rozdziały).',
   },
   d_plan: {
     label: 'Plan przeszedł krytyka głównego?',
@@ -51,11 +55,11 @@ export const flowSteps: Record<string, FlowText> = {
   },
   d_type: {
     label: 'Czyje to zadanie?',
-    note: 'Decyduje plik docelowy: dokument do pisarza, test do testera, pozostały kod do kodera. Zadania badawcze mają przypisanych agentów w planie.',
+    note: 'Decyduje plik docelowy: dokument do pisarza, test do testera, pozostały kod do kodera.',
   },
   s_verify: {
     label: 'Weryfikacja bez modelu',
-    note: 'Kod sprawdzają py_compile, import, ruff, pytest, kontrakty i metryki; dokumenty kompilator wskaźników \\ref. Przy zadaniach pośrednich modele-audytorzy nie działają, bo wyniki są dokładne i same podpowiadają naprawę.',
+    note: 'Kod sprawdzają py_compile, import, ruff, pytest, kontrakty i metryki; dokumenty kompilator wskaźników \\ref. Wyniki są dokładne i same podpowiadają naprawę. Moduł, który to przeszedł, czyta jeszcze audytor kodu.',
   },
   d_pass: { label: 'Zadanie przeszło?', note: 'Weryfikacja przeszła bez błędów: wierzchołek dostaje stan verified.' },
   d_more: { label: 'Są kolejne zadania w kolejce?', note: 'Kolejka jest wykonywana do końca; zadanie nieudane nie zatrzymuje reszty, tylko blokuje swoje zależne.' },
@@ -106,28 +110,28 @@ export const flowSteps: Record<string, FlowText> = {
     label: 'Ten sam błąd w ≥ 2 zadaniach?',
     note: 'Ewolucja promptu rusza tylko dla wzorca: ta sama kategoria błędu tego samego agenta w co najmniej dwóch zadaniach, jeszcze bez reguły w tym przebiegu. Kategorie, które egzekwuje harness, są pomijane.',
   },
-  d_vertex: {
-    label: 'Plik jest wierzchołkiem H?',
-    note: 'Dla plików z hipergrafu (cały kod) planista napraw jest pomijany: autor miał już lokalne próby, a wierzchołek wraca w przeplanowaniu. Planista napraw działa tylko dla reszty, np. thesis.md.',
-  },
   s_failed: {
     label: 'Zadanie nieudane',
-    note: 'Po jednym cyklu napraw zadanie, które wciąż pada, jest luką: wierzchołek ma stan failed, a zależne od niego zadania czekają na przeplanowanie.',
+    note: 'Zadanie, które pada po szybkich naprawach, oznacza swój wierzchołek jako failed; wraca w przeplanowaniu z historią błędów, a zależne od niego zadania czekają.',
   },
   j_next: { label: '↩ Czy są kolejne zadania?', note: 'Harness przechodzi do pytania o następne zadanie w kolejce.' },
+  s_defense: {
+    label: 'Obrona: kontrole bez modelu',
+    note: 'Obrona końcowa (Gate 3): cały kod, wyniki i każdy rozdział sprawdzają kod i kompilator wskaźników — czy wskaźniki istnieją i mają wartości, czy metryki z planu są w wynikach, czy rozdziały są kompletne.',
+  },
   d_defense: {
     label: 'Obrona zaliczona?',
-    note: 'Obrona końcowa (Gate 3) sprawdza cały kod, wyniki i każdy rozdział. Błędem jest to, co udowodnił harness; opinie audytorów-modeli są ostrzeżeniami i nie wymuszają napraw.',
+    note: 'Błędem jest tylko to, co udowodnił harness (testy, wskaźniki, rozdziały, metryki z planu). Czerwony zespół czyta pracę dopiero w rundzie recenzji.',
   },
   s_rebuild: {
-    label: 'Audyt stanu i nowa kolejka',
-    note: 'Harness audytuje, co faktycznie leży w workspace, i buduje kolejkę zadań z ustaleń. Są cztery takie przebudowy; powtórzony ten sam audyt kończy przebieg wcześniej.',
+    label: 'Audyt stanu i rozesłanie uwag',
+    note: 'Harness audytuje, co faktycznie leży w workspace, i rozsyła uwagi tymi samymi drogami co reszta przebiegu: błąd modułu → wierzchołek failed → przeplanowanie; uwaga o rozdziale → zadanie pisarza tego rozdziału; brakujący rozdział → jego zadanie; reszta → jedno zadanie na całą pracę. Są cztery takie pokolenia; powtórzony ten sam audyt kończy przebieg wcześniej.',
   },
-  j_queue3: { ...queue, label: '↩ Nowa kolejka zadań' },
+  j_queue3: { ...queue, label: '↩ Zadania do kolejki' },
   e_gaps2: gaps,
   s_pdf: {
     label: 'Kompilacja PDF',
-    note: 'Po zaliczonej obronie harness buduje PDF. Jeśli się nie zbuduje, działa to jak porażka obrony: audyt i nowa kolejka.',
+    note: 'Po zaliczonej obronie harness buduje PDF. Jeśli się nie zbuduje, działa to jak porażka obrony: błąd trafia do rozdziału, w którym jest, a zadanie przechodzi dopiero, gdy PDF się zbuduje.',
   },
   d_review: {
     label: 'Recenzja przyjęta?',

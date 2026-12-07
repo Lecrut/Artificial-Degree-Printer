@@ -17,7 +17,7 @@ from typing import Any
 
 from adk.hypergraph import Hypergraph
 from adk.orchestration.building.interface_view import interface_view
-from adk.tools.building.literature_engine import LITERATURE_FILE
+from adk.tools.building.literature_engine import LITERATURE_FILE, REVIEW_FILE
 from adk.tools.verification.ref_compiler import format_number
 from adk.tools.verification.results_format import SETTING, aggregate_rows, canonical_setting, is_aggregate
 
@@ -200,7 +200,18 @@ def papers_view(workspace: Path, role: str | None, baseline_source: str) -> dict
         shown = [{"key": p["key"], "title": p.get("title"), "claims": p["claims"][:CLAIMS_PER_PAPER]} for p in papers if p.get("claims")]
     else:
         shown = []
-    return {"papers": shown} if shown else {}
+    return ({"papers": shown} if shown else {}) | (_review_view(workspace) if role in ("literature", "introduction") else {})
+
+
+def _review_view(workspace: Path) -> dict[str, Any]:
+    """What the researchers made of the papers before planning (§LIX): the state of the art the literature chapter is
+    written from, and the direction of the work the introduction states as its gap."""
+    try:
+        review = json.loads((workspace / REVIEW_FILE).read_text(encoding="utf-8")) if (workspace / REVIEW_FILE).is_file() else {}
+    except (OSError, ValueError):
+        review = {}
+    view = {"state_of_the_art": review.get("state_of_the_art"), "research_direction": review.get("direction")}
+    return {k: v for k, v in view.items() if v}
 
 
 def writer_material(workspace: Path, h: Hypergraph, blueprint: dict[str, Any], role: str | None, outputs: list[str], figures: list[str]) -> dict[str, Any]:

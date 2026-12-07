@@ -26,6 +26,19 @@ const queueRebuilt: Handler = (b, e) => {
   })
 }
 
+// §LX (6.12): the findings of a failed defense go to the failed modules and the chapters, no queue of their own.
+const findingsRouted: Handler = (b, e) => {
+  push(b, {
+    id: `routed:${num(e, 'generation')}`, kind: 'queue', phase: 'repairs', ts: e.ts, status: 'warn',
+    title: `Uwagi obrony rozesłane (pokolenie ${num(e, 'generation')})`,
+    details: [
+      ...list(e, 'modules').map(m => line('moduł → przeplanowanie', m, 'warn')),
+      ...list(e, 'chapters').map(c => line('rozdział → pisarz', c, 'info')),
+      ...list(e, 'task_ids').map(t => line('zadanie', t)),
+    ],
+  })
+}
+
 const replanned: Handler = (b, e) => {
   push(b, {
     id: `replan:${num(e, 'round')}`, kind: 'replan', phase: 'replans', ts: e.ts, status: 'warn',
@@ -96,7 +109,8 @@ export const miscHandlers: Record<string, Handler> = {
   H_EXTENDED: entry('graph', 'info', e => `Hipergraf rozszerzony: ${JSON.stringify(e.helpers ?? e.tests ?? e.imports ?? '')}`),
   RUN_RESUMED: resumed,
   TASKS_CARRIED: entry('queue', 'info', e => `Przeniesiono zadania ze stanu (${num(e, 'kept') || list(e, 'tasks').length})`, 'building'),
-  QUEUE_REBUILT: queueRebuilt,
+  QUEUE_REBUILT: queueRebuilt, // runs before §LX
+  FINDINGS_ROUTED: findingsRouted,
   REPLANNED: replanned,
   RUN_STOPPED: entry('end', 'fail', e => `Zatrzymanie: ${str(e, 'reason')}`, 'end'),
   RUN_END: runEnd,

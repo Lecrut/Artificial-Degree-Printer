@@ -100,7 +100,6 @@ def test_adk_neuro_symbolic_harness_structure():
         "agents/building/seed_tester.md",
         "agents/building/seed_writer.md",
         "agents/verification/code_auditor.md",
-        "agents/verification/symbolic_auditor.md",
         "agents/verification/redteam_critic_guard.md",
         "agents/evolution/evolution_architect.md",
         "tools/planning/complexity_router.py",

@@ -8,9 +8,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from adk.hypergraph.model import Edge, Hypergraph, Vertex, Violation, check_invariants, module_import_path
+from adk.hypergraph.model import Edge, Hypergraph, Vertex, Violation, check_invariants, module_import_path, section_id
 
-_RESEARCH_AGENTS = {"background_researcher", "discoverer_researcher", "sota_researcher"}
 RESULTS_WORDS = re.compile(r"wynik|eksperyment|ewaluac|dyskusj|wniosk|result|experiment|evaluat|discussion|conclusion", re.I)
 # The role of a chapter, declared by the outline (§XLI.5 B1): what the writer is given and which writer gets it.
 CHAPTER_ROLES = ("introduction", "literature", "method", "experiments", "conclusions")
@@ -178,15 +177,6 @@ def build_from_plan(
         vertices.setdefault(test, Vertex(test, "test", "tester", "spec", str(t.get("description", ""))))
         edges[f"I:{module}"].members[test] = "T"
 
-    research = sorted({
-        str(t.get("target_node", "")).replace("\\", "/")
-        for t in tasks
-        if isinstance(t, dict) and t.get("assigned_agent") in _RESEARCH_AGENTS and str(t.get("target_node", "")).endswith(".md")
-        and not str(t.get("target_node", "")).endswith("thesis.md")
-    })
-    for rel in research:
-        vertices[rel] = Vertex(rel, "research", "researcher", "spec", descriptions.get(rel, ""))
-
     if entry_file in specs:
         vertices[RESULTS_FILE] = Vertex(RESULTS_FILE, "data", None, "spec")
         members = {entry_file: "P", RESULTS_FILE: "O"}
@@ -225,13 +215,18 @@ def build_from_plan(
             uses_results = bool(RESULTS_WORDS.search(f"{title} {focus}"))
         cid = f"thesis.md#ch{index}"
         vertices[cid] = Vertex(cid, "chapter", "writer", "spec", f"{title} — {focus}".strip(" —"))
-        members = {cid: "X", BIB_FILE: "C", **{r: "C" for r in research}}
+        members = {cid: "X", BIB_FILE: "C"}
         if uses_results and "R:run" in edges:
             members[RESULTS_FILE] = "C"
             order.append(("R:run", f"N:{cid}"))
         spec = {"title": title, "focus": focus, "uses_results": uses_results, **({"role": role} if role in CHAPTER_ROLES else {})}
         if sections := planned_sections(ch):  # the chapter is written section by section (§LV)
             spec["sections"] = sections
+            # Each its own vertex (§LVIII.4): a finding reopens the section it names, not the chapter's other sections.
+            for k, s in enumerate(sections, 1):
+                sid = section_id(cid, k)
+                vertices[sid] = Vertex(sid, "section", "writer", "spec", f"{s['title']} — {s['focus']}".strip(" —"))
+                members[sid] = "S"
         edges[f"N:{cid}"] = Edge(f"N:{cid}", "N", members, spec)
 
     h = Hypergraph(vertices, edges, sorted(set(order)))

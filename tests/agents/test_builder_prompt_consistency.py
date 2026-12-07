@@ -26,7 +26,6 @@ def _sent_by_builders(tmp_path: Path) -> dict[str, set[str]]:
         {"task_id": "T2", "target_node": "core.py", "description": "Implement core.py", "assigned_agent": "seed_coder"},
         {"task_id": "T3", "target_node": "tests/test_core.py", "description": "Tests of core.py", "assigned_agent": "seed_tester"},
         {"task_id": "T4", "target_node": "thesis.md", "description": "Chapter 1: Wstęp", "assigned_agent": "seed_writer"},
-        {"task_id": "T1", "target_node": "thesis.md", "description": "Literature review", "assigned_agent": "background_researcher"},
         {"task_id": "R2_FIX1", "target_node": "core.py", "description": "Fix core.py", "assigned_agent": "seed_coder", "repair_of": "T2"},
     ]
     for task in tasks + tasks[:1]:  # the second pass of the first task sees `previous_rejected_answer`
@@ -39,28 +38,10 @@ def _sent_by_builders(tmp_path: Path) -> dict[str, set[str]]:
 
 def test_every_builder_prompt_names_every_input_the_code_sends(tmp_path: Path) -> None:
     sent = _sent_by_builders(tmp_path)
-    assert {"seed_coder", "seed_tester", "seed_writer", "background_researcher"} <= set(sent)
+    assert {"seed_coder", "seed_tester", "seed_writer"} <= set(sent)
     unnamed = {
         agent: [k for k in sorted(keys) if f"`{k}`" not in (AGENTS / "building" / f"{agent}.md").read_text(encoding="utf-8")]
         for agent, keys in sent.items()
     }
     assert {a: m for a, m in unnamed.items() if m} == {}
 
-
-def test_the_remediation_planner_prompt_names_every_input_the_code_sends(tmp_path: Path) -> None:
-    from adk.orchestration.common import _RunState
-
-    orch, _h = _planned(tmp_path)
-    sent: dict[str, Any] = {}
-
-    def capture(_md: Path, payload: dict[str, Any], **_kw: Any) -> dict[str, Any]:
-        sent.update(payload)
-        return {"status": "ok", "output": {}}
-
-    orch._call_agent = capture
-    orch._execute_builder_step = lambda *_a, **_k: {}
-    task = {"task_id": "T2", "target_node": "core.py", "description": "Implement core.py", "assigned_agent": "seed_coder"}
-    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[task])
-    orch._repair_cycle(state, {"status": "FAIL", "issues": ["x"]}, task, "core.py", "do it", "fallback")
-    prompt = (AGENTS / "planning" / "remediation_planner.md").read_text(encoding="utf-8")
-    assert sent and [k for k in sorted(sent) if f"`{k}`" not in prompt] == []

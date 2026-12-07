@@ -10,7 +10,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from adk.orchestration import agent_texts as texts
-from adk.orchestration.planning import task_templates as templates
 from adk.tools.verification.results_format import aggregate_rows
 
 
@@ -187,26 +186,6 @@ def _normalized_files(llm_output: dict[str, Any]) -> dict[str, Any]:
     return {**llm_output, "files": files} if files is not llm_output.get("files") else llm_output
 
 
-def _missing_chapter_tasks(issues_text: str, chapter_titles: dict[int, str]) -> list[dict[str, Any]]:
-    """Writer tasks for planned chapters (number -> title from the plan) the defense audit reported as missing."""
-    match = texts.MISSING_CHAPTERS_PATTERN.search(issues_text)
-    if not match:
-        return []
-    listed = match.group(1).lower()
-    return [
-        {
-            "task_id": f"GATE_3_CH{number}_FIX",
-            "target_node": THESIS_FILE,
-            "assigned_agent": "seed_writer",
-            "description": templates.titled_chapter_task(number, title),
-            "status": "TODO",
-            "covers": texts.chapter_covers(number),
-        }
-        for number, title in sorted(chapter_titles.items())
-        if texts.chapter_covers(number) in listed
-    ]
-
-
 @dataclass
 class _RunState:
     """Everything one run() accumulates: the current queue and the repair bookkeeping shared by all its loops."""
@@ -251,14 +230,13 @@ OUTPUT_SCHEMA = (
     "ast_edits[{symbol, code, file?}]",
     "source_code (Python target only)",
     "test_code + test_file",
-    "literature_review_section + section_title + research_stage",
     "section_title + section_content",
     "sections[{section_title, section_content}]",
     "edits[{find, replace}] (thesis.md)",
 )
 # Keys that describe an answer rather than carry an artifact.
 _METADATA_KEYS = {
-    "summary", "status", "notes", "rationale", "research_stage", "citation_keys", "test_file",
+    "summary", "status", "notes", "rationale", "citation_keys", "test_file",
     "section_title", "planned_visualizations", "contract_change",
     # Echo of the payload: a small model sometimes copies the task back (N7, 2026-11-15: "fields ['task']").
     "task", "target_file", "task_id",

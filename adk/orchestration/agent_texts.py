@@ -27,17 +27,6 @@ def fast_repair_exception(task_id: str, path: str, exc: Any) -> str:
     return f"Fast repair {task_id} on {path} raised an exception: {exc}"
 
 
-def repair_task_exception(task_id: Any, node_id: str, node_file: str, exc: Any) -> str:
-    return f"Repair task {task_id} on node {node_id} ({node_file}) raised an exception: {exc}"
-
-
-def producer_change_reverted(file: str, error: str) -> str:
-    return (
-        f"Repair of a document changed {file}, after which the experiment no longer runs ({error[:200]}); the change "
-        "and the results were restored. A document is repaired in the document."
-    )
-
-
 def unparsable_code(errors: list[str]) -> str:
     return (
         "Code does not parse; nothing from this answer was saved. Fix the places below and return the answer "
@@ -222,20 +211,8 @@ def done_when_document(has_results: bool, role: str | None = None) -> list[str]:
 
 
 # --- repair directives (orchestrator) --------------------------------------------------------------------------------
-DEFENSE_DEFECT = "Thesis defense defect (Gate 3)"
 NO_DESCRIPTION = "No description"
 DOC_TASK_NO_CODE_CHECK = "Documentation task: code is not verified in this step."
-
-
-def section_context(context: str, description: str) -> str:
-    return f"[Section context: {context}] {description}"
-
-
-def remediation_directive(task_id: str, node_id: str, node_file: str) -> str:
-    return (
-        f"Task {task_id} on node {node_id} ({node_file}) failed verification; the findings are in the verification "
-        "report passed alongside. Do this: remove their cause in the file they concern."
-    )
 
 
 def focused_repair_description(target: str, symbols: list[str], findings: list[str]) -> str:
@@ -269,18 +246,6 @@ def test_review_before_module_repair(module: str, test: str, interface: str = ""
 
 def test_name_typo(typos: list[str]) -> str:
     return f"The test reads names the interface does not have: {'; '.join(typos)}. Use the declared names."
-
-
-def previous_attempt_failed(summary: str, node_id: str, node_file: str) -> str:
-    return f"Previous attempt failed: {summary}. Do this: fix node {node_id} ({node_file}) and remove the errors."
-
-
-def defense_directive(shown: str) -> str:
-    return f"The Gate 3 defense failed: {shown}. Do this: remove the defects and bring the work to full consistency."
-
-
-def defense_fallback(shown: str) -> str:
-    return f"Previous attempt failed: {shown}. Do this: remove the errors of the thesis defense."
 
 
 # --- findings notes (common) -----------------------------------------------------------------------------------------
@@ -344,7 +309,6 @@ def metric_not_declared(metric: str) -> str:
 
 # --- thesis chapters --------------------------------------------------------------------------------------------------
 MISSING_CHAPTERS = "Incomplete thesis: missing chapters in thesis.md"
-MISSING_CHAPTERS_PATTERN = re.compile(r"missing chapters.*?\[(.*?)\]", re.IGNORECASE)
 
 
 def missing_chapters(labels: list[str]) -> str:
@@ -358,10 +322,6 @@ def control_character_in_document(file: str, line: int, code: str, near: str) ->
         "`\\b`. Write that passage again with every LaTeX backslash doubled in the JSON string (\\\\bar, \\\\tau, \\\\frac); "
         "the PDF cannot be built while this character is in the file."
     )
-
-
-def chapter_covers(number: int) -> str:
-    return f"chapter {number}"
 
 
 def spec_breach(violations: list[str], refusals: list[str]) -> str:
@@ -434,6 +394,14 @@ def review_method_issue(kind: str, problem: str, fix: str) -> str:
     )
 
 
+def review_code_bug_issue(kind: str, problem: str, fix: str) -> str:
+    return (
+        f"FINAL_REVIEW [{kind}]: the reviewer of the whole thesis found results only a defect of the code explains — the "
+        f"method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its "
+        f"callers assume it returns): {problem} What is needed: {fix}"
+    )
+
+
 def literature_numbers_without_pointer(chapter: int, cited: list[str]) -> str:
     return (
         f"LITERATURE_NUMBER [thesis.md, Chapter {chapter}]: a sentence that cites a paper types a number: {'; '.join(cited)}. "
@@ -481,6 +449,14 @@ def outline_baseline_source(source: str, keys: list[str]) -> str:
         f"OUTLINE [academic_blueprint.baseline_source]: {source!r} is not a paper of `literature`. Name the key of the "
         "paper whose method the experiment reproduces as the baseline on the same data, so the thesis compares its method "
         "with published work; or write `none: <why no paper of the list fits>`. Keys: " + ", ".join(keys[:40]) + "."
+    )
+
+
+def outline_not_the_direction(source: str, key: str) -> str:
+    return (
+        f"OUTLINE [academic_blueprint.baseline_source]: the chosen direction of the work (`research_direction`) builds on "
+        f"{key!r}, the baseline names {source!r}. The baseline reproduces the paper the direction builds on: write "
+        f"{key!r} and plan the baseline module as that paper's method."
     )
 
 
@@ -580,10 +556,6 @@ def fix_file_task(rel: str, errors: list[str]) -> str:
     return f"Fix the file {rel}. Errors: {'; '.join(errors)}"
 
 
-def fix_code_task(detail: str) -> str:
-    return f"Fix the code so that the tests pass. Errors without a named file: {detail}"
-
-
 PYTEST_FAILS = "pytest fails"
 RESULTS_TASK = "The experiment produced no results file. Fix the code so that the experiment entrypoint writes the results."
 
@@ -622,20 +594,12 @@ def write_chapter_task(number: Any) -> str:
     return f"Write Chapter {number} in thesis.md. Replace the section, do not append a second copy."
 
 
-def fix_finding_task(target: str, finding: str) -> str:
-    return f"Fix the file {target} according to the verification finding: {finding}"
-
-
 def critic_task(numbered: str) -> str:
     return (
         "Fix thesis.md so that every finding of the critic and of the pointer audit is removed (only pointers to "
         "targets in 'may_cite' stay). Address every identifier; if a finding cannot be removed, "
         f"describe it plainly as a limitation of the work.\n{numbered}"
     )
-
-
-def pdf_task(log: str) -> str:
-    return f"Compiling thesis.pdf failed. Fix the passage of thesis.md named below so that LaTeX builds. {log}"
 
 
 def text_edit_malformed(i: int) -> str:
@@ -683,17 +647,16 @@ def section_title_not_planned(title: str, allowed: list[str]) -> str:
 FINAL_GATE_FAILED = "the final gate did not pass"
 
 
-def close_task(detail: str) -> str:
-    return f"Close the work from the audit. To remove: {detail}"
-
-
 # --- verification report issues --------------------------------------------------------------------------------------
 def contract_mismatch(task_id: Any, node_id: str) -> str:
     return f"Contract mismatch in task {task_id} on node {node_id}."
 
 
-def pointer_mismatch(task_id: Any, node_id: str) -> str:
-    return f"Inconsistent symbolic pointers \\ref_ast / \\ref_csv in task {task_id} on node {node_id}."
+def code_audit_finding(kind: str, file: str, function: str, problem: str, fix: str) -> str:
+    return (
+        f"CODE_AUDIT {kind} [{file} > {function}]: {problem} Fix: {fix} "
+        "(the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+    )
 
 
 PDF_FAILED = "PDF compilation failed"
@@ -838,3 +801,12 @@ def author_decisions(answers: list[tuple[str, str]]) -> str:
     """The author's answers to the interviewer's questions, appended to the topic the planner reads."""
     lines = "\n".join(f"- {question} -> {choice}" for question, choice in answers)
     return f"\n\nDecisions of the thesis author (answers to questions before planning; follow them):\n{lines}"
+
+
+def author_decision_during_run(question: str, choice: str) -> str:
+    """The author's answer to a question asked during the build (the architect's `HITL`), appended to the topic."""
+    return f"\n\nDecision of the thesis author during the work (follow it): {question} -> {choice}"
+
+
+def research_direction_question(count: int) -> str:
+    return f"Kierunek pracy: badacz literatury proponuje {count} kierunki na podstawie stanu wiedzy. Który wybierasz?"

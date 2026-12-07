@@ -33,7 +33,7 @@ def test_three_main_scenarios_and_logging(tmp_path: Path):
     assert r3["status"] == "COMPLETED"
     assert r3["mode"]["enable_layer4"] is True
     assert r3["mode"]["include_docs"] is True
-    assert len(r3["tasks"]) == 10  # + the literature review and one task per planned chapter (5)
+    assert len(r3["tasks"]) == 9  # + one task per planned chapter (5); the literature is reviewed in planning (§LIX)
     assert Path(r3["log_files"]["process_log"]).exists()
     assert Path(r3["log_files"]["agent_trace_jsonl"]).exists()
 

@@ -128,7 +128,7 @@ def test_the_bibliography_written_in_a_thesis_task_is_not_off_target(tmp_path: P
     orch._materialize_workspace_artifact(
         "thesis.md",
         {"files": [{"filename": "references.bib", "content": "@article{a,\n title={A}\n}\n"}, {"filename": "thesis.md", "content": "## Rozdział 1: Wstęp\n"}]},
-        writer={"agent": "background_researcher", "task_id": "T1"},
+        writer={"agent": "seed_writer", "task_id": "T1"},
     )
     events = json.loads(orch.evolution_history_path.read_text(encoding="utf-8"))["events"] if orch.evolution_history_path.exists() else []
     assert not any(e["type"] == "OFF_TARGET_WRITE" for e in events)

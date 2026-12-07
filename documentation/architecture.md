@@ -18,16 +18,15 @@ Wszystkie operacje systemu są zakotwiczone w **Hipergrafie Incydencji** łącz�
   
   ┌──────────────────────────────────────────────────────────────────────────────┐
   │ WARSTWA 1: PLANOWANIE & REKONESANS LITERATURY (Planning Domain)              │
-  │ • scout_domain_conventions (konwencje dziedzinowe, metryki, baselines)       │
+  │ • scout_literature (prace z arXiv) -> etap 0: background_researcher (stan    │
+  │   wiedzy), discoverer_researcher (kierunki), autor wybiera kierunek          │
   │ • task_planner (dynamiczne planned_chapters, lekki payload, DAG zadań T1..T5)│
-  │ • remediation_planner (chirurgiczna synteza zadań naprawczych T_FIX)        │
   │ • Bramki Promotora: GATE_1_OUTLINE_APPROVAL & GATE_2_METHODOLOGY_APPROVAL    │
   └──────────────────────────────────────┬───────────────────────────────────────┘
                                          │  Kolejka Zadań (task_queue.json)
                                          ▼
   ┌──────────────────────────────────────────────────────────────────────────────┐
   │ WARSTWA 2: BUDOWANIE RESEARCH-FIRST (Building Domain)                        │
-  │ • T1 (v4): background/discoverer_researcher (references.bib + stan wiedzy)   │
   │ • T2 (v1): seed_coder (konfiguracja AST w config.py)                         │
   │ • T3 (v2): seed_coder (algorytm proponowany i baseline w core.py)            │
   │ • T4 (v3): seed_tester (pytest test_core.py + pomiary results.csv + wykresy) │
@@ -39,11 +38,11 @@ Wszystkie operacje systemu są zakotwiczone w **Hipergrafie Incydencji** łącz�
   │ WARSTWA 3: WERYFIKACJA SYMBOLICZNA & NADZÓR (Verification Domain)            │
   │ • Zadania pośrednie (is_final_gate=False):                                   │
   │     - Scoped Verification (_get_pending_future_files ignoruje przyszłe TODO) │
-  │     - code_auditor (pytest + ruff)                                           │
-  │     - redteam_critic_guard: SKIPPED_INTERMEDIATE_TASK (nie blokuje wcześnie) │
+  │     - pytest + ruff, potem code_auditor (czego testy nie widzą)              │
   │ • Bramka Końcowa (Gate 3 Defense, is_final_gate=True):                       │
   │     - Pełna weryfikacja \ref_ast, \ref_csv, świeżość mtime, TikZ, brak fluff │
-  │     - Audyt recenzencki promotora/krytyka: redteam_critic_guard              │
+  │     - Metryki z planu w wynikach; potem PDF (bez modelu)                     │
+  │ • Recenzja: thesis_reviewer, potem redteam_critic_guard (kod↔wyniki↔tekst)   │
   └──────────────────────────────┬───────────────────┬───────────────────────────┘
                                  │ PASS              │ FAIL
                                  ▼                   ▼
@@ -51,9 +50,9 @@ Wszystkie operacje systemu są zakotwiczone w **Hipergrafie Incydencji** łącz�
                        lub Obrona Gate 3       │ PĘTLA REMEDIACJI (W3->W4->W1->W2│
                                                │ • Eskalacja wagi EvoRoute w(v)  │
                                                │ • W4: Ewolucja/mutacja reguły   │
-                                               │ • W1: Dyrektywa naprawcza       │
-                                               │ • W2: Zadanie chirurgiczne T_FIX│
+                                               │ • W2: 2 szybkie naprawy autora  │
                                                │ • W3: Re-audyt                  │
+                                               │ • dalej: failed → przeplanowanie│
                                                └─────────────────────────────────┘
 ```
 
@@ -105,7 +104,7 @@ flowchart LR
 ## 4. Wykonanie Zadań: Paradygmat Research-First (Warstwa 2)
 
 Kolejka zadań realizuje logiczny porządek inżyniersko-naukowy:
-- **Krok 1 (Zadanie T1 na węźle $v_4$):** Najpierw badanie literatury (`background_researcher` / `discoverer_researcher`) — zebranie bibliografii `references.bib` i sformułowanie stanu wiedzy, aby znać baselines przed rozpoczęciem implementacji.
+- **Przed kolejką (planowanie, etap 0):** `background_researcher` ocenia prace znalezione na arXiv i podaje stan wiedzy, `discoverer_researcher` proponuje kierunki pracy (luka, praca bazowa, hipoteza, metryka), autor wybiera kierunek. `references.bib` powstaje z prac na temat, zanim zacznie się implementacja.
 - **Krok 2 (Zadanie T2 na węźle $v_1$):** Definicja stałych i interfejsów w `config.py` przez `seed_coder`.
 - **Krok 3 (Zadanie T3 na węźle $v_2$):** Implementacja algorytmu głównego i metod bazowych w `core.py`.
 - **Krok 4 (Zadanie T4 na węźle $v_3$):** Testy jednostkowe `pytest`, badania porównawcze, zapis wyników w `results.csv` oraz wektorowe wykresy w `figures/` (`seed_tester`).
@@ -130,14 +129,14 @@ System rozróżnia zadania pośrednie od bramki końcowej:
 
 1. **Weryfikacja na zadaniu pośrednim (`is_final_gate=False`):**
    - Mechanizm `_get_pending_future_files()`: Jeśli kompilator symboliczny wykryje brak pliku (np. `config.py` w zadaniu T1), który jest zaplanowany w kolejnych zadaniach o statusie `TODO`, błąd jest traktowany jako oczekująca zależność przyszła (*pending future dependency*) i nie powoduje odrzucenia zadania.
-   - Nadzorca recenzencki `redteam_critic_guard` zwraca `SKIPPED_INTERMEDIATE_TASK`, zapobiegając fałszywym blokadom wczesnych etapów.
-   - Weryfikator `code_auditor` rygorystycznie egzekwuje `pytest` oraz linter `ruff`.
+   - Kod sprawdzają `pytest` i `ruff`; moduł, który je przeszedł, czyta `code_auditor` (test dopasowany do kodu, wynik na sztywno, połknięty wyjątek, wyciek danych testowych, zła metryka, inna metoda niż w planie). Uwaga wskazująca istniejącą funkcję blokuje raz na wierzchołek.
 
 2. **Bramka Końcowa Obrony Pracy (Gate 3 Defense, `is_final_gate=True`):**
    - Wszystkie zadania w kolejce muszą mieć status `DONE`.
    - Żadne zależności oczekujące nie są dozwolone — 100% odwołań symbolicznych musi się rozwiązywać bezbłędnie.
    - Wykrywanie zakazanego żargonu ("AI fluff").
-   - Pełny audyt krytyczny promotora/recenzenta przez `redteam_critic_guard`.
+   - Zarejestrowane metryki (`supervisors.metric_registration`): metryka z planu, której nie zmierzono albo która nic nie mierzy, blokuje obronę.
+   - `redteam_critic_guard` (zgodność kodu, wyników i tekstu) czyta pracę w każdej rundzie recenzji obok `thesis_reviewer`, nie na obronie (§LX).
 
 ---
 
@@ -147,13 +146,11 @@ System rozróżnia zadania pośrednie od bramki końcowej:
 Gdy zadanie nie spełnia kontraktu:
 1. **EvoRoute:** Waga trudności węzła $w(v)$ rośnie o $+0.4$.
 2. **Warstwa 4 (Samoewolucja):** `evolution_architect` mutuje prompt lub dokonuje dynamicznego podziału agenta na specjalistów.
-3. **Warstwa 1 (Remediacja):** `remediation_planner` otrzymuje jednoznaczną dyrektywę wykonawczą:  
-   `"Poprzednio nie zadziałało: {issues_summary}. Zrób to: w zadaniu {task_id} na węźle {node_id} ({node_file}) wyeliminuj ten błąd i wygeneruj w pełni poprawną zawartość."`
-4. **Warstwa 2:** Wykonanie chirurgicznego mikrozadania naprawczego `{task_id}_FIX`.
-5. **Warstwa 3:** Ponowny audyt stanu.
+3. **Szybkie naprawy:** dwa zadania `{task_id}_FIX<k>` u autora winnego pliku, każde z ponownym audytem.
+4. **Przeplanowanie:** zadanie, które wciąż pada, oznacza wierzchołek jako `failed`; bierze go `task_planner` z historią błędów (§LX: bez osobnego cyklu naprawy).
 
 ### Pętla Remediacji Obrony Końcowej (Gate 3 Defense):
-Jeśli obrona końcowa wykaże usterki, system nie maskuje problemu ani nie kończy z fałszywym statusem. Błędy obrony trafiają do `remediation_planner`, generowane są zadania naprawcze `GATE_3_FIX_k`, a Warstwa 3 re-audytuje stan. W przypadku wyczerpania prób następuje bezpieczne zatrzymanie na bramce HITL `GATE_DEFENSE_FAILED`.
+Jeśli obrona końcowa albo PDF wykaże usterki, system nie maskuje problemu ani nie kończy z fałszywym statusem. Uwagi idą tymi samymi drogami co reszta przebiegu (§LX): błąd modułu → wierzchołek `failed` → przeplanowanie; uwaga o rozdziale → zadanie pisarza tego rozdziału (błąd PDF: zadanie przechodzi dopiero, gdy PDF się zbuduje); brakujący rozdział → jego zadanie; reszta → jedno zadanie na całą pracę. Po czterech takich pokoleniach albo powtórzonym audycie przebieg kończy się z jawną listą braków (`COMPLETED_WITH_GAPS`).
 
 ---
 
@@ -162,13 +159,11 @@ Jeśli obrona końcowa wykaże usterki, system nie maskuje problemu ani nie koń
 | Rola Agentowa | Domena / Warstwa | Model Tier | Przeznaczenie |
 |---|---|---|---|
 | `task_planner` | Warstwa 1 (Planning) | **LRM** | Dekompozycja wymagań, projekt rozdziałów |
-| `remediation_planner` | Warstwa 1 (Planning) | **LRM** | Diagnoza przyczyn usterki, plan naprawy |
-| `background_researcher` | Warstwa 2 (Building) | **SML / LRM** | Synteza bibliografii i fundamentów |
-| `discoverer_researcher` | Warstwa 2 (Building) | **SML / LRM** | Analiza najnowszego SOTA 2023–2026 |
+| `background_researcher` | Warstwa 1 (Planning, etap 0) | **LRM** | Stan wiedzy z kart prac, prace spoza tematu |
+| `discoverer_researcher` | Warstwa 1 (Planning, etap 0) | **LRM** | Kierunki pracy: luka, praca bazowa, hipoteza |
 | `seed_coder` | Warstwa 2 (Building) | **Dynamiczny** | Implementacja konfiguracji i algorytmu |
 | `seed_tester` | Warstwa 2 (Building) | **Dynamiczny** | Badania empiryczne, testy, CSV, wykresy |
 | `seed_writer` | Warstwa 2 (Building) | **LRM** | Redakcja rozdziałów z kotwicami symboli |
-| `code_auditor` | Warstwa 3 (Verification) | **SML** + Pytest | Weryfikacja składni, testów i formatowania |
-| `symbolic_auditor` | Warstwa 3 (Verification) | **SML** + AST/CSV | Spójność neuro-symboliczna odwołań |
-| `redteam_critic_guard` | Warstwa 3 (Verification) | **SML** | Recenzencki audyt promotor/krytyk w Gate 3 |
+| `code_auditor` | Warstwa 3 (Verification) | **LRM** | Moduł po zaliczonych testach: czego testy nie widzą |
+| `redteam_critic_guard` | Warstwa 3 (Verification) | **SML** | Zgodność kod ↔ wyniki ↔ tekst w rundzie recenzji |
 | `evolution_architect` | Warstwa 4 (Evolution) | **LRM** | Meta-ewolucja reguł, podział agentów |

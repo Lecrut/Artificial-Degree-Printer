@@ -1,4 +1,4 @@
-"""Which verification applies to a task: a task is judged on its own node, an intermediate task ignores what is still to come, the final defense checks everything and only the red team's verdict can fail it."""
+"""Which verification applies to a task: a task is judged on its own node, an intermediate task ignores what is still to come, the final defense checks everything with no model, and the red team reads in the review round (§LX)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from pathlib import Path
 
 from adk.mocks import code_fixtures as fx
 from adk.mocks.scenarios import config_source
+from adk.orchestration.common import _RunState
 from adk.orchestrator import NeuroSymbolicOrchestrator
 from tests.support.adk_sandbox import _clone_adk_env
 from tests.support.failed_vertex_project import _planned
@@ -20,7 +21,7 @@ def test_intermediate_task_ignores_pending_future_dependencies(tmp_path: Path) -
     orch = _setup_test_orchestrator(tmp_path)
 
     tasks = [
-        {"task_id": "T1", "target_node": "thesis.md", "assigned_agent": "background_researcher", "status": "IN_PROGRESS"},
+        {"task_id": "T1", "target_node": "thesis.md", "assigned_agent": "seed_writer", "status": "IN_PROGRESS"},
         {"task_id": "T2", "target_node": "config.py", "assigned_agent": "seed_coder", "status": "TODO"},
         {"task_id": "T3", "target_node": "core.py", "assigned_agent": "seed_coder", "status": "TODO"},
         {"task_id": "T4", "target_node": "results.csv", "assigned_agent": "seed_tester", "status": "TODO"},
@@ -39,7 +40,7 @@ def test_intermediate_task_ignores_pending_future_dependencies(tmp_path: Path) -
 
     val_data = json.loads(orch.validation_report_path.read_text(encoding="utf-8"))
     assert val_data["status"] == "PASS"
-    assert val_data["supervisors"]["redteam_critic_guard"]["status"] == "SKIPPED_INTERMEDIATE_TASK"
+    assert set(val_data["supervisors"]) == {"code_auditor", "pointer_compiler", "metric_registration"}
 
 
 def test_final_defense_gate_enforces_all_references_and_redteam(tmp_path: Path) -> None:
@@ -47,7 +48,7 @@ def test_final_defense_gate_enforces_all_references_and_redteam(tmp_path: Path) 
     orch = _setup_test_orchestrator(tmp_path)
 
     tasks = [
-        {"task_id": "T1", "target_node": "thesis.md", "assigned_agent": "background_researcher", "status": "DONE"},
+        {"task_id": "T1", "target_node": "thesis.md", "assigned_agent": "seed_writer", "status": "DONE"},
         {"task_id": "T2", "target_node": "config.py", "assigned_agent": "seed_coder", "status": "DONE"},
         {"task_id": "T3", "target_node": "core.py", "assigned_agent": "seed_coder", "status": "DONE"},
         {"task_id": "T4", "target_node": "results.csv", "assigned_agent": "seed_tester", "status": "DONE"},
@@ -63,33 +64,21 @@ def test_final_defense_gate_enforces_all_references_and_redteam(tmp_path: Path) 
 
     val_data = json.loads(orch.validation_report_path.read_text(encoding="utf-8"))
     assert val_data["status"] == "FAIL"
-    assert val_data["supervisors"]["symbolic_auditor"]["status"] == "FAIL"
+    assert val_data["supervisors"]["pointer_compiler"]["status"] == "FAIL"
 
 
-def test_model_auditors_cannot_fail_the_defense_their_findings_are_warnings(tmp_path: Path):
+def test_the_defense_calls_no_model(tmp_path: Path):
+    """§LX.2 pt 5: the defense is what the harness proves; 03 of 1.12 called the red team 15 times at ~120k tokens while
+    one typed number failed every defense (§LIII S9). It reads in the review round now."""
     orch, _h = _planned(tmp_path)
     orch.include_docs = False
     (orch.workspace_dir / "config.py").write_text(config_source(fx.TICTACTOE_CONFIG_AST_NODES), encoding="utf-8")
     (orch.workspace_dir / "core.py").write_text(fx.TICTACTOE_CORE_CODE, encoding="utf-8")
-    opinions = {
-        "code_auditor.md": {"status": "FAIL", "issues": ["the code looks fragile"]},
-        "redteam_critic_guard.md": {"status": "FAIL", "gate_3_approved": False, "issues": ["the thesis overclaims"]},
-    }
-    orch._call_agent = lambda md, *_a, **_k: {"status": "ok", "output": dict(opinions.get(Path(md).name, {"status": "PASS", "issues": []}))}
+    called: list[str] = []
+    orch._call_agent = lambda md, *_a, **_k: called.append(Path(md).name) or {"status": "ok", "output": {"status": "PASS", "issues": []}}
     report = orch._run_verification_step({"task_id": "FINAL", "target_node": "core.py"}, include_docs=False, is_final_gate=True)
-    assert report["status"] == "PASS"
-    assert {"the code looks fragile", "the thesis overclaims"} <= set(report["warnings"])
-
-
-def test_the_defense_approval_is_the_red_teams_alone(tmp_path: Path) -> None:
-    orch, _h = _planned(tmp_path)
-    orch.include_docs = False
-    (orch.workspace_dir / "config.py").write_text(config_source(fx.TICTACTOE_CONFIG_AST_NODES), encoding="utf-8")
-    (orch.workspace_dir / "core.py").write_text(fx.TICTACTOE_CORE_CODE, encoding="utf-8")
-    vetoes = {"code_auditor.md": {"status": "PASS", "gate_3_approved": False, "issues": []}}
-    orch._call_agent = lambda md, *_a, **_k: {"status": "ok", "output": dict(vetoes.get(Path(md).name, {"status": "PASS", "issues": []}))}
-    report = orch._run_verification_step({"task_id": "FINAL", "target_node": "core.py"}, include_docs=False, is_final_gate=True)
-    assert report["status"] == "PASS"
+    assert report["status"] == "PASS" and called == []
+    assert report["supervisors"]["metric_registration"] == {"status": "PASS", "issues": []}
 
 
 def test_gate_3_does_not_send_a_missing_pdf_back_to_the_writer(tmp_path: Path):
@@ -138,7 +127,7 @@ def test_mock_queue_does_not_compile_pdf(tmp_path: Path):
     assert orch._pdf_failure_report() is None
 
 
-def test_edge_scoped_verification_skips_symbolic_auditor_for_v1(tmp_path: Path):
+def test_edge_scoped_verification_skips_the_pointer_compiler_for_v1(tmp_path: Path):
     adk_dir = _clone_adk_env(tmp_path)
     orch = NeuroSymbolicOrchestrator(adk_root=adk_dir, enable_layer4=True, include_docs=True, provider="mock")
 
@@ -156,8 +145,8 @@ def test_edge_scoped_verification_skips_symbolic_auditor_for_v1(tmp_path: Path):
     }
     report_v1 = orch._run_verification_step(v1_task, include_docs=True, is_final_gate=False)
     assert report_v1["status"] == "PASS"
-    assert report_v1["supervisors"]["symbolic_auditor"]["status"] == "SKIPPED_OUT_OF_EDGE_SCOPE"
-    assert report_v1["supervisors"]["redteam_critic_guard"]["status"] == "SKIPPED_OUT_OF_EDGE_SCOPE"
+    assert report_v1["supervisors"]["pointer_compiler"]["status"] == "SKIPPED_OUT_OF_EDGE_SCOPE"
+    assert report_v1["supervisors"]["metric_registration"]["status"] == "PASS"
 
 
 def test_a_task_passes_despite_a_broken_file_it_does_not_own(tmp_path: Path) -> None:
@@ -207,21 +196,32 @@ def test_cross_role_writes_are_logged(tmp_path: Path) -> None:
     assert kinds["CROSS_ROLE_WRITE"]["files"] == ["game.py"]
 
 
-def test_the_red_team_is_not_called_while_the_harness_already_fails_the_defense(tmp_path: Path) -> None:
-    """03 of 1.12: 15 red team calls at ~120k tokens while one typed number failed every defense; it is heard only
-    after a defense that passes (§LIII S9)."""
-    orch = _setup_test_orchestrator(tmp_path)
-    tasks = [{"task_id": "T5", "target_node": "thesis.md", "assigned_agent": "seed_writer", "status": "DONE"}]
-    orch.task_queue_path.write_text(json.dumps(tasks), encoding="utf-8")
-    (orch.workspace_dir / "thesis.md").write_text("# Wstęp\nWynik: \\ref_csv{results.csv:accuracy}.\n", encoding="utf-8")
-    called: list[str] = []
+def test_the_red_team_sees_the_hypothesis_status_and_what_the_review_settled(tmp_path: Path) -> None:
+    """§LIX.2 pt 4: the red team checks code, results and text agree; what the code computed of the hypothesis and what
+    the final reviewer already settled are given, not reopened. It reads in the review round, after the reviewer (§LX)."""
+    import shutil
 
-    def agent(md, *_a, **_k):
-        called.append(Path(md).name)
-        return {"status": "ok", "output": {"status": "PASS", "issues": []}}
+    from adk.orchestrator import NeuroSymbolicOrchestrator
+    from adk.tools.verification.hypothesis import CONFIRMED
 
-    orch._call_agent = agent
-    report = orch._run_verification_step(tasks[-1], include_docs=True, is_final_gate=True)
-    assert report["status"] == "FAIL" and "redteam_critic_guard.md" not in called
-    val_data = json.loads(orch.validation_report_path.read_text(encoding="utf-8"))
-    assert val_data["supervisors"]["redteam_critic_guard"]["skipped"] == "defense_fails"
+    src_adk = Path(__file__).resolve().parent.parent.parent / "adk"
+    dst_adk = tmp_path / "adk"
+    for part in ("state", "agents", "tools"):
+        shutil.copytree(src_adk / part, dst_adk / part)
+    ws = dst_adk / "workspace"
+    ws.mkdir(parents=True, exist_ok=True)
+    (ws / "config.py").write_text("ALPHA = 0.1\n", encoding="utf-8")
+    (ws / "results.csv").write_text("method,metric,value,std_dev,n_runs\nbaseline,score,0.5,0.01,5\nproposed,score,0.9,0.01,5\n", encoding="utf-8")
+    (ws / "thesis.md").write_text("## Rozdział 1: Wstęp\nCel \\ref_ast{config.py:ALPHA}.\n", encoding="utf-8")
+    orch = NeuroSymbolicOrchestrator(adk_root=dst_adk, enable_layer4=False, include_docs=True, provider="mock")
+    hypothesis = {"method": "proposed", "baseline": "baseline", "metric": "score", "better": "higher"}
+    orch.blueprint_path.write_text(json.dumps({"hypothesis": hypothesis, "metrics": ["score"]}), encoding="utf-8")
+    orch._review_settled = ["Rozdział 1 nie podaje celu."]
+    sent: dict[str, dict] = {}
+    orch._call_agent = lambda md, payload, **_kw: sent.setdefault(Path(md).stem, payload) and None or {"status": "ok", "output": {"findings": []}}
+    assert orch._review_thesis(_RunState(user_prompt="", max_retries=1, multi_cycle_waves=False)) is False
+    assert list(sent) == ["thesis_reviewer", "redteam_critic_guard"]
+    payload = sent["redteam_critic_guard"]
+    assert payload["hypothesis_status"]["status"] == CONFIRMED and payload["settled"] == ["Rozdział 1 nie podaje celu."]
+    assert {"code_files", "csv_files", "compiled_docs", "declared_metrics", "metric_registration_findings"} <= set(payload)
+    assert "Cel" in payload["compiled_docs"]["thesis.md"]

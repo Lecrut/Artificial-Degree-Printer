@@ -17,6 +17,7 @@ from adk.tools.evolution import (
     split_agent,
 )
 from adk.tools.evolution.agent_mutator import learned_rules_of, rule_rejection_reason
+from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import (
     _KNOWN_EVOLUTION_ACTIONS,
     _NON_GENERAL_RULE,
@@ -26,6 +27,7 @@ from adk.orchestration.common import (
 _PLANNING_AUTHORS = ("task_planner", "plan_outline", "plan_module")
 AGENT_PROMPT_CHARS = 12000
 MAX_SPLIT_CHILDREN = 5  # one agent per chapter role at most (introduction … conclusions)
+MAX_AUTHOR_OPTIONS = 4
 
 # Role words every prompt may use; naming them is not naming a file of this project.
 _GENERIC_NAMES = {"__init__", "main", "test", "tests", "config", "core", "utils", "init", "setup"}
@@ -61,12 +63,29 @@ class EvolutionMixin:
         # `tictoc_game.py` stay forbidden.
         return {n for n in names if n.lower() not in _GENERIC_NAMES and _looks_like_identifier(n)}
 
+    def _ask_author_on_pattern(self, decision: dict[str, Any], failed_agent: str) -> dict[str, Any]:
+        """The architect's `HITL`: a contradiction no agent can settle goes to the author as a question with options; the
+        answer joins the topic every later agent reads (§LIX.2 pt 5). Before, the question went to a file the viewer
+        never read, and the run either ended paused with nobody asked or went on as if nothing was asked."""
+        question = str(decision.get("question") or "").strip()
+        options = list(dict.fromkeys(str(o).strip() for o in decision.get("options") or [] if str(o).strip()))[:MAX_AUTHOR_OPTIONS]
+        if not question or len(options) < 2:
+            self._record_evolution_event({"type": "HITL_UNUSABLE", "failed_agent": failed_agent, "decision": decision})
+            return {"action": "HITL", "decision": "HITL", "answered": False}
+        choice = self._ask_author(question, options, asked_by="evolution_architect", context={"failed_agent": failed_agent})
+        if choice is None:
+            self._record_evolution_event({"type": "HITL_NO_AUTHOR", "failed_agent": failed_agent, "question": question})
+            return {"action": "HITL", "decision": "HITL", "answered": False}
+        self.current_user_prompt += texts.author_decision_during_run(question, choice)
+        self._record_evolution_event({"type": "HITL_ANSWERED", "failed_agent": failed_agent, "question": question, "choice": choice})
+        return {"action": "HITL", "decision": "HITL", "answered": True, "question": question, "choice": choice}
+
     def _run_evolution_step(
         self,
         payload: dict[str, Any],
         tasks_in_memory: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
-        """Invoke Layer 4 Evolution Architect to create/split/mutate agents, promote validators, or trigger HITL."""
+        """Invoke Layer 4 Evolution Architect to create/split/mutate agents, promote validators, or ask the author."""
         # Only the current failure (in `payload`) is sent: past decisions already live in agents' LEARNED RULES;
         # failure_ledger.json stays on disk as an audit log only (re-sending it cost ~20k tokens per call).
         agent_registry = (
@@ -80,6 +99,9 @@ class EvolutionMixin:
             # The planners of a critic's pattern are not in the registry, and the registry is only read to find an agent.
             **({} if payload.get("source") == "planning_critic" else {"agent_registry": agent_registry}),
             "agent_failure_count": int(payload.get("agent_failure_count", 1)),
+            # A contradiction only the author can settle is asked (`HITL`) when someone answers: the topic shows what was asked.
+            "author_available": self.ask_author is not None,
+            **({"user_prompt": self.current_user_prompt} if self.ask_author is not None else {}),
             **payload,
         }
         # The agent it is to give a rule sees its prompt as it is now, with the rules it already learned: without it the
@@ -129,15 +151,7 @@ class EvolutionMixin:
             return {"action": "UNKNOWN", "decision": "UNKNOWN", "requested": action}
 
         if action == "HITL":
-            gate = str(decision_out.get("hitl_gate") or "GATE_1_OUTLINE_APPROVAL")
-            hitl_state = self._update_hitl_gate(
-                gate_name=gate,
-                active=True,
-                question=decision_out.get("question", "Wymagana decyzja promotora."),
-                context=enriched_payload,
-            )
-            self._record_evolution_event({"type": "HITL_TRIGGERED", "question": hitl_state["question"], "gate": gate})
-            return {"action": "HITL", "decision": "HITL", "status": "HITL_PAUSED", "hitl": hitl_state}
+            return self._ask_author_on_pattern(decision_out, failed_agent)
 
         if action == "CREATE_AGENT":
             raw_spec = (

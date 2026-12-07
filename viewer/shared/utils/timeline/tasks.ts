@@ -1,6 +1,6 @@
 import type { RunEvent } from '../../types/run'
 import type { EntryStatus } from '../../types/timeline'
-import { list, str } from '../events'
+import { list, num, str } from '../events'
 import { attempt, phaseNow, push, recordLlm, resolveTask, taskEntry, type Builder, type Handler } from './builder'
 import { defenseVerdict } from './review'
 
