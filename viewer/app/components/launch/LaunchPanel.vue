@@ -7,13 +7,18 @@ import { labels } from '~/utils/labels'
 // Start, stop and the console of a benchmark or an own thesis, in a side panel beside the live view: logs and progress at once.
 const open = defineModel<boolean>({ required: true })
 const { status, error, request, start, stop } = useLauncher()
-const { error: queueError, enqueue } = useRunQueue()
+const { error: queueError, enqueue, setPaused } = useRunQueue()
 const { thesis, ready, rename, applyExample } = useOwnThesis()
 const { examples, pending, load } = useExperimentExamples()
 const { smAndDown } = useDisplay()
 const running = computed(() => status.value?.running ?? false)
 const own = ref(false)
 const examplesOpen = ref(false)
+
+// "Start" on a suite goes through the queue; an explicit start also lifts the pause left by a stopped run.
+async function startSuite() {
+  if (await enqueue({ ...request, thesis: null })) await setPaused(false)
+}
 
 function openExamples() {
   examplesOpen.value = true
@@ -40,7 +45,7 @@ function openExamples() {
         v-model:own="own"
         :running="running"
         :thesis-ready="ready"
-        @start="!own && request.tasks.length > 1 ? enqueue({ ...request, thesis: null }) : start(own ? { ...thesis } : null)"
+        @start="!own && request.tasks.length > 1 ? startSuite() : start(own ? { ...thesis } : null)"
         @stop="stop"
         @enqueue="enqueue({ ...request, thesis: own ? { ...thesis } : null })"
         @rename="rename"

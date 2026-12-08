@@ -33,6 +33,14 @@ def hypothesis_problems(hypothesis: Any, metrics: list[str]) -> list[str]:
     return found
 
 
+def hypothesis_methods(hypothesis: Any) -> list[str]:
+    """The methods the hypothesis compares (`method`, `baseline`): the method names the plan declares, as `metrics`
+    declares the metrics (B4, 7.12)."""
+    if not isinstance(hypothesis, dict):
+        return []
+    return list(dict.fromkeys(name for k in ("method", "baseline") if (name := str(hypothesis.get(k) or "").strip())))
+
+
 def changed_constants(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     """The task constants a revised blueprint changed (whitespace aside)."""
     def norm(value: Any) -> Any:

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiAccountQuestionOutline, mdiChartTimelineVariant, mdiConsoleLine, mdiGraphOutline, mdiPlayCircleOutline, mdiPlaylistPlay, mdiPulse, mdiRobotOutline, mdiViewDashboardOutline } from '@mdi/js'
+import { mdiAccountQuestionOutline, mdiChartTimelineVariant, mdiConsoleLine, mdiFileCodeOutline, mdiGraphOutline, mdiPlayCircleOutline, mdiPlaylistPlay, mdiPulse, mdiRobotOutline, mdiViewDashboardOutline } from '@mdi/js'
 import type { CallsFocus } from '#shared/types/calls'
 import { humanExchanges } from '#shared/utils/human'
 import { STOPPED_STATUSES } from '#shared/utils/live'
@@ -55,6 +55,7 @@ function showCalls(next: CallsFocus) {
         <v-tab value="timeline" :prepend-icon="mdiChartTimelineVariant" :text="labels.tabs.timeline" />
         <v-tab value="graph" :prepend-icon="mdiGraphOutline" :text="labels.tabs.graph" :disabled="!hypergraph" />
         <v-tab value="agents" :prepend-icon="mdiRobotOutline" :text="labels.tabs.agents" />
+        <v-tab value="files" :prepend-icon="mdiFileCodeOutline" :text="labels.tabs.files" :disabled="!hypergraph" />
       </v-tabs>
       <v-tabs-window v-model="tab">
         <v-tabs-window-item value="overview">
@@ -79,6 +80,8 @@ function showCalls(next: CallsFocus) {
           <GraphHypergraphPanel v-if="hypergraph" :hypergraph="hypergraph" :events="events" :active="tab === 'graph'" :at="at" />
         </v-tabs-window-item>
         <v-tabs-window-item value="agents"><AgentsPanel :at="at" :focus="focusCalls" :live-stamp="traceStamp" /></v-tabs-window-item>
+        <!-- The files are read again with every batch of events, only while their tab is open. -->
+        <v-tabs-window-item value="files"><FilesPanel :at="at" :hypergraph="hypergraph" :stamp="tab === 'files' ? events.length : 0" /></v-tabs-window-item>
       </v-tabs-window>
     </template>
   </div>

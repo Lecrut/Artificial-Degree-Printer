@@ -307,6 +307,13 @@ def metric_not_declared(metric: str) -> str:
     return f"Metric '{metric}' was measured but not declared in the plan."
 
 
+def method_not_measured(method: str, measured: list[str]) -> str:
+    return (
+        f"Method '{method}' of the plan's hypothesis is no `method` of results.csv (it has: {', '.join(measured)}): "
+        f"write its rows under the name '{method}', as declared."
+    )
+
+
 # --- thesis chapters --------------------------------------------------------------------------------------------------
 MISSING_CHAPTERS = "Incomplete thesis: missing chapters in thesis.md"
 
@@ -574,6 +581,18 @@ def write_section_task(description: str, number: str, title: str, focus: str, fi
     return " ".join(parts)
 
 
+def write_function_task(description: str, symbol: str, k: int, n: int) -> str:
+    """One call of a module written one function per answer, the way a chapter is written by section: the function
+    it implements and that the other stubs stay."""
+    return (
+        f"{description}\nThis call implements ONLY `{symbol}` (function {k} of {n} still to implement in this module). "
+        f"The module as it is now is in `existing_content`: return one 'ast_edits' entry for `{symbol}` with its whole "
+        "implementation, keeping its signature and docstring. You may add private helper functions it needs (each its "
+        "own 'ast_edits' entry). Leave every other stub as it is: each is implemented in its own call; calling one is "
+        "fine, its signature already holds."
+    )
+
+
 def revise_section_task(description: str, number: str, title: str) -> str:
     """One call of a repair or a review round, for one section its findings name (§LVI P1/P7)."""
     return (
@@ -636,6 +655,15 @@ def chapter_left_stale(vertex: str) -> str:
     )
 
 
+def review_not_held(readers: list[str]) -> dict[str, str]:
+    """A gap of the final review: a reading that got no answer is no acceptance (02 of 6.12: seven 502s accepted it)."""
+    return {
+        "type": "edit_section", "where": "thesis.md",
+        "problem": f"Końcowa recenzja pracy nie odbyła się w całości: {', '.join(readers)} bez odpowiedzi modelu.",
+        "fix": "Wznów przebieg z tego stanu, gdy model odpowiada; praca nie została przez nikogo przeczytana w całości.",
+    }
+
+
 def section_title_not_planned(title: str, allowed: list[str]) -> str:
     return (
         f"The section '{title}' is no chapter of the plan and no numbered subsection (N.k); nothing was saved. "
@@ -659,6 +687,13 @@ def code_audit_finding(kind: str, file: str, function: str, problem: str, fix: s
     )
 
 
+def code_audit_unanswered(file: str) -> str:
+    return (
+        f"CODE_AUDIT_UNANSWERED [{file}]: the code auditor gave no answer, so this module is not verified yet; it is read "
+        "again at the next attempt. Nothing in the code is reported: keep it as it is unless another finding here asks for a change."
+    )
+
+
 PDF_FAILED = "PDF compilation failed"
 
 
@@ -672,6 +707,11 @@ def pdf_error_in_chapter(chapter: int, line: str, error: str) -> str:
 
 def pdf_error_outside_chapters(line: str, error: str) -> str:
     return f"The LaTeX error '{error}' is outside the chapters (title page, abstract or bibliography), at: «{line}»."
+
+
+def chapter_does_not_compile(chapter: int, located: str, error: str) -> str:
+    """B3: the chapter compiled on its own, with the other chapters' text left out."""
+    return f"CHAPTER_DOES_NOT_COMPILE thesis.md#ch{chapter}: compiled on its own, Chapter {chapter} fails LaTeX. {located}\n{error}".rstrip()
 NO_THESIS_FOR_PDF = "There is no thesis.md, nothing to compile to PDF."
 NO_TECTONIC_LOG = "no logs/tectonic.log"
 
@@ -716,14 +756,20 @@ def chapter_pointers_broken(findings: list[str]) -> str:
     )
 
 
-def results_conclusions_changed(was: str, now: str, pointers_broken: bool = False) -> str:
-    """Appended by the harness to a results chapter sent back because the experiment's comparisons changed after it
-    was written (02 of 2026-11-28: the text kept 'the proposed method wins' while its F1 had fallen to 0.0)."""
+def cited_value_change(pointer: str, was: str | None, now: str) -> str:
+    return f"{pointer}: {was if was is not None else '(no value yet when written)'} -> {now}"
+
+
+def cited_values_changed(changes: list[str], pointers_broken: bool = False) -> str:
+    """Appended by the harness to a chapter sent back because values it cites changed after it was written (02 of
+    2026-11-28: 'the proposed method wins' while its F1 had fallen to 0.0; 02 of 6.12: the text explained an AUC of
+    0.047 that had become 0.95)."""
     pointers = "repoint the broken pointers listed above" if pointers_broken else "keep the pointers"
     return (
-        "\n\nThe results changed after this text was written. The comparisons it was written against: "
-        f"{was or '(none)'}. The comparisons now: {now or '(none)'}. Rewrite every sentence that compares the methods "
-        f"or judges the thesis so it says what `results.comparisons` says now; {pointers}."
+        "\n\nValues this chapter cites changed after it was written (the pointers show the new values by themselves):\n"
+        + "\n".join(f"- {c}" for c in changes)
+        + "\nRead every sentence that describes, compares or explains these values and make it true for the new ones "
+        f"(what `results.comparisons` says now); leave the sentences that do not depend on them as they are; {pointers}."
     )
 
 

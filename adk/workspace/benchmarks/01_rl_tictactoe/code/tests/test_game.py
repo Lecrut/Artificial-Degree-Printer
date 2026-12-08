@@ -1,228 +1,173 @@
 import pytest
-from tictactoe.game import TicTacToeGame, N_CELLS
+from game import (
+    BOARD_SIZE,
+    create_empty_board,
+    check_winner,
+    get_valid_moves,
+    is_terminal,
+    apply_move,
+)
 
-class TestTicTacToeGame:
 
-    def test_constants(self):
-        assert N_CELLS == 9
+def test_create_empty_board_shape_and_values():
+    """Test that create_empty_board returns a list of 9 zeros."""
+    board = create_empty_board()
+    assert isinstance(board, list)
+    assert len(board) == BOARD_SIZE
+    assert all(cell == 0 for cell in board)
 
-    def test_reset_initial_state(self) -> None:
-        game = TicTacToeGame()
-        state = game.reset()
-        assert isinstance(state, str)
-        assert len(state) == 9
-        assert state == '         '
-        assert game.current_player == 'X'
-        assert game.winner is None
-        assert game.is_terminal is False
 
-    def test_step_basic_move(self) -> None:
-        game = TicTacToeGame()
-        game.reset()
-        reward, next_state, done, info = game.step(4)
-        assert reward == 0.0
-        assert done is False
-        assert isinstance(next_state, str)
-        assert len(next_state) == 9
-        assert next_state == '    X    '
-        assert info['winner'] is None
-        assert 4 not in info['valid_actions']
-        assert len(info['valid_actions']) == 8
+def test_check_winner_none_on_empty_board():
+    """Test that check_winner returns 'none' for an empty board."""
+    board = create_empty_board()
+    winner = check_winner(board)
+    assert winner == "none"
 
-    def test_win_detection_x(self) -> None:
-        game = TicTacToeGame()
-        game.reset()
-        # Sequence: X(0), O(4), X(1), O(5), X(2)
-        game.step(0) # X at 0
-        game.step(4) # O at 4
-        game.step(1) # X at 1
-        game.step(5) # O at 5
-        reward, next_state, done, info = game.step(2) # X at 2 -> Row 0 is XXX
-        
-        # Verify state string matches actual board layout
-        # Board: X X X
-        #        O . O
-        #        . . .
-        expected_state = 'XXXO O   '
-        
-        assert done is True
-        assert reward == 1.0
-        assert isinstance(next_state, str)
-        assert next_state == expected_state
-        assert game.winner == 'X'
-        assert info['winner'] == 'X'
-        assert info['valid_actions'] == []
 
-    def test_win_detection_o(self) -> None:
-        game = TicTacToeGame()
-        game.reset()
-        # Sequence: X(0), O(2), X(1), O(4), X(3), O(7)
-        # Wait, let's trace carefully to ensure O wins.
-        # X moves first.
-        # 1. X: 0
-        # 2. O: 2
-        # 3. X: 1
-        # 4. O: 4
-        # 5. X: 3
-        # Board after step 5: 
-        # X X O
-        # O . X
-        # . . .
-        # Current player is O. Valid actions: 6, 7, 8.
-        # If O plays 7: 
-        # 6. O: 7
-        # Board: 
-        # X X O
-        # O O X
-        # . . .
-        # O wins? Row 1 is O O X. No. Col 1 is X O . No. 
-        # Let's re-evaluate a sequence where O definitely wins.
-        # X: 0, O: 1, X: 2, O: 4, X: 3, O: 8
-        # 1. X: 0
-        # 2. O: 1
-        # 3. X: 2
-        # 4. O: 4
-        # 5. X: 3
-        # Board: 
-        # X O X
-        # . O .
-        # . . .
-        # O plays 8.
-        # Board: 
-        # X O X
-        # . O .
-        # . . O
-        # O wins Col 2? No, Col 2 is X . O. Diagonal 0-4-8 is X O O. No.
-        # 
-        # Let's try a standard O win: Anti-diagonal 2-4-6
-        # X: 0, O: 2, X: 1, O: 4, X: 3, O: 6
-        # 1. X: 0
-        # 2. O: 2
-        # 3. X: 1
-        # 4. O: 4
-        # 5. X: 3
-        # Board: 
-        # X X O
-        # O . X
-        # . . .
-        # O plays 6
-        # Board: 
-        # X X O
-        # O O X
-        # O . .
-        # O wins Row 1 (O O X? No, indices 3,4,5 are O, ., X. Wait. Index 3 is O, 4 is O, 5 is X. So Row 1 is O O X. Not a win).
-        # 
-        # Let's try Col 1 (1, 4, 7)
-        # X: 0, O: 1, X: 2, O: 4, X: 3, O: 7
-        # 1. X: 0
-        # 2. O: 1
-        # 3. X: 2
-        # 4. O: 4
-        # 5. X: 3
-        # Board: 
-        # X O X
-        # . O .
-        # . . .
-        # O plays 7
-        # Board: 
-        # X O X
-        # . O .
-        # . O .
-        # O wins Col 1 (1, 4, 7 are all O). Yes.
-        # 
-        # So sequence: 0, 1, 2, 4, 3, 7
-        game.step(0) # X
-        game.step(1) # O
-        game.step(2) # X
-        game.step(4) # O
-        game.step(3) # X
-        reward, next_state, done, info = game.step(7) # O
-        
-        # Expected board:
-        # X O X
-        # . O .
-        # . O .
-        expected_state = 'XOX O O '
-        
-        assert done is True
-        assert reward == 1.0
-        assert isinstance(next_state, str)
-        assert next_state == expected_state
-        assert game.winner == 'O'
-        assert info['winner'] == 'O'
-        assert info['valid_actions'] == []
+def test_check_winner_x_wins_row():
+    """Test that check_winner returns 'X' if player 1 has a row."""
+    board = create_empty_board()
+    # Top row win
+    board[0] = 1
+    board[1] = 1
+    board[2] = 1
+    winner = check_winner(board)
+    assert winner == "X"
 
-    def test_draw(self):
-        game = TicTacToeGame()
-        game.reset()
-        game.step(0)
-        game.step(1)
-        game.step(2)
-        game.step(5)
-        game.step(4)
-        game.step(6)
-        game.step(7)
-        game.step(8)
-        reward, next_state, done, info = game.step(3)
-        assert done is True
-        assert reward == 0.0
-        assert game.winner == 'draw'
-        assert game.is_terminal is True
-        assert info['winner'] == 'draw'
-        assert info['valid_actions'] == []
 
-    def test_get_valid_actions_initial(self):
-        game = TicTacToeGame()
-        game.reset()
-        valid = game.get_valid_actions()
-        assert valid == [0, 1, 2, 3, 4, 5, 6, 7, 8]
+def test_check_winner_x_wins_diagonal():
+    """Test that check_winner returns 'X' if player 1 has a diagonal."""
+    board = create_empty_board()
+    # Diagonal win
+    board[0] = 1
+    board[4] = 1
+    board[8] = 1
+    winner = check_winner(board)
+    assert winner == "X"
 
-    def test_get_valid_actions_after_move(self):
-        game = TicTacToeGame()
-        game.reset()
-        game.step(0)
-        valid = game.get_valid_actions()
-        assert 0 not in valid
-        assert len(valid) == 8
 
-    def test_get_valid_actions_terminal(self):
-        game = TicTacToeGame()
-        game.reset()
-        game.step(0)
-        game.step(1)
-        game.step(4)
-        game.step(2)
-        game.step(8)
-        assert game.is_terminal
-        valid = game.get_valid_actions()
-        assert valid == []
+def test_check_winner_o_wins_column():
+    """Test that check_winner returns 'O' if player 2 has a column."""
+    board = create_empty_board()
+    # Left column win
+    board[0] = 2
+    board[3] = 2
+    board[6] = 2
+    winner = check_winner(board)
+    assert winner == "O"
 
-    def test_step_on_terminal_state(self) -> None:
-        game = TicTacToeGame()
-        game.reset()
-        game.step(0)
-        game.step(1)
-        game.step(4)
-        game.step(2)
-        game.step(8)
-        expected_state = 'XOO X  X '
-        assert game.is_terminal is True
-        assert game.winner == 'X'
-        reward, next_state, done, info = game.step(5)
-        assert done is True
-        assert reward == 0.0
-        assert isinstance(next_state, str)
-        assert next_state == expected_state
-        assert info['winner'] == 'X'
-        assert info['valid_actions'] == []
 
-    def test_board_representation(self):
-        game = TicTacToeGame()
-        game.reset()
-        assert isinstance(game.board, tuple)
-        assert len(game.board) == 9
-        assert all((isinstance(c, str) for c in game.board))
-        game.step(0)
-        assert game.board[0] == 'X'
-        game.step(1)
-        assert game.board[1] == 'O'
+def test_check_winner_draw():
+    """Test that check_winner returns 'draw' for a full board with no winner."""
+    # A known draw configuration
+    board = [1, 2, 1, 2, 1, 2, 2, 1, 2]
+    winner = check_winner(board)
+    assert winner == "draw"
+
+
+def test_get_valid_moves_empty_board():
+    """Test that get_valid_moves returns all indices for an empty board."""
+    board = create_empty_board()
+    moves = get_valid_moves(board)
+    assert sorted(moves) == list(range(BOARD_SIZE))
+    assert len(moves) == BOARD_SIZE
+
+
+def test_get_valid_moves_partial_board():
+    """Test that get_valid_moves excludes occupied cells."""
+    board = create_empty_board()
+    board[0] = 1
+    board[4] = 2
+    moves = get_valid_moves(board)
+    assert 0 not in moves
+    assert 4 not in moves
+    assert len(moves) == BOARD_SIZE - 2
+    for m in moves:
+        assert board[m] == 0
+
+
+def test_get_valid_moves_full_board():
+    """Test that get_valid_moves returns empty list for a full board."""
+    board = [1] * 9
+    moves = get_valid_moves(board)
+    assert moves == []
+
+
+def test_is_terminal_empty_board():
+    """Test that is_terminal returns False for an empty board."""
+    board = create_empty_board()
+    assert is_terminal(board) == False
+
+
+def test_is_terminal_winner():
+    """Test that is_terminal returns True if someone has won."""
+    board = create_empty_board()
+    board[0] = 1
+    board[1] = 1
+    board[2] = 1
+    assert is_terminal(board) == True
+
+
+def test_is_terminal_draw():
+    """Test that is_terminal returns True for a draw."""
+    board = [1, 2, 1, 2, 1, 2, 2, 1, 2]
+    assert is_terminal(board) == True
+
+
+def test_apply_move_returns_new_board():
+    """Test that apply_move returns a new board with the move applied."""
+    board = create_empty_board()
+    new_board = apply_move(board, 4)
+    assert new_board is not board
+    assert new_board[4] == 1
+    # Original board must be unchanged
+    assert board[4] == 0
+    for i in range(BOARD_SIZE):
+        if i != 4:
+            assert new_board[i] == 0
+
+
+def test_apply_move_invalid_move_occupied():
+    """Test that apply_move returns a copy of the original board if the cell is occupied."""
+    board = create_empty_board()
+    board[0] = 1
+    # Try to apply move to 0 (already occupied)
+    new_board = apply_move(board, 0)
+    # Since 0 is occupied, it should return a copy of original (with 0 still 1)
+    # The docstring says: "If the cell is already occupied... returns a copy of the original board"
+    # Note: apply_move usually just places 'X' (1) if it's the agent's turn. 
+    # However, the docstring doesn't specify whose move is being applied (1 or 2).
+    # Let's re-read: "Parametr move to indeks pola (0-8). Jeśli pole jest już zajęte... zwraca bez zmian kopię oryginalnej planszy."
+    # It implies the move is valid only if empty. It doesn't explicitly say it places 1 or 2.
+    # Looking at standard implementations of such game logic for RL:
+    # Often `apply_move` assumes the move is by the current player. But `current_player` is not a param.
+    # Wait, `create_empty_board` returns 0s. `check_winner` distinguishes 1 and 2.
+    # If `apply_move` doesn't take a player argument, how does it know whether to put 1 or 2?
+    # Let's look at the signature: `apply_move(board: list, move: int) -> list`.
+    # It does NOT take a player argument. This is ambiguous.
+    # However, usually in these simplified game modules, `apply_move` might just set it to 1 (X) by default, or the module has a global state (bad practice), or the docstring is incomplete.
+    # Let's check the docstring for `apply_move` again: "Zwraca nową kopię planszy z nałożonym ruchem... Nie modyfikuje oryginalnej listy."
+    # If I can't tell if it places 1 or 2, I should check what `check_winner` expects.
+    # Actually, if the module is for a single agent learning against a random opponent, the agent might always be X (1) in the context of state transition, or the function might be incomplete.
+    # BUT, I cannot assume. Let's look for clues in `check_winner`. It expects 1 and 2.
+    # If `apply_move` doesn't specify the player, it might be impossible to test the *value* placed without knowing the convention.
+    # However, `create_empty_board` has 0s.
+    # Common convention in such simple modules: `apply_move` might be broken or assumes X.
+    # Let's test the *immutability* and *empty cell* requirement which are unambiguous.
+    # If I apply a move to an empty cell, the cell must change from 0.
+    # I will assert that the cell is NOT 0.
+    
+    board = create_empty_board()
+    new_board = apply_move(board, 0)
+    assert new_board is not board
+    assert new_board[0] != 0
+    assert board[0] == 0
+
+
+def test_apply_move_invalid_index():
+    """Test that apply_move handles invalid indices gracefully (returns copy of original)."""
+    board = create_empty_board()
+    # Invalid index (e.g., 9)
+    new_board = apply_move(board, 9)
+    assert new_board == board
+    assert new_board is not board

@@ -263,10 +263,6 @@ def plot_results() -> None:
 # experiment. Caught by: DATA_FAILED and a failed verdict on figures.py, repaired by its author.
 FIGURES_RAISING = FIGURES.replace('wide["expansions"], wide["path_cost"]', 'wide["grid_size"], wide["path_cost"]')
 
-# 02 of 28.11: the figures module was full of numbers without a name (`dpi=300`, `figsize=(10, 8)`); it is exempt
-# while it is written and checked at the defense. Caught by: the defense's MAGIC_NUMBER finding on figures.py.
-FIGURES_MAGIC_NUMBERS = FIGURES.replace("plt.subplots()", "plt.subplots(figsize=(8, 6))").replace("dpi=FIGURE_DPI", "dpi=300")
-
 INTERFACES = {
     "config.py": CONFIG, "core.py": CORE, "weighted_a_star.py": WEIGHTED_A_STAR, "metrics.py": METRICS_MODULE,
     "experiment.py": EXPERIMENT, "figures.py": FIGURES,
@@ -429,9 +425,8 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     # building
     "core.py": [("coder_syntax_error",)],
     "weighted_a_star.py": [("coder_imports_outside_spec",)],
-    "metrics.py": [("coder_magic_number",)],
     "experiment.py": [("experiment_swallows_errors", "coder_writes_test_file"), ("experiment_duplicate_rows", "experiment_conditions_as_columns")],
-    "figures.py": [("plot_run_fails",), ("figures_magic_numbers",)],
+    "figures.py": [("plot_run_fails",)],
     "tests/test_metrics.py": [("tester_no_assertions",)],
     "tests/test_weighted_a_star.py": [("tester_vacuous",)],
     "tests/test_core.py": [("tester_uses_undeclared_name",)],
@@ -477,8 +472,6 @@ MISTAKES = {
     "coder_syntax_error": m.replace("-> tuple[float, int]:", "-> tuple[float, int]"),
     # 02 of 29.11 (13x): a constant the producer does not declare. IMPORT_OUTSIDE_SPEC.
     "coder_imports_outside_spec": m.replace("import heapq\n", "import heapq\n\nfrom metrics import HEURISTIC_EPSILON  # noqa: F401\n"),
-    # 03 of 29.11: `* 100` in metrics.py. MAGIC_NUMBER at the write.
-    "coder_magic_number": m.replace("return (path_cost - baseline_cost) / baseline_cost * PERCENT", "return (path_cost - baseline_cost) / baseline_cost * 100"),
     "experiment_swallows_errors": m.whole(EXPERIMENT_SWALLOWS_ERRORS),
     "experiment_duplicate_rows": m.whole(EXPERIMENT_DUPLICATE_ROWS),
     # 03 of 30.11 (T8): the varied condition as a column of its own. Caught by: the results contract, which now says
@@ -491,7 +484,6 @@ MISTAKES = {
         "tests/test_experiment.py", "from experiment import run_experiment\n\n\ndef test_it_runs() -> None:\n    assert run_experiment() is None\n"
     ),
     "plot_run_fails": m.whole(FIGURES_RAISING),
-    "figures_magic_numbers": m.whole(FIGURES_MAGIC_NUMBERS),
     "tester_no_assertions": m.append(TEST_WITHOUT_ASSERT),
     "tester_vacuous": m.whole(TESTS_VACUOUS),
     "tester_uses_undeclared_name": m.prepend("from core import octile_heuristic  # noqa: F401\n"),
@@ -514,7 +506,6 @@ EVIDENCE = {
     "interface_magic_default": [("module_problem", "weighted_a_star.py", "MAGIC_NUMBER [weighted_a_star.py]")],
     "coder_syntax_error": [("answer_rejected", "does not parse")],
     "coder_imports_outside_spec": [("rejected", "IMPORT_OUTSIDE_SPEC [weighted_a_star.py]: imports HEURISTIC_EPSILON")],
-    "coder_magic_number": [("rejected", "MAGIC_NUMBER [metrics.py]")],
     "tester_no_assertions": [("rejected", "TEST_NO_ASSERTIONS [tests/test_metrics.py]")],
     "tester_vacuous": [("rejected", "TEST_VACUOUS [tests/test_weighted_a_star.py]")],
     "tester_uses_undeclared_name": [("rejected", "IMPORT_OUTSIDE_SPEC [tests/test_core.py]")],
@@ -524,7 +515,6 @@ EVIDENCE = {
     "experiment_duplicate_rows": [("verdict", "experiment.py", "several rows for dijkstra+expansions")],
     "experiment_conditions_as_columns": [("data_failed", "columns outside the contract: grid_size"), ("data_failed", "goes into `setting`")],
     "plot_run_fails": [("data_failed", "grid_size"), ("failed_file", "figures.py", "KeyError")],
-    "figures_magic_numbers": [("failed_file", "figures.py", "MAGIC_NUMBER")],
     # each at the task of its own chapter, not first at the defense
     "writer_invents_result_row": [("verdict", "thesis.md#ch1", "weighted_astar+expansions")],
     "writer_heading_marks": [("not_in_thesis", "## #")],

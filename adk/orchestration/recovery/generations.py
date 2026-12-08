@@ -192,7 +192,7 @@ class RecoveryMixin:
                 kind = "naprawa bez postępu" if bug.get("source") == "agent" else "błąd harnessu"
                 _add(kind, f"{task.get('task_id')}: {bug.get('reason', '')} Pliki: {bug.get('files_in_error') or bug.get('file')}")
 
-        thesis_md = self.workspace_dir / "thesis.md"
+        thesis_md = self.workspace_dir / THESIS_FILE
         if self.include_docs and thesis_md.exists() and gaps:
             lines = [
                 "Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. "

@@ -59,6 +59,27 @@ def _cabbage_headers(*, stream: bool = False) -> dict[str, str]:
     return headers
 
 
+def context_options(provider: str) -> dict[str, int]:
+    """The window (`num_ctx`) and the answer budget (`num_predict`) of an Ollama-served provider; `cabbage` may set
+    its own, else it takes Ollama's."""
+    own = "CABBAGE" if provider == "cabbage" else "OLLAMA"
+    return {
+        "num_ctx": int(os.environ.get(f"{own}_NUM_CTX") or os.environ.get("OLLAMA_NUM_CTX") or "32768"),
+        "num_predict": int(os.environ.get(f"{own}_NUM_PREDICT") or os.environ.get("OLLAMA_NUM_PREDICT") or "8192"),
+    }
+
+
+def context_overflow(provider: str, system_prompt: str, user_prompt: str) -> dict[str, int] | None:
+    """{est_tokens, num_predict, num_ctx} when the prompt and the answer budget exceed the window (~3.5 characters per
+    token): Ollama then cuts the prompt silently from its start, where the instructions are. None when it fits, or for
+    a provider with no such window."""
+    if provider not in ("ollama", "cabbage"):
+        return None
+    options = context_options(provider)
+    est_tokens = int((len(user_prompt) + len(system_prompt)) / 3.5)
+    return {"est_tokens": est_tokens, **options} if est_tokens + options["num_predict"] > options["num_ctx"] else None
+
+
 class LLMConnectionManager:
     """Unified connector for Google Gemini API, local Ollama, and deterministic fallback."""
 
@@ -272,10 +293,7 @@ class LLMConnectionManager:
         VRAM the two models cannot share the GPU, so every switch reloaded one of them (12-21 s, 102 times in the
         2026-11-13 run); the large, rarely used model living in RAM keeps both resident (Audit IV §IV.8 W1)."""
         ollama_url = os.environ.get("OLLAMA_URL", "http://localhost:11434/api/generate")
-        options: dict[str, Any] = {
-            "num_ctx": int(os.environ.get("OLLAMA_NUM_CTX", "32768")),
-            "num_predict": int(os.environ.get("OLLAMA_NUM_PREDICT", "8192")),
-        }
+        options: dict[str, Any] = dict(context_options("ollama"))
         num_gpu = os.environ.get(f"HARNESS_OLLAMA_{(model_tier or '').upper()}_NUM_GPU") if model_tier else None
         if num_gpu not in (None, ""):
             options["num_gpu"] = int(num_gpu)
@@ -287,14 +305,6 @@ class LLMConnectionManager:
             "think": False,
             "options": options,
         }
-        # ~3.5 characters per token: a prompt over the window is cut silently from the start by Ollama.
-        est_tokens = int((len(body_dict["prompt"]) + len(system_prompt or "")) / 3.5)
-        if est_tokens + int(options["num_predict"]) > int(options["num_ctx"]):
-            print(
-                f"  [OLLAMA] Szacowany prompt ~{est_tokens} tokenów + {options['num_predict']} na odpowiedź przekracza "
-                f"num_ctx={options['num_ctx']}; początek promptu zostanie ucięty.",
-                flush=True,
-            )
         if system_prompt:
             body_dict["system"] = system_prompt
         req_body = json.dumps(body_dict).encode("utf-8")
@@ -413,17 +423,7 @@ class LLMConnectionManager:
         user_text = user_prompt if user_prompt is not None else combined_prompt
         messages = [{"role": "system", "content": system_prompt}] if system_prompt else []
         messages.append({"role": "user", "content": user_text})
-        options = {
-            "num_ctx": int(os.environ.get("CABBAGE_NUM_CTX") or os.environ.get("OLLAMA_NUM_CTX", "32768")),
-            "num_predict": int(os.environ.get("CABBAGE_NUM_PREDICT") or os.environ.get("OLLAMA_NUM_PREDICT", "8192")),
-        }
-        est_tokens = int((len(user_text) + len(system_prompt or "")) / 3.5)
-        if est_tokens + options["num_predict"] > options["num_ctx"]:
-            print(
-                f"  [CABBAGE] Szacowany prompt ~{est_tokens} tokenów + {options['num_predict']} na odpowiedź przekracza "
-                f"num_ctx={options['num_ctx']}; początek promptu zostanie ucięty.",
-                flush=True,
-            )
+        options = context_options("cabbage")
         body: dict[str, Any] = {
             "model": model_name, "messages": messages, "stream": True, "format": "json",
             "think": os.environ.get("CABBAGE_THINK") == "1", "options": options,

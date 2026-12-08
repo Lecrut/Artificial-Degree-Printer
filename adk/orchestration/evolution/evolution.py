@@ -28,6 +28,7 @@ _PLANNING_AUTHORS = ("task_planner", "plan_outline", "plan_module")
 AGENT_PROMPT_CHARS = 12000
 MAX_SPLIT_CHILDREN = 5  # one agent per chapter role at most (introduction … conclusions)
 MAX_AUTHOR_OPTIONS = 4
+_PY_PATH = re.compile(r"[\w./\\-]+\.py\b")
 
 # Role words every prompt may use; naming them is not naming a file of this project.
 _GENERIC_NAMES = {"__init__", "main", "test", "tests", "config", "core", "utils", "init", "setup"}
@@ -349,7 +350,8 @@ class EvolutionMixin:
         (01 of 29.11: four `HARNESS_BUG_REPORTED` for a minimax that did not prefer the shorter win): repairs stop
         all the same, and the record says so."""
         lines = [line for line in signature.splitlines() if ":" in line]
-        files = sorted({line.split(":")[0] for line in lines})
+        # Only paths: a traceback's head is no file (01 of 6.12 reported `Traceback (most recent call last)` as one).
+        files = sorted(set(_PY_PATH.findall(signature)))
         non_empty = [line.strip() for line in signature.splitlines() if line.strip()]
         prose_rule = bool(non_empty) and all(
             line.startswith(("TYPED_PROJECT_NUMBER", "LITERATURE_NUMBER", "ABSTRACT_MISSING", "FRONT_MATTER_IN_CHAPTER"))

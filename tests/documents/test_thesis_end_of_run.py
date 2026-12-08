@@ -4,6 +4,7 @@ writer's results fit its context."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from adk.benchmarks import get_benchmark_task
@@ -167,9 +168,10 @@ def test_new_results_send_back_a_verified_chapter_whose_pointers_broke_with_the_
 
 
 def test_a_results_chapter_verified_before_any_results_is_checked_when_they_come(tmp_path: Path):
-    """§LI: verified with no conclusions, its fingerprint was None — read as "cites no results" — and never compared."""
+    """§LI: verified with no conclusions, its fingerprint was None — read as "cites no results" — and never compared.
+    Now it holds its pointer with no value yet (D, 7.12), and the first value is a change."""
     orch, _state = _results_chapter(tmp_path, "")
-    assert orch._project_h().edges["N:thesis.md#ch1"].fingerprint == ""
+    assert json.loads(orch._project_h().edges["N:thesis.md#ch1"].fingerprint or "null") == {"\\ref_csv{results.csv:dijkstra+cost:value}": None}
     (orch.workspace_dir / "results.csv").write_text("method,metric,value\ndijkstra,cost,10\nastar,cost,7\n", encoding="utf-8")
     orch._record_data_produced()
     assert orch._project_h().vertices["thesis.md#ch1"].state == "stale"

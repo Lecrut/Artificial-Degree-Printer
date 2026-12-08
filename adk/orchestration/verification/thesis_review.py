@@ -12,12 +12,13 @@ import json
 import re
 from typing import Any
 
+from adk.core.workspace_files import RESULTS_FILE
 from adk.core.models import read_json_state
 from adk.hypergraph import save
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE, _declared_vs_measured_metrics, _RunState
 from adk.orchestration.verification.thesis_checks import chapter_sections
-from adk.tools.building.literature_engine import current_year, planner_view
+from adk.tools.building.literature_engine import current_year, load_papers, planner_view
 from adk.tools.building.thesis_layout import ABSTRACT_FILE
 from adk.tools.verification.hypothesis import hypothesis_status
 from adk.tools.verification.ref_compiler import compile_symbolic_references
@@ -69,6 +70,23 @@ def review_findings(output: Any, chapters: set[int], modules: set[str]) -> tuple
 class ThesisReviewMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
+    def _restore_review_state(self) -> None:
+        """The review's rounds and what they settled, from the run's history (`events.jsonl`) on resume. They lived only
+        in memory: 02 of 6.12 resumed at round 1, read five times instead of the budget and changed the method twice more."""
+        path = self.logger.events_path
+        events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if path.is_file() else []
+        reviewed = [e for e in events if e.get("event") == "THESIS_REVIEWED"]
+        if not reviewed:
+            return
+        sent_back = [e.get("findings") or [] for e in reviewed if not e.get("accepted")]
+        self._review_rounds = len(reviewed)
+        self._review_counts = [len(f) for f in sent_back]
+        self._review_open = reviewed[-1].get("findings") or []
+        if sent_back:
+            self._review_signature = sorted({(f["type"], f["where"]) for f in sent_back[-1]})
+        late = [f for e in events if e.get("event") == "THESIS_REVIEW_METHOD_TOO_LATE" for f in e.get("findings") or []]
+        self._review_settled = list(dict.fromkeys(f["problem"] for f in late))
+
     def _review_thesis(self, state: _RunState) -> bool:
         """One round of the final review. True when it sent work back (the run loop goes on), False when the thesis
         stands: no blocking finding left, the same findings as the round before, or the rounds spent. In the last two
@@ -84,13 +102,21 @@ class ThesisReviewMixin:
         sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
         modules = {v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")}
         method_allowed = rounds < METHOD_CHANGE_ROUNDS
-        accepted, findings = self._read_thesis(sections, modules, method_allowed)
+        unanswered: list[str] = []
+        accepted, findings = self._read_thesis(sections, modules, method_allowed, unanswered)
         # The red team reads in the same round (§LX.2 pt 5), its findings take the same routes, rounds and stop
         # (§XLII.3.7: in 02 of 28.11 it said five times "the proposed method scores 0, the thesis calls it better" at the
         # defense, and nobody acted).
-        if redteam := [f for f in self._redteam_reading(sections, modules) if f not in findings]:
+        if redteam := [f for f in self._redteam_reading(sections, modules, unanswered) if f not in findings]:
             self.logger.log_event("REDTEAM_FINDINGS_HEARD", round=rounds + 1, findings=redteam)
             findings += redteam
+        if unanswered:
+            # A reading without an answer is no reading: no findings from it is not "nothing found" (02 of 6.12: seven
+            # 502s and the thesis was accepted). The review stops here and its absence is a gap of the run.
+            self._review_rounds = rounds + 1
+            self._review_open = [texts.review_not_held(unanswered)]
+            self.logger.log_event("THESIS_REVIEW_UNANSWERED", round=rounds + 1, readings=unanswered)
+            return False
         if not method_allowed and (late := [f for f in findings if f["type"] in _METHOD_TYPES]):
             # A late change of the method would rebuild a verified experiment right before the end (§XLI.11).
             self.logger.log_event("THESIS_REVIEW_METHOD_TOO_LATE", round=rounds + 1, findings=late)
@@ -129,7 +155,7 @@ class ThesisReviewMixin:
         self._send_back(state, findings, rounds + 1)
         return True
 
-    def _redteam_reading(self, sections: dict[int, str], modules: set[str]) -> list[dict[str, str]]:
+    def _redteam_reading(self, sections: dict[int, str], modules: set[str], unanswered: list[str] | None = None) -> list[dict[str, str]]:
         """The red team's reading: only whether code, results and text agree (§LIX.2 pt 4), told what the code computed
         of the hypothesis and what the review settled. Its answer as review findings with a real place (chapters of
         thesis.md, code modules of H); an answer in another shape gives none."""
@@ -139,25 +165,36 @@ class ThesisReviewMixin:
         declared = [str(m) for m in blueprint.get("metrics") or []]
         docs = [d for d in (THESIS_FILE, ABSTRACT_FILE) if (self.workspace_dir / d).is_file()]
         compiled = {d: compile_symbolic_references(self.workspace_dir / d, self.workspace_dir, write_compiled=False).get("compiled_text") or "" for d in docs}
-        status = hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / "results.csv")
-        answer = self._call_agent(
-            self.agents_dir / "verification" / "redteam_critic_guard.md",
-            {
-                "code_files": snapshot["code_files"],
-                "csv_files": snapshot["csv_files"],
-                "compiled_docs": compiled,
-                # The pre-registration: what the plan said it would measure, and what was measured.
-                "declared_metrics": declared,
-                "metric_registration_findings": _declared_vs_measured_metrics(declared, self.workspace_dir),
-                **({"hypothesis_status": status} if status else {}),
-                **({"settled": settled} if (settled := getattr(self, "_review_settled", [])) else {}),
-            },
-            model_tier="SML",
-            provider=self.provider,
-        )
-        return review_findings(answer.get("output") if answer.get("status") == "ok" else None, set(sections), modules)[1]
+        status = hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE)
+        payload = {
+            "code_files": snapshot["code_files"],
+            "csv_files": snapshot["csv_files"],
+            "compiled_docs": compiled,
+            # The pre-registration: what the plan said it would measure, and what was measured.
+            "declared_metrics": declared,
+            "metric_registration_findings": _declared_vs_measured_metrics(declared, self.workspace_dir),
+            **({"hypothesis_status": status} if status else {}),
+            **({"settled": settled} if (settled := getattr(self, "_review_settled", [])) else {}),
+        }
+        parts = [payload]
+        if len(json.dumps(payload, ensure_ascii=False)) > REVIEW_PAYLOAD_CHARS:
+            # One chapter at a time beside the code and the results: the whole was 119-149k characters in 02 of 6.12,
+            # over the 32k window, and the provider cut the start of the prompt (the instructions) in every round.
+            others = {d: text for d, text in compiled.items() if d != THESIS_FILE}
+            parts = [
+                {**payload, "compiled_docs": {THESIS_FILE: f"## Chapter {n}\n{text}", **others}, "part": f"chapter {n}"}
+                for n, text in sorted(chapter_sections(compiled.get(THESIS_FILE, "")).items())
+            ] or [payload]
+        findings: list[dict[str, str]] = []
+        for part in parts:
+            answer = self._call_agent(self.agents_dir / "verification" / "redteam_critic_guard.md", part, model_tier="SML", provider=self.provider)
+            if answer.get("status") != "ok" and unanswered is not None:
+                unanswered.append(f"redteam ({part.get('part', 'całość')})")
+            found = review_findings(answer.get("output") if answer.get("status") == "ok" else None, set(sections), modules)[1]
+            findings += [f for f in found if f not in findings]
+        return findings
 
-    def _read_thesis(self, sections: dict[int, str], modules: set[str], method_allowed: bool) -> tuple[bool, list[dict[str, str]]]:
+    def _read_thesis(self, sections: dict[int, str], modules: set[str], method_allowed: bool, unanswered: list[str]) -> tuple[bool, list[dict[str, str]]]:
         """One reading of the whole thesis when it fits the model's context; otherwise every chapter on its own and the
         whole condensed (each chapter's opening and close), merged: accepted only when every part is (§XLI.11: a long
         thesis overflowed the 32k window, and the provider cuts the *start* of the prompt — the reviewer's instructions)."""
@@ -179,6 +216,8 @@ class ThesisReviewMixin:
         accepted, findings = True, []
         for part in parts:
             answer = self._call_agent(prompt, part, model_tier="LRM", provider=self.provider)
+            if answer.get("status") != "ok":
+                unanswered.append(f"recenzent ({part.get('part', 'całość')})")
             ok, found = review_findings(answer.get("output") if answer.get("status") == "ok" else None, set(sections), modules)
             accepted = accepted and ok
             findings += [f for f in found if f not in findings]
@@ -197,24 +236,17 @@ class ThesisReviewMixin:
             "thesis": compiled.get("compiled_text") or "",
             "chapters": [{k: c[k] for k in ("title", "role") if c.get(k)} for c in chapters],
             "words_per_chapter": {n: len(text.split()) for n, text in sorted(sections.items())},
-            "results": (self.workspace_dir / "results.csv").read_text(encoding="utf-8") if (self.workspace_dir / "results.csv").is_file() else "",
+            "results": (self.workspace_dir / RESULTS_FILE).read_text(encoding="utf-8") if (self.workspace_dir / RESULTS_FILE).is_file() else "",
             "abstract": (self.workspace_dir / ABSTRACT_FILE).read_text(encoding="utf-8") if (self.workspace_dir / ABSTRACT_FILE).is_file() else "",
             "figures": sorted(p.name for p in (self.workspace_dir / "figures").glob("*")) if (self.workspace_dir / "figures").is_dir() else [],
             **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "baseline_source", "metrics", "thesis_type") if blueprint.get(k)},
-            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / "results.csv")) else {}),
+            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE)) else {}),
             **({"literature": planner_view(papers)} if papers else {}),
             "modules": sorted(v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")),
         }
 
     def _literature_cards(self) -> list[dict[str, Any]]:
-        from adk.tools.building.literature_engine import LITERATURE_FILE
-
-        path = self.workspace_dir / LITERATURE_FILE
-        try:
-            papers = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
-        except (OSError, ValueError):
-            papers = []
-        return [p for p in papers if isinstance(p, dict)]
+        return load_papers(self.workspace_dir)
 
     def _send_back(self, state: _RunState, findings: list[dict[str, str]], round_no: int) -> None:
         """A section's findings become one writer task per chapter; a finding about the method or the experiment

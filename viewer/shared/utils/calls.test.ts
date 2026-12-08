@@ -3,6 +3,18 @@ import type { RunEvent } from '../types/run'
 import { parseTraceCalls, toCallDetail } from './calls'
 
 describe('parseTraceCalls', () => {
+  it('marks the call whose prompt exceeded the window', () => {
+    const events: RunEvent[] = [
+      { ts: '1', event: 'LLM_CALL_START', step: 4, agent: 'redteam_critic_guard' },
+      { ts: '2', event: 'CONTEXT_OVERFLOW', step: 4, est_tokens: 40000, num_ctx: 32768 },
+      { ts: '3', event: 'LLM_CALL_END', step: 4, agent: 'redteam_critic_guard', elapsed_s: 9 },
+      { ts: '4', event: 'LLM_CALL_END', step: 5, agent: 'thesis_reviewer', elapsed_s: 3 },
+    ]
+    const [cut, fits] = parseTraceCalls([], events).map(c => c.summary)
+    expect(cut!.overflow).toEqual({ estTokens: 40000, numCtx: 32768 })
+    expect(fits!.overflow).toBeUndefined()
+  })
+
   it('shows an open request on a live run and replaces it once the answer arrives', () => {
     const req = {
       timestamp: '2026-11-25T15:00:00Z',

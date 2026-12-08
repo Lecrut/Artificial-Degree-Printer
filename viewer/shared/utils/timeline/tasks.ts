@@ -70,6 +70,12 @@ const llmCall: Handler = (b, e) => {
   }
 }
 
+// Comes during a call, with its step: it belongs to the entry that holds that call (a task, the review, the defense).
+const overflow: Handler = (b, e) => attempt(b.entries.findLast(x => x.steps?.includes(num(e, 'step'))) ?? current(b, e), {
+  ts: e.ts, kind: 'note', status: 'warn',
+  text: `prompt ~${num(e, 'est_tokens')} tokenów + ${num(e, 'num_predict')} na odpowiedź przekracza okno ${num(e, 'num_ctx')} (${str(e, 'model')}): początek ucięty`,
+})
+
 export const taskHandlers: Record<string, Handler> = {
   TASK_WAITING: waiting,
   TASK_REQUEUED: requeued,
@@ -80,6 +86,7 @@ export const taskHandlers: Record<string, Handler> = {
   TASK_DEFERRED: finish('waiting'),
   LLM_CALL_START: llmCall,
   LLM_CALL_END: llmCall,
+  CONTEXT_OVERFLOW: overflow,
   ANSWER_CUT_OFF: note('fail', 'rejected', e => `odpowiedź ucięta na limicie modelu (${num(e, 'chars')} znaków)`),
   BUILDER_ANSWER_REJECTED: note('fail', 'rejected', e => `odpowiedź odrzucona: ${lastLine(str(e, 'error')).slice(0, 300)}`),
   SPEC_WRITE_REJECTED: note('fail', 'rejected', e => `zapis odrzucony: ${[...list(e, 'violations'), ...list(e, 'refusals')][0] ?? ''}`),

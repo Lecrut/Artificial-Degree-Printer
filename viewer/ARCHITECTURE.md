@@ -152,8 +152,9 @@ Zasady:
 
 - **Przegląd** (nagłówek przebiegu, `v-card` + `v-chip`): status, czas, liczniki z `TaskSummary`.
 - **Hipergraf**: dwa widoki — graf (Cytoscape w `ClientOnly`, klik w worek wygasza wszystko poza jego członkami) i macierz incydencji (`shared/utils/incidence.ts`: wiersze = wierzchołki, kolumny = worki, chip roli P/C/T/O/X, obrys = członek dopisany z obserwacji); wierzchołki = pliki/rozdziały (kolor stanu), worki = romby (I/R/N), krawędzie z rolą; panel szczegółów (`v-navigation-drawer location="end"`) dla klikniętego elementu; `v-slider` odtwarzania — stany wierzchołków po `VERTEX_STATE` do wybranej chwili.
-- **Agenci**: `v-data-table` wywołań (krok, agent, model, czas, zadanie, werdykt, decyzja; na żywo domyślnie od najnowszego kroku na górze, wraz z aktualnie trwającym wywołaniem `request` ze statusem „w toku”); szczegóły w `v-dialog`: payload i odpowiedź jako drzewo (`v-treeview`), prompt systemowy zwinięty.
+- **Agenci**: `v-data-table` wywołań (krok, agent, model, czas, zadanie, werdykt, decyzja; na żywo domyślnie od najnowszego kroku na górze, wraz z aktualnie trwającym wywołaniem `request` ze statusem „w toku”; wywołanie, którego prompt przekroczył okno modelu (`CONTEXT_OVERFLOW` z krokiem), ma chip „ucięty prompt”, a oś czasu notatkę we wpisie tego wywołania); szczegóły w `v-dialog`: payload i odpowiedź jako drzewo (`v-treeview`), prompt systemowy zwinięty.
 - **Praca**: `thesis.md` przez markdown-it z wyróżnionymi wskaźnikami `\ref_*` (`v-chip` w treści), `results.csv` w `v-data-table`, rysunki, link do PDF.
+- **Pliki** (też na żywo): moduły i testy projektu z wierzchołków H (`shared/utils/projectFiles.ts`) ze stanem, flagą „szkielet” (same `...`/`NotImplementedError`) albo „brak pliku”, licznik „X z Y napisanych” i podgląd treści z numerami linii. Kod czytany przez `/file` z `code/` (historia) albo `workspace/` (na żywo); na żywo `useProjectFiles` odświeża się z każdą paczką zdarzeń, gdy zakładka jest otwarta.
 
 ## 9. Na żywo i Uruchom
 
@@ -221,7 +222,7 @@ viewer/
     utils/
       timeline/             # buildTimeline: builder, plan, tasks, misc
       events, json, summary, replay, graph, incidence, roles, states, colors, format,
-      historyStats, audit, changelogDays, live, markdown, csv, jsonTree, compare (runProfile, valueAt, klucze, kolory)
+      historyStats, audit, changelogDays, live, markdown, csv, jsonTree, projectFiles, compare (runProfile, valueAt, klucze, kolory)
   server/
     utils/sources/          # RunSource: gitSource (git show), fsSource (results, live), types, index
     utils/                  # repo (git), runLayout, runBundle, legacySummary, history, calls, changelog, live, launcher, params
@@ -241,11 +242,12 @@ viewer/
                             # ElementDetails, ElementDialog, ElementBody, VertexDetails, BagDetails
       agents/               # AgentsPanel, CallsTable, CallPreview, CallDialog, JsonTree
       thesis/               # ThesisPanel, ThesisDocument, ResultsTable, FigureGallery
+      files/                # FilesPanel, FilesList, FilesViewer
       live/                 # NowCard, TaskBoard, TaskDialog
       launch/               # LaunchForm, ConsoleTail
     composables/            # useHistory, useHistoryDashboard, useChangelog, useRunBundle, useTimeline,
                             # useHypergraphReplay, useGraphElement, useGraphStyle, useCytoscape, useAgentCalls,
-                            # useCallDetail, useThesis, useLiveRun, useLauncher, useListDialog, useArrowKeys, useSecondsSince,
+                            # useCallDetail, useThesis, useProjectFiles, useLiveRun, useLauncher, useListDialog, useArrowKeys, useSecondsSince,
                             # useCompare (wybór w ?runs=), useChartInk, useCommandPalette
     utils/                  # labels (+ labelParts/), icons, runUrls, nav (lista stron), chartOptions, compareMetrics, echarts
   stories/                  # Storybook: *.stories.ts, fixtures/ z przebiegu 18.11

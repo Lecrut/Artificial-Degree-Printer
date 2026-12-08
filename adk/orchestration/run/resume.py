@@ -43,6 +43,8 @@ class ResumeMixin:
                 vertex.attempts = 0
         save(h, self.hypergraph_path)
         write_json_state(self.task_queue_path, tasks)
+        self._restore_review_state()  # the review's budget is the thesis's, not the process's
+        self._restore_code_audit_state()  # the code audit's open findings are the module's, not the process's
 
         verified = sorted(v.id for v in h.vertices.values() if v.state == "verified")
         counts: dict[str, int] = {}

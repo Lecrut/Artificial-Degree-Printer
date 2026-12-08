@@ -94,6 +94,29 @@ def test_a_long_thesis_is_read_in_parts_and_a_late_reading_does_not_change_the_m
     assert all(p["can_change_method"] is False and isinstance(p.get("current_year"), int) for p in seen)
 
 
+def test_the_red_team_reads_a_long_thesis_one_chapter_at_a_time_beside_the_code(tmp_path: Path, monkeypatch) -> None:
+    """02 of 6.12: the red team got 119-149k characters at once, over the 32k window, and read a cut prompt every round."""
+    from adk.orchestration.common import _RunState
+    from adk.orchestration.verification import thesis_review
+    from tests.support.failed_vertex_project import _planned
+
+    orch, _h = _planned(tmp_path)
+    (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1: Wstęp\nTekst.\n\n## Rozdział 2: Wyniki\nTekst.\n", encoding="utf-8")
+    monkeypatch.setattr(thesis_review, "REVIEW_PAYLOAD_CHARS", 10)
+    read: list[dict] = []
+
+    def agent(prompt, payload, *_a, **_k):
+        if "redteam" in str(prompt):
+            read.append(payload)
+        return {"status": "ok", "output": {"verdict": "ACCEPT", "findings": []}}
+
+    orch._call_agent = agent
+    orch._review_thesis(_RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[]))
+    assert [p["part"] for p in read] == ["chapter 1", "chapter 2"]
+    assert all("code_files" in p and list(p["compiled_docs"]) == ["thesis.md"] for p in read)
+    assert read[1]["compiled_docs"]["thesis.md"].startswith("## Chapter 2\n")
+
+
 def test_the_red_team_is_heard_its_finding_sends_the_chapter_back(tmp_path: Path) -> None:
     """02 of 28.11: the red team said five times that the proposed method scores 0 while the thesis calls it better;
     as a warning nobody acted on it (§XLII.3.7). It reads in the review round (§LX), and its finding sends the chapter
@@ -196,6 +219,26 @@ def test_a_method_finding_cut_as_too_late_is_settled_for_the_next_readings(tmp_p
     assert "settled" not in payloads[0] and payloads[1]["settled"] == ["No ablation of the subspaces."]
 
 
+def test_a_resumed_run_goes_on_with_the_rounds_and_the_settled_findings_of_the_review(tmp_path: Path) -> None:
+    """02 of 6.12: the resumed run read from round 1 again, five readings in all and two more changes of the method."""
+    from adk.orchestration.verification import thesis_review
+
+    late = {"type": "new_experiment", "where": "", "problem": "No ablation of the subspaces.", "fix": "Add one."}
+    orch, state, _ = _reviewing(tmp_path, [[late, _edit("a")], [_edit("b")]])
+    orch.logger.events_path.parent.mkdir(parents=True, exist_ok=True)
+    orch.logger.events_path.write_text("", encoding="utf-8")  # the history of this run only, as a resumed task has
+    orch._review_rounds = thesis_review.METHOD_CHANGE_ROUNDS
+    orch._review_thesis(state)
+    for name in ("_review_rounds", "_review_counts", "_review_signature", "_review_settled", "_review_open"):
+        delattr(orch, name)  # what a new process starts with
+
+    orch._restore_review_state()
+
+    assert orch._review_rounds == 1  # the one reading in the history (the round set by hand was not logged)
+    assert orch._review_counts == [1] and orch._review_signature == [("edit_section", "thesis.md#ch1")]
+    assert orch._review_settled == ["No ablation of the subspaces."]
+
+
 def test_without_papers_a_finding_asking_for_citations_is_dropped(tmp_path: Path) -> None:
     """§LVI P6: with an empty pool the reviewer asked five rounds in a row for citations the writer could not give."""
     literature = {"type": "missing_literature", "where": "thesis.md#ch1", "problem": "No citations.", "fix": "Cite."}
@@ -242,3 +285,22 @@ def test_a_review_that_never_converges_stops_and_revises_only_the_named_sections
     asked = [str(r["user_payload"]["task"]["description"]) for r in review_calls
              if r.get("phase") == "request" and str((r.get("user_payload") or {}).get("task", {}).get("task_id", "")).startswith("V")]
     assert asked and all("revises ONLY section" in d and ".2 (" in d for d in asked)  # one section per round, never all
+
+
+def test_a_review_without_an_answer_is_a_gap_not_an_acceptance(tmp_path: Path) -> None:
+    """02 of 6.12: the reviewer got 502 seven times, said nothing, and the thesis was accepted (`accepted = not
+    findings`). A reading that did not happen is recorded as an open gap of the review, and the run ends with gaps."""
+    from adk.orchestration.common import _RunState
+    from tests.support.failed_vertex_project import _planned
+
+    orch, _h = _planned(tmp_path)
+    (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1: Wstęp\nMetoda jest lepsza.\n", encoding="utf-8")
+    orch.logger.events_path.write_text("", encoding="utf-8")
+    orch._call_agent = lambda prompt, *_a, **_k: (
+        _NO_REDTEAM_FINDINGS if "redteam" in str(prompt) else {"status": "error", "error": "timeout", "output": {}}
+    )
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[])
+    assert orch._review_thesis(state) is False and state.tasks == []
+    [gap] = orch._review_open
+    assert "nie odbyła się" in gap["problem"]
+    assert any(e.get("event") == "THESIS_REVIEW_UNANSWERED" for e in _events(orch, 0))

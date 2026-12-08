@@ -1,152 +1,91 @@
 import numpy as np
 import pytest
-from data_generator import generate_data
-import research_parameters as rp
+from src.data_generator import generate_synthetic_data
+from academic_blueprint.parameters import (
+    N_CHANNELS,
+    N_TIMESTEPS,
+    N_SAMPLES,
+    ANOMALY_RATIO,
+)
 
 
-def test_generate_data_output_shapes():
-    """Test that the function returns arrays with the correct shapes."""
-    n_samples = 100
-    n_channels = 3
-    n_anomalies = 5
-    seed = 42
-
-    X, y_true, anomaly_indices = generate_data(n_samples, n_channels, n_anomalies, seed)
-
-    assert isinstance(X, np.ndarray)
-    assert isinstance(y_true, np.ndarray)
-    assert isinstance(anomaly_indices, np.ndarray)
-
-    assert X.shape == (n_samples, n_channels)
-    assert y_true.shape == (n_samples,)
-    assert anomaly_indices.shape == (n_anomalies,)
-
-
-def test_generate_data_reproducibility():
-    """Test that the same seed produces identical output."""
-    n_samples = 50
-    n_channels = 2
-    n_anomalies = 3
-    seed = 123
-
-    X1, y1, a1 = generate_data(n_samples, n_channels, n_anomalies, seed)
-    X2, y2, a2 = generate_data(n_samples, n_channels, n_anomalies, seed)
-
-    assert np.array_equal(X1, X2)
-    assert np.array_equal(y1, y2)
-    assert np.array_equal(a1, a2)
-
-
-def test_generate_data_different_seeds():
-    """Test that different seeds produce different outputs."""
-    n_samples = 50
-    n_channels = 2
-    n_anomalies = 3
-
-    X1, y1, a1 = generate_data(n_samples, n_channels, n_anomalies, 1)
-    X2, y2, a2 = generate_data(n_samples, n_channels, n_anomalies, 2)
-
-    assert not np.array_equal(X1, X2)
-
-
-def test_generate_data_ground_truth_labels():
-    """Test that the ground truth labels match the anomaly indices."""
-    n_samples = 100
-    n_channels = 3
-    n_anomalies = 5
-    seed = 42
-
-    X, y_true, anomaly_indices = generate_data(n_samples, n_channels, n_anomalies, seed)
-
-    # y_true should be 1 only at anomaly_indices
-    expected_y = np.zeros(n_samples, dtype=int)
-    expected_y[anomaly_indices] = 1
-
-    assert np.array_equal(y_true, expected_y)
-
-    # Check count of anomalies in y_true
-    assert np.sum(y_true) == n_anomalies
-
-
-def test_generate_data_anomaly_indices_valid():
-    """Test that anomaly indices are valid and unique."""
-    n_samples = 100
-    n_channels = 3
-    n_anomalies = 5
-    seed = 42
-
-    X, y_true, anomaly_indices = generate_data(n_samples, n_channels, n_anomalies, seed)
-
-    # All indices must be within bounds
-    assert np.min(anomaly_indices) >= 0
-    assert np.max(anomaly_indices) < n_samples
-
-    # Indices must be unique
-    assert len(np.unique(anomaly_indices)) == n_anomalies
-
-
-def test_generate_data_anomalies_are_deviations():
-    """
-    Test that anomalies are injected as significant deviations from the baseline.
-    A neutral implementation (e.g. returning zeros) would fail this test because
-    anomalies would not deviate from the mean of the signal.
-    """
-    n_samples = 200
-    n_channels = 3
-    n_anomalies = 10
-    seed = 42
-
-    X, y_true, anomaly_indices = generate_data(n_samples, n_channels, n_anomalies, seed)
-
-    # We expect anomalies to be significant deviations.
-    # Using the noise sigma from parameters to define a threshold.
-    # If the implementation is neutral (zeros), deviation is 0, which is < rp.NOISE_SIGMA.
-    # If the implementation injects anomalies with magnitude >= rp.ANOMALY_SIGMA_MIN * rp.NOISE_SIGMA,
-    # they should exceed this threshold (assuming ANOMALY_SIGMA_MIN > 0 and reasonable noise).
+def test_output_structure():
+    """Test that the function returns a tuple of two lists with correct lengths."""
+    data, labels = generate_synthetic_data(seed=42)
     
-    for idx in anomaly_indices:
-        sample = X[idx]
-        # We don't know the exact baseline, so we check if the sample is "far" from the global mean
-        # or if it has high variance relative to neighbors. 
-        # Simpler robust check: The norm of the sample should be larger than a typical noise scale
-        # or at least, the sample should not be identical to the average of the clean data.
-        
-        # Let's calculate the mean of the 'clean' data (approximation using all data, bias is small for small n_anomalies)
-        # Better: Check if the anomaly sample is significantly different from the local median/mean.
-        
-        # Simple positive test: Anomalies are deviations. If the generator returns all zeros,
-        # all samples are 0. Deviation from mean (0) is 0.
-        # If the generator adds noise + anomaly, the anomaly sample has a spike.
-        
-        # Let's verify that at least one channel of the anomaly sample differs from the mean of the *same channel*
-        # by an amount larger than the noise sigma (since anomalies are multiples of noise sigma).
-        
-        # Estimate mean per channel from all data (approximate)
-        channel_means = np.mean(X, axis=0)
-        
-        # For the specific anomaly sample, check deviation from channel means
-        deviations = np.abs(sample - channel_means)
-        
-        # If any channel deviates by more than noise sigma, it's a positive signal of anomaly injection.
-        # Note: This might fail if the anomaly is negative and small, but spec says magnitude is 
-        # uniformly drawn between MIN and MAX sigma. MIN is likely > 0.
-        assert np.max(deviations) > rp.NOISE_SIGMA, f"Anomaly at {idx} does not deviate from mean by > noise sigma"
+    assert isinstance(data, list)
+    assert isinstance(labels, list)
+    assert len(data) == N_SAMPLES
+    assert len(labels) == N_SAMPLES
 
 
-def test_generate_data_types():
-    """Test that returned arrays have expected numeric dtypes."""
-    n_samples = 10
-    n_channels = 2
-    n_anomalies = 1
-    seed = 0
-
-    X, y_true, anomaly_indices = generate_data(n_samples, n_channels, n_anomalies, seed)
-
-    # X should be floating point
-    assert X.dtype.kind == 'f'
+def test_array_shapes():
+    """Test that each element in the returned lists has the correct shape."""
+    data, labels = generate_synthetic_data(seed=42)
     
-    # y_true should be integer (label)
-    assert y_true.dtype.kind == 'i' or y_true.dtype.kind == 'b'
+    for i in range(N_SAMPLES):
+        assert data[i].shape == (N_TIMESTEPS, N_CHANNELS), f"Data array {i} has wrong shape"
+        assert labels[i].shape == (N_TIMESTEPS,), f"Label array {i} has wrong shape"
+
+
+def test_determinism():
+    """Test that calling with the same seed returns identical results."""
+    data1, labels1 = generate_synthetic_data(seed=123)
+    data2, labels2 = generate_synthetic_data(seed=123)
     
-    # anomaly_indices should be integer
-    assert anomaly_indices.dtype.kind == 'i' or anomaly_indices.dtype.kind == 'u'
+    for i in range(N_SAMPLES):
+        assert np.array_equal(data1[i], data2[i]), f"Data array {i} is not deterministic"
+        assert np.array_equal(labels1[i], labels2[i]), f"Label array {i} is not deterministic"
+
+
+def test_labels_binary():
+    """Test that labels contain only 0s and 1s."""
+    _, labels = generate_synthetic_data(seed=999)
+    
+    for i in range(N_SAMPLES):
+        unique_vals = np.unique(labels[i])
+        assert set(unique_vals).issubset({0, 1}), f"Label array {i} contains non-binary values"
+
+
+def test_anomaly_ratio_approximation():
+    """Test that the proportion of anomalous timesteps is close to ANOMALY_RATIO."""
+    _, labels = generate_synthetic_data(seed=42)
+    
+    total_timesteps = 0
+    total_anomalies = 0
+    for i in range(N_SAMPLES):
+        total_timesteps += N_TIMESTEPS
+        total_anomalies += int(np.sum(labels[i] == 1))
+        
+    observed_ratio = total_anomalies / total_timesteps
+    # Allow a tolerance since the ratio might be rounded to whole timesteps
+    assert abs(observed_ratio - ANOMALY_RATIO) < 0.05, (
+        f"Observed anomaly ratio {observed_ratio} is not close to expected {ANOMALY_RATIO}"
+    )
+
+
+def test_anomalies_detected():
+    """Positive test: ensure that anomalies are actually present (not all zeros)."""
+    _, labels = generate_synthetic_data(seed=42)
+    
+    any_anomalies = False
+    for i in range(N_SAMPLES):
+        if np.any(labels[i] == 1):
+            any_anomalies = True
+            break
+    
+    assert any_anomalies, "No anomalies were detected in the generated labels"
+
+
+def test_different_seeds_produce_different_data():
+    """Test that different seeds produce different datasets."""
+    data1, _ = generate_synthetic_data(seed=1)
+    data2, _ = generate_synthetic_data(seed=2)
+    
+    are_equal = True
+    for i in range(N_SAMPLES):
+        if not np.array_equal(data1[i], data2[i]):
+            are_equal = False
+            break
+    
+    assert not are_equal, "Different seeds produced identical datasets"

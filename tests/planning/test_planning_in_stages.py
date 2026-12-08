@@ -260,8 +260,8 @@ def test_the_main_critic_is_not_asked_while_code_rejects_the_plan(tmp_path: Path
     original = plan_stages.code_violations
     seen = {"fusion": 0}
 
-    def code_violations(interfaces: dict, entry: Any, plots: Any = None, metrics: Any = None) -> Any:
-        specs, found = original(interfaces, entry, plots, metrics)
+    def code_violations(interfaces: dict, entry: Any, plots: Any = None, metrics: Any = None, methods: Any = None) -> Any:
+        specs, found = original(interfaces, entry, plots, metrics, methods)
         if seen["fusion"] == 0 and _events(orch, "PLAN_FUSED"):  # the first check of the fused plan
             from adk.hypergraph.model import Violation
 

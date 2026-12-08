@@ -11,6 +11,7 @@ from typing import Any
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.run.routing import _canonical_path
 from adk.hypergraph.build import CHAPTER_ROLES, planned_sections, spec_from_stub
+from adk.hypergraph.model import find_cycle
 from adk.tools.verification.contract_check import is_contract_module
 from adk.tools.verification.hypothesis import hypothesis_problems
 
@@ -88,26 +89,7 @@ def module_entry(outline: dict[str, Any], rel: str) -> dict[str, Any]:
 
 def _cycle(outline: dict[str, Any]) -> list[str]:
     """Modules on a dependency cycle (empty when the dependencies form a DAG)."""
-    deps = {m["file"]: [d for d in m["depends_on"] if d in module_files(outline)] for m in outline["modules"]}
-    state: dict[str, int] = {}
-    stack: list[str] = []
-
-    def visit(rel: str) -> list[str]:
-        state[rel] = 1
-        stack.append(rel)
-        for dep in deps.get(rel, []):
-            if state.get(dep) == 1:
-                return stack[stack.index(dep):]
-            if dep not in state and (found := visit(dep)):
-                return found
-        stack.pop()
-        state[rel] = 2
-        return []
-
-    for rel in deps:
-        if rel not in state and (found := visit(rel)):
-            return found
-    return []
+    return find_cycle({m["file"]: [d for d in m["depends_on"] if d in module_files(outline)] for m in outline["modules"]})
 
 
 def module_order(outline: dict[str, Any]) -> list[str]:

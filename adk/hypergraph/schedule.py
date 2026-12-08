@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 
+from adk.core.workspace_files import THESIS_FILE
 from adk.hypergraph.model import Hypergraph
 
 # "Chapter 3", "Rozdział 3", and the sections of a chapter ("Section 1.1", "podrozdział 2.3"): 2026-11-17, T1 wrote
@@ -19,7 +20,7 @@ def vertex_of(h: Hypergraph, target: str, description: str = "") -> str | None:
     target = target.replace("\\", "/")
     if target in h.vertices:
         return target
-    if target.endswith("thesis.md"):
+    if target.endswith(THESIS_FILE):
         match = _CHAPTER.search(description)
         if match and f"thesis.md#ch{int(match.group(1))}" in h.vertices:
             return f"thesis.md#ch{int(match.group(1))}"

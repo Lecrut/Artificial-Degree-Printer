@@ -17,4 +17,6 @@ export const agentsLabels = {
   issues: (n: number) => `${n} uwag`,
   full: 'Pełny podgląd',
   running: 'w toku…',
+  overflow: 'ucięty prompt',
+  overflowHint: (est: number, ctx: number) => `prompt ~${est} tokenów nie zmieścił się w oknie ${ctx}: model nie widział jego początku`,
 }

@@ -3,10 +3,10 @@ pointed at (B2), and the abstract the writer of the conclusions returns (B4)."""
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
+from adk.core.workspace_files import THESIS_FILE, read_json_or
 from adk.hypergraph import Hypergraph
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import GAPS_SECTION_TITLE
@@ -69,14 +69,14 @@ def text_problem_findings(thesis_text: str) -> dict[int, list[str]]:
             fix = {DOUBLED_BACKSLASH: DOUBLED_BACKSLASH_FIX, MATH_OUTSIDE_MATH: MATH_OUTSIDE_MATH_FIX}.get(problem, ESCAPED_NEWLINE_FIX)
             commands = sorted({c for _, c in located})
             message = texts.text_problem_in_section(number, section, problem, commands, passage.strip(), fix)
-            found.setdefault(number, []).append(Finding(message, kind=TEXT, file="thesis.md", chapter=number, section=section, passage=passage.strip()))
+            found.setdefault(number, []).append(Finding(message, kind=TEXT, file=THESIS_FILE, chapter=number, section=section, passage=passage.strip()))
     return found
 
 
 def typed_number_findings(workspace: Path, target_node: str, whole_thesis: bool = False, parameters: str | None = None) -> list[str]:
     """Findings for the chapter of `target_node` (`thesis.md#chN`), or for every chapter at the final gate; the values
     are those of the research parameters module (`parameters`) and of the results."""
-    thesis = workspace / "thesis.md"
+    thesis = workspace / THESIS_FILE
     if not thesis.is_file():
         return []
     sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
@@ -95,7 +95,7 @@ def typed_number_findings(workspace: Path, target_node: str, whole_thesis: bool 
 def front_matter_findings(workspace: Path, target_node: str, whole_thesis: bool = False) -> list[str]:
     """LaTeX that belongs to the template typed into a chapter (§XLII.3.4: 02 of 28.11 pasted `\\begin{abstract}` and
     `\\begin{otherlanguage}{english}` into the thesis; the PDF failed three times and ended the run)."""
-    thesis = workspace / "thesis.md"
+    thesis = workspace / THESIS_FILE
     if not thesis.is_file():
         return []
     sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
@@ -118,7 +118,7 @@ def diagram_findings(workspace: Path, h: Hypergraph | None, target_node: str) ->
     label the text refers to (§L: no thesis of 30.11 kept one; the writers of 01 and 03 never drew one)."""
     edge = h.edges.get(f"N:{target_node}") if h is not None else None
     _, _, anchor = target_node.partition("#ch")
-    thesis = workspace / "thesis.md"
+    thesis = workspace / THESIS_FILE
     if edge is None or edge.spec.get("role") != "method" or not anchor.isdigit() or not thesis.is_file():
         return []
     text = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(int(anchor), "")
@@ -134,10 +134,6 @@ def abstract_findings(workspace: Path, h: Hypergraph | None, target_node: str) -
     edge = h.edges.get(f"N:{target_node}") if h is not None else None
     if edge is None or edge.spec.get("role") != "conclusions":
         return []
-    path = workspace / ABSTRACT_FILE
-    try:
-        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    except (OSError, ValueError):
-        data = {}
+    data = read_json_or(workspace / ABSTRACT_FILE, {})
     missing = [k for k in ("pl", "en", "keywords_pl", "keywords_en") if not (data.get(k) if isinstance(data, dict) else None)]
     return [texts.abstract_missing(target_node, missing)] if missing else []

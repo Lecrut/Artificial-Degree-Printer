@@ -9,6 +9,7 @@ import csv
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import RESULTS_FILE, is_test_file
 from adk.core.models import read_json_state
 from adk.hypergraph import Hypergraph
 from adk.hypergraph.observe import planned_module_for_test
@@ -60,7 +61,7 @@ class ContextMixin:
         vertex = vertex or h.owner_of(node_path)
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         interfaces = (blueprint.get("interfaces") or {}) if isinstance(blueprint, dict) else {}
-        if vertex is None and Path(node_path).name.startswith("test_"):
+        if vertex is None and is_test_file(node_path):
             module = planned_module_for_test(h, node_path)  # a test file the plan did not name
             if not module:
                 return {}
@@ -165,7 +166,7 @@ class ContextMixin:
             # compare with the baseline on these metrics, the conclusions settle the thesis (§XXXVIII.3).
             **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "metrics") if blueprint.get(k)},
             # F6: whether the results confirm the hypothesis is computed, not judged by the writer.
-            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / "results.csv")) else {}),
+            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE)) else {}),
             "template_name": blueprint.get("template_name", "thesis_plodz"),
             **self._literature_slice(),
         }

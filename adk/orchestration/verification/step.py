@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from adk.orchestration.verification.attribution import _is_test, _traceback_files
+from adk.core.workspace_files import is_test_file
+from adk.orchestration.verification.attribution import _traceback_files
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.verification.code_audit import CodeAuditMixin
 from adk.orchestration.verification.document_audit import DocumentAuditMixin
 from adk.orchestration.verification.verdict import VerdictMixin, _supervisor_pass
 from adk.core.models import ValidationReport, read_json_state, write_json_state
 from adk.hypergraph import Hypergraph
-from adk.hypergraph.oracles import figures_magic_numbers as _figures_magic_numbers
 from adk.tools.verification import (
     check_entrypoint_parameters,
     check_parameter_closure,
@@ -20,9 +20,11 @@ from adk.tools.verification import (
     run_isolated_tests,
 )
 from adk.tools.verification.contract_check import check_import_contract
+from adk.tools.verification.type_check import check_types
 from adk.orchestration.common import (
     THESIS_FILE,
     _clip_log,
+    _declared_methods_not_measured,
     _declared_vs_measured_metrics,
     _degenerate_metrics,
 )
@@ -46,8 +48,8 @@ def _task_scope(node_path: str, written: set[str], h: Hypergraph | None) -> dict
             t for v in owners for t in h.tests_of(v)
             if t in candidates or t not in h.vertices or h.vertices[t].state not in ("spec", "failed")
         }
-    files = {p for p in candidates if p.endswith(".py") and not _is_test(p)}
-    tests = {p for p in candidates if p.endswith(".py") and _is_test(p)}
+    files = {p for p in candidates if p.endswith(".py") and not is_test_file(p)}
+    tests = {p for p in candidates if p.endswith(".py") and is_test_file(p)}
     return {"files": sorted(files), "tests": sorted(tests)}
 
 
@@ -113,7 +115,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
             import_checked = (
                 scope["files"]
                 if scope is not None
-                else [p.relative_to(ws_root).as_posix() for p in iter_workspace_python_files(self.workspace_dir) if not _is_test(p.name)]
+                else [p.relative_to(ws_root).as_posix() for p in iter_workspace_python_files(self.workspace_dir) if not is_test_file(p.name)]
             )
             for rel in import_checked:
                 contract_violations += check_import_contract(self.workspace_dir, rel)
@@ -123,9 +125,11 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         spec_found = (
             self._spec_violations(scope_paths)
             + self._unimplemented(None if is_final_gate else {node_path})
+            # The modules against each other's annotations (B1, 7.12): what a name check cannot see.
+            + check_types(self.workspace_dir, sorted(scope_paths) if scope_paths is not None else [
+                p.relative_to(self.workspace_dir.resolve()).as_posix() for p in iter_workspace_python_files(self.workspace_dir)
+            ])
         ) if code_checked else []
-        if is_final_gate and code_checked:
-            spec_found += _figures_magic_numbers(self.workspace_dir, blueprint_now)
         contract_violations += [str(v) for v in spec_found]
         if code_checked:
             test_res["errors"] = self._without_stub_failures(list(test_res.get("errors") or []))
@@ -163,6 +167,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         # was written as `mean_td_error_final` and two re-plan rounds went to it after everything else was verified).
         if not is_final_gate and declared_entry and node_path == declared_entry.partition(":")[0]:
             missing = [texts.metric_not_measured(m) for m in declared_metrics if texts.metric_not_measured(m) in metric_findings]
+            missing += _declared_methods_not_measured((blueprint_now if isinstance(blueprint_now, dict) else {}).get("hypothesis"), self.workspace_dir)
             extra = [f for f in metric_findings if f not in missing and f.endswith("not declared in the plan.")] if missing else []
             if missing or (degenerate := _degenerate_metrics(self.workspace_dir)):
                 test_res["errors"] += missing + extra + (degenerate if not missing else [])
@@ -185,10 +190,11 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
                 self._mark_results("stale", "METRICS_FAILED", only="verified")
 
         # What the tests cannot see (§LIX.2 pt 3): a module that passed its tests and contracts is read by the code
-        # auditor before it is verified; a finding it backs with a function of the file fails the task like a test.
+        # auditor before it is verified; a finding it backs with a function of the file fails the task like a test
+        # until a later reading closes it (C).
         if not is_doc_scope and not is_final_gate and not test_res.get("errors") and test_res.get("status") == "PASS":
-            blocking, overruled = self._code_audit(current_task, node_path, h)
-            contract_warnings += overruled
+            blocking, withdrawn = self._code_audit(current_task, node_path, h)
+            contract_warnings += withdrawn
             if blocking:
                 test_res["errors"] = list(blocking)
                 test_res["status"] = "FAIL"
@@ -247,7 +253,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         ).to_dict()
         if contract_violations and not overall_pass:
             report["contract_violations"] = contract_violations
-        # Non-blocking findings (closure of declared parameters, mechanical lint, a code auditor overruled): reported,
+        # Non-blocking findings (closure of declared parameters, mechanical lint, a finding the code auditor withdrew): reported,
         # never repaired.
         warnings = list(dict.fromkeys(contract_warnings))
         if warnings:

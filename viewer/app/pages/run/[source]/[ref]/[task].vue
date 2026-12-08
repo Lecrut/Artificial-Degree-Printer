@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiChartTimelineVariant, mdiFileDocumentOutline, mdiGraphOutline, mdiRobotOutline } from '@mdi/js'
+import { mdiChartTimelineVariant, mdiFileCodeOutline, mdiFileDocumentOutline, mdiGraphOutline, mdiRobotOutline } from '@mdi/js'
 import type { CallsFocus } from '#shared/types/calls'
 import type { RunRef, SourceKind } from '#shared/types/run'
 import { labels } from '~/utils/labels'
@@ -31,6 +31,7 @@ function showCalls(next: CallsFocus) {
         <v-tab value="graph" :prepend-icon="mdiGraphOutline" :text="labels.tabs.graph" />
         <v-tab value="agents" :prepend-icon="mdiRobotOutline" :text="labels.tabs.agents" />
         <v-tab value="thesis" :prepend-icon="mdiFileDocumentOutline" :text="labels.tabs.thesis" />
+        <v-tab value="files" :prepend-icon="mdiFileCodeOutline" :text="labels.tabs.files" />
       </v-tabs>
       <v-tabs-window v-model="tab">
         <v-tabs-window-item value="timeline">
@@ -45,6 +46,9 @@ function showCalls(next: CallsFocus) {
         </v-tabs-window-item>
         <v-tabs-window-item value="thesis">
           <ThesisPanel :at="at" :files="bundle.files" />
+        </v-tabs-window-item>
+        <v-tabs-window-item value="files">
+          <FilesPanel :at="at" :hypergraph="bundle.hypergraph" />
         </v-tabs-window-item>
       </v-tabs-window>
     </template>

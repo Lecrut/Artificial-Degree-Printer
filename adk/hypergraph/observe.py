@@ -13,16 +13,12 @@ import ast
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import is_test_file
 from adk.hypergraph.build import resolve_import, spec_from_stub
 from adk.hypergraph.model import Hypergraph, Violation
 from adk.hypergraph.model import module_import_path
 
 _SKIP_DIRS = {"__pycache__", "logs", "figures", ".pytest_cache"}
-
-
-def _is_test(rel: str) -> bool:
-    name = Path(rel).name
-    return name.startswith("test_") or name.endswith("_test.py")
 
 
 def observe(workspace: str | Path) -> dict[str, dict[str, Any] | None]:
@@ -40,7 +36,7 @@ def observe(workspace: str | Path) -> dict[str, dict[str, Any] | None]:
         try:
             source = path.read_text(encoding="utf-8")
             observed[rel] = spec_from_stub(rel, source, modules)
-            if _is_test(rel):
+            if is_test_file(rel):
                 observed[rel]["attrs_used"] = _attributes_used(ast.parse(source), rel, modules)
         except (SyntaxError, ValueError):
             observed[rel] = None
@@ -173,10 +169,10 @@ def diff(h: Hypergraph, observed: dict[str, dict[str, Any] | None]) -> list[Viol
         if vertex is None:
             if Path(rel).name == "__init__.py" or h.owner_of(rel) is not None:
                 continue
-            if _is_test(rel) and planned_module_for_test(h, rel):
+            if is_test_file(rel) and planned_module_for_test(h, rel):
                 found += _test_diff(rel, seen or {}, h) + _import_diff(rel, seen or {}, h, False)
                 continue
-            if not _is_test(rel) and helper_importers(h, observed, rel):
+            if not is_test_file(rel) and helper_importers(h, observed, rel):
                 continue
             found.append(Violation(
                 "FILE_OUTSIDE_PLAN",
@@ -204,7 +200,7 @@ def absorbable(h: Hypergraph, observed: dict[str, dict[str, Any] | None], paths:
         if rel not in observed or Path(rel).name == "__init__.py":
             continue
         if rel not in h.vertices and h.owner_of(rel) is None:
-            if _is_test(rel):
+            if is_test_file(rel):
                 module = planned_module_for_test(h, rel)
                 if module:
                     tests.append((rel, module))

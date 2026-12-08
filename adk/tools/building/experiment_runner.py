@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import RESULTS_FILE
+
 # The entrypoint is called WITHOUT arguments: every parameter (seed, number of runs, output path) is a symbol of
 # the workspace configuration and the function reads it itself. The harness runs the experiment, it does not
 # configure it.
@@ -85,6 +87,8 @@ raise SystemExit(code)
 """
 
 EXPERIMENT_TIMEOUT_S = 180  # the whole run (entrypoint + plots); the planner and the coder are told (2026-11-21)
+# The head of the error of a run over the limit: the verdict sends it to the parameters module, where the workload is set.
+EXPERIMENT_TIMED_OUT = "The experiment exceeded"
 
 
 def execute_workspace_experiment(
@@ -126,7 +130,7 @@ def execute_workspace_experiment(
     env["PYTHONPATH"] = os.pathsep.join(
         [str(workspace), str(workspace / "code"), str(workspace / "src"), str(entry_file.parent), env.get("PYTHONPATH", "")]
     )
-    pasted = workspace / "results.csv"
+    pasted = workspace / RESULTS_FILE
     if pasted.exists() and not only_plots:
         pasted.unlink()
     try:
@@ -146,8 +150,9 @@ def execute_workspace_experiment(
         return {
             "ok": False,
             "skipped": False,
-            "error": f"The experiment exceeded {timeout}s. Cut the workload (runs, samples, estimators) by about 10x so it "
-            f"finishes in a fraction of the limit. The run was here when the limit came:\n{where}",
+            "error": f"{EXPERIMENT_TIMED_OUT} {timeout}s. Cut the workload settings (runs, samples, estimators) by about 10x "
+            "where they are declared, in the parameters module, so it finishes in a fraction of the limit; a cap written next "
+            f"to a loop hides the setting the thesis reports. The run was here when the limit came:\n{where}",
         }
     log_path = workspace / "logs" / "experiment.log"
     logged = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""

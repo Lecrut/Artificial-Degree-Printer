@@ -30,7 +30,7 @@ _POINTER_AT_START = re.compile(r"^\s*(?:\\ref_\w+\{[^}\n]*\}|!\[[^\]\n]*\]\([^)\
 def _own_chapter(workspace: Path, target_node: str) -> str | None:
     """The text of the chapter a task writes (`thesis.md#chN`), or None for any other task."""
     _, _, anchor = target_node.partition("#ch")
-    thesis = workspace / "thesis.md"
+    thesis = workspace / THESIS_FILE
     if not anchor.isdigit() or not thesis.is_file():
         return None
     return chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(int(anchor), "")
@@ -39,7 +39,7 @@ def _own_chapter(workspace: Path, target_node: str) -> str | None:
 def _chapter_of_pointer(workspace: Path, finding: str) -> int | None:
     """The chapter whose text holds the pointer a finding starts with."""
     pointer = _POINTER_AT_START.match(finding)
-    thesis = workspace / "thesis.md"
+    thesis = workspace / THESIS_FILE
     if pointer is None or not thesis.is_file():
         return None
     sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
@@ -131,16 +131,20 @@ class DocumentAuditMixin:
                 ref_errors.extend(abstract_findings(self.workspace_dir, h, str(target_node)))
                 ref_errors.extend(diagram_findings(self.workspace_dir, h, str(target_node)))
                 ref_errors.extend(front_matter_findings(self.workspace_dir, str(target_node), is_final_gate))
+                # B3: a chapter that passed the cheap checks is compiled on its own; the final gate builds the whole PDF.
+                _, _, own_anchor = str(target_node).partition("#ch")
+                if not is_final_gate and not ref_errors and own_anchor.isdigit():
+                    ref_errors.extend(self._chapter_compile_findings(int(own_anchor)))
 
                 if is_final_gate and getattr(self, "multi_cycle_waves", False):
-                    md_thesis = self.workspace_dir / "thesis.md"
+                    md_thesis = self.workspace_dir / THESIS_FILE
                     t_type_check = str(getattr(self, "planned_thesis_type", "inzynierska") or "inzynierska").strip().lower()
                     if md_thesis.exists() and t_type_check not in ("paper", "article", "scientific_paper"):
                         expected_ch = self._expected_chapters()
                         missing_ch = thesis_missing_chapters(md_thesis.read_text(encoding="utf-8", errors="ignore"), expected_ch)
                         if missing_ch:
                             message = texts.missing_chapters([f"Chapter {i} ({expected_ch[i]})" for i in missing_ch])
-                            ref_errors.append(Finding(message, kind=MISSING_CHAPTER, file="thesis.md"))
+                            ref_errors.append(Finding(message, kind=MISSING_CHAPTER, file=THESIS_FILE))
                 if not is_final_gate:
                     pending_files = self._get_pending_future_files(current_task)
                     # Placeholders (`<file>:<method>`) and wrong CSV file names (`...: no such file. The results are in

@@ -8,13 +8,13 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import RESULTS_FILE
 from adk.hypergraph.model import Edge, Hypergraph, Vertex, Violation, check_invariants, module_import_path, section_id
 
 RESULTS_WORDS = re.compile(r"wynik|eksperyment|ewaluac|dyskusj|wniosk|result|experiment|evaluat|discussion|conclusion", re.I)
 # The role of a chapter, declared by the outline (§XLI.5 B1): what the writer is given and which writer gets it.
 CHAPTER_ROLES = ("introduction", "literature", "method", "experiments", "conclusions")
 RESULT_ROLES = ("experiments", "conclusions")
-RESULTS_FILE = "results.csv"
 BIB_FILE = "references.bib"
 
 

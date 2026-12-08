@@ -48,6 +48,23 @@ def test_only_an_unmeasured_declared_metric_blocks(tmp_path: Path) -> None:
     assert texts.metric_not_measured("recall") in findings and texts.metric_not_declared("auc") in findings
 
 
+def test_the_methods_of_the_hypothesis_are_compared_with_the_methods_measured(tmp_path: Path) -> None:
+    """B4 (audit of 7.12): the hypothesis said `RandomSubspaceEnsemble`, results.csv wrote `random_subspace`."""
+    from adk.hypergraph import code_violations
+    from adk.orchestration.common import _declared_methods_not_measured
+
+    hypothesis = {"method": "RandomSubspaceEnsemble", "baseline": "isolation_forest", "metric": "auc", "better": "higher"}
+    assert _declared_methods_not_measured(hypothesis, tmp_path) == []  # nothing measured yet
+    (tmp_path / "results.csv").write_text("method,metric,value\nrandom_subspace,auc,0.9\nisolation_forest,auc,0.8\n", encoding="utf-8")
+    [finding] = _declared_methods_not_measured(hypothesis, tmp_path)
+    assert "'RandomSubspaceEnsemble'" in finding and "isolation_forest, random_subspace" in finding
+    assert _declared_methods_not_measured({**hypothesis, "method": "random_subspace"}, tmp_path) == []
+
+    entry = '"""Runs it."""\n\n\ndef run() -> None:\n    """Writes `auc` for random_subspace and isolation_forest."""\n    ...\n'
+    found = code_violations({"exp.py": entry}, "exp.py:run", None, ["auc"], ["random_subspace", "isolation_forest", "Isolation_Forest"])[1]
+    assert [v.detail.split("`")[1] for v in found if v.rule == "METHOD_NOT_IN_ENTRYPOINT"] == ["Isolation_Forest"]  # spelled exactly
+
+
 def test_declared_metrics_are_compared_with_what_was_measured(tmp_path: Path):
     from adk.orchestrator import _declared_vs_measured_metrics
 
@@ -201,15 +218,16 @@ def test_every_number_in_project_code_has_a_name():
     assert magic_numbers(_MAGIC) == ["line 11: 500", "line 15: 0.1", "line 15: 3"]
 
 
-def test_a_module_with_magic_numbers_is_refused_and_a_test_is_not(tmp_path: Path):
+def test_numbers_of_a_module_are_facts_for_the_auditor_not_a_refusal(tmp_path: Path):
+    """B2 (audit of 7.12): 01 of 6.12 was refused for a table of board lines, `TUNED_ALPHA = 0.3` passed. The write is
+    not refused; the auditor gets the numbers and the module's numeric constants and judges which are settings."""
+    from adk.orchestration.verification.code_audit import numbers_outside_parameters
+
     orch, h = _planned(tmp_path)
-    (orch.workspace_dir / "config.py").write_text("ALPHA = 0.5\n\n\ndef scaled(x: float) -> float:\n    return x * 7\n", encoding="utf-8")
-    [finding] = static_defects(orch.workspace_dir, "config.py", h)
-    assert finding.rule == "MAGIC_NUMBER" and "line 5: 7" in finding.detail
-    test_rel = next(v for v, vertex in h.vertices.items() if vertex.kind == "test")
-    (orch.workspace_dir / test_rel).parent.mkdir(parents=True, exist_ok=True)
-    (orch.workspace_dir / test_rel).write_text("def test_x():\n    assert 2 * 7 == 14\n", encoding="utf-8")
-    assert static_defects(orch.workspace_dir, test_rel, h) == []
+    source = "ALPHA = 0.5\n\n\ndef scaled(x: float) -> float:\n    return x * 7\n"
+    (orch.workspace_dir / "config.py").write_text(source, encoding="utf-8")
+    assert static_defects(orch.workspace_dir, "config.py", h) == []
+    assert numbers_outside_parameters(source) == ["line 5: 7", "line 1: ALPHA = 0.5"]
 
 
 _DETECTOR_IFACE = '"""Detector."""\n\nTHRESHOLD = 3.0\n\n\ndef detect(signal: list[float]) -> list[bool]:\n    """Flags the samples above THRESHOLD."""\n    ...\n\n\ndef log(signal: list[float]) -> None:\n    """Prints the signal."""\n    ...\n'
@@ -238,33 +256,6 @@ def test_tests_that_pass_for_an_implementation_doing_nothing_are_refused(tmp_pat
     assert vacuous_tests(orch.workspace_dir, "tests/test_detector.py", h) == []
     test.write_text(header + "def test_log():\n    assert log([1.0]) is None\n", encoding="utf-8")
     assert vacuous_tests(orch.workspace_dir, "tests/test_detector.py", h) == []  # nothing was neutralized: no verdict
-
-
-def test_the_figures_module_is_checked_for_magic_numbers_only_at_the_end(tmp_path: Path):
-    """02 and 03 of 28.11 spent 19 refusals on the figures modules' style numbers (§XLII.3.5, decision of the user)."""
-    from adk.hypergraph.oracles import figures_magic_numbers
-    from tests.support.orchestrator_sandbox import _orch
-    from tests.support.planned_projects import SPEC, with_plan
-
-    orch = _orch(tmp_path)
-    h = with_plan(orch, SPEC["interfaces"], SPEC["entrypoint"], [], [], [], SPEC["plots"])
-    plots = h.edges["R:run"].spec.get("plots", "").partition(":")[0]
-    assert plots == "plot_results.py"
-    (orch.workspace_dir / plots).write_text("def generate_plots() -> None:\n    width = 6.5\n    print(width * 180)\n", encoding="utf-8")
-    assert static_defects(orch.workspace_dir, plots, h) == []  # not at write time
-    [finding] = figures_magic_numbers(orch.workspace_dir, {"plots": f"{plots}:generate_plots"})  # at the end
-    assert finding.rule == "MAGIC_NUMBER" and finding.culprit == plots and "6.5" in finding.detail
-
-
-def test_a_partial_edit_is_not_refused_for_numbers_it_did_not_write(tmp_path: Path):
-    """The baseline of task 03 has `2.0` in its code: a coder extending one function was refused for it."""
-    orch, h = _planned(tmp_path)
-    before = "def heuristic(a, b):\n    return (a + b) / 2.0\n"
-    (orch.workspace_dir / "config.py").write_text(before + "\n\ndef scaled(x):\n    return x\n", encoding="utf-8")
-    assert static_defects(orch.workspace_dir, "config.py", h, previous=before) == []
-    (orch.workspace_dir / "config.py").write_text(before + "\n\ndef scaled(x):\n    return x * 7\n", encoding="utf-8")
-    [finding] = static_defects(orch.workspace_dir, "config.py", h, previous=before)
-    assert "line 6: 7" in finding.detail and "2.0" not in finding.detail
 
 
 def test_a_planned_signature_with_a_literal_default_breaks_the_plan():
@@ -316,3 +307,11 @@ def test_a_wrong_result_that_survived_prompt_evolution_is_not_called_a_harness_b
     assert stuck["source"] == "agent" and "nie błąd harnessu" in stuck["reason"] and suspect["source"] == "harness"
     events = [json.loads(line)["event"] for line in orch.logger.events_path.read_text(encoding="utf-8").splitlines()]
     assert "REPAIR_STUCK" in events and "HARNESS_BUG_REPORTED" in events
+    assert stuck["files_in_error"] == ["tests/test_baseline.py"]
+
+
+def test_the_files_of_a_harness_bug_are_paths_not_the_head_of_a_traceback(tmp_path: Path) -> None:
+    """01 of 6.12: `files_in_error` was `['Traceback (most recent call last)']`."""
+    orch, _h = _planned(tmp_path)
+    signature = "Traceback (most recent call last):\n  File <id>, line #, in <module>\n  File tictactoe/qlearning.py, line #, in update\nTypeError: x"
+    assert orch._report_harness_bug(signature, "D2_3")["files_in_error"] == ["tictactoe/qlearning.py"]

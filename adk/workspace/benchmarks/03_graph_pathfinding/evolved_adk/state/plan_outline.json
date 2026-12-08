@@ -2,24 +2,23 @@
   "modules": [
     {
       "file": "config.py",
-      "purpose": "Holds all research parameters: grid sizes, obstacle densities, A* weights, repetitions, seeds, and start/goal coordinates.",
+      "purpose": "Defines all research parameters (sizes, densities, repetitions, seeds, heuristic weights, movement costs, and retry limit) as named constants for the experiment.",
       "depends_on": [],
       "provides": [
         "SEED",
         "GRID_SIZE",
         "OBSTACLE_DENSITY",
-        "GRID_SIZES",
-        "OBSTACLE_DENSITIES",
-        "WEIGHTS",
-        "N_REPETITIONS",
+        "REPETITIONS",
         "SEEDS",
-        "START_POS",
-        "GOAL_POS"
+        "WEIGHTS",
+        "COST_STRAIGHT",
+        "COST_DIAGONAL",
+        "MAX_RETRIES"
       ]
     },
     {
       "file": "core.py",
-      "purpose": "Provides the shared grid generator and the baseline Dijkstra search algorithm for 8-connected grids.",
+      "purpose": "Provides the base grid generator and Dijkstra search algorithm on 8-connected grids as the reference baseline.",
       "depends_on": [
         "config.py"
       ],
@@ -29,133 +28,142 @@
       ]
     },
     {
-      "file": "octile_astar.py",
-      "purpose": "Implements the weighted A* search algorithm using the octile distance heuristic on 8-connected grids.",
+      "file": "weighted_astar.py",
+      "purpose": "Implements the weighted A* algorithm with an octile distance heuristic for 8-connected grids.",
       "depends_on": [
-        "core.py"
+        "config.py"
       ],
       "provides": [
-        "weighted_octile_astar"
+        "octile_distance",
+        "weighted_astar_search"
       ]
     },
     {
       "file": "experiment.py",
-      "purpose": "Orchestrates the experimental evaluation across all grid sizes, densities, weights, and seeds, writing results to results.csv.",
+      "purpose": "Runs the comparative experiment across grid sizes, obstacle densities, and heuristic weights, and writes the aggregated results to results.csv.",
       "depends_on": [
+        "config.py",
         "core.py",
-        "octile_astar.py",
-        "config.py"
+        "weighted_astar.py"
       ],
       "provides": [
-        "run_experiment() -> None"
+        "run_experiment"
       ]
     },
     {
       "file": "figures.py",
-      "purpose": "Reads experimental results and generates comparative plots of node expansion and path optimality.",
+      "purpose": "Generates visualizations of node expansion counts and path suboptimality metrics from the experimental results.",
       "depends_on": [],
       "provides": [
-        "generate_figures() -> None"
+        "generate_plots"
       ]
     }
   ],
   "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:generate_figures",
+  "plots": "figures.py:generate_plots",
   "academic_blueprint": {
     "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
-    "thesis_statement": "Weighted A* with the octile distance heuristic reduces the number of expanded nodes compared to Dijkstra on 8-connected spatial grids, while the sub-optimality of the found paths remains within an acceptable range (sub-optimality ratio < 1.2).",
-    "baseline_comparison": "Comparison of weighted A* (with octile heuristic) against the existing baseline Dijkstra implementation on the same grid instances, evaluating both the number of expanded nodes and the cost of the found paths.",
-    "baseline_source": "none: The scope explicitly requires comparing with the existing baseline Dijkstra implementation in the project, not a reimplementation of a method from the literature list.",
+    "thesis_statement": "Zastosowanie ważonego algorytmu A* z metryką oktylową pozwala znacząco zredukować liczbę rozwiniętych węzłów w porównaniu z algorytmem Dijkstry, kosztem mierzalnego, liniowo rosnącego spadku optymalności kosztu znalezionej ścieżki, przy czym ten trade-off jest stabilny w zależności od gęstości przeszkód i rozmiaru siatki.",
+    "baseline_comparison": "Algorytm Dijkstry na siatkach 8-kierunkowych (implementacja bazowa z core.py) vs. ważony algorytm A* z metryką oktylową dla różnych wartości wagi w.",
+    "baseline_source": "none: W literaturze nie znaleziono pracy testującej specyficzny trade-off ważonego A* z oktylową metryką w porównaniu z czystą Dijkstrą na deterministycznych siatkach 2D; bazą jest więc klasyczny algorytm Dijkstry.",
     "parameters": "config.py",
     "metrics": [
-      "expanded_nodes",
+      "expansions",
       "path_cost",
-      "sub_optimality_ratio"
+      "suboptimality_ratio"
     ],
     "hypothesis": {
       "method": "weighted_astar",
       "baseline": "dijkstra",
-      "metric": "expanded_nodes",
+      "metric": "expansions",
       "better": "lower"
     },
     "planned_chapters": [
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Problematyka optymalizacji algorytmów wyszukiwania ścieżek, postawiona teza i cele pracy.",
+        "focus": "Problem poszukiwania ścieżek w sieciach, znaczenie efektywności heurystyk oraz sformułowanie celu artykułu.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Motywacja",
-            "focus": "Wymaga wydajnego planowania ścieżek w środowiskach o dużej złożoności."
+            "title": "Problem poszukiwania ścieżek",
+            "focus": "Określenie problemu grafowego poszukiwania najkrótszej ścieżki na siatkach z przeszkodami."
           },
           {
-            "title": "Teza i cel pracy",
-            "focus": "Sformułowanie hipotezy dotyczącej wpływu wagi heurystycznej na efektywność wyszukiwania."
+            "title": "Cel i hipoteza",
+            "focus": "Sformułowanie celu badania oraz hipotezy dotyczącej trade-offu w ważonym A*."
           }
         ]
       },
       {
         "index": 2,
-        "title": "Stan badań",
-        "focus": "Przegląd klasyków (Dijkstra, A*) i heurystyk (dystans oktylowy, ważone A*).",
+        "title": "Stan wiedzy i algorytmy",
+        "focus": "Przegląd algorytmów Dijkstry i A*, definicja metryki oktylowej i własności heurystyk.",
         "role": "literature",
         "sections": [
           {
-            "title": "Algorytmy Dijkstry i A*",
-            "focus": "Porównanie klasyków wyszukiwania ścieżek i ich ograniczeń."
+            "title": "Algorytm Dijkstry",
+            "focus": "Opis działania klasycznego algorytmu Dijkstry i jego właściwości optymalności."
           },
           {
-            "title": "Heurystyka oktylowa",
-            "focus": "Dopasowanie metryki do siatki 8-złączonej i własności dopuszczalności."
+            "title": "Algorytm A* i heurystyki",
+            "focus": "Wprowadzenie algorytmu A* oraz omówienie pojęcia dopuszczalności heurystyki."
+          },
+          {
+            "title": "Metryka oktylowa",
+            "focus": "Definicja metryki oktylowej dla siatek 8-kierunkowych i jej własności geometryczne."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Opis metody",
-        "focus": "Implementacja ważonego A*, metryka oktylowa i porównanie z bazowym Dijkstrą.",
+        "title": "Proponowane podejście",
+        "focus": "Opis ważonego A* z metryką oktylową, parametr wagi oraz oczekiwany wpływ na liczbę rozwiniętych węzłów.",
         "role": "method",
         "sections": [
           {
-            "title": "Ważony A*",
-            "focus": "Mechanizm modyfikacji kolejki priorytetowej i wpływu parametru wagi."
+            "title": "Ważony algorytm A*",
+            "focus": "Wzór na priorytet w ważonym A* i wpływ wagi na funkcję heurystyczną."
           },
           {
-            "title": "Metryka oktylowa",
-            "focus": "Matematyczne podstawy i implementacja estymatora odległości."
+            "title": "Kryterium suboptymalności",
+            "focus": "Definicja metryki suboptymalności jako stosunku kosztu znalezionej ścieżki do kosztu optymalnego."
           }
         ]
       },
       {
         "index": 4,
-        "title": "Eksperyment",
-        "focus": "Zaplanowanie doświadczenia, analiza wyników i ich wizualizacja.",
+        "title": "Eksperymenty i wyniki",
+        "focus": "Protokół eksperymentalny (rozmiary, gęstości, wagi) oraz analiza wyników z wykresami.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Protokół badawczy",
-            "focus": "Parametry siatek, gęstości przeszkód, wagi i ziarna losowe."
+            "title": "Protokół eksperymentalny",
+            "focus": "Opis parametrów siatek, liczby powtórzeń i zbioru testowanych wag."
           },
           {
-            "title": "Wyniki eksperymentu",
-            "focus": "Kwantyfikacja oszczędności w liczbie węzłów i kosztu ścieżki."
+            "title": "Wyniki: liczba rozwiniętych węzłów",
+            "focus": "Analiza wpływu wagi heurystycznej na wydajność wyszukiwania (node expansions)."
+          },
+          {
+            "title": "Wyniki: jakość ścieżki",
+            "focus": "Analiza suboptymalności ścieżek w zależności od wagi i gęstości przeszkód."
           }
         ]
       },
       {
         "index": 5,
         "title": "Wnioski",
-        "focus": "Odpowiedź na postawioną tezę, ograniczenia pracy i kierunki dalszych badań.",
+        "focus": "Podsumowanie wyników, weryfikacja hipotezy i ograniczenia proponowanego rozwiązania.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Sporządzić wyniki",
-            "focus": "Rozstrzygnięcie hipotezy w kontekście przyjętych założeń."
+            "title": "Weryfikacja hipotezy",
+            "focus": "Ogłoszenie wyniku badania i potwierdzenie lub obalenie hipotezy trade-offu."
           },
           {
-            "title": "Ograniczenia i przyszłość",
-            "focus": "Kierunki rozwoju dla algorytmu na większych siatkach."
+            "title": "Ograniczenia i przyszły kierunek",
+            "focus": "Omówienie ograniczeń eksperymentu (deterministyczne siatki, 2D) i pomysły na rozwój badań."
           }
         ]
       }

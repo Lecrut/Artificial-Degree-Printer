@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiCheckCircleOutline, mdiChip, mdiCloseCircleOutline, mdiRobotOutline } from '@mdi/js'
+import { mdiAlertOutline, mdiCheckCircleOutline, mdiChip, mdiCloseCircleOutline, mdiRobotOutline } from '@mdi/js'
 import type { AgentCallSummary } from '#shared/types/calls'
 import type { RunRef } from '#shared/types/run'
 import { tierColor, verdictColor } from '#shared/utils/colors'
@@ -41,6 +41,14 @@ const headers = [
       <div class="d-flex align-center ga-2">
         <v-chip :color="item.tier === 'LRM' ? tierColor(item.tier) : undefined" :title="item.provider" :prepend-icon="mdiChip">{{ item.tier }}</v-chip>
         <span v-if="item.model" class="text-caption text-medium-emphasis text-truncate">{{ item.model }}</span>
+        <v-chip
+          v-if="item.overflow"
+          color="warning"
+          :prepend-icon="mdiAlertOutline"
+          :title="labels.agents.overflowHint(item.overflow.estTokens, item.overflow.numCtx)"
+        >
+          {{ labels.agents.overflow }}
+        </v-chip>
       </div>
     </template>
     <template #[`item.elapsedMs`]="{ value }">{{ value === null ? '—' : (value / 1000).toFixed(1) }}</template>

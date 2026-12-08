@@ -4,17 +4,19 @@ A5): what the plan declares is the contract, not whatever the first writer happe
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from typing import Any
 
 import re
 
+from adk.core.workspace_files import THESIS_FILE, is_test_file
 from adk.hypergraph import Hypergraph, Vertex, Violation, diff, load, observe, save
 from adk.hypergraph.build import spec_from_stub
 from adk.hypergraph.observe import absorbable
 from adk.hypergraph.oracles import run_fingerprint, static_defects, stub_functions, vacuous_tests, validate_test_on_stubs
 from adk.orchestration import agent_texts as texts
-from adk.orchestration.building.writer_context import results_view
+from adk.orchestration.verification.thesis_checks import chapter_sections
 from adk.orchestration.common import MaterializationError
 from adk.orchestration.verification.failure_kinds import _PYTEST_E_LINE
 from adk.hypergraph.model import module_import_path
@@ -34,6 +36,9 @@ def _essence(text: str) -> str:
     if len(lines) > 1 and len(lines[0]) > 120 and "REJECTED" in lines[0]:
         lines[0] = lines[0][:120] + "..."
     return "\n".join(lines)[:_ISSUE_LIMIT]
+
+
+_CITED = re.compile(r"\\ref_(ast|csv)\{([^:}\n{]+):([^}\n{]+)\}")  # the pointers whose values a chapter cites
 
 
 class SpecGateMixin:
@@ -178,7 +183,7 @@ class SpecGateMixin:
         from adk.tools.building.doc_editor import _extract_canonical_chapter_num
 
         h = self._project_h()
-        thesis = self.workspace_dir / "thesis.md"
+        thesis = self.workspace_dir / THESIS_FILE
         if h is None or not thesis.is_file():
             return
         text = thesis.read_text(encoding="utf-8", errors="replace")
@@ -217,7 +222,7 @@ class SpecGateMixin:
         for vertex, role in h.edges["R:run"].members.items():
             if role == "O":
                 self._set_vertex_state(vertex, "verified", by="DATA_PRODUCED")
-        self._stale_chapters_on_new_conclusions(h)
+        self._stale_chapters_on_new_values(h)
         self._stale_chapters_on_broken_pointers(h)
 
     def _stale_chapters_on_broken_pointers(self, h: Hypergraph) -> None:
@@ -225,43 +230,50 @@ class SpecGateMixin:
         rows the results have now (`_send_back_chapters_with`, the scheduler requeues it). 03 of 30.11: a re-plan
         renamed every method in results.csv after the chapters were verified; the defense found 8 dead pointers and
         failed nine times before the run stopped (§LI)."""
-        thesis = self.workspace_dir / "thesis.md"
+        thesis = self.workspace_dir / THESIS_FILE
         if not thesis.is_file() or not any(x.kind == "chapter" and x.state in ("verified", "stale") for x in h.vertices.values()):
             return
         errors = compile_symbolic_references(thesis, self.workspace_dir, write_compiled=False).get("errors") or []
         self._send_back_chapters_with([str(e) for e in errors], h)
 
-    def _conclusions(self, h: Hypergraph) -> str:
-        """What the results say, in the words a chapter can claim: per metric which method is higher, or `≈` when the
-        difference is within the spread. Values may change freely (the text points at them); this may not."""
-        outputs = [v for v, r in h.edges["R:run"].members.items() if r == "O"]
-        found = []
-        for c in results_view(self.workspace_dir, outputs).get("results", {}).get("comparisons", []):
-            pair = " ≈ ".join(sorted((c["higher"], c["lower"]))) if c["within_spread"] else f"{c['higher']} > {c['lower']}"
-            found.append(f"{c['metric']}: {pair}")
-        return "; ".join(sorted(found))
+    def _cited_values(self) -> dict[str, dict[str, str | None]]:
+        """Per chapter vertex: every pointer of its text -> the value it resolves to now (None: not yet). This is what
+        a chapter was written against (D, audit of 7.12): the comparison of methods it used to be (`f1: a > b`) kept
+        02 of 6.12 verified while its AUC went from 0.047 to 0.95 and the text still explained the failure."""
+        thesis = self.workspace_dir / THESIS_FILE
+        if not thesis.is_file():
+            return {}
+        resolved = compile_symbolic_references(thesis, self.workspace_dir, write_compiled=False).get("resolved_references") or {}
+        cited: dict[str, dict[str, str | None]] = {}
+        for number, text in chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).items():
+            keys = sorted({f"\\ref_{kind}{{{a.strip()}:{b.strip()}}}" for kind, a, b in _CITED.findall(text)})
+            cited[f"{THESIS_FILE}#ch{number}"] = {k: str(resolved[k]) if k in resolved else None for k in keys}
+        return cited
 
-    def _results_cited_by(self, h: Hypergraph, vertex: str) -> bool:
-        edge = h.edges.get(f"N:{vertex}")
-        run = h.edges.get("R:run")
-        return edge is not None and run is not None and any(run.members.get(m) == "O" for m, r in edge.members.items() if r == "C")
+    def _record_cited_values(self, h: Hypergraph, vertex: str) -> None:
+        """A chapter just verified: remember the values it cites (in its N edge), unresolved ones too: a chapter
+        verified before the experiment ran is checked against its results when they come (§LI)."""
+        if h.vertices[vertex].kind == "chapter" and f"N:{vertex}" in h.edges:
+            h.edges[f"N:{vertex}"].fingerprint = json.dumps(self._cited_values().get(vertex, {}), sort_keys=True, ensure_ascii=False)
 
-    def _record_conclusions(self, h: Hypergraph, vertex: str) -> None:
-        """A results chapter just verified: remember the conclusions it was written against (in its N edge)."""
-        if h.vertices[vertex].kind == "chapter" and self._results_cited_by(h, vertex):
-            # Also when there are no conclusions yet (""): `None` read as "cites no results", and the chapters of 03
-            # (30.11) verified before the experiment ran were never checked against its results (§LI).
-            h.edges[f"N:{vertex}"].fingerprint = self._conclusions(h)
-
-    def _stale_chapters_on_new_conclusions(self, h: Hypergraph) -> None:
-        """New results that change a conclusion make every verified chapter written against the old one stale; the
-        scheduler sends its task back (`_requeue_stale_chapters`). New values alone change nothing."""
-        now = self._conclusions(h)
-        for vertex in [v for v, x in h.vertices.items() if x.kind == "chapter" and x.state == "verified"]:
-            was = h.edges[f"N:{vertex}"].fingerprint if self._results_cited_by(h, vertex) else None
-            if was is not None and was != now:
-                self.__dict__.setdefault("_conclusions_changed", {})[vertex] = (was, now)
-                self._set_vertex_state(vertex, "stale", by="CONCLUSIONS_CHANGED", was=was, now=now)
+    def _stale_chapters_on_new_values(self, h: Hypergraph) -> None:
+        """New results: every verified chapter one of whose cited values changed is stale; the scheduler sends its task
+        back with the changes (`_requeue_stale_chapters`). A pointer that no longer resolves is the broken-pointer path's."""
+        now = self._cited_values()
+        for vertex in [v for v, x in h.vertices.items() if x.kind == "chapter" and x.state == "verified" and f"N:{v}" in h.edges]:
+            try:
+                was = json.loads(h.edges[f"N:{vertex}"].fingerprint or "null")
+            except ValueError:
+                was = None  # a fingerprint of the old kind (a run resumed from before 7.12): nothing to compare with
+            if not isinstance(was, dict):
+                continue
+            changes = [
+                texts.cited_value_change(key, was[key], value)
+                for key, value in now.get(vertex, {}).items() if key in was and value is not None and value != was[key]
+            ]
+            if changes:
+                self.__dict__.setdefault("_values_changed", {})[vertex] = changes
+                self._set_vertex_state(vertex, "stale", by="CITED_VALUES_CHANGED", changes=changes[:5])
 
     def _mark_results(self, state: str, by: str, only: str | None = None) -> None:
         """The results the experiment writes (`O` of `R:run`) go to `state` (all, or only those in state `only`):
@@ -341,16 +353,15 @@ class SpecGateMixin:
             refusals = self._change_spec(h, api_rels, reason)
             violations = self._spec_violations(touched)
         if not violations:
-            before = {path.resolve(): content for path, content in originals.items()}
             for rel in sorted(touched):
-                violations += static_defects(self.workspace_dir, rel, h, previous=before.get((self.workspace_dir / rel).resolve()))
+                violations += static_defects(self.workspace_dir, rel, h)
         if not violations:
             # Φ_I.4: a new or changed test must be a valid test of the stubs before it may judge any implementation.
-            for rel in sorted(r for r in touched if Path(r).name.startswith("test_")):
+            for rel in sorted(r for r in touched if is_test_file(r)):
                 violations += validate_test_on_stubs(self.workspace_dir, rel, h)
         if not violations:
             # §XLII.3.2: and it must tell the implementation from one that does nothing.
-            for rel in sorted(r for r in touched if Path(r).name.startswith("test_")):
+            for rel in sorted(r for r in touched if is_test_file(r)):
                 violations += vacuous_tests(self.workspace_dir, rel, h)
         if not violations and not refusals:
             self._absorb(h, touched)

@@ -283,6 +283,7 @@ def test_dynamic_arbitrary_chapter_counts_in_latex_rendering(tmp_path: Path):
     ws_10.mkdir(parents=True, exist_ok=True)
     config_src = "".join(code for _, code in fx.TICTACTOE_CONFIG_AST_NODES)
     (ws_10 / "config.py").write_text(config_src, encoding="utf-8")
+    (ws_10 / "core.py").write_text("import config\n\nRATE = config.ALPHA\n", encoding="utf-8")  # a setting the code reads
     (ws_10 / "results.csv").write_text(fx.TICTACTOE_INITIAL_CSV, encoding="utf-8")
     (ws_10 / "references.bib").write_text(fx.TICTACTOE_BIBTEX, encoding="utf-8")
 
@@ -308,6 +309,7 @@ def test_dynamic_arbitrary_chapter_counts_in_latex_rendering(tmp_path: Path):
     ws_4 = tmp_path / "ws_4_sections"
     ws_4.mkdir(parents=True, exist_ok=True)
     (ws_4 / "config.py").write_text(config_src, encoding="utf-8")
+    (ws_4 / "core.py").write_text("import config\n\nDISCOUNT = config.GAMMA\n", encoding="utf-8")  # a setting the code reads
     (ws_4 / "results.csv").write_text(fx.TICTACTOE_INITIAL_CSV, encoding="utf-8")
     (ws_4 / "references.bib").write_text(fx.TICTACTOE_BIBTEX, encoding="utf-8")
 

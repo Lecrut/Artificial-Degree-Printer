@@ -1,0 +1,88 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "TransPath: Learning Heuristics For Grid-Based Pathfinding via Transformers",
+   "year": "2022",
+   "key": "kirilenko2022transpath",
+   "approach": "Learns a heuristic function using a Transformer model to guide A* on grid-based pathfinding, aiming to reduce computational effort while maintaining near-optimal solution costs.",
+   "evaluated_on": "Comprehensive dataset of planning tasks; compared against standard A*; metrics include reduction in computational effort and cost deviation from optimality.",
+   "reported": [
+    1,
+    2
+   ],
+   "limits": "Relies on a learned heuristic which requires training data; does not address the specific trade-off of weighted A* with a fixed admissible heuristic (octile) versus Dijkstra in a deterministic grid setting without obstacles complexity beyond standard grids."
+  },
+  {
+   "title": "UPath: Universal Planner Across Topological Heterogeneity For Grid-Based Pathfinding",
+   "year": "2026",
+   "key": "ananikian2026upath",
+   "approach": "Proposes a universal planner for grid-based pathfinding that reduces computational effort of A* by learning or adapting to topological heterogeneity.",
+   "evaluated_on": "Empirical evaluation on tasks with topological heterogeneity; compared against A*; metrics include computational effort reduction and cost deviation from optimal.",
+   "reported": [
+    1,
+    2
+   ],
+   "limits": "Focuses on generalization across different topologies; may not specifically isolate the impact of the octile metric weighting factor on node expansion count vs. path suboptimality in a standard 2D grid with 8-directional movement."
+  },
+  {
+   "title": "DAA*: Deep Angular A Star for Image-based Path Planning",
+   "year": "2025",
+   "key": "xu2025daa",
+   "approach": "Introduces Deep Angular A* (DAA*) which incorporates path angular freedom into A* to improve path similarity and smoothness in image-based and maze path planning.",
+   "evaluated_on": "7 datasets including mazes, video-game environments, and drone views; compared against Neural A* and TransPath; metrics include path similarity (PSIM, ASIM) and success rate (SPR).",
+   "reported": [
+    8,
+    9,
+    10
+   ],
+   "limits": "Focuses on path quality metrics like smoothness and similarity rather than purely the trade-off between node expansion count and cost optimality in a simple grid with weighted heuristics."
+  },
+  {
+   "title": "Deep Heuristic Learning for Real-Time Urban Pathfinding",
+   "year": "2024",
+   "key": "elela2024deep",
+   "approach": "Uses deep learning models to enhance traditional heuristic-based algorithms (like A*) for real-time urban pathfinding by leveraging contextual data like traffic.",
+   "evaluated_on": "Simulated urban environment in Berlin; compared against traditional methods; metrics include travel time reduction.",
+   "reported": [
+    1,
+    2
+   ],
+   "limits": "Targeted at urban road networks with dynamic traffic conditions, not static spatial grids with fixed obstacles and simple movement costs."
+  },
+  {
+   "title": "SLOPE: Search with Learned Optimal Pruning-based Expansion",
+   "year": "2024",
+   "key": "bokan2024slope",
+   "approach": "Presents Search with Learned Optimal Pruning-based Expansion (SLOPE) which learns the distance of a node from a possible optimal path to prune search space.",
+   "evaluated_on": "Not explicitly detailed in abstract beyond the method description; implies comparison with other pruning-based approaches.",
+   "reported": [],
+   "limits": "Focuses on pruning via learned distance estimates; does not directly address the standard weighted A* trade-off using admissible heuristics like octile distance on simple grids."
+  }
+ ],
+ "directions": [
+  {
+   "title": "Systematyczna analiza trade-offu ważonego A* z metryką oktylową w porównaniu z Dijkstrą na deterministycznych siatkach",
+   "builds_on": "none: Istniejące prace w literaturze opisują podejścia oparte na uczeniu maszynowym lub zaawansowanym cięciu (pruning), które nie są bezpośrednio porównywalne z bazową implementacją Dijkstry w kontekście czystego trade-offu wagi heurystycznej. Bazą jest więc algorytm Dijkstry (implementacja referencyjna w projekcie) oraz klasyczny A* z w=1 jako punkt odniesienia.",
+   "gap": "Prace [kirilenko2022transpath], [ananikian2026upath] i [bokan2024slope] skupiają się na heurystykach uczonych lub adaptacyjnych, pomijając systematyczną analizę wpływu statycznej wagi heurystycznej (waga oktylowa) na liczbę rozwiniętych węzłów oraz suboptymalność ścieżki w prostych, deterministyczny",
+   "proposal": "Rozbudowa istniejącego projektu o implementację ważonego A* (Weighted A*) z metryką oktylową jako heurystyką. Eksperyment ma na celu porównanie liczby rozwiniętych węzłów (node expansions) oraz rzeczywistego kosztu znalezionego ścieżki dla różnych wartości wagi (w >= 1) w zestawieniu z bazowym Dijks",
+   "hypothesis": "Zwiększanie wagi heurystycznej w ważonym A* prowadzi do monotonicznego zmniejszania liczby rozwiniętych węzłów (przyspieszenia algorytmu), ale jednocześnie powoduje monotoniczne zwiększanie się suboptymalności znalezionych ścieżek w porównaniu z rozwiązaniem Dijkstry (optymalnego).",
+   "metric": "Średnia liczba rozwiniętych węzłów (Node Expansions) oraz średni stosunek kosztu znalezionego ścieżki do kosztu optymalnego (suboptymalność) dla każdego badanego wagi."
+  },
+  {
+   "title": "Wpływ gęstości przeszkód na efektywność ważonego A* w porównaniu z Dijkstrą",
+   "builds_on": "none: Brak bezpośredniej implementacji w literaturze do porównania w prostych siatkach; bazą jest Dijkstra.",
+   "gap": "Literatura [elela2024deep] i [ananikian2026upath] ocenia algorytmy w złożonych środowiskach (miasta, heterogeniczna topologia), nie izolując wpływu gęstości przeszkód na siatkach 2D na relację między kosztem komputacyjnym (rozwinięte węzły) a jakością ścieżki przy użyciu prostych heurystyk oktylowyc",
+   "proposal": "Eksperyment parametryczny, w którym systematycznie zmieniana jest gęstość przeszkód na siatkach (np. od 10% do 80%) oraz badany jest algorytm ważony A* z różnymi wagami. Analizuje się, w jakich warunkach (gęstości) ważony A* oferuje najlepszy stosunek przyspieszenia do utraty optymalności względem D",
+   "hypothesis": "W środowiskach o wysokiej gęstości przeszkód, gdzie przestrzeń przeszukiwania jest mocno ograniczona, przewaga ważonego A* w liczbie rozwiniętych węzłów nad Dijkstrą maleje lub zanika, podczas gdy koszt suboptymalności rośnie, sugerując, że Dijkstra jest bardziej odporna na złożoność przeszkód w kon",
+   "metric": "Średnia liczba rozwiniętych węzłów i współczynnik suboptymalności jako funkcja gęstości przeszkód dla wybranych wag."
+  }
+ ],
+ "direction": {
+  "title": "Systematyczna analiza trade-offu ważonego A* z metryką oktylową w porównaniu z Dijkstrą na deterministycznych siatkach",
+  "builds_on": "none: Istniejące prace w literaturze opisują podejścia oparte na uczeniu maszynowym lub zaawansowanym cięciu (pruning), które nie są bezpośrednio porównywalne z bazową implementacją Dijkstry w kontekście czystego trade-offu wagi heurystycznej. Bazą jest więc algorytm Dijkstry (implementacja referencyjna w projekcie) oraz klasyczny A* z w=1 jako punkt odniesienia.",
+  "gap": "Prace [kirilenko2022transpath], [ananikian2026upath] i [bokan2024slope] skupiają się na heurystykach uczonych lub adaptacyjnych, pomijając systematyczną analizę wpływu statycznej wagi heurystycznej (waga oktylowa) na liczbę rozwiniętych węzłów oraz suboptymalność ścieżki w prostych, deterministyczny",
+  "proposal": "Rozbudowa istniejącego projektu o implementację ważonego A* (Weighted A*) z metryką oktylową jako heurystyką. Eksperyment ma na celu porównanie liczby rozwiniętych węzłów (node expansions) oraz rzeczywistego kosztu znalezionego ścieżki dla różnych wartości wagi (w >= 1) w zestawieniu z bazowym Dijks",
+  "hypothesis": "Zwiększanie wagi heurystycznej w ważonym A* prowadzi do monotonicznego zmniejszania liczby rozwiniętych węzłów (przyspieszenia algorytmu), ale jednocześnie powoduje monotoniczne zwiększanie się suboptymalności znalezionych ścieżek w porównaniu z rozwiązaniem Dijkstry (optymalnego).",
+  "metric": "Średnia liczba rozwiniętych węzłów (Node Expansions) oraz średni stosunek kosztu znalezionego ścieżki do kosztu optymalnego (suboptymalność) dla każdego badanego wagi."
+ }
+}

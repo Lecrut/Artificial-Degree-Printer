@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import is_test_file
+
 _TB_FRAME = re.compile(r"^(\S+?\.py):\d+: in ", re.MULTILINE)
 _HANG_FRAME = re.compile(r'^File "([^"]+?\.py)", line (?:\d+|\?+) in ', re.MULTILINE)
 _OUTSIDE = re.compile(r"^([A-Za-z]:|/)")  # an absolute path: the project's frames are relative to the workspace
@@ -17,11 +19,6 @@ _TB_EXC = re.compile(r"^E\s+([A-Za-z_][\w.]*)", re.MULTILINE)
 # test's (2026-11-25, 01: `state1 in [tuple(s) ...]` raised `ValueError` in the test frame and six repairs of the
 # correct `q_learning_agent.py` followed).
 _WRONG_RESULT = {"AssertionError", "Failed", "assert", ""}
-
-
-def _is_test(rel: str) -> bool:
-    name = Path(rel).name
-    return rel.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
 
 
 def _pytest_culprits(issue: str) -> list[tuple[str, bool]]:
@@ -39,7 +36,7 @@ def _pytest_culprits(issue: str) -> list[tuple[str, bool]]:
         # `trainer.py` showed `environment.py:__init__`, §XXXVII.7): the code frame the test called, the outermost, is it.
         frames = [f.replace("\\", "/") for f in _HANG_FRAME.findall(issue)]
         own = [f for f in frames if not re.match(r"^([A-Za-z]:|/)", f) and "site-packages" not in f]
-        code = [f for f in own if not _is_test(f)]
+        code = [f for f in own if not is_test_file(f)]
         return [(code[-1] if code else frames[0], False)] if frames else []
     found: list[tuple[str, bool]] = []
     for section in re.split(r"\n_{3,} .+? _{3,}\n", issue)[1:]:
@@ -49,7 +46,7 @@ def _pytest_culprits(issue: str) -> list[tuple[str, bool]]:
         # A frame outside the project (the stdlib's `unittest/mock.py`, a package) is nobody's file: 01 of 27.11 charged
         # `R3_2` to `Lib/unittest/mock.py`, and the repair went nowhere. The project's own frames decide.
         frames = [f for f in frames if not _OUTSIDE.match(f) and "site-packages" not in f] or frames
-        code_frames = [f for f in frames if not _is_test(f)]
+        code_frames = [f for f in frames if not is_test_file(f)]
         if code_frames:
             found.append((code_frames[-1], True))
             continue

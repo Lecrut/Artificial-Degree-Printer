@@ -5,16 +5,18 @@ from __future__ import annotations
 
 from typing import Any
 
+from adk.core.models import read_json_state
+from adk.core.workspace_files import is_test_file
 from adk.hypergraph import Hypergraph
 from adk.orchestration.common import THESIS_FILE, _agent_for_path
 from adk.orchestration.verification.attribution import (
     _NO_ATTRIBUTE,
-    _is_test,
     _neighbour_behind_plan,
     _pytest_culprits,
     _suspect_test,
     _traceback_culprit,
 )
+from adk.tools.building.experiment_runner import EXPERIMENT_TIMED_OUT
 
 
 def _supervisor_pass(sup: dict[str, Any]) -> bool:
@@ -50,25 +52,32 @@ class VerdictMixin:
             failed_file = next((v.culprit for v in spec_found if v.culprit), None)
             for issue in [] if failed_file else code_audit.get("issues", []):
                 for culprit, is_code in _pytest_culprits(str(issue)):
-                    if is_code and _is_test(culprit):
+                    if is_code and is_test_file(culprit):
                         # Wrong result seen only in the test frame: the unverified one of the pair. A module verified
                         # against σ and a fresh test → the test (§XIV Q2: 01 blamed ttt_agent.py for `0.1 > 0.5`);
                         # otherwise the module under test (the producer of the I bag the test belongs to in H).
                         # A declared attribute missing on the module's object is no opinion of the test: the module.
                         module = h.tested_module(culprit) if h is not None else None
                         if not (module and _suspect_test(h, module, culprit) and not _NO_ATTRIBUTE.search(str(issue))):
-                            culprit = module or (node_path if not _is_test(node_path) else culprit)
+                            culprit = module or (node_path if not is_test_file(node_path) else culprit)
                     failed_file = culprit
                     break
                 if failed_file:
                     break
             if failed_file is None and self._last_experiment_error and governs_results:
-                failed_file = _traceback_culprit(self._last_experiment_error, self.workspace_dir)
+                # A run over the limit is not where its stack stood when the limit came: the workload is set in the
+                # parameters module (02 of 7.12: the module in the stack got "cut by 10x" and capped it with `_LOCAL`).
+                parameters = ""
+                if self._last_experiment_error.startswith(EXPERIMENT_TIMED_OUT) and self.blueprint_path.exists():
+                    blueprint = read_json_state(self.blueprint_path)
+                    parameters = str(blueprint.get("parameters") or "") if isinstance(blueprint, dict) else ""
+                in_workspace = parameters and (self.workspace_dir / parameters).is_file()
+                failed_file = parameters if in_workspace else _traceback_culprit(self._last_experiment_error, self.workspace_dir)
                 # What the linter finds in the task's own file comes first: the run of the experiment may be failing in a
                 # neighbour because of this very file (§XXXVII.3: nine `F821` in `experiment.py` hid behind a `TypeError`
                 # in `trainer.py` and the repair went there).
                 lint_named = [p for issue in test_res.get("lint_warnings") or [] for p in self._workspace_paths_in(str(issue))]
-                if node_path in lint_named and not _is_test(node_path):
+                if node_path in lint_named and not is_test_file(node_path):
                     failed_file = node_path
             if failed_file is None and h is not None:
                 failed_file = next((t for issue in contract_violations if (t := _neighbour_behind_plan(h, str(issue)))), None)
@@ -94,6 +103,6 @@ class VerdictMixin:
             # coder is refused every time (§XXXI P1, 01 of 2026-11-25: `D1_1_FIX2`, `R4_1_FIX1/2`, the tester never asked).
             # A document is the writer's: the thesis has no vertex of its own, so the agent of the task the gate
             # followed was blamed (03 of 30.11: `seed_coder` for TYPED_PROJECT_NUMBER in thesis.md, §XLVII H7).
-            if failed_agent == "harness" or _is_test(str(failed_file)) or str(failed_file).endswith((".md", ".tex")):
+            if failed_agent == "harness" or is_test_file(str(failed_file)) or str(failed_file).endswith((".md", ".tex")):
                 failed_agent = _agent_for_path(str(failed_file))
         return failed_file, failed_agent

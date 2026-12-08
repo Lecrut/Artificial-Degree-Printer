@@ -1,10 +1,10 @@
 {
   "failed": [
-    "method_random_subspace.py"
+    "src/zscore_baseline.py"
   ],
   "files": {
-    "research_parameters.py": {
-      "file": "research_parameters.py",
+    "academic_blueprint/parameters.py": {
+      "file": "academic_blueprint/parameters.py",
       "kind": "code",
       "state": "verified",
       "implemented": true,
@@ -12,33 +12,26 @@
       "failures": 0,
       "uses": {},
       "used_by": [
-        "baseline_zscore.py",
-        "data_generator.py",
-        "experiment_runner.py",
-        "method_random_subspace.py"
+        "src/data_generator.py",
+        "src/experiment.py",
+        "src/random_subspace_ensemble.py",
+        "src/zscore_baseline.py"
       ],
       "tests": [],
       "errors": [],
       "parses": true,
-      "lines": 18,
-      "fingerprint": "6f3d89dbb9362800cc3aca3df0d405c4bfd61eb207c8c35eb0534dbf5ded42b9",
+      "lines": 11,
+      "fingerprint": "6cba79541522a5bad853339e5d9662bbbd05a2a48e4868300933e0f43299c6df",
       "imports": [],
       "constants": [
         "N_CHANNELS",
-        "SIGNAL_LENGTH",
-        "ANOMALY_RATIO",
-        "N_ANOMALIES",
-        "N_REPEATS",
+        "N_TIMESTEPS",
+        "N_SAMPLES",
         "N_SEEDS",
-        "N_ESTIMATORS",
-        "N_ESTIMATORS_PER_TREE",
-        "SUBSPACE_RATIO",
+        "ANOMALY_RATIO",
         "Z_THRESHOLD",
-        "F1_THRESHOLD",
-        "ANOMALY_SIGMA_MIN",
-        "ANOMALY_SIGMA_MAX",
-        "NOISE_SIGMA",
-        "DECISION_THRESHOLD"
+        "ENSEMBLE_SIZE",
+        "SUBSPACE_RATIO"
       ],
       "classes": [],
       "functions": [],
@@ -49,18 +42,23 @@
         "suspicious": []
       }
     },
-    "data_generator.py": {
-      "file": "data_generator.py",
+    "src/data_generator.py": {
+      "file": "src/data_generator.py",
       "kind": "code",
       "state": "verified",
       "implemented": true,
       "attempts": 1,
       "failures": 0,
       "uses": {
-        "research_parameters.py": []
+        "academic_blueprint/parameters.py": [
+          "ANOMALY_RATIO",
+          "N_CHANNELS",
+          "N_SAMPLES",
+          "N_TIMESTEPS"
+        ]
       },
       "used_by": [
-        "experiment_runner.py"
+        "src/experiment.py"
       ],
       "tests": [
         {
@@ -70,44 +68,32 @@
       ],
       "errors": [],
       "parses": true,
-      "lines": 72,
-      "fingerprint": "b8d20fbb6d3cc8a7460d84efa40c5fef65cf3b1e0d56d45f0dfad4ffe04e405b",
+      "lines": 28,
+      "fingerprint": "0fd9ddc8e51ec9d9bf442bcebc178f471f20d27d429e9f6ce88588d586309f63",
       "imports": [
         "import numpy as np",
-        "import research_parameters as rp"
+        "from academic_blueprint.parameters import N_CHANNELS, N_TIMESTEPS, N_SAMPLES, ANOMALY_RATIO"
       ],
-      "constants": [
-        "_HR_MEAN",
-        "_HR_STD",
-        "_SPO2_MEAN",
-        "_SPO2_STD",
-        "_RR_MEAN",
-        "_RR_STD",
-        "_N_CYCLES",
-        "_TIME_SCALE",
-        "_SMOOTH_AMP",
-        "_FREQ_STEP",
-        "_ANOM_THRESHOLD"
-      ],
+      "constants": [],
       "classes": [],
       "functions": [
         {
-          "name": "generate_data",
-          "signature": "generate_data(n_samples: int, n_channels: int, n_anomalies: int, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]",
-          "docstring": "Generates a synthetic multi-channel physiological time series with injected anomalies.",
+          "name": "generate_synthetic_data",
+          "signature": "generate_synthetic_data(seed: int) -> tuple[list, list]",
+          "docstring": "Generates a single dataset of synthetic physiological telemetry and its ground-truth labels. Returns a tuple of two lists: the first is a li",
           "calls": [
-            "min",
+            "base_signals.copy",
+            "data_list.append",
+            "int",
+            "labels_list.append",
             "np.array",
-            "np.empty",
             "np.linspace",
             "np.random.default_rng",
-            "np.sin",
+            "np.sort",
             "np.zeros",
             "range",
             "rng.choice",
-            "rng.integers",
-            "rng.normal",
-            "rng.random"
+            "rng.normal"
           ],
           "raises": []
         }
@@ -115,277 +101,321 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "generate_data": "Creates a float64 array X of shape (n_samples, n_channels) and an int64 array y_true of shape (n_samples,), returning a third array of anomaly indices. It initializes a time vector and loops through channels, assigning values based on hardcoded physiological means/standard deviations (HR, SpO2, RR) cyclically, adding a sine wave component and Gaussian noise scaled by rp.NOISE_SIGMA. If n_anomalies"
+          "generate_synthetic_data": "Takes an integer seed, initializes a NumPy random generator, and loops N_SAMPLES times to create synthetic telemetry and label arrays. For each iteration, it generates a base signal using fixed means/stds, a linear trend, and Gaussian noise, then injects anomalies at random timesteps by modifying signal values. It returns a tuple containing two lists: the first with N_SAMPLES arrays of shape (N_TI"
         },
         "matches_interface": true,
         "suspicious": [
-          "generate_data: Modifies the input parameter n_anomalies via n_anomalies = min(n_anomalies, n_samples), which can cause the returned anomaly_indices array to have a length smaller than the requested n_anomalies if n_samples is less than n_anomalies."
+          "generate_synthetic_data: Uses hardcoded means ([70.0, 120.0, 16.0]) and stds ([10.0, 15.0, 3.0]) that assume exactly 3 channels; will error or mismatch if N_CHANNELS differs from 3.",
+          "generate_synthetic_data: Anomaly magnitude is calculated as rng.uniform(2.0, 5.0) * stds, which may not be proportional to the underlying signal scale if stds are not representative of the channel variance."
         ]
       }
     },
-    "baseline_zscore.py": {
-      "file": "baseline_zscore.py",
+    "src/zscore_baseline.py": {
+      "file": "src/zscore_baseline.py",
       "kind": "code",
-      "state": "verified",
+      "state": "failed",
       "implemented": true,
       "attempts": 1,
-      "failures": 0,
+      "failures": 3,
       "uses": {
-        "research_parameters.py": [
+        "academic_blueprint/parameters.py": [
+          "N_CHANNELS",
+          "N_TIMESTEPS",
           "Z_THRESHOLD"
         ]
       },
       "used_by": [
-        "experiment_runner.py"
+        "src/experiment.py"
       ],
       "tests": [
         {
-          "file": "tests/test_baseline_zscore.py",
+          "file": "tests/test_zscore_baseline.py",
           "state": "verified"
         }
       ],
-      "errors": [],
+      "errors": [
+        "CODE_AUDIT test_fits_code [tests/test_zscore_baseline.py > test_zscore_detector_predict_normal_data]: The test asserts `p == 0` where `p` is a numpy array, but `p` is expected to be a list of 0s. In Python, `np.array([0, 0]) == 0` evaluates to `array([True, True])`, which is truthy, causing the test",
+        "CODE_AUDIT test_fits_code [tests/test_zscore_baseline.py > test_zscore_detector_predict_anomaly_detected]: The test asserts `predictions[0] == 0` and `predictions[1] == 1` where these are numpy arrays. Similar to the previous test, this compares an array to a scalar, resulting in a boolean array. Th",
+        "CODE_AUDIT test_fits_code [tests/test_zscore_baseline.py > test_zscore_detector_predict_normal_data]: The assertion `assert p == 0` compares a numpy array to a scalar integer. This evaluates to a numpy array of booleans, and `assert` treats any non-empty boolean array as truthy if there is at least "
+      ],
       "parses": true,
-      "lines": 19,
-      "fingerprint": "91031680ad56fb891254bf22f90b82fb87ce7848e3ea0bc125437018031f163a",
+      "lines": 41,
+      "fingerprint": "3abc2f556e784b08c3fb9be3ed499617a75676d88c41a8a01479b68479bfff6e",
       "imports": [
-        "import numpy as np",
-        "from research_parameters import Z_THRESHOLD"
+        "from academic_blueprint.parameters import N_CHANNELS, Z_THRESHOLD",
+        "import numpy as np"
       ],
       "constants": [],
       "classes": [
         {
           "name": "ZScoreDetector",
           "bases": [],
-          "attributes": []
+          "attributes": [
+            "means: np.ndarray",
+            "stds: np.ndarray"
+          ]
         }
       ],
       "functions": [
         {
-          "name": "ZScoreDetector.fit",
-          "signature": "fit(self, X: np.ndarray) -> None",
-          "docstring": "Computes the mean and standard deviation for each feature in the dataset X. Updates the internal statistics used for Z-score calculation. X ",
+          "name": "ZScoreDetector.__init__",
+          "signature": "__init__(self, data: list) -> None",
+          "docstring": "Learns per-channel mean and standard deviation from training samples of shape (N_TIMESTEPS, N_CHANNELS).",
           "calls": [
-            "np.mean",
-            "np.std"
+            "ValueError",
+            "arr.mean",
+            "arr.reshape",
+            "arr.std",
+            "np.any",
+            "np.array",
+            "self.stds.copy"
           ],
-          "raises": []
+          "raises": [
+            "ValueError"
+          ]
         },
         {
-          "name": "ZScoreDetector.predict_proba",
-          "signature": "predict_proba(self, X: np.ndarray) -> list[float]",
-          "docstring": "Predicts anomaly scores for the samples in X. For each sample, it computes the Z-score magnitude as the Euclidean norm of the standardized f",
+          "name": "ZScoreDetector.predict",
+          "signature": "predict(self, data: list) -> list",
+          "docstring": "Flags anomalous timesteps per sample; returns a list of int arrays of shape (N_TIMESTEPS,).",
           "calls": [
-            "np.linalg.norm",
-            "scores.tolist"
+            "(max_z > Z_THRESHOLD).astype",
+            "ValueError",
+            "arr.reshape",
+            "labels.append",
+            "np.abs",
+            "np.asarray",
+            "np.max"
           ],
-          "raises": []
+          "raises": [
+            "ValueError"
+          ]
         }
       ],
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "ZScoreDetector.fit": "Takes a 2D numpy array X and computes the mean and standard deviation for each feature along axis 0. Stores these values in internal attributes `_mean` and `_std`, replacing any zero standard deviations with 1.0 to prevent division errors.",
-          "ZScoreDetector.predict_proba": "Takes a 2D numpy array X, standardizes it using the stored `_mean` and `_std`, and computes the Euclidean norm of each standardized row. Returns a list of floats representing the anomaly magnitude for each sample."
+          "ZScoreDetector.__init__": "Takes a list of data samples and converts them to a float numpy array, reshaping 1-D arrays to (1, -1) or 3-D arrays to (-1, last_dim) to ensure 2-D format. Computes the mean and standard deviation along axis 0 (across samples and timesteps) to store in `self.means` and `self.stds` with shape (N_CHANNELS,). Replaces any zero standard deviations with 1.0 to prevent division by zero errors in subseq",
+          "ZScoreDetector.predict": "Iterates through the input list of samples, converting each to a 2-D float array (reshaping 1-D to (-1, 1) and raising an error for dimensions other than 1 or 2). Calculates the absolute Z-score for each element using the stored means and standard deviations, then takes the maximum absolute Z-score per timestep (axis=1). Returns a list of integer numpy arrays where each timestep is labeled 1 if th"
         },
-        "matches_interface": true,
+        "matches_interface": false,
         "suspicious": [
-          "ZScoreDetector.predict_proba: The docstring and interface do not specify the behavior if `fit` is not called, which results in an AttributeError for `self._mean`."
+          "ZScoreDetector.__init__: Imports N_TIMESTEPS but does not use it, whereas the planned interface docstring implies a strict shape validation against N_TIMESTEPS which is absent in the code.",
+          "ZScoreDetector.__init__: Reshapes 3-D input arrays by flattening the first two dimensions, which may silently merge batch and time dimensions if the input structure differs from the expected (Samples, Timesteps, Channels) layout, potentially corrupting the learned statistics.",
+          "ZScoreDetector.predict: Returns a list of numpy arrays instead of a list of lists or a flat list, which causes boolean array comparison issues in tests when comparing against scalar integers (e.g., `p == 0`)."
         ]
       }
     },
-    "method_random_subspace.py": {
-      "file": "method_random_subspace.py",
+    "src/random_subspace_ensemble.py": {
+      "file": "src/random_subspace_ensemble.py",
       "kind": "code",
-      "state": "failed",
+      "state": "verified",
       "implemented": true,
-      "attempts": 1,
-      "failures": 6,
+      "attempts": 2,
+      "failures": 4,
       "uses": {
-        "research_parameters.py": [
-          "DECISION_THRESHOLD",
-          "N_ESTIMATORS_PER_TREE",
-          "SUBSPACE_RATIO"
+        "academic_blueprint/parameters.py": [
+          "ENSEMBLE_SIZE",
+          "N_CHANNELS",
+          "SUBSPACE_RATIO",
+          "Z_THRESHOLD"
         ]
       },
       "used_by": [
-        "experiment_runner.py"
+        "src/experiment.py"
       ],
       "tests": [
         {
-          "file": "tests/test_method_random_subspace.py",
+          "file": "tests/test_random_subspace_ensemble.py",
           "state": "verified"
         }
       ],
-      "errors": [
-        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The `predict_proba` method in `method_random_subs"
-      ],
+      "errors": [],
       "parses": true,
-      "lines": 65,
-      "fingerprint": "f9e5595fdbf0978f49c63fe27288aaa9d682949e9c0e41aa4f3c2a40c057efcb",
+      "lines": 71,
+      "fingerprint": "0e3e40832f24343afa8085553531595efc7a77552f49505ef26e77494480df41",
       "imports": [
+        "import random",
         "import numpy as np",
-        "from typing import List, Optional",
-        "from sklearn.ensemble import IsolationForest",
-        "from research_parameters import N_ESTIMATORS_PER_TREE, SUBSPACE_RATIO, DECISION_THRESHOLD"
+        "from academic_blueprint.parameters import ENSEMBLE_SIZE, SUBSPACE_RATIO, Z_THRESHOLD"
       ],
-      "constants": [
-        "_MAX_SEED_VALUE",
-        "_TANH_SCALE",
-        "_PROBA_SCALE"
-      ],
+      "constants": [],
       "classes": [
         {
           "name": "RandomSubspaceEnsemble",
           "bases": [],
           "attributes": [
-            "n_estimators_per_tree: int = N_ESTIMATORS_PER_TREE",
-            "subspace_ratio: float = SUBSPACE_RATIO",
-            "random_state: Optional[int] = None",
-            "is_fitted: bool = False"
+            "n_members: int",
+            "subspace_size: int",
+            "threshold: float"
           ]
         }
       ],
       "functions": [
         {
-          "name": "RandomSubspaceEnsemble.fit",
-          "signature": "fit(self, X: np.ndarray) -> None",
-          "docstring": "Fits the ensemble of Isolation Forests on the training data X. X must be a 2D numpy array of shape (n_samples, n_channels). For each tree, a",
+          "name": "RandomSubspaceEnsemble.__init__",
+          "signature": "__init__(self, data: list, seed: int) -> None",
+          "docstring": "Initializes the ensemble by learning statistics from the training data.",
           "calls": [
-            "IsolationForest",
             "ValueError",
-            "forest.fit",
+            "combined.mean",
+            "combined.std",
+            "float",
             "int",
-            "len",
+            "list",
             "max",
-            "np.random.default_rng",
-            "np.sort",
-            "range",
-            "rng.choice",
-            "rng.integers",
-            "self.feature_indices.append"
+            "np.asarray",
+            "np.vstack",
+            "np.where",
+            "random.Random",
+            "range"
           ],
           "raises": [
             "ValueError"
           ]
         },
         {
-          "name": "RandomSubspaceEnsemble.predict_proba",
-          "signature": "predict_proba(self, X: np.ndarray) -> List[float]",
-          "docstring": "Predicts the anomaly probability for each sample in X. Returns a list of floats of length n_samples, where each value is in the range [0, 1]",
+          "name": "RandomSubspaceEnsemble.predict",
+          "signature": "predict(self, data: list) -> list",
+          "docstring": "Predicts anomaly labels for the input data.",
           "calls": [
-            "RuntimeError",
-            "ValueError",
-            "float",
-            "forest.decision_function",
-            "len",
-            "np.clip",
-            "np.tanh",
+            "(np.max(z_scores, axis=1) > self.threshold).astype",
+            "(votes > self.n_members * 0.5).astype",
+            "np.abs",
+            "np.asarray",
+            "np.max",
             "np.zeros",
-            "zip"
+            "np_arr.reshape",
+            "predictions.append",
+            "range"
           ],
-          "raises": [
-            "RuntimeError",
-            "ValueError"
-          ]
+          "raises": []
         }
       ],
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "RandomSubspaceEnsemble.fit": "Validates that the input array has two dimensions, then iterates `n_estimators_per_tree` times to build the ensemble. In each iteration, it selects a random subset of features, fits a single `IsolationForest` estimator (with internal `n_estimators` set to `N_ESTIMATORS_PER_TREE`) on the projected data, and stores the estimator and its feature indices. Finally, it sets the `is_fitted` flag to True.",
-          "RandomSubspaceEnsemble.predict_proba": "Aggregates anomaly scores from all fitted estimators by averaging the negative output of their `decision_function` methods. It then maps these normalized scores to a probability range using a hyperbolic tangent transformation centered at `DECISION_THRESHOLD`, scaled by a factor of 2.0, and clips the result to [0, 1]. Returns a list of floats representing anomaly probabilities."
+          "RandomSubspaceEnsemble.__init__": "Validates that the input data is a non-empty list of 2D arrays and extracts the number of features from the first array. It sets `n_members` to the global `ENSEMBLE_SIZE` constant and calculates `subspace_size` as the integer product of the feature count and `SUBSPACE_RATIO`. It generates random permutations of feature indices for each member and computes global mean and standard deviation for all",
+          "RandomSubspaceEnsemble.predict": "Iterates through each input sequence, resizing 1D inputs to 2D if necessary. For each ensemble member, it extracts the subset of channels defined by the pre-computed random subspace, calculates the absolute Z-scores relative to the global statistics, and flags a sample as anomalous if the maximum Z-score exceeds the threshold. It aggregates these flags by summing votes across all members and assig"
         },
         "matches_interface": false,
         "suspicious": [
-          "RandomSubspaceEnsemble.predict_proba: The module's own error report flags that `predict_proba` is computing the probability incorrectly, contradicting the expected behavior despite passing tests.",
-          "RandomSubspaceEnsemble.fit: The `IsolationForest` is instantiated with `n_estimators=N_ESTIMATORS_PER_TREE`, meaning the total number of trees in the committee is `(N_ESTIMATORS_PER_TREE)^2`, which may be unexpectedly high or inconsistent with the parameter name suggesting per-committee-member count",
-          "RandomSubspaceEnsemble.predict_proba: The docstring in the source code says 'taking the negative of their output scores', but the planned interface implies using `DECISION_THRESHOLD` to center the decision boundary in a way that the implementation's scaling factor (2.0) and offset might not achieve "
+          "RandomSubspaceEnsemble.__init__: The file does not import `N_CHANNELS` from `academic_blueprint.parameters` as required by the plan, despite the plan specifying its inclusion in the import statement.",
+          "RandomSubspaceEnsemble.__init__: The docstring claims statistics are computed 'across all training sequences' implying a per-channel baseline, but the implementation computes a single global mean and std for each channel across the entire vstacked dataset, ignoring individual sequence context.",
+          "RandomSubspaceEnsemble.predict: The method returns a list of `np.ndarray` objects, but the docstring for `predict` in the plan does not explicitly specify the return type is a list of arrays (it says 'list of 1D numpy arrays'), which is consistent, but the interface plan for the class does not defin"
         ]
       }
     },
-    "experiment_runner.py": {
-      "file": "experiment_runner.py",
-      "kind": "entry",
+    "src/evaluation.py": {
+      "file": "src/evaluation.py",
+      "kind": "code",
       "state": "verified",
       "implemented": true,
-      "attempts": 3,
-      "failures": 1,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "src/experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluation.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 13,
+      "fingerprint": "3f8d7c7ee294b52b08282c53cf0b1576eba3abe19d696d8773d414de29a889c4",
+      "imports": [
+        "from typing import Any"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "calculate_metrics",
+          "signature": "calculate_metrics(y_true: list[int], y_pred: list[int]) -> dict[str, float]",
+          "docstring": "Computes F1 score, precision, and recall for binary classification. Returns a dictionary with keys 'F1_score', 'Precision', 'Recall'. Values",
+          "calls": [
+            "float",
+            "sum",
+            "zip"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "calculate_metrics": "Iterates over paired elements from y_true and y_pred using zip to count true positives (tp), false positives (fp), and false negatives (fn). Computes precision, recall, and F1 score using standard binary classification formulas, replacing zero denominators with 0.0 to prevent division errors. Returns a dictionary containing these three metrics as floats under the keys 'F1_score', 'Precision', and "
+        },
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "src/experiment.py": {
+      "file": "src/experiment.py",
+      "kind": "entry",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
       "uses": {
-        "research_parameters.py": [],
-        "data_generator.py": [
-          "generate_data"
+        "academic_blueprint/parameters.py": [
+          "N_SEEDS",
+          "N_TIMESTEPS"
         ],
-        "baseline_zscore.py": [
+        "src/data_generator.py": [
+          "generate_synthetic_data"
+        ],
+        "src/zscore_baseline.py": [
           "ZScoreDetector"
         ],
-        "method_random_subspace.py": [
+        "src/random_subspace_ensemble.py": [
           "RandomSubspaceEnsemble"
+        ],
+        "src/evaluation.py": [
+          "calculate_metrics"
         ]
       },
       "used_by": [],
       "tests": [],
       "errors": [],
       "parses": true,
-      "lines": 57,
-      "fingerprint": "baa55a646eddda6d4315fc812f84995b1ef7cfd91a3d502f74c68903d72a107c",
+      "lines": 43,
+      "fingerprint": "53994c53aa7e270aed3591bb7ffd74bc6e7f81a9ee1fc30bca28d8634197a168",
       "imports": [
-        "import numpy as np",
         "import pandas as pd",
-        "import research_parameters as rp",
-        "from data_generator import generate_data",
-        "from baseline_zscore import ZScoreDetector",
-        "from method_random_subspace import RandomSubspaceEnsemble",
-        "from sklearn.metrics import roc_auc_score, f1_score"
+        "from academic_blueprint.parameters import N_SEEDS",
+        "from src.data_generator import generate_synthetic_data",
+        "from src.zscore_baseline import ZScoreDetector",
+        "from src.random_subspace_ensemble import RandomSubspaceEnsemble",
+        "from src.evaluation import calculate_metrics"
       ],
       "constants": [
-        "_N_SEEDS_LOCAL",
-        "_N_REPEATS_LOCAL",
-        "_N_ESTIMATORS_LOCAL",
-        "_N_SAMPLES_LOCAL",
-        "_N_ANOMALIES_LOCAL"
+        "METHOD_ZSCORE",
+        "METHOD_RANDOM_SUBSPACE"
       ],
       "classes": [],
       "functions": [
         {
-          "name": "_compute_f1",
-          "signature": "_compute_f1(scores: np.ndarray, labels: np.ndarray) -> float",
-          "docstring": "Computes the F1 score using the fixed Z_THRESHOLD as the decision boundary.",
-          "calls": [
-            "(scores >= rp.Z_THRESHOLD).astype",
-            "f1_score",
-            "float"
-          ],
-          "raises": []
-        },
-        {
-          "name": "_compute_metrics",
-          "signature": "_compute_metrics(method_name: str, scores: np.ndarray, y_true: np.ndarray) -> tuple[float, float]",
-          "docstring": "Computes the AUC-ROC and F1 score for a single detector run.",
-          "calls": [
-            "_compute_f1",
-            "float",
-            "roc_auc_score"
-          ],
-          "raises": []
-        },
-        {
           "name": "run_experiment",
           "signature": "run_experiment() -> None",
-          "docstring": "Runs the full experimental protocol using the configuration from research_parameters. For each seed in range(rp.N_SEEDS) and repeat in range",
+          "docstring": "Executes the full experimental protocol. Iterates over N_SEEDS integers as random seeds. For each seed, it generates synthetic data using `g",
           "calls": [
             "RandomSubspaceEnsemble",
             "ZScoreDetector",
-            "_compute_f1",
-            "all_values['random_subspace_auc_roc'].append",
-            "all_values['random_subspace_f1_score'].append",
-            "all_values['zscore_auc_roc'].append",
-            "all_values['zscore_f1_score'].append",
+            "all_features.append",
+            "all_true_labels.append",
+            "calculate_metrics",
             "df.to_csv",
             "float",
-            "generate_data",
-            "np.array",
-            "np.mean"
+            "generate_synthetic_data",
+            "int",
+            "len",
+            "list",
+            "metrics.items"
           ],
           "raises": []
         }
@@ -393,117 +423,57 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "_compute_f1": "Takes anomaly scores and true labels, converting scores to binary predictions where values are greater than or equal to the constant `rp.Z_THRESHOLD`. Returns the F1 score as a float, calculated using sklearn with zero division handling set to 0.",
-          "_compute_metrics": "Takes a method name (unused in body), scores, and true labels. Returns a tuple of floats containing the AUC-ROC score and the F1 score computed via `_compute_f1`.",
-          "run_experiment": "Iterates over a grid of seeds and repeats to generate synthetic data and fit `ZScoreDetector` and `RandomSubspaceEnsemble` models. It calculates AUC-ROC and F1 scores for each run, aggregates these values, and writes the mean and standard deviation to a `results.csv` file."
+          "run_experiment": "Iterates N_SEEDS times, generating synthetic telemetry and ground truth, then flattens each sample by averaging over the time axis to create feature vectors and binary labels (mean > 0.5). It initializes ZScoreDetector and RandomSubspaceEnsemble with these features, calls predict on the same feature list, and aggregates the returned metrics (F1, Precision, Recall) by method. Finally, it computes t"
         },
-        "matches_interface": false,
+        "matches_interface": true,
         "suspicious": [
-          "run_experiment: Ignores local constants `_N_SEEDS_LOCAL`, `_N_REPEATS_LOCAL`, `_N_ESTIMATORS_LOCAL`, `_N_SAMPLES_LOCAL`, and `_N_ANOMALIES_LOCAL` defined at the top of the module, using `rp` parameters instead.",
-          "run_experiment: Instantiates `ZScoreDetector` and `RandomSubspaceEnsemble` without passing any hyperparameters (e.g., number of estimators or thresholds), relying entirely on default constructor values which are not visible in this file.",
-          "_compute_metrics: The parameter `method_name` is never used in the function body.",
-          "run_experiment: The docstring claims individual runs are not written, which matches the code, but the code calculates `total_runs` based on `rp.N_SEEDS * rp.N_REPEATS` while the actual loop iterations depend on these values, creating a potential mismatch if `rp` constants change unexpectedly."
+          "run_experiment: The ground truth labels are derived by averaging the entire ground truth array for a sample and binarizing at 0.5, which may result in all-zero labels if the generator produces sparse anomalies, explaining the zero metrics.",
+          "run_experiment: The features are passed to the detectors as a list of flat lists (1D) rather than a 2D array, which may conflict with the internal shape expectations of ZScoreDetector or RandomSubspaceEnsemble, causing them to fail to detect anomalies."
         ]
       }
     },
-    "plots.py": {
-      "file": "plots.py",
+    "src/figures.py": {
+      "file": "src/figures.py",
       "kind": "code",
       "state": "verified",
       "implemented": true,
-      "attempts": 2,
-      "failures": 2,
+      "attempts": 1,
+      "failures": 1,
       "uses": {},
       "used_by": [],
       "tests": [],
       "errors": [],
       "parses": true,
-      "lines": 98,
-      "fingerprint": "e0a565f62f5c6005e358ff5d46cc54f75c11e224d1511d2991c6eda253ae96ef",
+      "lines": 48,
+      "fingerprint": "b63d0870a09439f76fb545dbb502875b4baa13cb58b934fd925c682f04d19381",
       "imports": [
-        "import os",
-        "from typing import List",
-        "import matplotlib",
+        "import pandas as pd",
         "import matplotlib.pyplot as plt",
-        "import numpy as np",
-        "import pandas as pd"
+        "import seaborn as sns"
       ],
       "constants": [
-        "RESULTS_FILE",
-        "FIGURES_DIR",
-        "_FIG_WIDTH_INCHES",
-        "_FIG_HEIGHT_INCHES",
-        "_DPI",
-        "_BAR_WIDTH",
-        "_BAR_PAD",
-        "_Y_MARGIN_FACTOR",
-        "_X_TICK_LABEL_ROTATION",
-        "_X_TICK_LABEL_HA",
-        "_BAR_COLOR_MAIN",
-        "_BAR_COLOR_BASELINE",
-        "_BAR_EDGE_COLOR",
-        "_ERROR_BAR_CAP_SIZE",
-        "_GRID_ALPHA"
+        "RESULTS_FILENAME",
+        "FIGURES_DIR"
       ],
       "classes": [],
       "functions": [
         {
-          "name": "_read_results",
-          "signature": "_read_results(path: str) -> pd.DataFrame",
-          "docstring": "Reads the results CSV file, handling missing files gracefully.",
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Reads results.csv, aggregates results by method and metric, and generates comparison plots (bar chart and distribution plots) saved in the f",
           "calls": [
-            "os.path.exists",
-            "pd.DataFrame",
-            "pd.read_csv"
-          ],
-          "raises": []
-        },
-        {
-          "name": "_extract_aggregate",
-          "signature": "_extract_aggregate(df: pd.DataFrame) -> pd.DataFrame",
-          "docstring": "Filters the dataframe to include only aggregate rows (where setting is empty/NA).",
-          "calls": [
-            "df.copy",
-            "df['setting'].astype",
-            "df['setting'].astype(str).str.strip",
-            "df['setting'].isna",
-            "df[mask].copy"
-          ],
-          "raises": []
-        },
-        {
-          "name": "_create_bar_plot",
-          "signature": "_create_bar_plot(data: pd.DataFrame, metric: str, fig_title: str, output_path: str) -> None",
-          "docstring": "Creates a grouped bar plot for a specific metric across all methods.",
-          "calls": [
-            "ax.bar",
-            "ax.grid",
+            "agg_rows[['method', 'value']].drop_duplicates",
+            "agg_rows[['method', 'value']].drop_duplicates().set_index",
+            "agg_rows[['method', 'value']].drop_duplicates().set_index('m",
             "ax.set_title",
-            "ax.set_xticklabels",
-            "ax.set_xticks",
+            "ax.set_xlabel",
             "ax.set_ylabel",
-            "ax.set_ylim",
-            "data.get",
-            "data.get('std_dev', pd.Series([0] * len(methods))).astype",
-            "data.get('std_dev', pd.Series([0] * len(methods))).astype(fl",
-            "data['method'].astype",
-            "data['method'].astype(str).tolist"
-          ],
-          "raises": []
-        },
-        {
-          "name": "plot_results",
-          "signature": "plot_results() -> None",
-          "docstring": "Reads the results.csv file, aggregates the metrics per method, and generates comparative bar plots for auc_roc and f1_score. Creates the fig",
-          "calls": [
-            "_create_bar_plot",
-            "_extract_aggregate",
-            "_read_results",
-            "agg_df[agg_df['metric'] == metric].copy",
-            "metric_data.sort_values",
-            "os.makedirs",
-            "os.path.join",
-            "print"
+            "df['metric'].unique",
+            "df['metric'].unique().tolist",
+            "len",
+            "matplotlib.use",
+            "metric_df.groupby",
+            "metric_df.groupby('method')['value'].mean"
           ],
           "raises": []
         }
@@ -511,16 +481,12 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "_read_results": "Checks if the provided path exists; if not, returns an empty DataFrame with columns 'method', 'metric', 'value', 'std_dev', 'n_runs', 'setting'. If the file exists, it reads the CSV and ensures the required columns 'method', 'metric', and 'value' are present, returning an empty DataFrame with default columns if any are missing. It fills missing optional columns 'std_dev' and 'n_runs' with pd.NA an",
-          "_extract_aggregate": "Returns the input DataFrame if it is empty. If the 'setting' column exists, it filters rows where 'setting' is NA or an empty/whitespace string, returning a copy of the filtered subset. If the 'setting' column is absent, it returns a copy of the entire DataFrame.",
-          "_create_bar_plot": "Returns early if the input data is empty or contains no non-NA values in the 'value' column. Generates a matplotlib bar chart with width 8.0 and height 5.0, using 'Agg' backend, where bars are colored orange if the method name contains 'z' (case-insensitive) and blue otherwise, with error bars from the 'std_dev' column. Saves the plot to the specified output path at 150 DPI and closes the figure.",
-          "plot_results": "Creates the 'figures' directory if it does not exist and reads 'results.csv' using _read_results. Filters the data to aggregate rows and iterates over 'auc_roc' and 'f1_score', sorting each by value in descending order before generating a PNG plot in the 'figures' directory for each non-empty metric."
+          "generate_figures": "Loads the results CSV, ensures a figures directory exists, and iterates through each unique metric in the data. For each metric, it generates a bar chart of the mean values per method (using either unique rows where setting is empty or group means otherwise) and a box plot of the value distribution per method, saving both as PNG files."
         },
         "matches_interface": true,
         "suspicious": [
-          "_create_bar_plot: Colors bars based on the presence of the character 'z' in the method name, which is an implicit heuristic not defined in the interface.",
-          "plot_results: Hardcodes the list of metrics to 'auc_roc' and 'f1_score', ignoring any other metrics present in the results file.",
-          "_read_results: Returns a DataFrame with columns ['method', 'metric', 'value', 'std_dev', 'n_runs', 'setting'] when the file is missing, but returns a DataFrame with columns ['method', 'metric', 'value', 'std_dev', 'n_runs', 'setting'] (derived from required_cols + list) when columns are missing, whi"
+          "generate_figures: Overwrites module-level imports with local imports inside the function, which may conflict with the module state if other code relies on the top-level imports or if the local imports fail.",
+          "generate_figures: The bar chart logic assumes that if 'setting' is empty or null, the remaining rows represent unique entries; if duplicates exist in these rows, drop_duplicates is applied, but if all rows have a non-empty setting, it falls back to group means, which may not match the 'comparison pl"
         ]
       }
     }

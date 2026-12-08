@@ -6,6 +6,8 @@ import warnings
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import is_test_file
+
 
 # What a model calls "the whole file" in `ast_edits.symbol` (§XXX P7: `<module-level>`, `<module>` cost `T3_FIX1`, `T4_FIX1`, `T6_FIX1`).
 MODULE_ALIASES = {"<module>", "<module-level>", "module-level", "module"}
@@ -169,7 +171,7 @@ def _may_append(path: Path, name: str, planned: set[str] | None) -> bool:
     ordinary work: a private helper, a test file, the `__main__` block. Without a planned interface for the file
     there is nothing to judge against. On 2026-11-16 edits of `fit`/`predict` aimed at the wrong file were
     appended to `experiment.py` (planned: only `run_experiment`) and became part of the contract (Audit VI X3)."""
-    is_test = path.name.startswith("test_") or "tests" in path.parts
+    is_test = is_test_file(path) or "tests" in path.parts
     last = name.rpartition(".")[2]
     return planned is None or name in planned or last.startswith("_") or last == "__main__" or is_test
 

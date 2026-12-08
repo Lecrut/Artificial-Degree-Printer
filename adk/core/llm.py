@@ -3,11 +3,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
+import urllib.error
 from pathlib import Path
 from typing import Any, Callable
 
-from adk.core.connection import LLMConnectionManager
-from adk.core.llm_trace import fail_call, finish_call, start_call
+from adk.core.connection import LLMConnectionManager, context_overflow
+from adk.core.llm_trace import fail_call, finish_call, note_overflow, start_call
 from adk.core.models import forced_tier, resolve_adk_path
 
 # (agent name, system prompt, payload, tier) -> parsed output
@@ -16,6 +18,24 @@ _CUSTOM_LLM_HANDLER: AgentSimulator | None = None
 
 # Wall-clock budget for one whole model call. The per-request socket timeout does not bound a stalled stream.
 LLM_WALL_CLOCK_LIMIT_S = int(os.environ.get("HARNESS_LLM_WALL_CLOCK_LIMIT_S", "600"))
+# Waits before the next attempt when the provider itself fails (HTTP 5xx/429, a refused connection). 02 of 6.12: seven
+# calls got 502 within 14 s, every one read as an empty answer, and the empty review accepted the thesis.
+PROVIDER_RETRY_WAITS_S = (15, 30, 60, 120, 240)
+_sleep = time.sleep  # tests replace it
+
+
+class ProviderUnavailable(BaseException):
+    """The provider did not answer after every retry. The run stops (and can be resumed) instead of reading silence as
+    answers. A BaseException, as KeyboardInterrupt: no `except Exception` of a task may turn it into a failed task."""
+
+
+def _provider_failed(exc: BaseException) -> bool:
+    """A failure of the provider, not of this call: worth waiting for. A slow model (a timeout) is not."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code >= 500 or exc.code == 429
+    if isinstance(exc, urllib.error.URLError):
+        return not isinstance(exc.reason, TimeoutError)
+    return isinstance(exc, ConnectionError)
 
 
 def _call_with_wall_clock_limit(dispatch: Callable[[], dict[str, Any]], model_name: str) -> dict[str, Any]:
@@ -228,6 +248,8 @@ def call_agent(
             # The wall-clock limit covers the whole call; urlopen's own timeout only bounds a single socket
             # operation, so a stalled stream never returns.
             user_only_prompt = f"=== INPUT JSON PAYLOAD ===\n{serialized_payload}{action_directive}\n"
+            if overflow := context_overflow(active_provider, system_prompt.strip(), user_only_prompt):
+                note_overflow(call, overflow)
 
             def _dispatch() -> dict[str, Any]:
                 if active_provider == "google":
@@ -248,7 +270,17 @@ def call_agent(
                     model_tier=model_tier,
                 )
 
-            api_res = _call_with_wall_clock_limit(_dispatch, model_name)
+            for wait in (*PROVIDER_RETRY_WAITS_S, None):
+                try:
+                    api_res = _call_with_wall_clock_limit(_dispatch, model_name)
+                    break
+                except Exception as exc:  # noqa: BLE001 - only a failure of the provider is retried
+                    if not _provider_failed(exc):
+                        raise
+                    if wait is None:
+                        raise ProviderUnavailable(f"{active_provider} ({model_name}) nie odpowiada po {len(PROVIDER_RETRY_WAITS_S)} ponowieniach: {exc}") from exc
+                    print(f"  [DOSTAWCA NIEDOSTĘPNY] {type(exc).__name__}: {exc}; ponowienie za {wait}s", flush=True)
+                    _sleep(wait)
             if active_provider == "google" and api_res.get("model_used"):
                 model_name = api_res["model_used"]
             raw_response_str = api_res.get("raw_text", "{}")
@@ -261,14 +293,15 @@ def call_agent(
                 "install them with adk.mocks.install_simulated_agents() (or set_llm_handler)"
             )
     except (TimeoutError, OSError) as exc:
-        # The call failed (wall-clock limit, connection, HTTP 5xx): logged, and the caller gets an answer that says
-        # so. It used to be re-raised, and one slow call ended the whole run (01, 2026-11-21).
+        # This call failed (wall-clock limit, an error of its own): logged, and the caller gets an answer that says so
+        # (`status` "error": not judged, never "no findings"). It used to be re-raised, and one slow call ended the
+        # whole run (01, 2026-11-21). A provider that is down is retried above and stops the run.
         fail_call(call, exc)
         return {
             "status": "error", "error": str(exc)[:300], "provider": effective_provider, "agent_md": str(path),
             "model_tier": model_tier, "model_name": model_name, "output": {},
         }
-    except Exception as exc:
+    except (Exception, ProviderUnavailable) as exc:
         fail_call(call, exc)
         raise
 

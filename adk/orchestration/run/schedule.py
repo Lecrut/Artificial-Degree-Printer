@@ -49,18 +49,18 @@ class SchedulerMixin:
 
     def _chapters_to_send_back(self) -> bool:
         """Whether a chapter waits to go back to its writer (`_requeue_stale_chapters`, run by `_task_order`)."""
-        return bool(self.__dict__.get("_conclusions_changed") or self.__dict__.get("_pointers_broken"))
+        return bool(self.__dict__.get("_values_changed") or self.__dict__.get("_pointers_broken"))
 
     def _requeue_stale_chapters(self, state: _RunState) -> list[str]:
-        """Chapters made stale by new conclusions (`_stale_chapters_on_new_conclusions`): the last task that wrote each
+        """Chapters made stale by new values they cite (`_stale_chapters_on_new_values`): the last task that wrote each
         goes back to TODO with what changed. Before, 02 of 2026-11-28 ended claiming the proposed method wins while
         its F1 had fallen to 0.0 after the chapter was verified."""
-        changed: dict[str, tuple[str, str]] = self.__dict__.get("_conclusions_changed") or {}
+        changed: dict[str, list[str]] = self.__dict__.get("_values_changed") or {}
         broken: dict[str, list[str]] = self.__dict__.get("_pointers_broken") or {}  # step._send_back_chapters_with
-        notes = {v: ("CONCLUSIONS_CHANGED", texts.results_conclusions_changed(was, now)) for v, (was, now) in changed.items()}
+        notes = {v: ("CITED_VALUES_CHANGED", texts.cited_values_changed(found)) for v, found in changed.items()}
         # Both at once (a re-plan renamed the methods, §LI): the broken pointers first, then what the comparisons say now.
         notes.update({
-            v: ("POINTER_BROKEN", texts.chapter_pointers_broken(found) + (texts.results_conclusions_changed(*changed[v], pointers_broken=True) if v in changed else ""))
+            v: ("POINTER_BROKEN", texts.chapter_pointers_broken(found) + (texts.cited_values_changed(changed[v], pointers_broken=True) if v in changed else ""))
             for v, found in broken.items()
         })
         broken_found = dict(broken)
@@ -117,7 +117,7 @@ class SchedulerMixin:
             return
         h.vertices[vertex].state = state
         if state == "verified":
-            self._record_conclusions(h, vertex)
+            self._record_cited_values(h, vertex)
             # Its own verification passed: what another chapter's check reported in it is gone; sending it back again
             # rewrote a chapter that was already right (the mock of 02 for §LVI).
             self.__dict__.get("_pointers_broken", {}).pop(vertex, None)

@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import is_test_file
 from adk.orchestration import agent_texts as texts
 from adk.core.models import read_json_state
 from adk.hypergraph import save
@@ -194,7 +195,7 @@ class WriteGateMixin(DocumentWriteMixin):
         # tests of its own module unchecked, and a split tester `seed_coder_unit_testing` counted as a coder (the
         # mock of 03, 30.11). A task on a code module is a coder's; the harness writing stubs is no agent.
         target_name = Path(node_path).name
-        coder = agent != "harness" and node_path.endswith(".py") and not (target_name.startswith("test_") or target_name.endswith("_test.py"))
+        coder = agent != "harness" and node_path.endswith(".py") and not is_test_file(target_name)
 
         def _canonical(rel: str) -> str:
             """Workspace-relative path as the agent meant it (N3, 2026-11-15): a leading `workspace/` or `./` is the
@@ -207,7 +208,7 @@ class WriteGateMixin(DocumentWriteMixin):
             while rel.startswith(("./", "workspace/")):
                 rel = rel.removeprefix("./").removeprefix("workspace/")
             name = Path(rel).name
-            if (name.startswith("test_") or name.endswith("_test.py")) and not (self.workspace_dir / rel).exists():
+            if is_test_file(name) and not (self.workspace_dir / rel).exists():
                 same = [
                     p for p in self.workspace_dir.rglob(name)
                     if p.is_file() and "__pycache__" not in p.parts and "logs" not in p.relative_to(self.workspace_dir).parts
@@ -217,10 +218,6 @@ class WriteGateMixin(DocumentWriteMixin):
                 if "/" not in rel and Path(node_path).name == name:
                     return node_path  # the task's own test module, named without its directory (U4: tests/...)
             return rel
-
-        def _is_test_rel(rel: str) -> bool:
-            name = Path(rel).name
-            return rel.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
 
         llm_output = _normalized_files(llm_output)
 
@@ -252,7 +249,7 @@ class WriteGateMixin(DocumentWriteMixin):
 
         def _write(rel: str, body: str) -> bool:
             rel = _canonical(rel)
-            if coder and _is_test_rel(rel):
+            if coder and is_test_file(rel):
                 role_skipped.append(rel)
                 return False
             dest = (self.workspace_dir / rel).resolve()
@@ -302,7 +299,7 @@ class WriteGateMixin(DocumentWriteMixin):
                     # N7: `ast_edits` on thesis.md answered "SyntaxError in new_code", which told the writer nothing.
                     edit_errors.append(texts.ast_edits_not_python(file_rel))
                     continue
-                if coder and _is_test_rel(file_rel):
+                if coder and is_test_file(file_rel):
                     role_skipped.append(file_rel)
                     continue
                 edit_path = (self.workspace_dir / file_rel).resolve()

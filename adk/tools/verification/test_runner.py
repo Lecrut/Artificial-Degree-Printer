@@ -11,9 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from adk.core.models import resolve_adk_path
+from adk.core.workspace_files import is_test_file
 
 
-BUILTIN_VERIFICATION_MODULES = {"__init__.py", "test_runner.py", "ref_compiler.py", "contract_check.py", "document_chars.py"}
+BUILTIN_VERIFICATION_MODULES = {
+    "__init__.py", "test_runner.py", "ref_compiler.py", "contract_check.py", "document_chars.py",
+    "findings.py", "hypothesis.py", "literal_numbers.py", "results_format.py", "type_check.py",
+}
 
 # Lint findings that mean the code cannot run: syntax errors, invalid comparisons/control flow, undefined names.
 BLOCKING_LINT_RULES = "E9,F63,F7,F82"
@@ -102,10 +106,6 @@ def iter_workspace_python_files(w_dir: Path) -> list[Path]:
     return found
 
 
-def _is_test_file(path: Path) -> bool:
-    return path.name.startswith("test_") or path.name.endswith("_test.py")
-
-
 def _import_culprit(stderr: str, w_dir: Path) -> str | None:
     """Workspace-relative path of the last workspace frame in an import traceback (the file that actually
     failed), or None when the failure is in the imported module's own line / a missing package."""
@@ -163,7 +163,7 @@ def run_isolated_tests(
         except Exception as ex:
             errors.append(f"Syntax parsing failed for {py_f.name}: {ex}")
 
-        if not _is_test_file(py_f):
+        if not is_test_file(py_f):
             # A module is imported by its dotted path from the workspace root (`src/a.py` -> `src.a`,
             # `src/__init__.py` -> `src`). `import a` never resolved for anything inside a package, so every
             # package module failed verification regardless of its content (2026-11-13 run).
@@ -195,7 +195,7 @@ def run_isolated_tests(
                 else:
                     errors.append(f"Import error in {py_f.name}: {imp_err}")
 
-    test_files = [p for p in py_files if _is_test_file(p)]
+    test_files = [p for p in py_files if is_test_file(p)]
     pytest_passed = True
     if test_files:
         env = os.environ.copy()

@@ -10,7 +10,10 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
+
+from adk.core.workspace_files import read_json_or
 
 PaperSource = Callable[[str, "str | None"], list[dict[str, Any]]]
 _PAPER_SOURCE: tuple[str, PaperSource] | None = None
@@ -19,6 +22,11 @@ LITERATURE_FILE = "literature.json"  # the cards of the run's papers in the work
 REVIEW_FILE = "literature_review.json"  # the state of the art and the direction of the work (§LIX, `planning.literature`)
 RECENT_LITERATURE_YEARS = 3
 ABSTRACT_CHARS = 1500
+
+
+def load_papers(workspace: Path) -> list[dict[str, Any]]:
+    """The run's paper cards from the workspace; empty when the file is missing or unreadable."""
+    return [p for p in read_json_or(workspace / LITERATURE_FILE, []) if isinstance(p, dict)]
 
 
 def current_year() -> int:

@@ -121,4 +121,4 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When mentioning project parameters, ensure every mathematical symbol is explicitly wrapped in inline math delimiters ($...$) and use a pointer reference for the value instead of a typed number, because the harness enforces a strict separation between math mode symbols and text-mode values.
+- **RULE**: When a setting or parameter is not read by the code that produces the results, describe it as a planned element or configuration option, and do not cite it as a source for the experimental outcomes, because the results depend only on the inputs the experiment actually consumes.

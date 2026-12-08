@@ -29,6 +29,39 @@ def test_failed_publishing_of_one_task_does_not_end_the_suite(tmp_path: Path, mo
     assert (tmp_path / "out" / "benchmark_summary.json").exists()
 
 
+def test_a_run_of_one_task_keeps_the_other_tasks_of_the_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """7.12: 02 was resumed alone, and its summary replaced the one that held 01."""
+    from adk.benchmarks import run_benchmark_suite, runner
+
+    out = tmp_path / "out"
+    monkeypatch.setattr(runner, "publish_workspace_thesis_bundle", MagicMock(return_value={}))
+    monkeypatch.setattr(runner.NeuroSymbolicOrchestrator, "run", MagicMock(return_value={"status": "CRASHED"}))
+    run_benchmark_suite(task_keys=["1", "2"], provider="mock", output_root=out)
+    monkeypatch.setattr(runner.NeuroSymbolicOrchestrator, "run", MagicMock(return_value={"status": "COMPLETED"}))
+
+    res = run_benchmark_suite(task_keys=["2"], provider="mock", output_root=out)
+
+    saved = json.loads((out / "benchmark_summary.json").read_text(encoding="utf-8"))
+    assert [t["task_id"] for t in saved["tasks"]] == ["01_rl_tictactoe", "02_ml_anomaly_detection"]
+    assert [t["orchestrator_status"] for t in res["tasks"]] == ["CRASHED", "COMPLETED"]  # 02 replaced, 01 kept
+    assert res["status"] == "COMPLETED_WITH_FAILURES" and res["tasks"][1]["resumed_from"] is None
+    assert res["total_elapsed_ms"] == pytest.approx(sum(t["timings_ms"]["total_task_ms"] for t in res["tasks"]), abs=0.1)
+
+
+def test_a_provider_that_stays_down_stops_the_suite_for_a_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A model that does not answer is no verdict on the task: the suite stops where it is, the next task is not run."""
+    from adk.benchmarks import run_benchmark_suite, runner
+    from adk.core.llm import ProviderUnavailable
+
+    monkeypatch.setattr(runner, "publish_workspace_thesis_bundle", MagicMock(return_value={}))
+    run = MagicMock(side_effect=ProviderUnavailable("cabbage: 502"))
+    monkeypatch.setattr(runner.NeuroSymbolicOrchestrator, "run", run)
+    res = run_benchmark_suite(task_keys=["1", "2"], provider="mock", output_root=tmp_path / "out")
+
+    assert run.call_count == 1 and res["status"] == "INTERRUPTED"
+    assert res["tasks"][0]["orchestrator_status"] == "STOPPED"
+
+
 def test_ollama_token_telemetry_extraction():
     """Verify that call_ollama extracts prompt_eval_count and eval_count as tokens."""
     conn = LLMConnectionManager(provider="ollama")

@@ -253,3 +253,35 @@ def test_specification_carries_class_method_signatures() -> None:
 
     assert symbols["Agent.__init__"]["params"] == ["self", "alpha"]
     assert symbols["Agent.act"] == {"kind": "method", "params": ["self", "state"], "required": ["state"]}
+
+
+def test_a_setting_only_a_test_reads_is_unused_and_the_thesis_cannot_cite_it(tmp_path: Path):
+    """B2 (audit of 7.12): 02 of 6.12 cited `F1_THRESHOLD`, which a test imported and no code read."""
+    from adk.tools.verification import check_parameter_closure, compile_symbolic_references
+
+    _write(tmp_path, "parameters.py", "SEED = 1\nF1_THRESHOLD = 0.5\n")
+    _write(tmp_path, "core.py", "from parameters import SEED, F1_THRESHOLD\n\n\ndef run() -> int:\n    return SEED\n")
+    _write(tmp_path, "tests/test_core.py", "from parameters import F1_THRESHOLD\n\n\ndef test_t():\n    assert F1_THRESHOLD == 0.5\n")
+    warnings = check_parameter_closure(tmp_path)
+    assert any("F1_THRESHOLD" in w for w in warnings) and not any(":SEED" in w for w in warnings)
+
+    _write(tmp_path, "thesis.md", "Seed \\ref_ast{parameters.py:SEED}, threshold \\ref_ast{parameters.py:F1_THRESHOLD}.\n")
+    result = compile_symbolic_references(tmp_path / "thesis.md", tmp_path, write_compiled=False)
+    [error] = [e for e in result["errors"] if "ref_ast" in e]
+    assert "F1_THRESHOLD" in error and "no code of the experiment reads" in error
+    assert result["resolved_references"] == {"\\ref_ast{parameters.py:SEED}": 1}
+
+
+def test_mypy_finds_a_call_that_does_not_fit_the_declared_types(tmp_path: Path):
+    """B1 (audit of 7.12): the modules are checked against each other's annotations; a join to `object` says nothing."""
+    from adk.tools.verification.type_check import check_types
+
+    _write(tmp_path, "game.py", "class Game:\n    def step(self, action: int) -> tuple[float, str]:\n        return 0.0, ''\n")
+    _write(tmp_path, "agent.py", (
+        "from game import Game\n\n\ndef play(g: Game) -> float:\n    reward, state = g.step(0)\n"
+        "    g.state()\n    return state + 1.0\n\n\ndef row() -> dict[str, float]:\n"
+        "    r = {'method': 'x', 'acc': 0.9}\n    return {'acc': r['acc']}\n"
+    ))
+    found = check_types(tmp_path, ["agent.py", "game.py"])
+    assert [v.vertex for v in found] == ["agent.py", "agent.py"]
+    assert '"Game" has no attribute "state"' in found[0].detail and "operator" in found[1].detail

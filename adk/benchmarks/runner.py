@@ -14,12 +14,14 @@ import matplotlib  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
+from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE, BLUEPRINT_FILE, read_json_or  # noqa: E402
 from adk.benchmarks.llm_logging import export_task_llm_interactions  # noqa: E402
 from adk.benchmarks.experiment import DEFINITION_FILE, gate_by_human, interview  # noqa: E402
 from adk.benchmarks.resume import discard_staged, restore_run_state, stage_source  # noqa: E402
 from adk.benchmarks.tasks import BENCHMARK_TASKS, BenchmarkTaskSpec, get_benchmark_task  # noqa: E402
 from adk.core.connection import LLMConnectionManager  # noqa: E402
 from adk.core.human import author_channel  # noqa: E402
+from adk.core.llm import ProviderUnavailable  # noqa: E402
 from adk.core.llm_trace import continue_llm_steps_after, get_llm_telemetry, reset_llm_telemetry  # noqa: E402
 from adk.core.logger import set_process_log_dir  # noqa: E402
 from adk.core.models import read_json_state, reset_runtime_state, write_json_state  # noqa: E402
@@ -29,6 +31,7 @@ from adk.tools.building.template_manager import (  # noqa: E402
     prompt_user_for_template,
 )
 from adk.tools.building.output_bundle import publish_workspace_thesis_bundle  # noqa: E402
+from adk.tools.verification.test_runner import BUILTIN_VERIFICATION_MODULES  # noqa: E402
 
 matplotlib.use("Agg")
 
@@ -192,6 +195,14 @@ def _render_master_benchmark_summary_pdf(summary_data: dict[str, Any], output_pd
     return output_pdf
 
 
+def _earlier_tasks(summary_path: Path) -> list[dict[str, Any]]:
+    """The tasks of the summary already on disk: a run of one task (a resume) wrote a summary of that task alone, and
+    the other tasks of the benchmark vanished from it (7.12: 01 was gone after 02 was resumed)."""
+    summary = read_json_or(summary_path, {})
+    tasks = summary.get("tasks") if isinstance(summary, dict) else None
+    return [t for t in tasks or [] if isinstance(t, dict) and t.get("task_id")]
+
+
 def run_benchmark_suite(
     task_keys: list[str] | None = None,
     provider: str = "auto",
@@ -242,8 +253,11 @@ def run_benchmark_suite(
 
     suite_start = time.perf_counter()
     results_per_task: list[dict[str, Any]] = []
-    total_llm_calls = 0
-    total_live_network_calls = 0
+    earlier = _earlier_tasks(bench_out_root / "benchmark_summary.json")
+
+    def summary_tasks() -> list[dict[str, Any]]:
+        ran = {t["task_id"] for t in results_per_task}
+        return [t for t in earlier if t["task_id"] not in ran] + results_per_task
     override_tpl, override_type = parse_template_flag(template_override)
     interrupted = False
 
@@ -330,6 +344,13 @@ def run_benchmark_suite(
                 orch.logger.log_step("ORCHESTRATOR_CRASHED", f"Przebieg przerwany wyjątkiem: {exc}", {"traceback": crash})
                 print(f"  [PRZEBIEG PRZERWANY] {type(exc).__name__}: {exc}", flush=True)
                 orch_res = {"status": "CRASHED", "error": f"{type(exc).__name__}: {exc}", "traceback": crash}
+            except ProviderUnavailable as exc:
+                # The model's provider is down: the run stops where it is, with its state, to be resumed later; the
+                # remaining tasks would only wait for the same provider.
+                orch.logger.log_step("ORCHESTRATOR_STOPPED", f"Dostawca modelu niedostępny: {exc}", {})
+                print(f"  [PRZEBIEG WSTRZYMANY] {exc}. Wznów go z tego stanu, gdy dostawca wróci.", flush=True)
+                orch_res = {"status": "STOPPED", "error": f"ProviderUnavailable: {exc}"}
+                interrupted = True
             except KeyboardInterrupt:
                 # Ctrl+C is not an Exception: the 2026-11-13 run ended this way with no status and no summary.
                 orch.logger.log_step("ORCHESTRATOR_INTERRUPTED", "Przebieg przerwany przez użytkownika (Ctrl+C)", {})
@@ -340,8 +361,6 @@ def run_benchmark_suite(
             orch.logger.log_event("RUN_END", task=spec.task_id, status=orch_res.get("status"))
             adk_elapsed_ms = (time.perf_counter() - adk_t0) * 1000.0
             llm_stats = get_llm_telemetry()
-            total_llm_calls += llm_stats["calls_count"]
-            total_live_network_calls += llm_stats["live_network_calls"]
 
             # Export task-specific LLM prompts and decisions to Markdown and JSONL directly in workspace before copying
             task_interactions = llm_stats.get("interactions", [])
@@ -357,9 +376,9 @@ def run_benchmark_suite(
             )
 
             # Copy academic_blueprint.json (with literature_recon and table_of_contents) into workspace
-            blueprint_src = evolved_adk_dir / "state" / "academic_blueprint.json"
+            blueprint_src = evolved_adk_dir / "state" / BLUEPRINT_FILE
             if blueprint_src.exists():
-                shutil.copy2(blueprint_src, sandbox_ws / "academic_blueprint.json")
+                shutil.copy2(blueprint_src, sandbox_ws / BLUEPRINT_FILE)
 
             # Copy materialized workspace to its dedicated permanent directory: benchmarks/<slug>/
             task_dest_dir = bench_out_root / spec.slug
@@ -387,7 +406,7 @@ def run_benchmark_suite(
             ver_scripts = [
                 p.name
                 for p in (evolved_adk_dir / "tools" / "verification").glob("*.py")
-                if p.name not in ("__init__.py", "test_runner.py", "ref_compiler.py")
+                if p.name not in BUILTIN_VERIFICATION_MODULES
             ]
             arch_cycles = orch_res.get("architecture_cycles", [])
 
@@ -404,8 +423,8 @@ def run_benchmark_suite(
                     },
                     template_name=effective_template,
                     thesis_type=effective_thesis_type,
-                    entrypoint=_declared_entrypoint(evolved_adk_dir / "state" / "academic_blueprint.json"),
-                    plots=_declared_entrypoint(evolved_adk_dir / "state" / "academic_blueprint.json", "plots"),
+                    entrypoint=_declared_entrypoint(evolved_adk_dir / "state" / BLUEPRINT_FILE),
+                    plots=_declared_entrypoint(evolved_adk_dir / "state" / BLUEPRINT_FILE, "plots"),
                 )
             except Exception as exc:  # noqa: BLE001 - one task's publishing must not end the whole suite
                 # 2026-11-15: a malformed thesis pointer crashed publishing and took the whole suite with it,
@@ -430,6 +449,9 @@ def run_benchmark_suite(
                     "domain": spec.domain,
                     "orchestrator_status": orch_res["status"],
                     "orchestrator_error": orch_res.get("error"),
+                    "finished_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    # A resumed task's numbers cover this run only: the run it continued was not counted here.
+                    "resumed_from": str(resume_from) if staged_resume is not None else None,
                     "replan_count": orch_res.get("replan_count", 0),
                     "architecture_cycles": arch_cycles,
                     "llm_telemetry": llm_stats,
@@ -456,11 +478,11 @@ def run_benchmark_suite(
                         ),
                         "csv_rows": max(
                             0,
-                            len((sandbox_ws / "results.csv").read_text(encoding="utf-8", errors="ignore").splitlines()) - 1
-                        ) if (sandbox_ws / "results.csv").exists() else 0,
+                            len((sandbox_ws / RESULTS_FILE).read_text(encoding="utf-8", errors="ignore").splitlines()) - 1
+                        ) if (sandbox_ws / RESULTS_FILE).exists() else 0,
                         "doc_words": len(
-                            (sandbox_ws / "thesis.md").read_text(encoding="utf-8", errors="ignore").split()
-                        ) if (sandbox_ws / "thesis.md").exists() else 0,
+                            (sandbox_ws / THESIS_FILE).read_text(encoding="utf-8", errors="ignore").split()
+                        ) if (sandbox_ws / THESIS_FILE).exists() else 0,
                     },
                 }
             )
@@ -469,7 +491,7 @@ def run_benchmark_suite(
             write_json_state(
                 bench_out_root / "benchmark_summary.json",
                 {"status": "IN_PROGRESS", "provider": resolved_provider, "sml_model": sml_model,
-                 "lrm_model": lrm_model, "tasks": results_per_task},
+                 "lrm_model": lrm_model, "tasks": summary_tasks()},
             )
             if interrupted:
                 break
@@ -478,23 +500,24 @@ def run_benchmark_suite(
         if staged_resume is not None:
             discard_staged(staged_resume)
 
-    suite_elapsed_ms = (time.perf_counter() - suite_start) * 1000.0
-    all_completed = all(t.get("orchestrator_status") == "COMPLETED" for t in results_per_task)
+    tasks = summary_tasks()
+    suite_elapsed_ms = sum(float((t.get("timings_ms") or {}).get("total_task_ms") or 0) for t in tasks) or (time.perf_counter() - suite_start) * 1000.0
+    all_completed = all(t.get("orchestrator_status") == "COMPLETED" for t in tasks)
     suite_status = "INTERRUPTED" if interrupted else ("COMPLETED" if all_completed else "COMPLETED_WITH_FAILURES")
     summary_payload = {
         "status": suite_status,
         "provider": resolved_provider,
         "sml_model": sml_model,
         "lrm_model": lrm_model,
-        "total_llm_calls": total_llm_calls,
-        "total_live_network_calls": total_live_network_calls,
-        "total_prompt_tokens": sum(t.get("llm_telemetry", {}).get("prompt_tokens", 0) for t in results_per_task),
-        "total_completion_tokens": sum(t.get("llm_telemetry", {}).get("completion_tokens", 0) for t in results_per_task),
-        "total_tokens": sum(t.get("llm_telemetry", {}).get("total_tokens", 0) for t in results_per_task),
+        "total_llm_calls": sum(t.get("llm_telemetry", {}).get("calls_count", 0) for t in tasks),
+        "total_live_network_calls": sum(t.get("llm_telemetry", {}).get("live_network_calls", 0) for t in tasks),
+        "total_prompt_tokens": sum(t.get("llm_telemetry", {}).get("prompt_tokens", 0) for t in tasks),
+        "total_completion_tokens": sum(t.get("llm_telemetry", {}).get("completion_tokens", 0) for t in tasks),
+        "total_tokens": sum(t.get("llm_telemetry", {}).get("total_tokens", 0) for t in tasks),
         "total_elapsed_ms": round(suite_elapsed_ms, 2),
         "total_elapsed_seconds": round(suite_elapsed_ms / 1000.0, 3),
         "evolved_adk_state_dir": str(sandbox_parent),
-        "tasks": results_per_task,
+        "tasks": tasks,
     }
 
     summary_json_path = bench_out_root / "benchmark_summary.json"

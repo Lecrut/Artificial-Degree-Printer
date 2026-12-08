@@ -9,8 +9,10 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import RESULTS_FILE, is_test_file
 from adk.hypergraph import save
 from adk.hypergraph.model import section_id
+from adk.hypergraph.oracles import stub_functions
 from adk.hypergraph.schedule import CONTENT_STATE
 from adk.orchestration import agent_texts as texts
 from adk.tools.verification.results_format import SETTING, row_key
@@ -48,6 +50,14 @@ def _test_function_source(path: Path, qualname: str) -> str | None:
 
 _POINTER = re.compile(r"\\ref_(?:ast|csv|fig)\{[^}]*\}")
 _REPAIR_TASK = re.compile(r"_FIX|^Q\d+_|^GATE_3")
+
+
+def _stubs(source: str) -> list[str]:
+    """The functions and methods of a module still without an implementation (none for code that does not parse)."""
+    try:
+        return stub_functions(source)
+    except SyntaxError:
+        return []
 _ABOUT_LITERATURE = re.compile(r"\\ref_lit|\\cite|LITERATURE_NUMBER|citation|literatur|paper", re.IGNORECASE)
 DOC_CONTEXT_BUDGET = 60000
 
@@ -203,6 +213,12 @@ class BuildingMixin:
             builder_payload["previous_rejected_answer"] = rejected_outputs[node_path]
 
         writer = {"agent": agent_id, "task_id": str(task.get("task_id", ""))}
+        revision = bool(
+            task.get("repair_of") or task.get("review_round") or task.get("by_author") or _REPAIR_TASK.search(str(task.get("task_id") or ""))
+        )
+        if node_path.endswith(".py") and not is_test_file(Path(node_path).name) and agent_id != "seed_writer" and not revision:
+            if len(_stubs(existing_content)) >= 2:
+                return self._write_by_function(agent_md, builder_payload, model_tier, node_path, full_target, task, writer, rejected_outputs, agent_id)
         sections = (builder_payload.get("chapter") or {}).get("sections") or []
         if agent_id != "seed_writer" or not sections:
             return self._answer_and_write(agent_md, builder_payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
@@ -213,7 +229,7 @@ class BuildingMixin:
         # one answer returns only the sections it changes. One answer of a whole revised chapter (five sections, ~27k
         # characters) ran into the output limit and was cut off (02 of 4.12, §LVI P1), and a review round rewrote every
         # section anew and brought new faults each round (§LVI P7).
-        if task.get("repair_of") or task.get("review_round") or task.get("by_author") or _REPAIR_TASK.search(str(task.get("task_id") or "")):
+        if revision:
             named = sections_named(base, chapter_no, len(sections))
             if not named:
                 payload = {**builder_payload, "task": {**builder_payload["task"], "description": base + texts.REVISE_CHANGED_SECTIONS_ONLY}}
@@ -237,6 +253,30 @@ class BuildingMixin:
             }
             llm_res = self._answer_and_write(agent_md, payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
             self._section_written(str(node_id), k, writer)
+        return llm_res
+
+    def _write_by_function(
+        self, agent_md: Path, builder_payload: dict[str, Any], model_tier: str, node_path: str, full_target: Path,
+        task: dict[str, Any], writer: dict[str, str], rejected_outputs: dict[str, Any], agent_id: str,
+    ) -> dict[str, Any]:
+        """A module with several stubs is written one function per answer, the way a chapter is written by section
+        (§LV). Over the runs of 24.11-7.12 a whole module in one answer passed at once in 79% of first builds up to 30
+        lines and in 36-43% at 31-100 (scripts/repair_paths.py); the functions themselves are short (median 10 lines).
+        The task and its verification stay the module's; each answer sees the functions written before it."""
+        base = str(task.get("description", ""))
+        planned = _stubs(full_target.read_text(encoding="utf-8"))
+        llm_res: dict[str, Any] = {}
+        for k, symbol in enumerate(planned, 1):
+            current = full_target.read_text(encoding="utf-8")
+            if symbol not in _stubs(current):
+                continue  # an earlier answer implemented it too
+            payload = {
+                **builder_payload,
+                "task": {**builder_payload["task"], "description": texts.write_function_task(base, symbol, k, len(planned))},
+                "existing_content": current,
+            }
+            llm_res = self._answer_and_write(agent_md, payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
+            self.logger.log_event("FUNCTION_WRITTEN", task_id=task.get("task_id"), file=node_path, symbol=symbol, k=k, n=len(planned))
         return llm_res
 
     def _section_written(self, chapter: str, k: int, writer: dict[str, str]) -> None:
@@ -306,7 +346,7 @@ class BuildingMixin:
         the agent learned what counts as done from its first failure). The tests of a module come from its I bag."""
         if node_path.endswith(".py"):
             name = Path(node_path).name
-            if name.startswith("test_") or name.endswith("_test.py"):
+            if is_test_file(name):
                 return texts.done_when_test(node_path)
             return texts.done_when_module(node_path, list(payload.get("tested_by") or []))
         if _is_document(node_path):
@@ -392,16 +432,16 @@ class BuildingMixin:
         # The figures run only on results that passed their checks: run together, a figures script that read an
         # incomplete results.csv raised first and took the blame for the experiment (03 of 28.11; the mock of 03).
         result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None)
-        if result.get("ok") and (problem := _results_format_problem(self.workspace_dir / "results.csv")):
+        if result.get("ok") and (problem := _results_format_problem(self.workspace_dir / RESULTS_FILE)):
             result = {"ok": False, "error": problem}
         # The runner deletes results.csv before the run: a clean exit without it measured nothing (03 of 27.11: a
         # `run_experiment` that only read its config was verified, DATA_PRODUCED, and the results chapter was invented).
-        if result.get("ok") and not result.get("skipped") and not (self.workspace_dir / "results.csv").is_file():
+        if result.get("ok") and not result.get("skipped") and not (self.workspace_dir / RESULTS_FILE).is_file():
             result = {"ok": False, "error": texts.EXPERIMENT_NO_RESULTS}
         # A clean exit with a file that lacks a declared metric measured nothing either (01 of 29.11: `run_experiment`
         # caught every error, wrote the header alone, and results.csv and the results chapter were `verified`).
         declared = [str(m).strip() for m in blueprint.get("metrics") or []] if isinstance(blueprint, dict) else []
-        if result.get("ok") and not result.get("skipped") and (problem := _results_measure_nothing(self.workspace_dir / "results.csv", declared)):
+        if result.get("ok") and not result.get("skipped") and (problem := _results_measure_nothing(self.workspace_dir / RESULTS_FILE, declared)):
             result = {"ok": False, "error": problem}
         if result.get("ok") and not result.get("skipped") and plots:
             result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None, plots=plots, only_plots=True)

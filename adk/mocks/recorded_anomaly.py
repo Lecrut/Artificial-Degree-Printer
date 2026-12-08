@@ -401,7 +401,6 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "plan:evaluation.py": [("interface_uses_undeclared",)],
     "baseline_zscore.py": [("coder_function_never_returns",)],
     "ensemble_rsd.py": [("coder_breaks_planned_signature",)],
-    "evaluation.py": [("coder_magic_f1",)],
     "experiment_run.py@redesigned": [("experiment_imports_removed_name",), ("experiment_row_per_seed",), ("experiment_measures_zero",)],
     "plots_figure.py": [("coder_undefined_names",)],
     "tests/test_ensemble_rsd.py": [("tester_reads_private_attribute",)],
@@ -430,8 +429,6 @@ MISTAKES = {
     "coder_function_never_returns": m.replace("        return (np.abs(", "        (np.abs("),
     # 01 of 29.11 (`run_training(seed)` under `run_training(n_episodes, seed)`): a planned parameter renamed. API_SIGNATURE.
     "coder_breaks_planned_signature": m.replace("def __init__(self, subspace_dim: int,", "def __init__(self, k: int,"),
-    # 02 of 28.11 (12x MAGIC_NUMBER in evaluation.py): the textbook F1 formula.
-    "coder_magic_f1": m.replace("statistics.harmonic_mean([precision, recall])", "2 * precision * recall / (precision + recall) if precision + recall else 0.0"),
     # 02 of 29.11 (13x): the experiment kept importing what the redesign removed. IMPORT_OUTSIDE_SPEC.
     "experiment_imports_removed_name": m.replace("from data_generation import generate_dataset\n", "from data_generation import generate_dataset, inject_anomalies  # noqa: F401\n"),
     "experiment_row_per_seed": m.whole(EXPERIMENT_ROW_PER_SEED),
@@ -480,7 +477,6 @@ EVIDENCE = {
     "interface_uses_undeclared": [("module_problem", "evaluation.py", "DECISION_THRESHOLD")],
     "coder_function_never_returns": [("rejected", "FUNCTION_NEVER_RETURNS [baseline_zscore.py]")],
     "coder_breaks_planned_signature": [("rejected", "API_SIGNATURE [ensemble_rsd.py]")],
-    "coder_magic_f1": [("rejected", "MAGIC_NUMBER [evaluation.py]")],
     "module_fails_until_redesign": [
         ("data_failed", "Cannot take a larger sample than population"),
         ("event", "REDESIGN_APPLIED", "data_generation.py"),

@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE
 from adk.orchestration import agent_texts as texts
 from adk.core.models import read_json_state, write_json_state
 from adk.tools.verification import (
@@ -16,7 +19,7 @@ from adk.tools.verification import (
 )
 from adk.orchestration.common import _fit_items
 from adk.orchestration.verification.failure_kinds import _collect_report_issues
-from adk.tools.verification.findings import PDF, Finding
+from adk.tools.verification.findings import PDF, TEXT, Finding
 
 
 _ROMAN = {"i": 1, "v": 5, "x": 10}
@@ -44,7 +47,7 @@ def pdf_error_location(log_text: str, workspace: Path) -> str:
     # A thesis template: chapters are `\chapter` and `###` becomes `\section`; a paper: chapters are `\section`.
     sectioning = _TEX_CHAPTER if any(_TEX_CHAPTER.match(line) for line in lines) else _TEX_SECTION
     heading_index = sum(1 for line in lines[: max(number - 1, 0)] if sectioning.match(line))
-    md = workspace / "thesis.md"
+    md = workspace / THESIS_FILE
     headings = _MD_CHAPTER.findall(md.read_text(encoding="utf-8", errors="replace")) if md.is_file() else []
     if heading_index == 0 or heading_index > len(headings):
         return texts.pdf_error_outside_chapters(shown, m.group(3).strip())
@@ -153,7 +156,7 @@ class FactualAuditMixin:
                     files.append(path.relative_to(self.workspace_dir).as_posix())
 
         expected = self._expected_chapters()
-        thesis = self.workspace_dir / "thesis.md"
+        thesis = self.workspace_dir / THESIS_FILE
         thesis_text = thesis.read_text(encoding="utf-8") if thesis.exists() else ""
         chapters_missing = thesis_missing_chapters(thesis_text, expected) if self.include_docs else []
 
@@ -163,7 +166,7 @@ class FactualAuditMixin:
             symbolic_errors = _fit_items([str(err) for err in compiled.get("errors", [])])
 
         csv_columns: list[str] = []
-        csv_path = self.workspace_dir / "results.csv"
+        csv_path = self.workspace_dir / RESULTS_FILE
         if csv_path.exists():
             header = csv_path.read_text(encoding="utf-8", errors="replace").splitlines()
             csv_columns = [part.strip() for part in header[0].split(",")] if header else []
@@ -187,43 +190,88 @@ class FactualAuditMixin:
         skips the LaTeX build; which agents answered — a model or a simulation — never changes this path."""
         if os.environ.get("HARNESS_SKIP_PDF") == "1":
             return None
-        thesis_md = self.workspace_dir / "thesis.md"
+        thesis_md = self.workspace_dir / THESIS_FILE
         if not thesis_md.exists():
-            return {"status": "FAIL", "issues": [Finding(texts.NO_THESIS_FOR_PDF, kind=PDF, file="thesis.md")]}
+            return {"status": "FAIL", "issues": [Finding(texts.NO_THESIS_FOR_PDF, kind=PDF, file=THESIS_FILE)]}
         try:
-            from adk.benchmarks.tasks import BenchmarkTaskSpec
-            from adk.tools.building.thesis_publisher import build_latex_source, compile_latex_to_pdf
-
-            blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-            spec = BenchmarkTaskSpec(
-                task_id=str(blueprint.get("task_id") or "live"),
-                slug=str(blueprint.get("slug") or "live"),
-                title_pl=str(blueprint.get("title_pl") or blueprint.get("title") or "Praca dyplomowa"),
-                title_en=str(blueprint.get("title_en") or blueprint.get("title_pl") or "Thesis"),
-                domain=str(blueprint.get("domain") or "general"),
-                prompt=self.current_user_prompt,
-                thesis_type=str(getattr(self, "planned_thesis_type", None) or blueprint.get("thesis_type") or "inzynierska"),
-                template_name=blueprint.get("template_name"),
-            )
-            tex_path = build_latex_source(
-                spec,
-                self.workspace_dir,
-                template_name=spec.template_name,
-                thesis_type=spec.thesis_type,
-                abstract=str(blueprint.get("thesis_statement") or ""),
-            )
-            pdf_path = self.workspace_dir / "thesis.pdf"
-            compiled = compile_latex_to_pdf(tex_path, pdf_path)
+            failure = self._compile_thesis(self.workspace_dir)
         except Exception as exc:
-            return {"status": "FAIL", "issues": [Finding(f"{texts.PDF_FAILED}: {exc}", kind=PDF, file="thesis.md")]}
-        if compiled and pdf_path.exists() and pdf_path.read_bytes()[:5] == b"%PDF-":
+            return {"status": "FAIL", "issues": [Finding(f"{texts.PDF_FAILED}: {exc}", kind=PDF, file=THESIS_FILE)]}
+        if failure is None:
             return None
-        log_path = self.workspace_dir / "logs" / "tectonic.log"
-        full_log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
-        located = pdf_error_location(full_log, self.workspace_dir)
-        log_text = _error_excerpt(full_log) if full_log else texts.NO_TECTONIC_LOG
+        located, log_text = failure
         # §XLII.3.3: the place first — three rebuilds of 02 (28.11) got only the tail of the log and changed nothing.
         # F3: the failure says it is the PDF's, so the queue rebuild gives it a `*_PDF` task checked by compiling (G2)
         # whatever its message says; the wording used to decide that (§LVII.10).
         message = f"{texts.PDF_FAILED}.{' ' + located if located else ''}\n{log_text}"
-        return {"status": "FAIL", "issues": [Finding(message, kind=PDF, file="thesis.md")]}
+        return {"status": "FAIL", "issues": [Finding(message, kind=PDF, file=THESIS_FILE)]}
+
+    def _chapter_compile_findings(self, chapter: int) -> list[str]:
+        """B3 (audit of 7.12): the chapter of a task compiled on its own, the way code is compiled at its write, instead
+        of a family of patterns over its LaTeX: a stray `$` after a pointer in 01 passed every pattern and only the PDF
+        at the end failed, with no chapter left to answer for it. The thesis keeps every chapter's heading (so the
+        place names the right chapter) and only this chapter's text. Skipped like the PDF (`HARNESS_SKIP_PDF=1`)."""
+        thesis_md = self.workspace_dir / THESIS_FILE
+        if os.environ.get("HARNESS_SKIP_PDF") == "1" or not thesis_md.is_file():
+            return []
+        text = thesis_md.read_text(encoding="utf-8", errors="replace")
+        heads = list(_MD_CHAPTER.finditer(text))
+        mine = [i for i, m in enumerate(heads) if (_chapter_number(m.group(1)) or i + 1) == chapter][:1]
+        if not mine:
+            return []
+        def keeping(kept: list[int]) -> str:
+            return text[: heads[0].start()] + "".join(
+                text[m.start(): heads[i + 1].start() if i + 1 < len(heads) else len(text)] if i in kept else m.group(0) + "\n\n"
+                for i, m in enumerate(heads)
+            )
+
+        with tempfile.TemporaryDirectory(prefix="adk_chapter_") as tmp:
+            copy = Path(tmp) / "workspace"
+            shutil.copytree(self.workspace_dir, copy, ignore=shutil.ignore_patterns("logs", "__pycache__", ".*cache", "thesis.pdf"))
+            try:
+                # the chapter answers only for what it adds: when the headings alone fail (template, front matter,
+                # the build itself) every chapter would be blamed and none could fix it; the PDF gate owns that
+                (copy / THESIS_FILE).write_text(keeping([]), encoding="utf-8")
+                if self._compile_thesis(copy) is not None:
+                    self.logger.log_event("CHAPTER_COMPILE_SKIPPED", chapter=chapter, error="the thesis without any chapter text does not compile")
+                    return []
+                (copy / THESIS_FILE).write_text(keeping(mine), encoding="utf-8")
+                failure = self._compile_thesis(copy)
+            except Exception as exc:  # noqa: BLE001 - a build that cannot run is no finding of the chapter's text
+                self.logger.log_event("CHAPTER_COMPILE_SKIPPED", chapter=chapter, error=str(exc)[:300])
+                return []
+        if failure is None:
+            return []
+        located, log_text = failure
+        return [Finding(texts.chapter_does_not_compile(chapter, located, log_text), kind=TEXT, file=THESIS_FILE, chapter=chapter)]
+
+    def _compile_thesis(self, workspace: Path) -> tuple[str, str] | None:
+        """Build the thesis of `workspace` to PDF; None when it compiled, else (the place of the first error, the error)."""
+        from adk.benchmarks.tasks import BenchmarkTaskSpec
+        from adk.tools.building.thesis_publisher import build_latex_source, compile_latex_to_pdf
+
+        blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
+        spec = BenchmarkTaskSpec(
+            task_id=str(blueprint.get("task_id") or "live"),
+            slug=str(blueprint.get("slug") or "live"),
+            title_pl=str(blueprint.get("title_pl") or blueprint.get("title") or "Praca dyplomowa"),
+            title_en=str(blueprint.get("title_en") or blueprint.get("title_pl") or "Thesis"),
+            domain=str(blueprint.get("domain") or "general"),
+            prompt=self.current_user_prompt,
+            thesis_type=str(getattr(self, "planned_thesis_type", None) or blueprint.get("thesis_type") or "inzynierska"),
+            template_name=blueprint.get("template_name"),
+        )
+        tex_path = build_latex_source(
+            spec,
+            workspace,
+            template_name=spec.template_name,
+            thesis_type=spec.thesis_type,
+            abstract=str(blueprint.get("thesis_statement") or ""),
+        )
+        pdf_path = workspace / "thesis.pdf"
+        compiled = compile_latex_to_pdf(tex_path, pdf_path)
+        if compiled and pdf_path.exists() and pdf_path.read_bytes()[:5] == b"%PDF-":
+            return None
+        log_path = workspace / "logs" / "tectonic.log"
+        full_log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+        return pdf_error_location(full_log, workspace), _error_excerpt(full_log) if full_log else texts.NO_TECTONIC_LOG

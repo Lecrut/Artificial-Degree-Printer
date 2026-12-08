@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import base64
-import csv
 import html
 import os
 import re
@@ -16,6 +15,7 @@ os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "adk_mpl
 import matplotlib  # noqa: E402
 
 from adk.benchmarks.tasks import BenchmarkTaskSpec  # noqa: E402
+from adk.core.workspace_files import BLUEPRINT_FILE, RESULTS_FILE, read_csv_rows, read_json_or  # noqa: E402
 from adk.tools.building.template_manager import render_template_latex  # noqa: E402
 
 matplotlib.use("Agg")
@@ -32,26 +32,8 @@ def _sections(markdown: str) -> list[tuple[str, str]]:
 
 def _abstract(workspace_dir: Path) -> str:
     """The thesis statement the plan declared (the run copies its blueprint into the workspace)."""
-    blueprint = workspace_dir / "academic_blueprint.json"
-    if not blueprint.is_file():
-        return ""
-    try:
-        import json
-
-        data = json.loads(blueprint.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return ""
+    data = read_json_or(workspace_dir / BLUEPRINT_FILE, {})
     return str(data.get("thesis_statement") or "") if isinstance(data, dict) else ""
-
-
-def _read_csv_rows(csv_path: Path) -> tuple[list[str], list[dict[str, str]]]:
-    if not csv_path.exists():
-        return [], []
-    with csv_path.open("r", encoding="utf-8", newline="") as f:
-        reader = csv.DictReader(f)
-        headers = list(reader.fieldnames or [])
-        rows = [dict(r) for r in reader]
-    return headers, rows
 
 
 def _balance_braces(s: str) -> str:
@@ -388,7 +370,7 @@ def render_thesis_html(
 ) -> Path:
     """Create a standalone HTML preview (thesis.html) with embedded plot, CSV table, and highlighted symbolic refs."""
     html_path = workspace_dir / "thesis.html"
-    headers, rows = _read_csv_rows(workspace_dir / "results.csv")
+    headers, rows = read_csv_rows(workspace_dir / RESULTS_FILE)
     chart_png = workspace_dir / "figures" / "comparison_chart.png"
     chart_b64 = ""
     if chart_png.exists():

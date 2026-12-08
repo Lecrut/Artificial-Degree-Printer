@@ -98,3 +98,75 @@ def test_an_agent_call_goes_to_the_proxy(monkeypatch: pytest.MonkeyPatch, tmp_pa
     prompt.write_text("You are a critic. Answer JSON.", encoding="utf-8")
     result = llm.call_agent(prompt, {"plan": {}}, model_tier="LRM", provider="cabbage")
     assert asked == [CABBAGE_DEFAULT_MODEL] and result["output"]["status"] == "PASS"
+
+
+def _flaky_cabbage(monkeypatch: pytest.MonkeyPatch, failures: list[BaseException]) -> list[float]:
+    """call_cabbage raises the given failures in turn, then answers; returns the waits the retry slept."""
+    from adk.core import llm
+
+    monkeypatch.setenv("CABBAGE_API_KEY", "secret")
+    waits: list[float] = []
+    monkeypatch.setattr(llm, "_sleep", waits.append)
+    monkeypatch.setattr(llm, "_CUSTOM_LLM_HANDLER", None)  # the suite installs simulated agents
+    pending = list(failures)
+
+    def call(_self: Any, *_a: Any, **_kw: Any) -> dict[str, Any]:
+        if pending:
+            raise pending.pop(0)
+        return {"status": "ok", "raw_text": '{"verdict": "ACCEPT", "findings": []}'}
+
+    monkeypatch.setattr(LLMConnectionManager, "call_cabbage", call)
+    return waits
+
+
+def test_a_provider_that_fails_for_a_while_is_waited_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    """02 of 6.12: seven 502s within 14 s, each read as an empty answer."""
+    import urllib.error
+
+    from adk.core.llm import call_agent
+    from adk.core.models import resolve_adk_path
+
+    bad_gateway = urllib.error.HTTPError("https://proxy", 502, "Bad Gateway", {}, None)  # type: ignore[arg-type]
+    waits = _flaky_cabbage(monkeypatch, [bad_gateway, urllib.error.URLError(ConnectionRefusedError())])
+    out = call_agent(resolve_adk_path("agents/verification/thesis_reviewer.md"), {}, "LRM", "cabbage")
+    assert out["status"] == "ok" and out["output"]["verdict"] == "ACCEPT" and waits == [15, 30]
+
+
+def test_a_provider_that_stays_down_stops_the_run_and_a_slow_model_does_not(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.error
+
+    from adk.core import llm
+    from adk.core.models import resolve_adk_path
+
+    reviewer = resolve_adk_path("agents/verification/thesis_reviewer.md")
+    down = [urllib.error.HTTPError("https://proxy", 503, "Unavailable", {}, None) for _ in range(len(llm.PROVIDER_RETRY_WAITS_S) + 1)]  # type: ignore[arg-type]
+    waits = _flaky_cabbage(monkeypatch, down)
+    with pytest.raises(llm.ProviderUnavailable):
+        llm.call_agent(reviewer, {}, "LRM", "cabbage")
+    assert waits == list(llm.PROVIDER_RETRY_WAITS_S)
+
+    waits = _flaky_cabbage(monkeypatch, [TimeoutError("slow")])
+    slow = llm.call_agent(reviewer, {}, "LRM", "cabbage")
+    assert slow["status"] == "error" and waits == []  # one failed call, not an outage
+
+
+def test_a_prompt_over_the_window_is_kept_in_the_runs_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The warning went only to the console: 5 in 01 and 20 in 02 of 7.12, none in `events.jsonl` or the viewer."""
+    from adk.core import llm
+    from adk.core.logger import get_process_logger
+    from adk.core.models import resolve_adk_path
+
+    _flaky_cabbage(monkeypatch, [])
+    reviewer = resolve_adk_path("agents/verification/thesis_reviewer.md")
+    events = get_process_logger().events_path
+    before = len(events.read_text(encoding="utf-8").splitlines()) if events.is_file() else 0
+    monkeypatch.setenv("CABBAGE_NUM_CTX", "100000")
+    llm.call_agent(reviewer, {"thesis": "short"}, "LRM", "cabbage")
+    monkeypatch.setenv("CABBAGE_NUM_CTX", "100")
+    monkeypatch.setenv("CABBAGE_NUM_PREDICT", "10")
+    llm.call_agent(reviewer, {"thesis": "short"}, "LRM", "cabbage")
+    new = [json.loads(line) for line in events.read_text(encoding="utf-8").splitlines()[before:]]
+    starts = [e["step"] for e in new if e["event"] == "LLM_CALL_START"]
+    [overflow] = [e for e in new if e["event"] == "CONTEXT_OVERFLOW"]  # the first call fits its window
+    assert overflow["step"] == starts[1] and overflow["agent"] == "thesis_reviewer" and overflow["num_ctx"] == 100
+    assert overflow["est_tokens"] > 90 and overflow["num_predict"] == 10

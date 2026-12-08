@@ -7,6 +7,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+from adk.core.workspace_files import is_test_file
 from adk.core.models import resolve_adk_path
 
 _NESTED_BODIES = ("body", "orelse", "finalbody", "handlers")
@@ -79,8 +80,22 @@ def check_entrypoint_parameters(workspace_dir: str | Path, entrypoint: str | Non
     return []
 
 
-def check_parameter_closure(workspace_dir: str | Path) -> list[str]:
-    """Warnings for UPPER_CASE module constants that no workspace Python file reads (declared but unused)."""
+def names_read(tree: ast.Module, *, imports: bool = False) -> set[str]:
+    """Names a module reads (`X`, `mod.X`); with `imports`, also the names it imports (in a stub, whose bodies are
+    `...`, an import is the plan of a use)."""
+    read: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+            read.add(node.attr)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            read.add(node.id)
+        elif imports and isinstance(node, ast.ImportFrom):
+            read.update(alias.name for alias in node.names)
+    return read
+
+
+def workspace_trees(workspace_dir: str | Path) -> dict[str, ast.Module]:
+    """The parsed .py files of the workspace by relative path (the ones that parse)."""
     w_dir = resolve_adk_path(workspace_dir)
     trees: dict[str, ast.Module] = {}
     for path in sorted(w_dir.rglob("*.py")) if w_dir.exists() else []:
@@ -90,15 +105,19 @@ def check_parameter_closure(workspace_dir: str | Path) -> list[str]:
         tree = _parse(path)
         if tree is not None:
             trees[rel.as_posix()] = tree
-    read_names: set[str] = set()
-    for tree in trees.values():
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
-                read_names.add(node.attr)
-            elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
-                read_names.add(node.id)
-            elif isinstance(node, ast.ImportFrom):
-                read_names.update(alias.name for alias in node.names)
+    return trees
+
+
+def code_reads(trees: dict[str, ast.Module]) -> set[str]:
+    """Every name the project's code reads; a test reading a parameter is no use of it by the experiment, and an
+    import alone is none either (02 of 6.12: `F1_THRESHOLD` was imported by a test and read by nothing)."""
+    return set().union(*(names_read(tree) for rel, tree in trees.items() if not is_test_file(rel)))
+
+
+def check_parameter_closure(workspace_dir: str | Path) -> list[str]:
+    """Warnings for UPPER_CASE module constants that no workspace code reads (declared but unused)."""
+    trees = workspace_trees(workspace_dir)
+    read_names = code_reads(trees)
     warnings: list[str] = []
     for rel, tree in trees.items():
         for node in tree.body:
@@ -212,8 +231,7 @@ def stub_source(source: str) -> str | None:
 
 def is_contract_module(rel_path: str) -> bool:
     """Modules whose public API is part of the interface contract: code, not tests."""
-    name = Path(rel_path).name
-    return rel_path.endswith(".py") and not name.startswith("test_") and not name.endswith("_test.py")
+    return rel_path.endswith(".py") and not is_test_file(rel_path)
 
 
 def _resolve_workspace_module(w_dir: Path, importer_rel: str, module: str | None, level: int) -> str | None:

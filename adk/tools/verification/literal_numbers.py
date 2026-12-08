@@ -11,6 +11,8 @@ import csv
 import re
 from pathlib import Path
 
+from adk.core.workspace_files import is_test_file
+
 _POINTER = re.compile(r"\\(?:ref_ast|ref_csv|ref_fig|ref_lit|cite|ref|label|eqref)\{[^}]*\}")
 _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 _HEADING = re.compile(r"^#+\s.*$", re.MULTILINE)
@@ -48,7 +50,7 @@ def project_values(workspace: Path, parameters: str | None = None) -> dict[float
     values: dict[float, list[str]] = {}
     for path in sorted(workspace.rglob("*.py")) if workspace.is_dir() else []:
         rel = path.relative_to(workspace).as_posix()
-        if path.name.startswith("test_") or "tests" in path.parts or any(p.startswith(".") for p in path.parts):
+        if is_test_file(path) or "tests" in path.parts or any(p.startswith(".") for p in path.parts):
             continue
         if parameters and rel != parameters:
             continue

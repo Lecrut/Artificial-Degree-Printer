@@ -15,9 +15,10 @@ from adk.orchestration import agent_texts as texts
 from adk.hypergraph import code_violations, save
 from adk.hypergraph.build import spec_from_stub
 from adk.hypergraph.model import module_import_path
+from adk.tools.verification.hypothesis import hypothesis_methods
 
 # Findings that compare the workspace with σ: when one of them repeats, σ itself may be wrong.
-_SPEC_RULES = ("API_MISSING", "API_KIND", "API_SIGNATURE", "TEST_OUTSIDE_SPEC", "IMPORT_OUTSIDE_SPEC")
+_SPEC_RULES = ("API_MISSING", "API_KIND", "API_SIGNATURE", "TEST_OUTSIDE_SPEC", "IMPORT_OUTSIDE_SPEC", "TYPE_ERROR")
 _FINDING = re.compile(rf"\b({'|'.join(_SPEC_RULES)}) \[([^\]]+)\]")
 AMENDMENTS_PER_MODULE = 2  # per run: after that the module's tasks fail as gaps, the plan is not rewritten forever
 
@@ -125,7 +126,13 @@ class PlanChangeMixin:
             model_tier="LRM",
             provider=self.provider,
         )
-        output = answer.get("output") if answer.get("status") == "ok" else None
+        if answer.get("status") != "ok":
+            # No verdict is no "kept by the planner": the next attempt is not told the interface stands, and the
+            # question may be asked again.
+            counts[module] -= 1
+            self.logger.log_event("SPEC_GUARD_UNANSWERED", module=module, rule=rule, task_id=task_id, error=answer.get("error"))
+            return False
+        output = answer.get("output")
         output = output if isinstance(output, dict) else {}
         reason = str(output.get("reason") or "")
         if str(output.get("decision") or "").upper() != "AMEND" or not str(output.get("interface") or "").strip():
@@ -160,7 +167,7 @@ class PlanChangeMixin:
         blueprint. Returns the reasons it was refused."""
         h = self._project_h()
         candidate = {**interfaces, module: source}
-        violations = [str(v) for v in code_violations(candidate, str(blueprint.get("entrypoint") or ""), str(blueprint.get("plots") or ""), blueprint.get("metrics"))[1]]
+        violations = [str(v) for v in code_violations(candidate, str(blueprint.get("entrypoint") or ""), str(blueprint.get("plots") or ""), blueprint.get("metrics"), hypothesis_methods(blueprint.get("hypothesis")))[1]]
         modules = {module_import_path(e.id.removeprefix("I:")): e.id.removeprefix("I:") for e in h.edges.values() if e.type == "I"}
         try:
             new = spec_from_stub(module, source, modules)

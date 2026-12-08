@@ -1,0 +1,339 @@
+{
+  "failed": [
+    "experiment.py"
+  ],
+  "files": {
+    "config.py": {
+      "file": "config.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "core.py",
+        "experiment.py",
+        "weighted_astar.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 11,
+      "fingerprint": "929430eccd6b5f9af2cedbd6a504d61608c9e9f5e3ae1962d07ce475b2551c2a",
+      "imports": [],
+      "constants": [
+        "SEED",
+        "GRID_SIZE",
+        "OBSTACLE_DENSITY",
+        "REPETITIONS",
+        "SEEDS",
+        "WEIGHTS",
+        "COST_STRAIGHT",
+        "COST_DIAGONAL"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "config.py": [
+          "GRID_SIZE",
+          "OBSTACLE_DENSITY",
+          "SEED"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_core.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 81,
+      "fingerprint": "a90b9a07b0528b7770177505b623f851977053f649b835ee436080f92330c1ee",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [
+        "COST_STRAIGHT",
+        "COST_DIAGONAL"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "Generates a size x size grid of integers where 1 is an obstacle and 0 is a free cell.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Runs Dijkstra's algorithm on the 8-connected grid to find the optimal path from start to goal.",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Takes grid size, density, and seed, and returns a 2D list of integers where 1 represents an obstacle and 0 is a free cell. It initializes a grid using a seeded random number generator and then forces the first row and last column to 0 to ensure a specific connectivity path. The function is deterministic for a given seed.",
+          "search_grid": "Takes a grid, start coordinates, and goal coordinates, and returns a tuple containing the total path cost (float) and the number of nodes expanded (int). It performs Dijkstra's algorithm on an 8-connected grid, treating diagonal moves as cost sqrt(2) and orthogonal moves as cost 1. If the start or goal is out of bounds or an obstacle, it immediately returns (inf, 0); if the goal is unreachable, it"
+        },
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "weighted_astar.py": {
+      "file": "weighted_astar.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "config.py": [
+          "COST_DIAGONAL",
+          "COST_STRAIGHT"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_astar.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 79,
+      "fingerprint": "fa7c400fdce4166ba3c30e2ab4929e741cfd92ec263b580119e42e5c0ea4d10c",
+      "imports": [
+        "import math",
+        "import heapq",
+        "from config import COST_STRAIGHT, COST_DIAGONAL"
+      ],
+      "constants": [
+        "COST_STRAIGHT",
+        "COST_DIAGONAL"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "octile_distance",
+          "signature": "octile_distance(start: tuple[int, int], goal: tuple[int, int]) -> float",
+          "docstring": "Returns the octile distance between start and goal on an 8-connected grid.",
+          "calls": [
+            "abs",
+            "float",
+            "max",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "weighted_astar_search",
+          "signature": "weighted_astar_search(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float=1.0) -> tuple[float, int, bool]",
+          "docstring": "Finds a path from start to goal on an 8-connected grid using the weighted A* algorithm.",
+          "calls": [
+            "_in_bounds",
+            "closed_set.add",
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "octile_distance",
+            "set"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "octile_distance": "Takes start and goal as (row, col) tuples and computes the octile distance using the formula max(dr, dc) + (COST_DIAGONAL - COST_STRAIGHT) * min(dr, dc). It imports COST_STRAIGHT and COST_DIAGONAL from config but immediately redefines them locally as 1.0 and sqrt(2.0) respectively. Returns the result as a non-negative float.",
+          "weighted_astar_search": "Performs weighted A* search on an 8-connected grid defined by a 2D list where 1 is an obstacle. It initializes a priority queue with the start node, using f_score = g_score + weight * octile_distance. It iteratively pops nodes, updating g_score and f_score for unvisited neighbors, until the goal is reached or the queue is empty, returning (path_cost, expansions, found).",
+          "weighted_astar_search._in_bounds": "Checks if a given (row, col) coordinate falls within the grid dimensions (rows, cols). Returns true if 0 <= r < rows and 0 <= c < cols, otherwise false."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "weighted_astar_search: Redefines COST_STRAIGHT and COST_DIAGONAL locally, ignoring the imported values from config.py, which may cause inconsistent costs if config values differ.",
+          "weighted_astar_search: Returns path_cost=0.0 when start equals goal, which may not align with conventions if zero-cost paths are expected to be handled differently.",
+          "weighted_astar_search: Uses a counter for heap tie-breaking, but does not ensure strict ordering if f_scores are equal, which may affect deterministic behavior in some cases.",
+          "octile_distance: Relies on locally redefined constants rather than imported ones, creating a hidden dependency that contradicts the module's import statement."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 3,
+      "uses": {
+        "config.py": [
+          "GRID_SIZE",
+          "OBSTACLE_DENSITY",
+          "REPETITIONS",
+          "SEEDS",
+          "WEIGHTS"
+        ],
+        "core.py": [
+          "generate_obstacle_grid",
+          "search_grid"
+        ],
+        "weighted_astar.py": [
+          "weighted_astar_search"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "CODE_AUDIT setting_outside_parameters [experiment.py > run_experiment]: The variable `max_retries` is hardcoded to 100 on line 39, which is an experimental setting (a count of retries) that should be defined in the parameters module `config.py` to ensure the experiment configuration is centralized a"
+      ],
+      "parses": true,
+      "lines": 130,
+      "fingerprint": "808b4ff65f744b95cb607ef1a5f3951bd6798a10a2558a99b2baca7ca3972b0b",
+      "imports": [
+        "import math",
+        "import pandas as pd",
+        "from config import SEEDS, WEIGHTS, REPETITIONS, GRID_SIZE, OBSTACLE_DENSITY",
+        "from core import generate_obstacle_grid, search_grid",
+        "from weighted_astar import weighted_astar_search"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Executes the comparative pathfinding experiment and writes the aggregated results to 'results.csv' in the current working directory.",
+          "calls": [
+            "_calc_stats",
+            "agg_values.extend",
+            "all_values.items",
+            "all_values.keys",
+            "all_values['dijkstra', 'expansions', setting_str].append",
+            "all_values['dijkstra', 'path_cost', setting_str].append",
+            "all_values['dijkstra', 'suboptimality_ratio', setting_str].a",
+            "all_values['weighted_astar', 'expansions', setting_str].appe",
+            "all_values['weighted_astar', 'path_cost', setting_str].appen",
+            "all_values['weighted_astar', 'suboptimality_ratio', setting_",
+            "df.sort_values",
+            "df.sort_values(by=['method', 'metric', 'setting'], kind='mer"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Iterates through combinations of weights, seeds, and repetitions, generating obstacle grids and running both Dijkstra (with retry logic up to 100 times if no path is found) and Weighted A* to collect expansions, path costs, and suboptimality ratios. It aggregates these metrics into a DataFrame, calculates mean and standard deviation for each setting and an overall aggregate, and writes the sorted ",
+          "run_experiment._calc_stats": "Calculates the mean, sample standard deviation (using Bessel's correction for n > 1), and count for a provided list of floats. Returns a tuple of (mean, std_dev, count) and handles empty lists by returning (0.0, 0.0, 0)."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_experiment: The variable `max_retries` is hardcoded to 100 instead of being imported from config.py, as required by the plan for centralized configuration.",
+          "run_experiment: If Dijkstra finds no path after 100 retries, the loop continues without recording any data for that iteration, which may lead to inconsistent sample sizes across different weights if obstacle density is high."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 73,
+      "fingerprint": "e929682e99105299b823f2df3fe7897cc48f5f406c33b5c5b85e5db3b7889c06",
+      "imports": [
+        "import os",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import pandas as pd"
+      ],
+      "constants": [
+        "RESULTS_FILE",
+        "FIGURES_DIR",
+        "FIG_WIDTH",
+        "FIG_HEIGHT"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_plots",
+          "signature": "generate_plots() -> None",
+          "docstring": "Reads the experimental results from 'results.csv' in the current working directory and generates comparative visualizations saved to the 'fi",
+          "calls": [
+            "FileNotFoundError",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "df[df['metric'] == 'expansions'].copy",
+            "df[df['metric'] == 'suboptimality_ratio'].copy",
+            "df_exp.groupby",
+            "df_exp.groupby('method')['value'].mean"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_plots": "Reads 'results.csv' from the current directory, raising FileNotFoundError if absent, and creates the 'figures/' directory if it does not exist. It parses the CSV into a pandas DataFrame, silently returning if 'metric' or 'method' columns are missing, otherwise generating two bar charts for 'expansions' and 'suboptimality_ratio' metrics. The function groups data by 'method' and optional 'setting', "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_plots: Returns None silently if 'metric' or 'method' columns are missing from the CSV, failing to raise an error or create any figures, which may mask data format errors for callers expecting file outputs."
+        ]
+      }
+    }
+  }
+}

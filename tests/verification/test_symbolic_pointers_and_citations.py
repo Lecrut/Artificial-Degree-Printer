@@ -181,6 +181,7 @@ def test_ref_compiler_resolves_and_checks_timestamps(tmp_path: Path):
     doc_file = ws / "thesis.md"
 
     py_file.write_text("THRESHOLD: float = 0.95\n", encoding="utf-8")
+    (ws / "core.py").write_text("import config\n\nLIMIT = config.THRESHOLD\n", encoding="utf-8")  # a setting the code reads
     csv_file.write_text("method,score\nbaseline,0.72\nproposed,0.98\n", encoding="utf-8")
     now = time.time()
     os.utime(py_file, (now - 10, now - 10))

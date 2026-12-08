@@ -5,13 +5,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from adk.core.workspace_files import is_test_file
 from adk.orchestration import agent_texts as texts
 from adk.core.models import read_json_state, write_json_state
 from adk.tools.planning import select_model_tier
 from adk.orchestration.verification.findings import focus_symbols, repair_findings, symbol_sources
 from adk.orchestration.building.interface_view import labelled
 from adk.orchestration.building.import_hints import importable_names, own_declarations
-from adk.orchestration.verification.attribution import _is_test, _suspect_test, _test_to_review
+from adk.orchestration.verification.attribution import _suspect_test, _test_to_review
 from adk.orchestration.common import (
     _agent_for_path,
     available_package_imports,
@@ -118,7 +119,7 @@ class RepairMixin:
                 if fast_target != failed_file:
                     owner = h.owner_of(fast_target) if h is not None else None
                     author = h.vertices[owner].last_writer if owner is not None else None
-                    failed_agent = _agent_for_path(fast_target) if _is_test(fast_target) else str((author or {}).get("agent") or _agent_for_path(fast_target))
+                    failed_agent = _agent_for_path(fast_target) if is_test_file(fast_target) else str((author or {}).get("agent") or _agent_for_path(fast_target))
                 # Controlled change of the plan (Audit VII B4): the same breach of σ again on the same vertex means
                 # the specification may be what is wrong. The
                 # planner decides before the next attempt: amend the interface, or keep it and the coder goes on.
@@ -131,7 +132,7 @@ class RepairMixin:
                 )
                 focus = focus_symbols(findings, fast_target)
                 notes = [str(f) for f in findings]
-                module = h.tested_module(fast_target) if h is not None and _is_test(fast_target) else None
+                module = h.tested_module(fast_target) if h is not None and is_test_file(fast_target) else None
                 if module and _suspect_test(h, module, fast_target):
                     notes.insert(0, texts.test_contradicts_verified_module(module))  # §XIV Q2
                 if review:

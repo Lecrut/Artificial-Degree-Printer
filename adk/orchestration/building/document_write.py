@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import THESIS_FILE
 from adk.core.models import read_json_state
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import MaterializationError
@@ -99,7 +100,7 @@ class DocumentWriteMixin:
         """Write the document parts of an answer; True when something was written. `remember` keeps the file's
         content before the write, so a rejected answer restores it."""
         materialized_any = False
-        doc_target = self.workspace_dir / node_path if node_path.endswith((".md", ".tex")) else (self.workspace_dir / "thesis.md")
+        doc_target = self.workspace_dir / node_path if node_path.endswith((".md", ".tex")) else (self.workspace_dir / THESIS_FILE)
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         chapters = blueprint.get("planned_chapters") if isinstance(blueprint, dict) and isinstance(blueprint.get("planned_chapters"), list) else []
 

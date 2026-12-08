@@ -5,7 +5,9 @@ exercises plan validation, the plan critic, the spec gate, hypergraph extensions
 
 from __future__ import annotations
 
+import ast
 import re
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +69,27 @@ def _chapter_role(index: int, count: int) -> str:
     if index == count - 1:
         return "experiments"
     return "literature" if index == 2 else "method"
+
+
+_ONLY_FUNCTION = re.compile(r"implements ONLY `([\w.]+)`")
+
+
+def _symbol_source(code: str, symbol: str) -> str | None:
+    """The source of a top-level function or a `Class.method` of `code` (None when it has none)."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+    owner, _, name = symbol.rpartition(".")
+    scope: list[ast.stmt] = tree.body
+    if owner:
+        cls = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == owner), None)
+        scope = cls.body if cls else []
+    node = next((n for n in scope if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name), None)
+    if node is None:
+        return None
+    segment = ast.get_source_segment(code, node) or ""
+    return textwrap.dedent(segment) + "\n" if segment else None
 
 
 def _first_answer(payload: dict[str, Any]) -> bool:
@@ -383,10 +406,15 @@ class SimulatedAgents:
         if target.endswith(".py"):
             code = sc.core_code
             entry_func = ENTRYPOINT.partition(":")[2]
-            if first and target == ENTRYPOINT.partition(":")[0] and self._flaw("coder_breaks_signature"):
+            only = _ONLY_FUNCTION.search(str(payload["task"].get("description")))
+            writes_entry = not only or only.group(1) == entry_func  # the call that writes the entrypoint function
+            if first and target == ENTRYPOINT.partition(":")[0] and writes_entry and self._flaw("coder_breaks_signature"):
                 code = code.replace(f"def {entry_func}(", f"def {entry_func}_all(", 1)
             elif first and target == ENTRYPOINT.partition(":")[0] and self._flaw("coder_leaves_stub"):
                 code = stub_source(code) or code
+            # A module written one function per answer: like the real coder, only the function the call names.
+            if only and (part := _symbol_source(code, only.group(1))):
+                return {"ast_edits": [{"symbol": only.group(1), "code": part}], "summary": f"Implemented {only.group(1)}."}
             return {"source_code": code, "summary": f"Implemented {target}."}
         return self._writer(payload, first)
 

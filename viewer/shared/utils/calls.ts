@@ -81,14 +81,17 @@ function pairRows(
 export function parseTraceCalls(rows: TraceRow[], events: RunEvent[], includeRunning = false): LoadedCall[] {
   const starts = new Map<number, RunEvent>()
   const ends = new Map<number, RunEvent>()
+  const overflows = new Map<number, RunEvent>()
   for (const e of events) {
     if (e.event === 'LLM_CALL_START') starts.set(num(e, 'step'), e)
     else if (e.event === 'LLM_CALL_END') ends.set(num(e, 'step'), e)
+    else if (e.event === 'CONTEXT_OVERFLOW') overflows.set(num(e, 'step'), e)
   }
-  return pairRows(rows, starts, ends, includeRunning).map(({ step, row, running }) => ({
-    row,
-    summary: summarize(step, row, ends.get(step), running),
-  }))
+  return pairRows(rows, starts, ends, includeRunning).map(({ step, row, running }) => {
+    const over = overflows.get(step)
+    const summary = summarize(step, row, ends.get(step), running)
+    return { row, summary: over ? { ...summary, overflow: { estTokens: num(over, 'est_tokens'), numCtx: num(over, 'num_ctx') } } : summary }
+  })
 }
 
 export function toCallDetail(call: LoadedCall, fallbackPrompt = ''): AgentCallDetail {

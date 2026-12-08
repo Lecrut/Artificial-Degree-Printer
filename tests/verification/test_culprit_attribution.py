@@ -425,3 +425,40 @@ def test_results_a_failed_run_left_on_disk_are_not_judged_for_zeros(tmp_path: Pa
     orch._last_experiment_error = "results.csv has several rows for proposed+win_rate."
     report = orch._run_verification_step({"task_id": "D1_1", "target_node": "config.py"}, include_docs=False)
     assert "measures nothing" not in json.dumps(report)
+
+
+def test_the_entrypoint_fails_while_a_method_of_the_hypothesis_is_no_method_of_the_results(tmp_path: Path) -> None:
+    """B4 (audit of 7.12): the hypothesis stayed undecided in 01 and 02 and no task was asked to change anything."""
+    orch, _h = _planned(tmp_path)
+    orch.include_docs = False
+    (orch.workspace_dir / "config.py").write_text(config_source(fx.TICTACTOE_CONFIG_AST_NODES), encoding="utf-8")
+    (orch.workspace_dir / "core.py").write_text(fx.TICTACTOE_CORE_CODE, encoding="utf-8")
+    (orch.workspace_dir / "results.csv").write_text(
+        "method,metric,value,std_dev,n_runs\nqlearning,win_rate,0.8,0.1,5\nrandom,win_rate,0.3,0.1,5\n", encoding="utf-8"
+    )
+    orch._call_agent = lambda _md, *_a, **_k: {"status": "ok", "output": {"status": "PASS", "issues": []}}
+    blueprint = json.loads(orch.blueprint_path.read_text(encoding="utf-8"))
+    hypothesis = {"method": "QLearningAgent", "baseline": "random", "metric": "win_rate", "better": "higher"}
+    orch.blueprint_path.write_text(json.dumps({**blueprint, "metrics": ["win_rate"], "hypothesis": hypothesis}), encoding="utf-8")
+    task = {"task_id": "T2", "target_node": "core.py"}  # the entrypoint of this plan
+    report = orch._run_verification_step(task, include_docs=False)
+    assert report["status"] == "FAIL" and "Method 'QLearningAgent' of the plan's hypothesis" in json.dumps(report)
+    orch.blueprint_path.write_text(json.dumps({**blueprint, "metrics": ["win_rate"], "hypothesis": {**hypothesis, "method": "qlearning"}}), encoding="utf-8")
+    assert "of the plan's hypothesis" not in json.dumps(orch._run_verification_step(task, include_docs=False))
+
+
+def test_a_run_over_the_time_limit_is_the_parameters_modules_not_where_its_stack_stood(tmp_path: Path) -> None:
+    """02 of 7.12: the module in the stack was told to cut the workload by 10x and capped it with `_LOCAL` constants."""
+    from adk.tools.building.experiment_runner import EXPERIMENT_TIMED_OUT
+
+    orch, _h = _planned(tmp_path)
+    orch.include_docs = False
+    (orch.workspace_dir / "config.py").write_text(config_source(fx.TICTACTOE_CONFIG_AST_NODES), encoding="utf-8")
+    (orch.workspace_dir / "core.py").write_text(fx.TICTACTOE_CORE_CODE, encoding="utf-8")
+    orch._call_agent = lambda _md, *_a, **_k: {"status": "ok", "output": {"status": "PASS", "issues": []}}
+    orch._last_experiment_error = f"{EXPERIMENT_TIMED_OUT} 180s. The run was here when the limit came:\n  File \"core.py\", line 9, in train"
+    task = {"task_id": "T2", "target_node": "core.py"}  # the entrypoint of this plan
+    assert orch._run_verification_step(task, include_docs=False)["failed_file"] == "core.py"  # no parameters module declared
+    blueprint = json.loads(orch.blueprint_path.read_text(encoding="utf-8"))
+    orch.blueprint_path.write_text(json.dumps({**blueprint, "parameters": "config.py"}), encoding="utf-8")
+    assert orch._run_verification_step(task, include_docs=False)["failed_file"] == "config.py"

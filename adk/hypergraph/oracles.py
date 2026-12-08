@@ -10,9 +10,7 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
-from collections import Counter
 from pathlib import Path
-from typing import Any
 
 from adk.hypergraph.model import Hypergraph, Violation
 from adk.tools.verification.contract_check import stub_source
@@ -178,34 +176,15 @@ def functions_without_return(source: str) -> list[str]:
     return found
 
 
-def _new_magic(source: str, previous: str | None) -> list[str]:
-    """The magic numbers this write added: a number already in the file before it (a baseline the task gave, an
-    earlier version) is not the author's, so a partial edit is not refused for code it did not write."""
-    found = magic_numbers(source)
-    if not previous:
-        return found
-    try:
-        before = Counter(f.split(": ", 1)[1] for f in magic_numbers(previous))
-    except SyntaxError:
-        return found
-    kept: list[str] = []
-    for finding in found:
-        value = finding.split(": ", 1)[1]
-        if before[value] > 0:
-            before[value] -= 1
-        else:
-            kept.append(finding)
-    return kept
-
-
-def static_defects(workspace: str | Path, rel: str, h: Hypergraph, previous: str | None = None) -> list[Violation]:
+def static_defects(workspace: str | Path, rel: str, h: Hypergraph) -> list[Violation]:
     """Φ_I.5: a test without a single check, a function that promises a value and never returns one. Both pass
-    pytest, so only the write gate can stop them from becoming `verified`."""
+    pytest, so only the write gate can stop them from becoming `verified`. Numbers without a name are no longer refused
+    here (B2, audit of 7.12): 01 of 6.12 was refused for the table of winning lines of a board, while `TUNED_ALPHA`, a
+    setting outside the parameters module, passed. The code auditor gets them as facts and judges which are settings."""
     vertex = h.vertices.get(rel)
     path = Path(workspace) / rel
     if vertex is None or not path.is_file():
         return []
-    magic: list[str] = []
     try:
         source = path.read_text(encoding="utf-8")
         if vertex.kind == "test":
@@ -214,35 +193,11 @@ def static_defects(workspace: str | Path, rel: str, h: Hypergraph, previous: str
         elif vertex.kind in ("code", "entry"):
             names = functions_without_return(source)
             rule, detail = "FUNCTION_NEVER_RETURNS", "the annotation promises a value, the body has no `return <value>` (is the answer cut off?): "
-            magic = [] if rel == _figures_file(h) else _new_magic(source, previous)  # the figures module: at the end
         else:
             return []
     except SyntaxError:
         return []  # syntax is judged by ruff and pytest, with better messages
-    found = [Violation(rule, detail + ", ".join(names), rel, rel)] if names else []
-    if magic:
-        found.append(Violation("MAGIC_NUMBER", magic_number_detail(magic), rel, rel))
-    return found
-
-
-def _figures_file(h: Hypergraph) -> str:
-    """The declared figures module (`plots` of R:run), checked for magic numbers only at the end (§XLII.3.5)."""
-    run = h.edges.get("R:run")
-    return str(run.spec.get("plots") or "").partition(":")[0] if run is not None else ""
-
-
-def figures_magic_numbers(workspace: str | Path, blueprint: Any) -> list[Violation]:
-    """The final defense's check of the figures module (§XLII.3.5, decision of the user): its style numbers are not
-    refused at every write — 02 and 03 of 28.11 spent 19 refusals on them — but the delivered module names them."""
-    plots = str((blueprint or {}).get("plots") or "").partition(":")[0] if isinstance(blueprint, dict) else ""
-    path = Path(workspace) / plots if plots else None
-    if path is None or not path.is_file():
-        return []
-    try:
-        magic = magic_numbers(path.read_text(encoding="utf-8"))
-    except SyntaxError:
-        return []
-    return [Violation("MAGIC_NUMBER", magic_number_detail(magic) + " (the figures module is checked at the end)", plots, plots)] if magic else []
+    return [Violation(rule, detail + ", ".join(names), rel, rel)] if names else []
 
 
 def magic_number_detail(magic: list[str]) -> str:

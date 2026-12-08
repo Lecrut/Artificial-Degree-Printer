@@ -7,7 +7,9 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import RESULTS_FILE
 from adk.core.models import resolve_adk_path
+from adk.tools.verification.contract_check import code_reads, workspace_trees
 from adk.tools.verification.findings import POINTER, TEXT, Finding
 from adk.tools.verification.results_format import SETTING, canonical_setting, row_key, split_selector
 from adk.tools.verification.test_runner import iter_workspace_python_files
@@ -18,18 +20,11 @@ _CSV_POINTER = r"\\ref_csv\{([^:}\n{]+):([^}\n{]+)\}"
 
 def _literature_claims(workspace: Path) -> dict[str, dict[str, str]]:
     """key -> {claim id -> the number the paper reports} from the run's paper cards (§XLI.5 A3)."""
-    import json
+    from adk.tools.building.literature_engine import load_papers
 
-    from adk.tools.building.literature_engine import LITERATURE_FILE
-
-    path = workspace / LITERATURE_FILE
-    try:
-        papers = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
-    except (OSError, ValueError):
-        papers = []
     return {
         str(p.get("key")): {str(c.get("id")): str(c.get("number")) for c in p.get("claims") or [] if isinstance(c, dict)}
-        for p in papers if isinstance(p, dict) and p.get("key")
+        for p in load_papers(workspace) if p.get("key")
     }
 
 
@@ -81,12 +76,18 @@ def _lookup_ast_value(py_file: Path, symbol_name: str) -> tuple[bool, Any]:
     return False, f"Symbol '{symbol_name}' not found in '{py_file.name}'"
 
 
-RESULTS_CSV = "results.csv"  # the harness contract: the entrypoint writes it in the workspace root (§XIII.6)
 _NO_RESULTS_YET = (
     "No results exist yet (the experiment has not run, so there is no results.csv): no \\ref_csv{...} pointer can "
     "resolve. Remove every \\ref_csv{...} from your text and describe the planned metrics in words; cite settings "
     "with \\ref_ast{...} from 'available_ast_symbols'."
 )
+
+
+def _unread_setting(symbol: str) -> str:
+    return (
+        f"no code of the experiment reads {symbol}, so it is not a setting the results depend on. Cite only the "
+        "settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis."
+    )
 
 
 def _wrong_results_file(key: str, column: str) -> str:
@@ -302,8 +303,15 @@ def compile_symbolic_references(
 
     py_files = iter_workspace_python_files(w_dir)
     latest_py_mtime = max((p.stat().st_mtime for p in py_files), default=0.0)
-    results_exist = (w_dir / RESULTS_CSV).is_file()
+    results_exist = (w_dir / RESULTS_FILE).is_file()
     known_targets: list[str] = []
+    reads: list[set[str]] = []
+
+    def read_by_code() -> set[str]:
+        """Names the project's code reads (computed once, on the first pointer to a constant)."""
+        if not reads:
+            reads.append(code_reads(workspace_trees(w_dir)))
+        return reads[0]
 
     def _known_ast_targets() -> list[str]:
         """`file:symbol` for every public top-level name in the workspace (computed once, on first failure)."""
@@ -351,6 +359,11 @@ def compile_symbolic_references(
             ok, val = False, f"Cannot read '{rel_file}': {exc}"
         if not ok:
             errors.append(f"{key}: {val}{_pointer_hint(rel_file, sym)}")  # the pointer itself finds its chapter
+            return key
+        if sym.isupper() and sym not in read_by_code():
+            # B2 (7.12): a setting is a fact of the experiment only when its code reads it; 02 of 6.12 cited
+            # `F1_THRESHOLD`, `N_ESTIMATORS`, `ANOMALY_RATIO`, which no code read.
+            errors.append(f"{key}: {_unread_setting(sym)}")
             return key
         resolved[key] = val
         if d_path.suffix == ".tex":

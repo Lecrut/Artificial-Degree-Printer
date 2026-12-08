@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from adk.core.workspace_files import read_json_or
 from adk.tools.verification.ref_compiler import format_number
 from adk.tools.verification.results_format import aggregate_rows
 
@@ -22,13 +23,7 @@ _TEMPLATE_KEYWORDS_EN = "artificial intelligence, machine learning, empirical ve
 def _abstract_parts(workspace_dir: Path, statement: str) -> dict[str, str]:
     """The writer's abstract and keywords; without them the thesis statement and neutral keywords (the English
     abstract repeated the Polish text, and the keywords named the harness: "neuro-symbolic", "automated thesis synthesis")."""
-    import json
-
-    path = workspace_dir / ABSTRACT_FILE
-    try:
-        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    except (OSError, ValueError):
-        data = {}
+    data = read_json_or(workspace_dir / ABSTRACT_FILE, {})
     data = data if isinstance(data, dict) else {}
 
     def words(key: str, default: str) -> str:

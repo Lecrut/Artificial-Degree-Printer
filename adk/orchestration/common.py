@@ -9,7 +9,9 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from adk.core.workspace_files import THESIS_FILE, is_test_file  # noqa: F401 - THESIS_FILE is re-exported
 from adk.orchestration import agent_texts as texts
+from adk.tools.verification.hypothesis import hypothesis_methods
 from adk.tools.verification.results_format import aggregate_rows
 
 
@@ -109,7 +111,6 @@ def _is_document(rel_path: str) -> bool:
 
 
 # The document is a format convention of the publisher, not a research decision.
-THESIS_FILE = "thesis.md"
 
 
 def _result_rows(workspace_dir: Path) -> list[dict[str, str]]:
@@ -172,6 +173,15 @@ def _declared_vs_measured_metrics(declared: list[str], workspace_dir: Path) -> l
     return findings
 
 
+def _declared_methods_not_measured(hypothesis: Any, workspace_dir: Path) -> list[str]:
+    """B4 (audit of 7.12): a method of the hypothesis that is no `method` of the results, as a declared metric that was
+    not measured. 01 and 02 named the class (`RandomSubspaceEnsemble`) where results.csv wrote `random_subspace`, and
+    the hypothesis stayed undecided with nobody asked to change anything."""
+    declared = hypothesis_methods(hypothesis)
+    measured = sorted({str(row.get("method") or "").strip() for row in _result_rows(workspace_dir)} - {""}) if declared else []
+    return [texts.method_not_measured(m, measured) for m in declared if m not in measured] if measured else []
+
+
 def _normalized_files(llm_output: dict[str, Any]) -> dict[str, Any]:
     """Unambiguous variants of the `files` shape as a list of `{filename, content}` (§XII R3: they were rejected and
     cost a repair attempt): one file answered flat, `files` as `{path: content}`, `files` as one `{filename, content}`."""
@@ -215,7 +225,7 @@ def _agent_for_path(rel_path: str) -> str:
     name = Path(rel_path.partition("#")[0]).name.lower()
     if name.endswith((".md", ".tex", ".bib")):
         return "seed_writer"
-    if name.startswith("test_") or name.endswith("_test.py"):
+    if is_test_file(name):
         return "seed_tester"
     return "seed_coder"
 

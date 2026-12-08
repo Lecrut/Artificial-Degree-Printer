@@ -97,7 +97,7 @@ def test_gate_3_does_not_send_a_missing_pdf_back_to_the_writer(tmp_path: Path):
 
     # Seed valid code and test
     (ws / "config.py").write_text("ALPHA = 0.1\n", encoding="utf-8")
-    (ws / "core.py").write_text("def run(): pass\n", encoding="utf-8")
+    (ws / "core.py").write_text("import config\n\n\ndef run():\n    return config.ALPHA\n", encoding="utf-8")
     (ws / "test_core.py").write_text("def test_ok(): assert True\n", encoding="utf-8")
     (ws / "results.csv").write_text("method,score\nbaseline,0.5\nproposed,0.9\n", encoding="utf-8")
     (ws / "references.bib").write_text("@article{key1, author={Author}, title={Title}, year={2024}}\n", encoding="utf-8")
@@ -125,6 +125,37 @@ def test_mock_queue_does_not_compile_pdf(tmp_path: Path):
 
     orch = NeuroSymbolicOrchestrator(adk_root=tmp_path, enable_layer4=False, provider="mock")
     assert orch._pdf_failure_report() is None
+
+
+def test_a_chapter_is_compiled_on_its_own_with_the_other_chapters_headings_only(tmp_path: Path, monkeypatch) -> None:
+    """B3 (audit of 7.12): a stray `$` after a pointer in 01 passed every pattern; only the final PDF failed."""
+    orch = NeuroSymbolicOrchestrator(adk_root=tmp_path, enable_layer4=False, include_docs=True, provider="mock")
+    orch.workspace_dir.mkdir(parents=True, exist_ok=True)
+    (orch.workspace_dir / "thesis.md").write_text(
+        "# Praca\n\n## Rozdział 1: Wstęp\nTekst pierwszy.\n\n## Rozdział 2: Wyniki\nWartość 0.95$ bez pary.\n\n## Wnioski\nKoniec.\n",
+        encoding="utf-8",
+    )
+    assert orch._chapter_compile_findings(2) == []  # the suite skips LaTeX
+    monkeypatch.delenv("HARNESS_SKIP_PDF", raising=False)
+    seen: list[str] = []
+
+    def compile_thesis(workspace: Path):
+        text = (workspace / "thesis.md").read_text(encoding="utf-8")
+        seen.append(text)
+        if "$" not in text:
+            return None
+        return ("The LaTeX error 'Missing $ inserted' is in thesis.md#ch2 (Chapter 2).", "! Missing $ inserted.")
+
+    orch._compile_thesis = compile_thesis
+    [finding] = orch._chapter_compile_findings(2)
+    assert finding.startswith("CHAPTER_DOES_NOT_COMPILE thesis.md#ch2") and "Missing $ inserted" in finding and finding.chapter == 2
+    skeleton = "# Praca\n\n## Rozdział 1: Wstęp\n\n## Rozdział 2: Wyniki\n\n## Wnioski\n\n"
+    assert seen == [skeleton, "# Praca\n\n## Rozdział 1: Wstęp\n\n## Rozdział 2: Wyniki\nWartość 0.95$ bez pary.\n\n## Wnioski\n\n"]
+    assert orch._chapter_compile_findings(7) == [] and len(seen) == 2  # no such chapter: nothing to compile
+    orch._compile_thesis = lambda _w: ("a broken template", "! Undefined control sequence.")
+    assert orch._chapter_compile_findings(2) == []  # the headings alone fail: no chapter is to blame, the PDF gate is
+    orch._compile_thesis = lambda _w: None
+    assert orch._chapter_compile_findings(3) == []  # `## Wnioski` is chapter 3 by its place
 
 
 def test_edge_scoped_verification_skips_the_pointer_compiler_for_v1(tmp_path: Path):

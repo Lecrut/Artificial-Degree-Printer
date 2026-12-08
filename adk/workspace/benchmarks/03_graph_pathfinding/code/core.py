@@ -1,21 +1,24 @@
-"""Provides the shared grid generator and the baseline Dijkstra search algorithm for 8-connected grids."""
+"""Provides a seeded 8-connected grid generator and a baseline Dijkstra search algorithm for pathfinding on spatial grids."""
+
 import heapq
 import math
 import random
+
 import config
 
-DIAGONAL_COST: float = math.sqrt(2.0)
+COST_STRAIGHT: float = 1.0
+COST_DIAGONAL: float = math.sqrt(2.0)
 
 
 def generate_obstacle_grid(
     size: int = config.GRID_SIZE, density: float = config.OBSTACLE_DENSITY, seed: int = config.SEED
 ) -> list[list[int]]:
-    """Generates a square grid of obstacles and free cells.
-
-    Returns a 2D list of integers where a value of 1 represents an obstacle and 0 represents a free cell.
-    The grid dimensions are size x size. Obstacles are placed randomly with probability density,
-    using seed for deterministic reproducibility. The starting row (row 0) and the ending column
-    (last column) are always kept free (set to 0) to ensure the start and goal are not blocked.
+    """Generates a size x size grid of integers where 1 is an obstacle and 0 is a free cell.
+    
+    The top row (row 0) and the rightmost column (column size-1) are always free to guarantee
+    a path exists between the top-left (0, 0) and bottom-right (size-1, size-1) corners.
+    
+    Returns a deterministic grid for the same seed.
     """
     rng = random.Random(seed)
     grid = [[1 if rng.random() < density else 0 for _ in range(size)] for _ in range(size)]
@@ -26,20 +29,17 @@ def generate_obstacle_grid(
 
 
 def search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]:
-    """Executes Dijkstra's algorithm on the 8-connected grid.
-
-    Movement costs are 1.0 for orthogonal steps and DIAGONAL_COST for diagonal steps.
-    Returns (path_cost, expanded_nodes) where path_cost is the total cost of the shortest path
-    and expanded_nodes is the number of nodes popped. If the goal is unreachable, returns (inf, expanded_nodes).
+    """Runs Dijkstra's algorithm on the 8-connected grid to find the optimal path from start to goal.
+    
+    Straight moves cost COST_STRAIGHT and diagonal moves cost COST_DIAGONAL. Returns a tuple of
+    (path_cost, nodes_expanded), where path_cost is a float (or float('inf') if the goal is
+    unreachable) and nodes_expanded is the number of nodes processed. If start or goal are
+    obstacles, returns (inf, 0).
     """
     n = len(grid)
-    if not (0 <= start[0] < n and 0 <= start[1] < n):
+    if start[0] < 0 or start[0] >= n or start[1] < 0 or start[1] >= n or grid[start[0]][start[1]] == 1:
         return float("inf"), 0
-    if not (0 <= goal[0] < n and 0 <= goal[1] < n):
-        return float("inf"), 0
-    if grid[start[0]][start[1]] == 1:
-        return float("inf"), 0
-    if grid[goal[0]][goal[1]] == 1:
+    if goal[0] < 0 or goal[0] >= n or goal[1] < 0 or goal[1] >= n or grid[goal[0]][goal[1]] == 1:
         return float("inf"), 0
 
     pq: list[tuple[float, tuple[int, int]]] = [(0.0, start)]
@@ -47,23 +47,34 @@ def search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, 
     visited: set[tuple[int, int]] = set()
     expanded = 0
     neighbors = [
-        (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
-        (-1, -1, DIAGONAL_COST), (-1, 1, DIAGONAL_COST), (1, -1, DIAGONAL_COST), (1, 1, DIAGONAL_COST),
+        (-1, 0, COST_STRAIGHT),
+        (1, 0, COST_STRAIGHT),
+        (0, -1, COST_STRAIGHT),
+        (0, 1, COST_STRAIGHT),
+        (-1, -1, COST_DIAGONAL),
+        (-1, 1, COST_DIAGONAL),
+        (1, -1, COST_DIAGONAL),
+        (1, 1, COST_DIAGONAL),
     ]
+    
     while pq:
         d, curr = heapq.heappop(pq)
         if curr in visited:
             continue
         visited.add(curr)
         expanded += 1
+        
         if curr == goal:
             return d, expanded
+        
         cr, cc = curr
         for dr, dc, cost in neighbors:
             nr, nc = cr + dr, cc + dc
             if 0 <= nr < n and 0 <= nc < n and grid[nr][nc] == 0:
-                nxt, nxt_d = (nr, nc), d + cost
+                nxt = (nr, nc)
+                nxt_d = d + cost
                 if nxt not in dist or nxt_d < dist[nxt]:
                     dist[nxt] = nxt_d
                     heapq.heappush(pq, (nxt_d, nxt))
+    
     return float("inf"), expanded

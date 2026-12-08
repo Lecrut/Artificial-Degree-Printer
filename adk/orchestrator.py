@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from typing import Any, Callable
 
+from adk.core.workspace_files import BLUEPRINT_FILE
 from adk.orchestration import agent_texts as texts
 from adk.core.connection import LLMConnectionManager
 from adk.core.human import AuthorChannel
@@ -123,7 +124,7 @@ class NeuroSymbolicOrchestrator(
         self.failure_ledger_path = self.state_dir / "failure_ledger.json"
         self.evolution_history_path = self.state_dir / "evolution_history.json"
         self.hitl_flag_path = self.state_dir / "hitl_flag.json"
-        self.blueprint_path = self.state_dir / "academic_blueprint.json"
+        self.blueprint_path = self.state_dir / BLUEPRINT_FILE
         # The project hypergraph (Audit VI §VII.12): the specification every task builds on, set by the plan.
         self.hypergraph = None
         self._last_experiment_error = ""

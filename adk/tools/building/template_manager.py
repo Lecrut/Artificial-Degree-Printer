@@ -7,12 +7,12 @@ Manages deterministic LaTeX templates for academic degree theses and scientific 
 
 from __future__ import annotations
 
-import csv
 import re
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from adk.core.workspace_files import RESULTS_FILE, THESIS_FILE, read_csv_rows
 from adk.tools.building.thesis_layout import (
     THESIS_LEVELS,
     PAPER_LEVELS,
@@ -210,21 +210,11 @@ def copy_template_assets(template_name: str, target_dir: Path) -> list[Path]:
     return copied
 
 
-def _read_csv_rows(csv_path: Path) -> tuple[list[str], list[dict[str, str]]]:
-    if not csv_path.exists():
-        return [], []
-    with csv_path.open("r", encoding="utf-8", newline="") as f:
-        reader = csv.DictReader(f)
-        headers = list(reader.fieldnames or [])
-        rows = [dict(r) for r in reader]
-    return headers, rows
-
-
 def _thesis_chapters(workspace_dir: Path) -> list[tuple[str, str]]:
     """The chapters exactly as the agents wrote them: every `## ` section of thesis.md, in order. Nothing is
     filled in from the task spec or from fixtures (2026-11-18: missing chapters of live theses were taken from the
     benchmark spec)."""
-    md_file = workspace_dir / "thesis.md"
+    md_file = workspace_dir / THESIS_FILE
     if not md_file.exists():
         return []
     raw_md = md_file.read_text(encoding="utf-8", errors="ignore")
@@ -266,7 +256,7 @@ def render_template_latex(
     if bib_path.exists():
         bib_path.write_text(re.sub(r"(?<!\\)&", r"\\&", bib_path.read_text(encoding="utf-8", errors="ignore")), encoding="utf-8")
 
-    headers, rows = _read_csv_rows(workspace_dir / "results.csv")
+    headers, rows = read_csv_rows(workspace_dir / RESULTS_FILE)
     chapters = _thesis_chapters(workspace_dir) or [("Rozdział 1", "")]
 
     results_table_tex = _results_table(rows, english=chosen_template != "thesis_plodz") if headers else ""

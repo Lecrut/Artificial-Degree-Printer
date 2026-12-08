@@ -167,10 +167,8 @@ def load(path: str | Path) -> Hypergraph | None:
     return Hypergraph.from_dict(json.loads(p.read_text(encoding="utf-8"))) if p.exists() else None
 
 
-def _has_cycle(order: list[tuple[str, str]]) -> list[str]:
-    graph: dict[str, list[str]] = {}
-    for a, b in order:
-        graph.setdefault(a, []).append(b)
+def find_cycle(graph: dict[str, list[str]]) -> list[str]:
+    """The nodes of one cycle of a directed graph, each once, in order (empty for a DAG)."""
     state: dict[str, int] = {}
     stack: list[str] = []
 
@@ -179,7 +177,7 @@ def _has_cycle(order: list[tuple[str, str]]) -> list[str]:
         stack.append(node)
         for nxt in graph.get(node, []):
             if state.get(nxt) == 1:
-                return stack[stack.index(nxt):] + [nxt]
+                return stack[stack.index(nxt):]
             if state.get(nxt) is None and (cycle := visit(nxt)):
                 return cycle
         state[node] = 2
@@ -224,6 +222,9 @@ def check_invariants(h: Hypergraph) -> list[Violation]:
     for a, b in h.order:
         if a not in h.edges or b not in h.edges:
             found.append(Violation("ORDER_UNKNOWN_EDGE", f"{a} ≺ {b}"))
-    if cycle := _has_cycle(h.order):
-        found.append(Violation("ORDER_CYCLE", " ≺ ".join(cycle)))
+    graph: dict[str, list[str]] = {}
+    for a, b in h.order:
+        graph.setdefault(a, []).append(b)
+    if cycle := find_cycle(graph):
+        found.append(Violation("ORDER_CYCLE", " ≺ ".join(cycle + cycle[:1])))
     return found

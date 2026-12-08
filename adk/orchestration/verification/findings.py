@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from adk.core.workspace_files import is_test_file
 from adk.orchestration import agent_texts as texts
 
 _RUFF = re.compile(r"^(?P<file>[^\s:][^:\n]*\.py):(?P<line>\d+):(?P<col>\d+): (?P<code>[A-Z]+\d+) (?P<msg>.+)$", re.M)
@@ -118,7 +119,7 @@ def _from_pytest(issue: str, workspace: Path) -> list[Finding]:
         if len(frames) > 1 and frames[-2][1] != rel:
             caller_frame, caller = frames[-2]
             _symbol, call = locate(workspace, caller, int(caller_frame["line"]))
-            hint = texts.TEST_CALL_HINT if Path(caller).name.startswith("test_") else texts.CALL_SITE_HINT
+            hint = texts.TEST_CALL_HINT if is_test_file(caller) else texts.CALL_SITE_HINT
             text += hint.format(caller, caller_frame["line"], call)
         found.append(Finding("pytest", text, rel, symbol or frame["func"], int(frame["line"]), code))
     return found

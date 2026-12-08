@@ -15,9 +15,10 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import is_test_file
 from adk.hypergraph import Hypergraph
 from adk.orchestration.building.interface_view import interface_view
-from adk.tools.building.literature_engine import LITERATURE_FILE, REVIEW_FILE
+from adk.tools.building.literature_engine import REVIEW_FILE, load_papers
 from adk.tools.verification.ref_compiler import format_number
 from adk.tools.verification.results_format import SETTING, aggregate_rows, canonical_setting, is_aggregate
 
@@ -89,7 +90,7 @@ def concepts_view(interfaces: dict[str, str], h: Hypergraph) -> dict[str, Any]:
     """What each module does, in the words of its planned interface (signatures and docstrings, bodies as `...`)."""
     parts: dict[str, str] = {}
     budget = CONCEPTS_CHARS
-    for rel in sorted(rel for rel in interfaces if f"I:{rel}" in h.edges and not Path(rel).name.startswith("test_")):
+    for rel in sorted(rel for rel in interfaces if f"I:{rel}" in h.edges and not is_test_file(rel)):
         view = interface_view(interfaces[rel])[:budget]
         if not view:
             break
@@ -186,12 +187,7 @@ def papers_view(workspace: Path, role: str | None, baseline_source: str) -> dict
     """The paper cards, by role (§XLI.5 A1/A3): the literature and the introduction read what each paper does and
     reports; the method reads the paper its baseline reproduces; experiments and conclusions read the numbers the
     papers report, to set our results beside them. Every number of a paper is cited as `\\ref_lit{key:id}`."""
-    path = workspace / LITERATURE_FILE
-    try:
-        papers = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
-    except (OSError, ValueError):
-        papers = []
-    papers = [p for p in papers if isinstance(p, dict) and p.get("key")]
+    papers = [p for p in load_papers(workspace) if p.get("key")]
     if role in ("literature", "introduction"):
         shown = [{k: (v[:CLAIMS_PER_PAPER] if k == "claims" else str(v)[:PAPER_FIELD_CHARS]) for k, v in p.items() if k in _CARD_FIELDS and v} for p in papers]
     elif role == "method":

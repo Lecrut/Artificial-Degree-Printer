@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE
 from adk.benchmarks.tasks import BenchmarkTaskSpec
 from adk.tools.building.experiment_runner import execute_workspace_experiment
 from adk.tools.building.thesis_publisher import (
@@ -78,7 +79,7 @@ def publish_workspace_thesis_bundle(
     # without a successful run made a hand-written table look fresh.
     if experiment.get("ok") and not experiment.get("skipped"):
         now_ts = time.time() + 2.0
-        csv_file = w_dir / "results.csv"
+        csv_file = w_dir / RESULTS_FILE
         if csv_file.exists():
             os.utime(csv_file, (now_ts, now_ts))
 
@@ -90,7 +91,7 @@ def publish_workspace_thesis_bundle(
     tex_comp: dict[str, Any] = {"status": "SKIPPED", "resolved_references": {}}
 
     try:
-        md_path = w_dir / "thesis.md"
+        md_path = w_dir / THESIS_FILE
         tex_path = build_latex_source(spec, w_dir, template_name=template_name, thesis_type=thesis_type)
 
         md_comp = compile_symbolic_references(md_path, w_dir, write_compiled=True)

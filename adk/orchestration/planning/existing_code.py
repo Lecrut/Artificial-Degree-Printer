@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import is_test_file
 from adk.hypergraph.model import module_import_path
 from adk.orchestration.planning.interfaces import _plan_interfaces
 
@@ -28,7 +29,7 @@ def _with_existing(plan_out: dict[str, Any], existing: dict[str, str] | None) ->
     while frontier:
         for dotted, plain in _IMPORT_LINE.findall(frontier.pop()):
             rel = names.get(dotted or plain)
-            if rel and rel not in interfaces and not Path(rel).name.startswith("test_"):
+            if rel and rel not in interfaces and not is_test_file(rel):
                 interfaces[rel] = existing[rel]
                 frontier.append(existing[rel])
                 added = True

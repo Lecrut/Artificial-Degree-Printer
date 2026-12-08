@@ -99,6 +99,19 @@ def test_a_name_planned_as_attribute_and_method_is_a_violation_a_property_is_not
     assert "QLearningAgent.epsilon" in found[0].detail and "q_table" not in found[0].detail
 
 
+def test_a_public_signature_typed_object_is_a_violation():
+    """01 of 7.12: `QLearningAgent.train(game: object)`: nothing could be called on it that the type check accepts."""
+    source = (
+        '"""Agent."""\nfrom typing import Any\n\n\nclass QLearningAgent:\n    """Learns."""\n\n'
+        '    def train(self, game: object, episodes: int) -> list:\n        """Rewards."""\n        ...\n\n'
+        '    def _step(self, game: object) -> None:\n        """Private."""\n        ...\n\n\n'
+        'def summary(data: dict) -> Any:\n    """Anything."""\n    ...\n'
+    )
+    [found] = [v for v in code_violations({**_GOOD, "src/agent.py": source}, _ENTRY)[1] if v.rule == "OPAQUE_TYPE"]
+    assert found.vertex == "src/agent.py" and "QLearningAgent.train(game)" in found.detail and "summary -> Any" in found.detail
+    assert "_step" not in found.detail
+
+
 def test_planning_returns_violations_to_the_planner_then_builds_h_and_stubs(tmp_path: Path):
     """The module whose interface the code rejects goes back to its author alone (§XVI); then H and the stubs."""
     from adk.mocks.staged import sketch_of

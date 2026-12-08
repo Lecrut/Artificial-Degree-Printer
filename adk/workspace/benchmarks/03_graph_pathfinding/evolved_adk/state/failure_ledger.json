@@ -1,67 +1,167 @@
 {
   "failures": [
     {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T5\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [weighted_astar.py > octile_distance]: The docstring defines the distance as straight distance plus (COST_DIAGONAL - COST_STRAIGHT) times diagonal overlap, but the code calculates (max - min) * COST_STRAIGHT + min * COST_DIAGONAL, which is mathematically different and yields incorrect heuristic values. Fix: Implement the formula as max_dr_dc + (COST_DIAGONAL - COS\", \"CODE_AUDIT setting_outside_parameters [weighted_astar.py > weighted_astar_search]: The constant `COST_STRAIGHT` is defined locally in this module (line 5) and used in the `weighted_astar_search` function's neighbor costs, instead of being read from the `parameters_module` (config.py), which was the source for the related `COST_STRAIGHT` import in `octile_distance`. Fix: Remove the local definition\"], \"roles\": {\"T5\": \"module\", \"R1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 2, \"after_repair\": 0, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"weighted_astar.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [weighted_astar.py > weighted_astar_search]: The constant `COST_STRAIGHT` is defined locally in this module (line 5) and used in the `weighted_astar_search` function's neighbor costs, instead of being read from the `parameters_module` (config.py), which was the source for the related `COST_STRAIGHT` import in `octile_distance`. Fix: Remove the local definition of `COST_STRAIGHT` and ensure it is imported from `config.py` to be used in the search algorithm's neighbor costs. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 4, \"cycle_index\": 9, \"task_id\": \"R1_1\", \"target_node\": \"weighted_astar.py\"}",
+      "injected_rule": "When implementing a function that relies on problem-defined costs, distances, or thresholds, verify that every value is imported from the parameters module by its planned name and that the mathematical formula in the code matches the docstring or specification exactly, because the harness cannot infer intent from local definitions or informal implementations."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D1_2\", \"T4\"], \"examples\": [\"Pytest failure: .........F....                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\", \"Pytest failure: .........F....                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\"], \"roles\": {\"T4\": \"test\", \"D1_2\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_core.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: .........F....                                                                                                                                                                                                                                                                                       [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n______________________________________________________________________________________________________________________________________ test_search_unreachable_goal _______________________________________________________________________________________________________________________________________\\ntests\\\\test_core.py:94: in test_search_unreachable_goal\\n    assert expanded >= 1\\nE   assert 0 >= 1\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_core.py::test_search_unreachable_goal - assert 0 >= 1\\n1 failed, 13 passed in 0.06s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 3, \"cycle_index\": 12, \"task_id\": \"D1_2\", \"target_node\": \"tests/test_core.py\"}",
+      "injected_rule": "When testing a search or exploration algorithm that may encounter dead ends or limits, verify that the implementation returns a sentinel value or raises a specific exception for failure cases before asserting on metrics like node expansion counts, because a silent return of zero or null will cause false-positive assertions if the termination condition is not explicitly triggered."
+    },
+    {
       "agent": "seed_writer",
-      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"T12\", \"V2_4\"], \"examples\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 4]: these numbers are values of the project typed into the text: 2.5 (= \\\\ref_ast{config.py:WEIGHTS} or \\\\ref_csv{results.csv:weighted_astar+expanded_nodes:std_dev}) in “Notably, as the heuristic weight increases from 1.0 to 2.5, the number of expanded nodes continues to decrease, suggesting that the search becomes more directed”; 1.2 (= \\\\ref_csv{results.csv:\", \"TYPED_PROJECT_NUMBER [thesis.md, Chapter 5]: these numbers are values of the project typed into the text: 64 (= \\\\ref_ast{config.py:GRID_SIZES}) in “Obecny maksymalny rozmiar siatki, wynoszący 64\\\\times64, może nie być wystarczający, aby w pełni ujawnić złożoności obliczeniowe algorytmów na dużych obszarach, ”. Write the pointer given after each instead of the number: a redesign changes the value an\"], \"roles\": {\"T12\": \"experiments\", \"V2_4\": \"conclusions\"}, \"role_record\": {\"literature\": {\"first_try\": 3, \"after_repair\": 0, \"failed\": 0}, \"introduction\": {\"first_try\": 3, \"after_repair\": 0, \"failed\": 0}, \"method\": {\"first_try\": 2, \"after_repair\": 0, \"failed\": 0}, \"experiments\": {\"first_try\": 2, \"after_repair\": 1, \"failed\": 0}, \"conclusions\": {\"first_try\": 2, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 5]: these numbers are values of the project typed into the text: 64 (= \\\\ref_ast{config.py:GRID_SIZES}) in “Obecny maksymalny rozmiar siatki, wynoszący 64\\\\times64, może nie być wystarczający, aby w pełni ujawnić złożoności obliczeniowe algorytmów na dużych obszarach, ”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 3, \"cycle_index\": 6, \"task_id\": \"V2_4\", \"target_node\": \"thesis.md#ch5\"}",
-      "injected_rule": "When discussing quantitative parameters or results in the narrative, always use the specific reference pointer provided in the payload instead of typing the numerical value, because hard-coded numbers become invalid if the underlying project configuration changes, whereas pointers dynamically resolve to the correct current value."
+      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"D1_9\", \"D2_7\"], \"examples\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 5]: these numbers are values of the project typed into the text: 1.9% (= \\\\ref_csv{results.csv:weighted_astar+suboptimality_ratio:std_dev}) in “Oznacza to, że znalezione przez ważony A* ścieżki są w średnim przypadku o 1.9% dłuższe niż optymalne.”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes \", \"TYPED_PROJECT_NUMBER [thesis.md, Chapter 4]: these numbers are values of the project typed into the text: 30% (= \\\\ref_ast{config.py:OBSTACLE_DENSITY}) in “Gęstość przeszkód była ustalona na \\\\ref_ast{config.py:OBSTACLE_DENSITY}, co oznacza, że statystycznie 30% komórek siatki jest zablokowanych.”; 120 (= \\\\ref_csv{results.csv:dijkstra+expansions:n_runs} or \\\\ref_csv{results.csv:dijkstra+path_cost:n_r\"], \"roles\": {\"D1_9\": \"conclusions\", \"D2_7\": \"experiments\"}, \"role_record\": {\"literature\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"introduction\": {\"first_try\": 2, \"after_repair\": 1, \"failed\": 0}, \"method\": {\"first_try\": 3, \"after_repair\": 0, \"failed\": 0}, \"experiments\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 1}, \"conclusions\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 4]: these numbers are values of the project typed into the text: 30% (= \\\\ref_ast{config.py:OBSTACLE_DENSITY}) in “Gęstość przeszkód była ustalona na \\\\ref_ast{config.py:OBSTACLE_DENSITY}, co oznacza, że statystycznie 30% komórek siatki jest zablokowanych.”; 120 (= \\\\ref_csv{results.csv:dijkstra+expansions:n_runs} or \\\\ref_csv{results.csv:dijkstra+path_cost:n_runs} or \\\\ref_csv{results.csv:dijkstra+suboptimality_ratio:n_runs} or \\\\ref_csv{results.csv:weighted_astar+expansions:n_runs} or \\\\ref_csv{results.csv:weighted_astar+path_cost:n_runs} or \\\\ref_csv{results.csv:weighted_astar+suboptimality_ratio:n_runs}) in “Łączna liczba pomiarów na metodę wynosiła 120, co zapewnia wystarczającą siłę statystyczną do oszacowania średnich wartości metryk oraz ich odchylenia standardo”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\", \"LITERATURE_NUMBER [thesis.md, Chapter 4]: a sentence that cites a paper types a number: 1.5, 2.0, 3.0 in “Wartość   reprezentuje klasyczny algorytm A* z gwarantowaną optymalnością (heuryzta dopuszczalna), podczas gdy wartości   (1.5, 2.0, 3.0) tworzą warianty  -A*, ”. A number from a paper is written as \\\\ref_lit{<key>:<claim id>} from that paper's `claims` in `papers` (it prints the paper's own number with its citation); a paper without that claim is described in words.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 5, \"cycle_index\": 20, \"task_id\": \"D2_7\", \"target_node\": \"thesis.md#ch4\"}",
+      "injected_rule": "When a sentence contains both a pointer to a project value (like \\ref_ast or \\ref_csv) and a numeric value that matches the target of that pointer, remove the typed numeric value and keep only the pointer, because the harness enforces that project values are represented exclusively by their dynamic pointers to ensure consistency across revisions."
     }
   ],
   "category_log": [
     {
       "cycle": 1,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T6"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T1"
     },
     {
       "cycle": 2,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T7"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T1"
     },
     {
       "cycle": 3,
-      "agent": "seed_coder",
-      "category": "run:TypeError",
-      "task_id": "T9"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T4"
     },
     {
       "cycle": 4,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T12"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T4"
     },
     {
       "cycle": 5,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "V2_4"
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T5"
     },
     {
       "cycle": 6,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "V2_4"
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T5"
     },
     {
       "cycle": 7,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "V4_2"
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T5"
     },
     {
       "cycle": 8,
       "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_writer",
       "category": "document",
-      "task_id": "V5_1"
+      "task_id": "D1_9"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D2_6"
     }
   ],
   "rules": [
     {
+      "agent": "seed_coder",
+      "rule": "When implementing a function that relies on problem-defined costs, distances, or thresholds, verify that every value is imported from the parameters module by its planned name and that the mathematical formula in the code matches the docstring or specification exactly, because the harness cannot infer intent from local definitions or informal implementations.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 9
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When testing a search or exploration algorithm that may encounter dead ends or limits, verify that the implementation returns a sentinel value or raises a specific exception for failure cases before asserting on metrics like node expansion counts, because a silent return of zero or null will cause false-positive assertions if the termination condition is not explicitly triggered.",
+      "category": "pytest:assert",
+      "cycle": 12
+    },
+    {
       "agent": "seed_writer",
-      "rule": "When discussing quantitative parameters or results in the narrative, always use the specific reference pointer provided in the payload instead of typing the numerical value, because hard-coded numbers become invalid if the underlying project configuration changes, whereas pointers dynamically resolve to the correct current value.",
+      "rule": "When a sentence contains both a pointer to a project value (like \\ref_ast or \\ref_csv) and a numeric value that matches the target of that pointer, remove the typed numeric value and keep only the pointer, because the harness enforces that project values are represented exclusively by their dynamic pointers to ensure consistency across revisions.",
       "category": "document",
-      "cycle": 6
+      "cycle": 20
     }
   ]
 }

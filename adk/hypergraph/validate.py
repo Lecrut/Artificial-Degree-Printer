@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import is_test_file
 from adk.hypergraph.build import spec_from_stub
 from adk.hypergraph.model import Violation, module_import_path
 from adk.hypergraph.oracles import magic_number_detail, magic_numbers
@@ -229,12 +230,34 @@ def _attributes_that_are_methods(source: str) -> list[str]:
     return found
 
 
+_OPAQUE = ("object", "Any")
+
+
+def _opaque_signatures(source: str) -> list[str]:
+    """`name(param)` (or `name -> return`) of every public signature typed `object` or `Any`: 01 of 7.12 planned
+    `QLearningAgent.train(game: object)` because the agent's module did not depend on the game's; the coder could call
+    nothing on it that a type checker accepts, and the type check (B1) had to look away from every `object`."""
+    found = []
+    body = ast.parse(source).body
+    scopes = [("", n) for n in body] + [(f"{c.name}.", m) for c in body if isinstance(c, ast.ClassDef) for m in c.body]
+    for prefix, f in scopes:
+        if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) or (f.name.startswith("_") and f.name != "__init__"):
+            continue
+        args = f.args.posonlyargs + f.args.args + f.args.kwonlyargs
+        found += [f"{prefix}{f.name}({a.arg})" for a in args if a.annotation and ast.unparse(a.annotation).rpartition(".")[2] in _OPAQUE]
+        if f.returns and ast.unparse(f.returns).rpartition(".")[2] in _OPAQUE:
+            found.append(f"{prefix}{f.name} -> {ast.unparse(f.returns)}")
+    return found
+
+
 def code_violations(
-    interfaces: dict[str, str], entrypoint: str | None, plots: str | None = None, metrics: list[str] | None = None
+    interfaces: dict[str, str], entrypoint: str | None, plots: str | None = None, metrics: list[str] | None = None,
+    methods: list[str] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[Violation]]:
     """σ of every planned module and every reason the code part of the plan cannot work as written
     (invariants 2–5, 7–9 of §VII.12.10). `plots` is the optional declared figures function (§XIII F2); `metrics`
-    the declared metrics, each of which the entrypoint's interface has to name (the plan delivers the data it promises)."""
+    the declared metrics and `methods` the methods of the hypothesis, each of which the entrypoint's interface has to
+    name (the plan delivers the data it promises)."""
     found: list[Violation] = []
     modules = {module_import_path(rel): rel for rel in interfaces}
     stems: dict[str, list[str]] = {}
@@ -252,7 +275,7 @@ def code_violations(
             continue
         # §XLI.5 B2: a default value of a parameter is a decision too; it gets a constant in the interface.
         # The figures module is checked at the end of the run, not in its plan (§XLII.3.5).
-        if not Path(rel).name.startswith("test_") and rel != (plots or "").partition(":")[0] and (magic := magic_numbers(source)):
+        if not is_test_file(rel) and rel != (plots or "").partition(":")[0] and (magic := magic_numbers(source)):
             found.append(Violation("MAGIC_NUMBER", magic_number_detail(magic), rel, rel))
         if unbound := _methods_without_self(source):
             found.append(Violation(
@@ -268,7 +291,15 @@ def code_violations(
                 "hides the method. Keep one: rename the attribute (e.g. `_epsilon` or `epsilon_value`) or drop the method",
                 rel, rel,
             ))
-    planned_tops = {dotted.split(".")[0] for dotted in modules}
+        if opaque := _opaque_signatures(source):
+            found.append(Violation(
+                "OPAQUE_TYPE",
+                f"{', '.join(opaque)} typed `object`/`Any`: type it with what is passed. An object of another planned "
+                "module (its class) is taken only by a module that depends on it; otherwise take the plain values it "
+                "gives (a state, the valid actions) and let the module that imports both wire them",
+                rel, rel,
+            ))
+    planned_tops ={dotted.split(".")[0] for dotted in modules}
     for rel in specs:
         found += _docstring_references(rel, interfaces[rel], specs, modules, interfaces)
     for rel, spec in specs.items():
@@ -292,6 +323,13 @@ def code_violations(
             f"`results.csv` row (method, `{m}`) the experiment writes",
             entry_file, entry_file,
         ) for m in metrics or [] if str(m).strip().lower() not in text]
+        # B4 (7.12): the methods of the hypothesis are declared names too, written as they are (`method` is matched exactly).
+        found += [Violation(
+            "METHOD_NOT_IN_ENTRYPOINT",
+            f"the hypothesis compares the method `{m}`, which the interface of {entry_file} does not name: its docstring "
+            f"must say that the experiment writes rows with `method` = `{m}`, spelled exactly so",
+            entry_file, entry_file,
+        ) for m in methods or [] if m not in interfaces[entry_file]]
     plots_file = (plots or "").partition(":")[0]
     if plots_file:
         found += _declared_call(specs, str(plots), "PLOTS")

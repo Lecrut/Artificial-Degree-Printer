@@ -12,6 +12,8 @@ export interface AgentCallSummary {
   running?: boolean
   verdict: string | null
   decision: string | null
+  /** The prompt exceeded the model's window (`CONTEXT_OVERFLOW`): its start was cut off. */
+  overflow?: { estTokens: number, numCtx: number }
 }
 
 export interface CallsFocus {

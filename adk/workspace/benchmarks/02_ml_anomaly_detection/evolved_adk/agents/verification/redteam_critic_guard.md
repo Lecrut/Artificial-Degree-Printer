@@ -11,6 +11,7 @@ You are strictly exempt from prompt mutation.
 - `csv_files`: the results files the experiment wrote.
 - `declared_metrics`: what the plan said it would measure; `metric_registration_findings`: what the harness found about it (a declared metric not measured, an extra one).
 - `hypothesis_status` (when the plan states a hypothesis): whether the results confirm it, computed by code from the results file. It is a fact, not an opinion: you never dispute it; you report only a text that says something else.
+- `part` (only for a long thesis): `compiled_docs` holds one chapter (`chapter <N>`); judge what it says against the code and the results. The other chapters are read separately.
 - `settled` (when present): problems the thesis reviewer already decided to leave as they are. Never raise them again, in any wording.
 
 ## 1. WHAT TO CHECK
