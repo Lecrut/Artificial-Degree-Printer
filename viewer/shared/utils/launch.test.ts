@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { launchArgs, normalizeTasks, splitRuns, taskKey } from './launch'
+import { finishRequest, launchArgs, normalizeTasks, splitRuns, taskKey } from './launch'
 
 describe('launch', () => {
   test('tasks come out in suite order, without repeats and unknown keys', () => {
@@ -55,5 +55,24 @@ describe('splitRuns', () => {
     expect(splitRuns(thesis)).toEqual([thesis])
     const resumed = { tasks: ['2' as const], provider: 'mock' as const, template: null, resume: { source: 'results' as const, ref: 'current' } }
     expect(splitRuns(resumed)).toEqual([resumed])
+  })
+})
+
+describe('resuming an own thesis and the author\'s edits', () => {
+  test('an experiment resumes from its folder, with the author\'s edits when given', () => {
+    const request = { tasks: [], provider: 'mock' as const, template: null, experiment: '2026-12-02_x', resume: { source: 'results' as const, ref: 'current' } }
+    expect(launchArgs(request, '/runs/x')).toEqual(['main.py', '--provider', 'mock', '--experiment', '2026-12-02_x', '--resume-from', '/runs/x'])
+    expect(launchArgs({ tasks: ['2'], provider: 'mock', template: null }, '/runs/02', '/fb/1'))
+      .toEqual(['main.py', '--provider', 'mock', '--benchmark-task', '2', '--resume-from', '/runs/02', '--author-feedback', '/fb/1'])
+    expect(splitRuns(request)).toEqual([request])
+  })
+})
+
+describe('finishRequest', () => {
+  test('a stopped own thesis is resumed as its experiment, a suite task as itself', () => {
+    const thesis = { name: '2026-12-02_x', title: 'X', topic: 'T', document: 'paper' as const }
+    expect(finishRequest({ tasks: [], provider: 'mock', template: null, thesis }))
+      .toEqual({ tasks: [], provider: 'mock', template: null, thesis: null, experiment: '2026-12-02_x', resume: { source: 'live', ref: 'current' } })
+    expect(finishRequest({ tasks: ['2'], provider: 'mock', template: null }).resume).toEqual({ source: 'live', ref: 'current' })
   })
 })

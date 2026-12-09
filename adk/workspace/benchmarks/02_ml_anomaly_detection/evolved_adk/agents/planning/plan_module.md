@@ -63,6 +63,3 @@ Return strictly one JSON object, no text outside it:
   "needs": {}
 }
 ```
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When designing interfaces for data producers and consumers, explicitly specify the shape and format of the data passed between them in the docstrings, and verify that the shapes match across dependencies, because inconsistent data dimensions cause integration failures.

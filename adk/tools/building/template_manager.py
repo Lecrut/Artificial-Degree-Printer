@@ -28,6 +28,8 @@ from adk.tools.building.thesis_layout import (
     _markdown_tables,
     _placed_figures,
     _results_table,
+    _section_marks,
+    SECTION_MARK,
     _short_title,
 )
 
@@ -295,8 +297,8 @@ def render_template_latex(
             esc_t = _escape_latex_prose(_chapter_title(c_title))
             body = _inline_figures(_bracket_citations(_body_headings(_strip_front_matter(c_body), THESIS_LEVELS), bib_keys), figures, "0.86\\textwidth")
             body = _markdown_tables(body, "\\textwidth")
-            esc_b = _escape_latex_prose(body)
-            c_parts = [f"\\chapter{{{esc_t}}}\n{esc_b}"]
+            esc_b = _section_marks(_escape_latex_prose(body))
+            c_parts = [f"{SECTION_MARK}{i + 1}\n\\chapter{{{esc_t}}}\n{esc_b}"]
             if i == results_idx:
                 c_parts += [results_table_tex] if results_table_tex else []
                 c_parts += [_figure_block(fig, "0.86\\textwidth") for fig in unplaced_figures]
@@ -366,8 +368,8 @@ def render_template_latex(
         for i, (c_title, c_body) in enumerate(chapters):
             esc_t = _escape_latex_prose(_chapter_title(c_title))
             body = _inline_figures(_bracket_citations(_body_headings(_strip_front_matter(c_body), PAPER_LEVELS), bib_keys), figures, "\\columnwidth")
-            esc_b = _escape_latex_prose(_markdown_tables(body, "\\columnwidth"))
-            s_parts = [f"\\section{{{esc_t}}}\n{esc_b}"]
+            esc_b = _section_marks(_escape_latex_prose(_markdown_tables(body, "\\columnwidth")))
+            s_parts = [f"{SECTION_MARK}{i + 1}\n\\section{{{esc_t}}}\n{esc_b}"]
             if i == results_idx:
                 s_parts += [results_table_tex] if results_table_tex else []
                 s_parts += [_figure_block(fig, "\\columnwidth") for fig in unplaced_figures]

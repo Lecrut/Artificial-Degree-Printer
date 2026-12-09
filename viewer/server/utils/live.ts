@@ -2,8 +2,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { Hypergraph } from '#shared/types/hypergraph'
 import type { QueueTask } from '#shared/types/live'
-import type { RunEvent } from '#shared/types/run'
-import { parseJsonl } from '#shared/utils/events'
+import { logChunk } from '#shared/utils/events'
 import { EXPERIMENT_NAME } from '#shared/utils/experiment'
 import { EXPERIMENT_SANDBOX_DIR, REPO_ROOT, SANDBOX_DIR } from './repo'
 import { runPath } from './runLayout'
@@ -27,13 +26,9 @@ export async function liveTask(): Promise<string | null> {
   return latest?.task ?? null
 }
 
-/** Events appended since `offset` (bytes): only complete lines, and the offset after them. */
-export async function eventsSince(task: string, offset: number): Promise<{ events: RunEvent[], offset: number }> {
-  const bytes = await readFile(pathOf(task, 'events')).catch(() => null)
-  if (!bytes || bytes.length <= offset) return { events: [], offset: bytes && bytes.length < offset ? 0 : offset }
-  const fresh = bytes.subarray(offset)
-  const end = fresh.lastIndexOf(0x0a) + 1
-  return { events: parseJsonl(fresh.subarray(0, end).toString('utf-8')), offset: offset + end }
+/** Events appended since `offset` (bytes), or the whole log when it was written anew (`logChunk`). */
+export async function eventsSince(task: string, offset: number, since = '') {
+  return logChunk(await readFile(pathOf(task, 'events')).catch(() => null), offset, since)
 }
 
 async function readJson<T>(path: string, fallback: T): Promise<T> {

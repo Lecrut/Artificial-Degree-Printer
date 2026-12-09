@@ -2,49 +2,64 @@
 
 The viewer writes `adk/workspace/experiments/<name>/experiment.json` and starts `main.py --experiment <name>`; the run
 goes through the benchmark runner like any task, with results in the same folder. With `--ask-human` (an experiment or
-a benchmark task) two places ask the author (`adk.core.human.ask_human`): the interviewer before planning, when it
-decides a question is worth asking, and the promotor gates."""
+a benchmark task) the author is asked (`adk.core.human.ask_human`): by the interviewer before planning, round after
+round until it understands what the author wants, and at the promotor gates during the run (`run/gates.py`)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from adk.benchmarks.intake import REPORT_FILE, audit, author_material, workspace_files
 from adk.benchmarks.tasks import BenchmarkTaskSpec
 from adk.core.human import ask_human
 from adk.core.llm import call_agent
 from adk.core.models import read_json_state
+from adk.core.workspace_files import read_json_or
 from adk.orchestration.agent_texts import author_decisions
 from adk.tools.building.template_manager import parse_template_flag
 
 EXPERIMENTS_DIR = Path(__file__).resolve().parent.parent / "workspace" / "experiments"
 DEFINITION_FILE = "experiment.json"
-MAX_QUESTIONS = 3
+MAX_QUESTIONS = 3  # per round: the next round can build on the answers
 MAX_OPTIONS = 4
-GATE_APPROVE = "Zatwierdzam"
-GATE_REJECT = "Wstrzymaj przebieg"
+# A safety net, not the measure: the interviewer ends when it understands. Only an interviewer that never says so
+# (a model asking the same in other words) meets it.
+MAX_ROUNDS = 8
 
 
 def experiment_spec(name: str, root: Path = EXPERIMENTS_DIR) -> BenchmarkTaskSpec:
-    """The task of an experiment, from its `experiment.json` (`title`, `topic`, `document`)."""
+    """The task of an experiment, from its `experiment.json` (`title`, `topic`, `document`, `input`). `input` names
+    the folder with the author's own project (§LXIV): its code and data start the workspace (brownfield), its notes
+    and audit join the topic."""
     definition = read_json_state(root / name / DEFINITION_FILE)
     template, thesis_type = parse_template_flag(str(definition.get("document") or "inzynierska"))
     title = str(definition.get("title") or name)
+    prompt = f"{title}\n\n{definition.get('topic') or ''}".strip()
+    files: dict[str, str] = {}
+    project = root / name / str(definition["input"]) if definition.get("input") else None
+    if project is not None and project.is_dir():
+        report = read_json_or(project.parent / REPORT_FILE, None) or audit(project)
+        files = workspace_files(project)
+        prompt += author_material(project, report)
     return BenchmarkTaskSpec(
         task_id=name,
         slug=name,
         title_pl=title,
         title_en=title,
         domain="Eksperyment",
-        prompt=f"{title}\n\n{definition.get('topic') or ''}".strip(),
+        prompt=prompt,
         thesis_type=thesis_type or "inzynierska",
         template_name=template,
+        task_type="evolution" if files else "greenfield",
+        initial_workspace_files=files,
     )
 
 
-def _questions(answer: dict[str, Any]) -> list[tuple[str, list[str]]]:
-    """The interviewer's questions the harness can ask: a text and 2..MAX_OPTIONS distinct options; at most MAX_QUESTIONS."""
+def _questions(answer: dict[str, Any]) -> list[tuple[str, list[str], str, bool]]:
+    """The interviewer's questions the harness can ask: a text, 2..MAX_OPTIONS distinct options (yes/no is two), why
+    it is asked (shown to the author) and whether several options may be ticked; at most MAX_QUESTIONS. The author may
+    always answer in their own words."""
     found = []
     for item in answer.get("questions") or []:
         if not isinstance(item, dict):
@@ -52,24 +67,26 @@ def _questions(answer: dict[str, Any]) -> list[tuple[str, list[str]]]:
         question = str(item.get("question") or "").strip()
         options = list(dict.fromkeys(str(o).strip() for o in item.get("options") or [] if str(o).strip()))[:MAX_OPTIONS]
         if question and len(options) >= 2:
-            found.append((question, options))
+            found.append((question, options, str(item.get("why") or "").strip(), item.get("multiple") is True))
     return found[:MAX_QUESTIONS]
 
 
 def interview(spec: BenchmarkTaskSpec, adk_root: Path, provider: str | None = None) -> str:
-    """The topic the planner reads: the prompt, plus the author's answers when the interviewer asked anything."""
-    payload = {"title": spec.title_pl, "topic": spec.prompt, "document_type": spec.thesis_type, "max_questions": MAX_QUESTIONS}
-    answer = call_agent(adk_root / "agents" / "planning" / "topic_interviewer.md", payload, "LRM", provider)
-    questions = _questions(answer.get("output") or {})
-    answers = [(q, ask_human(adk_root / "state", q, options, asked_by="topic_interviewer")) for q, options in questions]
+    """The topic the planner reads: the prompt, plus everything the author answered. The interviewer sees the whole
+    conversation each round and asks again until it says it understands (or asks nothing)."""
+    conversation: list[dict[str, str]] = []
+    for _ in range(MAX_ROUNDS):
+        payload = {
+            "title": spec.title_pl, "topic": spec.prompt, "document_type": spec.thesis_type,
+            "max_questions": MAX_QUESTIONS, "conversation": conversation,
+        }
+        output = call_agent(adk_root / "agents" / "planning" / "topic_interviewer.md", payload, "LRM", provider).get("output") or {}
+        questions = _questions(output if isinstance(output, dict) else {})
+        if not questions or output.get("understood") is True:
+            break
+        for question, options, why, multiple in questions:
+            details = f"**Dlaczego pytam:** {why}" if why else ""
+            choice = ask_human(adk_root / "state", question, options, asked_by="topic_interviewer", free_text=True, details=details, multiple=multiple)
+            conversation.append({"question": question, "answer": choice})
+    answers = [(c["question"], c["answer"]) for c in conversation]
     return spec.prompt + author_decisions(answers) if answers else spec.prompt
-
-
-def gate_by_human(adk_root: Path) -> Callable[[str, dict[str, Any]], bool]:
-    """A promotor gate (`_check_hitl_gate`) answered by the author instead of the console."""
-
-    def approve(gate: str, context: dict[str, Any]) -> bool:
-        question = f"Bramka promotora {gate}: czy zatwierdzasz ten etap? Wstrzymanie kończy przebieg."
-        return ask_human(adk_root / "state", question, [GATE_APPROVE, GATE_REJECT], asked_by=gate, context=context) == GATE_APPROVE
-
-    return approve

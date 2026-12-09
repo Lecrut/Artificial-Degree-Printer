@@ -45,6 +45,8 @@ export interface RunFiles {
   results: string | null
   pdf: string | null
   figures: string[]
+  /** The thesis has text and LaTeX to download (`GET …/latex`); false before a writer wrote anything. */
+  latex: boolean
 }
 
 export interface RunBundle {

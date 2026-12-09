@@ -11,6 +11,7 @@ const at = computed<RunRef>(() => ({
   task: String(route.params.task),
 }))
 const { data: bundle, pending, error, refresh } = useRunBundle(at)
+provideRunGoing(() => bundle.value?.summary.status === 'RUNNING')
 const tab = ref('timeline')
 const focusCalls = ref<CallsFocus | null>(null)
 

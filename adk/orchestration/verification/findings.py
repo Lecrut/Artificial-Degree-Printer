@@ -21,6 +21,9 @@ _RUFF = re.compile(r"^(?P<file>[^\s:][^:\n]*\.py):(?P<line>\d+):(?P<col>\d+): (?
 _PYTEST_SECTION = re.compile(r"\n_{3,} (.+?) _{3,}\n")
 _PYTEST_FRAME = re.compile(r"^(?P<file>[^\s:][^:\n]*\.py):(?P<line>\d+): in (?P<func>\S+)$", re.M)
 _PYTEST_EXC = re.compile(r"^E\s+(?P<exc>[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt)\b.*)$", re.M)
+# A failed bare `assert` has no exception line, only its values: `E   assert -1.0 == 0.0`, maybe `E    +  where 2 = len(xs)`.
+_PYTEST_ASSERT = re.compile(r"^E\s+(?P<values>assert .+)$(?:\nE\s+\+\s+(?P<where>where .+)$)?", re.M)
+_ASSERT_CHARS = 160  # an assert on an array prints the whole array
 _TB_FRAME = re.compile(r'^\s*File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>\S+)$', re.M)
 _TB_EXC = re.compile(r"^(?P<exc>[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt|Warning)\b.*)$", re.M)
 _RULE = re.compile(r"^(?P<rule>[A-Z][A-Z_]+) \[(?P<file>[^\]]+)\]: (?P<detail>.*)$", re.S)
@@ -108,7 +111,7 @@ def _from_pytest(issue: str, workspace: Path) -> list[Finding]:
     for name, body in zip(parts[1::2], parts[2::2]):
         frames = [(f, rel) for f in _PYTEST_FRAME.finditer(body) if (rel := _relative(f["file"], workspace))]
         excs = _PYTEST_EXC.findall(body)
-        exc = excs[-1].strip() if excs else "failed"
+        exc = _with_assert_values(excs[-1].strip() if excs else "", body)
         if not frames:
             found.append(Finding("pytest", f"{name.strip()}: {exc}"))
             continue
@@ -123,6 +126,18 @@ def _from_pytest(issue: str, workspace: Path) -> list[Finding]:
             text += hint.format(caller, caller_frame["line"], call)
         found.append(Finding("pytest", text, rel, symbol or frame["func"], int(frame["line"]), code))
     return found
+
+
+def _with_assert_values(exc: str, body: str) -> str:
+    """The exception line of a failed test with the values its `assert` compared. 01 of 8.12: pytest printed
+    `assert -1.0 == 0.0`, the agent read only `failed` and never learned the reward was a loss."""
+    m = _PYTEST_ASSERT.search(body) if not exc or exc.startswith("AssertionError") else None
+    if m is None:
+        return exc or "failed"
+    values = m["values"].strip() + (f" ({m['where'].strip()})" if m["where"] else "")
+    if len(values) > _ASSERT_CHARS:
+        values = values[: _ASSERT_CHARS - 3] + "..."
+    return f"{exc} ({values})" if exc else values
 
 
 def _from_traceback(issue: str, workspace: Path) -> list[Finding]:

@@ -1,8 +1,10 @@
 export const launchLabels = {
   title: 'Uruchom benchmark',
-  panel: 'Uruchom i konsola',
-  open: 'Uruchom / konsola',
-  hint: 'proces main.py na tym komputerze; jeden naraz',
+  panel: 'Nowy przebieg',
+  open: 'Uruchom',
+  hint: 'benchmark albo własna praca — od razu albo do kolejki',
+  sections: { what: 'Co uruchomić', topic: 'Temat pracy', settings: 'Ustawienia przebiegu' },
+  runningHint: 'Przebieg trwa — nowy trafi do kolejki i wystartuje po nim.',
   task: 'zadania',
   allTasks: 'Wszystko',
   provider: 'dostawca modelu',
@@ -20,10 +22,20 @@ export const launchLabels = {
   resumeHint: 'Nowy przebieg zaczyna od zapisanego stanu tego przebiegu: plan, hipergraf i pliki wracają, '
     + 'zweryfikowane moduły i rozdziały nie są budowane ponownie, a harness dopracowuje tylko to, co padło lub zostało. '
     + 'Przestrzeń robocza tego zadania zostanie nadpisana.',
+  downloadLatex: 'Pobierz LaTeX',
+  feedback: {
+    title: 'Poprawki do pracy (opcjonalnie)',
+    hint: 'Pobierz LaTeX, popraw go u siebie i wgraj z powrotem, albo napisz, czego brakuje (np. „nie ma liczby remisów”). '
+      + 'Harness przeniesie Twoje zmiany do pracy, a uwagi oceni: dopisze tekst, zmieni metodę albo dołoży eksperyment, i dokończy całość.',
+    hintNoText: 'Praca nie ma jeszcze ani zdania, więc nie ma LaTeX-a do pobrania. Możesz napisać uwagi — przebieg weźmie je pod uwagę, pisząc dalej.',
+    notes: 'Uwagi: czego brakuje, co zmienić',
+    resume: 'Wznów z poprawkami',
+  },
   cancel: 'Anuluj',
   start: 'Start',
   stop: 'Zatrzymaj',
   console: 'Konsola',
+  consoleHint: 'proces main.py na tym komputerze; jeden naraz',
   running: 'działa',
   exit: (code: number) => `zakończony · kod ${code}`,
   enqueue: 'Dodaj do kolejki',
@@ -35,7 +47,7 @@ export const launchLabels = {
     nowDirect: 'trwa (uruchomiony przyciskiem Start)',
     idle: 'nic nie trwa',
     waiting: 'czekają',
-    empty: 'Kolejka jest pusta. Dodaj projekt w panelu „Uruchom / konsola” przyciskiem „Dodaj do kolejki”.',
+    empty: 'Kolejka jest pusta. Dodaj projekt w panelu „Uruchom” przyciskiem „Dodaj do kolejki”.',
     paused: 'Kolejka wstrzymana — następny projekt nie wystartuje sam (po ręcznym zatrzymaniu przebiegu).',
     pause: 'Wstrzymaj kolejkę',
     resume: 'Wznów kolejkę',

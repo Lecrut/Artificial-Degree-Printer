@@ -7,6 +7,27 @@ export interface OwnThesis {
   title: string
   topic: string
   document: ExperimentDocument
+  /** The author's own project dropped or cloned before the start (`adk/workspace/intake/<id>`), copied to `<name>/input`. */
+  intake?: string | null
+}
+
+/** The audit of the author's project (`adk/benchmarks/intake.py`): a report, nothing is installed. */
+export interface IntakeReport {
+  files: Record<'code' | 'tests' | 'config' | 'data' | 'notes' | 'unreadable' | 'other', string[]>
+  skipped: { path: string, why: 'secret' | 'too_large' | 'too_many' | 'unsafe_path' }[]
+  imports: string[]
+  missing_imports: string[]
+  declared: string[]
+  missing_declared: string[]
+  syntax_errors: { file: string, line: number | null, message: string }[]
+  entrypoints: string[]
+}
+
+/** A project taken in: its id (goes with the launch), where it came from, and its audit. */
+export interface Intake {
+  id: string
+  source: string
+  report: IntakeReport
 }
 
 /** A benchmark topic offered as an example (`main.py --list-examples`). */
@@ -23,6 +44,16 @@ export interface HumanQuestion {
   asked_by: string
   question: string
   options: string[]
+  /** Markdown: what the author is asked to judge (a promotor gate shows the plan, the interfaces, the thesis). */
+  details?: string
+  /** The author may answer in their own words beside the options (the options are a proposal). */
+  free_text?: boolean
+  /** Several options may be ticked (metrics, figures — things that go together); the answer joins them (`MULTI_SEPARATOR`). */
+  multiple?: boolean
+  /** `pause`: „Eksportuj i wstrzymaj” — the thesis to download, the author's edited LaTeX to drop, notes (`adk/orchestration/run/pause.py`). */
+  kind?: 'pause'
+  /** A pause with the thesis exported (`state/export/praca.zip`), set by the viewer; false before any text. */
+  exported?: boolean
   asked_at: string
 }
 

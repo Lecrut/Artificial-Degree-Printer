@@ -12,27 +12,26 @@ import { REPO_ROOT } from './repo'
 // `.data/` so a restart of the viewer does not lose the plan for the night; the harness knows nothing of it.
 const FILE = join(REPO_ROOT, 'viewer', '.data', 'run_queue.json')
 const MAX_FINISHED = 20
-let state: RunQueueState | null = null
 let starting = false
 
+// Read from the file on every call, never cached: after a reload of the viewer's server two copies of this module may
+// serve requests for a while, and the one that sees a run end must not start the next from a stale plan.
 async function load(): Promise<RunQueueState> {
-  if (!state) {
-    const saved = parseJson<Partial<RunQueueState>>(await readFile(FILE, 'utf-8').catch(() => null))
-    state = { current: null, items: saved?.items ?? [], paused: saved?.paused ?? false, finished: saved?.finished ?? [] }
-  }
-  return state
+  const saved = parseJson<Partial<RunQueueState>>(await readFile(FILE, 'utf-8').catch(() => null))
+  return { current: saved?.current ?? null, items: saved?.items ?? [], paused: saved?.paused ?? false, finished: saved?.finished ?? [] }
 }
 
 async function save(q: RunQueueState): Promise<RunQueueState> {
   q.finished = q.finished.slice(0, MAX_FINISHED)
   await mkdir(dirname(FILE), { recursive: true })
-  await writeFile(FILE, JSON.stringify({ items: q.items, paused: q.paused, finished: q.finished }, null, 2), 'utf-8')
+  await writeFile(FILE, JSON.stringify({ current: q.current, items: q.items, paused: q.paused, finished: q.finished }, null, 2), 'utf-8')
   return q
 }
 
 export async function queueState(): Promise<RunQueueState> {
   const q = await load()
-  if (q.current && !launchStatus().running) q.current = null // the viewer restarted while it ran
+  // The run going on survives a restart of the viewer (the launcher adopts it); one that ended meanwhile is gone.
+  if (q.current && !launchStatus().running) q.current = null
   return q
 }
 

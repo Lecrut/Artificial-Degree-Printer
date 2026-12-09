@@ -1,22 +1,39 @@
 <script setup lang="ts">
-import { mdiAccountQuestionOutline, mdiChartTimelineVariant, mdiConsoleLine, mdiFileCodeOutline, mdiGraphOutline, mdiPlayCircleOutline, mdiPlaylistPlay, mdiPulse, mdiRobotOutline, mdiViewDashboardOutline } from '@mdi/js'
+import { mdiAccountQuestionOutline, mdiChartTimelineVariant, mdiConsoleLine, mdiFileCodeOutline, mdiFileDocumentOutline, mdiGraphOutline, mdiPlayCircleOutline, mdiPlaylistPlay, mdiPulse, mdiRobotOutline, mdiRocketLaunchOutline, mdiViewDashboardOutline } from '@mdi/js'
 import type { CallsFocus } from '#shared/types/calls'
+import { thesisWritten } from '#shared/utils/authorImport'
 import { humanExchanges } from '#shared/utils/human'
 import { STOPPED_STATUSES } from '#shared/utils/live'
 import { labels } from '~/utils/labels'
 
 const { task, events, hypergraph, queue, traceStamp, connected, loaded, failed, reconnect, summary, at } = useLiveRun()
-const { question, sending, error: answerError, answer } = useHumanQuestion()
+const { question, task: questionTask, sending, error: answerError, answer } = useHumanQuestion()
 const history = computed(() => humanExchanges(events.value))
 const running = computed(() => summary.value?.status === 'RUNNING')
+// „Eksportuj i wstrzymaj” once there is text to export: an empty thesis has nothing to download or correct.
+const written = computed(() => thesisWritten(events.value))
+provideRunGoing(running)
 const tab = ref('overview')
 const focusCalls = ref<CallsFocus | null>(null)
-// The launch panel opens from the header, the empty state, or `?console=1` (the old /launch address).
-const panel = ref(useRoute().query.console === '1')
-// The run queue (projects started one after another); one side panel at a time.
-const queuePanel = ref(false)
-watch(panel, (now) => { if (now) queuePanel.value = false })
-watch(queuePanel, (now) => { if (now) panel.value = false })
+// One side panel at a time: a new run (`?launch=1`, the old /launch address), the console of `main.py` (`?console=1`,
+// after „Wznów”), the queue. Start opens the console.
+type Side = 'launch' | 'console' | 'queue'
+const query = useRoute().query
+const side = ref<Side | null>(query.launch === '1' ? 'launch' : query.console === '1' ? 'console' : null)
+const sideOpen = (which: Side) => computed({
+  get: () => side.value === which,
+  set: (open: boolean) => { side.value = open ? which : side.value === which ? null : side.value },
+})
+const [launchOpen, consoleOpen, queueOpen] = [sideOpen('launch'), sideOpen('console'), sideOpen('queue')]
+const sides = [
+  { value: 'launch', icon: mdiRocketLaunchOutline, text: labels.launch.open },
+  { value: 'queue', icon: mdiPlaylistPlay, text: labels.launch.queue.open },
+  { value: 'console', icon: mdiConsoleLine, text: labels.launch.console },
+] as const
+
+// A pause the author asked for opens where it is answered.
+const paused = computed(() => question.value?.kind === 'pause')
+watch(paused, (now) => { if (now) tab.value = 'questions' })
 
 function showCalls(next: CallsFocus) {
   focusCalls.value = { ...next }
@@ -28,12 +45,14 @@ function showCalls(next: CallsFocus) {
   <div class="d-flex flex-column ga-6">
     <CommonPageHeader :icon="mdiPulse" :title="labels.live.title" :subtitle="labels.live.subtitle">
       <template #actions>
-        <v-btn :prepend-icon="mdiPlaylistPlay" :color="queuePanel ? 'primary' : undefined" :variant="queuePanel ? 'flat' : 'tonal'" :text="labels.launch.queue.open" @click="queuePanel = !queuePanel" />
-        <v-btn :prepend-icon="mdiConsoleLine" :color="panel ? 'primary' : undefined" :variant="panel ? 'flat' : 'tonal'" :text="labels.launch.open" @click="panel = !panel" />
+        <v-btn-toggle v-model="side" color="primary" variant="tonal" divided>
+          <v-btn v-for="s in sides" :key="s.value" :value="s.value" :prepend-icon="s.icon" :text="s.text" />
+        </v-btn-toggle>
       </template>
     </CommonPageHeader>
-    <LaunchPanel v-model="panel" />
-    <LaunchQueuePanel v-model="queuePanel" />
+    <LaunchPanel v-model="launchOpen" @started="side = 'console'" />
+    <LaunchConsolePanel v-model="consoleOpen" />
+    <LaunchQueuePanel v-model="queueOpen" />
     <CommonLoadError v-if="!loaded && failed" :message="labels.common.reconnecting" @retry="reconnect()" />
     <CommonPageSkeleton v-else-if="!loaded" :tiles="7" />
     <v-empty-state
@@ -43,7 +62,7 @@ function showCalls(next: CallsFocus) {
       :text="labels.live.emptyText"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" :prepend-icon="mdiConsoleLine" :text="labels.launch.open" @click="panel = true" />
+        <v-btn color="primary" variant="flat" :prepend-icon="mdiRocketLaunchOutline" :text="labels.launch.open" @click="side = 'launch'" />
       </template>
     </v-empty-state>
     <template v-else>
@@ -55,6 +74,7 @@ function showCalls(next: CallsFocus) {
         <v-tab value="timeline" :prepend-icon="mdiChartTimelineVariant" :text="labels.tabs.timeline" />
         <v-tab value="graph" :prepend-icon="mdiGraphOutline" :text="labels.tabs.graph" :disabled="!hypergraph" />
         <v-tab value="agents" :prepend-icon="mdiRobotOutline" :text="labels.tabs.agents" />
+        <v-tab value="thesis" :prepend-icon="mdiFileDocumentOutline" :text="labels.tabs.thesis" />
         <v-tab value="files" :prepend-icon="mdiFileCodeOutline" :text="labels.tabs.files" :disabled="!hypergraph" />
       </v-tabs>
       <v-tabs-window v-model="tab">
@@ -63,6 +83,8 @@ function showCalls(next: CallsFocus) {
             <div class="d-flex align-center ga-3">
               <v-chip :color="connected ? 'success' : 'error'" variant="flat">{{ connected ? labels.live.connected : labels.live.disconnected }}</v-chip>
               <v-progress-circular v-if="running" indeterminate color="primary" size="20" width="2" />
+              <v-spacer />
+              <LivePauseButton v-if="running && written" :task="task" :paused="paused" />
             </div>
             <LiveStoppedAlert v-if="STOPPED_STATUSES.has(summary.status)" :task="task" :status="summary.status" :events="events" />
             <RunHeader :summary="summary" :at="at" />
@@ -73,14 +95,15 @@ function showCalls(next: CallsFocus) {
           </div>
         </v-tabs-window-item>
         <v-tabs-window-item value="questions">
-          <LiveQuestionsPanel :question="question" :history="history" :sending="sending" :error="answerError" @answer="answer" />
+          <LiveQuestionsPanel :question="question" :task="questionTask" :history="history" :sending="sending" :error="answerError" @answer="answer" />
         </v-tabs-window-item>
         <v-tabs-window-item value="timeline"><TimelineRunTimeline :events="events" :at="at" newest-first @show-calls="showCalls" /></v-tabs-window-item>
         <v-tabs-window-item value="graph">
           <GraphHypergraphPanel v-if="hypergraph" :hypergraph="hypergraph" :events="events" :active="tab === 'graph'" :at="at" />
         </v-tabs-window-item>
         <v-tabs-window-item value="agents"><AgentsPanel :at="at" :focus="focusCalls" :live-stamp="traceStamp" /></v-tabs-window-item>
-        <!-- The files are read again with every batch of events, only while their tab is open. -->
+        <!-- The thesis and the files are read again with every batch of events, only while their tab is open. -->
+        <v-tabs-window-item value="thesis"><LiveThesisPanel :at="at" :stamp="tab === 'thesis' ? events.length : 0" /></v-tabs-window-item>
         <v-tabs-window-item value="files"><FilesPanel :at="at" :hypergraph="hypergraph" :stamp="tab === 'files' ? events.length : 0" /></v-tabs-window-item>
       </v-tabs-window>
     </template>

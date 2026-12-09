@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from adk.orchestration import agent_texts as texts
+from adk.orchestration.run.gate_summary import directions_summary
 from adk.tools.planning import more_papers
 
 EXTRA_QUERIES = 2  # more searches the background researcher may ask for, once
@@ -99,9 +100,14 @@ class LiteratureStageMixin:
         direction, by_author = None, False
         if directions:
             labels = [d["title"] for d in directions]
-            choice = self._ask_author(texts.research_direction_question(len(labels)), labels, "discoverer_researcher", {"directions": directions})
+            choice = self._ask_author(
+                texts.research_direction_question(len(labels)), labels, "discoverer_researcher", {"directions": directions},
+                free_text=True, details=directions_summary(directions, state, kept),
+            )
             by_author = choice is not None
-            direction = directions[labels.index(choice) if choice else 0]
+            # The author's own direction in their words: no paper of the pool is its basis unless the outline finds one.
+            own = {"title": choice, "proposal": choice, "builds_on": "none: kierunek wskazany przez autora"}
+            direction = own if choice and choice not in labels else directions[labels.index(choice) if choice else 0]
         self.logger.log_event(
             "LITERATURE_REVIEWED", papers=len(kept), added=len(added), off_topic=sorted(off), reviewed=len(entries),
             directions=[d["title"] for d in directions], direction=(direction or {}).get("title"), by_author=by_author,

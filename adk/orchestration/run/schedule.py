@@ -12,6 +12,7 @@ from adk.hypergraph.oracles import is_stub
 from adk.hypergraph.schedule import CONTENT_STATE, readiness, vertex_of
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE, _RunState
+from adk.orchestration.run.send_back_scope import sections_at_fault
 from adk.tools.verification.findings import PDF, kind_of
 
 VERTEX_BUDGET = 8  # tasks (first build + repairs) on one vertex in one run, over all queue generations
@@ -63,7 +64,7 @@ class SchedulerMixin:
             v: ("POINTER_BROKEN", texts.chapter_pointers_broken(found) + (texts.cited_values_changed(changed[v], pointers_broken=True) if v in changed else ""))
             for v, found in broken.items()
         })
-        broken_found = dict(broken)
+        broken_found, changed_found = dict(broken), dict(changed)
         changed.clear()
         broken.clear()
         open_vertices = {self._task_vertex(t) for t in state.tasks if t.get("status") in _OPEN}
@@ -78,7 +79,9 @@ class SchedulerMixin:
                         "description": f"Chapter {number}: bring the text in line with the current results."}
                 state.tasks.append(task)
             base = str(task.setdefault("results_base_description", task.get("planned_description") or task.get("description") or ""))
-            task.update({"status": "TODO", "repair_attempts": 0, "description": base + note})
+            # A revision of the sections at fault, not the chapter written anew (§LXIII.0).
+            task.update({"status": "TODO", "repair_attempts": 0, "description": base + note,
+                         "revise_sections": self._sections_at_fault(vertex, broken_found.get(vertex, []) + changed_found.get(vertex, []))})
             # A LaTeX error of the chapter: its task passes only when the PDF compiles (G2).
             if any(kind_of(f) == PDF for f in broken_found.get(vertex, [])):
                 task["compile_pdf"] = True
@@ -91,6 +94,14 @@ class SchedulerMixin:
         if again:
             write_json_state(self.task_queue_path, state.tasks)
         return again
+
+    def _sections_at_fault(self, chapter: str, findings: list[str]) -> list[int]:
+        h = self._project_h()
+        md = self.workspace_dir / THESIS_FILE
+        if h is None or chapter not in h.vertices or not md.is_file():
+            return []
+        text = md.read_text(encoding="utf-8", errors="replace")
+        return sections_at_fault(text, chapter.rpartition("#ch")[2], len(h.sections_of(chapter)), findings)
 
     def _task_vertex(self, task: dict[str, Any]) -> str | None:
         h = self._project_h()
@@ -130,6 +141,7 @@ class SchedulerMixin:
         announced: set[str] = set()
         while True:
             self._apply_author_edits(state)  # the author's edits of the queue in the viewer, between two tasks
+            self._pause_if_requested(state)  # „Eksportuj i wstrzymaj” (§LXIII)
             # The one place chapters sent back become tasks (§LX.2 pt 6): by new conclusions, by a broken pointer found
             # in another chapter's check, by the defense.
             self._requeue_stale_chapters(state)

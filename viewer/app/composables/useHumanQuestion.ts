@@ -4,13 +4,9 @@ const POLL_MS = 1500
 
 /** The question the live run waits on (`adk/core/human.py`), polled while the page is open, and the author's answer. */
 export function useHumanQuestion() {
-  const pending = ref<LiveQuestion | null>(null)
+  const { data: pending } = usePoll<LiveQuestion>('/api/live/question', POLL_MS)
   const sending = ref(false)
   const error = ref<string | null>(null)
-
-  async function refresh() {
-    pending.value = (await $fetch<LiveQuestion | null>('/api/live/question').catch(() => pending.value)) ?? null
-  }
 
   async function answer(choice: string) {
     if (!pending.value) return
@@ -29,12 +25,5 @@ export function useHumanQuestion() {
     }
   }
 
-  let timer: ReturnType<typeof setInterval> | undefined
-  onMounted(() => {
-    void refresh()
-    timer = setInterval(refresh, POLL_MS)
-  })
-  onBeforeUnmount(() => clearInterval(timer))
-
-  return { question: computed(() => pending.value?.question ?? null), sending, error, answer }
+  return { question: computed(() => pending.value?.question ?? null), task: computed(() => pending.value?.task ?? null), sending, error, answer }
 }

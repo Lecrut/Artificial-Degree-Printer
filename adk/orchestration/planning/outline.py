@@ -135,6 +135,21 @@ def structure_facts(outline: dict[str, Any]) -> dict[str, Any]:
     return {"direct_dependencies": {rel: len(own) for rel, own in deps.items()}, "possible_hubs": hubs}
 
 
+# Sections in all per document type (§LV.5): guidance, shown to the outline critic beside the count of the plan. 02 of
+# 4.12 and 8.12 planned 20 and 16 sections for a master's thesis; the planner does not count, the critic gets the count.
+SECTIONS_GUIDANCE = {"inzynierska": (16, 20), "magisterska": (22, 28), "paper": (8, 10)}
+
+
+def section_facts(outline: dict[str, Any], thesis_type: str | None) -> dict[str, Any]:
+    """The sections of the outline counted by code, with the guidance for the document type (no limit is enforced)."""
+    chapters = (outline.get("academic_blueprint") or {}).get("planned_chapters") or []
+    counts = {str(ch.get("index", i) if isinstance(ch, dict) else i): len(planned_sections(ch)) for i, ch in enumerate(chapters, 1)}
+    if not counts:
+        return {}
+    low, high = SECTIONS_GUIDANCE.get(str(thesis_type or ""), SECTIONS_GUIDANCE["inzynierska"])
+    return {"sections_per_chapter": counts, "sections_in_all": sum(counts.values()), "sections_guidance": [low, high]}
+
+
 def _declared_call(outline: dict[str, Any], field: str) -> list[str]:
     value = outline[field]
     file, _, func = value.partition(":")

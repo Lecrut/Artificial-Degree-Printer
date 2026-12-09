@@ -1,16 +1,12 @@
 import type { FinishedRun, LaunchRequest, RunQueueState } from '#shared/types/live'
-import { splitRuns } from '#shared/utils/launch'
+import { finishRequest, splitRuns } from '#shared/utils/launch'
 
 const POLL_MS = 2000
 
 /** The viewer's run queue (`/api/launch/queue`): runs started one after another, polled while the page is open. */
 export function useRunQueue() {
-  const state = ref<RunQueueState | null>(null)
+  const { data: state } = usePoll<RunQueueState>('/api/launch/queue', POLL_MS)
   const error = ref<string | null>(null)
-
-  async function refresh() {
-    state.value = await $fetch<RunQueueState>('/api/launch/queue').catch(() => state.value)
-  }
 
   async function call(method: 'POST' | 'PATCH', body: object, query: Record<string, string> = {}): Promise<boolean> {
     error.value = null
@@ -24,13 +20,6 @@ export function useRunQueue() {
     }
   }
 
-  let timer: ReturnType<typeof setInterval> | undefined
-  onMounted(() => {
-    void refresh()
-    timer = setInterval(refresh, POLL_MS)
-  })
-  onBeforeUnmount(() => clearInterval(timer))
-
   return {
     state,
     error,
@@ -43,10 +32,8 @@ export function useRunQueue() {
     remove: (id: string) => call('PATCH', { id, remove: true }),
     setPaused: (paused: boolean) => call('PATCH', { paused }),
     clearFinished: () => call('PATCH', { clearFinished: true }),
-    // A stopped benchmark task goes on from where it stopped (its live sandbox), first in the queue, and the queue runs again.
-    finish: async (run: FinishedRun | LaunchRequest) => {
-      const resume = { ...('request' in run ? run.request : run), resume: { source: 'live' as const, ref: 'current' } }
-      return await call('POST', resume, { first: '1' }) && call('PATCH', { paused: false })
-    },
+    // A stopped benchmark task or own thesis goes on from where it stopped (its live sandbox), first in the queue, and the queue runs again.
+    finish: async (run: FinishedRun | LaunchRequest) =>
+      await call('POST', finishRequest('request' in run ? run.request : run), { first: '1' }) && call('PATCH', { paused: false }),
   }
 }

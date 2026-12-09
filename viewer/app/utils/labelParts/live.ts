@@ -16,7 +16,6 @@ export const liveLabels = {
   disconnected: 'rozłączono',
   emptyTitle: 'Brak przebiegu do podglądu',
   stopped: (status: string) => `Przebieg zatrzymany (${status}) przed końcem. „Dokończ” wznowi go od miejsca, w którym stanął: zweryfikowane części zostają, harness robi resztę.`,
-  stoppedOwn: (status: string) => `Przebieg zatrzymany (${status}) przed końcem. Własnej pracy nie da się jeszcze wznowić.`,
   finish: 'Dokończ',
   emptyText: 'Nie ma jeszcze żadnego przebiegu. Uruchom benchmark albo własną pracę, a postęp pojawi się tutaj na żywo.',
 }

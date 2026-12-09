@@ -1,248 +1,196 @@
 {
   "modules": [
     {
-      "file": "config.py",
-      "purpose": "Definiuje wszystkie parametry badawcze, stałe eksperymentu oraz konfigurację środowiska uczenia ze wzmocnieniem.",
+      "file": "src/params.py",
+      "purpose": "Definiuje wszystkie parametry badawcze, stałe eksperymentu, siatkę Grid Search oraz stałe techniczne okna treningowego.",
       "depends_on": [],
       "provides": [
-        "STATE_SPACE_SIZE",
-        "ACTION_SPACE_SIZE",
-        "DISCOUNT_GAMMA",
-        "LEARNING_RATE",
-        "EXPLORATION_RATE_INITIAL",
-        "EXPLORATION_RATE_DECAY",
-        "EXPLORATION_RATE_MIN",
-        "NUM_TRAINING_EPISODES",
-        "NUM_EVALUATION_EPISODES",
-        "NUM_SEEDS",
-        "EXPERIMENT_TIME_LIMIT",
+        "LEARNING_RATES",
+        "DISCOUNT_FACTORS",
+        "TRAIN_EPISODES",
+        "EVAL_EPISODES",
+        "NUM_REPETITIONS",
         "SEEDS",
-        "REWARD_WIN",
-        "REWARD_LOSE",
-        "REWARD_DRAW",
-        "REWARD_STEP",
-        "EPSILON_GREEDY_THRESHOLD"
+        "WIN_RATE_THRESHOLD",
+        "TRAINING_EPSILON",
+        "WINDOW_SIZE"
       ]
     },
     {
-      "file": "game.py",
-      "purpose": "Implementuje reguły gry w kółko i krzyżyk, reprezentację stanów oraz logikę wygrywania.",
+      "file": "src/ttt_env.py",
+      "purpose": "Implementuje środowisko gry w kółko i krzyżyk zgodne z interfejsem Gymnasium.",
       "depends_on": [],
-      "provides": [
-        "create_empty_board() -> list",
-        "check_winner(board) -> str",
-        "get_valid_moves(board) -> list",
-        "is_terminal(board) -> bool",
-        "apply_move(board, move) -> list"
-      ]
-    },
-    {
-      "file": "environment.py",
-      "purpose": "Zapakowuje logikę gry w interfejs środowiska (reset, step), zwracając stan planszy bezpośrednio po ruchu agenta, z nagrodą za ten ruch.",
-      "depends_on": [
-        "game.py",
-        "config.py"
-      ],
       "provides": [
         "TicTacToeEnv",
-        "TicTacToeEnv.reset() -> list",
-        "TicTacToeEnv.step(int) -> tuple"
+        "TicTacToeEnv.reset() -> tuple[int, dict]",
+        "TicTacToeEnv.step(action: int) -> tuple[int, float, bool, bool, dict]",
+        "TicTacToeEnv.render() -> None"
       ]
     },
     {
-      "file": "agent.py",
-      "purpose": "Realizuje algorytm Q-Learningu z tabelą wartości oraz politykę epsilon-greedy dla doboru ruchów.",
+      "file": "src/agents.py",
+      "purpose": "Zawiera implementacje agenta Q-Learningu oraz bazy (przeciwnika losowego).",
       "depends_on": [
-        "config.py"
+        "src/params.py"
       ],
       "provides": [
         "QLearningAgent",
-        "QLearningAgent.get_action(int, float) -> int",
-        "QLearningAgent.update(int, int, float, float, int) -> None",
-        "QLearningAgent.q_table -> dict"
+        "QLearningAgent.__init__(state_size: int, action_size: int, alpha: float, gamma: float)",
+        "QLearningAgent.learn(state: int, action: int, reward: float, next_state: int, done: bool) -> None",
+        "QLearningAgent.choose_action(state: int, epsilon: float) -> int",
+        "RandomAgent",
+        "RandomAgent.__init__(action_size: int)",
+        "RandomAgent.choose_action(state: int, epsilon: float) -> int"
       ]
     },
     {
-      "file": "baseline.py",
-      "purpose": "Implementuje politykę bazową opartą na losowym wyborze dozwolonych ruchów dla porównania wyników.",
+      "file": "src/experiment.py",
+      "purpose": "Orkiestruje procedury Grid Search, treningu, walidacji, losowego doboru parametrów oraz ewaluacji końcowej, zapisując wyniki do pliku results.csv.",
       "depends_on": [
-        "config.py"
+        "src/params.py",
+        "src/ttt_env.py",
+        "src/agents.py"
       ],
       "provides": [
-        "RandomPolicy",
-        "RandomPolicy.get_action(int) -> int"
+        "train_agent(env: object, agent: object, episodes: int) -> list[float]",
+        "evaluate_agent(env: object, agent: object, episodes: int) -> float",
+        "run_grid_search() -> dict",
+        "main() -> None"
       ]
     },
     {
-      "file": "trainer.py",
-      "purpose": "Orkiestruje proces uczenia agenta i gromadzi dane o przebiegu epizodów dla analizy.",
-      "depends_on": [
-        "environment.py",
-        "agent.py"
-      ],
-      "provides": [
-        "train_agent(int) -> dict"
-      ]
-    },
-    {
-      "file": "evaluator.py",
-      "purpose": "Prowadzi symulacje meczów między agentem a polityką bazową, obliczając metryki jakości gry.",
-      "depends_on": [
-        "environment.py",
-        "agent.py",
-        "baseline.py"
-      ],
-      "provides": [
-        "evaluate_agent(int, float) -> dict",
-        "evaluate_baseline(int) -> dict"
-      ]
-    },
-    {
-      "file": "experiment.py",
-      "purpose": "Wprowadza punkt wejścia eksperymentu, uruchamia kolejne etapy uczenia i ewaluacji, a następnie zapisuje wyniki do pliku CSV.",
-      "depends_on": [
-        "trainer.py",
-        "evaluator.py",
-        "config.py"
-      ],
-      "provides": [
-        "run_experiment() -> None"
-      ]
-    },
-    {
-      "file": "visualizer.py",
-      "purpose": "Odczytuje dane z wyników eksperymentu i generuje wykresy ilustrujące efektywność uczenia oraz porównanie metod.",
+      "file": "src/plotting.py",
+      "purpose": "Generuje wykresy z wyników eksperymentu zapisanych w pliku results.csv.",
       "depends_on": [],
       "provides": [
         "generate_plots() -> None"
       ]
     }
   ],
-  "entrypoint": "experiment.py:run_experiment",
-  "plots": "visualizer.py:generate_plots",
+  "entrypoint": "src/experiment.py:main",
+  "plots": "src/plotting.py:generate_plots",
   "academic_blueprint": {
-    "thesis_title": "Optymalizacja polityki w tabelarycznym Q-Learningu w środowisku gry kółko i krzyżyk",
-    "thesis_statement": "Agent uczący się metodą tabelarycznego Q-Learningu osiąga wyższy współczynnik zwycięstw (win rate) w meczach z losowym przeciwnikiem niż sam losowy gracz, co potwierdza skuteczność uczenia ze wzmocnieniem w środowiskach o skończonej liczbie stanów.",
-    "baseline_comparison": "Agent Q-Learning vs Losowy Gracz (Random Policy) w bezpośrednich pojedynkach o tę samą liczbę epizodów.",
-    "baseline_source": "none: Brak w literaturze konkretnego papieru do replikacji dla tej prostej implementacji; przyjęto klasyczną metodę losową jako odniesienie.",
-    "parameters": "config.py",
+    "thesis_title": "Analiza efektywności optymalizacji parametrów w algorytmie Q-Learningu na przykładzie gry w kółko i krzyżyk",
+    "thesis_statement": "Zastosowanie metody Grid Search do systematycznej selekcji parametrów hiperparametrycznych (α, γ) w tabelarycznym Q-Learningu prowadzi do istotnego przyspieszenia konwergencji i uzyskania stabilnego współczynnika wygranych znacznie wyższego niż w przypadku losowego wyboru konfiguracji w skończonej grze zero-sum.",
+    "baseline_comparison": "Porównanie z agentem uczącym się losową kombinacją parametrów oraz z pasywnym przeciwnikiem losowym (Random Agent) jako punktu odniesienia.",
+    "baseline_source": "none: Brak w stanach sztuki implementacji referencyjnej Q-Learningu dla Tic-Tac-Toe z pełnym eksperymentem porównawczym, więc bazą jest klasyczna implementacja metodą Grid Search z wybranym „złotym środkiem” parametru.",
+    "parameters": "src/params.py",
     "metrics": [
-      "win_rate",
-      "average_reward",
-      "convergence_step"
+      "final_win_rate",
+      "convergence_epochs"
     ],
     "hypothesis": {
-      "method": "q_learning",
+      "method": "ql_grid_search",
       "baseline": "random_policy",
-      "metric": "win_rate",
+      "metric": "final_win_rate",
       "better": "higher"
     },
     "planned_chapters": [
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Definicja problemu, cele pracy, zakres badawczy i struktura dokumentu.",
+        "focus": "Zdefiniowanie problemu, sformułowanie tezy, określenie celów oraz zakresu pracy inżynierskiej.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Znaczenie uczenia ze wzmocnieniem",
-            "focus": "Omówienie roli RL we współczesnej sztucznej inteligencji i w grach."
+            "title": "Zagadnienie i problem badawczy",
+            "focus": "Opis problemu decyzyjnego w grach skończonych i trudności konwergencji algorytmów RL."
           },
           {
             "title": "Cel i zakres pracy",
-            "focus": "Zdefiniowanie celu pracy i ograniczeń (gracz losowy, skończona przestrzeń)."
+            "focus": "Określenie celu (Grid Search), mierzalnych rezultatów i ograniczeń eksperymentu."
           },
           {
-            "title": "Teza i hipotezy badawcze",
-            "focus": "Sformułowanie tezy o skuteczności Q-Learningu oraz oczekiwanych wyników."
+            "title": "Struktura pracy",
+            "focus": "Planowy spis treści i opis poszczególnych części opracowania."
           }
         ]
       },
       {
         "index": 2,
-        "title": "Podstawy teoretyczne i stan badań",
-        "focus": "Przegląd literatury dotyczącej MDP, Q-Learningu oraz aplikacji w grach.",
+        "title": "Podstawy teoretyczne",
+        "focus": "Przegląd literatury, opis modelu MDP oraz fundamentalnych równań Bellmana dla metod tablicowych.",
         "role": "literature",
         "sections": [
           {
-            "title": "Markowski Proces Decyzyjny (MDP)",
-            "focus": "Zdefiniowanie pięciu elementów MDP w kontekście gry."
+            "title": "Uczenie z wzmacnieniem i procesy Markowa",
+            "focus": "Teoretyczne podstawy RL i formalizm MDP."
           },
           {
-            "title": "Alorytm Q-Learningu",
-            "focus": "Opis równania Bellmana i mechanizmu aktualizacji wartości Q."
+            "title": "Metoda Q-Learningu i równania Bellmana",
+            "focus": "Zasady aktualizacji wartości i warianty tablicowe."
           },
           {
-            "title": "Wykrywanie konwergencji w RL",
-            "focus": "Metody oceny stabilności agenta i kryteria zatrzymania."
-          },
-          {
-            "title": "Stosowanie RL w grach skończonych",
-            "focus": "Przegląd zastosowań algorytmów tabelarycznych w prostych grach."
+            "title": "Stan badań i kierunki rozwoju",
+            "focus": "Analiza przeglądowa literatury, w tym publikacji dotyczących gier skończonych."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Projekt systemowy",
-        "focus": "Architektura modułowa projektu i opis środowiska symulacyjnego.",
+        "title": "Metodologia i projekt eksperymentu",
+        "focus": "Opis architektury środowiska gry, agenta oraz procedury optymalizacji hiperparametrów.",
         "role": "method",
         "sections": [
           {
-            "title": "Architektura modułów",
-            "focus": "Opis wzajemnych zależności modułów (environment, agent, trainer)."
+            "title": "Modelowanie gry w kółko i krzyżyk",
+            "focus": "Szeroka przestrzeń stanów, działanie interfejsu Gymnasium i reprezentacja przestrzeni."
           },
           {
-            "title": "Modele stanów i akcji",
-            "focus": "Sposób kodowania planszy do wektora i reprezentacji akcji."
+            "title": "Projekt agenta Q-Learningu",
+            "focus": "Mechanika aktualizacji tablicy Q, polityka eksploracji i selekcji akcji."
           },
           {
-            "title": "Funkcja nagrody i parametry uczenia",
-            "focus": "Uzasadnienie wartości gamma, alpha oraz nagród."
+            "title": "Procedura Grid Search i walidacja",
+            "focus": "Definicja siatki parametrów, podział na trening i test, kryteria wyboru."
           },
           {
-            "title": "Polityka epsilon-greedy",
-            "focus": "Mechanizm eksploracji vs eksploatacji."
+            "title": "Środowisko programistyczne i narzędzia",
+            "focus": "Użycie Pythona, numpy, gymnasium i pytest do weryfikacji logiki."
           }
         ]
       },
       {
         "index": 4,
-        "title": "Eksperyment badawczy",
-        "focus": "Metodologia, konfiguracja testów oraz prezentacja wyników.",
+        "title": "Eksperymenty i analiza wyników",
+        "focus": "Opis protokołu, prezentacja krzywych uczenia, analizy statystycznej i interpretacji wyników.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Konfiguracja eksperymentu",
-            "focus": "Wybór liczebności powtórzeń, ziaren losowości i budżetu czasowego."
+            "title": "Protokół eksperymentalny i metryki",
+            "focus": "Parametry treningu, liczba iteracji, definicja miar efektywności (Win Rate)."
           },
           {
-            "title": "Przebieg treningu",
-            "focus": "Analiza tempa uczenia i stabilności nagrody średniej."
+            "title": "Analiza krzywych uczenia",
+            "focus": "Wykresy zbieżności agenta dla wybranych konfiguracji parametrów."
           },
           {
-            "title": "Ewaluacja: Agent vs Losowy Gracz",
-            "focus": "Prezentacja wyników pojedynków i obliczonych metryk win_rate."
+            "title": "Porównanie z bazą i statystyczna istotność",
+            "focus": "Wyniki końcowe Grid Search vs agent losowy oraz testy istotności."
           },
           {
-            "title": "Analiza statystyczna wyników",
-            "focus": "Omówienie odchyleń standardowych i powtarzalności rezultatów."
+            "title": "Dyskusja wyników i ograniczenia",
+            "focus": "Ocena skuteczności metody, czynniki wpływające na czas obliczeń."
           }
         ]
       },
       {
         "index": 5,
-        "title": "Wnioski",
-        "focus": "Podsumowanie uzyskanych rezultatów, weryfikacja tezy oraz wskazanie dalszych kierunków badań.",
+        "title": "Wnioski i kierunki dalszych prac",
+        "focus": "Podsumowanie osiągniętych rezultatów, potwierdzenie lub obalenie tezy oraz propozycje rozszerzeń.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Weryfikacja hipotezy",
-            "focus": "Ocena, czy agent Q-Learning spełnił założone kryteria sukcesu."
+            "title": "Ocena tezy i podsumowanie",
+            "focus": "Analiza, czy kryteria sukcesu zostały osiągnięte w badaniach."
           },
           {
-            "title": "Ograniczenia i perspektywy",
-            "focus": "Omówienie ograniczeń obecnej pracy i propozycja rozszerzenia (np. Deep Q-Learning)."
+            "title": "Ograniczenia metodologiczne",
+            "focus": "Dyskusja o złożoności obliczeniowej i ogólnodostępności wyników."
+          },
+          {
+            "title": "W przyszłości: kierunki rozwoju",
+            "focus": "Propozycje stosowania Deep RL lub adaptacji metody do gier o większej skali."
           }
         ]
       }

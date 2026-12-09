@@ -74,6 +74,10 @@ export const flowAgents: Record<string, FlowText> = {
     label: 'redteam_critic_guard',
     note: 'W każdej rundzie recenzji, obok recenzenta: czerwony zespół sprawdza zgodność kodu, wyników i tekstu (czy praca twierdzi to, co pokazują wyniki, i czy kod liczy to, co opisuje praca). Dostaje status hipotezy policzony przez kod i to, co recenzent już rozstrzygnął, więc tego nie otwiera. Jego uwagi idą tymi samymi drogami co uwagi recenzenta.',
   },
+  author_feedback_triage: {
+    label: 'author_feedback_triage',
+    note: 'Po pauzie autora: umieszcza każdą jego uwagę w pracy — podrozdział do poprawy (pisarz), brak literatury albo metoda i kod (przeprojektowanie modułu). Nie ocenia, czy autor ma rację; niczego nie pomija. Poprawki wpisane przez autora w LaTeX-u idą do pisarza bez tego agenta.',
+  },
   thesis_reviewer: {
     label: 'thesis_reviewer',
     note: 'Recenzja całej pracy po zbudowanym PDF: czyta pracę z wartościami wskaźników, jak promotor. Uwagi bez limitu: rozdział do poprawy (pisarz), brak literatury, nowy eksperyment albo zmiana metody (przeplanowanie modułu).',

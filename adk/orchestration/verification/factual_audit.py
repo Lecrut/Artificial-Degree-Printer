@@ -59,6 +59,21 @@ def pdf_error_location(log_text: str, workspace: Path) -> str:
     return texts.pdf_error_in_chapter(chapter, shown, error) + named
 
 
+_SECTION_MARKED = re.compile(r"^%% adk:(\d+(?:\.\d+)?)\s*$")
+
+
+def pdf_error_section(log_text: str, workspace: Path) -> str:
+    """The section (`3.2`) of thesis.md the first LaTeX error is in, from the `%% adk:` mark above its line; empty
+    when the error stands before the chapter's first section or the log names no line. A chapter sent back for it
+    revises only that section (it was written anew in full, 03 of 8.12: 3.1-3.2 seven times for one TikZ error)."""
+    m = _TEX_ERROR.search(log_text)
+    if not m or not (tex := workspace / m.group(1)).is_file():
+        return ""
+    lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()[: int(m.group(2))]
+    mark = next((mk.group(1) for line in reversed(lines) if (mk := _SECTION_MARKED.match(line.strip()))), "")
+    return mark if "." in mark else ""
+
+
 def _error_excerpt(log_text: str, context: int = 6) -> str:
     """The TeX error (`! …` with the lines after it, which name the input line) instead of the log's tail: in 02 and 04
     of 30.11 the error stood after ~50 harmless `Citation … undefined` warnings of a 4000-character tail (§XLVII H2)."""
@@ -204,7 +219,12 @@ class FactualAuditMixin:
         # F3: the failure says it is the PDF's, so the queue rebuild gives it a `*_PDF` task checked by compiling (G2)
         # whatever its message says; the wording used to decide that (§LVII.10).
         message = f"{texts.PDF_FAILED}.{' ' + located if located else ''}\n{log_text}"
-        return {"status": "FAIL", "issues": [Finding(message, kind=PDF, file=THESIS_FILE)]}
+        return {"status": "FAIL", "issues": [Finding(message, kind=PDF, file=THESIS_FILE, section=self._tex_error_section(self.workspace_dir))]}
+
+    @staticmethod
+    def _tex_error_section(workspace: Path) -> str:
+        log_path = workspace / "logs" / "tectonic.log"
+        return pdf_error_section(log_path.read_text(encoding="utf-8", errors="replace"), workspace) if log_path.is_file() else ""
 
     def _chapter_compile_findings(self, chapter: int) -> list[str]:
         """B3 (audit of 7.12): the chapter of a task compiled on its own, the way code is compiled at its write, instead
@@ -237,18 +257,32 @@ class FactualAuditMixin:
                     return []
                 (copy / THESIS_FILE).write_text(keeping(mine), encoding="utf-8")
                 failure = self._compile_thesis(copy)
+                section = self._tex_error_section(copy) if failure else ""
             except Exception as exc:  # noqa: BLE001 - a build that cannot run is no finding of the chapter's text
                 self.logger.log_event("CHAPTER_COMPILE_SKIPPED", chapter=chapter, error=str(exc)[:300])
                 return []
         if failure is None:
             return []
         located, log_text = failure
-        return [Finding(texts.chapter_does_not_compile(chapter, located, log_text), kind=TEXT, file=THESIS_FILE, chapter=chapter)]
+        return [Finding(texts.chapter_does_not_compile(chapter, located, log_text), kind=TEXT, file=THESIS_FILE, chapter=chapter, section=section)]
 
     def _compile_thesis(self, workspace: Path) -> tuple[str, str] | None:
         """Build the thesis of `workspace` to PDF; None when it compiled, else (the place of the first error, the error)."""
+        from adk.tools.building.thesis_publisher import compile_latex_to_pdf
+
+        tex_path = self._thesis_latex(workspace)
+        pdf_path = workspace / "thesis.pdf"
+        compiled = compile_latex_to_pdf(tex_path, pdf_path)
+        if compiled and pdf_path.exists() and pdf_path.read_bytes()[:5] == b"%PDF-":
+            return None
+        log_path = workspace / "logs" / "tectonic.log"
+        full_log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+        return pdf_error_location(full_log, workspace), _error_excerpt(full_log) if full_log else texts.NO_TECTONIC_LOG
+
+    def _thesis_latex(self, workspace: Path) -> Path:
+        """`thesis.tex` of `workspace` rendered from thesis.md with the planned template (pointers not yet resolved)."""
         from adk.benchmarks.tasks import BenchmarkTaskSpec
-        from adk.tools.building.thesis_publisher import build_latex_source, compile_latex_to_pdf
+        from adk.tools.building.thesis_publisher import build_latex_source
 
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         spec = BenchmarkTaskSpec(
@@ -261,17 +295,10 @@ class FactualAuditMixin:
             thesis_type=str(getattr(self, "planned_thesis_type", None) or blueprint.get("thesis_type") or "inzynierska"),
             template_name=blueprint.get("template_name"),
         )
-        tex_path = build_latex_source(
+        return build_latex_source(
             spec,
             workspace,
             template_name=spec.template_name,
             thesis_type=spec.thesis_type,
             abstract=str(blueprint.get("thesis_statement") or ""),
         )
-        pdf_path = workspace / "thesis.pdf"
-        compiled = compile_latex_to_pdf(tex_path, pdf_path)
-        if compiled and pdf_path.exists() and pdf_path.read_bytes()[:5] == b"%PDF-":
-            return None
-        log_path = workspace / "logs" / "tectonic.log"
-        full_log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
-        return pdf_error_location(full_log, workspace), _error_excerpt(full_log) if full_log else texts.NO_TECTONIC_LOG

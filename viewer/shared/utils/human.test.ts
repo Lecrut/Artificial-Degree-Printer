@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { RunEvent } from '../types/run'
-import { humanExchanges } from './human'
+import { acceptedAnswer, composeAnswer, humanExchanges } from './human'
 
 const at = (ts: string, event: string, fields: Record<string, unknown> = {}): RunEvent => ({ ts, event, ...fields })
 
@@ -21,5 +21,28 @@ describe('humanExchanges', () => {
 
   test('an answer without its question is ignored', () => {
     expect(humanExchanges([at('1', 'HUMAN_ANSWERED', { id: 'x', choice: 'y' })])).toEqual([])
+  })
+})
+
+describe('acceptedAnswer', () => {
+  test('takes an option always and own words only where the question allows them', () => {
+    expect(acceptedAnswer({ options: ['Zatwierdzam', 'Mam uwagi'] }, 'Mam uwagi')).toBe('Mam uwagi')
+    expect(acceptedAnswer({ options: ['a', 'b'] }, 'coś innego')).toBeNull()
+    expect(acceptedAnswer({ options: ['a', 'b'], free_text: true }, '  dodaj rozdział  ')).toBe('dodaj rozdział')
+    expect(acceptedAnswer({ options: [], free_text: true }, '   ')).toBeNull()
+  })
+})
+
+describe('several options', () => {
+  const metrics = { options: ['wygrane', 'remisy', 'przegrane'], multiple: true }
+  test('the ticked options go in their order, then the own words', () => {
+    expect(composeAnswer(metrics.options, ['przegrane', 'wygrane'], '')).toBe('wygrane; przegrane')
+    expect(composeAnswer(metrics.options, ['remisy'], '  i czas gry ')).toBe('remisy; i czas gry')
+    expect(composeAnswer(metrics.options, [], '')).toBe('')
+  })
+  test('the harness takes several ticked options only where the question allows them', () => {
+    expect(acceptedAnswer(metrics, 'wygrane; przegrane')).toBe('wygrane; przegrane')
+    expect(acceptedAnswer(metrics, 'wygrane; coś')).toBeNull()
+    expect(acceptedAnswer({ options: metrics.options }, 'wygrane; przegrane')).toBeNull()
   })
 })

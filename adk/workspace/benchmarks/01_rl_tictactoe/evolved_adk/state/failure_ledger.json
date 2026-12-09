@@ -2,23 +2,13 @@
   "failures": [
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"agent.py\", \"evaluator.py\"], \"examples\": [\"PLAN_CRITIC [agent.py:QLearningAgent.update]: The method signature `update(self, state: int, action: int, reward: float, next_state: int, done: bool) -> None` declares the last argument as `done: bool`, but the method is required to be called by consumers (trainer/evaluator) passing an `int` (as per the `provides` list `update(int, int, float, float, int)` and the typical environment step return). Passing an `int` where a `bool` is expected creates a type contract inconsistency that may cause logical errors or type-checking failures in the implementation, as `int` is not strictly `bool` (though Python allows truthiness, the semantic contract of 'done' being a boolean flag vs an integer index or count is ambiguous). More critically, the `provides` list explicitly lists the 5th argument as `int`, contradicting the signature's `bool`. The harness checks that the interface matches the outline promises. The outline promises `update(int, int, float, float, int)`. The source has `done: bool`. This is a mismatch between the promised interface and the implemented interface signature. Fix: Change the type annotation of the `done` parameter in `QLearningAgent.update` from `bool` to `int` to match the promised interface `update(int, int, float, float, int)`, or update the outline if the type should be `bool` (but the harness rule says promised names/types are fixed). Since the outline says `int`, the signature must be `int`. Change together: [QLearningAgent.update] Change parameter annot\", \"PLAN_CRITIC [agent.py:QLearningAgent.get_action]: The signature defines the state parameter as `int` (e.g., `state: int`), but the environment and game modules return and expect board states as `list[int]` (a list of 9 integers). This type mismatch prevents the agent from using the state provided by the environment to lookup the Q-table, making the integration impossible. Fix: Change the type annotation of the `state` and `next_state` parameters in `get_action` and `update` from `int` to `list[int]`. Change together: [agent.py:QLearningAgent.update] Change `state` and `next_state` parameter types from `int` to `list[int]` to accept the board representation returned by `environment.py`..\", \"PLAN_CRITIC [evaluator.py]: The import statements in `evaluator.py` (`from evaluator import evaluate_agent, evaluate_baseline`) are missing from the interface, but the `experiment.py` module declares `from evaluator import evaluate_agent, evaluate_baseline` and `trainer.py` does not import from `evaluator.py`. More critically, the `trainer.py` interface is missing an import for `agent.py`? No, it has it. Let's re-read. `experiment.py` imports from `trainer` and `evaluator`. `trainer` imports `environment`, `agent`, `config`. `evaluator` imports `environment`, `agent`, `baseline`, `game`, `config`. Wait, the error is subtle. Let's look at `experiment.py` again. It imports `from agent import QLearningAgent`. But `run_experiment` calls `train_agent(seed)` which returns a dict, not an agent. Then it calls `evaluate_agent(agent, ...)`. Where does the `agent` object come from? `train_agent` returns a `dict` containing rewards/convergence, not the `QLearningAgent` object itself. The `experiment.py` interface imports `QLearningAgent` but `train_agent` does not return it. The `experiment.py` function body needs an instance of `QLearningAgent` to pass to `evaluate_agent`. The current design of `train_agent` (returning only training stats) prevents `run_experiment` from accessing the trained agent to evaluate it. Fix: Modify `trainer.py:train_agent` to return the trained `QLearningAgent` instance in addition to the training statistics, or change its return type to `tuple[QLearningAgent,\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 3, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
-      "injected_rule": "When declaring a method signature, derive the type of each parameter from the concrete data structure returned by the dependency's methods (the actual payload) rather than from abstract domain concepts or the outline's brief type hints, because the interface must physically accept the objects passed by consumers at runtime."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"src/experiment.py\", \"src/ttt_env.py\"], \"examples\": [\"PLAN_CRITIC [src/experiment.py]: The experiment writes only the 'final_win_rate' and 'convergence_epochs' metrics to results.csv, but the user explicitly requests the 'learning curve' (win rate as a function of epochs) as the key visual output, which requires the per-window win rates returned by train_agent to be written to results.csv for plotting. Fix: Modify main() to write the per-window win rates from train_agent into results.csv with a 'setting' column indicating the epoch window index, so the learning curve can be plotted from results.csv. Change together: [src/plotting.py] Update generate_plots() to read the per-window win rate rows (with 'setting' as epoch window) from results.csv and plot the learning curve as a line graph..\", \"PLAN_CRITIC [src/experiment.py:evaluate_agent]: The function signature `evaluate_agent(env: TicTacToeEnv, agent: QLearningAgent, episodes: int) -> float` and its docstring specify usage for `QLearningAgent` only (greedy policy with epsilon=0.0). However, the `main()` function must evaluate the `random_policy` baseline, which is a `RandomAgent`. Calling `evaluate_agent` with a `RandomAgent` violates the type constraint, and the greedy policy logic (epsilon=0.0) is invalid/meaningless for a random agent. Fix: Change the type hint for the `agent` parameter in `evaluate_agent` to `Union[QLearningAgent, RandomAgent]` (or a base type if defined) and update the docstring to state that it evaluates the agent's performance over the given number of episodes using the agent's standard decision-making logic (greedy for QLearningAgent, random for RandomAgent), returning the average win rate. Change together: [src/experiment.py:main] Ensure `main` calls `evaluate_agent` for both `QLearningAgent` and `RandomAgent` without modification to the agent's internal policy logic, relying on the updated generic signature..\", \"PLAN_CRITIC [src/ttt_env.py:TicTacToeEnv]: The environment implements a single-agent interaction (`step(action)`) where rewards are defined from the perspective of 'the player'. However, Tic-Tac-Toe is a two-player game. The Q-Learning agent needs to interact with an opponent (the baseline `RandomAgent`). The current interface does not specify how the environment handles the opponent's turn (e.g., whether the agent plays both sides, or if the environment internally simulates the opponent). If the agent plays both sides, the `state` returned must reflect the board after the opponent's move, and the `done`/`reward` logic must be clear about whose win/loss is being reported. Without this, the training loop in `experiment.py` cannot correctly update the Q-table for the agent's perspective against the baseline. Fix: Update the `TicTacToeEnv` class docstring to specify that the environment simulates a two-player game where the agent plays as X and the opponent (O) plays a random move internally, such that `step(action)` returns the state after the opponent's move (if the game is not finished) and the reward is from the agent's (X) perspective. Change together: [src/experiment.py:train_agent] Ensure the training loop calls `env.step(agent_action)` and treats the returned state as the next state for the Q-update, understanding that the opponent's move has already been applied by the environment..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 3, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
+      "injected_rule": "When defining an interface for a module that simulates a dynamic process or game, explicitly declare in the docstrings the internal state transitions and the perspective of the actor (e.g., specifying that the environment handles the opponent's turn and returns the state from the agent's perspective), because implicit assumptions about multi-agent interactions or state ownership cause integration failures between the simulation environment and the learner agent."
     },
     {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T13\", \"T3\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [game.py > apply_move]: The function assumes the next player is the opposite of the current occupant of the target cell (`new_board[move] = 2 if new_board[move] == 1 else 1`), which is incorrect because it uses the value of the cell being played on (which is always 0 for a valid move) rather than the current player's turn. Consequently, every valid move is assigne\", \"CODE_AUDIT not_the_planned_method [evaluator.py > evaluate_agent]: The 'convergence_step' is calculated by checking when the cumulative sum of rewards reaches 95% of the total sum (line 78-83), which is a definition of cumulative progress rather than the time to reach 95% of the final performance level (usually the average reward or a smoothed metric). Fix: Calculate convergence_step as the first \"], \"roles\": {\"T3\": \"module\", \"T13\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 4, \"after_repair\": 2, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"evaluator.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [evaluator.py > evaluate_agent]: The 'convergence_step' is calculated by checking when the cumulative sum of rewards reaches 95% of the total sum (line 78-83), which is a definition of cumulative progress rather than the time to reach 95% of the final performance level (usually the average reward or a smoothed metric). Fix: Calculate convergence_step as the first episode index where the average reward (or a moving average) of the episodes from that point onwards is at least 95% of the final average reward. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [evaluator.py > evaluate_baseline]: The 'convergence_step' is calculated by checking when the cumulative sum of rewards reaches 95% of the total sum (line 129-134), which is a definition of cumulative progress rather than the time to reach 95% of the final performance level. Fix: Calculate convergence_step as the first episode index where the average reward (or a moving average) of the episodes from that point onwards is at least 95% of the final average reward. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 6, \"cycle_index\": 13, \"task_id\": \"T13\", \"target_node\": \"evaluator.py\"}",
-      "injected_rule": "When implementing a metric or state transition that the plan's specification defines semantically, explicitly verify the mathematical formula and state variables against the specification's description rather than the test cases or local variable names, because tests may validate implementation details or be incomplete, and the specification is the only source of truth for the intended algorithmic behavior."
-    },
-    {
-      "agent": "seed_writer",
-      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"T18\", \"T20\"], \"examples\": [\"\\\\ref_ast{config.py:STATE_SPACE_SIZE}: no code of the experiment reads STATE_SPACE_SIZE, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis.\", \"TYPED_PROJECT_NUMBER [thesis.md, Chapter 5]: these numbers are values of the project typed into the text: 0.02 (= \\\\ref_csv{results.csv:q_learning+win_rate:std_dev}) in “0.02), co oznacza, że obserwowane przewaga metody bazowej nie jest efektem losowości ani szumu statystycznego, lecz rzeczywistym efektem występującym w badanym ”. Write the pointer given after each instead of the number: a redesign\"], \"roles\": {\"T18\": \"method\", \"T20\": \"conclusions\"}, \"role_record\": {\"literature\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"introduction\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"method\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"experiments\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"conclusions\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 5]: these numbers are values of the project typed into the text: 0.02 (= \\\\ref_csv{results.csv:q_learning+win_rate:std_dev}) in “0.02), co oznacza, że obserwowane przewaga metody bazowej nie jest efektem losowości ani szumu statystycznego, lecz rzeczywistym efektem występującym w badanym ”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 7, \"cycle_index\": 22, \"task_id\": \"T20\", \"target_node\": \"thesis.md#ch5\"}",
-      "injected_rule": "When a setting or parameter is not read by the code that produces the results, describe it as a planned element or configuration option, and do not cite it as a source for the experimental outcomes, because the results depend only on the inputs the experiment actually consumes."
-    },
-    {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"D1_1\", \"D2_1\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [environment.py > step]: The method applies the opponent's move (line `self.board = apply_move(self.board, opponent_move)`) and returns the board state after that move, but the docstring and planned interface explicitly state that `observed_state` must be the board \\\"before player O executes their move\\\" (zanim gracz O wykona swój ruch). Fix: Return the board state \", \"CODE_AUDIT not_the_planned_method [environment.py > step]: The method applies the opponent's move (line `self.board = apply_move(self.board, opponent_move)`) and returns the board state after that move, but the docstring and planned interface explicitly state that `observed_state` must be the board \\\"before player O executes their move\\\" (zanim gracz O wykona swój ruch). Fix: Return the board state \"], \"roles\": {\"D1_1\": \"module\", \"D2_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 4, \"after_repair\": 3, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"experiment\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"environment.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [environment.py > step]: The method applies the opponent's move (line `self.board = apply_move(self.board, opponent_move)`) and returns the board state after that move, but the docstring and planned interface explicitly state that `observed_state` must be the board \\\"before player O executes their move\\\" (zanim gracz O wykona swój ruch). Fix: Return the board state immediately after the agent's move, before applying the opponent's move, to match the documented interface contract. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT test_fits_code [tests/test_environment.py > test_step_win_for_agent]: The test unpacks the return value of env.step() into 5 variables (state, reward, term, trunc, info), but the step function returns a tuple of 4 elements (observed_state, reward, terminated, info). This test would raise a ValueError and fail, indicating a mismatch with the implemented interface. Fix: Update the test to unpack only 4 values from the step function's return tuple, as per the implemented interface. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [environment.py > step]: The function imports EPSILON_GREEDY_THRESHOLD from config, which is listed in unread_parameters. Although not directly used in this function's logic for the MDP transition, its presence implies a dependency on a parameter that is not used by the project's core logic, potentially indicating a misconfiguration or dead code in the environment setup that might interfere with the planned experiment parameters. Fix: Remove the import of EPSILON_GREEDY_THRESHOLD from environment.py if it is not used, as it is listed as an unread parameter and its presence suggests a deviation from the planned parameter usage. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 14, \"cycle_index\": 38, \"task_id\": \"D2_1\", \"target_node\": \"environment.py\"}",
-      "injected_rule": "When returning a state from a step function, capture the value immediately after the primary agent's action and before any subsequent environment transitions or opponent moves, because the specification's semantic definition of the observation (e.g., 'before the opponent moves') overrides the logical temptation to return the final state of the entire interaction."
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"src/experiment.py\", \"src/plotting.py\"], \"examples\": [\"PLAN_CRITIC [src/experiment.py:train_agent]: The docstring for train_agent states the window size is fixed at 10 ('average win rate over a fixed window of 10'), but the dependency src/params.py provides the constant WINDOW_SIZE with a value of 50. Since the experiment module is responsible for orchestrating the training procedure defined by the research parameters, it should use the configured constant rather than an undocumented magic number that contradicts the global experiment settings. Fix: Update the docstring of train_agent to reference the WINDOW_SIZE constant from src.params (e.g., 'over a fixed window of WINDOW_SIZE episodes') to ensure the implementation uses the defined configuration parameter. Change together: [src/experiment.py:train_agent] Modify the docstring to cite WINDOW_SIZE instead of the literal 10..\", \"PLAN_CRITIC [src/plotting.py:generate_plots]: The main visual output required is the learning curve (win rate vs epochs), which requires epoch-level data. However, `src/experiment.py:main` is specified to write only aggregate rows for `final_win_rate` and `convergence_epochs` to `results.csv`, omitting the time-series data needed to plot the curve. Fix: Modify `src/experiment.py:main` to also write rows for the learning curve data (method, metric='win_rate', value, setting=epoch) to `results.csv`, allowing the plotter to reconstruct the learning curves. Change together: [src/experiment.py:main] Add logic to iterate over the training windows (provided by `train_agent`) and write a row for each epoch/window with `metric='win_rate'` and `setting=str(epoch)` (or similar) for the `ql_grid_search` method..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 5, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module depends on a configuration module that declares named constants for experiment parameters, always reference those constants by name in docstrings and signatures rather than using specific numeric literals, because the configuration module is the single source of truth for these values and hardcoding literals creates silent contradictions when the configuration is updated."
     }
   ],
   "category_log": [
@@ -26,363 +16,195 @@
       "cycle": 1,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "agent.py"
+      "task_id": "src/experiment.py"
     },
     {
       "cycle": 2,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "agent.py"
+      "task_id": "src/experiment.py"
     },
     {
       "cycle": 3,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "evaluator.py"
-    },
-    {
-      "cycle": 4,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluator.py"
+      "task_id": "src/ttt_env.py"
     },
     {
       "cycle": 1,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T3"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T1"
     },
     {
       "cycle": 2,
       "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T6"
+      "category": "harness",
+      "task_id": "T4"
     },
     {
       "cycle": 3,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T6"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T5"
     },
     {
       "cycle": 4,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T6"
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T8"
     },
     {
       "cycle": 5,
-      "agent": "seed_tester",
-      "category": "pytest:KeyError",
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
       "task_id": "T8"
     },
     {
       "cycle": 6,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
       "task_id": "T8"
     },
     {
       "cycle": 7,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
+      "agent": "seed_writer",
+      "category": "generic",
       "task_id": "T11"
     },
     {
       "cycle": 8,
-      "agent": "seed_coder",
+      "agent": "seed_tester",
       "category": "spec",
-      "task_id": "T11"
+      "task_id": "T9"
     },
     {
       "cycle": 9,
-      "agent": "seed_coder",
-      "category": "pytest:ImportError",
-      "task_id": "T12"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "V1_2"
     },
     {
       "cycle": 10,
-      "agent": "seed_coder",
-      "category": "pytest:ImportError",
-      "task_id": "T12"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V1_3"
     },
     {
       "cycle": 11,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T12"
-    },
-    {
-      "cycle": 12,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T12"
-    },
-    {
-      "cycle": 13,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T13"
-    },
-    {
-      "cycle": 14,
-      "agent": "seed_tester",
-      "category": "harness",
-      "task_id": "T14"
-    },
-    {
-      "cycle": 15,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T14"
-    },
-    {
-      "cycle": 16,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T17"
-    },
-    {
-      "cycle": 17,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T17"
-    },
-    {
-      "cycle": 18,
       "agent": "seed_writer",
       "category": "document",
-      "task_id": "T18"
+      "task_id": "V1_3"
     },
     {
-      "cycle": 19,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T18"
-    },
-    {
-      "cycle": 20,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T19"
-    },
-    {
-      "cycle": 21,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T19"
-    },
-    {
-      "cycle": 22,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T20"
-    },
-    {
-      "cycle": 23,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 24,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 25,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 26,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T19"
-    },
-    {
-      "cycle": 27,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T19"
-    },
-    {
-      "cycle": 28,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T19"
-    },
-    {
-      "cycle": 29,
-      "agent": "seed_coder",
-      "category": "pytest:ValueError",
-      "task_id": "R2_1"
-    },
-    {
-      "cycle": 30,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R2_1"
-    },
-    {
-      "cycle": 31,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R2_1"
-    },
-    {
-      "cycle": 32,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R2_1"
-    },
-    {
-      "cycle": 33,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T19"
-    },
-    {
-      "cycle": 34,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T20"
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "src/experiment.py"
     },
     {
       "cycle": 5,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "trainer.py"
+      "task_id": "src/plotting.py"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "audit:test_fits_code",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "audit:test_fits_code",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder",
+      "category": "audit:test_fits_code",
+      "task_id": "R4_1"
     },
     {
       "cycle": 6,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "trainer.py"
+      "task_id": "src/experiment.py"
     },
     {
-      "cycle": 35,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "D1_1"
-    },
-    {
-      "cycle": 36,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "D1_1"
-    },
-    {
-      "cycle": 37,
-      "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "D1_1"
-    },
-    {
-      "cycle": 38,
-      "agent": "seed_coder",
+      "cycle": 22,
+      "agent": "seed_coder_experiment_coder",
       "category": "audit:test_fits_code",
       "task_id": "D2_1"
     },
     {
-      "cycle": 39,
-      "agent": "seed_coder",
+      "cycle": 23,
+      "agent": "seed_coder_experiment_coder",
       "category": "audit:test_fits_code",
       "task_id": "D2_1"
     },
     {
-      "cycle": 40,
-      "agent": "seed_coder",
+      "cycle": 24,
+      "agent": "seed_coder_experiment_coder",
       "category": "audit:test_fits_code",
       "task_id": "D2_1"
-    },
-    {
-      "cycle": 41,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "D2_2"
-    },
-    {
-      "cycle": 42,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "D2_2"
-    },
-    {
-      "cycle": 43,
-      "agent": "seed_coder_core_logic_coder",
-      "category": "pytest:assert",
-      "task_id": "D2_2"
-    },
-    {
-      "cycle": 44,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D2_2"
-    },
-    {
-      "cycle": 45,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R4_2"
-    },
-    {
-      "cycle": 46,
-      "agent": "seed_coder_core_logic_coder",
-      "category": "pytest:assert",
-      "task_id": "R4_2"
-    },
-    {
-      "cycle": 47,
-      "agent": "seed_coder_core_logic_coder",
-      "category": "pytest:assert",
-      "task_id": "R4_2"
-    },
-    {
-      "cycle": 48,
-      "agent": "seed_coder_core_logic_coder",
-      "category": "pytest:assert",
-      "task_id": "R4_1"
-    },
-    {
-      "cycle": 49,
-      "agent": "seed_coder_core_logic_coder",
-      "category": "pytest:assert",
-      "task_id": "R4_1"
-    },
-    {
-      "cycle": 50,
-      "agent": "seed_coder_core_logic_coder",
-      "category": "pytest:assert",
-      "task_id": "R4_1"
     }
   ],
   "rules": [
     {
       "agent": "plan_module",
-      "rule": "When declaring a method signature, derive the type of each parameter from the concrete data structure returned by the dependency's methods (the actual payload) rather than from abstract domain concepts or the outline's brief type hints, because the interface must physically accept the objects passed by consumers at runtime.",
+      "rule": "When defining an interface for a module that simulates a dynamic process or game, explicitly declare in the docstrings the internal state transitions and the perspective of the actor (e.g., specifying that the environment handles the opponent's turn and returns the state from the agent's perspective), because implicit assumptions about multi-agent interactions or state ownership cause integration failures between the simulation environment and the learner agent.",
       "category": "critic",
       "cycle": 3
     },
     {
-      "agent": "seed_coder",
-      "rule": "When implementing a metric or state transition that the plan's specification defines semantically, explicitly verify the mathematical formula and state variables against the specification's description rather than the test cases or local variable names, because tests may validate implementation details or be incomplete, and the specification is the only source of truth for the intended algorithmic behavior.",
-      "category": "audit:not_the_planned_method",
-      "cycle": 13
-    },
-    {
-      "agent": "seed_writer",
-      "rule": "When a setting or parameter is not read by the code that produces the results, describe it as a planned element or configuration option, and do not cite it as a source for the experimental outcomes, because the results depend only on the inputs the experiment actually consumes.",
-      "category": "document",
-      "cycle": 22
-    },
-    {
-      "agent": "seed_coder",
-      "rule": "When returning a state from a step function, capture the value immediately after the primary agent's action and before any subsequent environment transitions or opponent moves, because the specification's semantic definition of the observation (e.g., 'before the opponent moves') overrides the logical temptation to return the final state of the entire interaction.",
-      "category": "audit:test_fits_code",
-      "cycle": 38
+      "agent": "plan_module",
+      "rule": "When a module depends on a configuration module that declares named constants for experiment parameters, always reference those constants by name in docstrings and signatures rather than using specific numeric literals, because the configuration module is the single source of truth for these values and hardcoding literals creates silent contradictions when the configuration is updated.",
+      "category": "critic",
+      "cycle": 5
     }
   ]
 }

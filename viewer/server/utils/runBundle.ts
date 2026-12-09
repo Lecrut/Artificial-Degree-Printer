@@ -4,6 +4,7 @@ import { parseJsonl } from '#shared/utils/events'
 import { summarizeRun } from '#shared/utils/summary'
 import { legacyTask, mergeLegacy } from './legacySummary'
 import { runPath, type RunFileKey } from './runLayout'
+import { hasThesisLatex } from './thesisExport'
 import type { RunSource } from './sources/types'
 import { parseJson } from '#shared/utils/json'
 
@@ -28,7 +29,7 @@ export async function loadTaskSummary(source: RunSource, task: string): Promise<
   return mergeLegacy(summary, await legacyTask(source, task))
 }
 
-async function readFiles(source: RunSource, task: string): Promise<RunFiles> {
+export async function readFiles(source: RunSource, task: string): Promise<RunFiles> {
   const existing = async (key: RunFileKey) => {
     const rel = runPath(source.kind, key)
     return (await source.readBytes(task, rel)) ? rel : null
@@ -41,6 +42,7 @@ async function readFiles(source: RunSource, task: string): Promise<RunFiles> {
     results: await existing('results'),
     pdf: await existing('pdf'),
     figures: figures.map(name => `${figuresDir}/${name}`),
+    latex: await hasThesisLatex(source, task),
   }
 }
 

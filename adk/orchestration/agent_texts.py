@@ -593,14 +593,21 @@ def write_function_task(description: str, symbol: str, k: int, n: int) -> str:
     )
 
 
-def revise_section_task(description: str, number: str, title: str) -> str:
+def revise_section_task(description: str, number: str, title: str, author_edited: bool = False) -> str:
     """One call of a repair or a review round, for one section its findings name (§LVI P1/P7)."""
     return (
         f"{description}\nThis call revises ONLY section {number} ({title}). Its current text is in `existing_content`: "
         "change in it what the findings above say about this section and keep the rest of it word for word. Return "
         "the edits of the passages you change ('edits': [{find, replace}], Form C), or the whole revised section under "
         f"the title \"{number} {title}\" when it needs content it does not have. The other sections are not yours in this call."
+        + (AUTHOR_EDITED_SECTION if author_edited else "")
     )
+
+
+AUTHOR_EDITED_SECTION = (
+    "\nThe author edited this section by hand: keep the author's wording; change only the passages the findings name, "
+    "with edits (Form C), never the whole section."
+)
 
 
 REVISE_CHANGED_SECTIONS_ONLY = (
@@ -852,6 +859,83 @@ def author_decisions(answers: list[tuple[str, str]]) -> str:
 def author_decision_during_run(question: str, choice: str) -> str:
     """The author's answer to a question asked during the build (the architect's `HITL`), appended to the topic."""
     return f"\n\nDecision of the thesis author during the work (follow it): {question} -> {choice}"
+
+
+GATE_APPROVE = "Zatwierdzam"
+GATE_NOTES = "Mam uwagi"
+_GATE_STAGES = {
+    "GATE_1_OUTLINE_APPROVAL": "zarys planu (teza, hipoteza, rozdziały, moduły)",
+    "GATE_2_METHODOLOGY_APPROVAL": "interfejsy modułów, według których powstanie kod",
+    "GATE_3_DEFENSE_APPROVAL": "gotową pracę, którą recenzent przyjął",
+}
+
+
+def gate_question(gate: str, unused_notes: bool = False) -> str:
+    """The author is asked at a promotor gate; notes go back into the work, they never stop the run."""
+    again = " Twoje poprzednie uwagi nie przełożyły się na zmiany — napisz, czego dokładnie dotyczą." if unused_notes else ""
+    return f"Promotor: czy zatwierdzasz {_GATE_STAGES.get(gate, gate)}? Uwagi wrócą do pracy, przebieg idzie dalej.{again}"
+
+
+def gate_notes_question(gate: str) -> str:
+    return f"Co zmienić w: {_GATE_STAGES.get(gate, gate)}? Napisz swoimi słowami — im konkretniej, tym lepiej."
+
+
+def author_gate_notes(notes: list[str]) -> list[str]:
+    """The author's notes at a promotor gate, as findings for the stage they judged."""
+    return [f"The thesis author (promotor gate) asks for a change; it outranks any critic: {n}" for n in notes]
+
+
+PAUSE_QUESTION = "Przebieg wstrzymany. Pobierz pracę, popraw ją u siebie i wgraj z powrotem albo wpisz uwagi."
+PAUSE_CONTINUE = "Kontynuuj bez uwag"
+PAUSE_SEND = "Wysyłam poprawki"
+PAUSE_DETAILS = (
+    "Praca w LaTeX-u (`praca.zip`: `thesis.tex`, bibliografia, rysunki, klasa szablonu) jest do pobrania. "
+    "Wartości z wyników są wpisane liczbami; komentarzy `%% adk:3.2` nie usuwaj — po nich harness wie, który "
+    "podrozdział poprawiłeś. Twoje poprawki trafią do pracy wiernie, uwagi ocenia agent i kieruje do tekstu albo "
+    "do metody (przeprojektowanie)."
+)
+PAUSE_NO_EXPORT = "Pracy jeszcze nie ma albo nie dała się złożyć do LaTeX-a: możesz wpisać uwagi."
+
+
+def author_edited_part(part: str) -> str:
+    where = f"section {part}" if "." in part else f"the opening of chapter {part} (before its first section)"
+    return f"The author edited {where} in the exported LaTeX by hand"
+
+
+def author_edit_fix(diff: str) -> str:
+    return (
+        "carry the author's change into thesis.md faithfully, in Markdown: their wording stays word for word; LaTeX "
+        "markup becomes the Markdown it was rendered from (\\textbf -> **, \\cite{k} -> [k]); a number of the results "
+        "the author typed or kept stays a `\\ref_*` pointer when it is that value. The change (unified diff of the "
+        f"exported LaTeX against the author's):\n{diff}"
+    )
+
+
+def author_section_task(target: str, findings: list[str]) -> str:
+    return (
+        f"Revise {target} as the thesis author asks: they paused the run, read the thesis and edited it or wrote "
+        "notes. The author outranks every critic: " + " | ".join(findings) + ". Keep every rule of your prompt: "
+        "results only through `\\ref_ast`, `\\ref_csv` and `\\ref_lit` pointers, cite only `available_citation_keys`, "
+        "name no code files or identifiers."
+    )
+
+
+def author_unmarked_change(exported: str, edited: str, limit: int = 6000) -> str:
+    """The author's change of a LaTeX without section marks (a run older than 9.12): the whole diff as one note."""
+    import difflib
+
+    diff = "\n".join(difflib.unified_diff(exported.splitlines(), edited.splitlines(), "wyeksportowany", "autor", lineterm="", n=1))
+    return "Autor poprawił pracę w LaTeX-u (bez znaczników podrozdziałów); przenieś te zmiany do właściwych podrozdziałów:\n" + diff[:limit]
+
+
+def author_import_unreadable(name: str, error: str) -> str:
+    return f"Plik autora {name} nie dał się odczytać ({error[:200]}); jego poprawki nie weszły do pracy."
+
+
+def architect_question_details(failed_agent: str, rationale: str) -> str:
+    """What the author reads beside the architect's question: who keeps failing and why no rule fixes it."""
+    why = rationale or "sprzeczność w temacie, której żadna reguła nie rozstrzygnie."
+    return f"**Kto nie daje rady:** agent `{failed_agent}`, mimo poprawek.\n\n**Dlaczego pytam:** {why}"
 
 
 def research_direction_question(count: int) -> str:

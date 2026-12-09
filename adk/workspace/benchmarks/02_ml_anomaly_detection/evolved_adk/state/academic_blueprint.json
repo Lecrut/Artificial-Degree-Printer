@@ -1,136 +1,136 @@
 {
   "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
-  "thesis_statement": "Zaproponowany detektor oparty na komitecie losowych podprzestrzeni cech wykazuje wyższą odporność na anomalie (mierzoną jako F1-score) i mniejszy rozrzut wyników w porównaniu ze statycznym detektorem Z-score, działającym na pełnej przestrzeni cech, w warunkach zanieczyszczonych danych treningowych.",
-  "baseline_comparison": "Statyczny, jednowymiarowy detektor Z-score działający na wszystkich kanałach telemetrii, porównywany z komitetem losowych podprzestrzeni na identycznych danych syntetycznych i metrykach.",
-  "baseline_source": "none: w istniejących pracach brakuje implementacji losowych podprzestrzeni na danych syntetycznych z fizjologiczną telemetrią; klasyczna detekcja oparta na statystyce Z (Z-score) służy jako minimalna, dobrze zdefiniowana linia bazowa, z którą porównuje się proponowany komitet",
+  "thesis_statement": "Komitet losowych podprzestrzeni (Random Subspace Ensembles) wykrywa anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej (wyższy F1-score) niż statyczny, jednowymiarowy detektor oparty na wartości Z-score.",
   "parameters": "academic_blueprint/parameters.py",
+  "baseline_comparison": "Statyczny detektor 1D oparty na wartości Z-score (rolling Z-score).",
+  "baseline_source": "none: żaden z podanych artykułów nie proponuje statycznego, jednowymiarowego detektora opartego na wartości Z jako rozwiązania bazowego, dlatego bazą jest klasyczna metoda Z-score.",
   "metrics": [
-    "F1_score",
-    "Precision",
-    "Recall"
+    "f1_score",
+    "precision",
+    "recall"
   ],
   "hypothesis": {
-    "method": "random_subspace",
-    "baseline": "zscore",
-    "metric": "F1_score",
+    "method": "random_subspace_ensemble",
+    "baseline": "zscore_detector",
+    "metric": "f1_score",
     "better": "higher"
   },
   "planned_chapters": [
     {
       "index": 1,
-      "title": "Wprowadzenie",
-      "focus": "Problem detekcji anomalii w wielokanałowej telemetrii fizjologicznej, cel pracy, kluczowe pytania badawcze oraz zarys struktury tekstu.",
+      "title": "Wstęp",
+      "focus": "Wprowadzenie do problemu detekcji anomalii w danych fizjologicznych, sformułowanie tezy pracy oraz określenie celów i zakresu.",
       "role": "introduction",
       "sections": [
         {
-          "title": "Zagadnienie detekcji anomalii",
-          "focus": "Znaczenie wykrywania odchyleń w sygnałach fizjologicznych w kontekście diagnostyki medycznej i monitoringu zdrowia."
+          "title": "Wprowadzenie do problemu",
+          "focus": "Znaczenie monitorowania stanu fizjologicznego człowieka i wyzwania związane z anomaliami w wielokanałowej telemetrii."
         },
         {
-          "title": "Cele i hipotezy badawcze",
-          "focus": "Sformułowanie celu głównego (stworzenie odpornego detektora) oraz hipotezy o przewadze komitetów losowych podprzestrzeni nad metodą Z-score."
+          "title": "Cel i teza pracy",
+          "focus": "Formalne określenie celu pracy, hipotezy badawczej oraz kryterium sukcesu."
         },
         {
-          "title": "Zakres i struktura pracy",
-          "focus": "Opis ograniczeń zakresu (dane syntetyczne, specyficzne metryki) oraz zaplanowane rozdziały pracy dyplomowej."
+          "title": "Struktura pracy",
+          "focus": "Skrócony opis zawartości kolejnych rozdziałów dyplomu."
         }
       ]
     },
     {
       "index": 2,
-      "title": "Przegląd metod detekcji anomalii",
-      "focus": "Charakterystyka podejść statystycznych, uczenia maszynowego i metod ensemble, ze szczególnym uwzględnieniem ich wrażliwości na zanieczyszczenie danych.",
+      "title": "Stan wiedzy",
+      "focus": "Przegląd współczesnych metod detekcji anomalii oraz analiza ich ograniczeń w kontekście telemetrii fizjologicznej.",
       "role": "literature",
       "sections": [
         {
-          "title": "Metody statystyczne i klasyczne",
-          "focus": "Analiza metod opartych na rozkładach normalnych, takich jak Z-score i IQR, wraz z ich ograniczeniami w danych wielowymiarowych."
+          "title": "Metody głębokiego uczenia",
+          "focus": "Omówienie metod opartych na sieciach LSTM i autoenkoderach (malhotra2016lstmbased, zhang2025encodethende) oraz ich ograniczeń obliczeniowych."
         },
         {
-          "title": "Metody oparte na uczeniu maszynowym",
-          "focus": "Omówienie autokoderów, lasów izolacyjnych i metod neuroewolucyjnych, z naciskiem na ich złożoność i czułość na anomalia treningowe."
+          "title": "Metody statystyczne i komitetowe",
+          "focus": "Analiza metod statystycznych, w tym podejść do analizy podprzestrzeni (bacher2021nonparametri) i detekcji w warunkach zanieczyszczeń (ozbek2026robustness)."
         },
         {
-          "title": "Metody komitetowe i podprzestrzenne",
-          "focus": "Prezentacja prac badających wykorzystanie podzbiorów cech do zwiększania odporności modeli, w tym prac dotyczących AAG i lasów losowych."
+          "title": "Statystyczne detektory bazowe",
+          "focus": "Przegląd klasycznych metod statystycznych, w tym Z-score i odchylenia standardowego, jako punktów odniesienia."
+        },
+        {
+          "title": "Zapotrzebowanie na lekkie metody",
+          "focus": "Uzasadnienie potrzeby rozwoju metod odpornych, a jednocześnie obliczeniowo efektywnych, dla zastosowań medycznych."
         }
       ]
     },
     {
       "index": 3,
-      "title": "Metodologia badawcza",
-      "focus": "Szczegółowy opis zaproponowanego detektora, linii bazowej, procedury generowania danych syntetycznych oraz przyjętych metryk oceny.",
+      "title": "Metodyka",
+      "focus": "Opis zaproponowanej metody komitetu losowych podprzestrzeni oraz rozwiązania bazowego (Z-score).",
       "role": "method",
       "sections": [
         {
-          "title": "Modelowanie danych syntetycznych",
-          "focus": "Założenia dotyczące struktury kanałów (HR, RESP, SpO2), generowania szumu fizjologicznego oraz procedury wstrzykiwania anomalii."
+          "title": "Generacja danych syntetycznych",
+          "focus": "Opis modelu generatywnego dla wielokanałowej telemetrii fizjologicznej i procedury wstrzykiwania anomalii."
         },
         {
-          "title": "Proponowany algorytm komitetu losowych podprzestrzeni",
-          "focus": "Opis mechanizmu doboru podprzestrzeni, działania pojedynczych detektorów i strategii agregacji wyników (majority voting)."
+          "title": "Metoda bazowa: Z-score",
+          "focus": "Opis algorytmu detekcji anomalii opartej na statystykach Z-score w oknie czasowym."
         },
         {
-          "title": "Metoda odniesienia (Z-score)",
-          "focus": "Dokładna specyfikacja detektora Z-score działającego na pełnym wektorze cech jako punkt porównawczy."
-        },
-        {
-          "title": "Metryki i protokół eksperymentalny",
-          "focus": "Definicja F1-score, precyzji i czułości oraz opis powtarzalności eksperymentu (ziarna losowości, liczba iteracji)."
+          "title": "Metoda proponowana: Random Subspace Ensembles",
+          "focus": "Opis architektury komitetu, mechanizmu losowania podprzestrzeni oraz agregacji wyników."
         }
       ]
     },
     {
       "index": 4,
-      "title": "Analiza wyników eksperymentalnych",
-      "focus": "Prezentacja otrzymanych wyników numerycznych, porównanie metod na wykresach oraz analiza statystyczna rozrzutu wyników między powtórzeniami.",
+      "title": "Eksperymenty",
+      "focus": "Protokół badawczy, przedstawienie wyników eksperymentów oraz ich analiza statystyczna.",
       "role": "experiments",
       "sections": [
         {
-          "title": "Wyniki średnie porównawcze",
-          "focus": "Analiza średnich wartości metryk F1, Precision i Recall dla obu metod na całym zbiorze danych eksperymentalnych."
+          "title": "Protokół eksperymentalny",
+          "focus": "Opis konfiguracji eksperymentu, doboru parametrów oraz powtórzeń. Protokół składa się z 3 niezależnych powtórzeń, z których każde wykorzystuje 3 różne ziarna losowości (0, 1, 2), co daje łącznie 9 wykonania pomiarowe (runs)."
         },
         {
-          "title": "Analiza rozrzutu i stabilności",
-          "focus": "Badanie wariancji wyników w funkcji ziaren losowych i ocena odporności metod na wahania parametrów wejściowych."
+          "title": "Wyniki numeryczne",
+          "focus": "Prezentacja uzyskanych wartości metryk F1-score, precyzji i czułości dla obu metod, obliczonych na podstawie pliku results.csv."
         },
         {
-          "title": "Wizualizacja i interpretacja wykryć",
-          "focus": "Omówienie prezentowanych wykresów, identyfikacja przypadków trudnych oraz dyskusja przyczyn ewentualnych różnic w wynikach."
+          "title": "Analiza odporności",
+          "focus": "Badanie rozrzutu wyników między powtórzeniami i odporności metod na szum. Należy podać rzeczywistą wartość odchylenia standardowego wyników (np. dla precyzji) z pliku results.csv, a nie twierdzić o jej zerowości bez dowodu."
+        },
+        {
+          "title": "Wizualizacja wyników",
+          "focus": "Prezentacja wykresów porównawczych oraz krzywych ROC."
         }
       ]
     },
     {
       "index": 5,
-      "title": "Wnioski i kierunki dalszych badań",
-      "focus": "Sformułowanie odpowiedzi na pytania badawcze, podsumowanie głównych osiągnięć, wskazanie ograniczeń pracy i propozycji przyszłych prac.",
+      "title": "Wnioski",
+      "focus": "Ocenia prawdziwości tezy pracy, omówienie ograniczeń i kierunków dalszych badań.",
       "role": "conclusions",
       "sections": [
         {
-          "title": "Odpowiedź na tezę pracy",
-          "focus": "Weryfikacja, czy komitet losowych podprzestrzeni spełnił kryteria sukcesu wyznaczone w tezie, z odwołaniem do twardych danych."
+          "title": "Podsumowanie wyników",
+          "focus": "Ocena, czy komitet losowych podprzestrzeni wykazał wyższą skuteczność niż detektor bazowy. Różnicę w wartościach metryki F1 należy podać jako wynik odejmowania wartości z pliku results.csv, unikając błędnych cytatów."
         },
         {
-          "title": "Ograniczenia i dyskusja",
-          "focus": "Omówienie uproszczeń modelu (dane syntetyczne, brak danych rzeczywistych) oraz potencjalnych problemów z generalizacją wyników."
-        },
-        {
-          "title": "Perspektywy rozwoju",
-          "focus": "Propozycje rozszerzenia metody o dane rzeczywiste, adaptacyjny dobór podprzestrzeni oraz integrację z systemami real-time."
+          "title": "Ograniczenia i dalsze kierunki badań",
+          "focus": "Omówienie ograniczeń przyjętych modeli oraz propozycje rozwoju metody."
         }
       ]
     }
   ],
-  "entrypoint": "src/experiment.py:run_experiment",
-  "plots": "src/figures.py:generate_figures",
+  "entrypoint": "experiment/run_experiment.py:run_experiment",
+  "plots": "experiment/plots.py:make_plots",
   "interfaces": {
-    "academic_blueprint/parameters.py": "\"\"\"Centralizes all research parameters for the robust anomaly detection experiment.\"\"\"\n\n\nN_CHANNELS: int = 3\nN_TIMESTEPS: int = 100\nN_SAMPLES: int = 200\nN_SEEDS: int = 5\nANOMALY_RATIO: float = 0.05\nZ_THRESHOLD: float = 3.0\nENSEMBLE_SIZE: int = 10\nSUBSPACE_RATIO: float = 0.5\n",
-    "src/data_generator.py": "\"\"\"Generates synthetic multi-channel physiological telemetry with anomalies injected at known locations and corresponding ground-truth labels.\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint.parameters import N_CHANNELS, N_TIMESTEPS, N_SAMPLES, ANOMALY_RATIO\n\n\ndef generate_synthetic_data(seed: int) -> tuple[list, list]:\n    \"\"\"Generates a single dataset of synthetic physiological telemetry and its ground-truth labels. Returns a tuple of two lists: the first is a list of length N_SAMPLES, where each element is a numpy array of shape (N_TIMESTEPS, N_CHANNELS) representing the telemetry for one patient; the second is a list of length N_SAMPLES, where each element is a numpy array of shape (N_TIMESTEPS,) with 1s marking anomalous timesteps and 0s marking normal ones. Two calls with the same seed return the same datasets.\"\"\"\n    ...\n",
-    "src/zscore_baseline.py": "\"\"\"Implements a static, univariate Z-score detector operating on multi-channel physiological telemetry segments.\"\"\"\n\n\nfrom academic_blueprint.parameters import N_CHANNELS, Z_THRESHOLD, N_TIMESTEPS\nimport numpy as np\n\n\nclass ZScoreDetector:\n    \"\"\"A static anomaly detector that learns per-channel statistics from training data and flags anomalies based on Z-score thresholds.\"\"\"\n    means: np.ndarray\n    stds: np.ndarray\n\n    def __init__(self, data: list) -> None:\n        \"\"\"Initializes the detector by computing the mean and standard deviation for each channel across all timesteps of all provided samples. The input `data` is a list of numpy arrays, where each array has shape `(N_TIMESTEPS, N_CHANNELS)`. The resulting `means` and `stds` attributes are numpy arrays of shape `(N_CHANNELS,)`. If the standard deviation for any channel is zero, it is set to 1.0 to prevent division by zero.\"\"\"\n        ...\n\n    def predict(self, data: list) -> list:\n        \"\"\"Predicts anomaly labels for the given data. For each input sample (a numpy array of shape `(N_TIMESTEPS, N_CHANNELS)`), it computes the Z-score for every timestep and channel. A timestep is flagged as anomalous (1) if the maximum absolute Z-score across channels at that timestep exceeds `Z_THRESHOLD`; otherwise it is normal (0). Returns a list of lists, where each inner list has length `N_TIMESTEPS` and contains integers (0 or 1) representing the anomaly status of each timestep.\"\"\"\n        ...\n",
-    "src/random_subspace_ensemble.py": "\"\"\"Implements a random subspace ensemble detector for anomaly detection in multi-channel telemetry.\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint.parameters import N_CHANNELS, ENSEMBLE_SIZE, SUBSPACE_RATIO, Z_THRESHOLD\n\n\nclass RandomSubspaceEnsemble:\n    \"\"\"An ensemble of detectors that operate on random subsets of features and use majority voting to identify anomalies.\"\"\"\n    n_members: int\n    subspace_size: int\n    threshold: float\n\n    def __init__(self, data: list, seed: int) -> None:\n        \"\"\"Initializes the ensemble by learning statistics from the training data. `data` is a list of 2D numpy arrays of shape (N_TIMESTEPS, N_CHANNELS), where each array represents a sequence of physiological telemetry. The `seed` parameter ensures reproducibility in random subspace selection. Internally, it computes the mean and standard deviation of each channel across all training sequences to establish a baseline for anomaly detection.\"\"\"\n        ...\n\n    def predict(self, data: list) -> list:\n        \"\"\"Predicts anomaly labels for the input data. Returns a list of 1D numpy arrays (dtype=int), where each array has length N_TIMESTEPS and contains binary labels (0 for normal, 1 for anomaly) for each time step. The input `data` must be a list of 2D numpy arrays of shape (N_TIMESTEPS, N_CHANNELS). The prediction is based on a Z-score calculation within each random feature subspace, aggregated by majority voting across the ensemble members.\"\"\"\n        ...\n",
-    "src/evaluation.py": "\"\"\"Computes performance metrics (F1, precision, recall) for binary anomaly detection tasks.\"\"\"\n\n\nfrom typing import Any\n\n\ndef calculate_metrics(y_true: list[int], y_pred: list[int]) -> dict[str, float]:\n    \"\"\"Computes F1 score, precision, and recall for binary classification. Returns a dictionary with keys 'F1_score', 'Precision', 'Recall'. Values are floats in the range [0.0, 1.0]. If the denominator for a metric is zero (e.g. no predicted positives for precision), that metric is returned as 0.0.\"\"\"\n    ...\n",
-    "src/experiment.py": "\"\"\"Orchestrates the experimental loop for anomaly detection by training and evaluating a Z-score baseline and a random subspace ensemble on synthetic data, writing aggregated results to a CSV file.\"\"\"\n\n\nimport pandas as pd\nfrom academic_blueprint.parameters import N_SEEDS, N_TIMESTEPS\nfrom src.data_generator import generate_synthetic_data\nfrom src.zscore_baseline import ZScoreDetector\nfrom src.random_subspace_ensemble import RandomSubspaceEnsemble\nfrom src.evaluation import calculate_metrics\n\n\ndef run_experiment() -> None:\n    \"\"\"Executes the full experimental protocol. Iterates over N_SEEDS integers as random seeds (0 to N_SEEDS-1). For each seed, generates synthetic data using `generate_synthetic_data`, which returns a list of samples (shape `(N_TIMESTEPS, N_CHANNELS)`) and a list of ground-truth labels (shape `(N_TIMESTEPS,)`). Flattens the samples and labels into single lists of numpy arrays to prepare the input for the detectors, where each sample is a 2D numpy array and each label is a 1D numpy array. Instantiates `ZScoreDetector` and `RandomSubspaceEnsemble`, training both on the flattened samples. Calls `predict` on both detectors to obtain predicted labels as lists of 2D numpy arrays (shape `(N_TIMESTEPS,)`) matching the input samples. Reshapes the predictions and ground-truth labels into 1D lists of integers to compute `F1_score`, `Precision`, and `Recall` using `calculate_metrics`. Aggregates the metrics across all seeds by computing the mean and standard deviation for each method and metric. Writes the results to 'results.csv' in the current working directory, overwriting any existing file. The CSV has columns `method` ('zscore' or 'random_subspace'), `metric` ('F1_score', 'Precision', or 'Recall'), `value` (mean), `std_dev`, and `n_runs` (N_SEEDS). If any seed produces no positive predictions for a specific metric, the standard deviation is computed from the metric values, which may be zero for that metric.\"\"\"\n    ...\n",
-    "src/figures.py": "\"\"\"Generates thesis figures from experimental results stored in results.csv.\"\"\"\n\n\nimport pandas as pd\nimport matplotlib.pyplot as plt\nimport seaborn as sns\n\n\nRESULTS_FILENAME: str = \"results.csv\"\nFIGURES_DIR: str = \"figures\"\n\n\ndef generate_figures() -> None:\n    \"\"\"Reads results.csv, aggregates results by method and metric, and generates comparison plots (bar chart and distribution plots) saved in the figures directory.\"\"\"\n    ...\n"
+    "academic_blueprint/parameters.py": "\"\"\"Central module holding all research parameters for the anomaly detection experiment: sizes, seeds, repetitions, and detection thresholds.\"\"\"\n\n\nN_CHANNELS: int = 12\nN_TIMESTEPS: int = 1000\nN_ANOMALIES: int = 20\nN_REPETITIONS: int = 3\nSEEDS: list = [0, 1, 2]\nSUBSPACE_SIZE: int = 6\nN_ENSEMBLE_MEMBERS: int = 5\nZ_THRESHOLD: float = 3.0\nENVELOPE_WINDOW: int = 60\n",
+    "data/synthetic_generator.py": "\"\"\"Generates synthetic multi-channel physiological telemetry with ground-truth anomalies at known timestamps.\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint.parameters import N_CHANNELS, N_TIMESTEPS, N_ANOMALIES\n\n\ndef generate_dataset(seed: int) -> dict:\n    \"\"\"Generates a synthetic dataset for anomaly detection experiments. Returns a dictionary with keys: 'signal' (numpy.ndarray of shape (N_TIMESTEPS, N_CHANNELS) containing multi-channel telemetry), 'ground_truth' (numpy.ndarray of shape (N_TIMESTEPS,) with 1.0 at anomaly timestamps and 0.0 elsewhere), and 'anomaly_timestamps' (list of int indices where anomalies are injected). Uses a fixed Gaussian noise model and sinusoidal physiological patterns. Anomalies are injected as amplitude spikes. The function is deterministic for a given seed.\"\"\"\n    ...\n",
+    "models/zscore_detector.py": "\"\"\"Implements a static 1D Z-score anomaly detection baseline based on rolling window statistics.\"\"\"\n\n\nfrom academic_blueprint.parameters import ENVELOPE_WINDOW, Z_THRESHOLD\n\n\nclass ZScoreDetector:\n    \"\"\"A static anomaly detector that identifies outliers in a 1D signal based on Z-score statistics calculated over a rolling window.\"\"\"\n    window: int\n    threshold: float\n\n    def __init__(self, window: int = ENVELOPE_WINDOW, threshold: float = Z_THRESHOLD):\n        \"\"\"Initializes the detector with a rolling window size and a Z-score threshold. The rolling window and threshold are stored as instance attributes. Defaults to the global constants ENVELOPE_WINDOW and Z_THRESHOLD. Two calls with the same parameters produce identical detectors.\"\"\"\n        ...\n\n    def predict(self, signal: list[float]) -> list[bool]:\n        \"\"\"Applies the Z-score anomaly detection algorithm to a 1D signal. For each time step, the Z-score is calculated relative to the mean and standard deviation of the previous `window` samples. Returns a boolean list of the same length as `signal`, where True indicates an anomaly (|Z-score| > threshold) and False indicates normal. For the first `window` time steps (insufficient history), the value is treated as normal (False). If the signal is empty, returns an empty list. If the standard deviation is zero, Z-score is treated as 0.0.\"\"\"\n        ...\n",
+    "models/ensemble_detector.py": "\"\"\"Implements the random subspace ensemble anomaly detector that aggregates Z-scores from random subsets of physiological channels to improve detection robustness.\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint.parameters import N_CHANNELS, SUBSPACE_SIZE, N_ENSEMBLE_MEMBERS, ENVELOPE_WINDOW, Z_THRESHOLD\nfrom models.zscore_detector import ZScoreDetector\n\n\nclass RandomSubspaceEnsemble:\n    \"\"\"An ensemble anomaly detector that constructs Z-score detectors on random subsamples of channels and aggregates their scores to detect anomalies.\"\"\"\n    n_members: int\n    subspace_size: int\n    channel_indices: list[list[int]]\n    seed: int\n\n    def __init__(self, seed: int):\n        \"\"\"Initializes the ensemble by deterministically sampling channel indices for each member using the provided seed. The attribute `channel_indices` is a list of lists of integers, where `channel_indices[i]` contains the indices of the channels assigned to the i-th member. Two calls with the same seed produce identical subspace assignments.\"\"\"\n        ...\n\n    def predict(self, multichannel_signal: np.ndarray) -> list[bool]:\n        \"\"\"Predicts anomaly status for each time step in the multi-channel signal. Returns a boolean list of length equal to the number of timesteps, where True indicates an anomaly. The method computes a Z-score for each channel independently, then for each ensemble member, it aggregates the Z-scores of its assigned channels by taking the maximum absolute value, and finally aggregates across all members by taking the mean of these maxima. A timestamp is flagged as anomalous if the final aggregated score exceeds Z_THRESHOLD. This approach is more robust to outliers than averaging channel values before Z-scoring.\"\"\"\n        ...\n",
+    "evaluation/evaluator.py": "\"\"\"Computes standard binary classification metrics (F1-score, precision, recall) for anomaly detection masks.\"\"\"\n\n\nimport numpy as np\n\n\ndef evaluate_metrics(y_true: list[int], y_pred: list[int]) -> dict:\n    \"\"\"Calculates precision, recall, and F1-score for anomaly detection. y_true and y_pred are sequences of binary integers (0 for normal, 1 for anomaly) of the same length. Returns a dictionary with keys 'precision', 'recall', and 'f1_score', each mapped to a float in the range [0.0, 1.0]. If there are no positive predictions (precision undefined), precision returns 0.0. If there are no true positives (recall undefined), recall returns 0.0. If both are undefined, f1_score returns 0.0.\"\"\"\n    ...\n",
+    "experiment/run_experiment.py": "\"\"\"Orchestrates the comparative anomaly detection experiment across all seeds and repetitions, and writes the aggregated metrics to a CSV file.\"\"\"\n\n\nimport numpy as np\nimport pandas as pd\nfrom academic_blueprint.parameters import SEEDS, N_REPETITIONS\nfrom data.synthetic_generator import generate_dataset\nfrom models.zscore_detector import ZScoreDetector\nfrom models.ensemble_detector import RandomSubspaceEnsemble\nfrom evaluation.evaluator import evaluate_metrics\n\n\nRESULTS_FILENAME: str = 'results.csv'\n\n\ndef run_experiment() -> None:\n    \"\"\"Executes the full research experiment by iterating over the global SEEDS and, for each seed, performing N_REPETITIONS runs. For each unique combination of seed and repetition, it generates a synthetic dataset via generate_dataset, constructs a ZScoreDetector, and constructs a RandomSubspaceEnsemble (with the seed) to predict anomalies. It evaluates both methods against the ground truth using evaluate_metrics and collects the f1_score, precision, and recall values. Finally, it aggregates the metrics per method across all runs to compute the mean value and standard deviation (std_dev), and writes the results to the CSV file in the workspace root. The CSV contains the following columns: 'method', 'metric', 'value', 'std_dev', 'n_runs'. The 'method' values are 'random_subspace_ensemble' and 'zscore_detector', and the 'metric' values are 'f1_score', 'precision', and 'recall'. Each row represents the aggregate statistics for a specific method and metric across all runs.\"\"\"\n    ...\n",
+    "experiment/plots.py": "\"\"\"Generates comparative plots from the experimental results CSV file.\"\"\"\n\n\nimport matplotlib\nimport matplotlib.pyplot as plt\nimport pandas as pd\n\n\nRESULTS_FILE: str = 'results.csv'\n\n\ndef make_plots() -> None:\n    \"\"\"Reads the results from 'results.csv', aggregates the metrics for each method, and generates bar charts comparing the performance of the ensemble and baseline methods (f1_score, precision, recall). Saves the generated figures into the 'figures/' directory. Creates the 'figures/' directory if it does not already exist.\"\"\"\n    ...\n"
   },
   "literature_recon": {
     "citation_source": "arxiv",
@@ -139,26 +139,20 @@
       "malhotra2016lstmbased",
       "ozbek2026robustness",
       "zhang2025encodethende",
-      "wang2015robust",
       "hu2022robust",
       "masakuna2024impact",
-      "lee2022robust",
-      "shreekumar2026picvae",
-      "zhou2026compact",
       "lee2026scalerobust",
       "bacher2021nonparametri",
-      "liang2022ase",
-      "pietron2023adnev",
-      "xu2022deep"
+      "pietron2023adnev"
     ]
   },
   "research_direction": {
-    "title": "Wpływ losowych podprzestrzeni na odporność detektora anomalii względem zanieczyszczenia danych treningowych",
-    "builds_on": "none: w istniejących pracach brakuje implementacji losowych podprzestrzeni na danych syntetycznych z fizjologiczną telemetrią; klasyczna detekcja oparta na statystyce Z (Z-score) służy jako minimalna, dobrze zdefiniowana linia bazowa, z którą porównuje się proponowany komitet",
-    "gap": "Papiery badające odporność na zanieczyszczenie danych (ozbek2026robustness, masakuna2024impact) koncentrują się na statystykach globalnych lub pojedynczych modelach, nie badając, czy agregacja wyników z wielu losowych podprzestrzeni cech (random subspace ensembles) zwiększa odporność na błędne param",
-    "proposal": "Zaimplementowanie komitetu detektorów anomalii, w którym każdy detektor działa na losowym podzbiorze kanałów telemetrii (np. HR, RESP, SpO2, PULSE), wykorzystując statystykę Z lub odchylenie standardowe w tej podprzestrzeni, oraz agregacja wyników (np. głosowanie majority lub średnia wagowa). Porówn",
-    "hypothesis": "Detektor oparty na losowych podprzestrzeniach wykazuje wyższą odporność na zanieczyszczenie danych treningowych (np. obecność anomalii w próbie uczącej) oraz lepszą zdolność lokalizacji anomalii w wielokanałowym sygnale w porównaniu do statycznego, jednowymiarowego detektora Z-score na wszystkich ka",
-    "metric": "F1-score (harmonic mean of Precision and Recall) przy znanym poziomie wrażliwości detekcji (threshold calibrated per method), oraz porównanie rozrzutu wyników (standard deviation of F1 across 10 repetitions) dla obu metod"
+    "title": "Porównanie komitetu losowych podprzestrzeni z detektorem Z-score na syntetycznej telemetrii fizjologicznej",
+    "builds_on": "none: w żaden z podanych artykułów nie proponuje statycznego, jednowymiarowego detektora opartego na wartości Z jako rozwiązania bazowego do porównania, dlatego bazyą jest klasyczna metoda Z-score.",
+    "gap": "Prace opisujące złożone modele głębokiego uczenia (lee2026scalerobust, malhotra2016lstmbased) lub neuroewolucji (pietron2023adnev) nie oferują lekkiej, statystycznej alternatywy opartej na losowych podprzestrzeniach, a istniejące metody (hu2022robust, ozbek2026robustness) nie są zoptymalizowane pod ",
+    "proposal": "Opracowanie detektora anomalii opartego na komitecie (ensembles), w którym każdy detektor działa na losowo wybranej podprzestrzeni cech (kanałów) wielokanałowej telemetrii. Detekcja pojedyncza opiera się na statystycznej normie Z (Z-score) względem okna czasowego lub rozkładu referencyjnego. Wyróżni",
+    "hypothesis": "Komitet losowych podprzestrzeni wykryje wstrzyknięte anomalie skuteczniej (wyższy F1-score) niż statyczny, jednowymiarowy detektor Z-score, dzięki redukcji wymiarowości i zwiększeniu odporności na szum w poszczególnych kanałach.",
+    "metric": "F1-score dla wykrywania wstrzykniętych anomalii w danych syntetycznych"
   },
   "thesis_type": "magisterska",
   "template_name": "thesis_plodz",
@@ -167,105 +161,105 @@
     "chapters": [
       {
         "index": 1,
-        "title": "Wprowadzenie",
-        "focus": "Problem detekcji anomalii w wielokanałowej telemetrii fizjologicznej, cel pracy, kluczowe pytania badawcze oraz zarys struktury tekstu.",
+        "title": "Wstęp",
+        "focus": "Wprowadzenie do problemu detekcji anomalii w danych fizjologicznych, sformułowanie tezy pracy oraz określenie celów i zakresu.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Zagadnienie detekcji anomalii",
-            "focus": "Znaczenie wykrywania odchyleń w sygnałach fizjologicznych w kontekście diagnostyki medycznej i monitoringu zdrowia."
+            "title": "Wprowadzenie do problemu",
+            "focus": "Znaczenie monitorowania stanu fizjologicznego człowieka i wyzwania związane z anomaliami w wielokanałowej telemetrii."
           },
           {
-            "title": "Cele i hipotezy badawcze",
-            "focus": "Sformułowanie celu głównego (stworzenie odpornego detektora) oraz hipotezy o przewadze komitetów losowych podprzestrzeni nad metodą Z-score."
+            "title": "Cel i teza pracy",
+            "focus": "Formalne określenie celu pracy, hipotezy badawczej oraz kryterium sukcesu."
           },
           {
-            "title": "Zakres i struktura pracy",
-            "focus": "Opis ograniczeń zakresu (dane syntetyczne, specyficzne metryki) oraz zaplanowane rozdziały pracy dyplomowej."
+            "title": "Struktura pracy",
+            "focus": "Skrócony opis zawartości kolejnych rozdziałów dyplomu."
           }
         ]
       },
       {
         "index": 2,
-        "title": "Przegląd metod detekcji anomalii",
-        "focus": "Charakterystyka podejść statystycznych, uczenia maszynowego i metod ensemble, ze szczególnym uwzględnieniem ich wrażliwości na zanieczyszczenie danych.",
+        "title": "Stan wiedzy",
+        "focus": "Przegląd współczesnych metod detekcji anomalii oraz analiza ich ograniczeń w kontekście telemetrii fizjologicznej.",
         "role": "literature",
         "sections": [
           {
-            "title": "Metody statystyczne i klasyczne",
-            "focus": "Analiza metod opartych na rozkładach normalnych, takich jak Z-score i IQR, wraz z ich ograniczeniami w danych wielowymiarowych."
+            "title": "Metody głębokiego uczenia",
+            "focus": "Omówienie metod opartych na sieciach LSTM i autoenkoderach (malhotra2016lstmbased, zhang2025encodethende) oraz ich ograniczeń obliczeniowych."
           },
           {
-            "title": "Metody oparte na uczeniu maszynowym",
-            "focus": "Omówienie autokoderów, lasów izolacyjnych i metod neuroewolucyjnych, z naciskiem na ich złożoność i czułość na anomalia treningowe."
+            "title": "Metody statystyczne i komitetowe",
+            "focus": "Analiza metod statystycznych, w tym podejść do analizy podprzestrzeni (bacher2021nonparametri) i detekcji w warunkach zanieczyszczeń (ozbek2026robustness)."
           },
           {
-            "title": "Metody komitetowe i podprzestrzenne",
-            "focus": "Prezentacja prac badających wykorzystanie podzbiorów cech do zwiększania odporności modeli, w tym prac dotyczących AAG i lasów losowych."
+            "title": "Statystyczne detektory bazowe",
+            "focus": "Przegląd klasycznych metod statystycznych, w tym Z-score i odchylenia standardowego, jako punktów odniesienia."
+          },
+          {
+            "title": "Zapotrzebowanie na lekkie metody",
+            "focus": "Uzasadnienie potrzeby rozwoju metod odpornych, a jednocześnie obliczeniowo efektywnych, dla zastosowań medycznych."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Metodologia badawcza",
-        "focus": "Szczegółowy opis zaproponowanego detektora, linii bazowej, procedury generowania danych syntetycznych oraz przyjętych metryk oceny.",
+        "title": "Metodyka",
+        "focus": "Opis zaproponowanej metody komitetu losowych podprzestrzeni oraz rozwiązania bazowego (Z-score).",
         "role": "method",
         "sections": [
           {
-            "title": "Modelowanie danych syntetycznych",
-            "focus": "Założenia dotyczące struktury kanałów (HR, RESP, SpO2), generowania szumu fizjologicznego oraz procedury wstrzykiwania anomalii."
+            "title": "Generacja danych syntetycznych",
+            "focus": "Opis modelu generatywnego dla wielokanałowej telemetrii fizjologicznej i procedury wstrzykiwania anomalii."
           },
           {
-            "title": "Proponowany algorytm komitetu losowych podprzestrzeni",
-            "focus": "Opis mechanizmu doboru podprzestrzeni, działania pojedynczych detektorów i strategii agregacji wyników (majority voting)."
+            "title": "Metoda bazowa: Z-score",
+            "focus": "Opis algorytmu detekcji anomalii opartej na statystykach Z-score w oknie czasowym."
           },
           {
-            "title": "Metoda odniesienia (Z-score)",
-            "focus": "Dokładna specyfikacja detektora Z-score działającego na pełnym wektorze cech jako punkt porównawczy."
-          },
-          {
-            "title": "Metryki i protokół eksperymentalny",
-            "focus": "Definicja F1-score, precyzji i czułości oraz opis powtarzalności eksperymentu (ziarna losowości, liczba iteracji)."
+            "title": "Metoda proponowana: Random Subspace Ensembles",
+            "focus": "Opis architektury komitetu, mechanizmu losowania podprzestrzeni oraz agregacji wyników."
           }
         ]
       },
       {
         "index": 4,
-        "title": "Analiza wyników eksperymentalnych",
-        "focus": "Prezentacja otrzymanych wyników numerycznych, porównanie metod na wykresach oraz analiza statystyczna rozrzutu wyników między powtórzeniami.",
+        "title": "Eksperymenty",
+        "focus": "Protokół badawczy, przedstawienie wyników eksperymentów oraz ich analiza statystyczna.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Wyniki średnie porównawcze",
-            "focus": "Analiza średnich wartości metryk F1, Precision i Recall dla obu metod na całym zbiorze danych eksperymentalnych."
+            "title": "Protokół eksperymentalny",
+            "focus": "Opis konfiguracji eksperymentu, doboru parametrów oraz powtórzeń. Protokół składa się z 3 niezależnych powtórzeń, z których każde wykorzystuje 3 różne ziarna losowości (0, 1, 2), co daje łącznie 9 wykonania pomiarowe (runs)."
           },
           {
-            "title": "Analiza rozrzutu i stabilności",
-            "focus": "Badanie wariancji wyników w funkcji ziaren losowych i ocena odporności metod na wahania parametrów wejściowych."
+            "title": "Wyniki numeryczne",
+            "focus": "Prezentacja uzyskanych wartości metryk F1-score, precyzji i czułości dla obu metod, obliczonych na podstawie pliku results.csv."
           },
           {
-            "title": "Wizualizacja i interpretacja wykryć",
-            "focus": "Omówienie prezentowanych wykresów, identyfikacja przypadków trudnych oraz dyskusja przyczyn ewentualnych różnic w wynikach."
+            "title": "Analiza odporności",
+            "focus": "Badanie rozrzutu wyników między powtórzeniami i odporności metod na szum. Należy podać rzeczywistą wartość odchylenia standardowego wyników (np. dla precyzji) z pliku results.csv, a nie twierdzić o jej zerowości bez dowodu."
+          },
+          {
+            "title": "Wizualizacja wyników",
+            "focus": "Prezentacja wykresów porównawczych oraz krzywych ROC."
           }
         ]
       },
       {
         "index": 5,
-        "title": "Wnioski i kierunki dalszych badań",
-        "focus": "Sformułowanie odpowiedzi na pytania badawcze, podsumowanie głównych osiągnięć, wskazanie ograniczeń pracy i propozycji przyszłych prac.",
+        "title": "Wnioski",
+        "focus": "Ocenia prawdziwości tezy pracy, omówienie ograniczeń i kierunków dalszych badań.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Odpowiedź na tezę pracy",
-            "focus": "Weryfikacja, czy komitet losowych podprzestrzeni spełnił kryteria sukcesu wyznaczone w tezie, z odwołaniem do twardych danych."
+            "title": "Podsumowanie wyników",
+            "focus": "Ocena, czy komitet losowych podprzestrzeni wykazał wyższą skuteczność niż detektor bazowy. Różnicę w wartościach metryki F1 należy podać jako wynik odejmowania wartości z pliku results.csv, unikając błędnych cytatów."
           },
           {
-            "title": "Ograniczenia i dyskusja",
-            "focus": "Omówienie uproszczeń modelu (dane syntetyczne, brak danych rzeczywistych) oraz potencjalnych problemów z generalizacją wyników."
-          },
-          {
-            "title": "Perspektywy rozwoju",
-            "focus": "Propozycje rozszerzenia metody o dane rzeczywiste, adaptacyjny dobór podprzestrzeni oraz integrację z systemami real-time."
+            "title": "Ograniczenia i dalsze kierunki badań",
+            "focus": "Omówienie ograniczeń przyjętych modeli oraz propozycje rozwoju metody."
           }
         ]
       }

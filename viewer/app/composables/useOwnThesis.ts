@@ -3,7 +3,7 @@ import { EXPERIMENT_NAME, experimentName } from '#shared/utils/experiment'
 
 /** The own thesis of the launch panel: its fields, a folder name that follows the title until edited, and the examples. */
 export function useOwnThesis() {
-  const thesis = reactive<OwnThesis>({ name: '', title: '', topic: '', document: 'inzynierska' })
+  const thesis = reactive<OwnThesis>({ name: '', title: '', topic: '', document: 'inzynierska', intake: null })
   const named = ref(false)
   watch(() => thesis.title, (title) => {
     if (!named.value) thesis.name = experimentName(title, new Date())

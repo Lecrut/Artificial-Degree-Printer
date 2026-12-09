@@ -73,11 +73,15 @@ class EvolutionMixin:
         if not question or len(options) < 2:
             self._record_evolution_event({"type": "HITL_UNUSABLE", "failed_agent": failed_agent, "decision": decision})
             return {"action": "HITL", "decision": "HITL", "answered": False}
-        choice = self._ask_author(question, options, asked_by="evolution_architect", context={"failed_agent": failed_agent})
+        why = str(decision.get("rationale") or "").strip()
+        choice = self._ask_author(
+            question, options, asked_by="evolution_architect", context={"failed_agent": failed_agent}, free_text=True,
+            details=texts.architect_question_details(failed_agent, why),
+        )
         if choice is None:
             self._record_evolution_event({"type": "HITL_NO_AUTHOR", "failed_agent": failed_agent, "question": question})
             return {"action": "HITL", "decision": "HITL", "answered": False}
-        self.current_user_prompt += texts.author_decision_during_run(question, choice)
+        self._set_user_prompt(self.current_user_prompt + texts.author_decision_during_run(question, choice))
         self._record_evolution_event({"type": "HITL_ANSWERED", "failed_agent": failed_agent, "question": question, "choice": choice})
         return {"action": "HITL", "decision": "HITL", "answered": True, "question": question, "choice": choice}
 

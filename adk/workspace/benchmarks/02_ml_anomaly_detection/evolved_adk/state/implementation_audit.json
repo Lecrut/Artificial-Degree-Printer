@@ -1,6 +1,14 @@
 {
   "failed": [
-    "src/zscore_baseline.py"
+    "experiment/run_experiment.py",
+    "thesis.md#ch4",
+    "thesis.md#ch4.1",
+    "thesis.md#ch4.2",
+    "thesis.md#ch4.3",
+    "thesis.md#ch4.4",
+    "thesis.md#ch5",
+    "thesis.md#ch5.1",
+    "thesis.md#ch5.2"
   ],
   "files": {
     "academic_blueprint/parameters.py": {
@@ -12,26 +20,27 @@
       "failures": 0,
       "uses": {},
       "used_by": [
-        "src/data_generator.py",
-        "src/experiment.py",
-        "src/random_subspace_ensemble.py",
-        "src/zscore_baseline.py"
+        "data/synthetic_generator.py",
+        "experiment/run_experiment.py",
+        "models/ensemble_detector.py",
+        "models/zscore_detector.py"
       ],
       "tests": [],
       "errors": [],
       "parses": true,
       "lines": 11,
-      "fingerprint": "6cba79541522a5bad853339e5d9662bbbd05a2a48e4868300933e0f43299c6df",
+      "fingerprint": "89b8e0511019e9dc885b8798658ab2e19dfbd3fd3370761fa487261bd7a78b3c",
       "imports": [],
       "constants": [
         "N_CHANNELS",
         "N_TIMESTEPS",
-        "N_SAMPLES",
-        "N_SEEDS",
-        "ANOMALY_RATIO",
+        "N_ANOMALIES",
+        "N_REPETITIONS",
+        "SEEDS",
+        "SUBSPACE_SIZE",
+        "N_ENSEMBLE_MEMBERS",
         "Z_THRESHOLD",
-        "ENSEMBLE_SIZE",
-        "SUBSPACE_RATIO"
+        "ENVELOPE_WINDOW"
       ],
       "classes": [],
       "functions": [],
@@ -42,8 +51,8 @@
         "suspicious": []
       }
     },
-    "src/data_generator.py": {
-      "file": "src/data_generator.py",
+    "data/synthetic_generator.py": {
+      "file": "data/synthetic_generator.py",
       "kind": "code",
       "state": "verified",
       "implemented": true,
@@ -51,49 +60,48 @@
       "failures": 0,
       "uses": {
         "academic_blueprint/parameters.py": [
-          "ANOMALY_RATIO",
+          "N_ANOMALIES",
           "N_CHANNELS",
-          "N_SAMPLES",
           "N_TIMESTEPS"
         ]
       },
       "used_by": [
-        "src/experiment.py"
+        "experiment/run_experiment.py"
       ],
       "tests": [
         {
-          "file": "tests/test_data_generator.py",
+          "file": "tests/test_synthetic_generator.py",
           "state": "verified"
         }
       ],
       "errors": [],
       "parses": true,
       "lines": 28,
-      "fingerprint": "0fd9ddc8e51ec9d9bf442bcebc178f471f20d27d429e9f6ce88588d586309f63",
+      "fingerprint": "17c7dff1bddfd93e29003dd689c71407369a2b3c79da0925f10fd85dbad62df0",
       "imports": [
         "import numpy as np",
-        "from academic_blueprint.parameters import N_CHANNELS, N_TIMESTEPS, N_SAMPLES, ANOMALY_RATIO"
+        "from academic_blueprint.parameters import N_CHANNELS, N_TIMESTEPS, N_ANOMALIES"
       ],
       "constants": [],
       "classes": [],
       "functions": [
         {
-          "name": "generate_synthetic_data",
-          "signature": "generate_synthetic_data(seed: int) -> tuple[list, list]",
-          "docstring": "Generates a single dataset of synthetic physiological telemetry and its ground-truth labels. Returns a tuple of two lists: the first is a li",
+          "name": "generate_dataset",
+          "signature": "generate_dataset(seed: int) -> dict",
+          "docstring": "Generates a synthetic dataset for anomaly detection experiments. Returns a dictionary with keys: 'signal' (numpy.ndarray of shape (N_TIMESTE",
           "calls": [
-            "base_signals.copy",
-            "data_list.append",
             "int",
-            "labels_list.append",
-            "np.array",
-            "np.linspace",
+            "np.arange",
             "np.random.default_rng",
-            "np.sort",
+            "np.sin",
             "np.zeros",
             "range",
             "rng.choice",
-            "rng.normal"
+            "rng.choice(N_TIMESTEPS, size=N_ANOMALIES, replace=False).tol",
+            "rng.integers",
+            "rng.normal",
+            "rng.random",
+            "rng.uniform"
           ],
           "raises": []
         }
@@ -101,49 +109,45 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "generate_synthetic_data": "Takes an integer seed, initializes a NumPy random generator, and loops N_SAMPLES times to create synthetic telemetry and label arrays. For each iteration, it generates a base signal using fixed means/stds, a linear trend, and Gaussian noise, then injects anomalies at random timesteps by modifying signal values. It returns a tuple containing two lists: the first with N_SAMPLES arrays of shape (N_TI"
+          "generate_dataset": "Creates a (N_TIMESTEPS, N_CHANNELS) signal array by summing sinusoidal waves with channel-dependent frequencies and amplitudes, then adds Gaussian noise with standard deviation 0.05. It selects N_ANOMALIES unique timestamps, creates a binary ground_truth array, and injects random amplitude spikes (magnitude 3.0-5.0, random sign) into a random channel at each anomaly. Returns a dictionary with keys"
         },
-        "matches_interface": true,
+        "matches_interface": false,
         "suspicious": [
-          "generate_synthetic_data: Uses hardcoded means ([70.0, 120.0, 16.0]) and stds ([10.0, 15.0, 3.0]) that assume exactly 3 channels; will error or mismatch if N_CHANNELS differs from 3.",
-          "generate_synthetic_data: Anomaly magnitude is calculated as rng.uniform(2.0, 5.0) * stds, which may not be proportional to the underlying signal scale if stds are not representative of the channel variance."
+          "generate_dataset: Returns 'anomaly_timestamps' as a numpy array (from .tolist() but sorted() returns a list, wait, rng.choice().tolist() returns list, sorted(list) returns list. However, the spike loop uses variable 'c' from the previous loop, which is N_CHANNELS-1, but the expression is dead code. ",
+          "generate_dataset: Contains dead code in the spike magnitude calculation: `2.0 + 1.0 * c if False else ...` never uses the variable `c`, which is an undefined reference in that scope if the loop didn't happen, though here it retains the value from the previous loop (N_CHANNELS-1).",
+          "generate_dataset: The spike injection loop uses `anomaly_channel` but the magnitude calculation references `c` which is the last channel index from the generation loop, not a per-anomaly channel index, though the `if False` branch makes this irrelevant to the output value."
         ]
       }
     },
-    "src/zscore_baseline.py": {
-      "file": "src/zscore_baseline.py",
+    "models/zscore_detector.py": {
+      "file": "models/zscore_detector.py",
       "kind": "code",
-      "state": "failed",
+      "state": "verified",
       "implemented": true,
       "attempts": 1,
-      "failures": 3,
+      "failures": 0,
       "uses": {
         "academic_blueprint/parameters.py": [
-          "N_CHANNELS",
-          "N_TIMESTEPS",
+          "ENVELOPE_WINDOW",
           "Z_THRESHOLD"
         ]
       },
       "used_by": [
-        "src/experiment.py"
+        "experiment/run_experiment.py",
+        "models/ensemble_detector.py"
       ],
       "tests": [
         {
-          "file": "tests/test_zscore_baseline.py",
+          "file": "tests/test_zscore_detector.py",
           "state": "verified"
         }
       ],
-      "errors": [
-        "CODE_AUDIT test_fits_code [tests/test_zscore_baseline.py > test_zscore_detector_predict_normal_data]: The test asserts `p == 0` where `p` is a numpy array, but `p` is expected to be a list of 0s. In Python, `np.array([0, 0]) == 0` evaluates to `array([True, True])`, which is truthy, causing the test",
-        "CODE_AUDIT test_fits_code [tests/test_zscore_baseline.py > test_zscore_detector_predict_anomaly_detected]: The test asserts `predictions[0] == 0` and `predictions[1] == 1` where these are numpy arrays. Similar to the previous test, this compares an array to a scalar, resulting in a boolean array. Th",
-        "CODE_AUDIT test_fits_code [tests/test_zscore_baseline.py > test_zscore_detector_predict_normal_data]: The assertion `assert p == 0` compares a numpy array to a scalar integer. This evaluates to a numpy array of booleans, and `assert` treats any non-empty boolean array as truthy if there is at least "
-      ],
+      "errors": [],
       "parses": true,
-      "lines": 41,
-      "fingerprint": "3abc2f556e784b08c3fb9be3ed499617a75676d88c41a8a01479b68479bfff6e",
+      "lines": 32,
+      "fingerprint": "cb864b8bb47ad485a7e6acc41ad25f5e068dd8db31d70c733fa23b12d13a68bf",
       "imports": [
-        "from academic_blueprint.parameters import N_CHANNELS, Z_THRESHOLD",
-        "import numpy as np"
+        "from academic_blueprint.parameters import ENVELOPE_WINDOW, Z_THRESHOLD"
       ],
       "constants": [],
       "classes": [
@@ -151,93 +155,78 @@
           "name": "ZScoreDetector",
           "bases": [],
           "attributes": [
-            "means: np.ndarray",
-            "stds: np.ndarray"
+            "window: int",
+            "threshold: float"
           ]
         }
       ],
       "functions": [
         {
           "name": "ZScoreDetector.__init__",
-          "signature": "__init__(self, data: list) -> None",
-          "docstring": "Learns per-channel mean and standard deviation from training samples of shape (N_TIMESTEPS, N_CHANNELS).",
-          "calls": [
-            "ValueError",
-            "arr.mean",
-            "arr.reshape",
-            "arr.std",
-            "np.any",
-            "np.array",
-            "self.stds.copy"
-          ],
-          "raises": [
-            "ValueError"
-          ]
+          "signature": "__init__(self, window: int=ENVELOPE_WINDOW, threshold: float=Z_THRESHOLD) -> None",
+          "docstring": "Initializes the detector with a rolling window size and a Z-score threshold. The rolling window and threshold are stored as instance attribu",
+          "calls": [],
+          "raises": []
         },
         {
           "name": "ZScoreDetector.predict",
-          "signature": "predict(self, data: list) -> list",
-          "docstring": "Flags anomalous timesteps per sample; returns a list of int arrays of shape (N_TIMESTEPS,).",
+          "signature": "predict(self, signal: list[float]) -> list[bool]",
+          "docstring": "Applies the Z-score anomaly detection algorithm to a 1D signal. For each time step, the Z-score is calculated relative to the mean and stand",
           "calls": [
-            "(max_z > Z_THRESHOLD).astype",
-            "ValueError",
-            "arr.reshape",
-            "labels.append",
-            "np.abs",
-            "np.asarray",
-            "np.max"
+            "abs",
+            "len",
+            "range",
+            "sum"
           ],
-          "raises": [
-            "ValueError"
-          ]
+          "raises": []
         }
       ],
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "ZScoreDetector.__init__": "Takes a list of data samples and converts them to a float numpy array, reshaping 1-D arrays to (1, -1) or 3-D arrays to (-1, last_dim) to ensure 2-D format. Computes the mean and standard deviation along axis 0 (across samples and timesteps) to store in `self.means` and `self.stds` with shape (N_CHANNELS,). Replaces any zero standard deviations with 1.0 to prevent division by zero errors in subseq",
-          "ZScoreDetector.predict": "Iterates through the input list of samples, converting each to a 2-D float array (reshaping 1-D to (-1, 1) and raising an error for dimensions other than 1 or 2). Calculates the absolute Z-score for each element using the stored means and standard deviations, then takes the maximum absolute Z-score per timestep (axis=1). Returns a list of integer numpy arrays where each timestep is labeled 1 if th"
+          "ZScoreDetector.__init__": "Takes an integer window size and a float Z-score threshold, defaulting to imported constants. Stores these values as instance attributes `self.window` and `self.threshold`. Returns None.",
+          "ZScoreDetector.predict": "If the standard deviation is zero, the Z-score is set to 0.0. The boolean at index `i` is set to True if the absolute Z-score exceeds the threshold. Indices prior to `window` remain False."
         },
-        "matches_interface": false,
-        "suspicious": [
-          "ZScoreDetector.__init__: Imports N_TIMESTEPS but does not use it, whereas the planned interface docstring implies a strict shape validation against N_TIMESTEPS which is absent in the code.",
-          "ZScoreDetector.__init__: Reshapes 3-D input arrays by flattening the first two dimensions, which may silently merge batch and time dimensions if the input structure differs from the expected (Samples, Timesteps, Channels) layout, potentially corrupting the learned statistics.",
-          "ZScoreDetector.predict: Returns a list of numpy arrays instead of a list of lists or a flat list, which causes boolean array comparison issues in tests when comparing against scalar integers (e.g., `p == 0`)."
-        ]
+        "matches_interface": true,
+        "suspicious": []
       }
     },
-    "src/random_subspace_ensemble.py": {
-      "file": "src/random_subspace_ensemble.py",
+    "models/ensemble_detector.py": {
+      "file": "models/ensemble_detector.py",
       "kind": "code",
       "state": "verified",
       "implemented": true,
-      "attempts": 2,
-      "failures": 4,
+      "attempts": 1,
+      "failures": 1,
       "uses": {
         "academic_blueprint/parameters.py": [
-          "ENSEMBLE_SIZE",
+          "ENVELOPE_WINDOW",
           "N_CHANNELS",
-          "SUBSPACE_RATIO",
+          "N_ENSEMBLE_MEMBERS",
+          "SUBSPACE_SIZE",
           "Z_THRESHOLD"
+        ],
+        "models/zscore_detector.py": [
+          "ZScoreDetector"
         ]
       },
       "used_by": [
-        "src/experiment.py"
+        "experiment/run_experiment.py"
       ],
       "tests": [
         {
-          "file": "tests/test_random_subspace_ensemble.py",
+          "file": "tests/test_ensemble_detector.py",
           "state": "verified"
         }
       ],
       "errors": [],
       "parses": true,
-      "lines": 71,
-      "fingerprint": "0e3e40832f24343afa8085553531595efc7a77552f49505ef26e77494480df41",
+      "lines": 56,
+      "fingerprint": "acde2a3b48721f8a15487264537dd9ddaa0038e7e12550d8f012b78fc49196a2",
       "imports": [
-        "import random",
         "import numpy as np",
-        "from academic_blueprint.parameters import ENSEMBLE_SIZE, SUBSPACE_RATIO, Z_THRESHOLD"
+        "from academic_blueprint.parameters import N_CHANNELS, SUBSPACE_SIZE, N_ENSEMBLE_MEMBERS, ENVELOPE_WINDOW, Z_THRESHOLD",
+        "from models.zscore_detector import ZScoreDetector"
       ],
       "constants": [],
       "classes": [
@@ -247,46 +236,38 @@
           "attributes": [
             "n_members: int",
             "subspace_size: int",
-            "threshold: float"
+            "channel_indices: list",
+            "detectors: list",
+            "seed: int"
           ]
         }
       ],
       "functions": [
         {
           "name": "RandomSubspaceEnsemble.__init__",
-          "signature": "__init__(self, data: list, seed: int) -> None",
-          "docstring": "Initializes the ensemble by learning statistics from the training data.",
+          "signature": "__init__(self, seed: int) -> None",
+          "docstring": "Initializes the ensemble by deterministically sampling channel indices for each member using the provided seed. The attribute `channel_indic",
           "calls": [
-            "ValueError",
-            "combined.mean",
-            "combined.std",
-            "float",
-            "int",
+            "indices.sort",
             "list",
-            "max",
-            "np.asarray",
-            "np.vstack",
-            "np.where",
-            "random.Random",
-            "range"
+            "np.random.default_rng",
+            "range",
+            "rng.choice",
+            "self.channel_indices.append"
           ],
-          "raises": [
-            "ValueError"
-          ]
+          "raises": []
         },
         {
           "name": "RandomSubspaceEnsemble.predict",
-          "signature": "predict(self, data: list) -> list",
-          "docstring": "Predicts anomaly labels for the input data.",
+          "signature": "predict(self, multichannel_signal: np.ndarray) -> list[bool]",
+          "docstring": "Predicts anomaly status for each time step in the multi-channel signal. Returns a boolean list of length equal to the number of timesteps, w",
           "calls": [
-            "(np.max(z_scores, axis=1) > self.threshold).astype",
-            "(votes > self.n_members * 0.5).astype",
+            "bool",
             "np.abs",
-            "np.asarray",
             "np.max",
+            "np.mean",
+            "np.std",
             "np.zeros",
-            "np_arr.reshape",
-            "predictions.append",
             "range"
           ],
           "raises": []
@@ -295,19 +276,18 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "RandomSubspaceEnsemble.__init__": "Validates that the input data is a non-empty list of 2D arrays and extracts the number of features from the first array. It sets `n_members` to the global `ENSEMBLE_SIZE` constant and calculates `subspace_size` as the integer product of the feature count and `SUBSPACE_RATIO`. It generates random permutations of feature indices for each member and computes global mean and standard deviation for all",
-          "RandomSubspaceEnsemble.predict": "Iterates through each input sequence, resizing 1D inputs to 2D if necessary. For each ensemble member, it extracts the subset of channels defined by the pre-computed random subspace, calculates the absolute Z-scores relative to the global statistics, and flags a sample as anomalous if the maximum Z-score exceeds the threshold. It aggregates these flags by summing votes across all members and assig"
+          "RandomSubspaceEnsemble.__init__": "Stores the seed, number of members, and subspace size from constants. Creates a NumPy RandomGenerator with the seed and generates N_ENSEMBLE_MEMBERS lists of channel indices, sampling without replacement from N_CHANNELS and sorting them. If N_CHANNELS is less than or equal to SUBSPACE_SIZE, it assigns the full range of channel indices to each member instead of sampling.",
+          "RandomSubspaceEnsemble.predict": "Validates the input shape and initializes a z-score matrix. Computes z-scores for each channel and timestep using a sliding window of ENVELOPE_WINDOW samples, setting scores to zero for the initial window period or when standard deviation is zero. Aggregates the absolute z-scores per member by taking the maximum across their assigned channels, averages these maxima across all members, and returns "
         },
         "matches_interface": false,
         "suspicious": [
-          "RandomSubspaceEnsemble.__init__: The file does not import `N_CHANNELS` from `academic_blueprint.parameters` as required by the plan, despite the plan specifying its inclusion in the import statement.",
-          "RandomSubspaceEnsemble.__init__: The docstring claims statistics are computed 'across all training sequences' implying a per-channel baseline, but the implementation computes a single global mean and std for each channel across the entire vstacked dataset, ignoring individual sequence context.",
-          "RandomSubspaceEnsemble.predict: The method returns a list of `np.ndarray` objects, but the docstring for `predict` in the plan does not explicitly specify the return type is a list of arrays (it says 'list of 1D numpy arrays'), which is consistent, but the interface plan for the class does not defin"
+          "RandomSubspaceEnsemble: The class docstring states aggregation is via 'majority voting', but the implementation uses the mean of maximum absolute z-scores.",
+          "RandomSubspaceEnsemble.predict: The method docstring claims to 'compute a Z-score for each channel independently' (implying the imported ZScoreDetector), but it manually implements z-scoring logic with nested Python loops, ignoring the imported ZScoreDetector class entirely."
         ]
       }
     },
-    "src/evaluation.py": {
-      "file": "src/evaluation.py",
+    "evaluation/evaluator.py": {
+      "file": "evaluation/evaluator.py",
       "kind": "code",
       "state": "verified",
       "implemented": true,
@@ -315,32 +295,33 @@
       "failures": 0,
       "uses": {},
       "used_by": [
-        "src/experiment.py"
+        "experiment/run_experiment.py"
       ],
       "tests": [
         {
-          "file": "tests/test_evaluation.py",
+          "file": "tests/test_evaluator.py",
           "state": "verified"
         }
       ],
       "errors": [],
       "parses": true,
-      "lines": 13,
-      "fingerprint": "3f8d7c7ee294b52b08282c53cf0b1576eba3abe19d696d8773d414de29a889c4",
+      "lines": 24,
+      "fingerprint": "15dcafa574635787f75b85db04bae83a77db957a863f350f780151ca6d5b9f1f",
       "imports": [
-        "from typing import Any"
+        "import numpy as np"
       ],
       "constants": [],
       "classes": [],
       "functions": [
         {
-          "name": "calculate_metrics",
-          "signature": "calculate_metrics(y_true: list[int], y_pred: list[int]) -> dict[str, float]",
-          "docstring": "Computes F1 score, precision, and recall for binary classification. Returns a dictionary with keys 'F1_score', 'Precision', 'Recall'. Values",
+          "name": "evaluate_metrics",
+          "signature": "evaluate_metrics(y_true: list[int], y_pred: list[int]) -> dict",
+          "docstring": "Calculates precision, recall, and F1-score for anomaly detection.",
           "calls": [
             "float",
-            "sum",
-            "zip"
+            "int",
+            "np.asarray",
+            "np.sum"
           ],
           "raises": []
         }
@@ -348,74 +329,79 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "calculate_metrics": "Iterates over paired elements from y_true and y_pred using zip to count true positives (tp), false positives (fp), and false negatives (fn). Computes precision, recall, and F1 score using standard binary classification formulas, replacing zero denominators with 0.0 to prevent division errors. Returns a dictionary containing these three metrics as floats under the keys 'F1_score', 'Precision', and "
+          "evaluate_metrics": "Takes two lists of integers representing true and predicted binary labels and converts them to NumPy arrays. Computes true positives, false positives, and false negatives by counting element-wise matches against the value 1. Returns a dictionary with keys 'precision', 'recall', and 'f1_score', each mapped to a float, defaulting to 0.0 if the denominator for a metric is zero."
         },
         "matches_interface": true,
-        "suspicious": []
+        "suspicious": [
+          "evaluate_metrics: The docstring omits the explicit specification that inputs must be binary integers, whereas the code treats any non-1 value as 'negative' (0), which may differ from caller expectations if non-binary data is passed."
+        ]
       }
     },
-    "src/experiment.py": {
-      "file": "src/experiment.py",
+    "experiment/run_experiment.py": {
+      "file": "experiment/run_experiment.py",
       "kind": "entry",
-      "state": "impl",
+      "state": "failed",
       "implemented": true,
-      "attempts": 0,
-      "failures": 0,
+      "attempts": 3,
+      "failures": 11,
       "uses": {
         "academic_blueprint/parameters.py": [
-          "N_SEEDS",
-          "N_TIMESTEPS"
+          "N_REPETITIONS",
+          "SEEDS"
         ],
-        "src/data_generator.py": [
-          "generate_synthetic_data"
+        "data/synthetic_generator.py": [
+          "generate_dataset"
         ],
-        "src/zscore_baseline.py": [
+        "models/zscore_detector.py": [
           "ZScoreDetector"
         ],
-        "src/random_subspace_ensemble.py": [
+        "models/ensemble_detector.py": [
           "RandomSubspaceEnsemble"
         ],
-        "src/evaluation.py": [
-          "calculate_metrics"
+        "evaluation/evaluator.py": [
+          "evaluate_metrics"
         ]
       },
       "used_by": [],
       "tests": [],
-      "errors": [],
+      "errors": [
+        "CODE_AUDIT setting_outside_parameters [experiment/run_experiment.py > run_experiment]: The number of seeds is hardcoded as `50` on line 20 instead of reading from the `SEEDS` parameter in `academic_blueprint.parameters`, despite `SEEDS` being listed in `unread_parameters`. Fix: Replace the hardcoded",
+        "CODE_AUDIT not_the_planned_method [experiment/run_experiment.py > run_experiment]: The function only iterates over seeds and performs one run per seed, ignoring the `N_REPETITIONS` parameter which is supposed to define the number of runs per seed as per the docstring ('performs N_REPETITIONS runs' '"
+      ],
       "parses": true,
-      "lines": 43,
-      "fingerprint": "53994c53aa7e270aed3591bb7ffd74bc6e7f81a9ee1fc30bca28d8634197a168",
+      "lines": 57,
+      "fingerprint": "a094b661f31cc18cec642842e3e33c5ae6e1ef59f1b710282844460382f64dc8",
       "imports": [
+        "import numpy as np",
         "import pandas as pd",
-        "from academic_blueprint.parameters import N_SEEDS",
-        "from src.data_generator import generate_synthetic_data",
-        "from src.zscore_baseline import ZScoreDetector",
-        "from src.random_subspace_ensemble import RandomSubspaceEnsemble",
-        "from src.evaluation import calculate_metrics"
+        "from academic_blueprint.parameters import N_REPETITIONS",
+        "from data.synthetic_generator import generate_dataset",
+        "from models.zscore_detector import ZScoreDetector",
+        "from models.ensemble_detector import RandomSubspaceEnsemble",
+        "from evaluation.evaluator import evaluate_metrics"
       ],
       "constants": [
-        "METHOD_ZSCORE",
-        "METHOD_RANDOM_SUBSPACE"
+        "RESULTS_FILENAME"
       ],
       "classes": [],
       "functions": [
         {
           "name": "run_experiment",
           "signature": "run_experiment() -> None",
-          "docstring": "Executes the full experimental protocol. Iterates over N_SEEDS integers as random seeds. For each seed, it generates synthetic data using `g",
+          "docstring": "Executes the full research experiment, iterates over 50 unique seeds, evaluates both detectors, and writes aggregated statistics to results.",
           "calls": [
             "RandomSubspaceEnsemble",
             "ZScoreDetector",
-            "all_features.append",
-            "all_true_labels.append",
-            "calculate_metrics",
             "df.to_csv",
+            "ensemble.predict",
+            "evaluate_metrics",
             "float",
-            "generate_synthetic_data",
+            "generate_dataset",
             "int",
             "len",
             "list",
-            "metrics.items"
+            "np.array",
+            "np.asarray"
           ],
           "raises": []
         }
@@ -423,57 +409,59 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "run_experiment": "Iterates N_SEEDS times, generating synthetic telemetry and ground truth, then flattens each sample by averaging over the time axis to create feature vectors and binary labels (mean > 0.5). It initializes ZScoreDetector and RandomSubspaceEnsemble with these features, calls predict on the same feature list, and aggregates the returned metrics (F1, Precision, Recall) by method. Finally, it computes t"
+          "run_experiment": "Iterates 50 times (ignoring the `SEEDS` and `N_REPETITIONS` parameters), generating a dataset for each integer seed. For each seed, it constructs a `RandomSubspaceEnsemble` and a `ZScoreDetector`, predicts anomalies on the signal, and evaluates both against ground truth. It aggregates f1, precision, and recall across the 50 runs into a DataFrame and writes it to 'results.csv'."
         },
-        "matches_interface": true,
+        "matches_interface": false,
         "suspicious": [
-          "run_experiment: The ground truth labels are derived by averaging the entire ground truth array for a sample and binarizing at 0.5, which may result in all-zero labels if the generator produces sparse anomalies, explaining the zero metrics.",
-          "run_experiment: The features are passed to the detectors as a list of flat lists (1D) rather than a 2D array, which may conflict with the internal shape expectations of ZScoreDetector or RandomSubspaceEnsemble, causing them to fail to detect anomalies."
+          "run_experiment: Hardcodes `n_seeds = 50` instead of using the `SEEDS` parameter from `academic_blueprint.parameters`.",
+          "run_experiment: Ignores the `N_REPETITIONS` parameter, performing only one run per seed rather than the planned number of repetitions.",
+          "run_experiment: The loop iterates over `range(n_seeds)` (0 to 49) rather than the specific seeds defined in the `SEEDS` configuration."
         ]
       }
     },
-    "src/figures.py": {
-      "file": "src/figures.py",
+    "experiment/plots.py": {
+      "file": "experiment/plots.py",
       "kind": "code",
       "state": "verified",
       "implemented": true,
       "attempts": 1,
-      "failures": 1,
+      "failures": 0,
       "uses": {},
       "used_by": [],
       "tests": [],
       "errors": [],
       "parses": true,
-      "lines": 48,
-      "fingerprint": "b63d0870a09439f76fb545dbb502875b4baa13cb58b934fd925c682f04d19381",
+      "lines": 79,
+      "fingerprint": "f7f8a52bd0cecb7f766144f7522e89cc9fd95e14e4a964ae68d66c111342748a",
       "imports": [
-        "import pandas as pd",
+        "import os",
+        "import numpy as np",
+        "import matplotlib",
         "import matplotlib.pyplot as plt",
-        "import seaborn as sns"
+        "import pandas as pd"
       ],
       "constants": [
-        "RESULTS_FILENAME",
-        "FIGURES_DIR"
+        "RESULTS_FILE"
       ],
       "classes": [],
       "functions": [
         {
-          "name": "generate_figures",
-          "signature": "generate_figures() -> None",
-          "docstring": "Reads results.csv, aggregates results by method and metric, and generates comparison plots (bar chart and distribution plots) saved in the f",
+          "name": "make_plots",
+          "signature": "make_plots() -> None",
+          "docstring": "Reads the results from 'results.csv', aggregates the metrics for each method, and generates bar charts comparing the performance of the ense",
           "calls": [
-            "agg_rows[['method', 'value']].drop_duplicates",
-            "agg_rows[['method', 'value']].drop_duplicates().set_index",
-            "agg_rows[['method', 'value']].drop_duplicates().set_index('m",
+            "agg_rows.copy",
+            "ax.bar",
+            "ax.grid",
+            "ax.legend",
             "ax.set_title",
             "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
             "ax.set_ylabel",
-            "df['metric'].unique",
-            "df['metric'].unique().tolist",
-            "len",
-            "matplotlib.use",
-            "metric_df.groupby",
-            "metric_df.groupby('method')['value'].mean"
+            "ax.set_ylim",
+            "df.copy",
+            "df.groupby"
           ],
           "raises": []
         }
@@ -481,12 +469,11 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "generate_figures": "Loads the results CSV, ensures a figures directory exists, and iterates through each unique metric in the data. For each metric, it generates a bar chart of the mean values per method (using either unique rows where setting is empty or group means otherwise) and a box plot of the value distribution per method, saving both as PNG files."
+          "make_plots": "Reads 'results.csv' into a DataFrame, filters rows to either use the 'agg' setting or average values if no such rows exist, and extracts unique method names. It generates one grouped bar chart and three individual bar charts (one per metric: f1_score, precision, recall), saving each as a PNG file in a 'figures/' directory. Returns None."
         },
         "matches_interface": true,
         "suspicious": [
-          "generate_figures: Overwrites module-level imports with local imports inside the function, which may conflict with the module state if other code relies on the top-level imports or if the local imports fail.",
-          "generate_figures: The bar chart logic assumes that if 'setting' is empty or null, the remaining rows represent unique entries; if duplicates exist in these rows, drop_duplicates is applied, but if all rows have a non-empty setting, it falls back to group means, which may not match the 'comparison pl"
+          "make_plots: Returns 0.0 for any method-metric pair not present in the DataFrame, which will produce misleading zero bars and potentially skew the visual comparison if data is missing for some methods."
         ]
       }
     }

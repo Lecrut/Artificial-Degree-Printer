@@ -25,6 +25,7 @@ export const labels = {
     loadErrorHint: 'Sprawdź, czy serwer viewera (bun run dev) dalej działa; dane w repozytorium są nietknięte.',
     retry: 'Spróbuj ponownie',
     reconnecting: 'Brak połączenia ze strumieniem na żywo — przeglądarka ponawia próbę sama.',
+    removeFile: 'Usuń plik',
   },
   tagline: 'przebiegi harnessu',
   tabs: { history: 'Historia', timeline: 'Oś czasu', graph: 'Hipergraf', agents: 'Agenci', thesis: 'Praca', files: 'Pliki', live: 'Na żywo', changelog: 'Postęp', compare: 'Porównanie', flow: 'Przepływ' },

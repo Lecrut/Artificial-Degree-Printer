@@ -235,7 +235,14 @@ ESCAPED_NEWLINE_FIX = (
     "(two backslashes), in prose start a new line."
 )
 # Problems of the text itself, found over the whole document; `thesis_checks.text_problem_findings` places them.
-TEXT_PROBLEMS = (DOUBLED_BACKSLASH, MATH_OUTSIDE_MATH, ESCAPED_NEWLINE)
+FOREIGN_SCRIPT = "Letters of another script (Cyrillic, Chinese, ...) in the text"
+FOREIGN_SCRIPT_FIX = (
+    "a model slipped into another language mid-word; write the word in the language of the thesis (pdflatex fails on "
+    "these letters, and a reader of the thesis cannot read them)."
+)
+# A letter that is neither Latin (with Polish and other diacritics) nor Greek (a symbol the text may name).
+_FOREIGN_WORD = re.compile(r"\w*[^\W\d_A-Za-z\u00C0-\u024F\u1E00-\u1EFF\u0370-\u03FF]\w*")
+TEXT_PROBLEMS = (DOUBLED_BACKSLASH, MATH_OUTSIDE_MATH, ESCAPED_NEWLINE, FOREIGN_SCRIPT)
 # LaTeX commands that begin with `n`: `\node`, `\noindent`, `\neq` are commands, `\ndla` is a JSON escape of a line break.
 _N_COMMANDS = frozenset(
     "newline newpage noindent nobreak nolinebreak nopagebreak normalsize normalfont nonumber nolimits nocite null "
@@ -267,6 +274,11 @@ def bare_math_commands(text: str) -> list[tuple[int, str]]:
 
 def doubled_backslashes(text: str) -> list[tuple[int, str]]:
     return [(m.start(), m.group(0)) for m in re.finditer(r"\\{2,}[A-Za-z]+", text)]
+
+
+def foreign_words(text: str) -> list[tuple[int, str]]:
+    """(offset, word) of every word with letters of another script: qwen slips into Russian or Chinese mid-sentence."""
+    return [(m.start(), m.group(0)) for m in _FOREIGN_WORD.finditer(text)]
 
 
 def escaped_newlines(text: str) -> list[tuple[int, str]]:
@@ -490,6 +502,10 @@ def compile_symbolic_references(
     escaped = sorted({found for _, found in escaped_newlines(text)})
     if escaped:
         errors.append(f"{ESCAPED_NEWLINE} ({', '.join(escaped[:5])}): {ESCAPED_NEWLINE_FIX}")
+
+    foreign = list(dict.fromkeys(word for _, word in foreign_words(text.split("\\begin{document}", 1)[-1])))
+    if foreign:
+        errors.append(f"{FOREIGN_SCRIPT} ({', '.join(foreign[:5])}): {FOREIGN_SCRIPT_FIX}")
 
     # Check balanced TikZ environments if present
     tikz_begins = len(re.findall(r"\\begin\{tikzpicture\}", compiled_text))

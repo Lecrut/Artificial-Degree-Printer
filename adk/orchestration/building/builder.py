@@ -213,8 +213,10 @@ class BuildingMixin:
             builder_payload["previous_rejected_answer"] = rejected_outputs[node_path]
 
         writer = {"agent": agent_id, "task_id": str(task.get("task_id", ""))}
+        # `revise_sections`: a chapter sent back by `_requeue_stale_chapters` with the sections at fault (§LXIII.0).
         revision = bool(
-            task.get("repair_of") or task.get("review_round") or task.get("by_author") or _REPAIR_TASK.search(str(task.get("task_id") or ""))
+            task.get("repair_of") or task.get("review_round") or task.get("by_author") or "revise_sections" in task
+            or _REPAIR_TASK.search(str(task.get("task_id") or ""))
         )
         if node_path.endswith(".py") and not is_test_file(Path(node_path).name) and agent_id != "seed_writer" and not revision:
             if len(_stubs(existing_content)) >= 2:
@@ -230,11 +232,15 @@ class BuildingMixin:
         # characters) ran into the output limit and was cut off (02 of 4.12, §LVI P1), and a review round rewrote every
         # section anew and brought new faults each round (§LVI P7).
         if revision:
-            named = sections_named(base, chapter_no, len(sections))
+            given = task.get("revise_sections")
+            named = [k for k in given if 1 <= k <= len(sections)] if isinstance(given, list) else sections_named(base, chapter_no, len(sections))
             if not named:
                 payload = {**builder_payload, "task": {**builder_payload["task"], "description": base + texts.REVISE_CHANGED_SECTIONS_ONLY}}
                 return self._answer_and_write(agent_md, payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
-            plan = [(k, texts.revise_section_task(base, f"{chapter_no}.{k}", sections[k - 1]["title"])) for k in named]
+            plan = [
+                (k, texts.revise_section_task(base, f"{chapter_no}.{k}", sections[k - 1]["title"], self._author_edited(str(node_id), k)))
+                for k in named
+            ]
         else:
             # A chapter with planned sections is written one section per answer (§LV): one answer of a whole chapter
             # was 400-1200 words, and the theses of 1.12 had 4k words in 23 pages. The task and its verification stay
@@ -243,6 +249,8 @@ class BuildingMixin:
                 (k, texts.write_section_task(base, f"{chapter_no}.{k}", s["title"], s["focus"], k == 1, k == len(sections)))
                 for k, s in enumerate(sections, 1)
             ]
+        if task.get("by_author"):
+            writer = {**writer, "author_edited": True}
         llm_res: dict[str, Any] = {}
         for k, description in plan:
             document = full_target.read_text(encoding="utf-8") if full_target.exists() else ""
@@ -285,10 +293,17 @@ class BuildingMixin:
         section = h.vertices.get(section_id(chapter, k)) if h is not None else None
         if section is None:
             return
-        section.state, section.last_writer = CONTENT_STATE["section"], dict(writer)
+        # The author's own edit stays marked through later revisions: they keep the author's wording.
+        kept = {"author_edited": True} if (section.last_writer or {}).get("author_edited") else {}
+        section.state, section.last_writer = CONTENT_STATE["section"], {**dict(writer), **kept}
         save(h, self.hypergraph_path)
         self.logger.log_event("VERTEX_STATE", vertex=section.id, state=section.state, task_id=writer.get("task_id"))
 
+
+    def _author_edited(self, chapter: str, k: int) -> bool:
+        h = self._project_h()
+        section = h.vertices.get(section_id(chapter, k)) if h is not None else None
+        return bool(section is not None and (section.last_writer or {}).get("author_edited"))
 
     def _answer_and_write(
         self, agent_md: Path, builder_payload: dict[str, Any], model_tier: str, node_path: str, task: dict[str, Any],

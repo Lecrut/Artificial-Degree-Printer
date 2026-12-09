@@ -5,7 +5,7 @@ import { labels } from './labels'
 export function runTitle(request: LaunchRequest): string {
   const q = labels.launch.queue
   if (request.thesis) return `${q.own}: ${request.thesis.title}`
-  const tasks = request.tasks.map(t => labels.launch.tasks[t] ?? t).join(', ')
+  const tasks = request.experiment ?? request.tasks.map(t => labels.launch.tasks[t] ?? t).join(', ')
   return request.resume ? `${q.resumed}: ${tasks}` : tasks
 }
 

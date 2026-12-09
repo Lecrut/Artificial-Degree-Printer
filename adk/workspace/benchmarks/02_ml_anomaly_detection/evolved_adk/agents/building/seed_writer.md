@@ -121,3 +121,4 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When describing the magnitude or range of a parameter in the text, refer to the specific constant using a pointer and describe its value in qualitative words (e.g., 'a small number of steps'), because typing a numeric value from a constant is a project-specific detail that changes upon refactoring, whereas the conceptual range remains the method's description.

@@ -65,4 +65,5 @@ Return strictly one JSON object, no text outside it:
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When declaring a method signature, derive the type of each parameter from the concrete data structure returned by the dependency's methods (the actual payload) rather than from abstract domain concepts or the outline's brief type hints, because the interface must physically accept the objects passed by consumers at runtime.
+- **RULE**: When defining an interface for a module that simulates a dynamic process or game, explicitly declare in the docstrings the internal state transitions and the perspective of the actor (e.g., specifying that the environment handles the opponent's turn and returns the state from the agent's perspective), because implicit assumptions about multi-agent interactions or state ownership cause integration failures between the simulation environment and the learner agent.
+- **RULE**: When a module depends on a configuration module that declares named constants for experiment parameters, always reference those constants by name in docstrings and signatures rather than using specific numeric literals, because the configuration module is the single source of truth for these values and hardcoding literals creates silent contradictions when the configuration is updated.

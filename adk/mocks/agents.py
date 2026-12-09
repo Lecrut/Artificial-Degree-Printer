@@ -173,7 +173,9 @@ class SimulatedAgents:
         if agent == "plan_change_guard":
             return {"decision": "KEEP", "reason": "simulated: the interface stands"}
         if agent == "topic_interviewer":
-            return {"questions": [{
+            if payload.get("conversation"):  # one round of questions, then it understands
+                return {"understood": True, "questions": []}
+            return {"understood": False, "questions": [{
                 "question": "Z jaką metodą bazową porównać wynik?", "options": ["Losowy przeciwnik", "Strategia heurystyczna"],
                 "why": "simulated: the baseline decides the experiment",
             }]}
@@ -191,6 +193,13 @@ class SimulatedAgents:
             }
         if agent == "code_auditor":
             return {"findings": []}
+        if agent == "author_feedback_triage":
+            # Each note to the first chapter written so far, as the author asked (§LXIII).
+            first = min((int(n) for n in payload.get("chapters") or {}), default=0)
+            return {"findings": [
+                {"type": "edit_section", "where": f"thesis.md#ch{first}", "problem": f"Autor: „{note}”", "fix": "Zrobić, o co prosi autor."}
+                for note in payload.get("author_notes") or [] if first
+            ]}
         if agent == "redteam_critic_guard":
             return {"verdict": "ACCEPT", "findings": [], "summary": "The code, the results and the text agree."}
         if agent == "thesis_reviewer":

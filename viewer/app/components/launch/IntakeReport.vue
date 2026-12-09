@@ -1,0 +1,46 @@
+<script setup lang="ts">
+import { mdiAlertOutline, mdiCheck, mdiClose } from '@mdi/js'
+import type { Intake, IntakeReport } from '#shared/types/experiment'
+import { labels } from '~/utils/labels'
+
+// The audit of the author's project: what the run gets, which packages are missing (a report, nothing is installed).
+const props = defineProps<{ intake: Intake }>()
+const emit = defineEmits<{ remove: [] }>()
+const text = labels.experiment.intake
+const report = computed(() => props.intake.report)
+const kinds = computed(() => (Object.keys(text.kinds) as (keyof IntakeReport['files'])[])
+  .map(kind => ({ kind, files: report.value.files[kind] ?? [] }))
+  .filter(({ files }) => files.length))
+const missing = computed(() => [...new Set([...report.value.missing_imports, ...report.value.missing_declared])].sort())
+</script>
+
+<template>
+  <v-card variant="outlined">
+    <v-card-title class="d-flex align-center text-body-1">
+      <span class="text-truncate">{{ text.report(intake.source) }}</span>
+      <v-spacer />
+      <v-btn :icon="mdiClose" size="small" variant="text" :aria-label="labels.common.removeFile" @click="emit('remove')" />
+    </v-card-title>
+    <v-card-text class="d-flex flex-column ga-2">
+      <div v-for="{ kind, files } in kinds" :key="kind">
+        <span class="font-weight-medium">{{ text.kinds[kind] }} ({{ files.length }}):</span>
+        <span class="text-medium-emphasis"> {{ files.slice(0, 12).join(', ') }}{{ files.length > 12 ? ', …' : '' }}</span>
+      </div>
+      <div v-if="report.entrypoints.length">
+        <span class="font-weight-medium">{{ text.entrypoints }}:</span> {{ report.entrypoints.join(', ') }}
+      </div>
+      <v-alert v-if="missing.length" type="warning" variant="tonal" density="compact" :icon="mdiAlertOutline" :title="text.missing">
+        <v-chip v-for="name in missing" :key="name" size="small" class="mr-1 mt-1" :text="name" />
+      </v-alert>
+      <div v-else-if="report.imports.length" class="d-flex align-center ga-1 text-success">
+        <v-icon :icon="mdiCheck" size="small" />{{ text.allInstalled }}
+      </div>
+      <v-alert v-if="report.syntax_errors.length" type="error" variant="tonal" density="compact" :title="text.syntaxErrors">
+        {{ report.syntax_errors.map(e => `${e.file}:${e.line ?? '?'} ${e.message}`).join('; ') }}
+      </v-alert>
+      <div v-if="report.skipped.length" class="text-caption text-medium-emphasis">
+        {{ text.skipped }}: {{ report.skipped.map(s => `${s.path} (${text.skippedWhy[s.why]})`).join(', ') }}
+      </div>
+    </v-card-text>
+  </v-card>
+</template>

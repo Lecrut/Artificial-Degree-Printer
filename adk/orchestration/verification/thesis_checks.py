@@ -19,11 +19,14 @@ from adk.tools.verification.ref_compiler import (
     DOUBLED_BACKSLASH_FIX,
     ESCAPED_NEWLINE,
     ESCAPED_NEWLINE_FIX,
+    FOREIGN_SCRIPT,
+    FOREIGN_SCRIPT_FIX,
     MATH_OUTSIDE_MATH,
     MATH_OUTSIDE_MATH_FIX,
     bare_math_commands,
     doubled_backslashes,
     escaped_newlines,
+    foreign_words,
 )
 
 _CHAPTER_HEADING = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
@@ -45,6 +48,23 @@ def chapter_sections(thesis_text: str) -> dict[int, str]:
 _SECTION_HEADING = re.compile(r"^###\s+(\d+\.\d+)\b", re.MULTILINE)
 
 
+# Words of a section the writer is asked for (`seed_writer.md`, §LV.5), shown to the thesis reviewer beside the count.
+SECTION_WORDS = {"paper": (400, 600)}
+THESIS_SECTION_WORDS = (800, 1100)
+
+
+def section_words(chapters: dict[int, str]) -> dict[str, int]:
+    """Section number (`N.k`) -> words of its text, for every numbered section of the chapters."""
+    counted: dict[str, int] = {}
+    for chapter in chapters.values():
+        heads = list(_SECTION_HEADING.finditer(chapter))
+        for i, m in enumerate(heads):
+            end = heads[i + 1].start() if i + 1 < len(heads) else len(chapter)
+            line_end = chapter.find("\n", m.end())
+            counted[m.group(1)] = len(chapter[line_end if 0 <= line_end < end else end: end].split())  # the title is not text
+    return counted
+
+
 def text_problem_findings(thesis_text: str) -> dict[int, list[str]]:
     """The whole-document text problems (`ref_compiler.TEXT_PROBLEMS`) placed: chapter -> findings naming the section
     and the passage. Found over the whole thesis, a bare `\\times` of chapter 4 failed chapter 5 three times, and its
@@ -57,6 +77,7 @@ def text_problem_findings(thesis_text: str) -> dict[int, list[str]]:
             (DOUBLED_BACKSLASH, doubled_backslashes(chapter)),
             (MATH_OUTSIDE_MATH, bare_math_commands(chapter)),
             (ESCAPED_NEWLINE, escaped_newlines(chapter)),
+            (FOREIGN_SCRIPT, foreign_words(chapter)),
         ):
             for offset, command in located:
                 section = next((s for start, s in reversed(heads) if start <= offset), "")
@@ -66,7 +87,9 @@ def text_problem_findings(thesis_text: str) -> dict[int, list[str]]:
             line_start = chapter.rfind("\n", 0, offset) + 1
             line_end = chapter.find("\n", offset)
             passage = chapter[max(line_start, offset - 80): min(line_end if line_end >= 0 else len(chapter), offset + 60)]
-            fix = {DOUBLED_BACKSLASH: DOUBLED_BACKSLASH_FIX, MATH_OUTSIDE_MATH: MATH_OUTSIDE_MATH_FIX}.get(problem, ESCAPED_NEWLINE_FIX)
+            fix = {
+                DOUBLED_BACKSLASH: DOUBLED_BACKSLASH_FIX, MATH_OUTSIDE_MATH: MATH_OUTSIDE_MATH_FIX, FOREIGN_SCRIPT: FOREIGN_SCRIPT_FIX,
+            }.get(problem, ESCAPED_NEWLINE_FIX)
             commands = sorted({c for _, c in located})
             message = texts.text_problem_in_section(number, section, problem, commands, passage.strip(), fix)
             found.setdefault(number, []).append(Finding(message, kind=TEXT, file=THESIS_FILE, chapter=number, section=section, passage=passage.strip()))

@@ -60,7 +60,7 @@ def _staged(tmp_path: Path, answers: dict[str, Any], choice: str | None = None):
     orch._call_planning_agent = agent
     asked: list[dict[str, Any]] = []
     if choice is not None:
-        orch.ask_author = lambda _question, options, by, _context: asked.append({"options": options, "by": by}) or choice
+        orch.ask_author = lambda _question, options, by, _context, **_kw: asked.append({"options": options, "by": by}) or choice
     return orch, calls, asked
 
 

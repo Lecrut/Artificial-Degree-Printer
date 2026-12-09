@@ -5,13 +5,15 @@ import { formatDate } from '#shared/utils/format'
 import { labels } from '~/utils/labels'
 
 // The questions tab of the live view: the one waiting for an answer, then every question of the run with its answer.
-defineProps<{ question: HumanQuestion | null, history: HumanExchange[], sending: boolean, error: string | null }>()
+defineProps<{ question: HumanQuestion | null, task: string | null, history: HumanExchange[], sending: boolean, error: string | null }>()
 const emit = defineEmits<{ answer: [choice: string] }>()
 </script>
 
 <template>
   <div class="d-flex flex-column ga-4">
-    <LiveQuestionCard :question="question" :sending="sending" :error="error" @answer="choice => emit('answer', choice)" />
+    <!-- A pause ("Eksportuj i wstrzymaj") is answered with the author's LaTeX and notes, not with an option alone. -->
+    <LivePauseCard v-if="question?.kind === 'pause' && task" :question="question" :task="task" :sending="sending" :error="error" @answer="choice => emit('answer', choice)" />
+    <LiveQuestionCard v-else :question="question" :sending="sending" :error="error" @answer="choice => emit('answer', choice)" />
     <v-alert v-if="!question" type="info" variant="tonal" :text="labels.experiment.nothingWaiting" />
     <v-card :title="labels.experiment.history">
       <v-card-text v-if="!history.length" class="text-medium-emphasis">{{ labels.experiment.noHistory }}</v-card-text>
@@ -28,6 +30,7 @@ const emit = defineEmits<{ answer: [choice: string] }>()
               size="small"
               :text="option"
             />
+            <v-chip v-if="item.choice && !item.options.includes(item.choice)" color="primary" variant="flat" size="small" class="text-wrap h-auto py-1" :text="labels.experiment.ownAnswerChip(item.choice)" />
             <v-chip v-if="!item.choice" color="warning" size="small" :text="labels.experiment.unanswered" />
           </div>
         </v-list-item>

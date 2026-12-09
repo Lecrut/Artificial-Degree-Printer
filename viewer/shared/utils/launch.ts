@@ -14,18 +14,27 @@ export function taskKey(task: string): LaunchTask | null {
 }
 
 /** Arguments of `main.py` for a request: `--benchmark-task` takes the tasks as a comma-separated list.
- *  `resumeDir`: the folder holding the saved state of the run to continue (one task only). */
-export function launchArgs(request: LaunchRequest, resumeDir?: string): string[] {
+ *  `resumeDir`: the folder holding the saved state of the run to continue (one task or one experiment);
+ *  `feedbackDir`: the author's edited LaTeX and notes for it (`--author-feedback`). */
+export function launchArgs(request: LaunchRequest, resumeDir?: string, feedbackDir?: string): string[] {
   const ask = request.askHuman ? ['--ask-human'] : []
   if (request.thesis) return ['main.py', '--provider', request.provider, '--experiment', request.thesis.name, ...ask]
   const template = request.template ? ['--template', request.template] : []
-  const resume = resumeDir ? ['--resume-from', resumeDir] : []
+  const resume = resumeDir ? ['--resume-from', resumeDir, ...(feedbackDir ? ['--author-feedback', feedbackDir] : [])] : []
+  if (request.experiment) return ['main.py', '--provider', request.provider, '--experiment', request.experiment, ...resume, ...ask]
   return ['main.py', '--provider', request.provider, '--benchmark-task', normalizeTasks(request.tasks).join(','), ...template, ...resume, ...ask]
 }
 
 /** One queue item per suite task: several tasks in one `main.py` ran as a single item and could not be reordered or
  *  removed one by one. An own thesis or a resumed run is one item already. */
 export function splitRuns(request: LaunchRequest): LaunchRequest[] {
-  if (request.thesis || request.resume) return [request]
+  if (request.thesis || request.resume || request.experiment) return [request]
   return normalizeTasks(request.tasks).map(task => ({ ...request, tasks: [task] }))
+}
+
+/** A stopped run to go on from where it stopped (its live sandbox). An own thesis exists already: it is resumed as
+ *  that experiment, not saved anew. */
+export function finishRequest(request: LaunchRequest): LaunchRequest {
+  const target = request.thesis ? { tasks: [], experiment: request.thesis.name, thesis: null } : {}
+  return { ...request, ...target, resume: { source: 'live', ref: 'current' } }
 }

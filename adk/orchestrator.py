@@ -42,10 +42,11 @@ from adk.orchestration.evolution.critic_evolution import PlanEvolutionMixin
 from adk.orchestration.planning.stages import PlanStagesMixin
 from adk.orchestration.run.schedule import SchedulerMixin
 from adk.orchestration.run.author_edits import AuthorEditsMixin
+from adk.orchestration.run.pause import PauseMixin, clear_pause
 from adk.orchestration.building.spec_gate import SpecGateMixin
 from adk.orchestration.recovery.generations import RecoveryMixin
 from adk.orchestration.run.resume import ResumeMixin
-from adk.orchestration.run.snapshots import SnapshotMixin
+from adk.orchestration.run.snapshots import PROMPT_FILE, SnapshotMixin
 from adk.orchestration.recovery.repair import RepairMixin
 from adk.orchestration.verification.thesis_review import ThesisReviewMixin
 
@@ -73,6 +74,7 @@ class NeuroSymbolicOrchestrator(
     ImplementationAuditMixin,
     RedesignMixin,
     RoutingMixin,
+    PauseMixin,
     GatesMixin,
     PlanSpecMixin,
     PlanStagesMixin,
@@ -140,6 +142,11 @@ class NeuroSymbolicOrchestrator(
             kwargs.setdefault("provider", self.provider)
         return call_agent(*args, **kwargs)
 
+    def _set_user_prompt(self, prompt: str) -> None:
+        """The topic every later agent reads, kept in `state/` so a resumed run has the author's answers too."""
+        self.current_user_prompt = prompt
+        (self.state_dir / PROMPT_FILE).write_text(prompt, encoding="utf-8")
+
     def run(
         self,
         user_prompt: str,
@@ -151,15 +158,19 @@ class NeuroSymbolicOrchestrator(
         template_name: str | None = None,
         thesis_type: str | None = None,
         resume: str | None = None,
+        author_feedback: Path | None = None,
     ) -> dict[str, Any]:
         """Execute the full Neuro-Symbolic Harness pipeline: plan, build and verify each task, defend, deliver.
         `resume`: the state of an earlier run (named by this label) is already in place (`adk.benchmarks.resume`); skip
         planning and go on."""
-        self.current_user_prompt = user_prompt
         self.multi_cycle_waves = multi_cycle_waves
         clear_edits(self.state_dir)
+        clear_pause(self.state_dir)
         # Who runs this sandbox: the viewer tells a run killed without its RUN_END from one still thinking.
         self.state_dir.mkdir(parents=True, exist_ok=True)
+        if resume is not None and (self.state_dir / PROMPT_FILE).is_file():
+            user_prompt = (self.state_dir / PROMPT_FILE).read_text(encoding="utf-8")
+        self._set_user_prompt(user_prompt)
         (self.state_dir / "harness.pid").write_text(str(os.getpid()), encoding="utf-8")
         self.logger.log_step(
             "ORCHESTRATOR_START",
@@ -184,11 +195,14 @@ class NeuroSymbolicOrchestrator(
             multi_cycle_waves=multi_cycle_waves,
             tasks=planned["tasks"],
         )
+        # The author's edited LaTeX and notes on a finished (or stopped) run, resumed to take them in (§LXIII.4).
+        if author_feedback is not None:
+            self._take_feedback_folder(state, author_feedback)
         self._print_queue(state.tasks)
 
         while True:
             # Layers 2 -> 3 -> [4] -> 1 -> 2 -> 3 for every task of the current queue generation.
-            for idx, task in self._task_order(state):
+            for idx, task in self._task_order(state):  # pauses between tasks when the author asks (§LXIII)
                 stop = self._execute_task(state, idx, task)
                 if stop is not None:
                     return stop
@@ -202,6 +216,10 @@ class NeuroSymbolicOrchestrator(
 
             # A task that failed for another vertex's fault runs once more when that vertex has been repaired (§XXXII P1).
             if self._requeue_blamed(state):
+                continue
+
+            # A pause asked for while the last task ran: what the author sends back makes tasks, which run first.
+            if self._pause_if_requested(state):
                 continue
 
             # Final defense (Gate 3): code, results and every chapter at once, then the PDF. What fails is routed like
@@ -231,6 +249,11 @@ class NeuroSymbolicOrchestrator(
                 closing = self._finalize_with_gaps({"review_blocking": open_findings}, final_report)
                 return state.outcome(status="COMPLETED_WITH_GAPS", reason="REVIEW_BLOCKING_LEFT", gaps=closing["gaps"], validation_report=final_report)
 
+            # The author reads the thesis the reviewer accepted; their notes go to the reviewer and back into the work.
+            unused = getattr(self, "_author_notes_unused", False)
+            if notes := self._author_review("GATE_3_DEFENSE_APPROVAL", self._thesis_gate_summary(), unused):
+                self._author_notes = notes
+                continue
             if not self._check_hitl_gate(
                 gate_name="GATE_3_DEFENSE_APPROVAL",
                 context_payload={"validation_status": "PASS", "replan_count": state.replan_count},

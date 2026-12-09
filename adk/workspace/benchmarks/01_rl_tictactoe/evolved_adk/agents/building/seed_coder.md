@@ -85,5 +85,3 @@ Optional in any form: `"contract_change": {"reason": "<why a contracted signatur
 Do not include conversational filler or explanatory prose outside the JSON object.
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When implementing a metric or state transition that the plan's specification defines semantically, explicitly verify the mathematical formula and state variables against the specification's description rather than the test cases or local variable names, because tests may validate implementation details or be incomplete, and the specification is the only source of truth for the intended algorithmic behavior.
-- **RULE**: When returning a state from a step function, capture the value immediately after the primary agent's action and before any subsequent environment transitions or opponent moves, because the specification's semantic definition of the observation (e.g., 'before the opponent moves') overrides the logical temptation to return the final state of the entire interaction.

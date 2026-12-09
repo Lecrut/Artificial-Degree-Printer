@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import {
-  mdiAlertOctagonOutline, mdiCancel, mdiCheckAll, mdiClockOutline, mdiCompareHorizontal, mdiFileTreeOutline, mdiMessageTextOutline, mdiRefresh,
+  mdiAlertOctagonOutline, mdiCancel, mdiCheckAll, mdiClockOutline, mdiCompareHorizontal, mdiDownload, mdiFileTreeOutline, mdiMessageTextOutline, mdiRefresh,
 } from '@mdi/js'
 import type { RunRef, TaskSummary } from '#shared/types/run'
 import { runKey } from '#shared/utils/compare'
 import { formatDate, formatDuration } from '#shared/utils/format'
 import { runStatusColor } from '#shared/utils/states'
 import { labels } from '~/utils/labels'
+import { latexApi } from '~/utils/runUrls'
 
 const props = defineProps<{ summary: TaskSummary, at: RunRef }>()
+// LaTeX to download only once the thesis has text (read again when the run ends).
+const { data: files } = useRunFiles(() => props.at, () => props.summary.status)
+const latex = computed(() => props.summary.status !== 'RUNNING' && Boolean(files.value?.latex))
 
 const stats = computed(() => [
   { icon: mdiClockOutline, label: labels.stats.duration, value: props.summary.durationSeconds, format: formatDuration, color: 'warning' },
@@ -42,7 +46,8 @@ const crumbs = computed(() => [
           <CommonStatusChip :status="summary.status" />
           <span class="text-caption text-medium-emphasis">{{ formatDate(summary.started) }}</span>
           <v-btn :to="{ path: '/compare', query: { runs: runKey(at) } }" :prepend-icon="mdiCompareHorizontal" color="primary" variant="tonal" size="small" class="mt-1" :text="labels.nav.compareThis" />
-          <LaunchResumeButton :at="at" />
+          <v-btn v-if="latex" :href="latexApi(at)" download :prepend-icon="mdiDownload" variant="tonal" size="small" class="mt-1" :text="labels.launch.downloadLatex" />
+          <LaunchResumeButton :at="at" :latex="latex" />
         </div>
       </div>
       <v-card-text>

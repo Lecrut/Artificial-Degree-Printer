@@ -12,7 +12,10 @@
 A finding names the part it is about, and only that part is reopened: a module (its dependents are then re-checked
 by code and reopened only if they broke) or the outline (then only the modules whose outline entry changed). A module
 may ask its dependency for what it lacks (`needs`). Every loop has a budget; a module that cannot converge escalates
-once to the outline; after the main critic's rounds an executable plan goes on with the objections logged."""
+once to the outline; after the main critic's rounds an executable plan goes on with the objections logged.
+
+With an author in the run (`ask_author`), the outline (gate 1) and the interfaces (gate 2) are shown to them; their
+notes are findings that outrank the critics and reopen the part they name, until the author approves (9.12)."""
 
 from __future__ import annotations
 
@@ -27,12 +30,13 @@ from adk.orchestration.planning.existing_code import _with_existing
 from adk.orchestration.planning.literature import direction_paper
 from adk.orchestration.planning.outline import (
     changed_modules, dependents, existing_names, kept_as_is, module_entry, module_files, module_order, outline_of, outline_view,
-    outline_violations, provided_name, structure_facts,
+    outline_violations, provided_name, section_facts, structure_facts,
 )
 from adk.orchestration.planning.sketch import sketch_to_source, source_to_sketch
 from adk.orchestration.planning.spec import plan_targets
 from adk.orchestration.planning.tasks import planned_tasks
 from adk.orchestration.planning.phase import _existing_code
+from adk.orchestration.run.gate_summary import interfaces_summary, outline_summary
 from adk.tools.planning import select_planning_tier
 from adk.tools.verification.contract_check import stub_source
 from adk.tools.verification.hypothesis import hypothesis_methods
@@ -74,7 +78,36 @@ class PlanStagesMixin:
         outline, problems = self._outline_stage(plan_payload, existing, None, [])
         if outline is None:
             return {}, {}, problems
-        return self._converge(plan_payload, existing, outline, {}, {})
+        outline = self._outline_by_author(plan_payload, existing, outline)
+        accepted: dict[str, str] = {}
+        reopen: dict[str, list[str]] = {}
+        unused = False
+        while True:
+            plan_out, interfaces, blockers = self._converge(plan_payload, existing, outline, accepted, reopen)
+            notes = [] if blockers else self._author_review("GATE_2_METHODOLOGY_APPROVAL", interfaces_summary(interfaces), unused)
+            if not notes:
+                return plan_out, interfaces, blockers
+            # The outline in force after the stages (an escalation may have revised it).
+            outline = outline_of({**plan_out["outline"], "thesis_type": plan_out.get("thesis_type"), "template_name": plan_out.get("template_name")}) or outline
+            findings = texts.author_gate_notes(notes)
+            named = [rel for rel in module_files(outline) if rel.lower() in notes[0].lower() or Path(rel).name.lower() in notes[0].lower()]
+            for rel in named:
+                reopen[rel] = reopen.get(rel, []) + findings
+            unused = False
+            if not named:  # about no module by name: the outline decides what changes
+                revised, _ = self._outline_stage(plan_payload, existing, outline, findings)
+                unused = revised is None
+                if revised is not None:
+                    outline = self._revise_outline(outline, revised, accepted, reopen)
+
+    def _outline_by_author(self, plan_payload: dict[str, Any], existing: dict[str, str], outline: dict[str, Any]) -> dict[str, Any]:
+        """Gate 1: the outline the author approved, revised by their notes as often as they have any."""
+        unused = False
+        while notes := self._author_review("GATE_1_OUTLINE_APPROVAL", outline_summary(outline), unused):
+            revised, _ = self._outline_stage(plan_payload, existing, outline, texts.author_gate_notes(notes))
+            unused = revised is None
+            outline = revised or outline
+        return outline
 
     def _converge(
         self, plan_payload: dict[str, Any], existing: dict[str, str], outline: dict[str, Any],
@@ -163,7 +196,8 @@ class PlanStagesMixin:
             if not problems and critic_left and attempt < OUTLINE_ROUNDS:
                 verdict = self._critic_review("outline_critic_guard.md", {
                     "user_prompt": plan_payload.get("user_prompt", ""), "outline": outline_view(candidate),
-                    "structure": structure_facts(candidate), "existing_files": sorted(existing), "review_history": history,
+                    "structure": {**structure_facts(candidate), **section_facts(candidate, plan_payload.get("thesis_type"))},
+                    "existing_files": sorted(existing), "review_history": history,
                     **{k: plan_payload.get(k) for k in _CRITIC_KEYS},
                     **({"literature": plan_payload["literature"]} if plan_payload.get("literature") else {}),  # judges the baseline
                 }, plan_targets(module_files(candidate)))

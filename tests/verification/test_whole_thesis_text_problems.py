@@ -28,6 +28,15 @@ def test_a_text_problem_is_placed_in_its_chapter_and_section():
     assert "5 \\times 3 pomiarów" in finding  # the passage, so the writer finds it; `$a \times b$` is math
 
 
+def test_letters_of_another_script_are_found_and_polish_or_greek_are_not():
+    thesis = "## Rozdział 1: Wstęp\n### 1.1 Cel\nZażółć gęślą jaźń, współczynnik α oraz naïve café.\n\n### 1.2 Wyniki\nWyniki данных pokazują 结果.\n"
+
+    [finding] = text_problem_findings(thesis)[1]
+
+    assert finding.startswith("thesis.md, Chapter 1, section 1.2 -- Letters of another script")
+    assert "данных, 结果" in finding
+
+
 def test_another_chapters_text_problem_does_not_fail_this_chapter_and_sends_that_one_back(tmp_path: Path):
     orch = _orch(tmp_path)
     chapters = [{"index": 1, "title": "Wstęp", "focus": "cel"}, {"index": 2, "title": "Wnioski", "focus": "teza"}]

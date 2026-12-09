@@ -16,7 +16,7 @@ from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
 from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE, BLUEPRINT_FILE, read_json_or  # noqa: E402
 from adk.benchmarks.llm_logging import export_task_llm_interactions  # noqa: E402
-from adk.benchmarks.experiment import DEFINITION_FILE, gate_by_human, interview  # noqa: E402
+from adk.benchmarks.experiment import DEFINITION_FILE, interview  # noqa: E402
 from adk.benchmarks.resume import discard_staged, restore_run_state, stage_source  # noqa: E402
 from adk.benchmarks.tasks import BENCHMARK_TASKS, BenchmarkTaskSpec, get_benchmark_task  # noqa: E402
 from adk.core.connection import LLMConnectionManager  # noqa: E402
@@ -213,6 +213,7 @@ def run_benchmark_suite(
     resume_from: str | Path | None = None,
     specs: list[BenchmarkTaskSpec] | None = None,
     ask_human: bool = False,
+    author_feedback: str | Path | None = None,
 ) -> dict[str, Any]:
     """Run the self-expanding ADK benchmark suite, producing runnable code, LaTeX, HTML, and PDFs per task.
 
@@ -220,7 +221,8 @@ def run_benchmark_suite(
     without it the provider's model answers. The suite itself never knows which.
 
     `resume_from` (one task only): a sandbox or result folder of an earlier run (`adk.benchmarks.resume`); the task
-    continues from its state instead of planning from scratch.
+    continues from its state instead of planning from scratch. `author_feedback` (with `resume_from`): a folder with the
+    author's edited LaTeX and notes (`run/pause.FEEDBACK_*`), taken in as the run resumes.
 
     `specs` replaces `task_keys` with tasks that are not in the suite (an experiment, `benchmarks/experiment`).
     `ask_human`: the author answers in the viewer: the interviewer's questions before planning, the research direction,
@@ -241,8 +243,8 @@ def run_benchmark_suite(
     sandbox_parent = bench_out_root / "_evolved_adk_state"
     staged_resume: Path | None = None
     if resume_from is not None:
-        if not task_keys or len(task_keys) != 1:
-            raise ValueError("resume_from needs exactly one benchmark task")
+        if len(specs or task_keys or []) != 1:
+            raise ValueError("resume_from needs exactly one task (a benchmark task or an experiment)")
         staged_resume = stage_source(resume_from)  # the sandbox is wiped below, and the source may be it
 
     selected_specs: list[BenchmarkTaskSpec] = specs or (
@@ -298,6 +300,11 @@ def run_benchmark_suite(
                 restored = restore_run_state(staged_resume, evolved_adk_dir)
                 continue_llm_steps_after(int(restored["last_step"]))
                 print(f"    WZNOWIENIE ze stanu ({restored['kind']}): {restored['files']} plików w przestrzeni roboczej", flush=True)
+            # Who runs this sandbox, before the interview: a run waiting on the author's answer writes nothing for
+            # minutes, and without its PID the viewer took it for dead (`runEndMarker.markDeadRun`) once it lost the
+            # process (a viewer restart) and wrote it a false RUN_END STOPPED.
+            (evolved_adk_dir / "state").mkdir(parents=True, exist_ok=True)
+            (evolved_adk_dir / "state" / "harness.pid").write_text(str(os.getpid()), encoding="utf-8")
             sandbox_ws = evolved_adk_dir / "workspace"
             # Live per-task logs (harness_process.log, agent_trace.jsonl) in the task's own logs/ folder; it is
             # copied to benchmarks/<slug>/logs/ with the workspace and survives a run that dies mid-task.
@@ -319,7 +326,6 @@ def run_benchmark_suite(
                 include_docs=True,
                 provider=resolved_provider,
                 interactive_gates=False,
-                gate_approval_callback=gate_by_human(evolved_adk_dir) if ask_human else None,
                 ask_author=author_channel(evolved_adk_dir / "state") if ask_human else None,
             )
 
@@ -336,6 +342,7 @@ def run_benchmark_suite(
                     template_name=effective_template,
                     thesis_type=effective_thesis_type,
                     resume=Path(resume_from).name if staged_resume is not None else None,
+                    author_feedback=Path(author_feedback) if author_feedback and staged_resume is not None else None,
                 )
             except Exception as exc:  # noqa: BLE001 - a crashed run must still leave a status and its artifacts
                 import traceback

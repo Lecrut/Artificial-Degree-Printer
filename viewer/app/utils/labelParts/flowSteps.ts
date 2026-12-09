@@ -64,6 +64,11 @@ export const flowSteps: Record<string, FlowText> = {
   d_pass: { label: 'Zadanie przeszło?', note: 'Weryfikacja przeszła bez błędów: wierzchołek dostaje stan verified.' },
   d_more: { label: 'Są kolejne zadania w kolejce?', note: 'Kolejka jest wykonywana do końca; zadanie nieudane nie zatrzymuje reszty, tylko blokuje swoje zależne.' },
   j_queue1: queue,
+  s_pause: {
+    label: 'Eksportuj i wstrzymaj',
+    note: 'Gdy autor kliknie „Eksportuj i wstrzymaj”, harness kończy bieżące zadanie, składa pracę do LaTeX-a (wartości wpisane, komentarze %% adk: przy podrozdziałach) i czeka. Autor pobiera zip, wgrywa poprawiony LaTeX i dopisuje uwagi albo klika „Kontynuuj bez uwag”. Zmieniony podrozdział (porównanie z eksportem) staje się zadaniem pisarza tylko na ten podrozdział: poprawki autora wchodzą do thesis.md wiernie i są potem chronione.',
+  },
+  j_pause: { ...queue, label: '↩ Poprawki i uwagi autora do kolejki' },
   d_failed: {
     label: 'Są nieudane wierzchołki?',
     note: 'Po przejściu kolejki harness sprawdza hipergraf: wierzchołek failed oznacza, że autor i naprawy nie dały rady.',

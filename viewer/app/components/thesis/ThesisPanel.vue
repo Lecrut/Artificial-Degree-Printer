@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { RunFiles, RunRef } from '#shared/types/run'
 
-const props = defineProps<{ at: RunRef, files: RunFiles }>()
-const { compiled, html, results, figures, pdf, pending, error, refresh, hasCompiled } = useThesis(() => props.at, () => props.files)
+// `stamp`: changes when the run moves on (live), and the thesis, results and figures are read again.
+const props = defineProps<{ at: RunRef, files: RunFiles, stamp?: unknown }>()
+const { compiled, html, results, figures, pdf, pending, error, refresh, hasCompiled } = useThesis(() => props.at, () => props.files, () => props.stamp)
 </script>
 
 <template>

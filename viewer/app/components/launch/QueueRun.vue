@@ -16,10 +16,10 @@ const end = computed(() => {
   if (run.stopped) return { text: q.stopped, color: 'warning' }
   return { text: q.exit(run.exitCode ?? null), color: run.exitCode === 0 ? 'success' : 'error' }
 })
-// A benchmark task that did not end on its own can go on from its saved state (an own thesis cannot be resumed yet).
+// A benchmark task or an own thesis that did not end on its own can go on from its saved state.
 const finishable = computed(() => {
   const run = props.run as Partial<FinishedRun>
-  return Boolean(run.endedAt && !run.error && run.exitCode !== 0 && !props.run.request.thesis && props.run.request.tasks.length === 1)
+  return Boolean(run.endedAt && !run.error && run.exitCode !== 0 && (Boolean(props.run.request.thesis) || props.run.request.tasks.length === 1))
 })
 </script>
 

@@ -129,6 +129,33 @@ def test_a_pytest_finding_shows_the_call_that_passed_the_argument(tmp_path: Path
     assert "called from" not in repair_findings([direct], tmp_path)[0].text  # the test itself called the code
 
 
+def test_a_failed_assert_shows_the_values_it_compared(tmp_path: Path):
+    """01 of 8.12: pytest printed `assert -1.0 == 0.0`, the tester was told only `failed`, and never learned that the
+    reward was a loss (its "draw" board was already won by X); 45 minutes and two redesigns of a correct module."""
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/test_env.py").write_text(
+        "def test_draw():\n    reward = -1.0\n    assert reward == 0.0\n\n\ndef test_len():\n    xs = [1, 2]\n    assert len(xs) == 3\n\n\n"
+        "def test_msg():\n    assert 1 == 2, 'should be a draw'\n",
+        encoding="utf-8",
+    )
+    issue = (
+        "Pytest failure:\n================================== FAILURES ===================================\n"
+        "________________________________ test_draw ________________________________\n"
+        "tests/test_env.py:3: in test_draw\n    assert reward == 0.0\nE   assert -1.0 == 0.0\n"
+        "________________________________ test_len _________________________________\n"
+        "tests/test_env.py:8: in test_len\n    assert len(xs) == 3\nE   assert 2 == 3\nE    +  where 2 = len([1, 2])\n"
+        "________________________________ test_msg _________________________________\n"
+        "tests/test_env.py:12: in test_msg\n    assert 1 == 2, 'should be a draw'\nE   AssertionError: should be a draw\nE   assert 1 == 2\n"
+        "=========================== short test summary info ===========================\n"
+    )
+    draw, length, msg = (f.text for f in repair_findings([issue], tmp_path))
+    assert draw == "test_draw: assert -1.0 == 0.0"
+    assert length == "test_len: assert 2 == 3 (where 2 = len([1, 2]))"
+    assert msg == "test_msg: AssertionError: should be a draw (assert 1 == 2)"
+    huge = issue.replace("E   assert -1.0 == 0.0", "E   assert [" + ", ".join(["0.5"] * 400) + "] == []")
+    assert len(next(f.text for f in repair_findings([huge], tmp_path) if "test_draw" in f.text)) < 260
+
+
 def test_the_used_part_of_an_interface_is_the_named_definitions_with_their_docstrings():
     from adk.orchestration.building.interface_view import used_part
 

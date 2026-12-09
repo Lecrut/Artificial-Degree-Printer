@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from adk.core.human import accepted_answer
 from adk.core.models import read_json_state, write_json_state
+from adk.orchestration import agent_texts as texts
 
 
 class GatesMixin:
@@ -88,12 +90,31 @@ class GatesMixin:
         self._record_evolution_event({"type": "HITL_TRIGGERED", "gate": gate_name, "question": question})
         return False
 
-    def _ask_author(self, question: str, options: list[str], asked_by: str, context: dict[str, Any] | None = None) -> str | None:
-        """The author's choice among `options`, or None when nobody answers in this run (no viewer, a benchmark)."""
+    def _author_review(self, gate: str, summary: str, unused_notes: bool = False) -> list[str]:
+        """The author's notes on a stage of the work, [] when they approve it. Without an author in the run (a
+        benchmark, `ask_author` None) nothing is asked: `_check_hitl_gate` decides as before. Notes never stop the
+        run: the caller sends them back into the stage they are about and asks again."""
+        if self.ask_author is None:
+            return []
+        options = [texts.GATE_APPROVE, texts.GATE_NOTES]
+        choice = self.ask_author(texts.gate_question(gate, unused_notes), options, gate, {}, details=summary, free_text=True)
+        if choice == texts.GATE_APPROVE:
+            self.logger.log_event("AUTHOR_APPROVED", gate=gate)
+            return []
+        if choice == texts.GATE_NOTES:
+            choice = self.ask_author(texts.gate_notes_question(gate), [], gate, {}, details=summary, free_text=True)
+        self.logger.log_event("AUTHOR_NOTES", gate=gate, notes=choice)
+        return [choice]
+
+    def _ask_author(
+        self, question: str, options: list[str], asked_by: str, context: dict[str, Any] | None = None, free_text: bool = False,
+        details: str = "",
+    ) -> str | None:
+        """The author's choice among `options` (or, with `free_text`, their own words), or None when nobody answers in
+        this run (no viewer, a benchmark)."""
         if self.ask_author is None:
             return None
-        choice = self.ask_author(question, options, asked_by, context or {})
-        return choice if choice in options else None
+        return accepted_answer(self.ask_author(question, options, asked_by, context or {}, details=details, free_text=free_text), options, free_text)
 
     def _shout_problem_stop(self, reason: str) -> None:
         """Console and process log. A stop because of a problem must be impossible to miss."""

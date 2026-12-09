@@ -59,7 +59,8 @@
 - **Dynamiczne planowanie rozdziałów:** Zamiast narzucać sztywne 6 rozdziałów w kodzie Pythona, to **`task_planner` w Warstwie 1** projektuje strukturę pracy (`planned_chapters`) dopasowaną do tematu i typu pracy (np. inżynierska, magisterska, artykuł naukowy).
 - **Zapis blueprintu:** Zaplanowana struktura jest utrwalana w `adk/state/academic_blueprint.json` jako `table_of_contents` dla wykonawców Warstwy 2 (`seed_writer`).
 - **Kompaktowy prompt planera:** Do agenta `task_planner` trafia wyłącznie zwięzłe `domain_context` (dziedzina, metryki, baselines, sugerowane sekcje), co eliminuje przeciążenie kontekstu i gwarantuje stabilny zwrot DAG zadań `tasks: [T1..T5]`.
-- **Punkty kontrolne HITL:** `GATE_1_OUTLINE_APPROVAL` (teza i struktura rozdziałów) oraz `GATE_2_METHODOLOGY_APPROVAL` (architektura).
+- **Punkty kontrolne HITL:** `GATE_1_OUTLINE_APPROVAL` (teza i struktura rozdziałów, po zarysie) oraz `GATE_2_METHODOLOGY_APPROVAL` (interfejsy modułów). Z autorem w przebiegu (`--ask-human`) uwagi autora wracają do zarysu albo do nazwanego modułu, a bramka pyta ponownie; nie zatrzymują przebiegu.
+- **Eksportuj i wstrzymaj (w trakcie przebiegu, §LXIII):** przycisk na stronie live; harness kończy bieżące zadanie, daje pracę w LaTeX-u do pobrania i czeka. Autor wgrywa poprawiony LaTeX (przeciągnij i upuść) i dopisuje uwagi albo klika „Kontynuuj bez uwag”. Zmienione podrozdziały wracają do `thesis.md` jako zadania pisarza tylko na te podrozdziały; uwagi rozdziela agent `author_feedback_triage` (tekst albo przeprojektowanie modułu).
 
 ### Faza 2: Wykonanie Zadań w Porządku Research-First (Layer 2)
 Każde zadanie operuje atomowo na dokładnie jednym węźle hipergrafu z `adk/state/hypergraph_matrix.json`:

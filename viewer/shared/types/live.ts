@@ -51,6 +51,16 @@ export interface LaunchRequest {
   askHuman?: boolean
   /** An own thesis instead of the suite tasks: saved as an experiment and run with `main.py --experiment`. */
   thesis?: OwnThesis | null
+  /** An experiment that exists already, resumed (with `resume`) instead of a suite task. */
+  experiment?: string | null
+  /** With `resume`: the author's edited LaTeX (`POST /api/feedback` gave its id) and notes, taken in as the run resumes. */
+  feedback?: AuthorFeedback | null
+}
+
+/** „Wznów z poprawkami” (`main.py --author-feedback`): the dropped file, if any, and the author's notes. */
+export interface AuthorFeedback {
+  id: string | null
+  notes: string
 }
 
 export interface LaunchStatus {

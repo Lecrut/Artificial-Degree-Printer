@@ -1,10 +1,12 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { LaunchRequest, LaunchStatus } from '#shared/types/live'
+import { EXPERIMENT_NAME } from '#shared/utils/experiment'
 import { LAUNCH_TASKS, normalizeTasks } from '#shared/utils/launch'
+import { feedbackDir, parseFeedback } from './authorFeedback'
 import { ownThesis, saveThesis } from './experiments'
 import { startLaunch } from './launcher'
-import { SNAPSHOT_FILE, resumeDir } from './resumeSource'
+import { SNAPSHOT_FILE, resumeDir, resumeSlug } from './resumeSource'
 
 const PROVIDERS = new Set(['mock', 'ollama', 'cabbage', 'google'])
 const TEMPLATES = new Set(['thesis_plodz', 'paper_ieee'])
@@ -18,6 +20,17 @@ export function parseLaunch(body: Partial<LaunchRequest> | null | undefined): La
     if (!thesis || !PROVIDERS.has(String(body.provider))) throw createError({ statusCode: 400, statusMessage: 'Name, title, document or provider is not valid' })
     return { tasks: [], provider: body.provider!, template: null, askHuman: Boolean(body.askHuman), thesis }
   }
+  if (body?.experiment) {
+    // An own thesis that exists already: only resumed (its definition is read again from its folder).
+    const from = body.resume
+    const valid = EXPERIMENT_NAME.test(String(body.experiment)) && PROVIDERS.has(String(body.provider)) && from
+      && SOURCES.has(from.source) && REF.test(from.ref) && (from.source === 'git') === (from.ref !== 'current') && (from.snapshot === undefined || SNAPSHOT_FILE.test(from.snapshot))
+    if (!valid) throw createError({ statusCode: 400, statusMessage: 'An experiment is only resumed, from a known run' })
+    return {
+      tasks: [], provider: body.provider!, template: null, askHuman: Boolean(body.askHuman), experiment: String(body.experiment),
+      resume: { source: from.source, ref: from.ref, ...(from.snapshot ? { snapshot: from.snapshot } : {}) }, feedback: parseFeedback(body.feedback),
+    }
+  }
   const requested = Array.isArray(body?.tasks) ? body.tasks.map(String) : []
   const tasks = normalizeTasks(requested)
   const known = requested.every(task => (LAUNCH_TASKS as readonly string[]).includes(task))
@@ -30,7 +43,7 @@ export function parseLaunch(body: Partial<LaunchRequest> | null | undefined): La
   const snapshotOk = from.snapshot === undefined || SNAPSHOT_FILE.test(from.snapshot)
   const valid = tasks.length === 1 && SOURCES.has(from.source) && REF.test(from.ref) && (from.source === 'git') === (from.ref !== 'current') && snapshotOk
   if (!valid) throw createError({ statusCode: 400, statusMessage: 'Resume needs one task and a known run' })
-  return { ...request, resume: { source: from.source, ref: from.ref, ...(from.snapshot ? { snapshot: from.snapshot } : {}) } }
+  return { ...request, resume: { source: from.source, ref: from.ref, ...(from.snapshot ? { snapshot: from.snapshot } : {}) }, feedback: parseFeedback(body?.feedback) }
 }
 
 /** Start a parsed request now: an own thesis is saved as an experiment first, a resumed run gets its state folder. */
@@ -40,11 +53,15 @@ export async function runLaunch(request: LaunchRequest): Promise<LaunchStatus> {
     return startLaunch(request)
   }
   if (!request.resume) return startLaunch(request)
-  const dir = await resumeDir(request.resume, request.tasks[0]!)
+  const target = { key: request.tasks[0], experiment: request.experiment }
+  const dir = await resumeDir(request.resume, target)
   // A run stopped before its plan was ready (at its first agent call) saved nothing to go on from: `main.py
   // --resume-from` refused it in half a second ("no state/hypergraph.json") and "finish" did nothing. It starts anew.
   // (a sandbox keeps it in `state/`, a result folder in `evolved_adk/state/`, as `adk/benchmarks/resume.py` reads them)
   const exists = (path: string) => stat(join(dir, path, 'hypergraph.json')).then(() => true, () => false)
   const planned = dir.endsWith('.zip') || await exists('state') || await exists('evolved_adk/state')
-  return planned ? startLaunch(request, dir) : startLaunch({ ...request, resume: null })
+  if (!planned) return startLaunch({ ...request, resume: null, feedback: null })
+  // „Wznów z poprawkami”: the author's LaTeX is read against the run's own, as it was when they downloaded it.
+  const feedback = request.feedback ? await feedbackDir(request.feedback, request.resume, await resumeSlug(request.resume, target)) : undefined
+  return startLaunch(request, dir, feedback)
 }

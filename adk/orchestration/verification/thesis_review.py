@@ -17,8 +17,9 @@ from adk.core.models import read_json_state
 from adk.hypergraph import save
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE, _declared_vs_measured_metrics, _RunState
-from adk.orchestration.verification.thesis_checks import chapter_sections
+from adk.orchestration.verification.thesis_checks import SECTION_WORDS, THESIS_SECTION_WORDS, chapter_sections, section_words
 from adk.tools.building.literature_engine import current_year, load_papers, planner_view
+from adk.orchestration.run.gate_summary import thesis_summary
 from adk.tools.building.thesis_layout import ABSTRACT_FILE
 from adk.tools.verification.hypothesis import hypothesis_status
 from adk.tools.verification.ref_compiler import compile_symbolic_references
@@ -35,7 +36,7 @@ _SECTION_TYPES = ("edit_section", "missing_literature")
 _METHOD_TYPES = ("new_experiment", "change_method")
 # F5 (§LVII.6): what makes a finding blocking is decided here, not by how many there are. Fewer findings than the round
 # before is not a thesis without defects; the loop goes on blocking ones and the review is accepted when none is left.
-BLOCKING_KINDS = ("contradicts_results", "missing_element", "unsupported_claim", "method_error")
+BLOCKING_KINDS = ("contradicts_results", "missing_element", "unsupported_claim", "method_error", "author_request")
 _CHAPTER = re.compile(r"(?:thesis\.md)?#?ch(?:apter)?\s*(\d+)", re.IGNORECASE)
 
 
@@ -95,7 +96,9 @@ class ThesisReviewMixin:
         if not self.include_docs or not thesis.is_file():
             return False
         rounds = getattr(self, "_review_rounds", 0)
-        if rounds >= MAX_REVIEW_ROUNDS:
+        # The author's notes at gate 3 (9.12) are read in a round of their own, past the budget: the author asked.
+        notes = getattr(self, "_author_notes", [])
+        if rounds >= MAX_REVIEW_ROUNDS and not notes:
             self.logger.log_event("THESIS_ACCEPTED_OVER_REVIEW", rounds=rounds)
             return False
         h = self._project_h()
@@ -103,7 +106,7 @@ class ThesisReviewMixin:
         modules = {v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")}
         method_allowed = rounds < METHOD_CHANGE_ROUNDS
         unanswered: list[str] = []
-        accepted, findings = self._read_thesis(sections, modules, method_allowed, unanswered)
+        accepted, findings = self._read_thesis(sections, modules, method_allowed, unanswered, notes)
         # The red team reads in the same round (§LX.2 pt 5), its findings take the same routes, rounds and stop
         # (§XLII.3.7: in 02 of 28.11 it said five times "the proposed method scores 0, the thesis calls it better" at the
         # defense, and nobody acted).
@@ -129,6 +132,10 @@ class ThesisReviewMixin:
             self.logger.log_event("THESIS_REVIEW_NO_LITERATURE", round=rounds + 1, dropped=len(uncitable))
             findings = [f for f in findings if f["type"] != "missing_literature"]
         self._review_rounds = rounds + 1
+        if notes:
+            self._author_notes = []
+            self._author_notes_unused = not any(f.get("blocking") for f in findings)
+            self.logger.log_event("AUTHOR_NOTES_READ", round=rounds + 1, notes=notes, findings=sum(bool(f.get("blocking")) for f in findings))
         # F5: minor findings are the author's report, never a round of revision; the verdict alone accepts nothing.
         if minor := [f for f in findings if not f.get("blocking")]:
             self.logger.log_event("THESIS_REVIEW_MINOR", round=rounds + 1, findings=minor)
@@ -143,12 +150,12 @@ class ThesisReviewMixin:
         # Converging means fewer findings: 18, 16, 15, 18 in 02 of 4.12 — every round rewrote and found as much anew.
         counts = getattr(self, "_review_counts", []) + [len(findings)]
         self._review_counts = counts
-        if len(counts) > REVIEW_ROUNDS_WITHOUT_FEWER and counts[-1] >= counts[-1 - REVIEW_ROUNDS_WITHOUT_FEWER]:
+        if not notes and len(counts) > REVIEW_ROUNDS_WITHOUT_FEWER and counts[-1] >= counts[-1 - REVIEW_ROUNDS_WITHOUT_FEWER]:
             self.logger.log_event("THESIS_REVIEW_NO_PROGRESS", round=rounds + 1, counts=counts)
             return False
         # The places, not the wording: a model rephrases the same finding every round, and "no progress" never matched.
         signature = sorted({(f["type"], f["where"]) for f in findings})
-        if signature == getattr(self, "_review_signature", None):
+        if not notes and signature == getattr(self, "_review_signature", None):
             self.logger.log_event("THESIS_REVIEW_NO_PROGRESS", round=rounds + 1)
             return False
         self._review_signature = signature
@@ -194,13 +201,17 @@ class ThesisReviewMixin:
             findings += [f for f in found if f not in findings]
         return findings
 
-    def _read_thesis(self, sections: dict[int, str], modules: set[str], method_allowed: bool, unanswered: list[str]) -> tuple[bool, list[dict[str, str]]]:
+    def _read_thesis(
+        self, sections: dict[int, str], modules: set[str], method_allowed: bool, unanswered: list[str], author_notes: list[str] | None = None,
+    ) -> tuple[bool, list[dict[str, str]]]:
         """One reading of the whole thesis when it fits the model's context; otherwise every chapter on its own and the
         whole condensed (each chapter's opening and close), merged: accepted only when every part is (§XLI.11: a long
         thesis overflowed the 32k window, and the provider cuts the *start* of the prompt — the reviewer's instructions)."""
         payload = {**self._review_payload(sections), "can_change_method": method_allowed}
         if settled := getattr(self, "_review_settled", []):
             payload["settled"] = settled
+        if author_notes:
+            payload["author_notes"] = author_notes
         prompt = self.agents_dir / "verification" / "thesis_reviewer.md"
         if len(json.dumps(payload, ensure_ascii=False)) <= REVIEW_PAYLOAD_CHARS:
             parts = [payload]
@@ -236,6 +247,8 @@ class ThesisReviewMixin:
             "thesis": compiled.get("compiled_text") or "",
             "chapters": [{k: c[k] for k in ("title", "role") if c.get(k)} for c in chapters],
             "words_per_chapter": {n: len(text.split()) for n, text in sorted(sections.items())},
+            "words_per_section": section_words(sections),
+            "section_words_guidance": list(SECTION_WORDS.get(str(blueprint.get("thesis_type") or ""), THESIS_SECTION_WORDS)),
             "results": (self.workspace_dir / RESULTS_FILE).read_text(encoding="utf-8") if (self.workspace_dir / RESULTS_FILE).is_file() else "",
             "abstract": (self.workspace_dir / ABSTRACT_FILE).read_text(encoding="utf-8") if (self.workspace_dir / ABSTRACT_FILE).is_file() else "",
             "figures": sorted(p.name for p in (self.workspace_dir / "figures").glob("*")) if (self.workspace_dir / "figures").is_dir() else [],
@@ -245,12 +258,22 @@ class ThesisReviewMixin:
             "modules": sorted(v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")),
         }
 
+    def _thesis_gate_summary(self) -> str:
+        """What the author reads at gate 3 beside the thesis itself (`gate_summary.thesis_summary`)."""
+        thesis = self.workspace_dir / THESIS_FILE
+        blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
+        status = hypothesis_status(blueprint.get("hypothesis") if isinstance(blueprint, dict) else None, self.workspace_dir / RESULTS_FILE)
+        chapters = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")) if thesis.is_file() else {}
+        return thesis_summary(chapters, self._planned_chapter_titles(), status and f"{status.get('status')} — {status.get('why', '')}".rstrip(" —"))
+
     def _literature_cards(self) -> list[dict[str, Any]]:
         return load_papers(self.workspace_dir)
 
-    def _send_back(self, state: _RunState, findings: list[dict[str, str]], round_no: int) -> None:
+    def _send_back(self, state: _RunState, findings: list[dict[str, str]], round_no: int, by_author: bool = False) -> None:
         """A section's findings become one writer task per chapter; a finding about the method or the experiment
-        fails that module with the finding in its history, and the re-plan takes it from there."""
+        fails that module with the finding in its history, and the re-plan takes it from there. `by_author`: the
+        author's edits and notes of a pause (`run/pause.py`), tasks `P{n}_*` of the author, not a review round."""
+        prefix = f"P{round_no}" if by_author else f"V{round_no}"
         by_chapter: dict[str, list[dict[str, str]]] = {}
         for f in findings:
             if f["type"] in _SECTION_TYPES:
@@ -258,20 +281,23 @@ class ThesisReviewMixin:
         h = self._project_h()
         for i, (target, items) in enumerate(sorted(by_chapter.items()), 1):
             notes = [f"{f['problem']} — {f['fix']}" for f in items]
+            # The author's edits name their sections exactly; the TeX diff they carry is no place to read numbers from.
+            exact = sorted({int(k) for f in items for k in f.get("sections") or []}) if all(f.get("sections") for f in items) else None
             state.tasks.append({
-                "task_id": f"V{round_no}_{i}", "target_node": target, "assigned_agent": "seed_writer", "status": "TODO",
-                "description": texts.review_section_task(target, notes),
-                "review_round": round_no,
+                "task_id": f"{prefix}_{i}", "target_node": target, "assigned_agent": "seed_writer", "status": "TODO",
+                "description": (texts.author_section_task if by_author else texts.review_section_task)(target, notes),
+                **({"by_author": True} if by_author else {"review_round": round_no}),
+                **({"revise_sections": exact} if exact else {}),
             })
             if h is not None and target in h.vertices:  # the sections it names are open again (§LVIII.4)
-                self._remember_in_sections(h, target, f"V{round_no}_{i}", notes)
+                self._remember_in_sections(h, target, f"{prefix}_{i}", [f["problem"] for f in items] if exact else notes)
         if h is not None:
             save(h, self.hypergraph_path)
         for i, f in enumerate((f for f in findings if f["type"] not in _SECTION_TYPES), 1):
             module = f["where"] or self._entry_file() or ""
-            task = {"task_id": f"V{round_no}_M{i}", "target_node": module}
+            task = {"task_id": f"{prefix}_M{i}", "target_node": module}
             issue = (texts.review_code_bug_issue if f["type"] == "code_bug" else texts.review_method_issue)(f["type"], f["problem"], f["fix"])
             self._remember_verdict(module, task["task_id"], [issue])
             self._mark_failed({"failed_file": module, "issues": [issue]}, task)
-        self.logger.log_event("THESIS_SENT_BACK", round=round_no, chapters=sorted(by_chapter),
+        self.logger.log_event("THESIS_SENT_BACK", round=round_no, by_author=by_author, chapters=sorted(by_chapter),
                               modules=sorted({f["where"] or "experiment" for f in findings if f["type"] not in _SECTION_TYPES}))

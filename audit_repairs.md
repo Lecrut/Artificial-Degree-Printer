@@ -64,6 +64,7 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-12-06 | **Audyt XXXII — przebieg 01–04 z 5.12 (`cabbage`, `qwen3.8:27b`, pierwszy po §LVII.9) → §LVIII** | 4/4 `COMPLETED_WITH_GAPS`; 02 zatrzymane przez fałszywe `MAGIC_NUMBER` (`d[2]`); 01: plan z `epsilon` jako atrybutem i metodą; 04: FedAvg dodaje pełne wagi jak różnice (strata 11.4, wariancja 1e-30), recenzent to widzi, ale nie ma drogi do kodu; F6 nierozstrzygnięte przez nazwy metod | **wdrożone 2026-12-06 (§LVIII.5): H1, H2, H4, podrozdziały jako wierzchołki H; H3 odłożone** |
 | 2026-12-06 | **Przegląd XXXIII — treść promptów agentów → §LIX** | badacze nie szukają (robi to kod) i dublują pisarza; `code_auditor` sprawdza to, co kod, a semantycznych błędów nikt nie łapie przed recenzją; `symbolic_auditor`, `remediation_planner`, `sota_researcher` martwe lub przestarzałe; czerwony zespół sprzeczny z recenzentem; HITL architekta nie dociera do viewera | **wdrożone (§LIX.3)** |
 | 2026-12-06 | **Przegląd XXXIV — drogi naprawy → §LX** | pięć dróg naprawy (szybka, przeplanowanie, zadania recenzji, cykl naprawy, kolejka z audytu); dwie ostatnie zgadują cel z tekstu uwag: obrona 01 z 5.12 naprawiała cały `thesis.md` jednym wywołaniem (`ANSWER_CUT_OFF`), `Q1_PDF` w 04 celował w całą pracę przy błędzie w rozdziale 2 | **wdrożone (§LX.3)** |
+| 2026-12-08 | **Audyt XXXV — przebieg 8.12 → §LXI** | 01: zły test (plansza „remisu” już wygrana), znaleziska pytesta bez wartości `assert`; 02: zakleszczenie audytora kodu z `IMPORT_OUTSIDE_SPEC`; 03: błąd TikZ wskazany przy złej linii | wartości `assert` w znaleziskach wdrożone (§LXI.2); 02 i 03 otwarte (§LXI.3) |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -6679,3 +6680,135 @@ Po zmianie porażka ma trzy drogi: **A** szybka naprawa u autora (bez zmian), **
 9. **Dokumentacja:** `CODEBASE_MAP.md` (naprawa, obrona, `generations`, `schedule`, `document_audit`, bez `repair_cycle.py`), `documentation/architecture.md`, `documentation/workflow.md`, `viewer/ARCHITECTURE.md`.
 
 **Do sprawdzenia w przebiegu na żywo:** `FINDINGS_ROUTED` — czy uwagi obrony trafiają do rozdziałów, a nie do `Q<n>_THESIS`; błąd PDF z rozdziałem → zadanie tego rozdziału z `compile_pdf`; moduł po szybkich naprawach od razu w przeplanowaniu; liczba wywołań czerwonego zespołu w rundach recenzji i czy jego uwagi idą do rozdziałów.
+
+# §LXI. Audyt XXXV — przebieg 01–04 z 8.12 (`cabbage`, `qwen3.8:27b`, commit `2fd9e79`)
+
+## §LXI.1. Ustalenia (logi, kod przebiegu, `scripts/progress.py`)
+
+1. **01 — zły test, winny poprawny moduł.** `tests/test_environment.py::test_step_draw` ustawia planszę „remisu” `[1,1,2,1,2,2,1,2,0]`, na której X ma już kolumnę 0-3-6 (`check_winner` → `X` przed ruchem). `environment.py` słusznie zwraca `REWARD_LOSE`. Harness obwiniał moduł (`TASK_DEFERRED blamed: environment.py`), dwa przeprojektowania (`REDESIGN_APPLIED` ×2) i 4 przeplanowania przez ~45 min, potem `RUN_STOPPED` „przeplanowanie bez postępu”. `TEST_REVIEW` był dwa razy, tester zostawił tę samą planszę.
+2. **Znaleziska z pytesta bez wartości (błąd harnessu).** `findings._from_pytest` brał tylko linie `E   …Error/Exception`; przy gołym `assert` pytest pisze `E   assert -1.0 == 0.0`, a agent dostawał `test_step_draw: failed`. ~1/3 znalezisk pytesta w commitach benchmarków to samo „failed”. W 01 wartość −1.0 (przegrana) wskazywała na rozstrzygniętą planszę.
+3. **02 — zakleszczenie dwóch reguł.** Audytor kodu (`CODE_AUDIT setting_outside_parameters`) każe przenieść próg głosowania `0.5` do `parameters.py`; import `MAJORITY_RATIO` odrzuca `IMPORT_OUTSIDE_SPEC` (nie ma go w interfejsie), lokalnej stałej koder nie dodał; przeplanowania 4–6 bez `interfaces_changed`. Uwaga audytora jest przy tym wątpliwa: `0.5` w głosowaniu większościowym to definicja metody, nie ustawienie.
+4. **03 — błąd LaTeX-a wskazuje nie tę linię.** `\node (heap, below=of init)` (powinno być `\node[below=of init] (heap)`) daje `No shape named heap`, który LaTeX zgłasza przy `\draw … (heap)`; pisarz trzy razy poprawiał `\draw`. Kontrola rozdziału nie kompiluje, więc przechodziła; obrona zawracała rozdział (`FINDINGS_ROUTED` ×3, stan `stale` z etykietą `by: POINTER_BROKEN`, choć to błąd PDF) → „audyt plików się nie zmienił”, brak PDF.
+5. **04** zatrzymany z viewera (`RUN_END STOPPED`, 13:47 UTC, w trakcie wywołania pisarza) — nie porażka harnessu.
+6. **Trend (`scripts/progress.py`, 20 commitów):** drabina etapów 02 i 03: 3 → 6, 01 bez zmian (3; nigdy kod w całości `verified` ani metody hipotezy w CSV); praca 2–3× dłuższa; recenzent zaakceptował raz (02, 7.12); cofnięć `verified` w kodzie przybywa; czas do pierwszych danych bez poprawy. Praca 01 z 8.12: ~9900 słów, 0 cytowań.
+
+## §LXI.2. Wdrożone (2026-12-08)
+
+1. **Wartości `assert` w znalezisku** (`verification/findings.py`, `_with_assert_values`): bez linii wyjątku znalezisko niesie `assert …` z pytesta i ewentualne `where …` (`test_len: assert 2 == 3 (where 2 = len([1, 2]))`); przy `AssertionError: komunikat` dochodzi `(assert …)`; przycięte do 160 znaków. Odcisk „ten sam błąd” (`failure_kinds._issue_signature`, `plik:reguła` z surowego raportu) i atrybucja (`attribution.py`) bez zmian. Test: `tests/building/test_what_a_builder_is_shown.py::test_a_failed_assert_shows_the_values_it_compared`. Wynik: pytest 731 passed; `ruff` czysto.
+2. **Metryki:** `scripts/progress.py` po audycie — `1st%` ściśle (bez FAIL i odrzuceń od startu zadania; `repair_attempts` zaniża przez `TEST_REVIEW`), rysunki różne zamiast wzmianek, słowa prozy (bez listy braków, wskaźników, powtórzeń akapitów), cofnięcia rozbite na kod i rozdziały.
+
+## §LXI.3. Otwarte (czekają na decyzję)
+
+- 02: pierwszeństwo między `setting_outside_parameters` a `IMPORT_OUTSIDE_SPEC` — przeplanowanie poszerza interfejs albo audytor nie blokuje stałej, której interfejs nie przewiduje.
+- 03: przy `No shape named X` wskazać pisarzowi definicję węzła X albo kompilować rozdział przy jego kontroli; etykieta `POINTER_BROKEN` dla błędu PDF.
+
+**Do sprawdzenia w przebiegu na żywo:** czy po zmianie §LXI.2.1 testerzy przy porażce `assert` zmieniają oczekiwanie/dane testu zamiast przeprojektowania modułu (mniej `TASK_DEFERRED` + `REDESIGN_STARTED` po `pytest:assert`).
+
+# §LXII. Autor w pętli: rozmowa zamiast pytań zamkniętych, uwagi zamiast „wstrzymaj” (2026-12-09)
+
+## §LXII.1. Zgłoszenie użytkownika
+
+Zrzut zakładki Pytania: „Bramka promotora GATE_2_METHODOLOGY_APPROVAL: czy zatwierdzasz ten etap? Wstrzymanie kończy przebieg.” — bez treści, którą się zatwierdza, z wyborem tylko między zatwierdzeniem a zabiciem przebiegu (`HITL_PAUSED`). Użytkownik: pytania mają być co najmniej tak/nie, a podstawowo ABC z możliwością wpisania własnej odpowiedzi; agent dopytuje, aż zrozumie, także o preferencje (styl kodu itd.); zatwierdzenia mają być dobrze przedstawione, a odmowa ma prowadzić do dalszych pytań i poprawy, nie do końca przebiegu — „celem jest jak najlepsza praca, nie kończenie w połowie”.
+
+## §LXII.2. Wdrożone
+
+- **Kanał** (`core/human.py`): pytanie ma `details` (markdown: co autor ocenia) i `free_text` (własna odpowiedź obok opcji); `accepted_answer` — opcja albo niepuste słowa, gdy pytanie na nie pozwala. `HUMAN_ASKED` niesie oba pola. `AuthorChannel` przyjmuje `details`/`free_text`; `_ask_author(..., free_text=)` w `run/gates.py`.
+- **Wywiad** (`benchmarks/experiment.interview`): rundy; agent dostaje `conversation` (pytania z odpowiedziami) i zwraca `understood` + pytania (≤3 na rundę, 2–4 opcje, tak/nie = 2 opcje, każde z własną odpowiedzią); koniec, gdy rozumie albo nie pyta. `MAX_ROUNDS = 8` to bezpiecznik na model, który nigdy nie mówi „rozumiem”. Prompt `topic_interviewer.md` przepisany: badanie **i** preferencje autora co do kodu (styl, paradygmat, biblioteki) i pracy (ton, nacisk, rysunki); dopytywanie przy niejasnej lub sprzecznej odpowiedzi. Odpowiedzi trafiają do tematu, który czytają planista, koderzy i pisarze (`builder` → `user_prompt`).
+- **Bramki** (`run/gates._author_review`, `run/gate_summary.py`): z autorem w przebiegu (`ask_author`) bramka pokazuje w `details` to, co się zatwierdza — GATE_1: teza, porównanie, hipoteza, metryki, rozdziały z podrozdziałami, moduły (po zarysie, **przed** interfejsami); GATE_2: interfejsy modułów jako kod; GATE_3: rozdziały z liczbą słów i status hipotezy. Opcje „Zatwierdzam” / „Mam uwagi” (→ pytanie „co zmienić”, sam tekst) albo od razu własne słowa. Uwagi (`texts.author_gate_notes`, „przeważają nad krytykiem”):
+  - GATE_1 → `_outline_stage` z uwagami (rewizja zarysu), pytanie ponownie (`stages._outline_by_author`);
+  - GATE_2 → moduł nazwany w uwadze jest otwierany ponownie (`reopen`), bez nazwy — rewizja zarysu; potem `_converge` i pytanie ponownie;
+  - GATE_3 → `_author_notes` czyta recenzent w osobnej rundzie, także po wyczerpaniu `MAX_REVIEW_ROUNDS`; każda uwaga = blokujące znalezisko `blocking_kind: author_request` (nowe w `BLOCKING_KINDS` i prompcie `thesis_reviewer.md`), drogi jak w recenzji (rozdział → pisarz, metoda/kod → moduł). Bez kontroli „brak postępu” w tej rundzie. Uwagi, z których recenzent nic nie zrobił → `_author_notes_unused` i następne pytanie bramki mówi o tym autorowi.
+  - Bez autora (benchmark) nic się nie zmienia: `_check_hitl_gate` jak dotąd. `gate_by_human`, `GATE_REJECT` usunięte; runner nie podaje już `gate_approval_callback` przy `--ask-human`. Zdarzenia `AUTHOR_APPROVED`, `AUTHOR_NOTES`, `AUTHOR_NOTES_READ`.
+- **Wybór kierunku** i **HITL architekta** też przyjmują własne słowa: własny kierunek = `{title, proposal, builds_on: "none: …"}` (zarys nie musi opierać bazy na pracy z puli).
+- **Viewer:** `LiveQuestionCard` — `details` przez `renderMarkdown` w przewijanym polu, przyciski opcji, pole tekstowe (Ctrl+Enter / ikona wysyłania); `answerQuestion` przez `acceptedAnswer` (`shared/utils/human.ts`, 400 dla pustej odpowiedzi); historia pokazuje własną odpowiedź jako chip.
+- **Testy:** `tests/orchestration/test_author_at_the_gates.py` (uwagi do zarysu → rewizja i ponowne pytanie, „Mam uwagi” → pytanie o treść, zarys i interfejsy w `details`; uwaga z nazwą modułu otwiera tylko ten moduł; bez autora nikt nie jest pytany; uwagi do pracy → recenzent ponad budżet → rozdział odesłany; uwagi bez skutku → informacja przy następnej bramce), `test_experiments_with_the_author.py` (rundy z własną odpowiedzią i dopytaniem, bezpiecznik, `accepted_answer`), architekt (własne słowa przyjęte, puste nie), viewer `acceptedAnswer`. Mock wywiadu: jedna runda, potem `understood`.
+
+## §LXII.3. Otwarte
+
+- Nie sprawdzone na żywo: czy qwen dopytuje sensownie i kończy (`understood`) przed bezpiecznikiem; jak długie są `details` bramki 2 przy wielu modułach.
+- Uwagi do GATE_2 trafiają do modułu tylko po nazwie pliku w tekście; uwaga opisowa („klasa agenta…”) idzie przez zarys.
+- Wygląd karty nie obejrzany w przeglądarce (viewer nie był uruchomiony).
+
+# §LXIII. „Eksportuj i wstrzymaj”, import LaTeX-a z uwagami, kontekst pytań; rozdział odesłany = poprawka (2026-12-09)
+
+## §LXIII.1. Zgłoszenie użytkownika
+
+Brakuje przycisku, który wstrzymuje przebieg i daje pobrać gotowy LaTeX, a potem pozwala wgrać go z poprawkami (przeciągnij i upuść) i wpisać, co się nie podoba; zmiany i uwagi od razu ocenione, przeplanowanie i dalej — albo „kontynuuj bez uwag”. Pytania na starcie są bez kontekstu: nie widać, na jakiej podstawie są propozycje, nie ma linków do artykułów. Przy okazji (analiza 02/03 z 8.12): podział pisania na podrozdziały nie działa w ścieżce odesłania — rozdział cofnięty przez `_requeue_stale_chapters` szedł ścieżką pierwszego pisania (bez znacznika naprawy) i był pisany od nowa w całości (03: 3.1 i 3.2 po 7 razy, cztery razy w `D2_6` przez jeden błąd TikZ „No shape named heap”; 02: 10 z 16 podrozdziałów dwa razy). Bez naprawy tego pierwszy nieaktualny wskaźnik skasowałby poprawki autora.
+
+## §LXIII.2. Wdrożone
+
+- **§LXIII.0 — odesłany rozdział = poprawka podrozdziałów winnych.** `_requeue_stale_chapters` ustawia `revise_sections` (`run/send_back_scope.sections_at_fault`): podrozdział, w którego tekście jest zmieniony/zepsuty wskaźnik, cytat znaleziska (`passage`) albo pole `section`. Błąd LaTeX-a wskazuje podrozdział z komentarza `%% adk:N.k` nad linią błędu (`factual_audit.pdf_error_section`; `Finding(section=…)` w `_pdf_failure_report` i `_chapter_compile_findings`). Builder: `revise_sections` w zadaniu = ścieżka poprawki; lista niepusta → `revise_section_task` na każdy, pusta → Form B (tylko zmieniane podrozdziały).
+- **Znaczniki w LaTeX-u** (`thesis_layout._body_headings` / `_section_marks`): przed `\section` z numerem z `### N.k` komentarz `%% adk:N.k`, przed `\chapter` — `%% adk:N` (token przechodzi przez escaping, potem staje się komentarzem). Kompilacja bez zmian.
+- **Pauza** (`run/pause.py`): `state/pause_request.json` → w `_task_order` między zadaniami i w pętli obrony `_pause_if_requested`: eksport `state/export/praca.zip` (`_thesis_latex` + `compile_symbolic_references` + `_sanitize_unresolved_latex_tags`, bib, rysunki, pliki klasy), pytanie `ask_human(kind="pause")` z podsumowaniem pracy w `details`. Proces żyje i czeka — działa też dla własnej pracy (której nie da się wznowić `--resume-from`). Pauza nie wymaga `--ask-human`.
+- **Import** (`run/author_import.py`): `.tex` albo zip (`thesis.tex` lub jedyny `.tex`, opcjonalnie `references.bib`, który zastępuje bib przebiegu, gdy różny). `split_marked` dzieli po znacznikach, `changed_parts` porównuje z eksportem (białe znaki bez znaczenia): zmieniony podrozdział/początek rozdziału → diff; preambuła, bibliografia, usunięty lub nowy znacznik → uwaga, bez zgadywania.
+- **Ocena i trasy:** każda zmiana autora → znalezisko `edit_section` z `sections` → `_send_back(by_author=True)` → zadanie `P<n>_<i>` (`by_author`, `revise_sections`, opis `texts.author_section_task` z diffem i „przenieś wiernie, wartości zostają wskaźnikami”). Uwagi → nowy agent `verification/author_feedback_triage.md` (tylko umiejscawia, nie ocenia racji autora) → `review_findings` → te same trasy: tekst → pisarz, metoda/kod → `_mark_failed` → przeprojektowanie. Uwaga, której agent nie umieścił → `_author_notes` dla recenzji końcowej. Zadania autora nie zużywają `VERTEX_BUDGET`.
+- **Ochrona poprawek autora:** sekcja zapisana zadaniem `by_author` dostaje `last_writer.author_edited` (trwałe przez kolejne zapisy); jej późniejsze poprawki niosą `texts.AUTHOR_EDITED_SECTION` (zachowaj sformułowania autora, tylko edycje).
+- **Kontekst pytań:** `_ask_author(details=)`. Kierunek badań: `gate_summary.directions_summary` — każdy kierunek z luką, propozycją, hipotezą, metryką i pracą bazową jako link `[Tytuł (rok)](url)`, plus przeczytany stan wiedzy z linkami. Wywiad: pole `why` pytania (już w prompcie) pokazane jako „Dlaczego pytam”. Architekt: `rationale` i agent, który nie daje rady.
+- **Viewer:** `LivePauseButton` (+ „wstrzymam po bieżącym zadaniu”), `LivePauseCard` (pobierz zip, strefa przeciągnij-i-upuść / klik, chip pliku z usunięciem, uwagi, „Wyślij poprawki i kontynuuj” / „Kontynuuj bez uwag”), `POST /api/live/pause`, `GET /api/live/export`, `POST|DELETE /api/live/import`, `shared/utils/authorImport.ts`, `formatBytes`. Diagram przepływu: `s_pause` → `author_feedback_triage` → powrót do kolejki.
+- **Testy:** `tests/orchestration/test_pause_and_author_import.py` (znaczniki po escapingu, podział i diff, zip, sekcja błędu PDF, sekcje winne, odesłanie z `revise_sections`, builder pisze tylko 3.2, „Kontynuuj bez uwag” bez pracy i z gotowym zipem, poprawka + uwaga → zadania `P1_*` na właściwych sekcjach, linki kierunków), `test_experiments_with_the_author.py` (`why` → `details`), viewer `authorImport.test.ts`.
+
+## §LXIII.3. Otwarte
+
+- Nie sprawdzone na żywo: kompilacja pobranego zipu poza harnessem (tectonic), wygląd karty pauzy, jak wiernie qwen przenosi diff LaTeX-a do Markdowna.
+- Zmiana w tabeli wyników / rysunkach dołożonych przez szablon trafia do ostatniego podrozdziału rozdziału wyników (są w jego części), a nie do danych.
+- Pauza w trakcie planowania (przed kolejką) czeka do pierwszego zadania; planowanie ma własne pytania bramek.
+- Punkty 2–3 z analizy 8.12 (za mało podrozdziałów w planie, za krótkie podrozdziały) — bez zmian, czekają na decyzję.
+
+## §LXIII.4. Uwagi po wdrożeniu (9.12): „Wznów od tego stanu” i poprawki po końcu przebiegu
+
+- „Wznów od tego stanu” znika, gdy przebieg trwa (`useRunGoing`) — wznawianie biegnącego nie ma sensu.
+- Skończony przebieg: „Pobierz LaTeX” (zip jak przy pauzie) i w oknie wznowienia strefa na poprawiony LaTeX + uwagi → `main.py --resume-from … --author-feedback <folder>` → `_take_feedback_folder` przed kolejką: te same trasy co przy pauzie (`P<n>_*`, triage uwag, przeprojektowanie). LaTeX bez znaczników (sprzed §LXIII) → różnica całości jako jedna uwaga. Własną pracę też da się wznowić (`--experiment --resume-from`).
+- Sprawdzone na mocku na kopii 02 (osobny `output_root`): `[POPRAWKI AUTORA] 0 zmienionych części, 2 uwag` → `AUTHOR_FEEDBACK_TAKEN sent_back` → `P1_1` na rozdziale 1 → przeprojektowanie `R1_*` → `COMPLETED_WITH_GAPS`.
+- Otwarte: przy wznowieniu własnej pracy odpowiedzi z wywiadu mogą nie wrócić do tematu (temat czytany od nowa z `experiment.json`).
+
+# §LXIV. Własny projekt przy starcie: przeciągnij-i-upuść albo GitHub, audyt bez instalowania (2026-12-09)
+
+## §LXIV.1. Zgłoszenie użytkownika
+
+Podawanie nazwy folderu w `adk` przy własnej pracy jest niewygodne — ma się dać upuścić pliki albo podać GitHuba, a harness ma je skopiować, zaudytować i sprawdzić, czy są wszystkie paczki. Decyzje: GitHub = `git clone` tylko publicznych; paczki — tylko raport, bez instalowania; kod = istniejący projekt (brownfield), dane do przestrzeni roboczej, notatki/szkic (md, tex) jako materiał autora.
+
+## §LXIV.2. Wdrożone
+
+- `adk/benchmarks/intake.py`: `extract_zip` (bez wyjścia poza folder, zdejmuje jeden folder główny jak w zipie GitHuba), `project_files` (rodzaje `code`/`tests`/`config`/`data`/`notes`/`unreadable`/`other`; pomija `.git`, `.venv`, `node_modules`…, sekrety `.env`/klucze, pliki >2 MB, >400 plików), `audit` (importy z AST minus lokalne i stdlib, `missing_imports` przez `find_spec`, zadeklarowane w `requirements*.txt`/`pyproject.toml` i niezainstalowane, błędy składni, punkty wejścia) → `report.json`; CLI `python -m adk.benchmarks.intake <folder>`.
+- `experiment_spec`: `"input"` w `experiment.json` → `initial_workspace_files` (kod, testy, zależności, dane; `task_type="evolution"`) i `author_material` w temacie (co jest, czego brak — „nie używaj, zastąp zainstalowanymi”, notatki autora ≤12k znaków). Przy wznowieniu pliki nie są wgrywane ponownie (stan z `--resume-from`).
+- Viewer: strefa upuszczania (zip albo wiele plików) i pole GitHub w formularzu własnej pracy, raport audytu `LaunchIntakeReport`, endpointy `/api/intake/upload` i `/api/intake/github`, kopia do `experiments/<nazwa>/input` przy starcie. `adk/workspace/intake/` w `.gitignore`.
+- Testy: `tests/orchestration/test_own_project_intake.py` (rodzaje i sekrety, audyt braków i składni, zip-slip, CLI, spec z `input`, limit notatek), viewer `intake.test.ts` (adres GitHub, ścieżki plików). Sprawdzone ręcznie: klon `octocat/Hello-World` + audyt; nieistniejące repo kończy się od razu błędem (bez pytania o hasło).
+
+## §LXIV.3. Otwarte
+
+- PDF i docx są w raporcie jako „nieczytelne” — w środowisku nie ma `pypdf`/`python-docx`; szkic w PDF trzeba podać jako md/tex.
+- Upuszczony folder (nie zip) przeglądarka podaje jako jeden pusty wpis — folder trzeba spakować albo zaznaczyć pliki.
+- `experiments/<nazwa>/input` nie jest w `.gitignore` (jak reszta eksperymentu) — duży projekt autora trafi do commita z wynikami.
+- Nie sprawdzone w przeglądarce (wygląd formularza i raportu).
+
+# §LXV. Viewer, który nie stoi, i przebieg, który przeżywa restart viewera (2026-12-09)
+
+## §LXV.1. Zgłoszenia
+
+Widok na żywo często stał i trzeba było go ręcznie odświeżać. Przycisk „Eksportuj i wstrzymaj” był dostępny przy pustej pracy. Pytania: opcje obok siebie z pierwszą wyglądającą na zaznaczoną, pytania zbyt zamknięte („jakiej metryki” — a może kilku). Panel uruchamiania nieuporządkowany (konsola, start i zatrzymanie razem, kolejka innej szerokości). W trakcie prac przebieg 01 (cabbage, `--ask-human`) padł.
+
+## §LXV.2. Przyczyny i poprawki
+
+- **Stary koniec w nowym przebiegu.** Ponowne uruchomienie zadania kasuje piaskownicę, wznowienie zapisuje `events.jsonl` od nowa (od migawki — krótszy). Strumień cofał offset po cichu, strona doklejała nowe zdarzenia do starych i ostatni `RUN_END STOPPED` zostawał — biegnący przebieg wyglądał na zatrzymany. Teraz `logChunk` rozpoznaje log zapisany od nowa (krótszy albo inna pierwsza linia) i strumień wysyła `run` (strona zaczyna od zera). Test: `shared/utils/events.test.ts`.
+- **Piętrzące się zapytania.** `useLauncher` ×3, `useRunQueue` ×2 i `useHumanQuestion` miały własne `setInterval` bez czekania na odpowiedź. `usePoll`: jeden licznik na adres, bez nakładania się zapytań.
+- **Przebieg 01 padł na `print`.** Edycja `viewer/server/` przeładowała serwer viewera i zamknęła potok wyjścia procesu; następny `print` (drugie pytanie wywiadu) rzucił `OSError [Errno 22]`. Wcześniej strażnik `markDeadRun` dopisał mu fałszywe `RUN_END STOPPED process_gone`, bo `harness.pid` powstawał dopiero w `orchestrator.run()`, po wywiadzie. Poprawki: `core/console.survive_lost_console` (konsola to tylko podgląd), `runner.py` zapisuje `harness.pid` przed wywiadem.
+- **Eksport bez tekstu.** „Pobierz LaTeX” (nagłówek, okno wznowienia) tylko gdy jest `thesis.md` i LaTeX (`RunFiles.latex`, `thesisExport.hasThesisLatex`); „Eksportuj i wstrzymaj” dopiero po pierwszym napisanym fragmencie (`authorImport.thesisWritten`); karta pauzy bez eksportu pokazuje tylko uwagi (`HumanQuestion.exported`).
+- **Pytania.** Opcje jedna pod drugą, nic nie wybrane z góry, „polecane” przy pierwszej, „Wyślij”; `multiple` (pola wyboru), interviewer ma regułę: nie wymuszaj jednej odpowiedzi, gdy opcje się nie wykluczają.
+- **Przebieg przeżywa restart viewera.** `launcher.ts` trzymał proces, konsolę i koniec w pamięci modułu; restart serwera viewera gubił je (brak Zatrzymaj, brak końca dla kolejki), a w dev przez chwilę obsługiwały zapytania dwie kopie modułu (Stop i status widziały różne stany). Teraz stan jest na dysku: wyjście procesu idzie do `viewer/.data/launch.log` (nie potoku), przebieg to rekord `launch.json` (pid, argumenty, `stopped`, `endedAt`), status czyta oba za każdym razem, Zatrzymaj zabija PID z rekordu. Koniec obsługuje raz ta kopia, która przemianuje rekord (`renameSync` → `launch.ending.json`): `exit` procesu albo strażnik co 1 s (proces nie żyje 2 tyknięcia). `runQueue` czyta plik przy każdym wywołaniu, bez pamięci podręcznej.
+- **Panele.** `CommonSidePanel` (jedna szerokość, akcje na dole): Uruchom (formularz w sekcjach `CommonFormSection`), Kolejka, Konsola (stan, wyjście, Zatrzymaj). „Twój projekt”: przełącznik Bez plików / Mam projekt, potem Pliki lub zip / GitHub.
+
+## §LXV.2a. Dalsze poprawki (9.12, po liście otwartych)
+
+- **Wznowienie własnej pracy gubiło odpowiedzi z wywiadu.** Wznowienie pomija wywiad, a temat z odpowiedziami żył tylko w pamięci (`current_user_prompt`). Teraz `orchestrator._set_user_prompt` zapisuje go do `state/user_prompt.md` (też po decyzji autora u architekta). Plik jest w `snapshots.STATE_FILES`, więc trafia do migawek i wznowień, a `run(resume=…)` czyta go zamiast podanego tematu. Test: `tests/orchestration/test_resume_keeps_the_topic.py`.
+- **Obce pismo w tekście.** qwen wtrąca rosyjskie albo chińskie słowa. `ref_compiler.foreign_words`: litera ani łacińska (z diakrytykami), ani grecka, nowy problem tekstu `FOREIGN_SCRIPT`. Kompilator wskaźników go zgłasza, a `thesis_checks.text_problem_findings` umieszcza go w podrozdziale, jak pozostałe problemy tekstu.
+- **Za mało podrozdziałów, za krótkie podrozdziały (analiza 8.12, pkt 2–3).**
+  - Zmierzone: 02 (magisterska) miało 16 podrozdziałów przy wskazówce 22–28; mediana podrozdziału to 536 słów w 01 i 704 w 02 przy 800–1100.
+  - Bez limitów (pamięć „miękkie wskazówki”). Krytyk zarysu dostaje policzone `structure.sections_per_chapter` / `sections_in_all` / `sections_guidance` (`outline.SECTIONS_GUIDANCE`, `section_facts`). Poniżej zakresu blokuje raz, z tematami brakujących podrozdziałów, jak sugestię modularności.
+  - Recenzent pracy dostaje `words_per_section` i `section_words_guidance` (`thesis_checks.section_words`). Podrozdział wyraźnie krótszy, któremu brakuje treści, daje `edit_section` z tym, co dopisać; sama długość to nie ustalenie.
+- **Pliki autora w docx itp.** `intake.note_text` czyta `.docx`, `.odt`, `.pptx` (zip + XML, slajdy w kolejności) i `.ipynb` (komórki markdown i kodu) bez nowych paczek, a `.pdf` przez `pypdf` (dodany do `requirements.txt` za zgodą autora; czytanie kończy się po `MATERIAL_CHARS` znaków, uszkodzony plik daje „nie da się odczytać”). Nieczytelny zostaje tylko stary `.doc`.
+- `.gitignore`: `adk/workspace/experiments/*/input/` (projekt autora, może być prywatny).
+- Zip z LaTeX-em (pauza i viewer) ma `README.txt`: Overleaf → Compiler: XeLaTeX, kompilacja lokalna, nie usuwać `%% adk:`.
+
+## §LXV.3. Sprawdzone
+
+Mock własnej pracy z pytaniami uruchomiony przez API Startu, strona otwarta cały czas bez odświeżania, co 2 s status na stronie porównany z logiem: zero rozjazdów; wywiad, kierunek, bramki 1–3 odpowiedziane przez interfejs; „Eksportuj i wstrzymaj” pojawił się po pierwszym tekście; zip z pauzy skompilował się samodzielnie (tectonic); „Kontynuuj bez uwag”; COMPLETED bez odświeżenia; wznowienie po końcu — strona od razu RUNNING, potem COMPLETED. Restart viewera w trakcie mocka (edycja pliku w `server/`): status i konsola dalej widoczne, Zatrzymaj → `running=false` w 1 s, `RUN_END STOPPED by: viewer` w logu.

@@ -22,7 +22,7 @@ export async function markUnfinishedRun(exitCode: number | null, stopped: boolea
   await appendFile(eventsPath(task), `${JSON.stringify(line)}\n`, 'utf-8')
 }
 
-function processAlive(pid: number): boolean {
+export function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0) // signal 0 only tests that the process exists
     return true

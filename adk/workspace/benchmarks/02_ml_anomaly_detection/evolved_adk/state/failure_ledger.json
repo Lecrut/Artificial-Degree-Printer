@@ -1,19 +1,19 @@
 {
   "failures": [
     {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"src/experiment.py\", \"src/zscore_baseline.py\"], \"examples\": [\"PLAN_CRITIC [src/experiment.py]: The `run_experiment` function is designed to pass output from `generate_synthetic_data` to the detectors, but the dependencies define incompatible data shapes: `generate_synthetic_data` returns samples as numpy arrays of shape `(N_TIMESTEPS, N_CHANNELS)`, whereas `ZScoreDetector.__init__` expects samples as lists of length `N_CHANNELS` (treating each sample as a flat vector of channels), and `RandomSubspaceEnsemble` expects the same flat structure for subspace selection. Fix: Explicitly define the data transformation in the `run_experiment` interface: specify that the experimental loop must flatten or aggregate the time-series samples (e.g., using `np.mean(sample, axis=0)` or treating each timestep as a sample) into a flat list of `N_CHANNELS` floats before passing them to `ZScoreDetector` and `RandomSubspaceEnsemble`. Alternatively, if the detectors are intended to operate on the full time-series, the `depends_on` interfaces for the detectors must be updated to accept `(N_TIMESTEPS, N_CHANNELS)` arrays. Given the detectors' current signatures, the experiment module must handle the reduction from time-series to per-patient or per-timestep flat vectors. Change together: [run_experiment] Update the logic (or documented contract) to map the `(N_TIMESTEPS, N_CHANNELS)` numpy arrays from `generate_synthetic_data` into the flat list-of-floats format required by `ZScoreDetector` and `RandomSubspaceEnsemble` (e.g., by averaging over timesteps or proce\", \"PLAN_CRITIC [src/zscore_baseline.py]: The interface for `ZScoreDetector` assumes input data consists of samples where 'each sample is a list of N_CHANNELS floats' (i.e., shape (N_CHANNELS,)), but the experiment and data generator provide samples as numpy arrays of shape `(N_TIMESTEPS, N_CHANNELS)` (e.g., 100x3), causing a dimension mismatch and likely errors in `predict` or `__init__`. Fix: Update `ZScoreDetector` to handle 2D numpy arrays of shape `(N_TIMESTEPS, N_CHANNELS)` per sample: in `__init__`, flatten all samples to compute global mean/std per channel (or handle the 2D structure directly), and in `predict`, compute Z-scores for each timepoint across channels and return a list of lists or 1D arrays of length `N_TIMESTEPS` for each input sample. Change together: [src/experiment.py] Ensure that the data passed to `ZScoreDetector` matches the updated interface (2D arrays per sample) and that `predict` returns labels in a format compatible with `calculate_metrics` (e.g., flattened 1D lists)..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
-      "injected_rule": "When designing interfaces for data producers and consumers, explicitly specify the shape and format of the data passed between them in the docstrings, and verify that the shapes match across dependencies, because inconsistent data dimensions cause integration failures."
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T9\"], \"examples\": [\"Pytest failure: ..F...                                                                                                                                                                                                                                                                                               [100%]\\n====================================================================================\", \"Pytest failure: ..F...                                                                                                                                                                                                                                                                                               [100%]\\n====================================================================================\"], \"roles\": {\"T9\": \"test\", \"R1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 5, \"after_repair\": 0, \"failed\": 1}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"models/ensemble_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ..F...                                                                                                                                                                                                                                                                                               [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_______________________________________________________________________________________________________________________________________ test_detect_obvious_anomaly _______________________________________________________________________________________________________________________________________\\ntests\\\\test_ensemble_detector.py:41: in test_detect_obvious_anomaly\\n    assert any(prediction)\\nE   assert False\\nE    +  where False = any([False, False, False, False, False, False, ...])\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_ensemble_detector.py::test_detect_obvious_anomaly - assert False\\n1 failed, 5 passed in 0.11s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 3, \"cycle_index\": 8, \"task_id\": \"R1_1\", \"target_node\": \"models/ensemble_detector.py\"}",
+      "injected_rule": "When the task is to implement a detector or classifier that must recognize specific patterns or anomalies, derive the detection threshold and logic parameters from the explicit data characteristics provided in the specification or tests, and validate the logic against the expected positive cases before finalizing, because a heuristic or default threshold that is too strict or generic will fail to identify the targeted signals required by the validation."
     },
     {
       "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"D1_3\", \"R1_1\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [src/experiment.py > run_experiment]: The code passes raw 2D telemetry arrays (individual timesteps) to the detectors instead of transforming the data into flat vectors representing the patient's mean values by averaging over timesteps, as specified in the docstring. Fix: Compute the mean of each patient's telemetry data over the time axis to create a single featu\", \"Task D1_3 on node src/random_subspace_ensemble.py (src/random_subspace_ensemble.py) raised an exception: Code uses names it never defines or imports; nothing from this answer was saved. Fix the places below and return the answer again in the same format:\\n- src/random_subspace_ensemble.py:40: `Z_THRESHOLD` is never defined or imported -- add the import line `from academic_blueprint.parameters impor\"], \"roles\": {\"R1_1\": \"experiment\", \"D1_3\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 5, \"after_repair\": 0, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"src/random_subspace_ensemble.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Task D1_3 on node src/random_subspace_ensemble.py (src/random_subspace_ensemble.py) raised an exception: Code uses names it never defines or imports; nothing from this answer was saved. Fix the places below and return the answer again in the same format:\\n- src/random_subspace_ensemble.py:40: `Z_THRESHOLD` is never defined or imported -- add the import line `from academic_blueprint.parameters import Z_THRESHOLD` at the top of the file\", \"CODE_AUDIT not_the_planned_method [src/random_subspace_ensemble.py > __init__]: The docstring promises to compute per-channel statistics (mean and std) for each random subspace, but the code computes only a single global mean per subspace member (`self._member_means`) and ignores the per-channel structure, which contradicts the plan's description of channel-wise baselines. Fix: Compute and store the mean and standard deviation for each channel within each random subspace, as specified in the docstring. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [src/random_subspace_ensemble.py > __init__]: The threshold is calculated using a hardcoded multiplier `2.0` (line 27) instead of the `Z_THRESHOLD` parameter imported in the planned interface (which is missing in the actual import list but implied by the plan), causing the experiment to not use the intended parameter value. Fix: Import `Z_THRESHOLD` from `academic_blueprint.parameters` and use it as the multiplier for the standard deviation to set the threshold. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 10, \"cycle_index\": 13, \"task_id\": \"D1_3\", \"target_node\": \"src/random_subspace_ensemble.py\"}",
-      "injected_rule": "When implementing a method specified in the interface, explicitly verify that every named transformation or statistical step is performed and that every parameter is imported and used as declared, because a code that merely passes tests without fulfilling the planned logic is not a valid implementation of the interface."
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"D1_1\", \"R1_1\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [models/ensemble_detector.py > RandomSubspaceEnsemble.__init__]: The parameter `window=3` is hardcoded on line 29 instead of being read from the `parameters` module, specifically the defined `ENVELOPE_WINDOW` constant. Fix: Replace the hardcoded value `3` with `ENVELOPE_WINDOW` from the parameters module. (the tests pass; this is what they do not check — keep \", \"CODE_AUDIT setting_outside_parameters [models/ensemble_detector.py > RandomSubspaceEnsemble.predict]: The line `ZScoreDetector(window=ENVELOPE_WINDOW, threshold=1000000000.0).predict(signal_c)` hardcodes the threshold `1000000000.0` instead of using a setting from the parameters module or the standard Z_THRESHOLD. Fix: Replace the hardcoded threshold value with a parameter from the parameters modu\"], \"roles\": {\"R1_1\": \"module\", \"D1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 5, \"after_repair\": 0, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"models/ensemble_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [models/ensemble_detector.py > RandomSubspaceEnsemble.predict]: The line `ZScoreDetector(window=ENVELOPE_WINDOW, threshold=1000000000.0).predict(signal_c)` hardcodes the threshold `1000000000.0` instead of using a setting from the parameters module or the standard Z_THRESHOLD. Fix: Replace the hardcoded threshold value with a parameter from the parameters module or remove the ZScoreDetector call if it is not part of the intended logic (as its output is discarded). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [models/ensemble_detector.py > RandomSubspaceEnsemble.predict]: The docstring promises to compute Z-scores using the `ZScoreDetector` class (or similar dedicated logic), but the implementation discards the output of `ZScoreDetector` (assigned to `pred_c` and then ignored) and manually computes Z-scores inside a loop. Furthermore, the manual calculation includes the current point `t` in the window for the mean and standard deviation (signal_c[t - ENVELOPE_WINDOW:t] excludes t, so the mean/std are past-only, which is correct, BUT the `ZScoreDetector` call suggests the method was intended to use the detector's internal state/logic, not manual numpy ops). More critically, the `ZScoreDetector` is instantiated and called but its result is not used, creating dead code and a mismatch with the 'Implements... aggregates Z-scores' promise if the detector is the intended source of the scores. However, looking closer, the manual calculation is self-consistent. The primary issue is the dead code and the hardcoded threshold in the dead call. Is there a deeper error? The manual calculation `window_slice = signal_c[t - ENVELOPE_WINDOW:t]` uses the previous `ENVELOPE_WINDOW` samples. This is a causal filter. The docstring doesn't specify causal vs non-causal. But the dead code calling a detector with a huge threshold is definitely wrong/buggy. Let's look for a `metric_mismatch` or `hardcoded_result`. The threshold `1000000000.0` is the main `setting_outside_parameters` issue. Is there a `swallowed_error`? No. Is there a `test_fits_code`? `test_detect_obvious_anomaly` injects 1000.0. The manual Z-score calculation: if the signal is standard normal, mean~0, std~1. Z ~ 1000. This exceeds `Z_THRESHOLD` (likely ~3 or 5). So it works. But the code is messy. Let's stick to the clear violation: the hardcoded number `1000000000.0` in `predict`. Fix: Remove the unused `ZScoreDetector` call or, if the detector is intended to be used, replace the manual Z-score calculation with the detector's output and ensure the threshold is read from parameters. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 6, \"cycle_index\": 11, \"task_id\": \"D1_1\", \"target_node\": \"models/ensemble_detector.py\"}",
+      "injected_rule": "When implementing a method that uses auxiliary detectors or helper objects, instantiate them only when their output is used in the calculation, and read all threshold or parameter literals from the specified configuration module, because dead code with hardcoded settings contradicts the plan's intent to cite named constants in the thesis and creates misleading dependencies."
     },
     {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"D1_1\", \"D1_3\"], \"examples\": [\"CODE_AUDIT test_fits_code [tests/test_zscore_baseline.py > test_zscore_detector_predict_normal_data]: The test asserts `p == 0` where `p` is a numpy array, but `p` is expected to be a list of 0s. In Python, `np.array([0, 0]) == 0` evaluates to `array([True, True])`, which is truthy, causing the test to pass even if the function returns an array instead of a scalar or if the logic is incorrect for \", \"CODE_AUDIT test_fits_code [tests/test_random_subspace_ensemble.py > test_predict_length]: The test asserts that the output is a list of integers (`isinstance(label, (int, np.integer))`), but the planned interface and docstring specify that `predict` should return a list of 1D numpy arrays (one per sample/sequence). The test passes because the code returns a flat list of ints, confirming the deviat\"], \"roles\": {\"D1_1\": \"module\", \"D1_3\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 5, \"after_repair\": 0, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"src/random_subspace_ensemble.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT test_fits_code [tests/test_random_subspace_ensemble.py > test_predict_length]: The test asserts that the output is a list of integers (`isinstance(label, (int, np.integer))`), but the planned interface and docstring specify that `predict` should return a list of 1D numpy arrays (one per sample/sequence). The test passes because the code returns a flat list of ints, confirming the deviation from the planned interface rather than testing the promised structure. Fix: Update the test to assert that the output is a list of 1D numpy arrays, matching the planned interface where each element is an array of labels for a sequence. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT test_fits_code [tests/test_random_subspace_ensemble.py > test_detects_injected_anomalies]: The test uses `normal_data` (a flat list of 1D lists) for both training and testing, which does not match the planned data structure (list of 2D arrays representing sequences). The test passes for the current (incorrect) implementation that treats each row as a sample, but it does not verify the method works on the intended sequence-based data structure. Fix: Modify the test to use the planned data structure (list of 2D numpy arrays) to ensure the method correctly handles sequence-based anomaly detection as described in the docstring. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 11, \"cycle_index\": 14, \"task_id\": \"D1_3\", \"target_node\": \"src/random_subspace_ensemble.py\"}",
-      "injected_rule": "When implementing a method that transforms or aggregates structured data, explicitly validate that the output container type and element types strictly match the declared return annotation, because tests may pass vacuously when the implementation deviates from the planned interface structure."
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"T14\", \"V1_2\"], \"examples\": [\"\\\\ref_ast{academic_blueprint/parameters.py:SEEDS}: no code of the experiment reads SEEDS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis.\", \"TYPED_PROJECT_NUMBER [thesis.md, Chapter 3]: these numbers are values of the project typed into the text: 5 (= \\\\ref_ast{academic_blueprint/parameters.py:N_ENSEMBLE_MEMBERS}) in “Każda anomalia jest modelowana jako impuls amplitudowy (spike) o krótkim czasie trwania, trwającym od 1 do 5 kroków czasowych.”. Write the pointer given after each instead of the number: a redesign changes the value and a \"], \"roles\": {\"T14\": \"method\", \"V1_2\": \"method\"}, \"role_record\": {\"introduction\": {\"first_try\": 2, \"after_repair\": 0, \"failed\": 0}, \"literature\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"method\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 1}, \"experiments\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"conclusions\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 3]: these numbers are values of the project typed into the text: 5 (= \\\\ref_ast{academic_blueprint/parameters.py:N_ENSEMBLE_MEMBERS}) in “Każda anomalia jest modelowana jako impuls amplitudowy (spike) o krótkim czasie trwania, trwającym od 1 do 5 kroków czasowych.”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 4, \"cycle_index\": 18, \"task_id\": \"V1_2\", \"target_node\": \"thesis.md#ch3\"}",
+      "injected_rule": "When describing the magnitude or range of a parameter in the text, refer to the specific constant using a pointer and describe its value in qualitative words (e.g., 'a small number of steps'), because typing a numeric value from a constant is a project-specific detail that changes upon refactoring, whereas the conceptual range remains the method's description."
     }
   ],
   "category_log": [
@@ -24,16 +24,10 @@
       "task_id": "outline:0"
     },
     {
-      "cycle": 2,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/experiment.py"
-    },
-    {
       "cycle": 1,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T2"
+      "agent": "seed_tester",
+      "category": "pytest:ValueError",
+      "task_id": "T5"
     },
     {
       "cycle": 2,
@@ -50,190 +44,184 @@
     {
       "cycle": 4,
       "agent": "seed_coder",
-      "category": "run:KeyError",
-      "task_id": "T13"
+      "category": "pytest:assert",
+      "task_id": "T9"
     },
     {
       "cycle": 5,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "T13"
+      "category": "pytest:assert",
+      "task_id": "T9"
     },
     {
       "cycle": 6,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "T13"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T14"
     },
     {
       "cycle": 7,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "R1_1"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T14"
     },
     {
       "cycle": 8,
       "agent": "seed_coder",
-      "category": "generic",
+      "category": "pytest:assert",
       "task_id": "R1_1"
     },
     {
       "cycle": 9,
       "agent": "seed_coder",
-      "category": "generic",
+      "category": "audit:setting_outside_parameters",
       "task_id": "R1_1"
-    },
-    {
-      "cycle": 3,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/zscore_baseline.py"
-    },
-    {
-      "cycle": 4,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/random_subspace_ensemble.py"
     },
     {
       "cycle": 10,
       "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "D1_1"
+      "category": "pytest:assert",
+      "task_id": "R1_1"
     },
     {
       "cycle": 11,
       "agent": "seed_coder",
-      "category": "audit:test_fits_code",
+      "category": "audit:setting_outside_parameters",
       "task_id": "D1_1"
     },
     {
       "cycle": 12,
-      "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "D1_1"
+      "agent": "seed_tester",
+      "category": "pytest:IndexError",
+      "task_id": "D1_2"
     },
     {
       "cycle": 13,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "D1_3"
+      "agent": "seed_tester",
+      "category": "pytest:IndexError",
+      "task_id": "D1_2"
     },
     {
       "cycle": 14,
-      "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "D1_3"
+      "agent": "seed_tester",
+      "category": "pytest:IndexError",
+      "task_id": "D1_2"
     },
     {
       "cycle": 15,
       "agent": "seed_coder",
-      "category": "audit:test_fits_code",
+      "category": "harness",
       "task_id": "D1_3"
     },
     {
       "cycle": 16,
-      "agent": "seed_tester",
-      "category": "pytest:ValueError",
-      "task_id": "D1_2"
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "D1_3"
     },
     {
       "cycle": 17,
-      "agent": "seed_coder",
-      "category": "run:TypeError",
-      "task_id": "D2_3"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_4"
     },
     {
       "cycle": 18,
-      "agent": "seed_coder",
-      "category": "run:ValueError",
-      "task_id": "D2_3"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V1_2"
     },
     {
       "cycle": 19,
-      "agent": "seed_coder",
+      "agent": "seed_writer",
       "category": "generic",
-      "task_id": "D2_3"
+      "task_id": "V1_2"
     },
     {
       "cycle": 20,
       "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V1_1"
+      "category": "harness",
+      "task_id": "V2_3"
     },
     {
       "cycle": 21,
       "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "R4_2"
+      "category": "harness",
+      "task_id": "R4_1"
     },
     {
       "cycle": 22,
       "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "R4_2"
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R4_1"
     },
     {
       "cycle": 23,
       "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "R4_2"
+      "category": "harness",
+      "task_id": "R4_1"
     },
     {
       "cycle": 24,
-      "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "R5_1"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "V1_3"
     },
     {
       "cycle": 25,
-      "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "R5_1"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "V1_3"
     },
     {
       "cycle": 26,
-      "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "R5_1"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "V2_3"
     },
     {
       "cycle": 27,
-      "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "R6_1"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "V2_3"
     },
     {
       "cycle": 28,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R6_1"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "V2_3"
     },
     {
       "cycle": 29,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R6_1"
+      "category": "audit:test_data_leak",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "D2_1"
     }
   ],
   "rules": [
     {
-      "agent": "plan_module",
-      "rule": "When designing interfaces for data producers and consumers, explicitly specify the shape and format of the data passed between them in the docstrings, and verify that the shapes match across dependencies, because inconsistent data dimensions cause integration failures.",
-      "category": "critic",
-      "cycle": 3
+      "agent": "seed_coder",
+      "rule": "When the task is to implement a detector or classifier that must recognize specific patterns or anomalies, derive the detection threshold and logic parameters from the explicit data characteristics provided in the specification or tests, and validate the logic against the expected positive cases before finalizing, because a heuristic or default threshold that is too strict or generic will fail to identify the targeted signals required by the validation.",
+      "category": "pytest:assert",
+      "cycle": 8
     },
     {
       "agent": "seed_coder",
-      "rule": "When implementing a method specified in the interface, explicitly verify that every named transformation or statistical step is performed and that every parameter is imported and used as declared, because a code that merely passes tests without fulfilling the planned logic is not a valid implementation of the interface.",
-      "category": "audit:not_the_planned_method",
-      "cycle": 13
+      "rule": "When implementing a method that uses auxiliary detectors or helper objects, instantiate them only when their output is used in the calculation, and read all threshold or parameter literals from the specified configuration module, because dead code with hardcoded settings contradicts the plan's intent to cite named constants in the thesis and creates misleading dependencies.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 11
     },
     {
-      "agent": "seed_coder",
-      "rule": "When implementing a method that transforms or aggregates structured data, explicitly validate that the output container type and element types strictly match the declared return annotation, because tests may pass vacuously when the implementation deviates from the planned interface structure.",
-      "category": "audit:test_fits_code",
-      "cycle": 14
+      "agent": "seed_writer",
+      "rule": "When describing the magnitude or range of a parameter in the text, refer to the specific constant using a pointer and describe its value in qualitative words (e.g., 'a small number of steps'), because typing a numeric value from a constant is a project-specific detail that changes upon refactoring, whereas the conceptual range remains the method's description.",
+      "category": "document",
+      "cycle": 18
     }
   ]
 }

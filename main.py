@@ -12,6 +12,7 @@ from adk.benchmarks.runner import run_benchmark_suite
 from adk.benchmarks.inputs import TICTACTOE_BENCHMARK_PROMPT
 from adk.benchmarks.tasks import BENCHMARK_TASKS
 from adk.core.connection import LLMConnectionManager
+from adk.core.console import survive_lost_console
 from adk.core.llm_trace import get_llm_telemetry, reset_llm_telemetry
 from adk.core.logger import get_process_logger
 from adk.core.models import reset_runtime_state
@@ -156,6 +157,7 @@ def run_scenario(
 
 
 def main() -> None:
+    survive_lost_console()  # a viewer reload must not kill the run at its next print
     parser = argparse.ArgumentParser(
         description="Neuro-Symbolic Harness (ADK) - Launcher 3 scenariuszy testowych"
     )
@@ -213,8 +215,14 @@ def main() -> None:
     parser.add_argument(
         "--resume-from",
         default=None,
-        help="Wznów jedno zadanie (--benchmark-task) ze stanu wcześniejszego przebiegu: folder piaskownicy "
+        help="Wznów jedno zadanie (--benchmark-task) albo eksperyment (--experiment) ze stanu wcześniejszego przebiegu: folder piaskownicy "
         "(_evolved_adk_state/<zadanie>) albo folder wyników (benchmarks/<zadanie>). Zweryfikowane pliki nie są powtarzane.",
+    )
+    parser.add_argument(
+        "--author-feedback",
+        default=None,
+        help="Z --resume-from: folder z poprawionym przez autora LaTeX-em (import.tex/.zip, exported.tex) i uwagami "
+        "(notes.json); harness porównuje, ocenia i dokłada pracę na starcie wznowienia (viewer: „Wznów z poprawkami”).",
     )
     parser.add_argument(
         "--experiment",
@@ -300,6 +308,8 @@ def main() -> None:
             simulate_agents=simulate,
             specs=[experiment_spec(args.experiment)],
             ask_human=args.ask_human,
+            resume_from=args.resume_from,
+            author_feedback=args.author_feedback,
         )
         print(f"ZAKOŃCZONO EKSPERYMENT {args.experiment}: {suite_res['tasks'][0].get('orchestrator_status')}")
         print(f"Wyniki: {EXPERIMENTS_DIR / args.experiment}")
@@ -317,6 +327,7 @@ def main() -> None:
             simulate_agents=simulate,
             resume_from=args.resume_from,
             ask_human=args.ask_human,
+            author_feedback=args.author_feedback,
         )
         print("=" * 80)
         print(

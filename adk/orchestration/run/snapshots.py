@@ -7,8 +7,12 @@ from __future__ import annotations
 
 import zipfile
 
+# The topic the run works from: the prompt, the author's interview answers and decisions during the run. A resumed
+# run reads it instead of asking again (a resume skips the interview; 9.12 it lost the answers).
+PROMPT_FILE = "user_prompt.md"
 # The run files that make a resumed run continue the same plan.
 STATE_FILES = (
+    PROMPT_FILE,
     "hypergraph.json",
     "task_queue.json",
     "academic_blueprint.json",

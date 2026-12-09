@@ -32,6 +32,10 @@ export const FLOW_NODES: FlowNode[] = [
   node('s_gates', 'step', 0, 14),
   // Building: the next ready task goes to the agent of its file, then to the checks; a module whose tests pass to the code auditor.
   node('s_queue', 'step', 0, 15),
+  // Between two tasks, when the author asked (run/pause): the thesis as LaTeX, their edits and notes back into the queue.
+  node('s_pause', 'step', 1, 15),
+  node('author_feedback_triage', 'agent', 2, 15),
+  node('j_pause', 'jump', 3, 15),
   node('d_type', 'decision', 0, 16),
   node('seed_coder', 'agent', -1, 17),
   node('seed_tester', 'agent', 0, 17),

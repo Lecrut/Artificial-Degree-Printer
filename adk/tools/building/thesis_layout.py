@@ -72,9 +72,22 @@ def _body_headings(body: str, levels: tuple[str, ...]) -> str:
 
     def repl(m: re.Match[str]) -> str:
         cmd = levels[min(len(m.group(1)) - 3, len(levels) - 1)]
-        return f"\\{cmd}{{{_MANUAL_NUMBER.sub('', m.group(2).strip())}}}"
+        numbered = _SECTION_NUMBER.match(m.group(2).strip()) if len(m.group(1)) == 3 else None
+        mark = f"ADKSECTION{numbered.group(1)}x{numbered.group(2)}END\n" if numbered else ""
+        return f"{mark}\\{cmd}{{{_MANUAL_NUMBER.sub('', m.group(2).strip())}}}"
 
     return re.sub(r"^(#{3,})\s+(.+?)\s*$", repl, body, flags=re.MULTILINE)
+
+
+_SECTION_NUMBER = re.compile(r"^(\d+)\.(\d+)\.?\s")
+_SECTION_TOKEN = re.compile(r"^ADKSECTION(\d+)x(\d+)END$", re.MULTILINE)
+SECTION_MARK = "%% adk:"  # `%% adk:3.2` before a section, `%% adk:3` before a chapter: the author's edits map back to thesis.md
+
+
+def _section_marks(tex: str) -> str:
+    """The section tokens of `_body_headings`, after escaping (which would have turned `%` into `\\%`), as comments
+    naming the section of thesis.md (`%% adk:3.2`): an imported, edited TeX maps back to its sections."""
+    return _SECTION_TOKEN.sub(lambda m: f"{SECTION_MARK}{m.group(1)}.{m.group(2)}", tex)
 
 
 def _bracket_citations(body: str, keys: set[str]) -> str:

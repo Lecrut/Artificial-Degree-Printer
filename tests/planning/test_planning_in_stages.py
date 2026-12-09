@@ -476,7 +476,8 @@ def test_the_outline_critic_receives_the_structure_of_the_outline_it_reviews(tmp
     orch = _make_orch(tmp_path)
     _result, calls = _run(orch, _base_plan(), {})
     reviews = [p for a, p in calls if a == "outline_critic_guard"]
-    assert reviews and all(set(p["structure"]) == {"direct_dependencies", "possible_hubs"} for p in reviews)
+    facts = {"direct_dependencies", "possible_hubs", "sections_per_chapter", "sections_in_all", "sections_guidance"}
+    assert reviews and all(set(p["structure"]) == facts for p in reviews)
     assert reviews[0]["structure"]["direct_dependencies"].keys() == {m["file"] for m in reviews[0]["outline"]["modules"]}
 
 

@@ -1,10 +1,10 @@
-"""Centralizes all research parameters for the robust anomaly detection experiment."""
-
-N_CHANNELS: int = 3
-N_TIMESTEPS: int = 100
-N_SAMPLES: int = 200
-N_SEEDS: int = 5
-ANOMALY_RATIO: float = 0.05
+"""Central module holding all research parameters for the anomaly detection experiment: sizes, seeds, repetitions, and detection thresholds."""
+N_CHANNELS: int = 12
+N_TIMESTEPS: int = 1000
+N_ANOMALIES: int = 20
+N_REPETITIONS: int = 3
+SEEDS: list = [0, 1, 2]
+SUBSPACE_SIZE: int = 6
+N_ENSEMBLE_MEMBERS: int = 5
 Z_THRESHOLD: float = 3.0
-ENSEMBLE_SIZE: int = 10
-SUBSPACE_RATIO: float = 0.5
+ENVELOPE_WINDOW: int = 60

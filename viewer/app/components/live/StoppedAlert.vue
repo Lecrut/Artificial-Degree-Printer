@@ -2,6 +2,7 @@
 import { mdiRestart } from '@mdi/js'
 import type { LaunchProvider } from '#shared/types/live'
 import type { RunEvent } from '#shared/types/run'
+import { EXPERIMENT_NAME } from '#shared/utils/experiment'
 import { taskKey } from '#shared/utils/launch'
 import { runProvider } from '#shared/utils/live'
 import { labels } from '~/utils/labels'
@@ -10,21 +11,25 @@ import { labels } from '~/utils/labels'
 const props = defineProps<{ task: string, status: string, events: RunEvent[] }>()
 const { error, finish } = useRunQueue()
 const key = computed(() => taskKey(props.task))
+// An own thesis goes on too (9.12): it is resumed as the experiment it is.
+const experiment = computed(() => (EXPERIMENT_NAME.test(props.task) ? props.task : null))
+const resumable = computed(() => Boolean(key.value || experiment.value))
 const busy = ref(false)
 const sent = ref(false)
 
 async function finishRun() {
-  if (!key.value) return
+  if (!resumable.value) return
   busy.value = true
   const provider = (runProvider(props.events) ?? 'ollama') as LaunchProvider
-  sent.value = await finish({ tasks: [key.value], provider, template: null, askHuman: false })
+  const target = key.value ? { tasks: [key.value] } : { tasks: [], experiment: experiment.value }
+  sent.value = await finish({ ...target, provider, template: null, askHuman: false })
   busy.value = false
 }
 </script>
 
 <template>
-  <v-alert type="warning" variant="tonal" :text="key ? labels.live.stopped(status) : labels.live.stoppedOwn(status)">
-    <template v-if="key" #append>
+  <v-alert type="warning" variant="tonal" :text="labels.live.stopped(status)">
+    <template v-if="resumable" #append>
       <v-btn color="primary" variant="flat" :prepend-icon="mdiRestart" :loading="busy" :disabled="sent" :text="labels.live.finish" @click="finishRun" />
     </template>
     <div v-if="error" class="text-error mt-2">{{ error }}</div>
