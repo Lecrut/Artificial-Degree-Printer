@@ -12,6 +12,7 @@ import json
 import re
 from typing import Any
 
+from adk.orchestration.building.plan_facts import plan_setting
 from adk.core.workspace_files import RESULTS_FILE
 from adk.core.models import read_json_state
 from adk.hypergraph import save
@@ -37,6 +38,7 @@ _METHOD_TYPES = ("new_experiment", "change_method")
 # F5 (§LVII.6): what makes a finding blocking is decided here, not by how many there are. Fewer findings than the round
 # before is not a thesis without defects; the loop goes on blocking ones and the review is accepted when none is left.
 BLOCKING_KINDS = ("contradicts_results", "missing_element", "unsupported_claim", "method_error", "author_request")
+_CLOSED = ("fixed", "withdrawn")
 _CHAPTER = re.compile(r"(?:thesis\.md)?#?ch(?:apter)?\s*(\d+)", re.IGNORECASE)
 
 
@@ -83,8 +85,9 @@ class ThesisReviewMixin:
         self._review_rounds = len(reviewed)
         self._review_counts = [len(f) for f in sent_back]
         self._review_open = reviewed[-1].get("findings") or []
+        self._review_last_id = max((int(e.get("last_id") or 0) for e in reviewed), default=0)
         if sent_back:
-            self._review_signature = sorted({(f["type"], f["where"]) for f in sent_back[-1]})
+            self._review_signature = sorted(str(f.get("id")) for f in sent_back[-1])
         late = [f for e in events if e.get("event") == "THESIS_REVIEW_METHOD_TOO_LATE" for f in e.get("findings") or []]
         self._review_settled = list(dict.fromkeys(f["problem"] for f in late))
 
@@ -106,11 +109,17 @@ class ThesisReviewMixin:
         modules = {v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")}
         method_allowed = rounds < METHOD_CHANGE_ROUNDS
         unanswered: list[str] = []
-        accepted, findings = self._read_thesis(sections, modules, method_allowed, unanswered, notes)
+        # The open findings of the last round are judged first, as with the code auditor (§LXVI.6): a reading from zero
+        # found as much anew every round and never converged (02 of 9.12). One left without a verdict stays open.
+        still = [f for f in getattr(self, "_review_open", []) if isinstance(f, dict) and f.get("id")]
+        verdicts: dict[str, str] = {}
+        accepted, findings = self._read_thesis(sections, modules, method_allowed, unanswered, notes, still, verdicts)
+        closed = [f["id"] for f in still if verdicts.get(f["id"]) in _CLOSED]
+        still = [f for f in still if f["id"] not in closed]
         # The red team reads in the same round (§LX.2 pt 5), its findings take the same routes, rounds and stop
         # (§XLII.3.7: in 02 of 28.11 it said five times "the proposed method scores 0, the thesis calls it better" at the
         # defense, and nobody acted).
-        if redteam := [f for f in self._redteam_reading(sections, modules, unanswered) if f not in findings]:
+        if redteam := [f for f in self._redteam_reading(sections, modules, unanswered, still) if f not in findings]:
             self.logger.log_event("REDTEAM_FINDINGS_HEARD", round=rounds + 1, findings=redteam)
             findings += redteam
         if unanswered:
@@ -120,6 +129,7 @@ class ThesisReviewMixin:
             self._review_open = [texts.review_not_held(unanswered)]
             self.logger.log_event("THESIS_REVIEW_UNANSWERED", round=rounds + 1, readings=unanswered)
             return False
+        findings = still + findings
         if not method_allowed and (late := [f for f in findings if f["type"] in _METHOD_TYPES]):
             # A late change of the method would rebuild a verified experiment right before the end (§XLI.11).
             self.logger.log_event("THESIS_REVIEW_METHOD_TOO_LATE", round=rounds + 1, findings=late)
@@ -140,10 +150,16 @@ class ThesisReviewMixin:
         if minor := [f for f in findings if not f.get("blocking")]:
             self.logger.log_event("THESIS_REVIEW_MINOR", round=rounds + 1, findings=minor)
         findings = [f for f in findings if f.get("blocking")]
+        last_id = getattr(self, "_review_last_id", 0)
+        for f in findings:
+            if not f.get("id"):
+                last_id += 1
+                f["id"] = f"R{last_id}"
+        self._review_last_id = last_id
         accepted = not findings
         # What stands now: listed as gaps if the review stops before it is gone (no progress, rounds spent).
         self._review_open = findings
-        self.logger.log_event("THESIS_REVIEWED", round=rounds + 1, accepted=accepted, findings=findings)
+        self.logger.log_event("THESIS_REVIEWED", round=rounds + 1, accepted=accepted, findings=findings, closed=closed, last_id=last_id)
         print(f"  [RECENZJA {rounds + 1}/{MAX_REVIEW_ROUNDS}] {'przyjęta' if accepted else f'{len(findings)} uwag blokujących'}", flush=True)
         if accepted:
             return False
@@ -153,8 +169,9 @@ class ThesisReviewMixin:
         if not notes and len(counts) > REVIEW_ROUNDS_WITHOUT_FEWER and counts[-1] >= counts[-1 - REVIEW_ROUNDS_WITHOUT_FEWER]:
             self.logger.log_event("THESIS_REVIEW_NO_PROGRESS", round=rounds + 1, counts=counts)
             return False
-        # The places, not the wording: a model rephrases the same finding every round, and "no progress" never matched.
-        signature = sorted({(f["type"], f["where"]) for f in findings})
+        # The same open findings as the round before: nothing closed, nothing new. By id, not by place (§LXVI.6): a
+        # rephrased finding no longer comes back as a new one, and fewer findings in the same chapter is progress.
+        signature = sorted(f["id"] for f in findings)
         if not notes and signature == getattr(self, "_review_signature", None):
             self.logger.log_event("THESIS_REVIEW_NO_PROGRESS", round=rounds + 1)
             return False
@@ -162,14 +179,16 @@ class ThesisReviewMixin:
         self._send_back(state, findings, rounds + 1)
         return True
 
-    def _redteam_reading(self, sections: dict[int, str], modules: set[str], unanswered: list[str] | None = None) -> list[dict[str, str]]:
+    def _redteam_reading(
+        self, sections: dict[int, str], modules: set[str], unanswered: list[str] | None = None, still_open: list[dict[str, Any]] | None = None,
+    ) -> list[dict[str, str]]:
         """The red team's reading: only whether code, results and text agree (§LIX.2 pt 4), told what the code computed
-        of the hypothesis and what the review settled. Its answer as review findings with a real place (chapters of
-        thesis.md, code modules of H); an answer in another shape gives none."""
+        of the hypothesis, what the review settled and what it already asked for (the reviewer judges those). Its answer
+        as review findings with a real place (chapters of thesis.md, code modules of H); another shape gives none."""
         snapshot = self._collect_workspace_snapshot()
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         blueprint = blueprint if isinstance(blueprint, dict) else {}
-        declared = [str(m) for m in blueprint.get("metrics") or []]
+        declared = [str(m) for m in plan_setting(self._project_h(), blueprint, "metrics")]
         docs = [d for d in (THESIS_FILE, ABSTRACT_FILE) if (self.workspace_dir / d).is_file()]
         compiled = {d: compile_symbolic_references(self.workspace_dir / d, self.workspace_dir, write_compiled=False).get("compiled_text") or "" for d in docs}
         status = hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE)
@@ -182,6 +201,7 @@ class ThesisReviewMixin:
             "metric_registration_findings": _declared_vs_measured_metrics(declared, self.workspace_dir),
             **({"hypothesis_status": status} if status else {}),
             **({"settled": settled} if (settled := getattr(self, "_review_settled", [])) else {}),
+            **({"already_raised": [f["problem"] for f in still_open]} if still_open else {}),
         }
         parts = [payload]
         if len(json.dumps(payload, ensure_ascii=False)) > REVIEW_PAYLOAD_CHARS:
@@ -203,33 +223,50 @@ class ThesisReviewMixin:
 
     def _read_thesis(
         self, sections: dict[int, str], modules: set[str], method_allowed: bool, unanswered: list[str], author_notes: list[str] | None = None,
+        still_open: list[dict[str, Any]] | None = None, verdicts: dict[str, str] | None = None,
     ) -> tuple[bool, list[dict[str, str]]]:
         """One reading of the whole thesis when it fits the model's context; otherwise every chapter on its own and the
         whole condensed (each chapter's opening and close), merged: accepted only when every part is (§XLI.11: a long
-        thesis overflowed the 32k window, and the provider cuts the *start* of the prompt — the reviewer's instructions)."""
+        thesis overflowed the 32k window, and the provider cuts the *start* of the prompt — the reviewer's instructions).
+        `still_open`: the open findings to judge, each in the reading that holds its place (a chapter's in that chapter,
+        the method's in the whole); their verdicts go to `verdicts`."""
         payload = {**self._review_payload(sections), "can_change_method": method_allowed}
         if settled := getattr(self, "_review_settled", []):
             payload["settled"] = settled
         if author_notes:
             payload["author_notes"] = author_notes
         prompt = self.agents_dir / "verification" / "thesis_reviewer.md"
+        still_open = still_open or []
         if len(json.dumps(payload, ensure_ascii=False)) <= REVIEW_PAYLOAD_CHARS:
-            parts = [payload]
+            parts = [{**payload, "open": still_open}]
         else:
             compiled = chapter_sections(payload["thesis"])
             condensed = "\n\n".join(
                 f"## Chapter {n}\n{text[:CONDENSED_CHARS]}\n[…]\n{text[-CONDENSED_CHARS:]}" if len(text) > 2 * CONDENSED_CHARS else f"## Chapter {n}\n{text}"
                 for n, text in sorted(compiled.items())
             )
-            parts = [{**payload, "thesis": text, "part": f"chapter {n}"} for n, text in sorted(compiled.items())]
-            parts.append({**payload, "thesis": condensed, "part": "whole thesis, each chapter condensed to its opening and close"})
+            parts = [
+                {**payload, "thesis": text, "part": f"chapter {n}", "open": [f for f in still_open if f["where"] == f"{THESIS_FILE}#ch{n}"]}
+                for n, text in sorted(compiled.items())
+            ]
+            in_chapters = {f["id"] for p in parts for f in p["open"]}
+            parts.append({**payload, "thesis": condensed, "part": "whole thesis, each chapter condensed to its opening and close",
+                          "open": [f for f in still_open if f["id"] not in in_chapters]})
             self.logger.log_event("THESIS_REVIEW_IN_PARTS", parts=len(parts))
         accepted, findings = True, []
         for part in parts:
+            given = part.pop("open")
+            if given:
+                part = {**part, "open_findings": [{k: f[k] for k in ("id", "type", "where", "problem", "fix")} for f in given]}
             answer = self._call_agent(prompt, part, model_tier="LRM", provider=self.provider)
             if answer.get("status") != "ok":
                 unanswered.append(f"recenzent ({part.get('part', 'całość')})")
-            ok, found = review_findings(answer.get("output") if answer.get("status") == "ok" else None, set(sections), modules)
+            output = answer.get("output") if answer.get("status") == "ok" and isinstance(answer.get("output"), dict) else {}
+            ids = {f["id"] for f in given}
+            for v in output.get("open_findings_status") or []:
+                if isinstance(v, dict) and str(v.get("id")) in ids and verdicts is not None:
+                    verdicts[str(v["id"])] = str(v.get("status") or "").lower()
+            ok, found = review_findings(output or None, set(sections), modules)
             accepted = accepted and ok
             findings += [f for f in found if f not in findings]
         return accepted and not findings, findings

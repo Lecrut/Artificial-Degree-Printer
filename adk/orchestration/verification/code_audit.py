@@ -15,8 +15,10 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import re
 from typing import Any
 
+from adk.orchestration.building.plan_facts import plan_setting, planned_interfaces
 from adk.core.models import read_json_state
 from adk.hypergraph import Hypergraph
 from adk.hypergraph.oracles import MAGIC_LISTED, is_stub, magic_numbers
@@ -30,6 +32,13 @@ CODE_AUDIT_TYPES = (
 )
 AUDIT_SOURCE_CHARS = 12000  # of the module and of each of its tests
 _CLOSED = ("fixed", "withdrawn")
+_AUDITED_FILE = re.compile(r"^CODE_AUDIT \w+ \[(\S+?\.py) > ")  # `texts.code_audit_finding`
+
+
+def audited_file(issue: object) -> str | None:
+    """The file a code auditor's finding names (the module or one of its tests); None for any other issue."""
+    match = _AUDITED_FILE.match(str(issue))
+    return match.group(1) if match else None
 
 
 def defined_functions(source: str) -> set[str]:
@@ -118,16 +127,25 @@ class CodeAuditMixin:
         if not source.strip() or is_stub(source):
             return [], []
         tests = {t: (self.workspace_dir / t).read_text(encoding="utf-8", errors="replace") for t in h.tests_of(module) if (self.workspace_dir / t).is_file()}
-        fingerprint = hashlib.sha256("\0".join([source, *(tests[t] for t in sorted(tests))]).encode("utf-8")).hexdigest()
+        blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
+        planned = planned_interfaces(h, blueprint).get(module) or ""
+        fingerprint = hashlib.sha256("\0".join([planned, source, *(tests[t] for t in sorted(tests))]).encode("utf-8")).hexdigest()
         seen: dict[str, str] = self.__dict__.setdefault("_code_audit_seen", {})
         ledger: dict[str, list[dict[str, str]]] = self.__dict__.setdefault("_code_audit_open", {})
+        # Open findings were raised against one version of the planned interface: a new one (amendment, re-plan,
+        # redesign) settles them, and the module is read afresh against it. 01 of 9.12 kept "the plan says
+        # 'alpha=0.1;gamma=0.9'" open through two redesigns that no longer said so, and the findings only grew.
+        plan = hashlib.sha256(planned.encode("utf-8")).hexdigest()[:16]
+        plans: dict[str, str] = self.__dict__.setdefault("_code_audit_plan", {})
+        if ledger.get(module) and plans.get(module, plan) != plan:
+            self.logger.log_event("CODE_AUDIT_RESET", task_id=task.get("task_id"), file=module, dropped=[f["text"] for f in ledger[module]])
+            ledger[module] = []
+        plans[module] = plan
         still = list(ledger.get(module, []))
         if seen.get(module) == fingerprint:
             return [f["text"] for f in still], []
         seen[module] = fingerprint
-        blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        planned = str(((blueprint.get("interfaces") or {}) if isinstance(blueprint, dict) else {}).get(module) or "")
-        parameters = str(blueprint.get("parameters") or "") if isinstance(blueprint, dict) else ""
+        parameters = str(plan_setting(h, blueprint, "parameters"))
         numbers = numbers_outside_parameters(source) if module != parameters else []
         unread = unread_parameters(self.workspace_dir, parameters) if parameters else []
         run = h.edges.get("R:run")
@@ -168,7 +186,7 @@ class CodeAuditMixin:
         ledger[module] = still
         self.logger.log_event(
             "CODE_AUDITED", task_id=task.get("task_id"), file=module, findings=[f["text"] for f in still], closed=closed, withdrawn=withdrawn,
-            open=still, last_id=numbering.get(module, 0),
+            open=still, last_id=numbering.get(module, 0), plan=plan,
         )
         return [f["text"] for f in still], withdrawn
 
@@ -180,9 +198,15 @@ class CodeAuditMixin:
         events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if path.is_file() else []
         ledger: dict[str, list[dict[str, str]]] = {}
         numbering: dict[str, int] = {}
+        plans: dict[str, str] = {}
         for e in events:
             if e.get("event") == "CODE_AUDITED" and isinstance(e.get("open"), list):
                 ledger[str(e.get("file"))] = [f for f in e["open"] if isinstance(f, dict)]
                 numbering[str(e.get("file"))] = int(e.get("last_id") or 0)
+                if e.get("plan"):
+                    plans[str(e.get("file"))] = str(e["plan"])
+            elif e.get("event") == "CODE_AUDIT_RESET":
+                ledger[str(e.get("file"))] = []
         self._code_audit_open = {m: f for m, f in ledger.items() if f}
         self._code_audit_ids = numbering
+        self._code_audit_plan = plans

@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.models import read_json_state, write_json_state
 from adk.hypergraph import Hypergraph
 from adk.hypergraph.oracles import is_stub
@@ -177,7 +178,7 @@ class ImplementationAuditMixin:
         holds; only a file that changed is described again."""
         h = self._project_h()
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        interfaces = blueprint.get("interfaces") if isinstance(blueprint.get("interfaces"), dict) else {}
+        interfaces = planned_interfaces(h, blueprint)
         cards = audit_facts(h, self.workspace_dir, interfaces)
         before = read_json_state(self.implementation_audit_path) if self.implementation_audit_path.exists() else {}
         kept = before.get("files") if isinstance(before.get("files"), dict) else {}

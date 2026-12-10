@@ -5,9 +5,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from adk.orchestration.building.plan_facts import plan_setting
 from adk.core.models import read_json_state
 from adk.core.workspace_files import is_test_file
 from adk.hypergraph import Hypergraph
+from adk.orchestration.verification.code_audit import audited_file
 from adk.orchestration.common import THESIS_FILE, _agent_for_path
 from adk.orchestration.verification.attribution import (
     _NO_ATTRIBUTE,
@@ -50,6 +52,11 @@ class VerdictMixin:
         failed_agent = None
         if not overall_pass:
             failed_file = next((v.culprit for v in spec_found if v.culprit), None)
+            # A code auditor's finding names its file: a test fitted to the code is the tester's. Unparsed, it fell back
+            # to the module and its coder, who may not write tests, while the test waited for the module to be verified
+            # (01 of 9.12: `test_fits_code` on tests/test_experiment.py failed D1_3, R4_1 and D2_1 and ended the run).
+            if failed_file is None:
+                failed_file = next((f for i in code_audit.get("issues", []) if (f := audited_file(i))), None)
             for issue in [] if failed_file else code_audit.get("issues", []):
                 for culprit, is_code in _pytest_culprits(str(issue)):
                     if is_code and is_test_file(culprit):
@@ -70,7 +77,7 @@ class VerdictMixin:
                 parameters = ""
                 if self._last_experiment_error.startswith(EXPERIMENT_TIMED_OUT) and self.blueprint_path.exists():
                     blueprint = read_json_state(self.blueprint_path)
-                    parameters = str(blueprint.get("parameters") or "") if isinstance(blueprint, dict) else ""
+                    parameters = str(plan_setting(h, blueprint, "parameters"))
                 in_workspace = parameters and (self.workspace_dir / parameters).is_file()
                 failed_file = parameters if in_workspace else _traceback_culprit(self._last_experiment_error, self.workspace_dir)
                 # What the linter finds in the task's own file comes first: the run of the experiment may be failing in a

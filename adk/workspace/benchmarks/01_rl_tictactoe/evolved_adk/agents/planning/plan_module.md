@@ -65,5 +65,4 @@ Return strictly one JSON object, no text outside it:
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When defining an interface for a module that simulates a dynamic process or game, explicitly declare in the docstrings the internal state transitions and the perspective of the actor (e.g., specifying that the environment handles the opponent's turn and returns the state from the agent's perspective), because implicit assumptions about multi-agent interactions or state ownership cause integration failures between the simulation environment and the learner agent.
-- **RULE**: When a module depends on a configuration module that declares named constants for experiment parameters, always reference those constants by name in docstrings and signatures rather than using specific numeric literals, because the configuration module is the single source of truth for these values and hardcoding literals creates silent contradictions when the configuration is updated.
+- **RULE**: When writing a docstring that names a metric, a figure, or a data column, verify that the name refers to the same kind of measurement as what the dependency's accepted interface actually produces and stores, because a docstring that promises a value no dependency computes creates a contract the coder cannot fulfil and the critic must block.

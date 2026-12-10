@@ -76,10 +76,11 @@ def test_benchmark_runner_single_task_in_isolated_tmp(tmp_path: Path):
     assert len(of("SPEC_WRITE_REJECTED")) == 2
     # coder_adds_helper: the helper file is an extension recorded in H.
     assert len(of("H_EXTENDED")) == 1
-    # writer_bad_pointer: the first chapter points at core.py before core.py exists (the check waits); a later chapter
-    # finds the pointer broken and sends the first chapter back to its writer, no other chapter fails on it.
-    assert [(e["node"], e["by"]) for e in of("TASK_REQUEUED")] == [("thesis.md#ch1", "POINTER_BROKEN")]
-    assert not any(e["status"] == "FAIL" and "no_such_symbol" in json.dumps(e) for e in of("VERDICT"))
+    # writer_bad_pointer: the first chapter points at a symbol core.py does not have. The chapters are written after the
+    # code (§LXVI.8), so its own check fails it and its writer repairs it; no other chapter fails on it, none goes back.
+    assert of("TASK_REQUEUED") == []
+    bad = [e for e in of("VERDICT") if e["status"] == "FAIL" and "no_such_symbol" in json.dumps(e)]
+    assert bad and {e["node"] for e in bad} == {"thesis.md#ch1"}
     cycles = {c["node_file"]: c for c in t_res["architecture_cycles"]}
     # core.py: the figures run failed after it (plot_run_fails); thesis.md: the bare `\times` of section 2.2
     # (writer_bare_math_in_section), placed in its chapter and revised by one answer for that section (§LVI).

@@ -2,13 +2,28 @@
   "failures": [
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"src/experiment.py\", \"src/ttt_env.py\"], \"examples\": [\"PLAN_CRITIC [src/experiment.py]: The experiment writes only the 'final_win_rate' and 'convergence_epochs' metrics to results.csv, but the user explicitly requests the 'learning curve' (win rate as a function of epochs) as the key visual output, which requires the per-window win rates returned by train_agent to be written to results.csv for plotting. Fix: Modify main() to write the per-window win rates from train_agent into results.csv with a 'setting' column indicating the epoch window index, so the learning curve can be plotted from results.csv. Change together: [src/plotting.py] Update generate_plots() to read the per-window win rate rows (with 'setting' as epoch window) from results.csv and plot the learning curve as a line graph..\", \"PLAN_CRITIC [src/experiment.py:evaluate_agent]: The function signature `evaluate_agent(env: TicTacToeEnv, agent: QLearningAgent, episodes: int) -> float` and its docstring specify usage for `QLearningAgent` only (greedy policy with epsilon=0.0). However, the `main()` function must evaluate the `random_policy` baseline, which is a `RandomAgent`. Calling `evaluate_agent` with a `RandomAgent` violates the type constraint, and the greedy policy logic (epsilon=0.0) is invalid/meaningless for a random agent. Fix: Change the type hint for the `agent` parameter in `evaluate_agent` to `Union[QLearningAgent, RandomAgent]` (or a base type if defined) and update the docstring to state that it evaluates the agent's performance over the given number of episodes using the agent's standard decision-making logic (greedy for QLearningAgent, random for RandomAgent), returning the average win rate. Change together: [src/experiment.py:main] Ensure `main` calls `evaluate_agent` for both `QLearningAgent` and `RandomAgent` without modification to the agent's internal policy logic, relying on the updated generic signature..\", \"PLAN_CRITIC [src/ttt_env.py:TicTacToeEnv]: The environment implements a single-agent interaction (`step(action)`) where rewards are defined from the perspective of 'the player'. However, Tic-Tac-Toe is a two-player game. The Q-Learning agent needs to interact with an opponent (the baseline `RandomAgent`). The current interface does not specify how the environment handles the opponent's turn (e.g., whether the agent plays both sides, or if the environment internally simulates the opponent). If the agent plays both sides, the `state` returned must reflect the board after the opponent's move, and the `done`/`reward` logic must be clear about whose win/loss is being reported. Without this, the training loop in `experiment.py` cannot correctly update the Q-table for the agent's perspective against the baseline. Fix: Update the `TicTacToeEnv` class docstring to specify that the environment simulates a two-player game where the agent plays as X and the opponent (O) plays a random move internally, such that `step(action)` returns the state after the opponent's move (if the game is not finished) and the reward is from the agent's (X) perspective. Change together: [src/experiment.py:train_agent] Ensure the training loop calls `env.step(agent_action)` and treats the returned state as the next state for the Q-update, understanding that the opponent's move has already been applied by the environment..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 3, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
-      "injected_rule": "When defining an interface for a module that simulates a dynamic process or game, explicitly declare in the docstrings the internal state transitions and the perspective of the actor (e.g., specifying that the environment handles the opponent's turn and returns the state from the agent's perspective), because implicit assumptions about multi-agent interactions or state ownership cause integration failures between the simulation environment and the learner agent."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"figures.py\"], \"examples\": [\"PLAN_CRITIC [figures.py:create_figures]: The docstring promises a 'learning curve showing mean win_rate per training episode', but the experiment's learning curve is training loss (average reward per episode or convergence tracking), not win_rate. Win_rate is an evaluation metric, not a per-training-episode metric; no module (trainer.py or experiment.py) produces or records per-training-episode win_rate data in results.csv. Fix: Change the second figure to a bar chart comparing all three evaluation metrics (mean win_rate, draw_rate, loss_rate) between q_learning and random agents, saved as figures/metrics_comparison.png. This data is guaranteed to exist in results.csv from the evaluator module's output. Change together: [figures.py:create_figures] Replace the learning-curve figure (figures/learning_curve.png) with a grouped bar chart (figures/metrics_comparison.png) showing mean win_rate, draw_rate, and loss_rate for q_learning vs random with error bars..\", \"PLAN_CRITIC [experiment.py:run_experiment]: The docstring specifies a baseline evaluation ('random agent plays PLAYER_X against the environment's internal random PLAYER_O opponent') which pits two random players against each other. Since TicTacToeEnv.step already places a random opponent move after the agent's move, this produces a meaningless self-play metric. The academic blueprint states the baseline comparison is 'win-rate obu agentów grających przeciwko sobie' (both agents playing against each other), not random-vs-environment-internal-random. No dependency provides a mechanism for two external agents to play against each other. Fix: Remove the baseline evaluation logic from run_experiment. The CSV should contain only Q-Learning results (win_rate, draw_rate, loss_rate from the evaluate function). The random agent baseline win-rate should be computed by evaluator.py (adding a second evaluate call with a random agent's q-table) and then experiment.py simply aggregates whatever evaluate returns. Update run_experiment's docstring to remove the baseline evaluation description and instead state that it calls evaluate() for each repetition, collects the returned metrics, and writes them to CSV. Change together: [experiment.py:run_experiment] Remove baseline self-play evaluation from the docstring. Instead, for each seed call train_agent(seed) to get q_table, then call evaluate(q_table, seed) to get metrics dict. Write per-seed and aggregate rows from evaluate's returned dict to\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When writing a docstring that names a metric, a figure, or a data column, verify that the name refers to the same kind of measurement as what the dependency's accepted interface actually produces and stores, because a docstring that promises a value no dependency computes creates a contract the coder cannot fulfil and the critic must block."
     },
     {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"src/experiment.py\", \"src/plotting.py\"], \"examples\": [\"PLAN_CRITIC [src/experiment.py:train_agent]: The docstring for train_agent states the window size is fixed at 10 ('average win rate over a fixed window of 10'), but the dependency src/params.py provides the constant WINDOW_SIZE with a value of 50. Since the experiment module is responsible for orchestrating the training procedure defined by the research parameters, it should use the configured constant rather than an undocumented magic number that contradicts the global experiment settings. Fix: Update the docstring of train_agent to reference the WINDOW_SIZE constant from src.params (e.g., 'over a fixed window of WINDOW_SIZE episodes') to ensure the implementation uses the defined configuration parameter. Change together: [src/experiment.py:train_agent] Modify the docstring to cite WINDOW_SIZE instead of the literal 10..\", \"PLAN_CRITIC [src/plotting.py:generate_plots]: The main visual output required is the learning curve (win rate vs epochs), which requires epoch-level data. However, `src/experiment.py:main` is specified to write only aggregate rows for `final_win_rate` and `convergence_epochs` to `results.csv`, omitting the time-series data needed to plot the curve. Fix: Modify `src/experiment.py:main` to also write rows for the learning curve data (method, metric='win_rate', value, setting=epoch) to `results.csv`, allowing the plotter to reconstruct the learning curves. Change together: [src/experiment.py:main] Add logic to iterate over the training windows (provided by `train_agent`) and write a row for each epoch/window with `metric='win_rate'` and `setting=str(epoch)` (or similar) for the `ql_grid_search` method..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 5, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a module depends on a configuration module that declares named constants for experiment parameters, always reference those constants by name in docstrings and signatures rather than using specific numeric literals, because the configuration module is the single source of truth for these values and hardcoding literals creates silent contradictions when the configuration is updated."
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:IndexError\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T11\"], \"examples\": [\"Pytest failure: FFFFFFFFFF                                                                                                                                                                                                                                                                                           [100%]\\n====================================================================================\", \"Pytest failure: FFFFFFFFFF                                                                                                                                                                                                                                                                                           [100%]\\n====================================================================================\"], \"roles\": {\"T11\": \"test\", \"R1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 5, \"after_repair\": 0, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"evaluator.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: FFFFFFFFFF                                                                                                                                                                                                                                                                                           [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_____________________________________________________________________________________________________________________ TestEvaluateReturnStructure.test_returns_dict_with_correct_keys _____________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:69: in test_returns_dict_with_correct_keys\\n    result = evaluate(q_table, seed=42)\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^\\nevaluator.py:35: in evaluate\\n    state, reward, terminated, truncated, info = env.step(action)\\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: not enough values to unpack (expected 5, got 4)\\n____________________________________________________________________________________________________________________________ TestEvaluateReturnStructure.test_rates_are_floats ____________________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:75: in test_rates_are_floats\\n    result = evaluate(q_table, seed=42)\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^\\nevaluator.py:35: in evaluate\\n    state, reward, terminated, truncated, info = env.step(action)\\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: not enough values to unpack (expected 5, got 4)\\n_________________________________________________________________________________________________________________________ TestEvaluateReturnStructure.test_rates_in_unit_interval _________________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:81: in test_rates_in_unit_interval\\n    result = evaluate(q_table, seed=42)\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^\\nevaluator.py:35: in evaluate\\n    state, reward, terminated, truncated, info = env.step(action)\\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: not enough values to unpack (expected 5, got 4)\\n____________________________________________________________________________________________________________________________ TestEvaluateReturnStructure.test_rates_sum_to_one ____________________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:87: in test_rates_sum_to_one\\n    result = evaluate(q_table, seed=42)\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^\\nevaluator.py:35: in evaluate\\n    state, reward, terminated, truncated, info = env.step(action)\\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: not enough values to unpack (expected 5, got 4)\\n___________________________________________________________________________________________________________________________ TestEvaluateDeterminism.test_same_seed_same_result ____________________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:96: in test_same_seed_same_result\\n    r1 = evaluate(q_table, seed=123)\\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nevaluator.py:35: in evaluate\\n    state, reward, terminated, truncated, info = env.step(action)\\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: not enough values to unpack (expected 5, got 4)\\n________________________________________________________________________________________________________________________ TestEvaluateDeterminism.test_different_q_table_may_differ ________________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:105: in test_different_q_table_may_differ\\n    r_biased = evaluate(q_biased, seed=42)\\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nevaluator.py:35: in evaluate\\n    state, reward, terminated, truncated, info = env.step(action)\\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: not enough values to unpack (expected 5, got 4)\\n___________________________________________________________________________________________________________________________ TestEvaluateImmutability.test_q_table_not_modified ____________________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:119: in test_q_table_not_modified\\n    evaluate(q_table, seed=42)\\nevaluator.py:35: in evaluate\\n    state, reward, terminated, truncated, info = env.step(action)\\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: not enough values to unpack (expected 5, got 4)\\n_________________________________________________________________________________________________________________ TestEvaluatePositiveBehaviour.test_trained_agent_wins_more_than_random __________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:145: in test_trained_agent_wins_more_than_random\\n    agent.update(state, action, reward, next_state, done)\\nq_learning_agent.py:37: in update\\n    target = reward + GAMMA * np.max(self.q_table[next_state])\\n                                     ^^^^^^^^^^^^^^^^^^^^^^^^\\nE   IndexError: index 5565 is out of bounds for axis 0 with size 5478\\n________________________________________________________________________________________________________________ TestEvaluatePositiveBehaviour.test_trained_agent_loses_fewer_than_random _________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:171: in test_trained_agent_loses_fewer_than_random\\n    agent.update(state, action, reward, next_state, done)\\nq_learning_agent.py:37: in update\\n    target = reward + GAMMA * np.max(self.q_table[next_state])\\n                                     ^^^^^^^^^^^^^^^^^^^^^^^^\\nE   IndexError: index 5725 is out of bounds for axis 0 with size 5478\\n_______________________________________________________________________________________________________________________ TestEvaluateRateConsistency.test_rates_match_manual_replay ________________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:192: in test_rates_match_manual_replay\\n    result = evaluate(q_table, seed=42)\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^\\nevaluator.py:35: in evaluate\\n    state, reward, terminated, truncated, info = env.step(action)\\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: not enough values to unpack (expected 5, got 4)\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_evaluator.py::TestEvaluateReturnStructure::test_returns_dict_with_correct_keys - ValueError: not enough values to unpack (expected 5, got 4)\\nFAILED tests\\\\test_evaluator.py::TestEvaluateReturnStructure::test_rates_are_floats - ValueError: not enough values to unpack (expected 5, got 4)\\nFAILED tests\\\\test_evaluator.py::TestEvaluateReturnStructure::test_rates_in_unit_interval - ValueError: not enough values to unpack (expected 5, got 4)\\nFAILED tests\\\\test_evaluator.py::TestEvaluateReturnStructure::test_rates_sum_to_one - ValueError: not enough values to unpack (expected 5, got 4)\\nFAILED tests\\\\test_evaluator.py::TestEvaluateDeterminism::test_same_seed_same_result - ValueError: not enough values to unpack (expected 5, got 4)\\nFAILED tests\\\\test_evaluator.py::TestEvaluateDeterminism::test_different_q_table_may_differ - ValueError: not enough values to unpack (expected 5, got 4)\\nFAILED tests\\\\test_evaluator.py::TestEvaluateImmutability::test_q_table_not_modified - ValueError: not enough values to unpack (expected 5, got 4)\\nFAILED tests\\\\test_evaluator.py::TestEvaluatePositiveBehaviour::test_trained_agent_wins_more_than_random - IndexError: index 5565 is out of bounds for axis 0 with size 5478\\nFAILED tests\\\\test_evaluator.py::TestEvaluatePositiveBehaviour::test_trained_agent_loses_fewer_than_random - IndexError: index 5725 is out of bounds for axis 0 with size 5478\\nFAILED tests\\\\test_evaluator.py::TestEvaluateRateConsistency::test_rates_match_manual_replay - ValueError: not enough values to unpack (expected 5, got 4)\\n10 failed in 0.20s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 9, \"cycle_index\": 19, \"task_id\": \"R1_1\", \"target_node\": \"evaluator.py\"}",
+      "injected_rule": "When your module calls a method on an object provided by another module or library, verify the exact number and order of return values from the interface specification of that external module, not from a newer or different version's API, because the specification is the contract the installed library honours — a mismatch in unpacked tuple arity causes every call site to fail at once."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"D1_4\", \"T3\"], \"examples\": [\"CODE_AUDIT test_fits_code [tests/test_game.py > TestConstants.test_win_reward_is_positive_one]: The test asserts WIN_REWARD == 1.0, which is a tautological check that only verifies the implementation matches its own constant, not that the value satisfies any property promised by the docstring or interface. Fix: No change needed; this is a constant verification test, not a behavioral one. (the test\", \"CODE_AUDIT test_fits_code [tests/test_q_learning_agent.py > test_training_greedy_when_epsilon_zero]: The test sets `agent.epsilon = 0.0`, but the docstring promises the agent always picks the greedy action in that situation. The code, however, computes `self.epsilon = max(self.epsilon - EPSILON_DECAY_RATE, EPSILON_END)` which raises epsilon to EPSILON_END (since EPSILON_DECAY_RATE > 0), so the fir\"], \"roles\": {\"T3\": \"test\", \"D1_4\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 3, \"after_repair\": 1, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_q_learning_agent.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"CODE_AUDIT test_fits_code [tests/test_q_learning_agent.py > test_training_greedy_when_epsilon_zero]: The test sets `agent.epsilon = 0.0`, but the docstring promises the agent always picks the greedy action in that situation. The code, however, computes `self.epsilon = max(self.epsilon - EPSILON_DECAY_RATE, EPSILON_END)` which raises epsilon to EPSILON_END (since EPSILON_DECAY_RATE > 0), so the first assertion (action == 1) would fail. The test passes only because the second identical call hits the random exploration branch with probability epsilon; the test is inherently flaky and does not verify the intended behavior. Fix: Either ensure epsilon remains at EPSILON_END=0.0 when already below (e.g., only decay when epsilon > EPSILON_END, or guard the decay), or fix the test to set epsilon to a truly zero exploration scenario that the code respects. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 6, \"cycle_index\": 50, \"task_id\": \"D1_4\", \"target_node\": \"tests/test_q_learning_agent.py\"}",
+      "injected_rule": "When testing a stateful object (e.g., a decaying parameter, a counter, a scheduler), set up the exact precondition the docstring promises in a single step, then immediately call the method under test and assert the result — never rely on a subsequent call to reach the tested state, because internal logic (decay, increment, clamping) may silently alter the state you set, making the test pass only by accident or become flaky. When the interface docstring describes a method's behavior under specific conditions, trace how the code's own logic preserves or changes those conditions before the assertion, and if the precondition cannot be guaranteed through a single assignment, use the public API (e.g., a setter, constructor argument, or configuration constant) to reach it, because a test that sets an internal attribute to a value the implementation will immediately overwrite does not verify the contract — it verifies nothing."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"run:IndexError\", \"occurrences\": 2, \"tasks\": [\"D1_10\", \"D2_7\"], \"examples\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\experiment.py\\\", line 28, in run_experiment\\n    q_table, _converged_episode = train_agent(seed)\\n                                  ~~~~~~~~~~~^^^^^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degre\", \"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\experiment.py\\\", line 28, in run_experiment\\n    q_table, _converged_episode = train_agent(seed)\\n                                  ~~~~~~~~~~~^^^^^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degre\"], \"roles\": {\"D2_7\": \"experiment\"}, \"role_record\": {\"module\": {\"first_try\": 12, \"after_repair\": 1, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"q_learning_agent.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\experiment.py\\\", line 28, in run_experiment\\n    q_table, _converged_episode = train_agent(seed)\\n                                  ~~~~~~~~~~~^^^^^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\trainer.py\\\", line 32, in train_agent\\n    agent.update(state, action, reward, next_state, terminated)\\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\01_rl_tictactoe\\\\workspace\\\\q_learning_agent.py\\\", line 45, in update\\n    current_q = self.q_table[state, action]\\n                ~~~~~~~~~~~~^^^^^^^^^^^^^^^\\nIndexError: index 5699 is out of bounds for axis 0 with size 5478\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 35, \"cycle_index\": 79, \"task_id\": \"D2_7\", \"target_node\": \"experiment.py\"}",
+      "injected_rule": "When a data structure is indexed by a numeric key (e.g. a state or action index into a table, array, or matrix), validate that the key falls within the valid range before using it for access, because a mismatch between the key's possible range and the structure's allocated size causes an out-of-bounds error that propagates through every call chain that uses the structure."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"R5_1\", \"T8\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [trainer.py > train_agent]: Line 16 hard-codes `100` as a multiplier for the per-episode reset seed (`env.reset(seed=seed + episode * 100)`). This is a training-hyperparameter that affects reproducibility and episode diversity; it should be read from `parameters_module` so the thesis can cite the value the experiment actually used. Fix: Add a named constant (e\", \"CODE_AUDIT setting_outside_parameters [q_learning_agent.py > QLearningAgent.__init__]: The constant `_MAX_STATE_INDEX = 19683` (3^9) is hardcoded to force the Q-table to a fixed minimum size, overriding the planned_interface which specifies shape (n_states, n_actions). This magic number is not sourced from parameters.py and inflates memory for environments with fewer states. Fix: Allocate the Q-ta\"], \"roles\": {\"T8\": \"module\", \"R5_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 12, \"after_repair\": 1, \"failed\": 3}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"q_learning_agent.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [q_learning_agent.py > QLearningAgent.__init__]: The constant `_MAX_STATE_INDEX = 19683` (3^9) is hardcoded to force the Q-table to a fixed minimum size, overriding the planned_interface which specifies shape (n_states, n_actions). This magic number is not sourced from parameters.py and inflates memory for environments with fewer states. Fix: Allocate the Q-table with shape (n_states, n_actions) as the planned_interface specifies; if a minimum size is required, source it from a named constant in parameters_module. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 38, \"cycle_index\": 88, \"task_id\": \"R5_1\", \"target_node\": \"q_learning_agent.py\"}",
+      "injected_rule": "When allocating a data structure (table, array, matrix) whose size is determined by a property of the environment or problem, derive the size dynamically from the declared interface parameter at runtime rather than pre-allocating to a hardcoded upper-bound constant, because the declared parameter is the single source of truth the thesis cites, and a fixed-size override both inflates memory for smaller instances and makes the actual configuration unciteable."
     }
   ],
   "category_log": [
@@ -16,42 +31,42 @@
       "cycle": 1,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "src/experiment.py"
+      "task_id": "figures.py"
     },
     {
       "cycle": 2,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "src/experiment.py"
+      "task_id": "experiment.py"
     },
     {
       "cycle": 3,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "src/ttt_env.py"
+      "task_id": "experiment.py"
     },
     {
       "cycle": 1,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T1"
+      "agent": "seed_tester",
+      "category": "pytest:RuntimeError",
+      "task_id": "T3"
     },
     {
       "cycle": 2,
       "agent": "seed_tester",
-      "category": "harness",
-      "task_id": "T4"
+      "category": "audit:test_fits_code",
+      "task_id": "T3"
     },
     {
       "cycle": 3,
-      "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "T5"
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "T3"
     },
     {
       "cycle": 4,
       "agent": "seed_coder",
-      "category": "generic",
+      "category": "audit:not_the_planned_method",
       "task_id": "T8"
     },
     {
@@ -68,143 +83,575 @@
     },
     {
       "cycle": 7,
-      "agent": "seed_writer",
-      "category": "generic",
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
       "task_id": "T11"
     },
     {
       "cycle": 8,
-      "agent": "seed_tester",
-      "category": "spec",
-      "task_id": "T9"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T11"
     },
     {
       "cycle": 9,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V1_2"
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "T11"
     },
     {
       "cycle": 10,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "V1_3"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T11"
     },
     {
       "cycle": 11,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "V1_3"
-    },
-    {
-      "cycle": 4,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/experiment.py"
-    },
-    {
-      "cycle": 5,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/plotting.py"
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "T11"
     },
     {
       "cycle": 12,
-      "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "D1_2"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T14"
     },
     {
       "cycle": 13,
-      "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "D1_2"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T14"
     },
     {
       "cycle": 14,
-      "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "D1_2"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T15"
     },
     {
       "cycle": 15,
-      "agent": "seed_coder",
-      "category": "run:AttributeError",
-      "task_id": "D1_3"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T15"
     },
     {
       "cycle": 16,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "D1_3"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T16"
     },
     {
       "cycle": 17,
-      "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "D1_3"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T16"
     },
     {
       "cycle": 18,
       "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "D1_6"
+      "category": "document",
+      "task_id": "T16"
     },
     {
       "cycle": 19,
       "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "R4_1"
+      "category": "pytest:IndexError",
+      "task_id": "R1_1"
     },
     {
       "cycle": 20,
       "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "R4_1"
+      "category": "pytest:IndexError",
+      "task_id": "R1_1"
     },
     {
       "cycle": 21,
       "agent": "seed_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "R4_1"
-    },
-    {
-      "cycle": 6,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "src/experiment.py"
+      "category": "pytest:IndexError",
+      "task_id": "R1_1"
     },
     {
       "cycle": 22,
-      "agent": "seed_coder_experiment_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "D2_1"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_4"
     },
     {
       "cycle": 23,
-      "agent": "seed_coder_experiment_coder",
-      "category": "audit:test_fits_code",
-      "task_id": "D2_1"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_4"
     },
     {
       "cycle": 24,
-      "agent": "seed_coder_experiment_coder",
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R1_6"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R2_6"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R2_6"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R2_6"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R2_10"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R2_10"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R2_10"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_3"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_3"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_3"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R3_4"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R3_4"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R3_4"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_tester",
+      "category": "pytest:ValueError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_tester",
       "category": "audit:test_fits_code",
-      "task_id": "D2_1"
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_coder",
+      "category": "run:ValueError",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_coder",
+      "category": "pytest:Failed",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_coder",
+      "category": "pytest:Failed",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_12"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_12"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R4_4"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R4_4"
+    },
+    {
+      "cycle": 74,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 75,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 76,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 77,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 78,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 79,
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 80,
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 81,
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 82,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 83,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 84,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 85,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 86,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_10"
+    },
+    {
+      "cycle": 87,
+      "agent": "seed_tester",
+      "category": "pytest:IndexError",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 88,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 89,
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 90,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 91,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 92,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_3"
+    },
+    {
+      "cycle": 93,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_3"
+    },
+    {
+      "cycle": 94,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 95,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 96,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R6_6"
     }
   ],
   "rules": [
     {
       "agent": "plan_module",
-      "rule": "When defining an interface for a module that simulates a dynamic process or game, explicitly declare in the docstrings the internal state transitions and the perspective of the actor (e.g., specifying that the environment handles the opponent's turn and returns the state from the agent's perspective), because implicit assumptions about multi-agent interactions or state ownership cause integration failures between the simulation environment and the learner agent.",
+      "rule": "When writing a docstring that names a metric, a figure, or a data column, verify that the name refers to the same kind of measurement as what the dependency's accepted interface actually produces and stores, because a docstring that promises a value no dependency computes creates a contract the coder cannot fulfil and the critic must block.",
       "category": "critic",
-      "cycle": 3
+      "cycle": 2
     },
     {
-      "agent": "plan_module",
-      "rule": "When a module depends on a configuration module that declares named constants for experiment parameters, always reference those constants by name in docstrings and signatures rather than using specific numeric literals, because the configuration module is the single source of truth for these values and hardcoding literals creates silent contradictions when the configuration is updated.",
-      "category": "critic",
-      "cycle": 5
+      "agent": "seed_coder",
+      "rule": "When your module calls a method on an object provided by another module or library, verify the exact number and order of return values from the interface specification of that external module, not from a newer or different version's API, because the specification is the contract the installed library honours — a mismatch in unpacked tuple arity causes every call site to fail at once.",
+      "category": "pytest:IndexError",
+      "cycle": 19
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When testing a stateful object (e.g., a decaying parameter, a counter, a scheduler), set up the exact precondition the docstring promises in a single step, then immediately call the method under test and assert the result — never rely on a subsequent call to reach the tested state, because internal logic (decay, increment, clamping) may silently alter the state you set, making the test pass only by accident or become flaky. When the interface docstring describes a method's behavior under specific conditions, trace how the code's own logic preserves or changes those conditions before the assertion, and if the precondition cannot be guaranteed through a single assignment, use the public API (e.g., a setter, constructor argument, or configuration constant) to reach it, because a test that sets an internal attribute to a value the implementation will immediately overwrite does not verify the contract — it verifies nothing.",
+      "category": "audit:test_fits_code",
+      "cycle": 50
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a data structure is indexed by a numeric key (e.g. a state or action index into a table, array, or matrix), validate that the key falls within the valid range before using it for access, because a mismatch between the key's possible range and the structure's allocated size causes an out-of-bounds error that propagates through every call chain that uses the structure.",
+      "category": "run:IndexError",
+      "cycle": 79
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When allocating a data structure (table, array, matrix) whose size is determined by a property of the environment or problem, derive the size dynamically from the declared interface parameter at runtime rather than pre-allocating to a hardcoded upper-bound constant, because the declared parameter is the single source of truth the thesis cites, and a fixed-size override both inflates memory for smaller instances and makes the actual configuration unciteable.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 88
     }
   ]
 }

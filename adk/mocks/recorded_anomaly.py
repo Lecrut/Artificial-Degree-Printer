@@ -418,6 +418,7 @@ WHOLE_RUN = (
     "module_fails_until_redesign",  # 02 of 29.11: inject_anomalies until the redesign dropped it
     "designer_keeps_with_work",  # 01 of 1.12: a kept module whose reason orders work (`recorded._revision`)
     "reviewer_sends_back",
+    "reviewer_keeps_one_open",  # 02 of 9.12: the review read from zero every round; now one finding stays open a round (§LXVI.7)
 )
 
 MISTAKES = {

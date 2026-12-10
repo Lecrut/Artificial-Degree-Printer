@@ -1,126 +1,167 @@
-"""Runs the comparative experiment of weighted A* versus Dijkstra on 8-connected grids, aggregating metrics and writing the results to results.csv."""
-import math
+"""Runs the full experimental protocol: iterates over grid sizes, obstacle densities, weight values, seeds and repetitions, invokes both Dijkstra and weighted A* on each configuration, computes a paired Wilcoxon signed-rank test per configuration, and writes results.csv with aggregated metrics including statistical_significance."""
+import numpy as np
 import pandas as pd
-from config import SEEDS, WEIGHTS, REPETITIONS, GRID_SIZE, OBSTACLE_DENSITY, MAX_RETRIES
-from core import generate_obstacle_grid, search_grid
-from weighted_astar import weighted_astar_search
+import config
+import math
+import random
+from core import generate_obstacle_grid, search_grid, FREE
+from weighted_astar import weighted_astar
+
+MAX_WA_STAR_EXPANSIONS: int = -1
+MAX_DIJKSTRA_EXPANSIONS: int = -1
+UNREACHABLE_MARKER_COST: float = float('inf')
+UNREACHABLE_MARKER_EXPANSIONS: int = -1
+METRIC_NODE_EXPANSIONS: str = 'node_expansions'
+METRIC_PATH_COST: str = 'path_cost'
+METRIC_SUBOPTIMALITY_RATIO: str = 'path_cost_suboptimality_ratio'
+METRIC_STATISTICAL_SIGNIFICANCE: str = 'statistical_significance'
+METHOD_WA_STAR: str = 'weighted_astar'
+METHOD_DIJKSTRA: str = 'dijkstra'
+SETTING_SEPARATOR: str = ';'
+_TOLERANCE: float = 1e-09
+_EMPTY: str = ''
+_MIN_WILCOXON_SAMPLES: int = 3
+
+
+def _wilcoxon_pvalue(dijkstra_exp: list[float], wa_star_exp: list[float]) -> float:
+    """Returns the two-sided Wilcoxon signed-rank p-value for paired expansions, or 1.0 when undefined."""
+    if len(dijkstra_exp) < _MIN_WILCOXON_SAMPLES or len(dijkstra_exp) != len(wa_star_exp):
+        return 1.0
+    diffs = np.array(wa_star_exp, dtype=float) - np.array(dijkstra_exp, dtype=float)
+    nonzero_mask = diffs != 0
+    if not np.any(nonzero_mask):
+        return 1.0
+    filtered = diffs[nonzero_mask]
+    n = len(filtered)
+    abs_diffs = np.abs(filtered)
+    ranks = np.empty(n, dtype=float)
+    order = np.argsort(abs_diffs)
+    i = 0
+    while i < n:
+        j = i + 1
+        while j < n and abs_diffs[order[j]] == abs_diffs[order[i]]:
+            j += 1
+        avg_rank = (i + j + 1) / 2.0
+        for k in range(i, j):
+            ranks[order[k]] = avg_rank
+        i = j
+    signed_ranks = np.where(filtered > 0, ranks, 0.0)
+    W_plus = float(np.sum(signed_ranks))
+    W_minus = float(np.sum(np.where(filtered < 0, ranks, 0.0)))
+    n_eff = int(np.sum(nonzero_mask))
+    n_pairs = n_eff * (n_eff + 1) // 2
+    sum_r_sq = n_eff * (n_eff + 1) * (2 * n_eff + 1) / 6.0
+    tie_groups: dict[float, int] = {}
+    for v in abs_diffs:
+        tie_groups[float(v)] = tie_groups.get(float(v), 0) + 1
+    tie_correction = 0.0
+    for cnt in tie_groups.values():
+        if cnt > 1:
+            tie_correction += cnt * (cnt + 1) * (2 * cnt + 1)
+    tie_correction = tie_correction / 48.0
+    var_W = (sum_r_sq - tie_correction) / 4.0
+    if var_W <= 0.0:
+        return 1.0
+    z_stat = (min(W_plus, W_minus) - n_pairs / 2.0) / math.sqrt(var_W)
+    p = 2.0 * _norm_cdf(z_stat)
+    p = max(0.0, min(1.0, p))
+    if math.isnan(p):
+        return 1.0
+    return float(p)
+
+
+def _add_mean_rows(rows: list[dict[str, float | str | int]], method: str, values: list[float], metric: str, setting: str) -> None:
+    """Appends mean, std_dev, and n_runs for the given values and metric to *rows*."""
+    if len(values) == 0:
+        return
+    arr = np.array(values)
+    rows.append({'method': method, 'metric': metric, 'value': float(np.mean(arr)), 'std_dev': float(np.std(arr, ddof=1)) if len(arr) > 1 else 0.0, 'n_runs': len(values), 'setting': setting})
 
 
 def run_experiment() -> None:
-    """Executes the comparative pathfinding experiment and writes the aggregated results to 'results.csv' in the current working directory.
-
-    Uses parameters from config.py: GRID_SIZE, OBSTACLE_DENSITY, REPETITIONS, SEEDS, WEIGHTS, and MAX_RETRIES.
-    For each weight in WEIGHTS and each seed in SEEDS, generates a grid of size GRID_SIZE with
-    OBSTACLE_DENSITY density, runs Dijkstra and weighted A*, and records expansions, path_cost,
-    and suboptimality_ratio. Aggregates across repetitions (REPETITIONS runs per seed-weight combination)
-    and seeds. Writes one row per method, metric, and setting (grid_size=32;density=0.3), plus
-    an aggregate row with an empty setting. Method names are 'dijkstra' and 'weighted_astar'.
-    If a path cannot be found, retries with a new seed until success or the MAX_RETRIES limit is reached.
-    """
-    setting_str: str = f'grid_size={GRID_SIZE};density={OBSTACLE_DENSITY}'
-    all_values: dict[tuple[str, str, str], list[float]] = {}
-    for method in ['dijkstra', 'weighted_astar']:
-        for metric in ['expansions', 'path_cost', 'suboptimality_ratio']:
-            key = (method, metric, setting_str)
-            all_values[key] = []
-    
-    for weight in WEIGHTS:
-        for seed in SEEDS:
-            for rep in range(REPETITIONS):
-                base_seed: int = seed + rep
-                grid: list[list[int]] = generate_obstacle_grid(size=GRID_SIZE, density=OBSTACLE_DENSITY, seed=base_seed)
-                start: tuple[int, int] = (0, 0)
-                goal: tuple[int, int] = (GRID_SIZE - 1, GRID_SIZE - 1)
-                
-                # Run Dijkstra with retry logic if path is not found
-                d_cost: float = float('inf')
-                d_expansions: int = 0
-                
-                for retry in range(MAX_RETRIES):
-                    if retry > 0:
-                        new_seed: int = base_seed + retry
-                        grid = generate_obstacle_grid(size=GRID_SIZE, density=OBSTACLE_DENSITY, seed=new_seed)
-                    d_cost, d_expansions = search_grid(grid, start, goal)
-                    if d_cost != float('inf'):
-                        break
-                
-                if d_cost == float('inf'):
-                    continue
-
-                # Run Weighted A*
-                w_cost: float
-                w_expansions: int
-                found: bool
-                w_cost, w_expansions, found = weighted_astar_search(grid, start, goal, weight=weight)
-                
-                if not found:
-                    continue
-
-                # Record metrics
-                # Dijkstra is the optimal baseline, so its suboptimality_ratio is always 1.0
-                all_values['dijkstra', 'expansions', setting_str].append(float(d_expansions))
-                all_values['dijkstra', 'path_cost', setting_str].append(float(d_cost))
-                all_values['dijkstra', 'suboptimality_ratio', setting_str].append(1.0)
-                
-                # Weighted A* suboptimality_ratio is w_cost / d_cost
-                all_values['weighted_astar', 'expansions', setting_str].append(float(w_expansions))
-                all_values['weighted_astar', 'path_cost', setting_str].append(float(w_cost))
-                all_values['weighted_astar', 'suboptimality_ratio', setting_str].append(float(w_cost / d_cost))
-
-    def _calc_stats(values: list[float]) -> tuple[float, float, int]:
-        """Calculates mean, standard deviation, and count for a list of values."""
-        if not values:
-            return (0.0, 0.0, 0)
-        n: int = len(values)
-        mean_val: float = sum(values) / n
-        if n > 1:
-            variance: float = sum(((v - mean_val) ** 2 for v in values)) / (n - 1)
-            std_val: float = math.sqrt(variance)
-        else:
-            std_val: float = 0.0
-        return (mean_val, std_val, n)
-
-    records: list[dict[str, str | float]] = []
-    
-    # Add rows for specific settings
-    for (method, metric, setting), values in all_values.items():
-        if not values:
-            continue
-        mean_val, std_val, n_runs = _calc_stats(values)
-        records.append({
-            'method': method,
-            'metric': metric,
-            'value': mean_val,
-            'std_dev': std_val,
-            'n_runs': n_runs,
-            'setting': setting
-        })
-
-    # Add aggregate rows (empty setting)
-    methods_in_results: set[str] = set()
-    metrics_in_results: set[str] = set()
-    for m, met, _ in all_values.keys():
-        methods_in_results.add(m)
-        metrics_in_results.add(met)
-
-    for method in sorted(methods_in_results):
-        for metric in sorted(metrics_in_results):
-            agg_values: list[float] = []
-            for (m, met, s), v in all_values.items():
-                if m == method and met == metric:
-                    agg_values.extend(v)
-            if not agg_values:
-                continue
-            mean_val, std_val, n_runs = _calc_stats(agg_values)
-            records.append({
-                'method': method,
-                'metric': metric,
-                'value': mean_val,
-                'std_dev': std_val,
-                'n_runs': n_runs,
-                'setting': ''
-            })
-
-    df: pd.DataFrame = pd.DataFrame(records)
-    df = df.sort_values(by=['method', 'metric', 'setting'], kind='mergesort').reset_index(drop=True)
+    """Runs the full experimental protocol and writes results.csv in the workspace root."""
+    records: list[dict[str, float | str | int]] = []
+    per_config: dict[tuple[int, float, float], dict[str, list[float]]] = {}
+    for grid_size in config.GRID_SIZES:
+        for obstacle_density in config.OBSTACLE_DENSITIES:
+            for epsilon in config.WEIGHT_VALUES:
+                dijkstra_expansions_list: list[float] = []
+                wa_star_expansions_list: list[float] = []
+                dijkstra_costs: list[float] = []
+                wa_star_costs: list[float] = []
+                suboptimality_list: list[float] = []
+                for si in range(config.SEEDS_PER_PROFILE):
+                    seed_val = config.SEED + si
+                    for rep in range(config.NUM_REPETITIONS):
+                        grid = generate_obstacle_grid(size=grid_size, density=obstacle_density, seed=seed_val + rep)
+                        free_cells: list[tuple[int, int]] = [(r, c) for r in range(grid_size) for c in range(grid_size) if grid[r][c] == FREE]
+                        if len(free_cells) < 2:
+                            continue
+                        start_rng = random.Random(seed_val * 1000 + rep)
+                        start = start_rng.choice(free_cells)
+                        goal_rng = random.Random(seed_val * 1000 + rep + 1)
+                        goal = goal_rng.choice(free_cells)
+                        if start == goal:
+                            continue
+                        d_cost, d_exp, _ = search_grid(grid, start, goal)
+                        w_cost, w_exp, _ = weighted_astar(grid, start, goal, epsilon)
+                        if d_cost >= UNREACHABLE_MARKER_COST:
+                            continue
+                        if w_cost >= UNREACHABLE_MARKER_COST:
+                            continue
+                        if d_exp == UNREACHABLE_MARKER_EXPANSIONS:
+                            continue
+                        if w_exp == UNREACHABLE_MARKER_EXPANSIONS:
+                            continue
+                        subopt = w_cost / d_cost if abs(d_cost) > _TOLERANCE else 1.0
+                        setting_str = f'grid_size={grid_size}{SETTING_SEPARATOR}obstacle_density={obstacle_density}{SETTING_SEPARATOR}epsilon={epsilon}'
+                        records.append({'method': METHOD_DIJKSTRA, 'metric': METRIC_NODE_EXPANSIONS, 'value': float(d_exp), 'setting': setting_str})
+                        records.append({'method': METHOD_DIJKSTRA, 'metric': METRIC_PATH_COST, 'value': d_cost, 'setting': setting_str})
+                        records.append({'method': METHOD_WA_STAR, 'metric': METRIC_NODE_EXPANSIONS, 'value': float(w_exp), 'setting': setting_str})
+                        records.append({'method': METHOD_WA_STAR, 'metric': METRIC_PATH_COST, 'value': w_cost, 'setting': setting_str})
+                        records.append({'method': METHOD_WA_STAR, 'metric': METRIC_SUBOPTIMALITY_RATIO, 'value': subopt, 'setting': setting_str})
+                        dijkstra_expansions_list.append(float(d_exp))
+                        wa_star_expansions_list.append(float(w_exp))
+                        dijkstra_costs.append(d_cost)
+                        wa_star_costs.append(w_cost)
+                        suboptimality_list.append(subopt)
+                key = (grid_size, obstacle_density, epsilon)
+                per_config[key] = {'dijkstra_exp': dijkstra_expansions_list, 'wa_star_exp': wa_star_expansions_list, 'dijkstra_cost': dijkstra_costs, 'wa_star_cost': wa_star_costs, 'subopt': suboptimality_list}
+    all_d_exp: list[float] = []
+    all_w_exp: list[float] = []
+    all_d_cost: list[float] = []
+    all_w_cost: list[float] = []
+    all_subopt: list[float] = []
+    for key in sorted(per_config.keys()):
+        bucket = per_config[key]
+        all_d_exp.extend(bucket['dijkstra_exp'])
+        all_w_exp.extend(bucket['wa_star_exp'])
+        all_d_cost.extend(bucket['dijkstra_cost'])
+        all_w_cost.extend(bucket['wa_star_cost'])
+        all_subopt.extend(bucket['subopt'])
+    rows: list[dict[str, float | str | int]] = []
+    for key in sorted(per_config.keys()):
+        bucket = per_config[key]
+        grid_size_s, obstacle_density_s, epsilon_s = key
+        setting = f'grid_size={grid_size_s}{SETTING_SEPARATOR}obstacle_density={obstacle_density_s}{SETTING_SEPARATOR}epsilon={epsilon_s}'
+        _add_mean_rows(rows, METHOD_DIJKSTRA, bucket['dijkstra_exp'], METRIC_NODE_EXPANSIONS, setting)
+        _add_mean_rows(rows, METHOD_DIJKSTRA, bucket['dijkstra_cost'], METRIC_PATH_COST, setting)
+        _add_mean_rows(rows, METHOD_WA_STAR, bucket['wa_star_exp'], METRIC_NODE_EXPANSIONS, setting)
+        _add_mean_rows(rows, METHOD_WA_STAR, bucket['wa_star_cost'], METRIC_PATH_COST, setting)
+        _add_mean_rows(rows, METHOD_WA_STAR, bucket['subopt'], METRIC_SUBOPTIMALITY_RATIO, setting)
+        p_value = _wilcoxon_pvalue(bucket['dijkstra_exp'], bucket['wa_star_exp'])
+        rows.append({'method': METHOD_WA_STAR, 'metric': METRIC_STATISTICAL_SIGNIFICANCE, 'value': p_value, 'std_dev': '', 'n_runs': len(bucket['dijkstra_exp']), 'setting': setting})
+    _add_mean_rows(rows, METHOD_DIJKSTRA, all_d_exp, METRIC_NODE_EXPANSIONS, _EMPTY)
+    _add_mean_rows(rows, METHOD_DIJKSTRA, all_d_cost, METRIC_PATH_COST, _EMPTY)
+    _add_mean_rows(rows, METHOD_WA_STAR, all_w_exp, METRIC_NODE_EXPANSIONS, _EMPTY)
+    _add_mean_rows(rows, METHOD_WA_STAR, all_w_cost, METRIC_PATH_COST, _EMPTY)
+    _add_mean_rows(rows, METHOD_WA_STAR, all_subopt, METRIC_SUBOPTIMALITY_RATIO, _EMPTY)
+    p_overall = _wilcoxon_pvalue(all_d_exp, all_w_exp)
+    rows.append({'method': METHOD_WA_STAR, 'metric': METRIC_STATISTICAL_SIGNIFICANCE, 'value': p_overall, 'std_dev': '', 'n_runs': len(all_d_exp), 'setting': _EMPTY})
+    df = pd.DataFrame(rows)
     df.to_csv('results.csv', index=False)
+
+
+def _norm_cdf(x: float) -> float:
+    """Standard normal cumulative distribution function via math.erfc."""
+    return 0.5 * math.erfc(-x / math.sqrt(2.0))

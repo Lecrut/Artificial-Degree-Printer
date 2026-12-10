@@ -43,6 +43,53 @@ def test_a_code_change_after_the_experiment_makes_the_results_stale_and_reruns_t
     assert any('"DATA_STALE"' in line for line in orch.logger.events_path.read_text(encoding="utf-8").splitlines())
 
 
+
+def test_a_write_to_the_experiment_code_makes_the_results_stale_so_chapters_wait(tmp_path: Path):
+    """02 of 9.12: R4_1 changed run_experiment.py and failed without a new run; results.csv stayed `verified`, chapters
+    4 and 5 went to the writer and failed on "CSV file 'results.csv' is older than Python source code"."""
+    orch = _spec_orch(tmp_path)
+    orch._record_data_produced()
+    assert load(orch.hypergraph_path).vertices["results.csv"].state == "verified"
+    coder = {"agent": "seed_coder", "task_id": "R4_1"}
+
+    test = orch.workspace_dir / "tests" / "test_config.py"
+    test.parent.mkdir(exist_ok=True)
+    test.write_text("def test_x() -> None:\n    assert True\n", encoding="utf-8")
+    orch._record_written("tests/test_config.py", {test: None}, {"agent": "seed_tester", "task_id": "T9"})
+    assert load(orch.hypergraph_path).vertices["results.csv"].state == "verified"  # a test does not make the results
+
+    config = orch.workspace_dir / "src/config.py"
+    orch._record_written("src/config.py", {config: config.read_text(encoding="utf-8")}, coder)
+    assert load(orch.hypergraph_path).vertices["results.csv"].state == "verified"  # written, but the same code
+
+    config.write_text(_CONFIG.replace("3", "5"), encoding="utf-8")
+    orch._record_written("src/config.py", {config: _CONFIG}, coder)
+    assert load(orch.hypergraph_path).vertices["results.csv"].state == "stale"  # a results chapter waits on it (below)
+    orch._record_data_produced()  # the experiment ran again on the new code
+    assert load(orch.hypergraph_path).vertices["results.csv"].state == "verified"
+
+
+def test_a_task_keeps_its_vertex_and_an_unfinished_vertex_without_a_task_is_reported(tmp_path: Path):
+    """§LXVI H2: the vertex was read from the description every time (`Chapter N`), and the description grows with
+    notes naming other chapters; an unfinished vertex no open task works on was noticed by nobody."""
+    chapters = [{"index": 1, "title": "Wstęp", "focus": "cel", "role": "introduction"}, {"index": 2, "title": "Wyniki", "focus": "wyniki", "role": "experiments"}]
+    orch, _h = _planned_game_project(tmp_path, chapters)
+    task = {"task_id": "T5", "target_node": "thesis.md", "description": "Chapter 2: the results.", "status": "TODO"}
+    assert orch._task_vertex(task) == "thesis.md#ch2" and task["vertex"] == "thesis.md#ch2"
+    task["description"] = "Chapter 1 says the method wins; fix the results. " + task["description"]
+    assert orch._task_vertex(task) == "thesis.md#ch2"
+
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[task])
+    uncovered = orch._report_uncovered(state)
+    assert "thesis.md#ch1" in uncovered and "game.py" in uncovered and "thesis.md#ch2" not in uncovered
+    assert orch._report_uncovered(state) == uncovered  # reported once
+    events = [line for line in orch.logger.events_path.read_text(encoding="utf-8").splitlines() if '"VERTEX_WITHOUT_TASK"' in line]
+    assert len(events) == 1 and '"waits_for"' in events[0]
+
+    # 03 in the mocks (10.12): the experiment's task failed on another module; it runs again once that one is verified
+    state.tasks.append({"task_id": "T2", "target_node": "game.py", "vertex": "game.py", "status": "FAILED", "blamed": "thesis.md#ch1"})
+    assert "game.py" not in orch._report_uncovered(state)
+
 def test_a_module_runs_after_the_modules_it_uses_whatever_the_plan_order(tmp_path: Path):
     orch = _spec_orch(tmp_path)
     tasks = _tasks(("T1", "src/experiment.py"), ("T2", "src/config.py"), ("T3", "src/data_generator.py"))

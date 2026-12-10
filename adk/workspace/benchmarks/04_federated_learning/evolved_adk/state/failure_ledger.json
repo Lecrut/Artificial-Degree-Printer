@@ -2,291 +2,111 @@
   "failures": [
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"fed_prox/data.py\", \"fed_prox/figures.py\"], \"examples\": [\"PLAN_CRITIC [fed_prox/data.py[:generate_data]]: The outline promises `generate_data() -> tuple` which implies a no-argument function, but the source signature is `generate_data(n_samples, dim_features, n_classes, seed)`. The only consumer, `fed_prox/trainer.py`, has no access to `fed_prox/parameters.py` constants within the harness's no-argument constraint for the function body if the function is expected to be called with no arguments per the outline's promise, OR the signature mismatch means the interface as defined in the source does not match the promised name's implied usability if the harness enforces the outline's argument-less signature. More critically, the outline promise `generate_data() -> tuple` suggests a function that takes no arguments (reading from module constants or similar), but the provided source signature explicitly requires arguments. If the harness checks that the implementation matches the outline's signature (0 args), the source fails. If the harness allows the source signature, the outline is wrong. However, typically 'provides' lists the names. If the name is `generate_data`, and the outline says `generate_data()`, it implies 0 args. The source has 4 args. This is a mismatch between the promised interface (0 args) and the provided implementation (4 args). Fix: Change the source signature of `generate_data` to `generate_data() -> tuple` and move the parameters to module-level constants or default arguments if necessary, OR update the outline to `ge\", \"PLAN_CRITIC [fed_prox/figures.py:generate_figures]: The function is required to generate 'accuracy.png' showing accuracy vs round, but the experiment only computes 'final_test_loss' and 'convergence_variance'; no per-round accuracy or loss history is stored in 'results.csv', so the plot cannot be generated from the data provided. Fix: Modify 'generate_figures' to create only 'convergence.png' (test loss per round is not available in the summary CSV, so this should be removed) or modify the experiment to save per-round metrics. Given the constraint that 'results.csv' contains aggregated tidy rows per the harness rule, and 'generate_figures' reads only 'results.csv', the function should not attempt to plot per-round data if it's not in the CSV. The docstring promises 'accuracy.png' which is impossible. The fix is to align the docstring and implementation with what is possible: plot 'final_test_loss' and 'convergence_variance' as bar charts or similar, OR change the experiment to write per-round data. However, the harness rule says 'results.csv' has tidy rows `method,metric,value`. Per-round data would violate 'one row per method and metric'. Therefore, the figures function cannot plot per-round convergence from 'results.csv' if it's aggregated. Wait, the harness rule says: \\\"It writes tidy rows ... one row per method and metric ... with repetitions aggregated into it\\\". This implies no per-round data. Thus, 'convergence.png' showing 'test loss versus round' is also impossible fro\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
-      "injected_rule": "When defining an interface that consumes data from another module or file, verify that the data structure (e.g., columns, keys) actually contains every field required by the consumer's logic, because the interface must be feasible with the available data contract."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"adaptive_fedprox.py\", \"experiment.py\"], \"examples\": [\"PLAN_CRITIC [adaptive_fedprox.py:server_round]: AdaptiveFedProxTrainer.server_round accepts a `global_model` parameter that does not exist in the outline's promised signature (`server_round(client_models, client_samples) -> tuple`). This breaks interface uniformity: federated_engine.py calling run_experiment with a generic trainer would pass only two arguments, but AdaptiveFedProxTrainer requires three, while FedProxTrainer's implementation already accepts the same three-argument signature. Fix: Remove the `global_model` parameter from server_round. Store an internal global model in __init__ (constructed from model_params as FedProxTrainer does) and update it in-place each round, so the public signature matches the outline: `server_round(self, client_models, client_samples) -> tuple`. The internal global model serves as the proximal reference for compute_adaptive_mu and for local training. Change together: [AdaptiveFedProxTrainer.server_round] Change signature from `server_round(self, client_models, client_samples, global_model)` to `server_round(self, client_models, client_samples)`.; [AdaptiveFedProxTrainer.__init__] Construct an internal LogisticModel from model_params and store as self.global_model, matching FedProxTrainer's pattern.; [AdaptiveFedProxTrainer.server_round] Use self.global_model instead of the removed parameter; update it in-place after aggregation (same as FedProxTrainer)..\", \"PLAN_CRITIC [experiment.py]: `from data_generator import generate_noniid_data, get_global_test_set, GLOBAL_TEST_SIZE` imports `GLOBAL_TEST_SIZE`, which is not listed among data_generator.py's provided names (`generate_noniid_data`, `get_global_test_set`). The harness check that experiment.py imports only names declared by its dependencies will reject this import. Fix: Remove `GLOBAL_TEST_SIZE` from the import statement. Define a module-level constant `GLOBAL_TEST_SIZE: int = 500` inside experiment.py (or derive the test-set size from an existing parameter constant), and pass it as the `size` argument to `get_global_test_set`. Change together: [experiment.py] Change `from data_generator import generate_noniid_data, get_global_test_set, GLOBAL_TEST_SIZE` to `from data_generator import generate_noniid_data, get_global_test_set` and add a module-level constant `GLOBAL_TEST_SIZE: int = 500` in experiment.py..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a method's public signature is dictated by an outline or by a shared interface contract that other modules call generically, match that contract exactly and manage any additional internal state (e.g. a running reference model, a cached value) inside __init__ and the method body, because adding parameters beyond what the contract declares breaks every generic caller that follows the contract."
     },
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"fed_prox/experiment.py\", \"fed_prox/server.py\"], \"examples\": [\"PLAN_CRITIC [fed_prox/server.py:aggregate_avg]: The function signature `aggregate_avg(weights_list, bias_list, n_participants)` does not accept the initial global weights (`weights`) or biases (`bias`). FedAvg requires computing the new global model as `global_weights + mean(local_updates)`. Without the initial global parameters, the function cannot return the updated global model weights, only the average update delta, which is not what `run_simulation` expects (it expects to update the global model). `aggregate_prox` correctly includes the initial global parameters. Fix: Add `weights: np.ndarray` and `bias: np.ndarray` parameters to `aggregate_avg` to match the pattern of `aggregate_prox`, allowing it to compute the new global model state by adding the averaged updates to the initial global model. Change together: [fed_prox/trainer.py:run_simulation] Update the call to `aggregate_avg` to pass the current global weights and biases..\", \"PLAN_CRITIC [fed_prox/experiment.py:run_experiments]: The interface for `run_experiments` computes and exports 'final_test_loss' and 'convergence_variance' as summary statistics, but the docstring claims to run 'one simulation per (seed, mu)' for FedProx. The `trainer.py` interface `run_simulation` requires `mu_config` to be a string representing the initial mu. The experiment must iterate over `MU_STEP` values and correctly format the `setting` column as 'mu=<value>' for FedProx to satisfy the tidy CSV requirement, but the current implementation description in the docstring is ambiguous on how it handles the multiple mu runs versus the single FedAvg run in the context of the 'setting' column aggregation. Fix: Explicitly define the loop structure in `run_experiments` to iterate over `SEEDS` for FedAvg (setting=''), and for FedProx iterate over `SEEDS` AND the mu range (`MU_MIN` to `MU_MAX` step `MU_STEP`), calling `run_simulation` for each combination, and ensuring the `setting` column is populated with 'mu=<val>' for FedProx rows and empty for FedAvg rows. Change together: [fed_prox/figures.py:generate_figures] Ensure `generate_figures` groups by `setting` if visualizing per-mu results or aggregates them correctly for the comparison bar charts mentioned in its docstring, though the current docstring says 'bar chart ... for each method', implying aggregation over settings is required for the main thesis comparison..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
-      "injected_rule": "When defining an aggregation function that updates a global state from local updates, explicitly include the current global state as a parameter in the signature to ensure the function can return the updated global state, because the global state is the base value required to apply the updates."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"adaptive_fedprox.py\", \"fedavg.py\"], \"examples\": [\"PLAN_CRITIC [fedavg.py:FedAvgTrainer.server_round]: FedAvgTrainer.server_round signature is (self, client_models, client_samples) while FedProxTrainer.server_round is (self, client_models, client_samples, global_model) and AdaptiveFedProxTrainer.server_round is (self, client_models, client_samples). The federated_engine cannot call all three trainers uniformly: it would need conditional branching to pass global_model for FedProxTrainer but not for the other two, and the engine docstring acknowledges this inconsistency ('passing global_model as an additional argument for FedProxTrainer'), indicating the interface is broken by design. Fix: Unify server_round signatures so all three trainers accept the same arguments. Change FedProxTrainer.server_round to (self, client_models: list[LogisticModel], client_samples: list[int]) -> tuple[tuple[np.ndarray, np.ndarray], float], matching FedAvgTrainer and AdaptiveFedProxTrainer. Since FedProxTrainer already stores self.global_model internally, it does not need global_model as an external argument. Change together: [fedprox.py:FedProxTrainer.server_round] Remove the global_model: LogisticModel parameter from server_round; use self.global_model (already maintained internally) instead.; [federated_engine.py:run_experiment] Call trainer.server_round(client_models, client_samples) uniformly for all three trainers without conditional branching on FedProxTrainer..\", \"PLAN_CRITIC [adaptive_fedprox.py:AdaptiveFedProxTrainer.server_round]: AdaptiveFedProxTrainer.server_round docstring states it performs local training inside server_round (step 2: 'perform local_epochs full-batch gradient descent steps... using learning_rate, the computed adaptive mu'), but federated_engine.py's run_experiment already dispatches local training to client models BEFORE calling trainer.server_round. This means local training is either done twice (once by the engine, once inside adaptive's server_round) or the engine skips it for adaptive_fedprox (inconsistent dispatch). Additionally, AdaptiveFedProxTrainer.server_round has no access to client training data (X, y) — it only receives client_models and client_samples — so it cannot perform local training as described. Fix: Remove the local training responsibility from AdaptiveFedProxTrainer.server_round. The engine should handle local training uniformly for all methods (as it does for FedAvg). AdaptiveFedProxTrainer.server_round should only: (1) compute adaptive mu via compute_adaptive_mu, (2) return the adaptive mu and aggregated weights. The engine must then pass the computed mu to client models for proximal regularization before calling server_round, OR the engine must set the proximal reference on each client model before local training. Restructure so that the engine computes adaptive mu, then calls local_train with that mu, then calls server_round for aggregation only. Change together: [adaptive_fedprox.py:Ad\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module's method is called by another module in a loop or dispatch pattern (e.g. an engine iterating over multiple implementations), verify that the caller's control flow and the method's data dependencies (inputs it needs to fulfill its docstring's described behaviour) are consistent before committing to the signature; if the method cannot perform its described work with the parameters its caller provides, restructure responsibility so that the computation the method needs is done where the required data is available, because an interface whose contract contradicts the caller's dispatch leads to duplicated or impossible logic at build time."
     },
     {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"R1_2\", \"T8\"], \"examples\": [\"Pytest failure: ..F.                                                                                                                                                                                                                                                                                                 [100%]\\n====================================================================================\", \"Pytest failure: ..FF                                                                                                                                                                                                                                                                                                 [100%]\\n====================================================================================\"], \"roles\": {\"T8\": \"test\", \"R1_2\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 1, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"fed_prox/model.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ..FF                                                                                                                                                                                                                                                                                                 [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_______________________________________________________________________________________________________________________________________ test_fit_improves_accuracy ________________________________________________________________________________________________________________________________________\\ntests\\\\test_model.py:49: in test_fit_improves_accuracy\\n    assert acc_after > 0.8\\nE   assert np.float64(0.5) > 0.8\\n__________________________________________________________________________________________________________________________________________ test_fit_determinism ___________________________________________________________________________________________________________________________________________\\ntests\\\\test_model.py:67: in test_fit_determinism\\n    assert np.allclose(w1, w2)\\nE   assert False\\nE    +  where False = <function allclose at 0x000001696F815930>(array([[ 0.00871285, -0.00871285],\\\\n       [-0.00740806,  0.00740806]]), array([[ 0.00870092, -0.00870092],\\\\n       [-0.00738671,  0.00738671]]))\\nE    +    where <function allclose at 0x000001696F815930> = np.allclose\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_model.py::test_fit_improves_accuracy - assert np.float64(0.5) > 0.8\\nFAILED tests\\\\test_model.py::test_fit_determinism - assert False\\n2 failed, 2 passed in 0.14s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 11, \"cycle_index\": 13, \"task_id\": \"R1_2\", \"target_node\": \"fed_prox/model.py\"}",
-      "injected_rule": "When implementing a learning algorithm or numerical procedure that is verified by determinism and accuracy tests, explicitly seed all random number generators in every stochastic call and verify that the training loop executes enough steps or uses a high learning rate to meet the documented accuracy threshold, because unseeded randomness breaks reproducibility and undertraining silently fails accuracy contracts."
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"fedavg.py\"], \"examples\": [\"PLAN_CRITIC [experiment.py:main]: The NUM_REPETITIONS constant (5) is defined in parameters.py and imported by experiment.py, but is never actually used in the logic described. The main() docstring iterates over 'every combination of method, Dirichlet alpha, and seed (from RANDOM_SEEDS)' — which already has 5 seeds — making NUM_REPETITIONS redundant or suggesting that RANDOM_SEEDS (length 5) and NUM_REPETITIONS (5) represent different concepts that are conflated. More critically, the results.csv schema includes 'n_runs' which should reflect the number of repetitions, but the docstring equates n_runs with len(RANDOM_SEEDS), not NUM_REPETITIONS. This creates ambiguity: are there NUM_REPETITIONS independent runs each using len(RANDOM_SEEDS) seeds, or are the seeds themselves the repetitions? Fix: Clarify that NUM_REPETITIONS equals the number of seeds (i.e., each seed is one repetition) and that len(RANDOM_SEEDS) == NUM_REPETITIONS. Remove the ambiguity by either removing NUM_REPETITIONS from parameters.py (since RANDOM_SEEDS already encodes this) or by asserting len(RANDOM_SEEDS) == NUM_REPETITIONS in main(). Set n_runs = len(RANDOM_SEEDS) explicitly. Change together: [parameters.py:NUM_REPETITIONS] Either remove NUM_REPETITIONS or add a comment/assertion that it must equal len(RANDOM_SEEDS).; [experiment.py:main] Use len(RANDOM_SEEDS) as n_runs in results.csv aggregation rather than referencing NUM_REPETITIONS separately..\", \"PLAN_CRITIC [fedavg.py:FedAvgTrainer.__init__]: The outline declares `FedAvgTrainer.__init__(model_params, learning_rate, local_epochs)` but the source implements `__init__(self, n_features: int, n_classes: int, learning_rate: float, local_epochs: int)`. The parameter `model_params` is replaced by two separate scalars `n_features` and `n_classes`, changing the constructor's public signature from 3 arguments to 4. This breaks uniform instantiation in `federated_engine.py` and `experiment.py`: they cannot create `FedAvgTrainer`, `FedProxTrainer`, and `AdaptiveFedProxTrainer` with a common constructor pattern when one trainer expects `(model_params, ...)` and the others expect `(n_features, n_classes, ...)`. Fix: Change the `__init__` signature to accept `model_params: tuple[int, int]` as a single first argument (representing `(n_features, n_classes)`), then unpack internally: `self.n_features, self.n_classes = model_params`. This restores the outline-declared signature and ensures all three trainers can be instantiated uniformly. Change together: [fedavg.py:FedAvgTrainer.__init__] Replace `def __init__(self, n_features: int, n_classes: int, learning_rate: float, local_epochs: int)` with `def __init__(self, model_params: tuple[int, int], learning_rate: float, local_epochs: int)` and unpack `self.n_features, self.n_classes = model_params` inside the body..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 6, \"cycle_index\": 6, \"source\": \"planning_critic\"}",
+      "injected_rule": "When multiple concepts in a module describe the same underlying quantity (e.g. repetitions vs seeds, iterations vs epochs), either unify them into one named constant or add an explicit assertion or comment establishing their equivalence, because separate constants with no declared relationship create ambiguity that consumers resolve differently each time."
     },
     {
-      "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D1_5\", \"T8\"], \"examples\": [\"Pytest failure: ..F.                                                                                                                                                                                                                                                                                                 [100%]\\n====================================================================================\", \"Pytest failure: ...F                                                                                                                                                                                                                                                                                                 [100%]\\n====================================================================================\"], \"roles\": {\"D1_5\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 2, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_model.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ...F                                                                                                                                                                                                                                                                                                 [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n______________________________________________________________________________________________________________________________________ test_fit_shapes_and_training _______________________________________________________________________________________________________________________________________\\ntests\\\\test_model.py:83: in test_fit_shapes_and_training\\n    assert not np.allclose(w_final, w0)\\nE   assert not True\\nE    +  where True = <function allclose at 0x0000014038616730>(array([[-9.87725533,  9.87725533],\\\\n       [-9.34578753,  9.34578753]]), array([[-9.87725533,  9.87725533],\\\\n       [-9.34578753,  9.34578753]]))\\nE    +    where <function allclose at 0x0000014038616730> = np.allclose\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_model.py::test_fit_shapes_and_training - assert not True\\n1 failed, 3 passed in 0.12s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 3, \"cycle_index\": 17, \"task_id\": \"D1_5\", \"target_node\": \"tests/test_model.py\"}",
-      "injected_rule": "When testing a stochastic learning process, verify improvement via a robust statistical metric like relative decrease in loss over a fixed number of steps, rather than asserting that weights have changed from their initial values, because numerical optimization can converge to a state indistinguishable from the initialization within floating-point precision limits."
+      "agent": "plan_outline",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:7\", \"outline:8\"], \"examples\": [\"PLAN_CRITIC [academic_blueprint.metrics]: The metric 'accuracy_std_across_seeds' is declared in the metrics list but run_experiment returns per-run dicts with keys 'method', 'accuracies', 'final_accuracy', 'convergence_rounds', 'mu_history' — none of which is named 'accuracy_std_across_seeds'. The experiment must compute cross-seed std_dev during aggregation and map it to the declared metric name, but no interface or docstring makes this mapping explicit, and the metric name does not correspond to any field returned by any module the experiment calls. Fix: In experiment.py:main, after collecting all per-run metric dicts for a given (method, alpha) pair, compute the population standard deviation of final_accuracy across seeds and store it under the metric name 'accuracy_std_across_seeds' in the results DataFrame. Update the main() docstring to explicitly state: the metric 'accuracy_std_across_seeds' is derived during aggregation (not returned by run_experiment) as np.std([run['final_accuracy'] for run in runs]) with ddof=0, and is reported with std_dev=0.0 and n_runs=1 per alpha setting. Change together: [experiment.py:main] Add explicit step in docstring: after collecting per-run dicts, compute accuracy_std_across_seeds as population std of final_accuracy values across seeds for each (method, alpha) group, and emit it as a separate metric row with value=that_std, std_dev=0.0, n_runs=1..\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: The outline plans 13 sections across 5 chapters, which is below the guidance range of 16–20 for an IEEE conference paper; the thesis will read as thin, leaving important methodological and experimental details unaddressed. Fix: Add sections to Chapters 1, 3, 4, and 5 to cover subjects each chapter must address for an IEEE conference paper. Specifically: Chapter 1 — add a section on 'Scope and Limitations of This Study'; Chapter 3 — add sections on 'Straggler Simulation Protocol Details' and 'Evaluation Metrics and Aggregation Procedure' (splitting the current Experimental Protocol into distinct methodological concerns); Chapter 4 — add sections on 'Comparative Accuracy Analysis Across Methods' and 'Effect of Heterogeneity Level (Dirichlet α) on Convergence'; Chapter 5 — add a section on 'Practical Implications for Federated Deployment'. Change together: [academic_blueprint.planned_chapters[0].sections] Add a third section titled 'Scope and Limitations of This Study' with focus on linear model constraints, synthetic data scope, single-process simulation, and generalizability caveats.; [academic_blueprint.planned_chapters[2].sections] Split 'Experimental Protocol' into two sections: (1) 'Straggler and Client Participation Protocol' covering dropout scheduling, partial participation fairness, and seed-based reproducibility; (2) 'Evaluation Metrics and Aggregation Procedure' covering accuracy computation, convergence criteria, cr\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 9, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you declare a metric that no single module's function returns directly, add a dedicated aggregation or post-processing module whose provides list explicitly names the derived metric and documents the computation (formula, inputs, grouping keys), or make the experiment module's docstring state the derivation; because the interface critic and downstream builders must see where every declared metric originates from the module dependency graph, not only in the entrypoint's runtime logic."
     }
   ],
   "category_log": [
     {
       "cycle": 1,
-      "agent": "plan_outline",
+      "agent": "plan_module",
       "category": "critic",
-      "task_id": "outline:0"
+      "task_id": "adaptive_fedprox.py"
     },
     {
       "cycle": 2,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "fed_prox/data.py"
+      "task_id": "experiment.py"
     },
     {
       "cycle": 3,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "fed_prox/figures.py"
+      "task_id": "fedavg.py"
     },
     {
       "cycle": 4,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "fed_prox/server.py"
+      "task_id": "adaptive_fedprox.py"
     },
     {
       "cycle": 5,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "fed_prox/experiment.py"
-    },
-    {
-      "cycle": 1,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T5"
-    },
-    {
-      "cycle": 2,
-      "agent": "seed_coder",
-      "category": "pytest:ImportError",
-      "task_id": "T6"
-    },
-    {
-      "cycle": 3,
-      "agent": "seed_coder",
-      "category": "pytest:ImportError",
-      "task_id": "T6"
-    },
-    {
-      "cycle": 4,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T6"
-    },
-    {
-      "cycle": 5,
-      "agent": "seed_coder",
-      "category": "pytest:ImportError",
-      "task_id": "T6"
+      "task_id": "experiment.py"
     },
     {
       "cycle": 6,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T8"
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "fedavg.py"
     },
     {
       "cycle": 7,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T8"
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "adaptive_fedprox.py"
     },
     {
       "cycle": 8,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "T8"
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:7"
     },
     {
       "cycle": 9,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "T8"
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:8"
     },
     {
       "cycle": 10,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 11,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 12,
-      "agent": "seed_coder",
-      "category": "pytest:IndexError",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 13,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R1_2"
-    },
-    {
-      "cycle": 14,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R1_2"
-    },
-    {
-      "cycle": 15,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R1_2"
-    },
-    {
-      "cycle": 16,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "D1_2"
-    },
-    {
-      "cycle": 17,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_5"
-    },
-    {
-      "cycle": 18,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_5"
-    },
-    {
-      "cycle": 19,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_5"
-    },
-    {
-      "cycle": 20,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "D1_6"
-    },
-    {
-      "cycle": 21,
-      "agent": "seed_coder",
-      "category": "pytest:ValueError",
-      "task_id": "D1_7"
-    },
-    {
-      "cycle": 22,
-      "agent": "seed_coder",
-      "category": "pytest:ValueError",
-      "task_id": "D1_7"
-    },
-    {
-      "cycle": 23,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_7"
-    },
-    {
-      "cycle": 24,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "D1_8"
-    },
-    {
-      "cycle": 25,
-      "agent": "seed_coder",
-      "category": "run:KeyError",
-      "task_id": "D1_8"
-    },
-    {
-      "cycle": 26,
-      "agent": "seed_coder",
-      "category": "run:KeyError",
-      "task_id": "D1_8"
-    },
-    {
-      "cycle": 27,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R2_2"
-    },
-    {
-      "cycle": 28,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R2_2"
-    },
-    {
-      "cycle": 29,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "Q1_PDF"
-    },
-    {
-      "cycle": 30,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "V1_2"
-    },
-    {
-      "cycle": 31,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "D2_3"
-    },
-    {
-      "cycle": 32,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "D2_3"
-    },
-    {
-      "cycle": 33,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D2_4"
-    },
-    {
-      "cycle": 34,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D2_4"
-    },
-    {
-      "cycle": 35,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "D2_7"
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
     }
   ],
   "rules": [
     {
       "agent": "plan_module",
-      "rule": "When defining an interface that consumes data from another module or file, verify that the data structure (e.g., columns, keys) actually contains every field required by the consumer's logic, because the interface must be feasible with the available data contract.",
+      "rule": "When a method's public signature is dictated by an outline or by a shared interface contract that other modules call generically, match that contract exactly and manage any additional internal state (e.g. a running reference model, a cached value) inside __init__ and the method body, because adding parameters beyond what the contract declares breaks every generic caller that follows the contract.",
       "category": "critic",
-      "cycle": 3
+      "cycle": 2
     },
     {
       "agent": "plan_module",
-      "rule": "When defining an aggregation function that updates a global state from local updates, explicitly include the current global state as a parameter in the signature to ensure the function can return the updated global state, because the global state is the base value required to apply the updates.",
+      "rule": "When a module's method is called by another module in a loop or dispatch pattern (e.g. an engine iterating over multiple implementations), verify that the caller's control flow and the method's data dependencies (inputs it needs to fulfill its docstring's described behaviour) are consistent before committing to the signature; if the method cannot perform its described work with the parameters its caller provides, restructure responsibility so that the computation the method needs is done where the required data is available, because an interface whose contract contradicts the caller's dispatch leads to duplicated or impossible logic at build time.",
       "category": "critic",
-      "cycle": 5
+      "cycle": 4
     },
     {
-      "agent": "seed_coder",
-      "rule": "When implementing a learning algorithm or numerical procedure that is verified by determinism and accuracy tests, explicitly seed all random number generators in every stochastic call and verify that the training loop executes enough steps or uses a high learning rate to meet the documented accuracy threshold, because unseeded randomness breaks reproducibility and undertraining silently fails accuracy contracts.",
-      "category": "pytest:assert",
-      "cycle": 13
+      "agent": "plan_module",
+      "rule": "When multiple concepts in a module describe the same underlying quantity (e.g. repetitions vs seeds, iterations vs epochs), either unify them into one named constant or add an explicit assertion or comment establishing their equivalence, because separate constants with no declared relationship create ambiguity that consumers resolve differently each time.",
+      "category": "critic",
+      "cycle": 6
     },
     {
-      "agent": "seed_tester",
-      "rule": "When testing a stochastic learning process, verify improvement via a robust statistical metric like relative decrease in loss over a fixed number of steps, rather than asserting that weights have changed from their initial values, because numerical optimization can converge to a state indistinguishable from the initialization within floating-point precision limits.",
-      "category": "pytest:assert",
-      "cycle": 17
+      "agent": "plan_outline",
+      "rule": "When you declare a metric that no single module's function returns directly, add a dedicated aggregation or post-processing module whose provides list explicitly names the derived metric and documents the computation (formula, inputs, grouping keys), or make the experiment module's docstring state the derivation; because the interface critic and downstream builders must see where every declared metric originates from the module dependency graph, not only in the entrypoint's runtime logic.",
+      "category": "critic",
+      "cycle": 9
     }
   ]
 }

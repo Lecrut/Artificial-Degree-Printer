@@ -1,78 +1,71 @@
-"""Implements the weighted A* pathfinding algorithm with an octile distance heuristic for 8-connected spatial grids."""
-import math
+"""Implements the weighted A* search algorithm with octile distance heuristic and a tunable weight parameter epsilon, returning path cost, expanded-node count and the reconstructed path."""
 import heapq
-from config import COST_STRAIGHT, COST_DIAGONAL
-COST_STRAIGHT: float = 1.0
-COST_DIAGONAL: float = math.sqrt(2.0)
+import math
 
-def octile_distance(start: tuple[int, int], goal: tuple[int, int]) -> float:
-    """Returns the octile distance between start and goal on an 8-connected grid.
+def octile_distance(r1: int, c1: int, r2: int, c2: int) -> float:
+    """Returns the octile distance (heuristic estimate) between two grid coordinates (r1, c1) and (r2, c2). Octile distance is the admissible heuristic for 8-connected grids with straight-step cost 1 and diagonal cost sqrt(2): it equals max(|dr|, |dc|) + (sqrt(2) - 1) * min(|dr|, |dc|) where dr = |r2 - r1| and dc = |c2 - c1|. The return value is a non-negative float. When the two coordinates are identical, returns 0.0."""
+    dr = abs(r2 - r1)
+    dc = abs(c2 - c1)
+    return float(max(dr, dc) + (math.sqrt(2) - 1) * min(dr, dc))
 
-    Calculated as max(dr, dc) + (COST_DIAGONAL - COST_STRAIGHT) * min(dr, dc).
-    Takes start and goal as tuples of (row, col) indices.
-    Returns a non-negative float.
-    """
-    dr: int = abs(start[0] - goal[0])
-    dc: int = abs(start[1] - goal[1])
-    min_dc: int = min(dr, dc)
-    max_dc: int = max(dr, dc)
-    return float(max_dc + (COST_DIAGONAL - COST_STRAIGHT) * min_dc)
+def compute_path_cost(grid: list[list[int]], path: list[tuple[int, int]]) -> float:
+    """Computes the total traversal cost of a path on the grid. Each step between consecutive nodes in *path* costs 1 if it is a straight (orthogonal) move and sqrt(2) if it is a diagonal move. The path must be a non-empty list of (row, col) tuples representing consecutive adjacent cells on the grid. Returns the total cost as a float. For a path containing a single node (start == goal), returns 0.0. Does not verify that the path is valid or free of obstacles."""
+    if not path:
+        return 0.0
+    cost = 0.0
+    for i in range(len(path) - 1):
+        r1, c1 = path[i]
+        r2, c2 = path[i + 1]
+        dr = abs(r2 - r1)
+        dc = abs(c2 - c1)
+        if dr == 1 and dc == 1:
+            cost += math.sqrt(2)
+        else:
+            cost += 1.0
+    return cost
 
-def weighted_astar_search(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float=1.0) -> tuple[float, int, bool]:
-    """Finds a path from start to goal on an 8-connected grid using the weighted A* algorithm.
-
-    The grid is a 2D list where 1 denotes an obstacle and 0 denotes a free cell.
-    The heuristic is the octile distance multiplied by weight.
-    Returns a tuple (path_cost, expansions, found): path_cost is the total cost of the found path (float, infinity if no path exists), expansions is the number of nodes popped from the priority queue (int), and found indicates whether a path was successfully found (bool).
-    """
-    rows: int = len(grid)
-    if rows == 0:
-        return (float('inf'), 0, False)
-    cols: int = len(grid[0])
-    if cols == 0:
-        return (float('inf'), 0, False)
-
-    def _in_bounds(r: int, c: int) -> bool:
-        return 0 <= r < rows and 0 <= c < cols
-    if not _in_bounds(start[0], start[1]) or not _in_bounds(goal[0], goal[1]):
-        return (float('inf'), 0, False)
-    if grid[start[0]][start[1]] == 1 or grid[goal[0]][goal[1]] == 1:
-        return (float('inf'), 0, False)
+def weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], epsilon: float) -> tuple[float, int, list[tuple[int, int]]]:
+    """Runs the weighted A* search on an 8-connected grid from *start* to *goal*. The priority function is f(n) = g(n) + epsilon * h(n), where g(n) is the cost so far from start, h(n) is the octile distance to goal, and epsilon >= 1 is the weight parameter. When epsilon == 1.0 the algorithm reduces to standard A* and guarantees an optimal path. For epsilon > 1.0 the returned path cost is at most epsilon times the optimal cost. The grid is a list of lists of ints where 0 means passable and any positive value means obstacle; cells with value 0 are the only expandable cells. The algorithm expands nodes using a min-heap priority queue and a closed set. Neighbors are the up to 8 adjacent cells within grid bounds that are not obstacles. Straight moves cost 1, diagonal moves cost sqrt(2). Returns a 3-tuple (path_cost: float, expanded_count: int, path: list[tuple[int, int]]). If start equals goal and is passable, returns (0.0, 1, [start]). If goal is unreachable (blocked by obstacles or out of bounds), returns (math.inf, -1, []). The *expanded_count* is the number of nodes that were popped from the priority queue and expanded (including start and goal when reached). If start or goal is an obstacle cell, returns (math.inf, -1, []). Ties in f-value are broken by lower h-value (closer to goal)."""
+    if grid[start[0]][start[1]] != 0 or grid[goal[0]][goal[1]] != 0:
+        return (math.inf, -1, [])
     if start == goal:
-        return (0.0, 1, True)
-    open_heap: list[tuple[float, int, tuple[int, int]]] = []
-    counter: int = 0
+        return (0.0, 1, [start])
+    rows = len(grid)
+    cols = len(grid[0]) if rows > 0 else 0
+    sqrt2 = math.sqrt(2)
+    h_start = octile_distance(start[0], start[1], goal[0], goal[1])
+    open_heap: list[tuple[float, float, int, int]] = [(h_start, h_start, start[0], start[1])]
+    came_from: dict[tuple[int, int], tuple[int, int]] = {}
     g_score: dict[tuple[int, int], float] = {start: 0.0}
-    f_score: dict[tuple[int, int], float] = {start: weight * octile_distance(start, goal)}
-    heapq.heappush(open_heap, (f_score[start], counter, start))
-    counter += 1
-    closed_set: set[tuple[int, int]] = set()
-    expansions: int = 0
-    neighbors: list[tuple[int, int, float]] = [(-1, -1, COST_DIAGONAL), (-1, 0, COST_STRAIGHT), (-1, 1, COST_DIAGONAL), (0, -1, COST_STRAIGHT), (0, 1, COST_STRAIGHT), (1, -1, COST_DIAGONAL), (1, 0, COST_STRAIGHT), (1, 1, COST_DIAGONAL)]
+    closed: set[tuple[int, int]] = set()
+    expanded_count = 0
+    directions = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]
     while open_heap:
-        _, _, current = heapq.heappop(open_heap)
-        expansions += 1
-        if current == goal:
-            return (g_score[goal], expansions, True)
-        if current in closed_set:
+        f, _, r, c = heapq.heappop(open_heap)
+        node = (r, c)
+        if node in closed:
             continue
-        closed_set.add(current)
-        cr: int = current[0]
-        cc: int = current[1]
-        for dr, dc, move_cost in neighbors:
-            nr: int = cr + dr
-            nc: int = cc + dc
-            if not _in_bounds(nr, nc):
-                continue
-            neighbor: tuple[int, int] = (nr, nc)
-            if neighbor in closed_set:
-                continue
-            if grid[nr][nc] == 1:
-                continue
-            tentative_g: float = g_score[current] + move_cost
-            if neighbor not in g_score or tentative_g < g_score[neighbor]:
-                g_score[neighbor] = tentative_g
-                f_score[neighbor] = tentative_g + weight * octile_distance(neighbor, goal)
-                heapq.heappush(open_heap, (f_score[neighbor], counter, neighbor))
-                counter += 1
-    return (float('inf'), expansions, False)
+        closed.add(node)
+        expanded_count += 1
+        if node == goal:
+            path: list[tuple[int, int]] = []
+            current: tuple[int, int] = goal
+            while current != start:
+                path.append(current)
+                current = came_from[current]
+            path.append(start)
+            path.reverse()
+            return (g_score[goal], expanded_count, path)
+        current_g = g_score[node]
+        for dr, dc in directions:
+            nr, nc = (r + dr, c + dc)
+            neighbor = (nr, nc)
+            if 0 <= nr < rows and 0 <= nc < cols and (grid[nr][nc] == 0) and (neighbor not in closed):
+                move_cost = sqrt2 if dr != 0 and dc != 0 else 1.0
+                tentative_g = current_g + move_cost
+                if neighbor not in g_score or tentative_g < g_score[neighbor]:
+                    g_score[neighbor] = tentative_g
+                    came_from[neighbor] = node
+                    h = octile_distance(nr, nc, goal[0], goal[1])
+                    heapq.heappush(open_heap, (tentative_g + epsilon * h, h, nr, nc))
+    return (math.inf, -1, [])

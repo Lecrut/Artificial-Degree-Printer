@@ -1,19 +1,54 @@
 {
   "failures": [
     {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T9\"], \"examples\": [\"Pytest failure: ..F...                                                                                                                                                                                                                                                                                               [100%]\\n====================================================================================\", \"Pytest failure: ..F...                                                                                                                                                                                                                                                                                               [100%]\\n====================================================================================\"], \"roles\": {\"T9\": \"test\", \"R1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 5, \"after_repair\": 0, \"failed\": 1}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"models/ensemble_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ..F...                                                                                                                                                                                                                                                                                               [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_______________________________________________________________________________________________________________________________________ test_detect_obvious_anomaly _______________________________________________________________________________________________________________________________________\\ntests\\\\test_ensemble_detector.py:41: in test_detect_obvious_anomaly\\n    assert any(prediction)\\nE   assert False\\nE    +  where False = any([False, False, False, False, False, False, ...])\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_ensemble_detector.py::test_detect_obvious_anomaly - assert False\\n1 failed, 5 passed in 0.11s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 3, \"cycle_index\": 8, \"task_id\": \"R1_1\", \"target_node\": \"models/ensemble_detector.py\"}",
-      "injected_rule": "When the task is to implement a detector or classifier that must recognize specific patterns or anomalies, derive the detection threshold and logic parameters from the explicit data characteristics provided in the specification or tests, and validate the logic against the expected positive cases before finalizing, because a heuristic or default threshold that is too strict or generic will fail to identify the targeted signals required by the validation."
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"data/synthetic_telemetry.py\", \"evaluation/experiment_runner.py\"], \"examples\": [\"PLAN_CRITIC [evaluation/experiment_runner.py:run_experiment]: run_experiment claims to produce per-anomaly-type breakdown rows (setting='anomaly_type=<type>') but generate_signal is called once per repetition, distributing anomaly types proportionally within a single signal and returning only a combined binary label array with no per-anomaly-type metadata. The experiment loop therefore has no mechanism to separate predictions/ground-truth by anomaly type for metric computation. Fix: In run_experiment, for each repetition, generate a separate signal per anomaly type in ANOMALY_TYPES by calling generate_signal once per type (with an appropriate anomaly_rate) or by directly using inject_anomaly to inject only that type. Compute metrics per type from each single-type signal and also aggregate across all types for the overall rows. This avoids any need for generate_signal to expose per-anomaly-type metadata that its interface does not provide. Change together: [evaluation/experiment_runner.py:run_experiment] Iterate over ANOMALY_TYPES inside each repetition: for each type, generate a signal containing only that anomaly type, fit both detectors, and compute metrics. Store per-type and aggregate results accordingly..\", \"PLAN_CRITIC [evaluation/experiment_runner.py:run_experiment]: The outline plans a chapter 4 section \\\"Wpływ zanieczyszczenia danych treningowych\\\" that analyses detection resistance across multiple contamination levels, but CONTAMINATION_RATE is a single constant (0.05) and run_experiment fits both detectors on a single train portion with no variation of contamination level. No metric rows with differing contamination settings are produced, making the planned analysis impossible. Fix: Add a CONTAMINATION_LEVELS parameter (list of floats, e.g. [0.0, 0.05, 0.15, 0.30]) to academic_blueprint/parameters.py. In run_experiment, wrap the outer loop to also iterate over contamination levels; for each repetition × anomaly_type × contamination_level, inject that fraction of anomalies into the training portion before fitting both detectors. Write per-contamination-level rows with setting 'contamination=<level>' in addition to the existing per-anomaly-type and aggregate rows. Remove the single CONTAMINATION_RATE constant. Change together: [academic_blueprint/parameters.py] Remove CONTAMINATION_RATE; add CONTAMINATION_LEVELS: list[float] = [0.0, 0.05, 0.15, 0.30] (or similar values).; [evaluation/metrics.py:compute_f1] No signature change needed, but document that it will be called with results from multiple contamination levels.; [figures/plot_results.py:generate_figures] Add a fourth figure category: a grouped bar or line plot of F1-score vs contamination level for each method, reading ro\", \"PLAN_CRITIC [evaluation/experiment_runner.py:run_experiment]: The docstring calls `generate_signal(N_CHANNELS, SIGNAL_LENGTH, ANOMALY_RATES[anomaly_type], SEEDS[repetition])` to generate a signal containing anomalies of that single type, but the dependency's interface states that `generate_signal` always distributes anomalies across ALL types proportionally to `ANOMALY_RATES` (\\\"distributed by sampling anomaly types from ANOMALY_TYPES proportionally to ANOMALY_RATES\\\"). The experiment loop cannot produce a signal containing only one anomaly type as the experiment design requires for per-anomaly-type breakdown. Fix: Instead of calling `generate_signal` once per anomaly type and expecting that call to produce single-type anomalies, call `generate_signal` once (with `ANOMALY_RATES['spike']` or a combined rate) to obtain the multi-channel signal with mixed-type anomalies and mixed ground-truth labels. Then for each anomaly type, filter the ground-truth label list to extract only the per-type anomaly windows. Alternatively, use `generate_signal` for the base signal and then use `inject_anomaly` (which accepts a specific `anomaly_type`) to inject single-type anomalies into clean segments. The run_experiment docstring should be updated to reflect whichever approach is chosen so the coder implements the correct call pattern against the dependency's actual interface. Change together: [evaluation/experiment_runner.py:run_experiment] Revise the docstring's step (1) so it either (a) calls \"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you design a function that iterates over a parameter or category set (e.g., anomaly types, contamination levels) and calls a dependency's function in each iteration, verify from the dependency's actual signature and docstring what that function does across all categories — whether it produces isolated per-category output or distributes proportionally across all categories — and choose a call pattern (single call plus post-hoc filtering, lower-level injection, repeated calls with adjusted parameters) that is consistent with the dependency's declared behaviour, because designing a loop that expects per-category isolation from a function that always produces mixed-category output makes the plan unimplementable without contradicting the dependency's contract."
     },
     {
       "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"D1_1\", \"R1_1\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [models/ensemble_detector.py > RandomSubspaceEnsemble.__init__]: The parameter `window=3` is hardcoded on line 29 instead of being read from the `parameters` module, specifically the defined `ENVELOPE_WINDOW` constant. Fix: Replace the hardcoded value `3` with `ENVELOPE_WINDOW` from the parameters module. (the tests pass; this is what they do not check — keep \", \"CODE_AUDIT setting_outside_parameters [models/ensemble_detector.py > RandomSubspaceEnsemble.predict]: The line `ZScoreDetector(window=ENVELOPE_WINDOW, threshold=1000000000.0).predict(signal_c)` hardcodes the threshold `1000000000.0` instead of using a setting from the parameters module or the standard Z_THRESHOLD. Fix: Replace the hardcoded threshold value with a parameter from the parameters modu\"], \"roles\": {\"R1_1\": \"module\", \"D1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 5, \"after_repair\": 0, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"models/ensemble_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [models/ensemble_detector.py > RandomSubspaceEnsemble.predict]: The line `ZScoreDetector(window=ENVELOPE_WINDOW, threshold=1000000000.0).predict(signal_c)` hardcodes the threshold `1000000000.0` instead of using a setting from the parameters module or the standard Z_THRESHOLD. Fix: Replace the hardcoded threshold value with a parameter from the parameters module or remove the ZScoreDetector call if it is not part of the intended logic (as its output is discarded). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [models/ensemble_detector.py > RandomSubspaceEnsemble.predict]: The docstring promises to compute Z-scores using the `ZScoreDetector` class (or similar dedicated logic), but the implementation discards the output of `ZScoreDetector` (assigned to `pred_c` and then ignored) and manually computes Z-scores inside a loop. Furthermore, the manual calculation includes the current point `t` in the window for the mean and standard deviation (signal_c[t - ENVELOPE_WINDOW:t] excludes t, so the mean/std are past-only, which is correct, BUT the `ZScoreDetector` call suggests the method was intended to use the detector's internal state/logic, not manual numpy ops). More critically, the `ZScoreDetector` is instantiated and called but its result is not used, creating dead code and a mismatch with the 'Implements... aggregates Z-scores' promise if the detector is the intended source of the scores. However, looking closer, the manual calculation is self-consistent. The primary issue is the dead code and the hardcoded threshold in the dead call. Is there a deeper error? The manual calculation `window_slice = signal_c[t - ENVELOPE_WINDOW:t]` uses the previous `ENVELOPE_WINDOW` samples. This is a causal filter. The docstring doesn't specify causal vs non-causal. But the dead code calling a detector with a huge threshold is definitely wrong/buggy. Let's look for a `metric_mismatch` or `hardcoded_result`. The threshold `1000000000.0` is the main `setting_outside_parameters` issue. Is there a `swallowed_error`? No. Is there a `test_fits_code`? `test_detect_obvious_anomaly` injects 1000.0. The manual Z-score calculation: if the signal is standard normal, mean~0, std~1. Z ~ 1000. This exceeds `Z_THRESHOLD` (likely ~3 or 5). So it works. But the code is messy. Let's stick to the clear violation: the hardcoded number `1000000000.0` in `predict`. Fix: Remove the unused `ZScoreDetector` call or, if the detector is intended to be used, replace the manual Z-score calculation with the detector's output and ensure the threshold is read from parameters. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 6, \"cycle_index\": 11, \"task_id\": \"D1_1\", \"target_node\": \"models/ensemble_detector.py\"}",
-      "injected_rule": "When implementing a method that uses auxiliary detectors or helper objects, instantiate them only when their output is used in the calculation, and read all threshold or parameter literals from the specified configuration module, because dead code with hardcoded settings contradicts the plan's intent to cite named constants in the thesis and creates misleading dependencies."
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T4\", \"T6\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [detectors/rank_calibrated_detector.py > RankCalibratedDetector.score]: The docstring promises scores 'each in [0, 1]' suitable for ROC/AUC, but lines 79-88 construct a label-like output: for anomalous timesteps the value is 1.0 + 0.5·clip(…) ∈ [1.0, 1.5], when no anomalies are found the score is clipped to [0, 1], and when all samples are anomalous every score is\", \"CODE_AUDIT not_the_planned_method [detectors/subspace_base_detector.py > SubspaceBaseDetector.predict]: The `fit` method stores `_rolling_medians` and `_rolling_mads`, but `predict` never reads them; it recomputes median and MAD entirely from the provided signal using the same windowing logic. This makes `predict` self-contained and independent of `fit`, violating the docstring's contract that the\"], \"roles\": {\"T4\": \"module\", \"T6\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 3}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"detectors/subspace_base_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [detectors/subspace_base_detector.py > SubspaceBaseDetector.predict]: The `fit` method stores `_rolling_medians` and `_rolling_mads`, but `predict` never reads them; it recomputes median and MAD entirely from the provided signal using the same windowing logic. This makes `predict` self-contained and independent of `fit`, violating the docstring's contract that the detector is fitted on a reference distribution and then scores new data against it. Fix: Make `predict` use the stored `_rolling_medians` and `_rolling_mads` (keyed by channel index) to compute residuals as |col[i] − stored_median[i]| and scale by stored MAD, rather than recomputing both from the input signal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [detectors/subspace_base_detector.py > SubspaceBaseDetector.score]: Identical to `predict`: `score` ignores the reference statistics stored by `fit` (`_rolling_medians`, `_rolling_mads`) and recomputes median and MAD from the input signal, so the fitted model has no effect on scoring output. Fix: Make `score` use the stored `_rolling_medians` and `_rolling_mads` to compute residuals against the reference distribution rather than recomputing windowing statistics from the input signal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 7, \"cycle_index\": 7, \"task_id\": \"T6\", \"target_node\": \"detectors/subspace_base_detector.py\"}",
+      "injected_rule": "When a fit method stores learned state (statistics, model parameters, reference distributions) as instance attributes, every downstream method that the docstring declares operates on fitted data must read and use those stored attributes rather than recomputing the same quantities from its input, because a fit-then-predict pattern is meaningless when predict ignores what fit produced and is mathematically equivalent to an unfitted baseline."
     },
     {
-      "agent": "seed_writer",
-      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"T14\", \"V1_2\"], \"examples\": [\"\\\\ref_ast{academic_blueprint/parameters.py:SEEDS}: no code of the experiment reads SEEDS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis.\", \"TYPED_PROJECT_NUMBER [thesis.md, Chapter 3]: these numbers are values of the project typed into the text: 5 (= \\\\ref_ast{academic_blueprint/parameters.py:N_ENSEMBLE_MEMBERS}) in “Każda anomalia jest modelowana jako impuls amplitudowy (spike) o krótkim czasie trwania, trwającym od 1 do 5 kroków czasowych.”. Write the pointer given after each instead of the number: a redesign changes the value and a \"], \"roles\": {\"T14\": \"method\", \"V1_2\": \"method\"}, \"role_record\": {\"introduction\": {\"first_try\": 2, \"after_repair\": 0, \"failed\": 0}, \"literature\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"method\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 1}, \"experiments\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"conclusions\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 3]: these numbers are values of the project typed into the text: 5 (= \\\\ref_ast{academic_blueprint/parameters.py:N_ENSEMBLE_MEMBERS}) in “Każda anomalia jest modelowana jako impuls amplitudowy (spike) o krótkim czasie trwania, trwającym od 1 do 5 kroków czasowych.”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 4, \"cycle_index\": 18, \"task_id\": \"V1_2\", \"target_node\": \"thesis.md#ch3\"}",
-      "injected_rule": "When describing the magnitude or range of a parameter in the text, refer to the specific constant using a pointer and describe its value in qualitative words (e.g., 'a small number of steps'), because typing a numeric value from a constant is a project-specific detail that changes upon refactoring, whereas the conceptual range remains the method's description."
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T2\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [data/synthetic_telemetry.py > generate_signal]: The anomaly rate is hardcoded as _DEFAULT_ANOMALY_RATE = 0.3 at line 4 and used to compute the number of anomalies, instead of reading the parameter CONTAMINATION_RATE from the parameters module which is listed as unread and is clearly intended to control this value. Fix: Read the anomaly/contamination rate from\", \"CODE_AUDIT setting_outside_parameters [data/synthetic_telemetry.py > generate_signal]: The local constant _DEFAULT_ANOMALY_RATE = 0.3 is declared at line 4 but never referenced anywhere in the code; the anomaly count calculation uses CONTAMINATION_RATE from the parameters module instead. This dead constant misleads readers into thinking it controls the anomaly rate. Fix: Remove the unused _DEFAULT\"], \"roles\": {\"T2\": \"module\", \"R1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 3, \"failed\": 3}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"data/synthetic_telemetry.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [data/synthetic_telemetry.py > generate_signal]: The local constant _DEFAULT_ANOMALY_RATE = 0.3 is declared at line 4 but never referenced anywhere in the code; the anomaly count calculation uses CONTAMINATION_RATE from the parameters module instead. This dead constant misleads readers into thinking it controls the anomaly rate. Fix: Remove the unused _DEFAULT_ANOMALY_RATE constant since CONTAMINATION_RATE from the parameters module is the authoritative source. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [data/synthetic_telemetry.py > generate_signal]: The function signature type-hints `rng: int=_DEFAULT_SEED` but passes this integer directly to `np.random.default_rng(rng)`, which expects an integer seed. While this works, the parameter name `rng` is misleading because a Generator instance would be the typical meaning of 'rng'; however the real issue is that the docstring in the planned interface says the number of anomalies is approximately `round(_DEFAULT_ANOMALY_RATE * n_channels * length / mean_anomaly_length)` but the actual code uses `CONTAMINATION_RATE` instead of `_DEFAULT_ANOMALY_RATE`, making the docstring inconsistent with the implementation and the plan. Fix: Update the docstring to reference CONTAMINATION_RATE instead of _DEFAULT_ANOMALY_RATE so the documentation matches the actual computation. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 11, \"cycle_index\": 22, \"task_id\": \"R1_1\", \"target_node\": \"data/synthetic_telemetry.py\"}",
+      "injected_rule": "When a research parameter is declared in the parameters module's interface, never also define a local constant with a similar purpose or default value for the same quantity; read only the declared parameter and remove any redundant local fallback, because a duplicate local constant either shadows the authoritative parameter or becomes dead code that contradicts the docstring and confuses every downstream consumer."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"R1_3\", \"T9\"], \"examples\": [\"Pytest failure: .....F...F...F                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\", \"Pytest failure: .....F...F...F                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\"], \"roles\": {\"T9\": \"test\", \"R1_3\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 2, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_random_subspace_ensemble.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: .....F...F...F                                                                                                                                                                                                                                                                                       [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_____________________________________________________________________________________________________________________________________ test_predict_detects_anomalies ______________________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:61: in test_predict_detects_anomalies\\n    assert anomaly_detected > 0\\nE   assert 0 > 0\\n_____________________________________________________________________________________________________________________________________ test_score_higher_at_anomalies ______________________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:94: in test_score_higher_at_anomalies\\n    assert float(np.mean(anomaly_scores)) > float(np.mean(normal_scores))\\nE   assert nan > 1.5305772544031717\\nE    +  where nan = float(np.float64(nan))\\nE    +    where np.float64(nan) = <function mean at 0x000002E7447A6170>([])\\nE    +      where <function mean at 0x000002E7447A6170> = np.mean\\nE    +  and   1.5305772544031717 = float(np.float64(1.5305772544031717))\\nE    +    where np.float64(1.5305772544031717) = <function mean at 0x000002E7447A6170>([0.9263146144161284, 1.5675018837914378, 1.9917242114868077, 2.227632105368783, 0.9799796548638513, 1.923696648338854, ...])\\nE    +      where <function mean at 0x000002E7447A6170> = np.mean\\n______________________________________________________________________________________________________________________________ test_score_discriminates_with_extreme_anomaly ______________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:141: in test_score_discriminates_with_extreme_anomaly\\n    assert len(anomaly_scores) > 0\\nE   assert 0 > 0\\nE    +  where 0 = len([])\\n============================================================================================================================================ warnings summary =============================================================================================================================================\\nadk/workspace/benchmarks/_evolved_adk_state/02_ml_anomaly_detection/workspace/tests/test_random_subspace_ensemble.py::test_score_higher_at_anomalies\\n  D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\.venv\\\\Lib\\\\site-packages\\\\numpy\\\\_core\\\\fromnumeric.py:3862: RuntimeWarning: Mean of empty slice\\n    return _methods._mean(a, axis=axis, dtype=dtype,\\n\\nadk/workspace/benchmarks/_evolved_adk_state/02_ml_anomaly_detection/workspace/tests/test_random_subspace_ensemble.py::test_score_higher_at_anomalies\\n  D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\.venv\\\\Lib\\\\site-packages\\\\numpy\\\\_core\\\\_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide\\n    ret = ret.dtype.type(ret / rcount)\\n\\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_predict_detects_anomalies - assert 0 > 0\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_score_higher_at_anomalies - assert nan > 1.5305772544031717\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_score_discriminates_with_extreme_anomaly - assert 0 > 0\\n3 failed, 11 passed, 2 warnings in 0.62s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 4, \"cycle_index\": 28, \"task_id\": \"R1_3\", \"target_node\": \"tests/test_random_subspace_ensemble.py\"}",
+      "injected_rule": "When you write a positive (behavioural) test that depends on a component producing non-empty output, construct the input so that the component's detection or scoring logic is guaranteed to trigger — read the interface's docstring for decision boundaries, thresholds, and filtering logic, then design test data that sits unambiguously on the triggering side; additionally, guard against empty intermediate collections by asserting non-emptiness before computing statistics on them, because an empty collection turns every downstream numeric assertion into a trivially false or NaN comparison."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"data/synthetic_telemetry.py\", \"detectors/rank_calibrated_detector.py\"], \"examples\": [\"PLAN_CRITIC [data/synthetic_telemetry.py:generate_signal]: The `provides` declares `generate_signal(n_channels: int, length: int, rng: int) -> tuple[list, list]` (3rd parameter named `rng` of type `int`, returning a 2-element tuple), but the source declares `generate_signal(n_channels: int, length: int, anomaly_rate: float, seed: int) -> tuple[list, list, list]` (extra `anomaly_rate` parameter, `rng` renamed to `seed`, and a 3-element tuple). This signature mismatch will cause import/type-checking failures in the harness and confuse downstream consumers. Fix: Rename `seed` to `rng` in both function signatures and change the return type annotation of `generate_signal` to `tuple[list, list]`, merging the injection log into the labels structure (or removing the extra element from the tuple). If the 3-element return is architecturally needed, the outline `provides` must be updated to `generate_signal(n_channels: int, length: int, rng: int) -> tuple[list, list, list]` and the `rng` parameter must be kept consistent across both functions. Change together: [data/synthetic_telemetry.py:generate_signal] Rename parameter `seed` to `rng`; reconcile return type to match `provides` (2-tuple) or update outline to 3-tuple; [data/synthetic_telemetry.py:inject_anomaly] Rename parameter `seed` to `rng`.\", \"PLAN_CRITIC [detectors/rank_calibrated_detector.py:RankCalibratedDetector.predict]: The `provides` section declares `predict(test_signal: list) -> list` (returns a list of binary anomaly labels), but the source method signature is `def predict(self, test_signal: list) -> None:` and its docstring states 'returns None' and stores labels in `self.labels`. The consumer `evaluation/experiment_runner.py` relies on the promised `-> list` return type to obtain labels for metric computation (e.g. passing them to `compute_f1`, `compute_precision`, `compute_recall`). With a `-> None` signature, the consumer cannot retrieve labels via the return value, breaking the interface contract. Fix: Change the `predict` method signature from `-> None` to `-> list` and update its docstring to say 'Returns a list of ints of length SIGNAL_LENGTH (each 0 or 1)' instead of 'returns None'. Keep the method body's logic intact but return the labels list rather than storing it only as an attribute. Change together: [RankCalibratedDetector.predict] Change signature to `def predict(self, test_signal: list) -> list:` and return the list of binary labels (0/1) of length SIGNAL_LENGTH instead of returning None..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 6, \"cycle_index\": 7, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a `provides` hint gives a function or method signature with a specific parameter list and return type, your sketch must carry those exact parameter names and the exact return type (arity, element types, count) — you may refine the types but never drop, rename, or add parameters and never change the return shape, because the outline hint is the contract every consumer imports against and any deviation breaks the interface chain at import and type-check time."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluation/experiment_runner.py\", \"evaluation/metrics.py\"], \"examples\": [\"PLAN_CRITIC [evaluation/metrics.py:compute_f1]: compute_f1, compute_precision, compute_recall document their `predicted` and `ground_truth` parameters as 'binary label arrays of length N', while their caller experiment_runner.py:run_experiment states they are called with 'the corresponding method's test predictions' (which is detector.predict() output — a list of length SIGNAL_LENGTH) and 'the test-portion of that type's binary label array' (also a flat binary array of length ~SIGNAL_LENGTH*(1-TRAIN_FRACTION)). Meanwhile labels_to_binary is designed for a completely different convention (predicted = list of anomaly indices, ground_truth = list of (start,end) tuples). Two incompatible conventions coexist with no reconciliation path. Fix: Unify on the flat-binary-array convention: re-document labels_to_binary to accept flat binary arrays of equal length (same convention as compute_f1 et al.) instead of index lists and (start,end) tuples, or remove labels_to_binary entirely since it is unused by any caller. Update its signature to labels_to_binary(predicted: list, ground_truth: list) -> tuple[list, list] with identity behaviour or removal. Change together: [evaluation/experiment_runner.py:run_experiment] Remove any planned call to labels_to_binary; call compute_f1, compute_precision, compute_recall, and compute_auc directly with flat binary arrays as already described in the current docstring..\", \"PLAN_CRITIC [evaluation/experiment_runner.py:run_experiment]: The contamination step ('the data at those timesteps is replaced with values drawn from a standard normal distribution across all channels simultaneously') replaces normal physiological telemetry with pure Gaussian noise at 10% of training timesteps. Both detectors (RankCalibratedDetector and SubspaceBaseDetector) learn their residual distributions from this contaminated training data. 10% Gaussian noise will inflate rolling median and MAD statistics, creating a high-variance reference distribution that both detectors suffer equally from. This undermines the thesis: the proposed random-subspace ensemble is not designed to be more robust to noisy training data than a single-channel robust-z detector — both use the same rolling median/MAD core — so the experiment cannot demonstrate the claimed 'adaptive coherence weighting' advantage under these conditions. Fix: Replace the contamination model with injected anomalies of the same types (spike, drift, dropout) from ANOMALY_TYPES placed within the training portion, using CONTAMINATION_RATE to determine the fraction of training samples that contain anomalies. This mirrors realistic contamination and lets the ensemble's multi-subspace diversity and coherence weighting provide a genuine structural advantage over the single-channel TRACE-C baseline. Change together: [data/synthetic_telemetry.py:inject_anomaly] No change needed — inject_anomaly already supports injecting spi\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 8, \"cycle_index\": 9, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you design a module whose functions transform or consume data structures (labels, predictions, measurements), write a single authoritative convention in your module docstring specifying the exact shape, encoding, and length semantics, and ensure every function in the module uses that one convention — never let two functions assume incompatible representations of the same conceptual data, because incompatible conventions within a single module make every caller's integration guesswork."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:metric_mismatch\", \"occurrences\": 2, \"tasks\": [\"D1_3\", \"T10\"], \"examples\": [\"CODE_AUDIT metric_mismatch [evaluation/metrics.py > compute_auc]: The docstring states `ground_truth` is 'a binary label array of length N', implying already-binary input, yet the function calls `_expand_ground_truth` on it. If the caller passes binary labels (consistent with all other metric functions and with the docstring), every existing anomaly region is expanded a second time, inflating the \", \"CODE_AUDIT metric_mismatch [detectors/rank_calibrated_detector.py > RankCalibratedDetector._compute_agreement]: The agreement threshold uses ZSCORE_THRESHOLD (typically ~3.0 for z-scores) to compare against calibrated scores that are in [0, 1]. Since no calibrated score can exceed 1.0, other_anomaly is always False, agreement is always 0.0, and the relational consistency weighting is completely de\"], \"roles\": {\"T10\": \"module\", \"D1_3\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 3, \"failed\": 6}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"detectors/rank_calibrated_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT metric_mismatch [detectors/rank_calibrated_detector.py > RankCalibratedDetector._compute_agreement]: The agreement threshold uses ZSCORE_THRESHOLD (typically ~3.0 for z-scores) to compare against calibrated scores that are in [0, 1]. Since no calibrated score can exceed 1.0, other_anomaly is always False, agreement is always 0.0, and the relational consistency weighting is completely dead — the fusion degenerates into a simple average with uniform floor weights. Fix: Define a calibrated-score threshold appropriate for [0, 1] values (e.g., 0.5 or a parameter read from the parameters module) and use it instead of ZSCORE_THRESHOLD when comparing calibrated scores in _compute_agreement. Similarly, predict should threshold the fused score against a calibrated-range threshold rather than ZSCORE_THRESHOLD. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT metric_mismatch [detectors/rank_calibrated_detector.py > RankCalibratedDetector.predict]: The fused score (calibrated values in [0, 1]) is thresholded against ZSCORE_THRESHOLD (a z-score-level value such as 3.0), so no timestep can ever be labelled anomalous because fused ≤ 1.0 < ZSCORE_THRESHOLD. All labels will always be 0. Fix: Threshold the fused calibrated score against a threshold appropriate for [0, 1] calibrated values, either a dedicated parameter or a derived threshold, rather than the z-score-based ZSCORE_THRESHOLD. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT metric_mismatch [detectors/rank_calibrated_detector.py > RankCalibratedDetector.fit]: The planned interface specifies computing bin-edge values at evenly spaced quantiles from 1/RANK_CALIBRATION_BINS to (RANK_CALIBRATION_BINS-1)/RANK_CALIBRATION_BINS (producing RANK_CALIBRATION_BINS - 1 interior edges), but the code uses np.linspace(0.0, 1.0, RANK_CALIBRATION_BINS + 1), which includes the 0-th and 1st quantiles and produces RANK_CALIBRATION_BINS + 1 edges (RANK_CALIBRATION_BINS bins), altering both the number of bins and the quantile positions used for calibration. Fix: Generate quantiles at np.linspace(1.0/RANK_CALIBRATION_BINS, (RANK_CALIBRATION_BINS-1)/RANK_CALIBRATION_BINS, RANK_CALIBRATION_BINS - 1) and compute bin edges from those, yielding RANK_CALIBRATION_BINS - 1 edges as specified. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 22, \"cycle_index\": 35, \"task_id\": \"D1_3\", \"target_node\": \"detectors/rank_calibrated_detector.py\"}",
+      "injected_rule": "When implementing a method that receives a value in one numerical range (e.g., calibrated scores in [0,1]) and must compare it against a threshold, verify that the threshold's domain matches the input's domain; never reuse a threshold constant written for a different range (e.g., a z-score threshold ~3.0 against values capped at 1.0), because a domain-mismatched threshold silently renders the logic dead while passing tests that do not exercise that boundary."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D1_5\", \"R1_3\"], \"examples\": [\"Pytest failure: .....F...F...F                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\", \"Pytest failure: ...F.F.F.F...F                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\"], \"roles\": {\"D1_5\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 3, \"failed\": 7}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"detectors/random_subspace_ensemble.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ...F.F.F.F...F                                                                                                                                                                                                                                                                                       [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n___________________________________________________________________________________________________________________________________ test_predict_returns_correct_length ___________________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:42: in test_predict_returns_correct_length\\n    assert len(labels) == len(signal[0])\\nE   assert 8 == 150\\nE    +  where 8 = len([0, 0, 0, 0, 0, 0, ...])\\nE    +  and   150 = len([0.1257302210933933, -0.1321048632913019, 0.6404226504432821, 0.10490011715303971, -0.535669373161111, 0.36159505490948474, ...])\\n_____________________________________________________________________________________________________________________________________ test_predict_detects_anomalies ______________________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:65: in test_predict_detects_anomalies\\n    assert len(labels) == n_samples\\nE   assert 8 == 400\\nE    +  where 8 = len([0, 0, 0, 0, 0, 0, ...])\\n____________________________________________________________________________________________________________________________________ test_score_returns_correct_length ____________________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:85: in test_score_returns_correct_length\\n    assert len(scores) == len(signal[0])\\nE   assert 8 == 120\\nE    +  where 8 = len([0.8022625891682643, 1.6109296104199065, 2.1016597692600167, 1.5467748955997842, 1.2945136053300812, 2.5572715761969627, ...])\\nE    +  and   120 = len([0.1257302210933933, -0.1321048632913019, 0.6404226504432821, 0.10490011715303971, -0.535669373161111, 0.36159505490948474, ...])\\n_____________________________________________________________________________________________________________________________________ test_score_higher_at_anomalies ______________________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:109: in test_score_higher_at_anomalies\\n    assert len(scores) == n_samples\\nE   assert 8 == 400\\nE    +  where 8 = len([1.0675652562819966, 0.9373152315701121, 2.0108669695669037, 1.1387642904713429, 1.4338402698909258, 1.3449756668860098, ...])\\n______________________________________________________________________________________________________________________________ test_score_discriminates_with_extreme_anomaly ______________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:165: in test_score_discriminates_with_extreme_anomaly\\n    assert len(scores) == n_samples\\nE   assert 8 == 400\\nE    +  where 8 = len([1.8340286318109655, 0.9707454195811446, 1.6694762815596782, 0.8556765320027974, 1.238352866343289, 1.122033682723728, ...])\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_predict_returns_correct_length - assert 8 == 150\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_predict_detects_anomalies - assert 8 == 400\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_score_returns_correct_length - assert 8 == 120\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_score_higher_at_anomalies - assert 8 == 400\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_score_discriminates_with_extreme_anomaly - assert 8 == 400\\n5 failed, 9 passed in 0.66s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 25, \"cycle_index\": 39, \"task_id\": \"D1_5\", \"target_node\": \"detectors/random_subspace_ensemble.py\"}",
+      "injected_rule": "When implementing a method whose docstring declares a per-sample output (one score or label per input sample), trace the output shape through every intermediate step and verify that the final return statement iterates over the sample axis (e.g., the correct dimension of the input array) rather than over a secondary axis such as the number of estimators, components, or ensemble members, because collapsing over the wrong axis silently produces a result whose length equals an internal count instead of the number of samples, and every test that checks output length will fail."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"detectors/rank_calibrated_detector.py\", \"evaluation/metrics.py\"], \"examples\": [\"PLAN_CRITIC [evaluation/metrics.py:compute_f1]: The consumer experiment_runner.py must feed detector output (predicted anomaly labels or scores) plus ground-truth anomaly windows into this module. Detectors (rank_calibrated_detector.predict, random_subspace_ensemble.predict) return `list` predictions; synthetic_telemetry.generate_signal returns ground-truth anomaly windows (start/length/channel tuples), not flat binary arrays. The only bridge function, `labels_to_binary`, assumes its inputs are already flat binary arrays of length N (docstring: 'Both labels and ground_truth are flat binary label arrays of length N'), which is the same representation the metric functions already consume. There is no mechanism anywhere in the pipeline to convert anomaly-window tuples or channel-aware predictions into the flat per-timestep binary arrays that every metric function requires. Fix: Add a new function (e.g. `windows_to_binary(ground_truth_windows: list, length: int, window: int) -> list`) that converts ground-truth anomaly windows (start/length pairs or triples) into a flat binary array of length N with anomaly regions expanded by ±window. Additionally, add a function (e.g. `predictions_to_binary(predictions: list, n_channels: int, length: int) -> list`) that converts detector-level predictions (e.g. per-timestep anomaly flags or per-channel scores) into a flat binary or score array. The consumer experiment_runner can then use these bridging functions before calling the metric functi\", \"PLAN_CRITIC [detectors/rank_calibrated_detector.py:RankCalibratedDetector.predict]: The method annotation declares `-> None` but the docstring explicitly promises 'Returns: A list of ints (0 or 1) of length SIGNAL_LENGTH', and the interface contract in the module's `provides` field also specifies `-> list`. The consumer (experiment_runner) will expect binary labels from predict. Fix: Change the return type annotation of `predict` from `-> None` to `-> list`. Change together: [RankCalibratedDetector.predict] Change signature from `def predict(self, test_signal: list) -> None:` to `def predict(self, test_signal: list) -> list:`.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 10, \"cycle_index\": 11, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you design a module, read the signatures, return types, and docstrings of every dependency whose output feeds into this module and every consumer that will import from it, and explicitly trace the data representation through the chain — what each dependency actually returns vs. what each consumer expects vs. what your own functions declare as input and output — and add any bridging or conversion logic your module must provide, because a gap between the declared output of an upstream dependency and the declared input of a downstream consumer silently breaks the pipeline and no other module can fill that gap."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:AssertionError\", \"occurrences\": 2, \"tasks\": [\"D2_5\", \"D2_8\"], \"examples\": [\"Pytest failure: ..........F.....                                                                                                                                                                                                                                                                                     [100%]\\n====================================================================================\", \"Pytest failure: ......F...F..F.                                                                                                                                                                                                                                                                                      [100%]\\n====================================================================================\"], \"roles\": {\"D2_5\": \"test\", \"D2_8\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 4, \"after_repair\": 1, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_random_subspace_ensemble.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ......F...F..F.                                                                                                                                                                                                                                                                                      [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_____________________________________________________________________________________________________________________________________ test_predict_detects_anomalies ______________________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:91: in test_predict_detects_anomalies\\n    assert anomaly_detected > 0, 'No anomaly channels detected'\\nE   AssertionError: No anomaly channels detected\\nE   assert 0 > 0\\n_____________________________________________________________________________________________________________________________________ test_score_higher_at_anomalies ______________________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:142: in test_score_higher_at_anomalies\\n    assert anomaly_mean > clean_mean, f'Mean anomaly score ({anomaly_mean:.4f}) not higher than mean normal score ({clean_mean:.4f})'\\nE   AssertionError: Mean anomaly score (1.3176) not higher than mean normal score (3.0248)\\nE   assert 1.3175614133423976 > 3.0248187687225148\\n______________________________________________________________________________________________________________________________ test_score_discriminates_with_extreme_anomaly ______________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_ensemble.py:197: in test_score_discriminates_with_extreme_anomaly\\n    assert anomaly_mean > 2 * clean_mean, f'Anomaly mean ({anomaly_mean:.4f}) not sufficiently above 2x clean mean ({2 * clean_mean:.4f})'\\nE   AssertionError: Anomaly mean (1.3443) not sufficiently above 2x clean mean (2.4325)\\nE   assert 1.3443379202396843 > (2 * 1.2162680805563189)\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_predict_detects_anomalies - AssertionError: No anomaly channels detected\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_score_higher_at_anomalies - AssertionError: Mean anomaly score (1.3176) not higher than mean normal score (3.0248)\\nFAILED tests\\\\test_random_subspace_ensemble.py::test_score_discriminates_with_extreme_anomaly - AssertionError: Anomaly mean (1.3443) not sufficiently above 2x clean mean (2.4325)\\n3 failed, 12 passed in 0.81s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 10, \"cycle_index\": 63, \"task_id\": \"D2_8\", \"target_node\": \"tests/test_random_subspace_ensemble.py\"}",
+      "injected_rule": "When a positive (behavioural) test asserts a directional comparison (e.g. anomaly score > clean score, detected count > 0), verify that the module under test actually exposes a detection or scoring method in its declared interface and that you invoke it correctly — check the return type, the calling convention (batch vs. single-sample, index order), and whether the method requires fitting on training data first; then construct test data where the signal separation is large enough to survive the algorithm's own thresholding or normalisation steps, because a correct algorithm can still return all-zeros or inverted scores when the test invokes it without the prerequisite steps or with data that falls inside its default sensitivity range."
     }
   ],
   "category_log": [
@@ -24,204 +59,718 @@
       "task_id": "outline:0"
     },
     {
-      "cycle": 1,
-      "agent": "seed_tester",
-      "category": "pytest:ValueError",
-      "task_id": "T5"
-    },
-    {
       "cycle": 2,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T9"
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluation/experiment_runner.py"
     },
     {
       "cycle": 3,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T9"
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluation/experiment_runner.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluation/experiment_runner.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "data/synthetic_telemetry.py"
+    },
+    {
+      "cycle": 6,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "data/synthetic_telemetry.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T2"
     },
     {
       "cycle": 4,
       "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "T9"
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
     },
     {
       "cycle": 5,
       "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "T9"
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
     },
     {
       "cycle": 6,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T14"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
     },
     {
       "cycle": 7,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T14"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T6"
     },
     {
       "cycle": 8,
       "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R1_1"
+      "category": "audit:not_the_planned_method",
+      "task_id": "T8"
     },
     {
       "cycle": 9,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R1_1"
+      "agent": "seed_tester",
+      "category": "pytest:IndexError",
+      "task_id": "T9"
     },
     {
       "cycle": 10,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "R1_1"
+      "agent": "seed_tester",
+      "category": "pytest:IndexError",
+      "task_id": "T9"
     },
     {
       "cycle": 11,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "D1_1"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
     },
     {
       "cycle": 12,
-      "agent": "seed_tester",
-      "category": "pytest:IndexError",
-      "task_id": "D1_2"
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "T10"
     },
     {
       "cycle": 13,
-      "agent": "seed_tester",
-      "category": "pytest:IndexError",
-      "task_id": "D1_2"
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "T10"
     },
     {
       "cycle": 14,
-      "agent": "seed_tester",
-      "category": "pytest:IndexError",
-      "task_id": "D1_2"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T14"
     },
     {
       "cycle": 15,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "D1_3"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T14"
     },
     {
       "cycle": 16,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "D1_3"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
     },
     {
       "cycle": 17,
       "agent": "seed_writer",
       "category": "generic",
-      "task_id": "D1_4"
+      "task_id": "T15"
     },
     {
       "cycle": 18,
       "agent": "seed_writer",
-      "category": "document",
-      "task_id": "V1_2"
+      "category": "generic",
+      "task_id": "T15"
     },
     {
       "cycle": 19,
       "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V1_2"
+      "category": "document",
+      "task_id": "T16"
     },
     {
       "cycle": 20,
       "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "V2_3"
+      "category": "document",
+      "task_id": "T16"
     },
     {
       "cycle": 21,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R4_1"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T16"
     },
     {
       "cycle": 22,
       "agent": "seed_coder",
       "category": "audit:setting_outside_parameters",
-      "task_id": "R4_1"
+      "task_id": "R1_1"
     },
     {
       "cycle": 23,
       "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R4_1"
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_1"
     },
     {
       "cycle": 24,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V1_3"
+      "agent": "seed_coder",
+      "category": "audit:hardcoded_result",
+      "task_id": "R1_1"
     },
     {
       "cycle": 25,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V1_3"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R1_2"
     },
     {
       "cycle": 26,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V2_3"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R1_2"
     },
     {
       "cycle": 27,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V2_3"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R1_2"
     },
     {
       "cycle": 28,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V2_3"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R1_3"
     },
     {
       "cycle": 29,
-      "agent": "seed_coder",
-      "category": "audit:test_data_leak",
-      "task_id": "D2_1"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R1_3"
     },
     {
       "cycle": 30,
       "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 7,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "detectors/rank_calibrated_detector.py"
+    },
+    {
+      "cycle": 8,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluation/metrics.py"
+    },
+    {
+      "cycle": 9,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluation/experiment_runner.py"
+    },
+    {
+      "cycle": 10,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluation/metrics.py"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 11,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "detectors/rank_calibrated_detector.py"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder",
       "category": "harness",
-      "task_id": "D2_1"
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_12"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 74,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 75,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 76,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 77,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 78,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 79,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 80,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 81,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 82,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 83,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 84,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 85,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 86,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 87,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_3"
+    },
+    {
+      "cycle": 88,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_3"
+    },
+    {
+      "cycle": 89,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_3"
     }
   ],
   "rules": [
     {
-      "agent": "seed_coder",
-      "rule": "When the task is to implement a detector or classifier that must recognize specific patterns or anomalies, derive the detection threshold and logic parameters from the explicit data characteristics provided in the specification or tests, and validate the logic against the expected positive cases before finalizing, because a heuristic or default threshold that is too strict or generic will fail to identify the targeted signals required by the validation.",
-      "category": "pytest:assert",
-      "cycle": 8
+      "agent": "plan_module",
+      "rule": "When you design a function that iterates over a parameter or category set (e.g., anomaly types, contamination levels) and calls a dependency's function in each iteration, verify from the dependency's actual signature and docstring what that function does across all categories — whether it produces isolated per-category output or distributes proportionally across all categories — and choose a call pattern (single call plus post-hoc filtering, lower-level injection, repeated calls with adjusted parameters) that is consistent with the dependency's declared behaviour, because designing a loop that expects per-category isolation from a function that always produces mixed-category output makes the plan unimplementable without contradicting the dependency's contract.",
+      "category": "critic",
+      "cycle": 5
     },
     {
       "agent": "seed_coder",
-      "rule": "When implementing a method that uses auxiliary detectors or helper objects, instantiate them only when their output is used in the calculation, and read all threshold or parameter literals from the specified configuration module, because dead code with hardcoded settings contradicts the plan's intent to cite named constants in the thesis and creates misleading dependencies.",
+      "rule": "When a fit method stores learned state (statistics, model parameters, reference distributions) as instance attributes, every downstream method that the docstring declares operates on fitted data must read and use those stored attributes rather than recomputing the same quantities from its input, because a fit-then-predict pattern is meaningless when predict ignores what fit produced and is mathematically equivalent to an unfitted baseline.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 7
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a research parameter is declared in the parameters module's interface, never also define a local constant with a similar purpose or default value for the same quantity; read only the declared parameter and remove any redundant local fallback, because a duplicate local constant either shadows the authoritative parameter or becomes dead code that contradicts the docstring and confuses every downstream consumer.",
       "category": "audit:setting_outside_parameters",
+      "cycle": 22
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When you write a positive (behavioural) test that depends on a component producing non-empty output, construct the input so that the component's detection or scoring logic is guaranteed to trigger — read the interface's docstring for decision boundaries, thresholds, and filtering logic, then design test data that sits unambiguously on the triggering side; additionally, guard against empty intermediate collections by asserting non-emptiness before computing statistics on them, because an empty collection turns every downstream numeric assertion into a trivially false or NaN comparison.",
+      "category": "pytest:assert",
+      "cycle": 28
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a `provides` hint gives a function or method signature with a specific parameter list and return type, your sketch must carry those exact parameter names and the exact return type (arity, element types, count) — you may refine the types but never drop, rename, or add parameters and never change the return shape, because the outline hint is the contract every consumer imports against and any deviation breaks the interface chain at import and type-check time.",
+      "category": "critic",
+      "cycle": 7
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When you design a module whose functions transform or consume data structures (labels, predictions, measurements), write a single authoritative convention in your module docstring specifying the exact shape, encoding, and length semantics, and ensure every function in the module uses that one convention — never let two functions assume incompatible representations of the same conceptual data, because incompatible conventions within a single module make every caller's integration guesswork.",
+      "category": "critic",
+      "cycle": 9
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When implementing a method that receives a value in one numerical range (e.g., calibrated scores in [0,1]) and must compare it against a threshold, verify that the threshold's domain matches the input's domain; never reuse a threshold constant written for a different range (e.g., a z-score threshold ~3.0 against values capped at 1.0), because a domain-mismatched threshold silently renders the logic dead while passing tests that do not exercise that boundary.",
+      "category": "audit:metric_mismatch",
+      "cycle": 35
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When implementing a method whose docstring declares a per-sample output (one score or label per input sample), trace the output shape through every intermediate step and verify that the final return statement iterates over the sample axis (e.g., the correct dimension of the input array) rather than over a secondary axis such as the number of estimators, components, or ensemble members, because collapsing over the wrong axis silently produces a result whose length equals an internal count instead of the number of samples, and every test that checks output length will fail.",
+      "category": "pytest:assert",
+      "cycle": 39
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When you design a module, read the signatures, return types, and docstrings of every dependency whose output feeds into this module and every consumer that will import from it, and explicitly trace the data representation through the chain — what each dependency actually returns vs. what each consumer expects vs. what your own functions declare as input and output — and add any bridging or conversion logic your module must provide, because a gap between the declared output of an upstream dependency and the declared input of a downstream consumer silently breaks the pipeline and no other module can fill that gap.",
+      "category": "critic",
       "cycle": 11
     },
     {
-      "agent": "seed_writer",
-      "rule": "When describing the magnitude or range of a parameter in the text, refer to the specific constant using a pointer and describe its value in qualitative words (e.g., 'a small number of steps'), because typing a numeric value from a constant is a project-specific detail that changes upon refactoring, whereas the conceptual range remains the method's description.",
-      "category": "document",
-      "cycle": 18
+      "agent": "seed_tester",
+      "rule": "When a positive (behavioural) test asserts a directional comparison (e.g. anomaly score > clean score, detected count > 0), verify that the module under test actually exposes a detection or scoring method in its declared interface and that you invoke it correctly — check the return type, the calling convention (batch vs. single-sample, index order), and whether the method requires fitting on training data first; then construct test data where the signal separation is large enough to survive the algorithm's own thresholding or normalisation steps, because a correct algorithm can still return all-zeros or inverted scores when the test invokes it without the prerequisite steps or with data that falls inside its default sensitivity range.",
+      "category": "pytest:AssertionError",
+      "cycle": 63
+    }
+  ],
+  "compactions": [
+    {
+      "agent": "seed_coder",
+      "cycle": 1,
+      "rules_consolidated_count": 4,
+      "consolidated_rules": [
+        "When a fit method stores learned state (statistics, model parameters, reference distributions) as instance attributes, every downstream method that the docstring declares operates on fitted data must read and use those stored attributes rather than recomputing the same quantities from its input, because a fit-then-predict pattern is meaningless when predict ignores what fit produced and is mathematically equivalent to an unfitted baseline.",
+        "When a research parameter is declared in the parameters module's interface, never also define a local constant with a similar purpose or default value for the same quantity; read only the declared parameter and remove any redundant local fallback, because a duplicate local constant either shadows the authoritative parameter or becomes dead code that contradicts the docstring and confuses every downstream consumer.",
+        "When implementing a method that receives a value in one numerical range (e.g., calibrated scores in [0,1]) and must compare it against a threshold, verify that the threshold's domain matches the input's domain; never reuse a threshold constant written for a different range (e.g., a z-score threshold ~3.0 against values capped at 1.0), because a domain-mismatched threshold silently renders the logic dead while passing tests that do not exercise that boundary.",
+        "When implementing a method whose docstring declares a per-sample output (one score or label per input sample), trace the output shape through every intermediate step and verify that the final return statement iterates over the sample axis (e.g., the correct dimension of the input array) rather than over a secondary axis such as the number of estimators, components, or ensemble members, because collapsing over the wrong axis silently produces a result whose length equals an internal count instead of the number of samples, and every test that checks output length will fail."
+      ],
+      "dropped_ineffective": [
+        {
+          "rule": "When a research parameter is declared in the parameters module's interface, never also define a local constant with a similar purpose or default value for the same quantity; read only the declared parameter and remove any redundant local fallback, because a duplicate local constant either shadows the authoritative parameter or becomes dead code that contradicts the docstring and confuses every downstream consumer.",
+          "category": "audit:setting_outside_parameters",
+          "before": 2,
+          "after": 4,
+          "cycles_after": 17
+        }
+      ],
+      "invariants": [
+        "When a method's contract follows a fit-then-use pattern, every downstream method must read the state its predecessor stored as instance attributes rather than recomputing equivalents from its own input, because a consumer that ignores fitted state is mathematically identical to an unfitted baseline and the pattern loses its purpose.",
+        "When a method compares an input value against a threshold constant, verify that the threshold's domain matches the input's domain before using it, because a threshold written for a different numerical range silently renders the comparison dead code while still passing tests that never exercise that boundary.",
+        "When a method's docstring declares a per-sample output, trace the output shape through every intermediate operation and confirm the final return iterates over the sample axis (not an axis for estimators, components, or ensemble members), because collapsing over the wrong axis produces a result whose length equals an internal count instead of the number of samples."
+      ]
+    },
+    {
+      "agent": "plan_module",
+      "cycle": 2,
+      "rules_consolidated_count": 4,
+      "consolidated_rules": [
+        "When you design a function that iterates over a parameter or category set (e.g., anomaly types, contamination levels) and calls a dependency's function in each iteration, verify from the dependency's actual signature and docstring what that function does across all categories — whether it produces isolated per-category output or distributes proportionally across all categories — and choose a call pattern (single call plus post-hoc filtering, lower-level injection, repeated calls with adjusted parameters) that is consistent with the dependency's declared behaviour, because designing a loop that expects per-category isolation from a function that always produces mixed-category output makes the plan unimplementable without contradicting the dependency's contract.",
+        "When a `provides` hint gives a function or method signature with a specific parameter list and return type, your sketch must carry those exact parameter names and the exact return type (arity, element types, count) — you may refine the types but never drop, rename, or add parameters and never change the return shape, because the outline hint is the contract every consumer imports against and any deviation breaks the interface chain at import and type-check time.",
+        "When you design a module whose functions transform or consume data structures (labels, predictions, measurements), write a single authoritative convention in your module docstring specifying the exact shape, encoding, and length semantics, and ensure every function in the module uses that one convention — never let two functions assume incompatible representations of the same conceptual data, because incompatible conventions within a single module make every caller's integration guesswork.",
+        "When you design a module, read the signatures, return types, and docstrings of every dependency whose output feeds into this module and every consumer that will import from it, and explicitly trace the data representation through the chain — what each dependency actually returns vs. what each consumer expects vs. what your own functions declare as input and output — and add any bridging or conversion logic your module must provide, because a gap between the declared output of an upstream dependency and the declared input of a downstream consumer silently breaks the pipeline and no other module can fill that gap."
+      ],
+      "dropped_ineffective": [
+        {
+          "rule": "When you design a function that iterates over a parameter or category set (e.g., anomaly types, contamination levels) and calls a dependency's function in each iteration, verify from the dependency's actual signature and docstring what that function does across all categories — whether it produces isolated per-category output or distributes proportionally across all categories — and choose a call pattern (single call plus post-hoc filtering, lower-level injection, repeated calls with adjusted parameters) that is consistent with the dependency's declared behaviour, because designing a loop that expects per-category isolation from a function that always produces mixed-category output makes the plan unimplementable without contradicting the dependency's contract.",
+          "category": "critic",
+          "before": 4,
+          "after": 6,
+          "cycles_after": 6
+        },
+        {
+          "rule": "When a `provides` hint gives a function or method signature with a specific parameter list and return type, your sketch must carry those exact parameter names and the exact return type (arity, element types, count) — you may refine the types but never drop, rename, or add parameters and never change the return shape, because the outline hint is the contract every consumer imports against and any deviation breaks the interface chain at import and type-check time.",
+          "category": "critic",
+          "before": 6,
+          "after": 4,
+          "cycles_after": 4
+        }
+      ],
+      "invariants": [
+        "When a module processes a shared data structure, declare one authoritative convention in the module docstring and use it consistently across every function, because incompatible representations within the same module turn every caller into a guess.",
+        "When a dependency's output feeds this module or this module's output feeds a consumer, trace the exact representation through the chain and bridge any mismatch this module must own, because a silent gap between declared interfaces breaks the pipeline with no other module able to fill it."
+      ]
     }
   ]
 }

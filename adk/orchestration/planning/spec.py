@@ -114,7 +114,7 @@ class PlanSpecMixin:
         chapters = blueprint.get("planned_chapters") if isinstance(blueprint.get("planned_chapters"), list) else []
         h, problems = build_from_plan(
             interfaces, str(blueprint.get("entrypoint") or ""), tasks, chapters if self.include_docs else [],
-            list(blueprint.get("metrics") or []), str(blueprint.get("plots") or ""),
+            list(blueprint.get("metrics") or []), str(blueprint.get("plots") or ""), str(blueprint.get("parameters") or ""),
         )
         # The bibliography is written by planning (verified arXiv records), not by a task: without this it stayed
         # `spec` for the whole run although every chapter cites it.

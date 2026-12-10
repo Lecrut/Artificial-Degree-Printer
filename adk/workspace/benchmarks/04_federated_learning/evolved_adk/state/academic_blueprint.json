@@ -1,165 +1,183 @@
 {
-  "thesis_title": "Adaptive FedProx vs. FedAvg: Optymalizacja uczenia sfederowanego przy niejednorodności danych",
-  "thesis_statement": "Proksymalny algorytm adaptacyjny (FedProx) zapewnia stabilniejszą zbieżność w warunkach niejednorodności statystycznej i systemowej niż średniowanie (FedAvg), co wykazuje się niższą średnią stratą w ostatniej rundzie treningu.",
-  "baseline_comparison": "FedAvg (średnie ważone aktualizacji klientów bez ograniczenia proksymalnego) jako punkt odniesienia dla FedProx.",
-  "baseline_source": "none: none of the provided literature offers a directly re-implemantable adaptive FedProx baseline within the time limit; FedAvg serves as the standard comparison.",
-  "parameters": "fed_prox/parameters.py",
+  "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx",
+  "thesis_statement": "Adaptacyjny FedProx ze zmiennym parametrem proksymalnym uzależnionym od rozrzutu wag klientów osiągnie wyższą stabilność zbieżności (niższe odchylenie standardowe accuracy między powtórzeniami) oraz co najmniej porównywalną dokładność względem FedAvg i stałego FedProx w środowisku non-IID (Dirichlet α=0.1) z odpadającymi klientami.",
+  "parameters": "parameters.py",
+  "baseline_comparison": "FedAvg (standard weighted averaging without proximal term) and FedProx with fixed μ=0.01, evaluated on identical data partitions, straggler schedules, and metrics.",
+  "baseline_source": "li2018federated",
   "metrics": [
-    "final_test_loss",
-    "convergence_variance"
+    "test_accuracy",
+    "convergence_rounds",
+    "accuracy_std_across_seeds"
   ],
   "hypothesis": {
-    "method": "FedProx",
-    "baseline": "FedAvg",
-    "metric": "final_test_loss",
-    "better": "lower"
+    "method": "adaptive_fedprox",
+    "baseline": "fedavg",
+    "metric": "test_accuracy",
+    "better": "higher"
   },
   "planned_chapters": [
     {
       "index": 1,
       "title": "Introduction",
-      "focus": "Problemy uczenia sfederowanego przy heterogeniczności danych oraz motywacja badania stabilności zbieżności.",
+      "focus": "Problem statement, motivation for federated optimization under heterogeneity, research question, contributions, and paper structure.",
       "role": "introduction",
       "sections": [
         {
-          "title": "Federated Learning Challenges",
-          "focus": "Wpływ niejednorodności statystycznej i systemowej na stabilność i czas zbieżności w federacji."
+          "title": "Federated Learning Under Statistical Heterogeneity",
+          "focus": "Define federated learning, non-IID data challenge, straggler problem, and why standard FedAvg struggles with client drift under heterogeneous local objectives."
         },
         {
-          "title": "Research Objectives",
-          "focus": "Zdefiniowanie hipotezy o przewadze FedProx nad FedAvg w warunkach opóźnionych aktualizacji."
+          "title": "Research Question and Contributions",
+          "focus": "State the hypothesis (adaptive FedProx outperforms FedAvg in accuracy and stability under high heterogeneity with stragglers), list three contributions (reimplementation of FedAvg/FedProx, novel adaptive μ mechanism driven by weight dispersion, empirical comparison across Dirichlet levels), and outline the paper structure."
+        },
+        {
+          "title": "Scope and Limitations of This Study",
+          "focus": "Clarify that the study uses a linear model (multinomial logistic regression) rather than deep networks, relies on synthetic data generated via NumPy/sklearn, operates in a single-process simulation without real network effects, and evaluates only statistical heterogeneity (Dirichlet partitions) without Byzantine or system-level heterogeneity. State generalizability caveats and justify why this scope is appropriate for isolating the proximal regularization effect."
         }
       ]
     },
     {
       "index": 2,
       "title": "Related Work",
-      "focus": "Przegląd literatury z lat 2023–2026 dotyczącej metod proksymalnych oraz rozwiązań heterogeniczności danych.",
+      "focus": "Survey of recent federated optimization methods addressing heterogeneity, positioning FedProx and its limitations regarding adaptive tuning and straggler robustness.",
       "role": "literature",
       "sections": [
         {
-          "title": "Proximal Optimization",
-          "focus": "Omówienie ograniczeń proksymalnych i ich wpływu na redukcję dywergencji lokalnych w FL."
+          "title": "Proximal and Regularization-Based Methods",
+          "focus": "Review FedProx (li2018federated) as the foundational proximal method, stabilized proximal-point methods (jiang2024stabilized) and their milder subproblem conditions, and the theoretical convergence guarantees under non-IID data. Highlight the gap: no existing work adapts μ dynamically based on client weight statistics."
         },
         {
-          "title": "Statistical Heterogeneity",
-          "focus": "Analiza metod radzenia sobie z rozkładem Dirichleta i innymi formami non-IID."
+          "title": "Alternative Approaches to Heterogeneity",
+          "focus": "Cover Kuramoto-FedAvg (muhebwa2025kuramotofeda) synchronization-based aggregation, FedPeWS (tastan2024fedpews) personalized warmup, FedSkip (fan2022fedskip) cross-device scattering, superquantile aggregation (pillutla2021federated), personalization via knowledge distillation (neto2026personalized), and depersonalization mechanisms (zhou2022depersonaliz) as complementary strategies that differ from proximal regularization."
+        },
+        {
+          "title": "Gap Analysis",
+          "focus": "Synthesize the literature to identify that no existing work combines adaptive proximal parameter tuning with systematic straggler evaluation under controlled Dirichlet non-IID partitions. Note that suleiman2024optimisation confirms parameter sensitivity empirically but lacks an adaptive mechanism, and li2018federated leaves μ fixed. Position this work as filling that specific gap."
         }
       ]
     },
     {
       "index": 3,
       "title": "Methodology",
-      "focus": "Opis założeń modelu, algorytmu adaptacyjnego FedProx oraz struktury symulacji eksperymentu.",
+      "focus": "Describe the three methods (FedAvg, FedProx, Adaptive FedProx), data generation with Dirichlet partitioning, straggler simulation, and evaluation protocol.",
       "role": "method",
       "sections": [
         {
-          "title": "Model Architecture",
-          "focus": "Specyfikacja wieloklasowej regresji logistycznej jako lekkiego modelu testowego."
+          "title": "Federated Optimization Framework",
+          "focus": "Formalize the federated setting with N clients, define the global objective as the average of local objectives, describe the FedAvg weighted-averaging update rule, and explain how FedProx adds a proximal term μ/2 ||w − w_global||² to penalize local deviation from the global model."
         },
         {
-          "title": "Adaptive Proximal Algorithm",
-          "focus": "Opis mechanizmu adaptacji parametru mu w odpowiedzi na różnorodność lokalnych gradientów."
+          "title": "Adaptive Proximal Parameter Mechanism",
+          "focus": "Present the formula for computing μ_t from the variance (dispersion) of client weight vectors relative to the global model at round t: μ_t = scale × Var(w_1, ..., w_K). Justify the design choice: higher dispersion indicates greater client drift, warranting stronger regularization. Explain how this responds dynamically to heterogeneity and straggler-induced variance changes across rounds."
         },
         {
-          "title": "Straggler Simulation",
-          "focus": "Implementacja losowego odpadania klientów na podstawie zadanej częstości i progów agregacji."
+          "title": "Data Generation and Dirichlet Partitioning",
+          "focus": "Describe synthetic multiclass data generation via sklearn with controlled feature-class relationships, Dirichlet distribution-based non-IID partitioning with α ∈ {0.1, 0.5, 1.0} to span low-to-moderate heterogeneity, per-client sample size variation, and construction of a shared global test set for unbiased evaluation."
+        },
+        {
+          "title": "Straggler and Client Participation Protocol",
+          "focus": "Detail the straggler simulation: at each round, a fixed number of clients (STRAGGLER_COUNT) are randomly selected to be absent using a deterministic seed-based schedule indexed by round number. Explain partial participation fairness (only active clients contribute to aggregation), seed-based reproducibility of dropout patterns across methods, and how this protocol models realistic client availability without introducing bias between compared methods."
+        },
+        {
+          "title": "Evaluation Metrics and Aggregation Procedure",
+          "focus": "Define test_accuracy (mean accuracy on the global test set after each round), convergence_rounds (first round where accuracy reaches within 1% of final value), and accuracy_std_across_seeds (derived during aggregation as np.std([run['final_accuracy'] for run in runs], ddof=0) per (method, alpha) group and emitted as a separate results.csv row with std_dev=0.0 and n_runs=1). Specify hyperparameters, NUM_ROUNDS, NUM_REPETITIONS, RANDOM_SEEDS, and the tidy CSV format with method, metric, value, std_dev, n_runs, and setting columns."
         }
       ]
     },
     {
       "index": 4,
-      "title": "Experiments",
-      "focus": "Protokół testowy, parametry symulacji oraz analiza wyników numerycznych.",
+      "title": "Results",
+      "focus": "Present quantitative results from the experiment: convergence curves, final accuracy by heterogeneity level, and stability comparisons.",
       "role": "experiments",
       "sections": [
         {
-          "title": "Experimental Setup",
-          "focus": "Konfiguracja rozmiaru macierzy, liczby klientów, parametrów Dirichleta i powtórzeń."
+          "title": "Convergence Behavior Across Heterogeneity Levels",
+          "focus": "Report test accuracy trajectories for all three methods at α=0.1, 0.5, 1.0 with stragglers present every round. Plot mean convergence curves averaged over seeds and discuss convergence speed differences, particularly how Adaptive FedProx accelerates early convergence at high heterogeneity compared to FedAvg."
         },
         {
-          "title": "Results Analysis",
-          "focus": "Porównanie straty końcowej i wariancji zbieżności między metodą proponowaną a bazową."
+          "title": "Comparative Accuracy Analysis Across Methods",
+          "focus": "Present final test accuracy tables for all three methods at each Dirichlet α level, reporting mean ± std across seeds from results.csv. Quantify the accuracy gap between Adaptive FedProx and FedAvg at α=0.1 (the primary hypothesis condition) and discuss whether statistical significance supports the proposed advantage."
         },
         {
-          "title": "Stability Evaluation",
-          "focus": "Weryfikacja odporności modelu na opóźnienia systemowe (stragglery) w ostatnich rundach."
+          "title": "Stability and Robustness Analysis",
+          "focus": "Compare accuracy_std_across_seeds derived from results.csv across methods and heterogeneity levels. Report convergence_rounds distributions, analyze adaptive μ trajectories during training, and discuss how weight-dispersion-driven adaptation contributes to lower variance under straggler conditions."
+        },
+        {
+          "title": "Effect of Heterogeneity Level on Method Performance",
+          "focus": "Isolate the impact of Dirichlet α by comparing within-method performance across α=0.1, 0.5, 1.0. Show how performance degradation scales with heterogeneity for each method and identify the α threshold at which Adaptive FedProx's advantage over FedAvg becomes most pronounced."
         }
       ]
     },
     {
       "index": 5,
       "title": "Conclusions",
-      "focus": "Podsumowanie wyników, weryfikacja hipotezy oraz wskazanie kierunków dalszych badań.",
+      "focus": "Summarize findings, confirm or refute the hypothesis, state limitations, and suggest future work.",
       "role": "conclusions",
       "sections": [
         {
-          "title": "Discussion",
-          "focus": "Ocena, czy FedProx faktycznie stabilizuje trening w warunkach heterogeniczności i opóźnień."
+          "title": "Summary of Findings",
+          "focus": "Restate the hypothesis status (confirmed/refuted/undecided) based on results.csv metrics, highlight key numerical comparisons between Adaptive FedProx and FedAvg on test_accuracy and accuracy_std_across_seeds at α=0.1 with stragglers, and summarize convergence behavior differences."
         },
         {
-          "title": "Future Work",
-          "focus": "Możliwości rozszerzenia badania o bardziej złożone modele i skalę rozproszenia."
+          "title": "Limitations and Future Directions",
+          "focus": "Acknowledge scope constraints: linear model only (no deep networks), synthetic data (no real-world datasets), single-process simulation (no communication overhead or hardware heterogeneity), and limited heterogeneity types. Suggest extension to deep models, other heterogeneity benchmarks (label skew, feature shift), Byzantine robustness integration, and real-device deployment validation."
+        },
+        {
+          "title": "Practical Implications for Federated Deployment",
+          "focus": "Discuss how the adaptive proximal mechanism could be deployed in real federated systems: computational overhead of tracking weight variance is negligible for linear models but requires analysis for deep networks, the mechanism is compatible with existing FL frameworks, and dynamic μ tuning reduces the need for manual hyperparameter search across diverse deployment environments."
         }
       ]
     }
   ],
-  "entrypoint": "fed_prox/experiment.py:run_experiments",
-  "plots": "fed_prox/figures.py:generate_figures",
+  "entrypoint": "experiment.py:main",
+  "plots": "figures.py:generate_figures",
   "interfaces": {
-    "fed_prox/parameters.py": "\"\"\"Defines all named research constants for data generation, model training, aggregation, adaptive mu scheduling, and experiment evaluation.\"\"\"\n\n\nN_CLIENTS: int = 10\nN_ROUNDS: int = 50\nN_REPETITIONS: int = 5\nSEEDS: list[int] = [42, 123, 456, 789, 1000]\nDIRECTIONS: int = 10\nDIRECTIONS_BASE: list[int] = [0, 1, 2, 3, 4]\nN_SAMPLES_PER_CLIENT: int = 100\nDIM_FEATURES: int = 20\nN_CLASSES: int = 5\nLAMBDA_D: float = 0.5\nLOCAL_EPOCHS: int = 5\nBATCH_SIZE: int = 32\nLEARNING_RATE: float = 0.01\nMU_INITIAL: float = 0.1\nMU_MIN: float = 0.0\nMU_MAX: float = 1.0\nMU_ADAPTIVE_COEF: float = 0.5\nSTRAGGLER_RATE: float = 0.2\nAGGREGATION_THRESHOLD: float = 0.5\nN_TEST_SAMPLES: int = 200\nSEPARATION: float = 2.0\nNOISE_SCALE: float = 0.1\nCONVERGENCE_TAIL_FRACTION: float = 0.2\n",
-    "fed_prox/data.py": "\"\"\"Generates synthetic multi-class datasets and splits them into non-IID client shards using Dirichlet distribution.\"\"\"\n\n\nimport numpy as np\nfrom fed_prox.parameters import N_CLIENTS, N_SAMPLES_PER_CLIENT, DIM_FEATURES, N_CLASSES, SEPARATION, NOISE_SCALE, DIRECTIONS_BASE\n\n\ndef generate_data(seed: int) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Generates a synthetic multi-class dataset. Returns a tuple (X, y) where X is a float64 array of shape (N_CLIENTS * N_SAMPLES_PER_CLIENT, DIM_FEATURES) and y is a uint8 array of shape (N_CLIENTS * N_SAMPLES_PER_CLIENT,) with values in [0, N_CLASSES). The function is deterministic for a given seed.\"\"\"\n    ...\n\n\ndef split_non_iid(X: np.ndarray, y: np.ndarray, n_clients: int, lambda_d: float, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:\n    \"\"\"Splits the dataset into n_clients non-IID shards using a Dirichlet distribution. Takes X (features) and y (labels) separately. Returns a list of n_clients tuples, where each tuple is (X_client, y_client). X_client is a float64 array and y_client is a uint8 array. The class proportions for each client are drawn from a Dirichlet distribution with parameter lambda_d. The function is deterministic for a given seed.\"\"\"\n    ...\n",
-    "fed_prox/model.py": "\"\"\"Implements a lightweight multi-class logistic regression model with support for local training and evaluation using NumPy.\"\"\"\n\n\nimport numpy as np\n\n\nclass LogisticRegression:\n    \"\"\"A multi-class logistic regression model using one-hot encoding for the softmax output.\"\"\"\n    n_features: int\n\n    def predict(self, X: np.ndarray, weights: np.ndarray, bias: np.ndarray) -> np.ndarray:\n        \"\"\"Computes the predicted class labels for input features. X is a 2D array of shape (n_samples, n_features), weights is 2D (n_classes, n_features), and bias is 1D (n_classes,). Returns a 1D array of integers in [0, n_classes). Deterministic.\"\"\"\n        ...\n\n    def fit(self, X: np.ndarray, y: np.ndarray, weights: np.ndarray, bias: np.ndarray, lr: float, n_epochs: int, batch_size: int, seed: int) -> tuple:\n        \"\"\"Performs local training via mini-batch gradient descent. X is (n_samples, n_features), y is 1D integer labels, weights is 2D (n_classes, n_features), bias is 1D (n_classes,). Uses the seed for shuffling mini-batches to ensure determinism. Returns a tuple of the updated weights and bias arrays. Two calls with the same inputs and seed return the same result.\"\"\"\n        ...\n",
-    "fed_prox/server.py": "\"\"\"Server-side logic for client selection and federated model aggregation (FedProx and FedAvg) with straggler support.\"\"\"\n\n\nfrom typing import List, Tuple\nimport numpy as np\n\n\ndef select_clients(n_clients: int, threshold: float, seed: int) -> List[int]:\n    \"\"\"Selects a subset of client indices to participate in the current federated round based on a straggler rate. Returns a list of unique client indices (integers from 0 to n_clients-1). If a client is selected as a straggler (probability 1 - threshold), it is excluded. The selection is deterministic for a given seed. The number of selected clients is at least 1, as the threshold is constrained to be < 1.0.\"\"\"\n    ...\n\n\ndef aggregate_prox(weights_list: List[np.ndarray], weights: np.ndarray, bias_list: List[np.ndarray], bias: np.ndarray, mu: float, n_participants: int) -> Tuple[np.ndarray, np.ndarray]:\n    \"\"\"Performs FedProx aggregation on client updates. Takes a list of local model weight updates and biases, the global initial model parameters, a proximal coefficient mu, and the number of participants. The local updates are interpreted as the difference between the local model and the global model (local - global). The method computes the weighted average of these updates, then applies the proximal gradient step to the global parameters to prevent local drift. Returns a tuple of (new_weights, new_bias) as numpy arrays, representing the updated global model.\"\"\"\n    ...\n\n\ndef aggregate_avg(weights_list: List[np.ndarray], weights: np.ndarray, bias_list: List[np.ndarray], bias: np.ndarray, n_participants: int) -> Tuple[np.ndarray, np.ndarray]:\n    \"\"\"Performs standard FedAvg aggregation (weighted average) on client updates. Takes a list of local model weight updates and biases, the current global model parameters, and the number of participants. The local updates are interpreted as the difference between the local model and the global model (local - global). The method computes the mean of the local updates and adds it to the initial global parameters to obtain the new global state. Returns a tuple of (new_weights, new_bias) as numpy arrays, representing the updated global model.\"\"\"\n    ...\n",
-    "fed_prox/trainer.py": "\"\"\"Orchestrates the federated learning simulation rounds for FedProx and FedAvg, implementing the dynamic adaptive adjustment of the proximal coefficient in FedProx.\"\"\"\n\n\nfrom fed_prox.parameters import N_CLIENTS, N_ROUNDS, N_SAMPLES_PER_CLIENT, DIM_FEATURES, LAMBDA_D, LOCAL_EPOCHS, BATCH_SIZE, LEARNING_RATE, MU_INITIAL, MU_MIN, MU_MAX, MU_ADAPTIVE_COEF, STRAGGLER_RATE, AGGREGATION_THRESHOLD, N_TEST_SAMPLES\nfrom fed_prox.data import generate_data, split_non_iid\nfrom fed_prox.model import LogisticRegression\nfrom fed_prox.server import select_clients, aggregate_prox, aggregate_avg\nimport numpy as np\n\n\ndef run_simulation(method: str, seed: int) -> dict:\n    \"\"\"Runs a single federated learning simulation for N_ROUNDS rounds. The method parameter is either 'fedavg' or 'fedprox'. For 'fedprox', the proximal coefficient mu is adapted dynamically each round based on the variance of local updates using MU_ADAPTIVE_COEF, bounded by MU_MIN and MU_MAX. Returns a dict with keys 'test_loss_history' (a list of float test losses, one per round), 'final_weights' (a 2D numpy array of the final global model weights), and 'final_bias' (a 1D numpy array of the final global model bias). The seed ensures reproducibility of data splitting, model initialization, and client selection.\"\"\"\n    ...\n\n\ndef compute_update_variance(weights_list: list[np.ndarray], global_weights: np.ndarray) -> float:\n    \"\"\"Computes the variance of local parameter updates relative to the global weights. weights_list is a list of 2D numpy arrays (local model weights), and global_weights is a 2D numpy array (global model weights). Returns a single float representing the variance of the local update vectors (local - global) across the clients.\"\"\"\n    ...\n",
-    "fed_prox/experiment.py": "\"\"\"Runs the federated learning experiment comparing FedAvg and FedProx, aggregating results over seeds and exporting a tidy summary to results.csv.\"\"\"\n\n\nfrom fed_prox.parameters import SEEDS\nfrom fed_prox.trainer import run_simulation\nimport numpy as np\nimport pandas as pd\n\n\ndef run_experiments() -> None:\n    \"\"\"Runs the simulation for the 'fedavg' and 'fedprox' methods over all seeds in SEEDS and writes the aggregated results to 'results.csv' in the workspace root. For each method and seed, calls run_simulation to obtain the test loss history and computes the mean and standard deviation of 'final_test_loss' and 'convergence_variance' across seeds. The output CSV has columns 'method', 'metric', 'value', 'std_dev', 'n_runs', 'setting', where 'method' is either 'fedavg' or 'fedprox', 'metric' is either 'final_test_loss' or 'convergence_variance', 'n_runs' is the number of seeds, and 'setting' is an empty string. The function returns None.\"\"\"\n    ...\n",
-    "fed_prox/figures.py": "\"\"\"Generates publication-ready summary plots from the aggregated experiment results CSV.\"\"\"\nimport os\nimport pandas as pd\nimport matplotlib\nimport matplotlib.pyplot as plt\nimport numpy as np\nRESULTS_FILE: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\n_DPI: int = 300\n_FIG_WIDTH: float = 6.0\n_FIG_HEIGHT: float = 4.0\n_BAR_COLORS: tuple[str, str] = ('#1f77b4', '#d62728')\n_ERROR_BAR_ALPHA: float = 0.6\n_BAR_WIDTH: float = 0.6\n_CAP_SIZE: int = 4\n_TICK_ROTATION: int = 45\n_GRID_ALPHA: float = 0.7\n\ndef _aggregate_metrics(df: pd.DataFrame) -> tuple[list[str], list[float], list[float]]:\n    \"\"\"Groups rows by method and metric to compute mean final_test_loss and convergence_variance.\n\n    Args:\n        df: DataFrame containing the experiment results.\n\n    Returns:\n        Tuple of (method names, mean final_test_loss values, mean convergence_variance values).\n    \"\"\"\n    ...\ndef _get_error_bars(df: pd.DataFrame, metric: str) -> tuple[list[str], list[float]]:\n    \"\"\"Computes standard deviation-based error bounds for each method.\n\n    Args:\n        df: DataFrame containing the experiment results.\n        metric: The name of the metric to compute bounds for.\n\n    Returns:\n        Tuple of (method names, standard deviation values).\n    \"\"\"\n    ...\ndef _create_single_metric_plot(methods: list[str], values: list[float], errors: list[float], metric_label: str, filename: str) -> None:\n    \"\"\"Creates a bar chart for a single metric with error bars.\n\n    Args:\n        methods: List of method names for the x-axis.\n        values: Mean metric values for each method.\n        errors: Standard deviation values for the error bars.\n        metric_label: Label for the y-axis.\n        filename: The name of the output image file.\n    \"\"\"\n    ...\ndef generate_figures() -> None:\n    \"\"\"Reads the results CSV from the workspace root and writes publication-ready summary plots into the figures directory.\n\n    Creates the figures directory if it does not exist. If the CSV file is missing, the function returns without error. Generates a bar chart showing the mean final_test_loss and convergence_variance for each method, with error bars representing the standard deviation.\n    \"\"\"\n    ..."
+    "parameters.py": "\"\"\"Central repository of all research parameters (hyperparameters, data-generation settings, experiment dimensions) used across the federated learning experiment.\"\"\"\n\n\nNUM_CLIENTS: int = 10\nNUM_ROUNDS: int = 20\nNUM_REPETITIONS: int = 5\nRANDOM_SEEDS: list[int] = [42, 43, 44, 45, 46]\nDIRICHLET_ALPHAS: list[float] = [0.1, 0.5, 1.0]\nSTRAGGLER_COUNT: int = 2\nLEARNING_RATE: float = 0.01\nLOCAL_EPOCHS: int = 5\nFEDPROX_MU_FIXED: float = 0.01\nFEDPROX_MU_ADAPTIVE_SCALE: float = 1.0\nN_FEATURES: int = 10\nN_CLASSES: int = 5\nSAMPLES_PER_CLIENT_MEAN: int = 200\nSAMPLES_PER_CLIENT_STD: int = 50\n",
+    "data_generator.py": "\"\"\"Generate synthetic multiclass classification data partitioned across clients using a Dirichlet distribution to produce controllable statistical heterogeneity for the federated learning experiment.\"\"\"\n\n\nimport numpy as np\n\n\nGLOBAL_TEST_SIZE: int = 500\nDIRICHLET_CONCENTRATION_MIN: float = 0.01\nMIN_SAMPLES_PER_CLIENT: int = 10\nFEATURE_SCALE: float = 1.0\nLABEL_BIAS_SCALE: float = 2.0\nLABEL_NOISE_SCALE: float = 1.0\n\n\ndef generate_noniid_data(num_clients: int, n_features: int, n_classes: int, alpha: float, samples_per_client_mean: int, samples_per_client_std: int, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:\n    \"\"\"Generate synthetic multiclass classification data partitioned across clients with Dirichlet-based non-IID heterogeneity.\n\n    For each client, draw a label from a class distribution obtained via np.random.Dirichlet([alpha]*n_classes), then generate feature vectors as class-conditional Gaussian samples (mean derived from a per-class bias scaled by LABEL_BIAS_SCALE, identity covariance scaled by FEATURE_SCALE, additive noise of std LABEL_NOISE_SCALE). The number of samples for each client is drawn from a normal distribution with mean samples_per_client_mean and std samples_per_client_std, clamped to be at least MIN_SAMPLES_PER_CLIENT.\n\n    Returns a list of length num_clients where each element is a tuple (X, y): X is an np.ndarray of shape (n_i, n_features) with float64 dtype, y is an np.ndarray of shape (n_i,) with integer dtype holding class labels in [0, n_classes). The alpha parameter controls the concentration of the Dirichlet distribution: lower values produce more heterogeneous partitions (fewer classes per client), alpha=1.0 yields approximately uniform partitions. The seed parameter is passed to a fresh np.random.Generator via np.random.default_rng(seed) so that two calls with the same arguments and seed produce identical output. An empty list is never returned when num_clients >= 1; however individual clients may end up with only a single class when alpha is very small.\"\"\"\n    ...\n\n\ndef get_global_test_set(n_features: int, n_classes: int, size: int, seed: int) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Generate a global test dataset that reflects the overall class distribution for evaluating federated models.\n\n    Returns a tuple (X_test, y_test) where X_test is an np.ndarray of shape (size, n_features) with float64 dtype and y_test is an np.ndarray of shape (size,) with integer dtype holding class labels in [0, n_classes). Features are drawn from class-conditional Gaussian distributions using the same generation logic as generate_noniid_data (per-class bias scaled by LABEL_BIAS_SCALE, identity covariance scaled by FEATURE_SCALE, noise std LABEL_NOISE_SCALE) but with a uniform class distribution (equal probability for each class) so the test set is representative of all classes. The seed parameter is passed to np.random.default_rng(seed) so that two calls with the same arguments and seed return identical arrays. The returned arrays are independent of any client partition.\"\"\"\n    ...\n",
+    "model.py": "\"\"\"Multinomial logistic regression model with local training supporting standard gradient descent and optional proximal regularization for federated learning.\"\"\"\n\n\nimport numpy as np\n\n\nINIT_WEIGHT_SCALE: float = 0.01\n\n\nclass LogisticModel:\n    \"\"\"Multinomial logistic regression model trained via gradient descent with optional proximal regularization term. Parameters are stored as two numpy arrays: W of shape (n_features, n_classes) and b of shape (n_classes,). Softmax output is used for multi-class probabilities.\"\"\"\n    n_features: int\n    n_classes: int\n\n    def __init__(self, n_features: int, n_classes: int):\n        \"\"\"Initialize model weights W of shape (n_features, n_classes) and bias b of shape (n_classes,) to small random values drawn from a normal distribution with standard deviation INIT_WEIGHT_SCALE. Store n_features and n_classes as public attributes. No training data is required at construction time.\"\"\"\n        ...\n\n    def local_train(self, X: np.ndarray, y: np.ndarray, epochs: int, lr: float, proximal_mu: float, proximal_w: tuple[np.ndarray, np.ndarray] | None) -> tuple[np.ndarray, np.ndarray]:\n        \"\"\"Train the model locally on data (X, y) for the given number of full-batch gradient descent epochs using the specified learning rate. If proximal_mu > 0, add a proximal regularization term (proximal_mu / 2) * ||w - proximal_w||^2 to the loss for each mini-batch gradient step, where proximal_w is a tuple (W_ref, b_ref) of reference weight and bias arrays from the global model. The gradient of the softmax cross-entropy loss is computed for each epoch over the full dataset. When proximal_mu is 0.0 or proximal_w is None, no proximal term is added (standard FedAvg-style local training). Returns the updated (W, b) tuple as two numpy arrays. X has shape (n_samples, n_features) and y has shape (n_samples,) with integer class labels in [0, n_classes). If X is empty or y is empty, returns the current weights unchanged. The model's internal weights are updated in-place and also returned.\"\"\"\n        ...\n\n    def predict(self, X: np.ndarray) -> list[int]:\n        \"\"\"Predict class labels for input samples X of shape (n_samples, n_features) by computing softmax probabilities and selecting the argmax class. Returns a Python list of integer predictions, each in [0, n_classes). For an empty X, returns an empty list.\"\"\"\n        ...\n\n    def get_weights(self) -> tuple[np.ndarray, np.ndarray]:\n        \"\"\"Return the current model parameters as a tuple (W, b) where W is of shape (n_features, n_classes) and b is of shape (n_classes,). The returned arrays are the actual internal arrays (not copies), so callers must copy if they need independent snapshots. This tuple is the format used for proximal_w in local_train and for aggregation in server-side trainers.\"\"\"\n        ...\n",
+    "straggler_simulator.py": "\"\"\"Simulate client dropout (stragglers) by deterministically selecting active clients per communication round using seeded randomness.\"\"\"\n\n\nimport numpy as np\n\n\ndef select_active_clients(total_clients: int, straggler_count: int, seed: int, round_idx: int) -> list[int]:\n    \"\"\"Return a sorted list of client indices that are active in the given communication round, after excluding stragglers selected via seeded RNG. The seed combined with round_idx ensures reproducible and independent dropout patterns across rounds. If straggler_count >= total_clients, returns an empty list. If straggler_count <= 0, returns all client indices [0, total_clients). Uses numpy.random.default_rng seeded with seed, then applies a per-round offset derived from round_idx to ensure each round produces a different but deterministic subset. Returns list[int] of length total_clients - straggler_count (clamped to [0, total_clients]).\"\"\"\n    ...\n",
+    "fedavg.py": "\"\"\"Implement the FedAvg algorithm: server-side weighted averaging of client models after parallel local training.\"\"\"\n\n\nimport numpy as np\nfrom model import LogisticModel\n\n\nclass FedAvgTrainer:\n    \"\"\"Server-side trainer implementing the FedAvg aggregation rule: each client's (W, b) is averaged across active clients, weighted by the number of local training samples each client holds.\"\"\"\n    n_features: int\n    n_classes: int\n    learning_rate: float\n    local_epochs: int\n\n    def __init__(self, model_params: tuple[int, int], learning_rate: float, local_epochs: int):\n        \"\"\"Store model_params unpacked into self.n_features (model_params[0]) and self.n_classes (model_params[1]), along with self.learning_rate and self.local_epochs as public attributes. No LogisticModel is created at init time; the trainer is stateless regarding model weights and relies entirely on client-provided models during server_round. These parameters are retained for reference and potential re-initialization if needed by the caller. The model_params argument is a tuple[int, int] representing (n_features, n_classes), enabling uniform instantiation across FedAvgTrainer, FedProxTrainer, and AdaptiveFedProxTrainer by the federated engine.\"\"\"\n        ...\n\n    def server_round(self, client_models: list[LogisticModel], client_samples: list[int]) -> tuple[np.ndarray, np.ndarray]:\n        \"\"\"Aggregate the weights of all active clients via sample-count-weighted averaging and return the new global model parameters as (W, b). client_models[i] is the LogisticModel of the i-th active client after its local training in the current round; client_samples[i] is the number of local training samples held by that client. Weights are computed as W_global = sum(n_i * W_i) / sum(n_i) and b_global = sum(n_i * b_i) / sum(n_i), where n_i = client_samples[i]. Both W_global and b_global are newly allocated numpy arrays (not views into any client's internal arrays). If client_models is empty, raises ValueError. If all client_samples are zero, falls back to uniform (unweighted) averaging over len(client_models) clients. The caller is responsible for running local training on each client model before calling this method. This signature is compatible with FedProxTrainer and AdaptiveFedProxTrainer so that federated_engine can invoke server_round uniformly across all three trainers without conditional branching.\"\"\"\n        ...\n",
+    "fedprox.py": "\"\"\"Implement the FedProx algorithm with a configurable proximal regularization term that penalizes deviation from the global model during server-side aggregation.\"\"\"\n\n\nimport numpy as np\nfrom model import LogisticModel\n\n\nclass FedProxTrainer:\n    \"\"\"Server-side FedProx trainer that performs sample-weighted averaging of client models and maintains a global model reference for proximal regularization. The proximal penalty is applied during each client's local training via LogisticModel.local_train; this class manages the global model state and aggregation logic.\"\"\"\n    learning_rate: float\n    local_epochs: int\n    mu: float\n    global_model: LogisticModel\n\n    def __init__(self, model_params: tuple[int, int], learning_rate: float, local_epochs: int, mu: float):\n        \"\"\"Initialize the FedProx trainer. model_params is a tuple (n_features, n_classes) used to construct the internal LogisticModel as the global model reference. learning_rate is the step size for client local training. local_epochs is the number of full-batch gradient descent epochs per client per round. mu is the fixed proximal regularization parameter (≥ 0.0); when mu is 0.0 the trainer behaves identically to FedAvg. The internal global_model is created once at init and updated in-place each round.\"\"\"\n        ...\n\n    def server_round(self, client_models: list[LogisticModel], client_samples: list[int], global_model: LogisticModel) -> tuple[tuple[np.ndarray, np.ndarray], float]:\n        \"\"\"Perform one server-side aggregation round for FedProx. Compute a weighted average of the client model weight arrays, where each client's contribution is weighted by its number of local training samples divided by the total number of samples across all clients. Update global_model's internal weights to the aggregated values (via in-place assignment using get_weights). Return a tuple of (aggregated_weights, average_loss_placeholder), where aggregated_weights is a tuple (W_agg, b_agg) with W_agg of shape (n_features, n_classes) and b_agg of shape (n_classes,), and average_loss_placeholder is 0.0 (loss is tracked by the engine externally). The client_models list is expected to be non-empty; each element is a LogisticModel whose get_weights() returns its locally trained (W, b). The client_samples list has the same length as client_models and each element is a positive integer count of samples used in local training. If client_models is empty, raise ValueError. The global_model is modified in-place so that subsequent rounds use the updated weights as the proximal reference.\"\"\"\n        ...\n",
+    "adaptive_fedprox.py": "\"\"\"Implement Adaptive FedProx which dynamically adjusts the proximal parameter mu based on the dispersion of client model weights relative to the global model.\"\"\"\n\n\nimport numpy as np\nfrom model import LogisticModel\nfrom fedprox import FedProxTrainer\n\n\nclass AdaptiveFedProxTrainer:\n    \"\"\"Server-side Adaptive FedProx trainer that dynamically adjusts the proximal regularization parameter mu based on the mean squared dispersion of client model weights relative to the internal global model, scaled by mu_scale. The global model state is managed entirely within the instance and updated in-place each round. compute_adaptive_mu exposes the round-specific mu so the federated engine can obtain it before dispatching local training.\"\"\"\n    learning_rate: float\n    local_epochs: int\n    mu_scale: float\n    global_model: LogisticModel\n\n    def __init__(self, model_params: tuple[int, int], learning_rate: float, local_epochs: int, mu_scale: float):\n        \"\"\"Initialize the Adaptive FedProx trainer. model_params is a tuple (n_features, n_classes) used to construct an internal LogisticModel stored as self.global_model, which serves as the reference for proximal regularization and adaptive mu computation throughout the training loop. learning_rate is the step size for client local gradient descent. local_epochs is the number of full-batch gradient descent epochs per client per round. mu_scale is a positive float that controls the sensitivity of the adaptive proximal parameter: larger mu_scale yields stronger regularization for a given level of client weight dispersion. The internal global_model is initialized once at construction with random weights from LogisticModel.__init__. No training data is required at construction time.\"\"\"\n        ...\n\n    def server_round(self, client_models: list[LogisticModel], client_samples: list[int]) -> tuple[tuple[np.ndarray, np.ndarray], float]:\n        \"\"\"Perform one server-side aggregation round for Adaptive FedProx. Compute a weighted average of the client model weight arrays, where each client's contribution is weighted by its number of local training samples divided by the total number of samples across all clients. Update self.global_model's internal weights in-place to the aggregated values. Return a tuple of (aggregated_weights, average_loss_placeholder), where aggregated_weights is a tuple (W_agg, b_agg) with W_agg of shape (n_features, n_classes) and b_agg of shape (n_classes,), and average_loss_placeholder is 0.0 (loss is tracked by the engine externally). The client_models list must be non-empty; each element is a LogisticModel whose get_weights() returns its locally trained (W, b). The client_samples list has the same length as client_models and each element is a positive integer count of samples used in local training. If client_models is empty, raise ValueError. self.global_model is modified in-place so that subsequent calls to compute_adaptive_mu or local training use the updated weights as the proximal reference.\"\"\"\n        ...\n\n    def compute_adaptive_mu(self, client_models: list[LogisticModel], global_model: LogisticModel) -> float:\n        \"\"\"Compute an adaptive proximal regularization parameter mu from the dispersion of client model weights relative to the provided global model. For each client model, retrieve its current weights (W_c, b_c) via get_weights() and the global model's weights (W_g, b_g) via get_weights(). Compute the mean squared difference between W_c and W_g (averaged over all elements of the (n_features, n_classes) array) and the mean squared difference between b_c and b_g (averaged over all elements of the (n_classes,) array), then sum these two scalar values. Average this combined scalar across all client models to obtain the mean dispersion, then multiply by self.mu_scale to produce mu. The result is always non-negative. If client_models is empty, return 0.0. If all client weights are identical to the global model (zero dispersion), mu is 0.0. Returns a float in [0, inf) representing the adaptive proximal regularization strength for the current round.\"\"\"\n        ...\n",
+    "federated_engine.py": "\"\"\"Orchestrate the full federated learning loop: per-round client selection via straggler simulation, local training dispatch on client models, server-side aggregation, and metric collection (test accuracy, convergence round) over a single experiment run.\"\"\"\n\n\nimport numpy as np\nfrom model import LogisticModel\nfrom fedavg import FedAvgTrainer\nfrom fedprox import FedProxTrainer\nfrom adaptive_fedprox import AdaptiveFedProxTrainer\nfrom straggler_simulator import select_active_clients\n\n\nCONVERGENCE_THRESHOLD: float = 0.001\nWARMUP_ROUNDS: int = 5\nCONVERGENCE_WINDOW: int = 3\n\n\ndef run_experiment(method_name: str, trainer: FedAvgTrainer | FedProxTrainer | AdaptiveFedProxTrainer, client_data: list[tuple[np.ndarray, np.ndarray]], global_test: tuple[np.ndarray, np.ndarray], num_rounds: int, straggler_count: int, seed: int) -> dict:\n    \"\"\"Run a single federated learning experiment for one method over the specified number of communication rounds and return collected metrics.\n\n    The function executes the following loop for each round r in [0, num_rounds):\n    1. Call select_active_clients(total_clients, straggler_count, seed, r) to obtain the list of active client indices for this round.\n    2. For each active client, retrieve its local data (X_i, y_i) from client_data, construct or reuse a LogisticModel initialized with the global model weights (for FedAvg) or the current global model weights (for FedProx/AdaptiveFedProx), and call LogisticModel.local_train on the client's data with the trainer's learning_rate, local_epochs, and (if applicable) the proximal mu and global model weights as proximal reference.\n    3. Collect all trained client models and their sample counts, then call trainer.server_round(client_models, client_samples) (passing global_model as an additional argument for FedProxTrainer) to obtain aggregated global model parameters (W_agg, b_agg).\n    4. Update the global model's weights to (W_agg, b_agg).\n    5. Evaluate the global model on global_test using LogisticModel.predict and compute test accuracy as the fraction of correctly classified samples.\n    6. Record the round index and test accuracy.\n\n    After all rounds, compute convergence_rounds as the first round index at which test accuracy enters a plateau: defined as the smallest round r >= WARMUP_ROUNDS such that |accuracy[r] - mean(accuracy[max(0, r-CONVERGENCE_WINDOW):r+1])| < CONVERGENCE_THRESHOLD for all subsequent rounds up to num_rounds. If no such round exists, set convergence_rounds to num_rounds.\n\n    Returns a dict with exactly the following keys:\n    - 'method': str — the method_name passed in (e.g. 'fedavg', 'fedprox', 'adaptive_fedprox').\n    - 'accuracies': list[float] — test accuracy at each round, length num_rounds, each value in [0.0, 1.0].\n    - 'final_accuracy': float — test accuracy at the last round (round num_rounds - 1).\n    - 'convergence_rounds': int — the first round at which accuracy plateaus (see above); equals num_rounds if convergence is never reached.\n    - 'mu_history': list[float] — for adaptive_fedprox, the adaptive mu values computed at each round; for fedprox, the fixed mu repeated for each round; for fedavg, a list of 0.0 for each round. Length num_rounds.\n\n    The seed parameter is forwarded to select_active_clients for reproducible straggler selection. Two calls with identical arguments and the same seed produce identical results. The function does not modify client_data or global_test in place. If client_data is empty or global_test is empty, raises ValueError. If num_rounds <= 0, raises ValueError.\"\"\"\n    ...\n",
+    "experiment.py": "\"\"\"Entrypoint that executes all method-configuration-repetition combinations of the federated learning experiment, aggregates results into results.csv, and orchestrates the full experimental campaign.\"\"\"\n\n\nimport pandas as pd\nimport numpy as np\nfrom parameters import NUM_CLIENTS, NUM_ROUNDS, NUM_REPETITIONS, RANDOM_SEEDS, DIRICHLET_ALPHAS, STRAGGLER_COUNT, LEARNING_RATE, LOCAL_EPOCHS, FEDPROX_MU_FIXED, FEDPROX_MU_ADAPTIVE_SCALE, N_FEATURES, N_CLASSES, SAMPLES_PER_CLIENT_MEAN, SAMPLES_PER_CLIENT_STD\nfrom data_generator import generate_noniid_data, get_global_test_set\nfrom federated_engine import run_experiment\nfrom fedavg import FedAvgTrainer\nfrom fedprox import FedProxTrainer\nfrom adaptive_fedprox import AdaptiveFedProxTrainer\n\n\nRESULTS_FILE: str = 'results.csv'\nGLOBAL_TEST_SIZE: int = 500\n\n\ndef main() -> None:\n    \"\"\"Execute the full federated learning experimental campaign and write results to results.csv in the workspace root.\n\n    The function begins by asserting that len(RANDOM_SEEDS) == NUM_REPETITIONS, establishing that each seed in RANDOM_SEEDS corresponds to exactly one independent repetition of the experiment. These two constants are equivalent representations of the same quantity: NUM_REPETITIONS is the count, and RANDOM_SEEDS provides the specific seed values for each repetition.\n\n    The function iterates over every combination of method ('fedavg', 'fedprox', 'adaptive_fedprox'), Dirichlet alpha (from DIRICHLET_ALPHAS), and seed (from RANDOM_SEEDS). For each combination it: (1) generates non-IID client data via generate_noniid_data using the current alpha and seed, (2) generates a global test set via get_global_test_set with size=GLOBAL_TEST_SIZE, (3) constructs the appropriate trainer (FedAvgTrainer with model_params=(N_FEATURES, N_CLASSES), learning_rate=LEARNING_RATE, local_epochs=LOCAL_EPOCHS; or FedProxTrainer with the same plus mu=FEDPROX_MU_FIXED; or AdaptiveFedProxTrainer with the same plus mu_scale=FEDPROX_MU_ADAPTIVE_SCALE), and (4) calls run_experiment(method_name, trainer, client_data, global_test, NUM_ROUNDS, STRAGGLER_COUNT, seed) to obtain a metrics dict.\n\n    Results from all repetitions (len(RANDOM_SEEDS) seeds, which equals NUM_REPETITIONS) for a given (method, alpha) pair are aggregated. The global aggregate is computed by pooling final accuracies across all alphas and all seeds.\n\n    The conditions varied across experiments are the Dirichlet heterogeneity level (alpha). The 'setting' column in results.csv encodes this as 'alpha=<value>' for per-alpha aggregate rows and is empty ('') for global aggregate rows (averaged across all alphas). The 'method' column takes values 'fedavg', 'fedprox', or 'adaptive_fedprox'.\n\n    The function writes results.csv as a tidy DataFrame with columns: method, metric, value, std_dev, n_runs, setting. Exactly three metrics are reported for every method:\n    - 'test_accuracy': value is the mean final test accuracy across seeds (from run_experiment's 'final_accuracy' key); std_dev is the population standard deviation of final test accuracy across seeds (ddof=0); n_runs equals len(RANDOM_SEEDS). Rows: one per alpha (setting='alpha=<value>') plus one global aggregate row with setting='' where value and std_dev are computed across all alphas and seeds pooled.\n    - 'convergence_rounds': value is the mean convergence_rounds across seeds; std_dev is the population standard deviation across seeds (ddof=0); n_runs equals len(RANDOM_SEEDS). Same row structure as test_accuracy.\n    - 'accuracy_std_across_seeds': value is the population standard deviation of final test accuracy across seeds for a given method and alpha; std_dev is 0.0; n_runs is 1. Rows: one per alpha (setting='alpha=<value>'). The global aggregate row (setting='') has value equal to the mean of per-alpha std values, std_dev equal to the population standard deviation of those per-alpha std values, and n_runs equals len(DIRICHLET_ALPHAS).\n\n    Total rows in results.csv: 3 methods × 3 metrics × (len(DIRICHLET_ALPHAS) + 1) rows = 3 × 3 × 4 = 36 rows.\n\n    The hypothesis compares method='adaptive_fedprox' against baseline='fedavg' on metric 'test_accuracy', where higher is better.\n\n    The function prints no output to stdout. It is deterministic: two invocations produce identical results.csv given the same parameters.py constants. If any run_experiment call raises an exception, the exception propagates and results.csv is not written.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Read results.csv and produce publication-quality comparison plots for accuracy convergence, final accuracy across heterogeneity levels, and stability analysis.\"\"\"\n\n\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\nimport os\n\n\ndef generate_figures() -> None:\n    \"\"\"Read results.csv from the workspace root and write publication-quality figures into the figures/ directory (creating it if absent). Produces three figures: (1) accuracy_convergence.png — line plot of mean test_accuracy per round for each method (method values: fedavg, fedprox, adaptive_fedprox), with shaded standard-deviation bands, faceted or overlaid by Dirichlet alpha setting; (2) final_accuracy_by_heterogeneity.png — grouped bar chart comparing final test_accuracy across methods for each alpha setting value; (3) stability_comparison.png — bar chart of accuracy_std_across_seeds per method aggregated over settings. Each figure is saved at 300 dpi. The function takes no required arguments and returns None. If results.csv is missing or empty, it prints a warning and returns without creating any figure.\"\"\"\n    ...\n"
   },
   "literature_recon": {
-    "thesis_type": "paper",
-    "research_routing": [
-      "discoverer_researcher"
-    ],
-    "analyzed_papers_count": 20,
-    "sampled_methodologies": [
-      "Jia Chen and Yecheng Lv and Xinrong Hu and Jun Bai (2026) [chen2026splitrealign]: Split federated learning (SFL) distributes neural networks across clients and a server, coupling class-specific knowledge across their representations.",
-      "Shuai Wang and Wenxuan Sun and Mingjie Shao and Wantao Jiang and Yanqing Xu and Lingxiang Li and Zhi Chen (2026) [wang2026communicatio]: Instead of focusing on algorithmic design and/or wireless resource optimization, this paper provides a systematic study of pinching antenna (PA)-empowered FL for heterogeneous wireless networks and de",
-      "Ming Xiang and Stratis Ioannidis and Edmund Yeh and Carlee Joe-Wong and Lili Su (2026) [xiang2026optimal]: We propose ByzULDP, a central DP algorithm featuring a two-level momentum across the client and server.",
-      "David Chushig-Muzo and Eva Milara and Francisco J. Lara Abelenda and Luis Carlos Estrada-Petrocelli and Diego H. Peluffo-Ordóñez (2026) [chushigmuzo2026fedigtd]: Tabular-to-image encoding methods, which transform tabular data into image-like representations, have shown promising results in predictive tasks.",
-      "Long Dang and Ali Alfatemi and Kaiqi Xiong and Mohammed Aledhari and Abdellah Chehri and Shawqi Al-Maliki and Mohamed Rahouti (2026) [dang2026trustworthy]: Distributed machine learning (DML), including conventional distributed training and federated learning (FL), enables collaborative model development across cloud-edge-IoT systems without fully central",
-      "Ting Xu and Henry Leung (2026) [xu2026feduniverse]: To bridge this critical gap, we present Fed-Universe, a generalizable Semantic-Geometric-Topological-Human (S-G-T-H) architecture that transforms passive averaging into an active negotiation for decen",
-      "Kotaro Akimaru and Kensuke Tanioka (2026) [akimaru2026robust]: To address the challenges of statistical heterogeneity across clients and within-client data contamination in federated learning, we propose a robust and sparse personalized federated learning method ",
-      "Junhao Cheng and Yunming Liao and Hongli Xu and Yang Xu and Zuan Xie (2026) [cheng2026coasfl]: Although asynchronous SFL alleviates the straggler bottleneck caused by system heterogeneity, it inevitably introduces two coupled dimensions of inconsistency: horizontal inconsistency across clients "
-    ],
-    "key_limitations_to_overcome": [
-      "Jia Chen and Yecheng Lv and Xinrong Hu and Jun Bai (2026) [chen2026splitrealign]: Notably, Server-only achieves the closest agreement with retraining on both datasets, highlighting the effectiveness of partition-aware guidance under restricte",
-      "Shuai Wang and Wenxuan Sun and Mingjie Shao and Wantao Jiang and Yanqing Xu and Lingxiang Li and Zhi Chen (2026) [wang2026communicatio]: Wireless federated learning (FL) suffers from two coupled bottlenecks: statistical heterogeneity across clients and communication-constrained model synchronizat",
-      "Long Dang and Ali Alfatemi and Kaiqi Xiong and Mohammed Aledhari and Abdellah Chehri and Shawqi Al-Maliki and Mohamed Rahouti (2026) [dang2026trustworthy]: However, distributing data, computation, updates, and orchestration increases the attack surface and introduces coupled challenges across privacy, robustness, r",
-      "Junhao Cheng and Yunming Liao and Hongli Xu and Yang Xu and Zuan Xie (2026) [cheng2026coasfl]: Although asynchronous SFL alleviates the straggler bottleneck caused by system heterogeneity, it inevitably introduces two coupled dimensions of inconsistency: "
-    ],
+    "citation_source": "arxiv",
     "available_citation_keys": [
-      "chen2026splitrealign",
-      "wang2026communicatio",
-      "xiang2026optimal",
-      "chushigmuzo2026fedigtd",
+      "pillutla2021federated",
+      "zaccone2025limits",
+      "yu2024understandin",
+      "suleiman2024optimisation",
+      "luo2021tackling",
+      "li2018federated",
+      "muhebwa2025kuramotofeda",
+      "luo2023optimization",
+      "guo2025distributed",
+      "niakh2026federated",
+      "morafah2022rethinking",
+      "tastan2024fedpews",
+      "fan2022fedskip",
+      "ghosh2019robust",
+      "zhou2022depersonaliz",
+      "mangold2024scafflsa",
       "dang2026trustworthy",
-      "xu2026feduniverse",
       "akimaru2026robust",
-      "cheng2026coasfl",
       "liu2026lastlayer",
       "irshaid2026fedpcd",
-      "das2026fedssmcoop",
-      "xu2026multiagent",
-      "maity2026learning",
-      "yi2026cflora",
-      "toso2026byzantinerob",
-      "xiang2026overtheair",
       "ztrk2026serverless",
       "neto2026personalized",
-      "zheng2026rethinking",
-      "puppala2026fractalnetba"
-    ],
-    "citation_source": "arxiv"
+      "jiang2024stabilized"
+    ]
+  },
+  "research_direction": {
+    "title": "Adaptacyjne strojenie parametru proksymalnego w FedProx na podstawie rozrzutu wag klientów",
+    "builds_on": "li2018federated",
+    "gap": "li2018federated wprowadza FedProx ze stałym parametrem proksymalnym μ, ale wprost nie proponuje jego adaptacyjnego strojenia. suleiman2024optimisation potwierdza empirycznie, że strojenie parametrów FL wpływa na效果 pod heterogenicznością, lecz nie dostarcza mechanizmu adaptacyjnego. Żaden z istniejąc",
+    "proposal": "Reimplementacja FedAvg i FedProx na wielomianowej regresji logistycznej (numpy/sklearn) z danymi syntetycznymi podanymi niejednorodnie przez rozkład Dirichleta (α ∈ {0.1, 0.5, 1.0}). FedAvg to punkt odniesienia (stałe μ=0). FedProx ze stałym μ (np. 0.01) to druga linia bazowa. Propozycja — Adaptive ",
+    "hypothesis": "Adaptacyjny FedProx osiągnie wyższe średnie accuracy niż FedAvg przy niskiej niejednorodności (α=1.0) oraz wyższą stabilność (niższe odchylenie standardowe między powtórzeniami) przy wysokiej niejednorodności (α=0.1) i obecności stragglerów, kosztem nieznacznie wolniejszej zbieżności w scenariuszach",
+    "metric": "Średnie testowe accuracy (agregowane po ziarnach) przy Dirichlet α=0.1 z 3 stragglerami na rundę"
   },
   "thesis_type": "paper",
   "template_name": "paper_ieee",
@@ -169,88 +187,112 @@
       {
         "index": 1,
         "title": "Introduction",
-        "focus": "Problemy uczenia sfederowanego przy heterogeniczności danych oraz motywacja badania stabilności zbieżności.",
+        "focus": "Problem statement, motivation for federated optimization under heterogeneity, research question, contributions, and paper structure.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Federated Learning Challenges",
-            "focus": "Wpływ niejednorodności statystycznej i systemowej na stabilność i czas zbieżności w federacji."
+            "title": "Federated Learning Under Statistical Heterogeneity",
+            "focus": "Define federated learning, non-IID data challenge, straggler problem, and why standard FedAvg struggles with client drift under heterogeneous local objectives."
           },
           {
-            "title": "Research Objectives",
-            "focus": "Zdefiniowanie hipotezy o przewadze FedProx nad FedAvg w warunkach opóźnionych aktualizacji."
+            "title": "Research Question and Contributions",
+            "focus": "State the hypothesis (adaptive FedProx outperforms FedAvg in accuracy and stability under high heterogeneity with stragglers), list three contributions (reimplementation of FedAvg/FedProx, novel adaptive μ mechanism driven by weight dispersion, empirical comparison across Dirichlet levels), and outline the paper structure."
+          },
+          {
+            "title": "Scope and Limitations of This Study",
+            "focus": "Clarify that the study uses a linear model (multinomial logistic regression) rather than deep networks, relies on synthetic data generated via NumPy/sklearn, operates in a single-process simulation without real network effects, and evaluates only statistical heterogeneity (Dirichlet partitions) without Byzantine or system-level heterogeneity. State generalizability caveats and justify why this scope is appropriate for isolating the proximal regularization effect."
           }
         ]
       },
       {
         "index": 2,
         "title": "Related Work",
-        "focus": "Przegląd literatury z lat 2023–2026 dotyczącej metod proksymalnych oraz rozwiązań heterogeniczności danych.",
+        "focus": "Survey of recent federated optimization methods addressing heterogeneity, positioning FedProx and its limitations regarding adaptive tuning and straggler robustness.",
         "role": "literature",
         "sections": [
           {
-            "title": "Proximal Optimization",
-            "focus": "Omówienie ograniczeń proksymalnych i ich wpływu na redukcję dywergencji lokalnych w FL."
+            "title": "Proximal and Regularization-Based Methods",
+            "focus": "Review FedProx (li2018federated) as the foundational proximal method, stabilized proximal-point methods (jiang2024stabilized) and their milder subproblem conditions, and the theoretical convergence guarantees under non-IID data. Highlight the gap: no existing work adapts μ dynamically based on client weight statistics."
           },
           {
-            "title": "Statistical Heterogeneity",
-            "focus": "Analiza metod radzenia sobie z rozkładem Dirichleta i innymi formami non-IID."
+            "title": "Alternative Approaches to Heterogeneity",
+            "focus": "Cover Kuramoto-FedAvg (muhebwa2025kuramotofeda) synchronization-based aggregation, FedPeWS (tastan2024fedpews) personalized warmup, FedSkip (fan2022fedskip) cross-device scattering, superquantile aggregation (pillutla2021federated), personalization via knowledge distillation (neto2026personalized), and depersonalization mechanisms (zhou2022depersonaliz) as complementary strategies that differ from proximal regularization."
+          },
+          {
+            "title": "Gap Analysis",
+            "focus": "Synthesize the literature to identify that no existing work combines adaptive proximal parameter tuning with systematic straggler evaluation under controlled Dirichlet non-IID partitions. Note that suleiman2024optimisation confirms parameter sensitivity empirically but lacks an adaptive mechanism, and li2018federated leaves μ fixed. Position this work as filling that specific gap."
           }
         ]
       },
       {
         "index": 3,
         "title": "Methodology",
-        "focus": "Opis założeń modelu, algorytmu adaptacyjnego FedProx oraz struktury symulacji eksperymentu.",
+        "focus": "Describe the three methods (FedAvg, FedProx, Adaptive FedProx), data generation with Dirichlet partitioning, straggler simulation, and evaluation protocol.",
         "role": "method",
         "sections": [
           {
-            "title": "Model Architecture",
-            "focus": "Specyfikacja wieloklasowej regresji logistycznej jako lekkiego modelu testowego."
+            "title": "Federated Optimization Framework",
+            "focus": "Formalize the federated setting with N clients, define the global objective as the average of local objectives, describe the FedAvg weighted-averaging update rule, and explain how FedProx adds a proximal term μ/2 ||w − w_global||² to penalize local deviation from the global model."
           },
           {
-            "title": "Adaptive Proximal Algorithm",
-            "focus": "Opis mechanizmu adaptacji parametru mu w odpowiedzi na różnorodność lokalnych gradientów."
+            "title": "Adaptive Proximal Parameter Mechanism",
+            "focus": "Present the formula for computing μ_t from the variance (dispersion) of client weight vectors relative to the global model at round t: μ_t = scale × Var(w_1, ..., w_K). Justify the design choice: higher dispersion indicates greater client drift, warranting stronger regularization. Explain how this responds dynamically to heterogeneity and straggler-induced variance changes across rounds."
           },
           {
-            "title": "Straggler Simulation",
-            "focus": "Implementacja losowego odpadania klientów na podstawie zadanej częstości i progów agregacji."
+            "title": "Data Generation and Dirichlet Partitioning",
+            "focus": "Describe synthetic multiclass data generation via sklearn with controlled feature-class relationships, Dirichlet distribution-based non-IID partitioning with α ∈ {0.1, 0.5, 1.0} to span low-to-moderate heterogeneity, per-client sample size variation, and construction of a shared global test set for unbiased evaluation."
+          },
+          {
+            "title": "Straggler and Client Participation Protocol",
+            "focus": "Detail the straggler simulation: at each round, a fixed number of clients (STRAGGLER_COUNT) are randomly selected to be absent using a deterministic seed-based schedule indexed by round number. Explain partial participation fairness (only active clients contribute to aggregation), seed-based reproducibility of dropout patterns across methods, and how this protocol models realistic client availability without introducing bias between compared methods."
+          },
+          {
+            "title": "Evaluation Metrics and Aggregation Procedure",
+            "focus": "Define test_accuracy (mean accuracy on the global test set after each round), convergence_rounds (first round where accuracy reaches within 1% of final value), and accuracy_std_across_seeds (derived during aggregation as np.std([run['final_accuracy'] for run in runs], ddof=0) per (method, alpha) group and emitted as a separate results.csv row with std_dev=0.0 and n_runs=1). Specify hyperparameters, NUM_ROUNDS, NUM_REPETITIONS, RANDOM_SEEDS, and the tidy CSV format with method, metric, value, std_dev, n_runs, and setting columns."
           }
         ]
       },
       {
         "index": 4,
-        "title": "Experiments",
-        "focus": "Protokół testowy, parametry symulacji oraz analiza wyników numerycznych.",
+        "title": "Results",
+        "focus": "Present quantitative results from the experiment: convergence curves, final accuracy by heterogeneity level, and stability comparisons.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Experimental Setup",
-            "focus": "Konfiguracja rozmiaru macierzy, liczby klientów, parametrów Dirichleta i powtórzeń."
+            "title": "Convergence Behavior Across Heterogeneity Levels",
+            "focus": "Report test accuracy trajectories for all three methods at α=0.1, 0.5, 1.0 with stragglers present every round. Plot mean convergence curves averaged over seeds and discuss convergence speed differences, particularly how Adaptive FedProx accelerates early convergence at high heterogeneity compared to FedAvg."
           },
           {
-            "title": "Results Analysis",
-            "focus": "Porównanie straty końcowej i wariancji zbieżności między metodą proponowaną a bazową."
+            "title": "Comparative Accuracy Analysis Across Methods",
+            "focus": "Present final test accuracy tables for all three methods at each Dirichlet α level, reporting mean ± std across seeds from results.csv. Quantify the accuracy gap between Adaptive FedProx and FedAvg at α=0.1 (the primary hypothesis condition) and discuss whether statistical significance supports the proposed advantage."
           },
           {
-            "title": "Stability Evaluation",
-            "focus": "Weryfikacja odporności modelu na opóźnienia systemowe (stragglery) w ostatnich rundach."
+            "title": "Stability and Robustness Analysis",
+            "focus": "Compare accuracy_std_across_seeds derived from results.csv across methods and heterogeneity levels. Report convergence_rounds distributions, analyze adaptive μ trajectories during training, and discuss how weight-dispersion-driven adaptation contributes to lower variance under straggler conditions."
+          },
+          {
+            "title": "Effect of Heterogeneity Level on Method Performance",
+            "focus": "Isolate the impact of Dirichlet α by comparing within-method performance across α=0.1, 0.5, 1.0. Show how performance degradation scales with heterogeneity for each method and identify the α threshold at which Adaptive FedProx's advantage over FedAvg becomes most pronounced."
           }
         ]
       },
       {
         "index": 5,
         "title": "Conclusions",
-        "focus": "Podsumowanie wyników, weryfikacja hipotezy oraz wskazanie kierunków dalszych badań.",
+        "focus": "Summarize findings, confirm or refute the hypothesis, state limitations, and suggest future work.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Discussion",
-            "focus": "Ocena, czy FedProx faktycznie stabilizuje trening w warunkach heterogeniczności i opóźnień."
+            "title": "Summary of Findings",
+            "focus": "Restate the hypothesis status (confirmed/refuted/undecided) based on results.csv metrics, highlight key numerical comparisons between Adaptive FedProx and FedAvg on test_accuracy and accuracy_std_across_seeds at α=0.1 with stragglers, and summarize convergence behavior differences."
           },
           {
-            "title": "Future Work",
-            "focus": "Możliwości rozszerzenia badania o bardziej złożone modele i skalę rozproszenia."
+            "title": "Limitations and Future Directions",
+            "focus": "Acknowledge scope constraints: linear model only (no deep networks), synthetic data (no real-world datasets), single-process simulation (no communication overhead or hardware heterogeneity), and limited heterogeneity types. Suggest extension to deep models, other heterogeneity benchmarks (label skew, feature shift), Byzantine robustness integration, and real-device deployment validation."
+          },
+          {
+            "title": "Practical Implications for Federated Deployment",
+            "focus": "Discuss how the adaptive proximal mechanism could be deployed in real federated systems: computational overhead of tracking weight variance is negligible for linear models but requires analysis for deep networks, the mechanism is compatible with existing FL frameworks, and dynamic μ tuning reduces the need for manual hyperparameter search across diverse deployment environments."
           }
         ]
       }

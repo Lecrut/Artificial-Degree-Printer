@@ -203,6 +203,8 @@ def test_ref_compiler_resolves_and_checks_timestamps(tmp_path: Path):
     comp_stale = compile_symbolic_references(doc_file, ws)
     assert comp_stale["status"] == "FAIL"
     assert "results.csv" in comp_stale["stale_csv_files"]
+    # The orchestrator judges freshness by the fingerprint of the experiment's code (Φ_R), not by timestamps (02 of 9.12).
+    assert compile_symbolic_references(doc_file, ws, check_freshness=False)["stale_csv_files"] == []
 
     # Test BibTeX citation check, malformed tag detection, and AI fluff scanner
     os.utime(csv_file, (now + 10, now + 10))
@@ -332,3 +334,14 @@ def test_an_unclosed_pointer_does_not_swallow_the_next_paragraphs(tmp_path: Path
     errors = _errors(tmp_path, "Agent `\\ref_ast{random_agent.py:RandomAgent` gra.\n\nDrugi akapit.\n\nTrener \\ref_ast{src/trainer.py:Trainer}.\n")
     assert any("Unclosed symbolic tag" in e for e in errors)
     assert not any("Drugi akapit" in e for e in errors)  # the old message quoted the swallowed paragraphs
+
+
+def test_another_chapter_is_not_sent_back_for_what_a_later_task_settles():
+    """01 of 10.12 (§LXVI.8): chapters 1 and 2 sent each other back eight times for settings no code read while the
+    code was not written yet; the own chapter waits for those, and so does another one now."""
+    from adk.orchestration.verification.document_audit import _waits_for
+
+    unread = "\\ref_ast{params.py:SEEDS}: no code of the experiment reads SEEDS, so it is not a setting the results depend on."
+    assert _waits_for(unread, {"trainer.py"}) and not _waits_for(unread, set())
+    assert _waits_for("\\ref_ast{agent.py:QAgent}: Cannot read 'agent.py'", {"agent.py"})
+    assert not _waits_for("\\ref_csv{runs.csv:x}: no such file. The results are in results.csv", {"experiment.py"})

@@ -29,6 +29,19 @@ def test_build_gives_typed_bags_roles_and_order():
     assert h.vertices["src/experiment.py"].kind == "entry" and h.vertices["src/config.py"].state == "stub"
 
 
+
+def test_a_test_joins_the_module_its_task_names_not_the_one_its_name_suggests():
+    """§LXVI H4: the planner knows which module a test tests; the file name is only the fallback."""
+    from adk.hypergraph.build import build_from_plan
+
+    interfaces = {"src/agent.py": '"""A."""\n\n\ndef act() -> int:\n    """Act."""\n    ...\n',
+                  "src/agent_utils.py": '"""U."""\n\n\ndef helper() -> int:\n    """Help."""\n    ...\n'}
+    task = {"task_id": "T2", "target_node": "tests/test_agent_helpers.py", "description": "tests", "tests_module": "src/agent_utils.py"}
+    h, _ = build_from_plan(interfaces, None, [task], [], [])
+    assert h.tested_module("tests/test_agent_helpers.py") == "src/agent_utils.py"
+    h, _ = build_from_plan(interfaces, None, [{**task, "tests_module": ""}], [], [])
+    assert h.tested_module("tests/test_agent_helpers.py") == "src/agent.py"  # the name alone guesses the other module
+
 def test_diff_finds_broken_promises_and_files_outside_the_plan(tmp_path: Path):
     """X3/X4 as seen by H_obs − H: getters instead of the planned constants (a broken promise), `_iforest.py` that
     no planned module imports. An appended public `fit` is an addition, allowed since Audit VIII (§X)."""

@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from adk.orchestration.building.plan_facts import plan_setting
 from adk.core.workspace_files import is_test_file
 from adk.orchestration.verification.attribution import _traceback_files
 from adk.orchestration import agent_texts as texts
-from adk.orchestration.verification.code_audit import CodeAuditMixin
+from adk.orchestration.verification.code_audit import CodeAuditMixin, audited_file
 from adk.orchestration.verification.document_audit import DocumentAuditMixin
 from adk.orchestration.verification.verdict import VerdictMixin, _supervisor_pass
 from adk.core.models import ValidationReport, read_json_state, write_json_state
@@ -108,7 +109,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         # workspace module exist there, nothing executed): deterministic, precise, listed before pytest's
         # tracebacks. The declared entrypoint must not hide experiment settings in literal defaults.
         blueprint_now = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        declared_entry = str(blueprint_now.get("entrypoint") or "") if isinstance(blueprint_now, dict) else ""
+        declared_entry = str(plan_setting(h, blueprint_now, "entrypoint"))
         contract_violations: list[str] = []
         if code_checked:
             ws_root = self.workspace_dir.resolve()
@@ -135,7 +136,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
             test_res["errors"] = self._without_stub_failures(list(test_res.get("errors") or []))
             if not test_res["errors"]:
                 test_res["status"] = "PASS"
-        declared_metrics = [str(m) for m in (blueprint_now.get("metrics") or [])] if isinstance(blueprint_now, dict) else []
+        declared_metrics = [str(m) for m in plan_setting(h, blueprint_now, "metrics")]
         metric_findings = _declared_vs_measured_metrics(declared_metrics, self.workspace_dir)
         contract_warnings = (
             check_parameter_closure(self.workspace_dir)
@@ -151,7 +152,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         # module that writes it (since U5 no task targets results.csv, so the error reached no one otherwise).
         # The declared figures module (`plots`) runs after the entrypoint, so its failure is its own task's (2026-11-21,
         # 01: DATA_FAILED during R3_1 for figures.py, and the task was verified).
-        declared_plots = str(blueprint_now.get("plots") or "") if isinstance(blueprint_now, dict) else ""
+        declared_plots = str(plan_setting(h, blueprint_now, "plots"))
         governs_results = is_data_scope or any(
             declared and node_path == declared.partition(":")[0] for declared in (declared_entry, declared_plots)
         )
@@ -193,7 +194,13 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         # auditor before it is verified; a finding it backs with a function of the file fails the task like a test
         # until a later reading closes it (C).
         if not is_doc_scope and not is_final_gate and not test_res.get("errors") and test_res.get("status") == "PASS":
-            blocking, withdrawn = self._code_audit(current_task, node_path, h)
+            # A test is read with its module (the auditor reads both): a test fitted to the code is written after its
+            # module is verified and was read only if the module came back (01 of 9.12, mocks of 10.12, §LXVI.7). A
+            # test's task is failed only by findings on the test; the module's own wait for the module's next task.
+            tested = h.tested_module(node_path) if h is not None and node_path in h.vertices and h.vertices[node_path].kind == "test" else None
+            blocking, withdrawn = self._code_audit(current_task, tested or node_path, h)
+            if tested:
+                blocking = [b for b in blocking if audited_file(b) == node_path]
             contract_warnings += withdrawn
             if blocking:
                 test_res["errors"] = list(blocking)

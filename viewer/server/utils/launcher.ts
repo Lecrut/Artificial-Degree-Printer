@@ -115,7 +115,7 @@ setInterval(() => {
   const dead = Boolean(record && !record.endedAt && !processAlive(record.pid))
   deadTicks = dead ? deadTicks + 1 : 0
   if (deadTicks >= DEAD_TICKS) finish(null)
-}, WATCH_MS)
+}, WATCH_MS).unref() // must not keep `nuxt generate` (prerender boots this server) alive after it is done
 
 export function startLaunch(request: LaunchRequest, resumeDir?: string, feedbackDir?: string): LaunchStatus {
   return startMain(launchArgs(request, resumeDir, feedbackDir))

@@ -48,42 +48,67 @@ class SchedulerMixin:
             write_json_state(self.task_queue_path, state.tasks)
         return again
 
+    def _send_chapter_back(self, vertex: str, reason: str, found: list[str]) -> None:
+        """A chapter goes back to its writer: why, in its history in H (§LXVI H3), and `stale`. The scheduler makes the
+        task (`_requeue_stale_chapters`). Before, the why lived only in the orchestrator's memory: a resumed run had
+        the chapter `stale` and nothing that would send it back. Where the findings point (sections, a LaTeX error) is
+        kept with them: a finding's place does not survive JSON."""
+        h = self._project_h()
+        if h is None or vertex not in h.vertices:
+            return
+        history = h.vertices[vertex].history
+        history.append({
+            "task_id": reason, "sent_back": reason, "issues": [str(f) for f in found],
+            "sections": self._sections_at_fault(vertex, found), "pdf": any(kind_of(f) == PDF for f in found),
+        })
+        del history[:-4]
+        save(h, self.hypergraph_path)
+        self._set_vertex_state(vertex, "stale", by=reason, **({"changes": found[:5]} if reason == "CITED_VALUES_CHANGED" else {"findings": found[:3]}))
+
+    @staticmethod
+    def _pending_send_back(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [e for e in history if e.get("sent_back") and not e.get("taken")]
+
     def _chapters_to_send_back(self) -> bool:
         """Whether a chapter waits to go back to its writer (`_requeue_stale_chapters`, run by `_task_order`)."""
-        return bool(self.__dict__.get("_values_changed") or self.__dict__.get("_pointers_broken"))
+        h = self._project_h()
+        return h is not None and any(x.kind == "chapter" and self._pending_send_back(x.history) for x in h.vertices.values())
 
     def _requeue_stale_chapters(self, state: _RunState) -> list[str]:
-        """Chapters made stale by new values they cite (`_stale_chapters_on_new_values`): the last task that wrote each
-        goes back to TODO with what changed. Before, 02 of 2026-11-28 ended claiming the proposed method wins while
-        its F1 had fallen to 0.0 after the chapter was verified."""
-        changed: dict[str, list[str]] = self.__dict__.get("_values_changed") or {}
-        broken: dict[str, list[str]] = self.__dict__.get("_pointers_broken") or {}  # step._send_back_chapters_with
-        notes = {v: ("CITED_VALUES_CHANGED", texts.cited_values_changed(found)) for v, found in changed.items()}
-        # Both at once (a re-plan renamed the methods, §LI): the broken pointers first, then what the comparisons say now.
-        notes.update({
-            v: ("POINTER_BROKEN", texts.chapter_pointers_broken(found) + (texts.cited_values_changed(changed[v], pointers_broken=True) if v in changed else ""))
-            for v, found in broken.items()
-        })
-        broken_found, changed_found = dict(broken), dict(changed)
-        changed.clear()
-        broken.clear()
+        """Chapters sent back (`_send_chapter_back`: new values they cite, a pointer broken): the last task that wrote
+        each goes back to TODO with why. Read from H, so a resumed run sends them back too. Before, 02 of 2026-11-28
+        ended claiming the proposed method wins while its F1 had fallen to 0.0 after the chapter was verified."""
+        h = self._project_h()
+        if h is None:
+            return []
         open_vertices = {self._task_vertex(t) for t in state.tasks if t.get("status") in _OPEN}
         again: list[str] = []
-        for vertex, (reason, note) in notes.items():
+        for vertex, x in h.vertices.items():
+            pending = self._pending_send_back(x.history) if x.kind == "chapter" else []
+            if not pending:
+                continue
+            latest = {e["sent_back"]: e for e in pending}  # the latest of each reason
+            for e in pending:
+                e["taken"] = True
             if vertex in open_vertices:
                 continue
+            changed = latest.get("CITED_VALUES_CHANGED", {}).get("issues")
+            broken = latest.get("POINTER_BROKEN")
+            # Both at once (a re-plan renamed the methods, §LI): the broken pointers first, then what the comparisons say now.
+            reason, note = ("POINTER_BROKEN", texts.chapter_pointers_broken(broken["issues"]) + (texts.cited_values_changed(changed, pointers_broken=True) if changed else "")) \
+                if broken else ("CITED_VALUES_CHANGED", texts.cited_values_changed(changed or []))
             task = next((t for t in reversed(state.tasks) if t.get("status") == "DONE" and self._task_vertex(t) == vertex), None)
-            if task is None:  # written by a task that named no single chapter: a new one, named so it maps to the vertex
+            if task is None:  # written by a task that named no single chapter: a new one, on the vertex
                 number = vertex.rpartition("#ch")[2]
-                task = {"task_id": f"RC{len(state.tasks) + 1}_ch{number}", "target_node": THESIS_FILE, "assigned_agent": "seed_writer",
+                task = {"task_id": f"RC{len(state.tasks) + 1}_ch{number}", "target_node": THESIS_FILE, "assigned_agent": "seed_writer", "vertex": vertex,
                         "description": f"Chapter {number}: bring the text in line with the current results."}
                 state.tasks.append(task)
             base = str(task.setdefault("results_base_description", task.get("planned_description") or task.get("description") or ""))
             # A revision of the sections at fault, not the chapter written anew (§LXIII.0).
             task.update({"status": "TODO", "repair_attempts": 0, "description": base + note,
-                         "revise_sections": self._sections_at_fault(vertex, broken_found.get(vertex, []) + changed_found.get(vertex, []))})
+                         "revise_sections": sorted({n for e in latest.values() for n in e.get("sections") or []})})
             # A LaTeX error of the chapter: its task passes only when the PDF compiles (G2).
-            if any(kind_of(f) == PDF for f in broken_found.get(vertex, [])):
+            if broken and broken.get("pdf"):
                 task["compile_pdf"] = True
             else:
                 task.pop("compile_pdf", None)
@@ -91,6 +116,7 @@ class SchedulerMixin:
                 task["planned_description"] = task["description"]
             self.logger.log_event("TASK_REQUEUED", task_id=task.get("task_id"), node=vertex, by=reason)
             again.append(str(task.get("task_id")))
+        save(h, self.hypergraph_path)
         if again:
             write_json_state(self.task_queue_path, state.tasks)
         return again
@@ -104,13 +130,47 @@ class SchedulerMixin:
         return sections_at_fault(text, chapter.rpartition("#ch")[2], len(h.sections_of(chapter)), findings)
 
     def _task_vertex(self, task: dict[str, Any]) -> str | None:
+        """The vertex of H a task works on: its `vertex`, set where the task is made (§LXVI H2). A task without one (a
+        queue from before, a re-plan's answer) gets it here once, from its target and description, and keeps it: the
+        description grows with notes and findings that name other chapters."""
         h = self._project_h()
         if h is None:
             return None
+        pinned = str(task.get("vertex") or "")
+        if pinned in h.vertices:
+            return pinned
         target = str(task.get("target_node", "")).replace("\\", "/")
-        vertex = vertex_of(h, target, str(task.get("description", "")))
         # A helper file is worked on as part of the module that owns it.
-        return vertex or h.owner_of(target)
+        vertex = vertex_of(h, target, str(task.get("description", ""))) or h.owner_of(target)
+        if vertex is not None:
+            task["vertex"] = vertex
+        return vertex
+
+    def _report_uncovered(self, state: _RunState) -> list[str]:
+        """Unfinished vertices no open task works on, when the queue runs dry (§LXVI H2). Failed ones are the re-plan's;
+        a section is worked on through its chapter. Only reported for now: whether the harness should make a task by
+        itself is decided on what this finds in a benchmark."""
+        h = self._project_h()
+        if h is None:
+            return []
+        # A task that failed on another vertex's fault covers its own: `_requeue_blamed` runs it again once that one is
+        # verified (03 in the mocks, 10.12: the experiment stayed `impl` while the re-plan repaired `figures.py`).
+        covered = {
+            self._task_vertex(t) for t in state.tasks
+            if t.get("status") in _OPEN or (t.get("status") == "FAILED" and t.get("blamed") and not t.get("requeued"))
+        }
+        uncovered = sorted(
+            v for v, x in h.vertices.items()
+            if x.kind in ("code", "entry", "test", "chapter") and x.state not in ("verified", "failed") and v not in covered
+        )
+        seen: set[str] = self.__dict__.setdefault("_uncovered_reported", set())
+        if new := [v for v in uncovered if v not in seen]:
+            seen.update(new)
+            self.logger.log_event(
+                "VERTEX_WITHOUT_TASK",
+                vertices=[{"vertex": v, "state": h.vertices[v].state, "waits_for": readiness(h, v)} for v in new],
+            )
+        return uncovered
 
     def _set_vertex_state(self, vertex: str, state: str, **why: Any) -> None:
         h = self._project_h()
@@ -131,7 +191,9 @@ class SchedulerMixin:
             self._record_cited_values(h, vertex)
             # Its own verification passed: what another chapter's check reported in it is gone; sending it back again
             # rewrote a chapter that was already right (the mock of 02 for §LVI).
-            self.__dict__.get("_pointers_broken", {}).pop(vertex, None)
+            for e in h.vertices[vertex].history:
+                if e.get("sent_back") == "POINTER_BROKEN":
+                    e["taken"] = True
         save(h, self.hypergraph_path)
         self.logger.log_event("VERTEX_STATE", vertex=vertex, state=state, **why)
 
@@ -165,6 +227,7 @@ class SchedulerMixin:
                 pick = (idx, task)
                 break
             if pick is None:
+                self._report_uncovered(state)
                 return
             idx, task = pick
             task["status"] = "TODO"

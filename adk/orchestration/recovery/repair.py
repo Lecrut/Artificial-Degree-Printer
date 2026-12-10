@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.workspace_files import is_test_file
 from adk.orchestration import agent_texts as texts
 from adk.core.models import read_json_state, write_json_state
@@ -13,6 +14,7 @@ from adk.orchestration.verification.findings import focus_symbols, repair_findin
 from adk.orchestration.building.interface_view import labelled
 from adk.orchestration.building.import_hints import importable_names, own_declarations
 from adk.orchestration.verification.attribution import _suspect_test, _test_to_review
+from adk.orchestration.verification.code_audit import audited_file
 from adk.orchestration.common import (
     _agent_for_path,
     available_package_imports,
@@ -39,7 +41,7 @@ class RepairMixin:
         """The full planned interfaces (annotations and docstrings) of the modules a test review involves: the
         module that fails and the one the test is for."""
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        return labelled(blueprint.get("interfaces") or {}, modules)
+        return labelled(planned_interfaces(self._project_h(), blueprint), modules)
 
     def _repair_task(
         self,
@@ -126,8 +128,12 @@ class RepairMixin:
                 self._amend_spec_if_wrong(failed_file, issues_list, t_id)
                 # The repair names the symbols to change and each error with its line of code (§XI B1-B2): on
                 # 2026-11-18 three repairs of config.py changed other symbols than the one with the error.
+                # A code auditor's finding about another file is not this author's to fix: the tester got "change
+                # run_grid_search in experiment.py" beside its own test's finding (01 of 9.12, §LXVI H5). It stays in
+                # the verdict and comes back to its file's author at the next attempt.
+                own_issues = [i for i in issues_list if audited_file(i) in (None, fast_target)] or issues_list
                 findings = repair_findings(
-                    issues_list, self.workspace_dir, lambda rel: importable_names(h, rel, available_package_imports()),
+                    own_issues, self.workspace_dir, lambda rel: importable_names(h, rel, available_package_imports()),
                     lambda rel: own_declarations(h, rel),
                 )
                 focus = focus_symbols(findings, fast_target)

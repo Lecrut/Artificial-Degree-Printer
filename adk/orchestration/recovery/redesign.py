@@ -18,6 +18,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.models import read_json_state, write_json_state
 from adk.hypergraph import Hypergraph, build_from_plan, diff, observe, save
 from adk.hypergraph.build import RESULTS_FILE
@@ -89,7 +90,7 @@ def _breaks_new_plan(workspace: Path, interfaces: dict[str, str], plan_out: dict
     blueprint = plan_out.get("academic_blueprint") or {}
     h, _ = build_from_plan(
         interfaces, str(blueprint.get("entrypoint") or plan_out.get("entrypoint") or ""), plan_out.get("tasks") or [], [],
-        list(blueprint.get("metrics") or []), str(blueprint.get("plots") or ""),
+        list(blueprint.get("metrics") or []), str(blueprint.get("plots") or ""), str(blueprint.get("parameters") or ""),
     )
     observed = {rel: seen for rel, seen in observe(workspace).items() if rel in modules and rel in h.vertices}
     return {rel for rel, seen in observed.items() if seen is None or any(v.vertex == rel for v in diff(h, {rel: seen}))}
@@ -135,7 +136,7 @@ class RedesignMixin:
         new, decisions = guidelines
         earlier = {"round": done + 1, "attempt": tried + 1, "decisions": _remembered(decisions), "outcome": "not built"}
         self.__dict__.setdefault("_redesign_history", []).append(earlier)
-        interfaces = blueprint.get("interfaces") if isinstance(blueprint.get("interfaces"), dict) else {}
+        interfaces = planned_interfaces(self._project_h(), blueprint)
         accepted = {rel: src for rel, src in interfaces.items() if rel in module_files(new)}
         reopen: dict[str, list[str]] = {}
         new = self._revise_outline(old, new, accepted, reopen)
@@ -238,7 +239,7 @@ class RedesignMixin:
     ) -> list[dict[str, Any]]:
         """The redesigned plan becomes the project: files of removed modules go, the blueprint and the outline are saved,
         H is built from the new plan with what the run knew carried over, and the queue holds what is not verified."""
-        before = blueprint.get("interfaces") if isinstance(blueprint.get("interfaces"), dict) else {}
+        before = planned_interfaces(old_h, blueprint)
         removed = set(module_files(old)) - set(module_files(new))
         rebuild = {
             rel for rel in module_files(new)
@@ -277,7 +278,7 @@ class RedesignMixin:
         for task in plan_out["tasks"]:
             vertex = vertex_of(h, str(task.get("target_node", "")), str(task.get("description", "")))
             if vertex is not None and h.vertices[vertex].state != "verified":
-                tasks.append({**task, "task_id": f"D{round_no}_{len(tasks) + 1}", "status": "TODO"})
+                tasks.append({**task, "task_id": f"D{round_no}_{len(tasks) + 1}", "status": "TODO", "vertex": vertex})
         state.tasks[:] = [t for t in state.tasks if t.get("status") not in ("TODO", "WAITING")] + tasks
         write_json_state(self.task_queue_path, state.tasks)
         self.logger.log_event(

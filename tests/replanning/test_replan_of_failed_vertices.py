@@ -209,6 +209,19 @@ def test_the_dossier_says_when_the_last_re_plan_did_not_move_an_error(tmp_path: 
     assert orch._repair_dossier(h, ["core.py"])["failed"][0]["same_error_as_last_round"] is False  # a new error is a new problem
 
 
+def test_the_dossier_does_not_paste_the_whole_thesis_for_a_failed_section(tmp_path: Path):
+    """01 of 9.12 (§LXVI.6): three failed sections of chapter 5 pasted thesis.md three times, a 309k-character prompt."""
+    from adk.hypergraph.model import Vertex
+
+    orch, h = _planned(tmp_path)
+    (orch.workspace_dir / "thesis.md").write_text("## Rozdział 1\n" + "Tekst. " * 1000, encoding="utf-8")
+    h.vertices["thesis.md#ch1.1"] = Vertex("thesis.md#ch1.1", "section", "writer", FAILED, "1.1")
+    (orch.workspace_dir / "core.py").write_text("def act():\n    return 1\n", encoding="utf-8")
+    h.vertices["core.py"].state = FAILED
+    entries = {e["vertex"]: e for e in orch._repair_dossier(h, ["thesis.md#ch1.1", "core.py"])["failed"]}
+    assert entries["thesis.md#ch1.1"]["current_content"] == "" and entries["core.py"]["current_content"]
+
+
 def test_an_interface_change_is_refused_for_a_module_whose_error_did_not_move(tmp_path: Path, monkeypatch):
     orch, h = _planned(tmp_path)
     h.vertices["core.py"].state = FAILED

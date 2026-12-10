@@ -427,6 +427,7 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "weighted_a_star.py": [("coder_imports_outside_spec",)],
     "experiment.py": [("experiment_swallows_errors", "coder_writes_test_file"), ("experiment_duplicate_rows", "experiment_conditions_as_columns")],
     "figures.py": [("plot_run_fails",)],
+    "metrics.py": [("coder_bug_only_results_show",)],
     "tests/test_metrics.py": [("tester_no_assertions",)],
     "tests/test_weighted_a_star.py": [("tester_vacuous",)],
     "tests/test_core.py": [("tester_uses_undeclared_name",)],
@@ -447,7 +448,12 @@ WHOLE_RUN = (
     "second_module_critic_blocks",  # and of a second one: a pattern, the planner learns a rule
     "redteam_flags_once",  # 28.11: the red team finds a chapter that claims too much; heard in the review
     "reviewer_sends_back",  # the final reviewer sends the conclusions back once
+    "reviewer_finds_code_bug",  # 02 of 9.12: the code changed after the run; results stale, not the writer's fault (§LXVI.7)
 )
+REVIEW_CODE_BUG = {
+    "type": "code_bug", "where": "metrics.py", "problem": "The gaps of the heavier weights cannot be that small.",
+    "fix": "Compute the gap from the costs the run measured.", "severity": "blocking", "blocking_kind": "method_error",
+}
 
 # The main critic's objection it keeps in every round of the first planning (29.11: three plans accepted over it).
 CRITIC_FINDING = {
@@ -498,6 +504,9 @@ MISTAKES = {
     "writer_math_outside_dollar": m.chapter_appends(MATH_OUTSIDE_DOLLAR),
     "writer_roman_heading": m.chapter_titled(ROMAN_HEADING),
     "writer_rewrites_whole_thesis": m.whole_document(WHOLE_DOCUMENT),
+    # A stand-in for a defect only the results show (the tests pass): the version the reviewer sends back, so that its
+    # repair changes the code the experiment ran (§LXVI.7).
+    "coder_bug_only_results_show": m.replace("    if baseline_cost == 0:\n", "    if baseline_cost == 0:  # the run's own costs are not checked here\n"),
 }
 
 # The evidence that the harness caught each mistake where it belongs (read by tests/e2e/test_story_a_recorded_run.py).
@@ -525,6 +534,7 @@ EVIDENCE = {
     "writer_math_outside_dollar": [("verdict", "thesis.md#ch3", "Math command outside math mode")],
     "writer_roman_heading": [("not_in_thesis", "## IV.")],
     "writer_rewrites_whole_thesis": [("answer_rejected", "dropped chapter(s) 1, 2, 3")],
+    "coder_bug_only_results_show": [("event", "VERTEX_STATE", "RUN_CODE_CHANGED")],
 }
 EXPECTED_ROWS = {("dijkstra", "expansions"), ("dijkstra", "path_cost")} | {
     (f"astar_w{w:g}", metric) for w in (1.5, 2.0, 3.0, 5.0) for metric in METRICS

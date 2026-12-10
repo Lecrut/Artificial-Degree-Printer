@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.models import read_json_state, write_json_state
 from adk.hypergraph import Hypergraph, save
 from adk.hypergraph.schedule import FAILED, readiness
@@ -130,7 +131,7 @@ class FragmentReplanMixin:
 
     def _repair_dossier(self, h: Hypergraph, failed: list[str]) -> dict[str, Any]:
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        interfaces = blueprint.get("interfaces") or {}
+        interfaces = planned_interfaces(h, blueprint)
         entries = []
         def _read(rel: str) -> str:
             p = self.workspace_dir / rel
@@ -159,7 +160,9 @@ class FragmentReplanMixin:
                 "vertex": vertex,
                 "kind": v.kind,
                 "planned_interface": interfaces.get(module, "") if module else "",
-                "current_content": path.read_text(encoding="utf-8", errors="replace") if path.is_file() and v.kind != "chapter" else "",
+                # A part of a document (a chapter, a section) is no file of its own: 01 of 9.12 pasted the whole thesis.md
+                # (85k characters) once for each failed section, a 309k prompt (§LXVI.6).
+                "current_content": path.read_text(encoding="utf-8", errors="replace") if path.is_file() and "#" not in vertex else "",
                 "attempts": v.attempts,
                 "failures": v.failures,
                 "latest_errors": _latest_errors(v.history),
@@ -228,7 +231,7 @@ class FragmentReplanMixin:
             return {"stop": self._replan_exhausted(state, failed)}
 
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        interfaces = _plan_interfaces(blueprint)
+        interfaces = _plan_interfaces({"interfaces": planned_interfaces(h, blueprint)})
         dossier = self._repair_dossier(h, failed)
         print(f"\n  [PRZEPLANOWANIE {len(progress)}] Nieudane wierzchołki: {', '.join(failed)}", flush=True)
         self.logger.log_step("REPLAN", f"Przeplanowanie nieudanych wierzchołków ({len(failed)})", {"failed": failed})

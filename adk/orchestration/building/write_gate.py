@@ -8,10 +8,12 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.workspace_files import is_test_file
 from adk.orchestration import agent_texts as texts
 from adk.core.models import read_json_state
 from adk.hypergraph import save
+from adk.hypergraph.oracles import run_fingerprint
 from adk.hypergraph.schedule import vertex_of
 from adk.tools.building import edit_ast_node
 from adk.tools.building.ast_editor import MODULE_ALIASES, declared_names, split_existing_symbols, whole_module_loss
@@ -120,8 +122,7 @@ class WriteGateMixin(DocumentWriteMixin):
     def _planned_names(self, rel: str) -> set[str] | None:
         """Names the plan's interface declares for module `rel` (None: the plan has no interface for it)."""
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        interfaces = blueprint.get("interfaces") if isinstance(blueprint, dict) else None
-        source = interfaces.get(rel) if isinstance(interfaces, dict) else None
+        source = planned_interfaces(self._project_h(), blueprint).get(rel)
         try:
             return declared_names(str(source)) if source else None
         except SyntaxError:
@@ -151,6 +152,18 @@ class WriteGateMixin(DocumentWriteMixin):
                 if owner is not None:
                     h.vertices[owner].last_writer = dict(writer)
             save(h, self.hypergraph_path)
+        # Φ_R: results from code that has changed since are not current until the experiment runs again, so the
+        # chapters that cite them wait (`readiness`). 02 of 9.12: R4_1 changed run_experiment.py, failed without a new
+        # run, and results.csv stayed `verified`; chapters 4 and 5 were sent to the writer and failed on a stale CSV.
+        run = h.edges.get("R:run") if h is not None else None
+        if run is not None and run.fingerprint is not None:
+            code = {
+                rel for member, role in run.members.items()
+                if role in ("P", "C") and member in h.vertices and h.vertices[member].kind in ("code", "entry")
+                for rel in h.files_of(member)
+            }
+            if code & set(written) and run_fingerprint(self.workspace_dir, h) != run.fingerprint:
+                self._mark_results("stale", "RUN_CODE_CHANGED", only="verified")
         if h is not None and THESIS_FILE in written:
             self._record_citations()
         if not writer:

@@ -28,10 +28,10 @@ def test_the_author_removes_reorders_and_adds_tasks_between_two_tasks(tmp_path: 
     execute = orch._execute_task
 
     def after_chapter_2(state, idx, task):  # the author acts while chapter 2 is being written
-        if task.get("task_id") == "T3":
+        if task.get("task_id") == "T6":  # the code first, then chapters 1-5 (§LXVI.8): T6 is chapter 2
             _write_edits(orch.state_dir, [
                 {"id": "e1", "op": "remove", "task_id": "T7"},
-                {"id": "e2", "op": "first", "task_id": "T5"},
+                {"id": "e2", "op": "first", "task_id": "T9"},
                 {"id": "e3", "op": "add", "target_node": "thesis.md#ch2", "description": "Dodaj przykład z życia."},
                 {"id": "e4", "op": "add", "target_node": "thesis.md#ch5", "description": "Jeszcze nienapisany."},
                 {"id": "e5", "op": "remove", "task_id": "T2"},
@@ -49,9 +49,10 @@ def test_the_author_removes_reorders_and_adds_tasks_between_two_tasks(tmp_path: 
         "e4": (False, "not_written_yet"), "e5": (False, "not_waiting"),
     }
     started = [e["task_id"] for e in events if e["event"] == "TASK_START"]
-    assert started[started.index("T3") + 1] == "T5"  # run next, ahead of T4
-    # The request goes ahead of the planned work, and like any task it waits for what its chapter reads.
-    assert [e["task_id"] for e in events if e["event"] == "TASK_WAITING"] == ["A1"] and "A1" in started
+    # The request goes ahead of the planned work (its chapter is written after the code, nothing to wait for), then
+    # the task moved first, ahead of T8.
+    after = started.index("T6")
+    assert started[after + 1:after + 3] == ["A1", "T9"]
     assert "T7" not in started
     tasks = {t["task_id"]: t for t in result["tasks"]}
     assert tasks["T7"]["status"] == "REMOVED"

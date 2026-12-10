@@ -15,6 +15,7 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
+from adk.orchestration.building.plan_facts import plan_setting, planned_interfaces
 from adk.core.workspace_files import is_test_file
 from adk.hypergraph import Hypergraph
 from adk.orchestration.building.interface_view import interface_view
@@ -212,13 +213,13 @@ def _review_view(workspace: Path) -> dict[str, Any]:
 
 def writer_material(workspace: Path, h: Hypergraph, blueprint: dict[str, Any], role: str | None, outputs: list[str], figures: list[str]) -> dict[str, Any]:
     """The material of one chapter's writer, by its role. A chapter without a role gets none of it (a plan before roles)."""
-    interfaces = blueprint.get("interfaces") or {}
-    parameters = str(blueprint.get("parameters") or "")
+    interfaces = planned_interfaces(h, blueprint)
+    parameters = str(plan_setting(h, blueprint, "parameters"))
     material: dict[str, Any] = {}
     if role == "method":
         material |= concepts_view(interfaces, h) | tests_view(workspace, h) | libraries_view(workspace, h) | constants_view(workspace, h, parameters)
     if role in RESULTS_ROLES:
-        material |= results_view(workspace, outputs) | figures_view(workspace, figures, str(blueprint.get("plots") or ""))
+        material |= results_view(workspace, outputs) | figures_view(workspace, figures, str(plan_setting(h, blueprint, "plots")))
     if role == "experiments":
         material |= constants_view(workspace, h, parameters)
     return material | papers_view(workspace, role, str(blueprint.get("baseline_source") or ""))

@@ -105,10 +105,29 @@ def test_a_chapter_sent_back_for_a_changed_value_revises_only_the_section_citing
     orch = _orch(tmp_path)
     task = {"task_id": "T9", "target_node": "thesis.md", "description": "Chapter 3: the method.", "status": "DONE"}
     state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[task])
-    orch._values_changed = {"thesis.md#ch3": [f"{_F1}: 0.8 -> 0.95"]}
+    orch._send_chapter_back("thesis.md#ch3", "CITED_VALUES_CHANGED", [f"{_F1}: 0.8 -> 0.95"])
     assert orch._requeue_stale_chapters(state) == ["T9"]
     assert task["status"] == "TODO" and task["revise_sections"] == [2]
 
+
+
+def test_a_chapter_sent_back_is_requeued_from_h_after_a_resume(tmp_path: Path):
+    """§LXVI H3: why a chapter went back lived only in the orchestrator's memory; a resumed run had it `stale` and no
+    task. Now it is in the chapter's history in H, taken once; a verification of the chapter settles a broken pointer."""
+    orch = _orch(tmp_path)
+    orch._send_chapter_back("thesis.md#ch3", "CITED_VALUES_CHANGED", [f"{_F1}: 0.8 -> 0.95"])
+    orch.hypergraph = None  # a new process: H read from disk, nothing in memory
+    assert orch._chapters_to_send_back()
+    task = {"task_id": "T9", "target_node": "thesis.md", "description": "Chapter 3: the method.", "status": "DONE"}
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[task])
+    assert orch._requeue_stale_chapters(state) == ["T9"] and task["revise_sections"] == [2]
+    assert "0.8 -> 0.95" in task["description"] and not orch._chapters_to_send_back()
+    task["status"] = "DONE"
+    assert orch._requeue_stale_chapters(state) == []  # taken once
+
+    orch._send_chapter_back("thesis.md#ch1", "POINTER_BROKEN", ["\\ref_ast{src/x.py:Y}: not found"])
+    orch._set_vertex_state("thesis.md#ch1", "verified")
+    assert not orch._chapters_to_send_back()
 
 def test_the_builder_revises_only_the_sections_a_requeued_task_names(tmp_path: Path):
     orch = _orch(tmp_path)

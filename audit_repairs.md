@@ -65,6 +65,7 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-12-06 | **Przegląd XXXIII — treść promptów agentów → §LIX** | badacze nie szukają (robi to kod) i dublują pisarza; `code_auditor` sprawdza to, co kod, a semantycznych błędów nikt nie łapie przed recenzją; `symbolic_auditor`, `remediation_planner`, `sota_researcher` martwe lub przestarzałe; czerwony zespół sprzeczny z recenzentem; HITL architekta nie dociera do viewera | **wdrożone (§LIX.3)** |
 | 2026-12-06 | **Przegląd XXXIV — drogi naprawy → §LX** | pięć dróg naprawy (szybka, przeplanowanie, zadania recenzji, cykl naprawy, kolejka z audytu); dwie ostatnie zgadują cel z tekstu uwag: obrona 01 z 5.12 naprawiała cały `thesis.md` jednym wywołaniem (`ANSWER_CUT_OFF`), `Q1_PDF` w 04 celował w całą pracę przy błędzie w rozdziale 2 | **wdrożone (§LX.3)** |
 | 2026-12-08 | **Audyt XXXV — przebieg 8.12 → §LXI** | 01: zły test (plansza „remisu” już wygrana), znaleziska pytesta bez wartości `assert`; 02: zakleszczenie audytora kodu z `IMPORT_OUTSIDE_SPEC`; 03: błąd TikZ wskazany przy złej linii | wartości `assert` w znaleziskach wdrożone (§LXI.2); 02 i 03 otwarte (§LXI.3) |
+| 2026-12-10 | **Audyt XXXVI — przebieg 9.12 (01, 02) i przegląd użycia hipergrafu → §LXVI** | 01: zakleszczenie `test_fits_code` (ustalenie o teście do kodera, test czeka na moduł), otwarte ustalenia audytora przeżywają zmianę planu; 02: pisarz obwiniany o nieaktualny `results.csv`; przegląd: interfejs w blueprincie i σ w H rozjechane, kolejka zadań obok H, rozdział zadania z opisu, powody `stale` tylko w pamięci | poprawki 1–3 (§LXVI.2) i H1–H4 wdrożone, H5 zmienione (§LXVI.5); rejestr recenzenta i akta przeplanowania bez całej pracy (§LXVI.6); mocki nowego przepływu, audyt testu z modułem (§LXVI.7); rozdziały po kodzie, filtr odesłań (§LXVI.8); otwarte: pomiar `VERTEX_WITHOUT_TASK`, długi prompt kodera |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -6812,3 +6813,93 @@ Widok na żywo często stał i trzeba było go ręcznie odświeżać. Przycisk �
 ## §LXV.3. Sprawdzone
 
 Mock własnej pracy z pytaniami uruchomiony przez API Startu, strona otwarta cały czas bez odświeżania, co 2 s status na stronie porównany z logiem: zero rozjazdów; wywiad, kierunek, bramki 1–3 odpowiedziane przez interfejs; „Eksportuj i wstrzymaj” pojawił się po pierwszym tekście; zip z pauzy skompilował się samodzielnie (tectonic); „Kontynuuj bez uwag”; COMPLETED bez odświeżenia; wznowienie po końcu — strona od razu RUNNING, potem COMPLETED. Restart viewera w trakcie mocka (edycja pliku w `server/`): status i konsola dalej widoczne, Zatrzymaj → `running=false` w 1 s, `RUN_END STOPPED by: viewer` w logu.
+
+# §LXVI. Audyt XXXVI — przebieg 9.12 (01, 02) i przegląd użycia hipergrafu (2026-12-10)
+
+## §LXVI.1. Dlaczego przebiegi 9.12 się nie kończą
+
+Oba `COMPLETED_WITH_GAPS`. 01: „PRZEPLANOWANIE BEZ POSTEPU. NIEUDANE: src/experiment.py”; 02: `THESIS_REVIEW_NO_PROGRESS` (uwagi 9 → 7 → 10).
+
+- **01 — zakleszczenie audytor ↔ tester.** Od 11:32 każde zadanie `src/experiment.py` (D1_3, R4_1, D2_1) pada na `CODE_AUDIT test_fits_code [tests/test_experiment.py > test_run_grid_search_structure]`. Ustalenie dotyczy testu, ale `_blame` nie rozpoznawał formatu `[plik > funkcja]` (`_workspace_paths_in`), więc wina spadała na moduł i `seed_coder`. Koder testu zmienić nie może (`R4_1_FIX1`, `D2_1_FIX2` odrzucone), a zadanie testu czeka na `verified` modułu (`TASK_WAITING` T9, D1_4, D2_2). Dwie rundy przeprojektowania i dwie przeplanowania na coś, czego nikt nie mógł naprawić.
+- **01 — otwarte ustalenia przeżywają zmianę planu.** A3 („plan mówi `alpha=0.1;gamma=0.9`”) zostaje otwarte po dwóch przeprojektowaniach, których plan już tego nie mówi; otwartych przybywa (A3 → A3, A7 → A3, A7, A8, A9).
+- **02 — pisarz obwiniany o nieaktualne wyniki.** R4_1 zmienił `run_experiment.py`, padł bez nowego przebiegu; `results.csv` został `verified`, rozdziały 4 i 5 wróciły do pisarza i padły na „CSV file 'results.csv' is older than Python source code” (V1_3, V2_3 → `failed`). `ref_compiler` sądził świeżość po czasach modyfikacji wszystkich `.py`, H po odcisku `R:run` — dwa kryteria, sprzeczne.
+- **02 — recenzja bez pamięci.** Recenzent czyta od zera każdą rundę (brak rejestru otwartych uwag jak w audytorze kodu) → nowe uwagi co rundę, brak zbieżności. Nie zakleszczenie, ale nigdy akceptacja (otwarte, poza §LXVI.4).
+- Mniejsze: `setting_outside_parameters` każe czytać `WINDOW_SIZE` z `params.py`, bramka odrzuca import (`IMPORT_OUTSIDE_SPEC`) — kosztowało rundę, rozwiązało się `SPEC_CHANGED`; koder 02 czterokrotnie wysyła `ast_edits` nazwane po module (model).
+
+## §LXVI.2. Wdrożone 10.12 (poprawki 1–3)
+
+1. `verification/verdict._blame`: `CODE_AUDIT … [plik > …]` obwinia plik, który nazywa; test → `seed_tester` (ścieżka szybkiej naprawy już umiała celować w test).
+2. `verification/code_audit`: otwarte ustalenia związane z odciskiem interfejsu modułu z planu; nowy interfejs → `CODE_AUDIT_RESET`, moduł czytany od nowa (interfejs w odcisku czytania); `plan` w `CODE_AUDITED`, odtwarzane przy wznowieniu.
+3. `building/write_gate._record_written`: zapis kodu członka P/C `R:run`, który zmienia odcisk → `results.csv` `stale` (`RUN_CODE_CHANGED`), rozdziały czekają (`readiness`); `ref_compiler.compile_symbolic_references(check_freshness=False)` w `document_audit` (świeżość rozstrzyga odcisk tuż wyżej).
+
+Testy: `test_a_test_fitted_to_the_code_goes_to_the_tester_not_the_coder`, `test_a_new_planned_interface_settles_the_open_findings`, `test_a_write_to_the_experiment_code_makes_the_results_stale_so_chapters_wait`, asercja `check_freshness` w `test_symbolic_pointers_and_citations`. Bez poprawek 3 nowe testy padają; pełny zestaw 771/771, ruff czysty.
+
+## §LXVI.3. Przegląd: gdzie harness omija hipergraf
+
+Wspólny wzór wszystkich trzech błędów: H zna odpowiedź, a decyzję podejmuje struktura obok.
+
+- **A. Plan zapisany dwa razy.** Tekst interfejsu (docstringi) tylko w `blueprint.interfaces`, σ w `I.spec`. `_change_spec` (`SPEC_CHANGED`) zmienia tylko σ, `_apply_amendment` oba. Migawki 01: po R1_1 σ `params.py` ma `WINDOW_SIZE`, blueprint nie. `_context_for` daje agentowi σ z H i tekst z blueprintu (sprzeczny ładunek); audytor, przeplanowanie, `_planned_names` czytają blueprint, bramka H; przeprojektowanie buduje H z blueprintu i gubi zmiany zrobione tylko w H. `parameters` nie ma w H.
+- **B. Kolejka zadań obok H.** Zadanie nie niesie wierzchołka; `vertex_of` czyta rozdział z opisu (`Chapter N`), `_requeue_stale_chapters` pisze „Chapter {n}:” po to, by trafić. Stan `stale`/`failed` → zadanie tylko przez funkcje sklejające (`_requeue_stale_chapters`, `_requeue_blamed`, R/D/V/Q), nikt nie sprawdza pokrycia (poza `uncovered` w przeplanowaniu). Przeprojektowanie wyrzuca wszystkie TODO/WAITING (zadania V z uwagami recenzenta giną).
+- **C. Ustalenia jako napisy** — lokalizacja odzyskiwana wyrażeniami (~50 w `routing`, `attribution`, `findings`, `failure_kinds`, `factual_audit`); dwie klasy `Finding`. Część to uczciwe czytanie wyjścia pytesta/ruffa. Pułapka: podklasa `str` z polami traci je w JSON (historia, zdarzenia).
+- **D. Stan wierzchołków w pamięci:** `_values_changed`, `_pointers_broken` (jedyna droga rozdziału `stale` do kolejki; nieodtwarzane przy wznowieniu), `_amendments`, `_reviewed_tests`, `_pending_review`, `_refusals_by_vertex`, `_code_audit_open`, `_review_open`.
+- Mniejsze: kolejność rozdziałów z tytułu (`tasks._NEEDS_NO_CODE`) zamiast `role`; moduł testu odgadywany z nazwy w `build_from_plan`, choć planista go zna; agent z nazwy pliku (`_agent_for_path`) — kosmetyka, pomijamy; cykl „test czeka na `verified` modułu” — wycofany (poprawka 1 go przerywa, reguła ma powód).
+
+## §LXVI.4. Plan (decyzja użytkownika 10.12: wszystko)
+
+- **H1.** Tekst interfejsu w `I.spec["interface"]` jako jedyne źródło: σ liczone z niego, każda zmiana planu (`_change_spec` przez `stub_source` pliku, poprawka, przeplanowanie, przeprojektowanie) przez jedną funkcję; `blueprint.interfaces` eksportem (czyta go viewer); `parameters` w `R:run.spec`; odczyty `entry`/`plots`/`metrics`/`parameters` z H.
+- **H2.** Pole `vertex` w zadaniu przy tworzeniu (`_task_vertex` czyta je pierwsze, opis tylko dla starych kolejek); alarm `VERTEX_WITHOUT_TASK` w planiście, bez automatycznych zadań — najpierw pomiar na benchmarku.
+- **H3.** Powody `stale` (zmienione wartości, zepsute wskaźniki) w `Vertex.history`; rozdział `stale` wraca do kolejki ze stanu H, także po wznowieniu.
+- **H4.** Kolejność rozdziałów z `role`; moduł testu jawnie z planu (`tests_module` w zadaniu testu).
+- **H5.** `test_fits_code` nie blokuje modułu: wierzchołek testu `stale` z ustaleniem, zadanie testera.
+- C — stopniowo, źródło po źródle, gdy błąd pokaże zawodny parser (typowane ustalenie zapisywane jako słownik).
+
+## §LXVI.5. Wdrożone 10.12 (H1–H4, H5 w zmienionej postaci)
+
+- **H1.** `build_from_plan` trzyma tekst interfejsu w `I.spec["interface"]` (σ liczone z niego) i `parameters` w `R:run.spec`. Jedna droga zmiany interfejsu po zbudowaniu H: `SpecGateMixin._set_interface` (σ, nowi użytkownicy z kontrolą cyklu, kopia w blueprincie); używają jej `_change_spec` (nowy interfejs = `stub_source` pliku; przy jakiejkolwiek odmowie nic się nie zmienia) i `_apply_amendment`. Odczyty przez `building/plan_facts.py`: `planned_interfaces(h, blueprint)` i `plan_setting(h, blueprint, key)` — H wygrywa, blueprint tylko dla H sprzed 10.12. Przepięte: kontekst agenta, materiał pisarza, `_planned_names`, audyt implementacji, przeprojektowanie (zaczyna od interfejsów z H), przegląd testu, akta przeplanowania, `_amend_spec_if_wrong`, audytor kodu, `step`, `builder`, `verdict`, `document_audit`, recenzja. Blueprint w trakcie przebiegu zapisują tylko planowanie, przeprojektowanie i `_set_interface`.
+- **H2.** Zadania niosą `vertex` od utworzenia (`planned_tasks`, `RC`, `D`); `_task_vertex` czyta je pierwsze, a zadaniu bez niego (stara kolejka, odpowiedź przeplanowania) wylicza raz i przypina. `_report_uncovered` przy wyczerpaniu kolejki → `VERTEX_WITHOUT_TASK` (wierzchołki kodu, testu, rozdziału poza `verified`/`failed` bez otwartego zadania, z `waits_for`); tylko alarm — decyzja o zadaniach po pomiarze na benchmarku.
+- **H3.** `SchedulerMixin._send_chapter_back(vertex, reason, found)`: powód w `Vertex.history` (`sent_back`, `issues`, `sections`, `pdf` — miejsce ustalenia policzone od razu, bo pola `Finding` nie przeżywają JSON-a) i `stale`. `_requeue_stale_chapters` czyta niewzięte wpisy z H (także po wznowieniu); weryfikacja rozdziału zamyka `POINTER_BROKEN`. Słowniki `_values_changed` / `_pointers_broken` usunięte.
+- **H4.** `planning/tasks`: kolejność rozdziałów z `role` (`introduction`, `literature` przed kodem), tytuł tylko bez roli; zadanie testu niesie `tests_module`, `build_from_plan` bierze z niego moduł testu. Skutek w nagranym 03: „Wprowadzenie” (rola `introduction`) pisane przed eksperymentem — wymyślony wiersz łapie odesłanie (`POINTER_BROKEN`), nie werdykt rozdziału (`EVIDENCE` w `recorded_pathfinding` zmienione).
+- **H5 — nie w zaplanowanej postaci.** „Moduł `verified`, test `stale`” jest gorsze: przy złym module i dopasowanym teście (dokładnie 01 z 9.12) nowy, poprawny test padający na module obciążyłby test (moduł `verified` + świeży test, §XIV Q2), a „własne zadanie testera” dokłada rundę (test → `_requeue_blamed` → ponowny audyt) wobec szybkiej naprawy testera w zadaniu modułu, którą daje poprawka 1. Wdrożona część: tester w naprawie dostaje tylko ustalenia audytora o swoim pliku (`code_audit.audited_file`, `repair._repair_task`).
+
+Testy: `test_a_contract_change_changes_the_one_interface_agents_read`, `test_the_experiment_settings_are_read_from_h_and_from_the_blueprint_only_before_it`, `test_a_task_keeps_its_vertex_and_an_unfinished_vertex_without_a_task_is_reported`, `test_a_chapter_sent_back_is_requeued_from_h_after_a_resume`, `test_a_test_joins_the_module_its_task_names_not_the_one_its_name_suggests`, kolejność z ról w `test_the_tasks_follow_from_the_outline_and_the_interfaces`, `test_the_tester_repairs_only_what_the_auditor_found_in_its_test`. Testy, które zmieniały fakt planu tylko w blueprincie, używają `tests/support/planned_projects.set_plan_facts` (H + kopia). 777/777, ruff czysty.
+
+Otwarte: pomiar `VERTEX_WITHOUT_TASK` na benchmarku; recenzja pracy bez rejestru otwartych uwag (§LXVI.1 → §LXVI.6); C stopniowo.
+
+## §LXVI.6. Recenzja z rejestrem otwartych uwag; obciążenie promptów (10.12)
+
+- **Rejestr recenzenta** (jak audytor kodu): uwaga blokująca dostaje id (`R1`, `R2`, …; `_review_last_id`, odtwarzane z `THESIS_REVIEWED.last_id`). Kolejna runda daje recenzentowi `open_findings` (w czytaniu po częściach: uwaga rozdziału w czytaniu tego rozdziału, reszta w czytaniu całości), recenzent ocenia każdą (`open_findings_status`: `fixed` / `withdrawn` / `still_open`), a w `findings` daje tylko nowe. Uwaga bez oceny zostaje otwarta. Czerwony zespół dostaje wciąż otwarte jako `already_raised` i ich nie powtarza. Otwarte = wciąż otwarte + nowe blokujące; te same filtry (metoda za późno → `settled`, brak literatury). `THESIS_REVIEWED` ma `closed`, `last_id`.
+- **Brak postępu po id, nie po miejscach.** Reguła „te same `(type, where)` co rundę wcześniej” była obroną przed przeformułowaniem; z rejestrem przeformułowanie nie wraca jako nowa uwaga, a mniej uwag w tym samym rozdziale to postęp, który stara reguła ucinała. Teraz: ten sam zbiór otwartych id (nic zamknięte, nic nowe). Reguła liczności (`REVIEW_ROUNDS_WITHOUT_FEWER`) bez zmian.
+- Mock recenzenta zamyka podane otwarte uwagi (`fixed`); pomocnik `_reviewing` w testach domyślnie tak samo.
+
+**Obciążenie promptów** (`scripts/prompt_load.py`, przebiegi w `adk/workspace/benchmarks`, 777 wywołań): mediana pisarza 58.7k znaków (max 122k), kodera 25.9k (dłuższa połowa pada częściej: 79% wobec 49%), recenzenta 36k. Największe:
+- `task_planner` 309k w 01 z 9.12: `repair_dossier` wklejał cały `thesis.md` (85k) dla każdego niezaliczonego podrozdziału (`thesis.md#ch5.1..5.3`, rodzaj `section` przechodził warunek `kind != "chapter"`). Poprawione: część dokumentu (wierzchołek z `#`) nie ma `current_content`.
+- `redteam_critic_guard` 194k — z 5.12, sprzed §LX (wtedy na obronie, z literaturą i bibliografią); obecny ładunek dzieli rozdziały przy `REVIEW_PAYLOAD_CHARS`.
+
+Otwarte: korelacja długości promptu z porażką kodera (składniki ładunku kodera do pomiaru na następnym benchmarku).
+
+Testy: `test_the_reviewer_judges_its_open_findings_and_does_not_read_from_zero`, `test_the_dossier_does_not_paste_the_whole_thesis_for_a_failed_section`; wznowienie sprawdza `_review_last_id`.
+
+**Mocki 10.12** (03, 02, 01 nagrane, katalog tymczasowy): wszystkie `COMPLETED`, każdy flaw złapany; recenzja R1 otwarta w rundzie 1, zamknięta (`closed: [R1]`) w rundzie 2. Fałszywy `VERTEX_WITHOUT_TASK` w 03: `experiment.py` `impl`, jego zadanie T10 `FAILED` z `blamed: figures.py` — `_requeue_blamed` wznowił je po kolejce, a alarm stał przed nim. Zadanie `FAILED` z `blamed`, jeszcze nie wznowione, pokrywa teraz swój wierzchołek. 779/779.
+
+## §LXVI.7. Mocki nowego przepływu (10.12) i luka: test czytany z modułem
+
+Mocki nie przechodziły przez poprawki 1–3, H1 przy zmianie kontraktu, H5 ani przez rejestr recenzenta poza „poprawione” (audytor mocka zawsze zwracał pustą listę). Nowe błędy nagranych przebiegów (`recorded._audit`, `_amend_in_replan`, `_review`; dowody w `EVIDENCE` i `WHOLE_RUN` testu e2e):
+- **01 `tester_fits_the_code`:** druga odpowiedź testera `tests/test_qlearner.py` z testem dopasowanym do kodu (`FITTED_MARKER`); audytor daje `test_fits_code` do czasu przepisania. Dowód: werdykt `failed_file` = test, `failed_agent` = `seed_tester`.
+- **01 `auditor_holds_against_old_plan`:** uwaga `AUDIT_FINDING` o `baseline.py` trzymana, dopóki planowany interfejs jest ten, przy którym ją zgłoszono; moduł pada, przeplanowanie podaje `AMENDED_INTERFACE`. Dowód: `SPEC_AMENDED` i `CODE_AUDIT_RESET` dla `baseline.py` (H1 `_set_interface` i poprawka 2 end-to-end).
+- **03 `reviewer_finds_code_bug` + `coder_bug_only_results_show`:** recenzent zgłasza `code_bug` w `metrics.py` (członek `R:run`), której zweryfikowana wersja różni się od czystej; naprawa po przeplanowaniu zmienia kod przebiegu. Dowód: `VERTEX_STATE` `by: RUN_CODE_CHANGED` (poprawka 3).
+- **02 `reviewer_keeps_one_open`:** w pierwszej rundzie druga uwaga (rozdział 1); w drugiej pierwsza z nich `still_open`, druga `fixed`; przyjęcie w trzeciej.
+
+**Luka znaleziona przez mock** (01 z 9.12): audytor kodu działał tylko w zadaniu modułu, a test powstaje po weryfikacji modułu — test dopasowany do kodu był czytany dopiero, gdy moduł wracał z innego powodu (tak powstało zakleszczenie 01). `step`: w zadaniu testu audytor czyta jego moduł (odcisk i tak obejmuje testy); zadanie testu blokują tylko ustalenia o tym teście, uwagi o module czekają w rejestrze na zadanie modułu.
+
+Nie w mockach: akta przeplanowania z niezaliczonym podrozdziałem (test jednostkowy); recenzent przeformułowujący otwartą uwagę (zachowanie modelu; harness ma tylko regułę liczności).
+
+## §LXVI.8. Przebieg 01 z 10.12 (`qwen3.6:35b`): rozdziały 1 i 2 odsyłały się nawzajem; rozdziały po kodzie
+
+- **Objaw.** Po planie (40 min, trzy rundy głównego krytyka) pisarz zaczął od rozdziałów 1 (wstęp) i 2 (literatura). Sprawdzenie każdego kompiluje całą pracę i znajdowało w drugim `\ref_ast{params.py:…}`, „no code of the experiment reads …” — kod jeszcze nie istniał. Własny rozdział ma takie uwagi wybaczone (plik z późniejszego zadania), cudzy był odsyłany (`POINTER_BROKEN`). 8 nawrotów `TASK_REQUEUED` w 16 min, rozdział 2 `failed` po budżecie (tryb poprawek pisarza nie trafiał w `find` z LaTeX-em). W 01 z 9.12: 0 `POINTER_BROKEN` — przed kodem pisano tam jeden rozdział, a odesłanie żyło tylko w pamięci.
+- **Przyczyna.** H4 (rola `literature` przed kodem — dwa rozdziały przed kodem zamiast jednego) + H3 (odesłanie trwałe w H, zawsze wraca do kolejki) + asymetria filtra „czeka na późniejsze zadanie” (własny rozdział tak, cudzy nie).
+- **Decyzja autora: najpierw kod.** `planning/tasks`: wszystkie rozdziały po modułach i testach, w swojej kolejności (`_chapter_tasks` bez podziału przed/po; `_ROLES_WITHOUT_CODE`, `_NEEDS_NO_CODE` usunięte). Wskaźnik do ustawienia jest ważny dopiero, gdy kod je czyta.
+- **Filtr dla cudzego rozdziału** (`document_audit._waits_for`): uwaga o pliku z późniejszego zadania, albo „żaden kod nie czyta X” przy niezapisanym jeszcze kodzie, nie odsyła innego rozdziału — jak nie oblewa własnego. Chroni przed tą samą pętlą po przeprojektowaniu.
+
+Testy: kolejność w `test_the_tasks_follow_from_the_outline_and_the_interfaces` i `test_no_researcher_tasks_in_the_queue`; `test_another_chapter_is_not_sent_back_for_what_a_later_task_settles`. Zmienione przez nową kolejność: `test_benchmark_runner_single_task_in_isolated_tmp` (zły wskaźnik rozdziału 1 łapie jego własne zadanie, bez odesłania), `test_the_author_removes_reorders_and_adds_tasks_between_two_tasks` (prośba autora do napisanego rozdziału nie czeka na kod), dowód `writer_invents_result_row` w nagranym 03 wrócił do werdyktu rozdziału 1.
+
+Otwarte z tego przebiegu (do decyzji): główny krytyk blokował dwa razy `seed` w `trainer.py` regułą funkcji startowej (dotyczy tylko `entrypoint`); rewizja szkicu po krytyku otwiera nowe zarzuty krytyka szkicu (7 z 8 modułów od nowa); model z `.env` (`qwen3.6:35b`), nie `CABBAGE_DEFAULT_MODEL`.

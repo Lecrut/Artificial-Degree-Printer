@@ -93,7 +93,7 @@ def test_scout_literature_finds_papers_and_prescribes_nothing():
 
 def test_no_researcher_tasks_in_the_queue():
     """The derived queue of every benchmark (§XVI): the state of the art is reviewed in planning (§LIX), so the queue
-    starts with a chapter and ends with one, and no task goes to a researcher."""
+    starts with the code and ends with the chapters (§LXVI.8), and no task goes to a researcher."""
     from adk.benchmarks import BENCHMARK_TASKS
     from adk.mocks.agents import SimulatedAgents
     from adk.mocks.scenarios import SCENARIOS
@@ -106,7 +106,9 @@ def test_no_researcher_tasks_in_the_queue():
         assert outline["academic_blueprint"]["planned_chapters"], task_id
         tasks = planned_tasks(outline, SCENARIOS[task_id].interfaces(), True, set())
         assert not [t for t in tasks if "researcher" in t["assigned_agent"]], task_id
-        assert tasks[0]["target_node"] == "thesis.md" and tasks[0]["assigned_agent"] == "seed_writer", task_id
+        assert tasks[0]["target_node"] != "thesis.md", task_id
+        chapters = [i for i, t in enumerate(tasks) if t["target_node"] == "thesis.md"]
+        assert chapters == list(range(chapters[0], len(tasks))), task_id  # no chapter before a module
         assert tasks[-1]["target_node"] == "thesis.md" and tasks[-1]["assigned_agent"] == "seed_writer", task_id
 
 

@@ -1,167 +1,508 @@
 {
   "failures": [
     {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T5\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [weighted_astar.py > octile_distance]: The docstring defines the distance as straight distance plus (COST_DIAGONAL - COST_STRAIGHT) times diagonal overlap, but the code calculates (max - min) * COST_STRAIGHT + min * COST_DIAGONAL, which is mathematically different and yields incorrect heuristic values. Fix: Implement the formula as max_dr_dc + (COST_DIAGONAL - COS\", \"CODE_AUDIT setting_outside_parameters [weighted_astar.py > weighted_astar_search]: The constant `COST_STRAIGHT` is defined locally in this module (line 5) and used in the `weighted_astar_search` function's neighbor costs, instead of being read from the `parameters_module` (config.py), which was the source for the related `COST_STRAIGHT` import in `octile_distance`. Fix: Remove the local definition\"], \"roles\": {\"T5\": \"module\", \"R1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 2, \"after_repair\": 0, \"failed\": 2}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"weighted_astar.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [weighted_astar.py > weighted_astar_search]: The constant `COST_STRAIGHT` is defined locally in this module (line 5) and used in the `weighted_astar_search` function's neighbor costs, instead of being read from the `parameters_module` (config.py), which was the source for the related `COST_STRAIGHT` import in `octile_distance`. Fix: Remove the local definition of `COST_STRAIGHT` and ensure it is imported from `config.py` to be used in the search algorithm's neighbor costs. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 4, \"cycle_index\": 9, \"task_id\": \"R1_1\", \"target_node\": \"weighted_astar.py\"}",
-      "injected_rule": "When implementing a function that relies on problem-defined costs, distances, or thresholds, verify that every value is imported from the parameters module by its planned name and that the mathematical formula in the code matches the docstring or specification exactly, because the harness cannot infer intent from local definitions or informal implementations."
+      "agent": "plan_outline",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:0\", \"outline:1\"], \"examples\": [\"PLAN_CRITIC [core.py]: The baseline Dijkstra `search_grid(grid, start, goal) -> tuple[float, int]` does not promise to return the node expansion count. The experiment must compare Dijkstra's expanded nodes against WA*'s expanded nodes on the same metric (`node_expansions`), but there is no way to obtain Dijkstra's node expansion count from the current interface. Fix: Change `search_grid`'s return type to `tuple[float, int, list[tuple[int, int]]]` — (path_cost, nodes_expanded, path) — so the experiment can record both algorithms' node expansion counts and path costs for the suboptimality ratio. Change together: [experiment.py] Update the call to `search_grid` to unpack three values (cost, nodes_expanded, path) instead of two; record nodes_expanded for Dijkstra as the baseline `node_expansions` metric..\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: 10 sections are planned across 5 chapters, far below the guidance range of 16–20 for a document of this type. The IEEE conference paper will be thin, with several essential topics missing dedicated sections. Fix: Add sections with distinct subjects to chapters that have room. Concrete additions per chapter: Change together: [academic_blueprint.planned_chapters[0] (Introduction)] Add section 'Related Work Overview' (brief survey positioning: learned heuristics vs. classical WA*; gap statement motivating this paper).; [academic_blueprint.planned_chapters[1] (Background and Related Work)] Add section 'Octile Distance and Admissibility' (formal definition, proof sketch of admissibility and consistency on 8-connected grids with unit-cost straight / sqrt(2)-cost diagonal moves). Add section 'Weighted A* and Bounded Suboptimality' (formula f = g + ε·h, theoretical guarantee cost_wa* ≤ ε·cost_optimal, choice of ε range).; [academic_blueprint.planned_chapters[2] (Methodology)] Add section 'Implementation Details' (data structures: priority queue, closed set, 8-directional neighbor generation; handling of unreachable goals; computational complexity). Add section 'Evaluation Metrics' (precise definitions of node_expansions, path_cost, path_cost_suboptimality_ratio; aggregation strategy across repetitions; significance testing approach).; [academic_blueprint.planned_chapters[3] (Results)] Add section 'Impact of Grid Size and Obstacle Den\", \"PLAN_CRITIC [config.py]: The user prompt explicitly requires justifying the choice of grid sizes, obstacle densities, number of repetitions, randomness seeds, and metrics. config.py holds all these parameters but does not provide any mechanism or structure for their justification. No module promises to document or expose the rationale for each parameter choice, making it impossible for the methodology chapter to reference code-derived justification as the prompt demands. Fix: Add a `PARAMETER_JUSTIFICATION` dictionary (or similar named constant) to config.py that maps each parameter name to a short justification string (e.g., referencing grid size ranges, density ranges, repetition counts for statistical power, weight sweep rationale). This gives the methodology chapter a code-backed source for parameter choices and satisfies the requirement that 'każda liczba podana w tekście musi wynikać z kodu albo z wyników eksperymentu.' Change together: [academic_blueprint.planned_chapters[2] (Methodology), section 'Grid Generation and Experiment Protocol'] The section should reference config.py's PARAMETER_JUSTIFICATION to justify parameter choices rather than leaving them undocumented..\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When designing an experiment that compares multiple algorithms, verify that every shared interface (baseline and proposed) promises to return all metrics the comparison requires, because a missing return value in one algorithm's contract makes the comparison impossible regardless of what the experiment module does. When planning chapters and sections, count the total planned sections and ensure they fall within the document type's required range, adding sections with distinct subjects where chapters are under-planned, because the number of sections determines the document's depth and coverage. When the user prompt requires justifying specific parameter choices, ensure at least one module provides a mechanism (such as a justification mapping) that the methodology chapter can reference, because every number in the thesis must be traceable to code or experiment results."
     },
     {
-      "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D1_2\", \"T4\"], \"examples\": [\"Pytest failure: .........F....                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\", \"Pytest failure: .........F....                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\"], \"roles\": {\"T4\": \"test\", \"D1_2\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_core.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: .........F....                                                                                                                                                                                                                                                                                       [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n______________________________________________________________________________________________________________________________________ test_search_unreachable_goal _______________________________________________________________________________________________________________________________________\\ntests\\\\test_core.py:94: in test_search_unreachable_goal\\n    assert expanded >= 1\\nE   assert 0 >= 1\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_core.py::test_search_unreachable_goal - assert 0 >= 1\\n1 failed, 13 passed in 0.06s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 3, \"cycle_index\": 12, \"task_id\": \"D1_2\", \"target_node\": \"tests/test_core.py\"}",
-      "injected_rule": "When testing a search or exploration algorithm that may encounter dead ends or limits, verify that the implementation returns a sentinel value or raises a specific exception for failure cases before asserting on metrics like node expansion counts, because a silent return of zero or null will cause false-positive assertions if the termination condition is not explicitly triggered."
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T4\", \"T6\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [weighted_astar.py > weighted_astar]: The tie-breaking logic for f-value ties is inverted: the heap tuple is (tentative_g + epsilon * h, h, nr, nc), so when two nodes share the same f-value, the one with the lower h-value sorts first, contradicting the docstring which promises ties are broken by higher h-value (closer to goal). Fix: Negate h in the heap tuple so t\", \"CODE_AUDIT not_the_planned_method [figures.py > _plot_inflection_point]: The function builds reduction_fracs and subopts lists by iterating over every epsilon in WEIGHT_VALUES (via `epsilons`), but in each iteration reads the same scalar from the aggregate DataFrame (`node_val.iloc[0]` and `subopt_val.iloc[0]` are always the first row's value). This produces a list of identical values, making all \"], \"roles\": {\"T4\": \"module\", \"T6\": \"figures\"}, \"role_record\": {\"module\": {\"first_try\": 2, \"after_repair\": 0, \"failed\": 1}, \"figures\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"figures.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [figures.py > _plot_inflection_point]: The function builds reduction_fracs and subopts lists by iterating over every epsilon in WEIGHT_VALUES (via `epsilons`), but in each iteration reads the same scalar from the aggregate DataFrame (`node_val.iloc[0]` and `subopt_val.iloc[0]` are always the first row's value). This produces a list of identical values, making all numerical derivatives zero and the inflection point meaningless. Fix: Filter the aggregate DataFrame by each epsilon value (or index the row corresponding to the current epsilon) so that each element of the reduction_fracs and subopts lists reflects the actual data point at that epsilon. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [figures.py > create_plots]: The loop `for eps in epsilons_list` computes reduction_fracs and subopts, but never uses the loop variable `eps` to filter wa_agg—instead `mask_e = wa_agg['setting'].apply(lambda s: True)` selects all rows and `node_val.iloc[0]` always reads the first value. The resulting lists are identical values repeated for every epsilon, corrupting the inflection-point detection that the docstring promises. Fix: For each epsilon, filter wa_agg to the rows whose setting contains that epsilon value, then extract the corresponding node_expansions and path_cost_suboptimality_ratio from those filtered rows. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 6, \"cycle_index\": 8, \"task_id\": \"T6\", \"target_node\": \"figures.py\"}",
+      "injected_rule": "When you iterate over a collection of settings or conditions to build a result list, use the loop variable to filter or index into the source data at each iteration rather than reading a fixed position (e.g., the first row), because reading the same value on every iteration produces identical elements, silently defeating the entire loop and any downstream computation that depends on the variation."
     },
     {
       "agent": "seed_writer",
-      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"D1_9\", \"D2_7\"], \"examples\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 5]: these numbers are values of the project typed into the text: 1.9% (= \\\\ref_csv{results.csv:weighted_astar+suboptimality_ratio:std_dev}) in “Oznacza to, że znalezione przez ważony A* ścieżki są w średnim przypadku o 1.9% dłuższe niż optymalne.”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes \", \"TYPED_PROJECT_NUMBER [thesis.md, Chapter 4]: these numbers are values of the project typed into the text: 30% (= \\\\ref_ast{config.py:OBSTACLE_DENSITY}) in “Gęstość przeszkód była ustalona na \\\\ref_ast{config.py:OBSTACLE_DENSITY}, co oznacza, że statystycznie 30% komórek siatki jest zablokowanych.”; 120 (= \\\\ref_csv{results.csv:dijkstra+expansions:n_runs} or \\\\ref_csv{results.csv:dijkstra+path_cost:n_r\"], \"roles\": {\"D1_9\": \"conclusions\", \"D2_7\": \"experiments\"}, \"role_record\": {\"literature\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"introduction\": {\"first_try\": 2, \"after_repair\": 1, \"failed\": 0}, \"method\": {\"first_try\": 3, \"after_repair\": 0, \"failed\": 0}, \"experiments\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 1}, \"conclusions\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 4]: these numbers are values of the project typed into the text: 30% (= \\\\ref_ast{config.py:OBSTACLE_DENSITY}) in “Gęstość przeszkód była ustalona na \\\\ref_ast{config.py:OBSTACLE_DENSITY}, co oznacza, że statystycznie 30% komórek siatki jest zablokowanych.”; 120 (= \\\\ref_csv{results.csv:dijkstra+expansions:n_runs} or \\\\ref_csv{results.csv:dijkstra+path_cost:n_runs} or \\\\ref_csv{results.csv:dijkstra+suboptimality_ratio:n_runs} or \\\\ref_csv{results.csv:weighted_astar+expansions:n_runs} or \\\\ref_csv{results.csv:weighted_astar+path_cost:n_runs} or \\\\ref_csv{results.csv:weighted_astar+suboptimality_ratio:n_runs}) in “Łączna liczba pomiarów na metodę wynosiła 120, co zapewnia wystarczającą siłę statystyczną do oszacowania średnich wartości metryk oraz ich odchylenia standardo”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\", \"LITERATURE_NUMBER [thesis.md, Chapter 4]: a sentence that cites a paper types a number: 1.5, 2.0, 3.0 in “Wartość   reprezentuje klasyczny algorytm A* z gwarantowaną optymalnością (heuryzta dopuszczalna), podczas gdy wartości   (1.5, 2.0, 3.0) tworzą warianty  -A*, ”. A number from a paper is written as \\\\ref_lit{<key>:<claim id>} from that paper's `claims` in `papers` (it prints the paper's own number with its citation); a paper without that claim is described in words.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 5, \"cycle_index\": 20, \"task_id\": \"D2_7\", \"target_node\": \"thesis.md#ch4\"}",
-      "injected_rule": "When a sentence contains both a pointer to a project value (like \\ref_ast or \\ref_csv) and a numeric value that matches the target of that pointer, remove the typed numeric value and keep only the pointer, because the harness enforces that project values are represented exclusively by their dynamic pointers to ensure consistency across revisions."
+      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"T8\", \"T9\"], \"examples\": [\"\\\\ref_ast{config.py:PARAMETER_JUSTIFICATION}: no code of the experiment reads PARAMETER_JUSTIFICATION, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis.\", \"TYPED_PROJECT_NUMBER [thesis.md, Chapter 2]: these numbers are values of the project typed into the text: 2 (= \\\\ref_ast{config.py:WEIGHT_VALUES}) in “**Theorem 2 (Consistency).** For any three free cells , , on the grid,”; 2 (= \\\\ref_ast{config.py:WEIGHT_VALUES}) in “\\\\emph{Case 2: Diagonal step.} Let so that .”; 3 (= \\\\ref_ast{config.py:WEIGHT_VALUES} or \\\\ref_ast{config.py:NUM_REPETITIONS}) in “**Th\"], \"roles\": {\"T8\": \"introduction\", \"T9\": \"literature\"}, \"role_record\": {\"introduction\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}, \"literature\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"TYPED_PROJECT_NUMBER [thesis.md, Chapter 2]: these numbers are values of the project typed into the text: 2 (= \\\\ref_ast{config.py:WEIGHT_VALUES}) in “**Theorem 2 (Consistency).** For any three free cells , , on the grid,”; 2 (= \\\\ref_ast{config.py:WEIGHT_VALUES}) in “\\\\emph{Case 2: Diagonal step.} Let so that .”; 3 (= \\\\ref_ast{config.py:WEIGHT_VALUES} or \\\\ref_ast{config.py:NUM_REPETITIONS}) in “**Theorem 3 (Bounded suboptimality).** If is admissible and WA* is run with weight , then the cost of the path returned by WA* satisfies”. Write the pointer given after each instead of the number: a redesign changes the value and a typed number goes stale. A number that is not the project's (a count of things, a literature value with its \\\\cite) is written as a word or kept with its citation.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 4, \"cycle_index\": 12, \"task_id\": \"T9\", \"target_node\": \"thesis.md#ch2\"}",
+      "injected_rule": "When stating a theorem, case, or condition that involves a numeric bound or count that comes from a project constant, use the pointer (e.g. \\ref_ast{file:CONSTANT}) directly at every occurrence — in theorem statements, proof cases, and definitions alike — rather than typing the resolved number, because a single redesign of the constant silently invalidates every typed instance in the text."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"R2_2\", \"T3\"], \"examples\": [\"Pytest failure: ........F..........                                                                                                                                                                                                                                                                                  [100%]\\n====================================================================================\", \"Pytest failure: ........F..........                                                                                                                                                                                                                                                                                  [100%]\\n====================================================================================\"], \"roles\": {\"T3\": \"test\", \"R2_2\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 1, \"failed\": 2}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"core.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ........F..........                                                                                                                                                                                                                                                                                  [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_____________________________________________________________________________________________________________________________________ test_search_grid_straight_path ______________________________________________________________________________________________________________________________________\\ntests\\\\test_core.py:74: in test_search_grid_straight_path\\n    assert abs(cost - (1.0 + 2.0 * math.sqrt(2))) < 1e-09\\nE   assert 0.41421356237309537 < 1e-09\\nE    +  where 0.41421356237309537 = abs((3.414213562373095 - (1.0 + (2.0 * 1.4142135623730951))))\\nE    +    where 1.4142135623730951 = <built-in function sqrt>(2)\\nE    +      where <built-in function sqrt> = math.sqrt\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_core.py::test_search_grid_straight_path - assert 0.41421356237309537 < 1e-09\\n1 failed, 18 passed in 0.11s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 14, \"cycle_index\": 28, \"task_id\": \"R2_2\", \"target_node\": \"core.py\"}",
+      "injected_rule": "When implementing a search or pathfinding algorithm on a weighted grid with diagonal movement, apply the diagonal cost multiplier (typically the square root of 2) uniformly to every diagonal step and combine it additively with the straight-step cost, because diagonal neighbours often connect at different distances depending on which axis changed, and applying the multiplier to the wrong subset of steps or forgetting to scale the straight component separately yields a systematically offset path cost that diverges more the longer the path is."
     }
   ],
   "category_log": [
     {
       "cycle": 1,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T1"
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:0"
     },
     {
       "cycle": 2,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T1"
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:1"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T3"
     },
     {
       "cycle": 3,
-      "agent": "seed_tester",
+      "agent": "seed_coder",
       "category": "pytest:assert",
-      "task_id": "T4"
+      "task_id": "T3"
     },
     {
       "cycle": 4,
-      "agent": "seed_tester",
+      "agent": "seed_coder",
       "category": "pytest:assert",
-      "task_id": "T4"
+      "task_id": "T3"
     },
     {
       "cycle": 5,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T5"
+      "category": "harness",
+      "task_id": "T4"
     },
     {
       "cycle": 6,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T5"
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
     },
     {
       "cycle": 7,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T5"
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
     },
     {
       "cycle": 8,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T9"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T6"
     },
     {
       "cycle": 9,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R1_1"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T8"
     },
     {
       "cycle": 10,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R1_1"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T8"
     },
     {
       "cycle": 11,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R1_1"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T8"
     },
     {
       "cycle": 12,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_2"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T9"
     },
     {
       "cycle": 13,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D1_5"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T9"
     },
     {
       "cycle": 14,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "D1_5"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T10"
     },
     {
       "cycle": 15,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "D1_5"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T10"
     },
     {
       "cycle": 16,
       "agent": "seed_writer",
       "category": "document",
-      "task_id": "D1_9"
+      "task_id": "T10"
     },
     {
       "cycle": 17,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "R2_1"
+      "category": "pytest:assert",
+      "task_id": "T3"
     },
     {
       "cycle": 18,
       "agent": "seed_coder",
-      "category": "audit:metric_mismatch",
-      "task_id": "R2_1"
+      "category": "pytest:assert",
+      "task_id": "T3"
     },
     {
       "cycle": 19,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R2_1"
+      "category": "pytest:assert",
+      "task_id": "T3"
     },
     {
       "cycle": 20,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "D2_7"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R1_2"
     },
     {
       "cycle": 21,
       "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R2_2"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R2_2"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R2_2"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R2_3"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R2_3"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "core.py"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_tester",
       "category": "harness",
-      "task_id": "D2_6"
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_2"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_2"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_2"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R3_3"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R3_3"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R3_3"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_6"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "core.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "core.py"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_2"
     }
   ],
   "rules": [
     {
-      "agent": "seed_coder",
-      "rule": "When implementing a function that relies on problem-defined costs, distances, or thresholds, verify that every value is imported from the parameters module by its planned name and that the mathematical formula in the code matches the docstring or specification exactly, because the harness cannot infer intent from local definitions or informal implementations.",
-      "category": "audit:setting_outside_parameters",
-      "cycle": 9
+      "agent": "plan_outline",
+      "rule": "When designing an experiment that compares multiple algorithms, verify that every shared interface (baseline and proposed) promises to return all metrics the comparison requires, because a missing return value in one algorithm's contract makes the comparison impossible regardless of what the experiment module does. When planning chapters and sections, count the total planned sections and ensure they fall within the document type's required range, adding sections with distinct subjects where chapters are under-planned, because the number of sections determines the document's depth and coverage. When the user prompt requires justifying specific parameter choices, ensure at least one module provides a mechanism (such as a justification mapping) that the methodology chapter can reference, because every number in the thesis must be traceable to code or experiment results.",
+      "category": "critic",
+      "cycle": 2
     },
     {
-      "agent": "seed_tester",
-      "rule": "When testing a search or exploration algorithm that may encounter dead ends or limits, verify that the implementation returns a sentinel value or raises a specific exception for failure cases before asserting on metrics like node expansion counts, because a silent return of zero or null will cause false-positive assertions if the termination condition is not explicitly triggered.",
-      "category": "pytest:assert",
-      "cycle": 12
+      "agent": "seed_coder",
+      "rule": "When you iterate over a collection of settings or conditions to build a result list, use the loop variable to filter or index into the source data at each iteration rather than reading a fixed position (e.g., the first row), because reading the same value on every iteration produces identical elements, silently defeating the entire loop and any downstream computation that depends on the variation.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 8
     },
     {
       "agent": "seed_writer",
-      "rule": "When a sentence contains both a pointer to a project value (like \\ref_ast or \\ref_csv) and a numeric value that matches the target of that pointer, remove the typed numeric value and keep only the pointer, because the harness enforces that project values are represented exclusively by their dynamic pointers to ensure consistency across revisions.",
+      "rule": "When stating a theorem, case, or condition that involves a numeric bound or count that comes from a project constant, use the pointer (e.g. \\ref_ast{file:CONSTANT}) directly at every occurrence — in theorem statements, proof cases, and definitions alike — rather than typing the resolved number, because a single redesign of the constant silently invalidates every typed instance in the text.",
       "category": "document",
-      "cycle": 20
+      "cycle": 12
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When implementing a search or pathfinding algorithm on a weighted grid with diagonal movement, apply the diagonal cost multiplier (typically the square root of 2) uniformly to every diagonal step and combine it additively with the straight-step cost, because diagonal neighbours often connect at different distances depending on which axis changed, and applying the multiplier to the wrong subset of steps or forgetting to scale the straight component separately yields a systematically offset path cost that diverges more the longer the path is.",
+      "category": "pytest:assert",
+      "cycle": 28
     }
   ]
 }

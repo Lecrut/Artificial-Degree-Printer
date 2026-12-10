@@ -43,7 +43,7 @@ def load_dotenv_file(dotenv_path: str | Path | None = None) -> dict[str, str]:
 
 
 CABBAGE_DEFAULT_URL = "https://pkapust.iis.p.lodz.pl/ollama_piat"
-CABBAGE_DEFAULT_MODEL = "qwen3.8:27b"
+CABBAGE_DEFAULT_MODEL = "qwen4:35b"
 
 
 def _cabbage_base() -> str:

@@ -21,6 +21,8 @@ from adk.orchestration.common import MaterializationError
 from adk.orchestration.verification.failure_kinds import _PYTEST_E_LINE
 from adk.hypergraph.model import module_import_path
 from adk.tools.verification import compile_symbolic_references
+from adk.tools.verification.contract_check import stub_source
+from adk.core.models import read_json_state, write_json_state
 
 
 _ISSUE_LIMIT = 900
@@ -272,8 +274,7 @@ class SpecGateMixin:
                 for key, value in now.get(vertex, {}).items() if key in was and value is not None and value != was[key]
             ]
             if changes:
-                self.__dict__.setdefault("_values_changed", {})[vertex] = changes
-                self._set_vertex_state(vertex, "stale", by="CITED_VALUES_CHANGED", changes=changes[:5])
+                self._send_chapter_back(vertex, "CITED_VALUES_CHANGED", changes)
 
     def _mark_results(self, state: str, by: str, only: str | None = None) -> None:
         """The results the experiment writes (`O` of `R:run`) go to `state` (all, or only those in state `only`):
@@ -295,17 +296,39 @@ class SpecGateMixin:
         self._mark_results("stale", "DATA_STALE")
         self._refresh_experiment_after_code(str(h.producer("R:run")))
 
+    def _set_interface(self, h: Hypergraph, rel: str, source: str, blueprint: dict[str, Any] | None = None) -> dict[str, Any]:
+        """The one way a module's planned interface changes once H exists (§LXVI H1): its text in H, σ computed from
+        it, the modules it now uses, and the blueprint's copy (`blueprint`, else the one on disk). The caller saves H.
+        Before, `_change_spec` changed σ alone: 01 of 9.12 showed agents an interface without the `WINDOW_SIZE` σ had."""
+        modules = {module_import_path(e.id.removeprefix("I:")): e.id.removeprefix("I:") for e in h.edges.values() if e.type == "I"}
+        edge = h.edges[f"I:{rel}"]
+        new = {**spec_from_stub(rel, source, modules), "interface": source}
+        for producer in set(new["uses"]) - set(edge.spec.get("uses", {})):
+            if f"I:{producer}" in h.edges and not h.would_cycle(f"I:{producer}", edge.id):
+                h.edges[f"I:{producer}"].members.setdefault(rel, "C")
+                h.order = sorted(set(h.order) | {(f"I:{producer}", edge.id)})
+        edge.spec = new
+        copy = blueprint if blueprint is not None else (read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {})
+        if isinstance(copy, dict):
+            copy["interfaces"] = {**(copy.get("interfaces") or {}), rel: source}
+            write_json_state(self.blueprint_path, copy)
+        return new
+
     def _change_spec(self, h: Hypergraph, rels: list[str], reason: str) -> list[str]:
-        """Explicit change of σ (§VII.12.11): σ of each module becomes what the file now declares. A symbol other
-        planned modules use cannot be removed this way — they were built against it. Returns the refusals."""
+        """Explicit change of σ (§VII.12.11): the module's interface becomes the one its file now declares (its stub,
+        through `_set_interface`). A symbol other planned modules use cannot be removed this way — they were built
+        against it. Returns the refusals; with any, nothing changes."""
         modules = {module_import_path(e.id.removeprefix("I:")): e.id.removeprefix("I:") for e in h.edges.values() if e.type == "I"}
         refusals: list[str] = []
         changes: list[dict[str, Any]] = []
+        sources: dict[str, str] = {}
         for rel in rels:
             edge = h.edges.get(f"I:{rel}")
             if edge is None:
                 continue
-            new = spec_from_stub(rel, (self.workspace_dir / rel).read_text(encoding="utf-8"), modules)
+            text = (self.workspace_dir / rel).read_text(encoding="utf-8")
+            sources[rel] = stub_source(text) or text
+            new = spec_from_stub(rel, sources[rel], modules)
             removed = sorted(set(edge.spec.get("symbols", {})) - set(new["symbols"]))
             users = {
                 other.id.removeprefix("I:"): [n for n in other.spec.get("uses", {}).get(rel, []) if n in removed]
@@ -317,12 +340,9 @@ class SpecGateMixin:
                 refusals += [texts.spec_change_refused(rel, user, names) for user, names in blocked.items()]
                 continue
             changes.append({"edge": edge.id, "removed": removed, "added": sorted(set(new["symbols"]) - set(edge.spec.get("symbols", {})))})
-            for producer in set(new["uses"]) - set(edge.spec.get("uses", {})):
-                if f"I:{producer}" in h.edges:
-                    h.edges[f"I:{producer}"].members.setdefault(rel, "C")
-                    h.order = sorted(set(h.order) | {(f"I:{producer}", edge.id)})
-            edge.spec = new
         if changes and not refusals:
+            for change in changes:
+                self._set_interface(h, change["edge"].removeprefix("I:"), sources[change["edge"].removeprefix("I:")])
             save(h, self.hypergraph_path)
             self.logger.log_event("SPEC_CHANGED", reason=reason, changes=changes)
         return refusals

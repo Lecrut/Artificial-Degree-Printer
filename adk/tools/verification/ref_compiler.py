@@ -291,8 +291,11 @@ def compile_symbolic_references(
     doc_path: str | Path,
     workspace_dir: str | Path = "workspace",
     write_compiled: bool = True,
+    check_freshness: bool = True,
 ) -> dict[str, Any]:
-    """Resolve \\ref_ast{file:symbol} and \\ref_csv{file:[row:]column} tags, verify timestamps, diagrams, citations, and AI fluff."""
+    """Resolve \\ref_ast{file:symbol} and \\ref_csv{file:[row:]column} tags, verify timestamps, diagrams, citations, and AI fluff.
+    `check_freshness=False`: the caller judges the freshness of the results itself (the orchestrator, by the fingerprint
+    of the code the experiment runs, Φ_R); the timestamps of every `.py` (tests too) are no finding for the writer."""
     w_dir = resolve_adk_path(workspace_dir)
     d_path = Path(doc_path)
     if not d_path.exists():
@@ -423,7 +426,7 @@ def compile_symbolic_references(
         if not ok:
             errors.append(f"{key}: {val}")
             return key
-        if csv_path.is_file() and latest_py_mtime > 0 and csv_path.stat().st_mtime + 1e-6 < latest_py_mtime:
+        if check_freshness and csv_path.is_file() and latest_py_mtime > 0 and csv_path.stat().st_mtime + 1e-6 < latest_py_mtime:
             stale_msg = f"CSV file '{rel_file}' is older than Python source code in workspace."
             if rel_file not in stale_csv_files:
                 stale_csv_files.append(rel_file)

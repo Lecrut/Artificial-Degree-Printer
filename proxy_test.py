@@ -6,7 +6,7 @@ import urllib.request
 
 PROXY_BASE = "https://pkapust.iis.p.lodz.pl/ollama_piat"  # Update to your proxy URL
 API_KEY = ""                               # in env
-MODEL = "qwen3.8:27b"
+MODEL = "qwen4:35b"
 NUM_CLIENTS = 2                                 # Change to 3 to test 3 concurrent clients
 
 

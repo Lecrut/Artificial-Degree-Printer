@@ -121,4 +121,4 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a sentence contains both a pointer to a project value (like \ref_ast or \ref_csv) and a numeric value that matches the target of that pointer, remove the typed numeric value and keep only the pointer, because the harness enforces that project values are represented exclusively by their dynamic pointers to ensure consistency across revisions.
+- **RULE**: When stating a theorem, case, or condition that involves a numeric bound or count that comes from a project constant, use the pointer (e.g. \ref_ast{file:CONSTANT}) directly at every occurrence — in theorem statements, proof cases, and definitions alike — rather than typing the resolved number, because a single redesign of the constant silently invalidates every typed instance in the text.

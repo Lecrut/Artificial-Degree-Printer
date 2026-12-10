@@ -9,6 +9,7 @@ import csv
 from pathlib import Path
 from typing import Any
 
+from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.workspace_files import RESULTS_FILE, is_test_file
 from adk.core.models import read_json_state
 from adk.hypergraph import Hypergraph
@@ -60,7 +61,7 @@ class ContextMixin:
             return {}
         vertex = vertex or h.owner_of(node_path)
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        interfaces = (blueprint.get("interfaces") or {}) if isinstance(blueprint, dict) else {}
+        interfaces = planned_interfaces(h, blueprint)
         if vertex is None and is_test_file(node_path):
             module = planned_module_for_test(h, node_path)  # a test file the plan did not name
             if not module:

@@ -203,27 +203,33 @@ class SimulatedAgents:
         if agent == "redteam_critic_guard":
             return {"verdict": "ACCEPT", "findings": [], "summary": "The code, the results and the text agree."}
         if agent == "thesis_reviewer":
-            # Accepts; with `reviewer_sends_back` the first reading returns the last chapter once (§XLI.5 C).
-            last = max((int(n) for n in payload.get("words_per_chapter") or {}), default=0)
-            if last and "reviewer_never_converges" in self.scenario.flaws:
-                # 02 of 4.12: every reading finds as much as the one before, in other places (§LVI P7/P9).
-                self._flaw("reviewer_never_converges")
-                self.review_readings = getattr(self, "review_readings", 0) + 1
-                chapter = (self.review_readings - 1) % last + 1
-                finding = {"type": "edit_section", "where": f"thesis.md#ch{chapter}",
-                           "problem": f"W podrozdziale {chapter}.2 wniosek nie wynika z wyników.", "fix": "Oprzeć wniosek na tabeli wyników.",
-                           "severity": "blocking", "blocking_kind": "unsupported_claim"}
-                return {"verdict": "REVISE", "findings": [finding], "summary": "Jedna uwaga."}
-            if last and self._flaw("reviewer_sends_back"):
-                finding = {"type": "edit_section", "where": f"thesis.md#ch{last}", "problem": "The conclusions do not settle the thesis statement.", "fix": "Settle the thesis statement.",
-                           "severity": "blocking", "blocking_kind": "missing_element"}
-                return {"verdict": "REVISE", "findings": [finding], "summary": "One chapter to revise."}
-            return {"verdict": "ACCEPT", "findings": [], "summary": "The thesis can be defended."}
+            # Accepts; with `reviewer_sends_back` the first reading returns the last chapter once (§XLI.5 C). What it
+            # asked before is fixed by the revision (with `reviewer_never_converges` the next finding is elsewhere).
+            fixed = [{"id": f["id"], "status": "fixed", "reason": "Revised."} for f in payload.get("open_findings") or []]
+            return {**self._thesis_review(payload), "open_findings_status": fixed}
         if agent == "background_researcher":
             return self._state_of_the_art(payload)
         if agent == "discoverer_researcher":
             return self._directions(payload)
         return self._builder(payload)
+
+    def _thesis_review(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """The reviewer's findings of one reading (§XLI.5 C, §LVI P7/P9)."""
+        last = max((int(n) for n in payload.get("words_per_chapter") or {}), default=0)
+        if last and "reviewer_never_converges" in self.scenario.flaws:
+            # 02 of 4.12: every reading finds as much as the one before, in other places (§LVI P7/P9).
+            self._flaw("reviewer_never_converges")
+            self.review_readings = getattr(self, "review_readings", 0) + 1
+            chapter = (self.review_readings - 1) % last + 1
+            finding = {"type": "edit_section", "where": f"thesis.md#ch{chapter}",
+                       "problem": f"W podrozdziale {chapter}.2 wniosek nie wynika z wyników.", "fix": "Oprzeć wniosek na tabeli wyników.",
+                       "severity": "blocking", "blocking_kind": "unsupported_claim"}
+            return {"verdict": "REVISE", "findings": [finding], "summary": "Jedna uwaga."}
+        if last and self._flaw("reviewer_sends_back"):
+            finding = {"type": "edit_section", "where": f"thesis.md#ch{last}", "problem": "The conclusions do not settle the thesis statement.", "fix": "Settle the thesis statement.",
+                       "severity": "blocking", "blocking_kind": "missing_element"}
+            return {"verdict": "REVISE", "findings": [finding], "summary": "One chapter to revise."}
+        return {"verdict": "ACCEPT", "findings": [], "summary": "The thesis can be defended."}
 
     # --- planning ---------------------------------------------------------------------------------------------
 

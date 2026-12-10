@@ -119,6 +119,13 @@ WHOLE_RUN: dict[str, Callable[[Run], bool]] = {
     and bool(r.of("PLAN_OUTLINE_REVISED")),
     "critic_never_satisfied": lambda r: any(f"[{r.rp.CRITIC_FINDING['where']}]" in c for e in r.of("PLAN_ACCEPTED_OVER_CRITIC") for c in e["critic"]),
     "redteam_flags_once": lambda r: any(f["where"] == r.rp.REDTEAM_FINDING["where"] for e in r.of("REDTEAM_FINDINGS_HEARD") for f in e["findings"]),
+    # §LXVI.7 (9.12): the open audit finding is dropped with the interface it was raised on, and the module verified
+    "auditor_holds_against_old_plan": lambda r: any(e["file"] == r.rp.AUDIT_FINDING["file"] for e in r.of("CODE_AUDIT_RESET"))
+    and any(e["module"] == r.rp.AUDIT_FINDING["file"] for e in r.of("SPEC_AMENDED")),
+    "reviewer_finds_code_bug": lambda r: r.rp.REVIEW_CODE_BUG["where"] in r.of("THESIS_SENT_BACK")[0]["modules"],
+    # the second reading judges the first one's findings: one still open, the other closed; then accepted
+    "reviewer_keeps_one_open": lambda r: len(rev := r.of("THESIS_REVIEWED")) >= 3 and bool(rev[1]["closed"])
+    and [f["id"] for f in rev[1]["findings"]] == [rev[0]["findings"][0]["id"]] and rev[-1]["accepted"],
     "reviewer_sends_back": lambda r: [e["accepted"] for e in r.of("THESIS_REVIEWED")][-2:] == [False, True]
     and _last_chapter(r) in r.of("THESIS_SENT_BACK")[0]["chapters"],
 }

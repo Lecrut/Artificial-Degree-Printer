@@ -34,6 +34,9 @@ class RecordedProjectAgents(SimulatedAgents):
         self.made: list[str] = []
         self.plan_critic_calls = 0
         self.redesigned = False
+        self.held_against: str | None = None  # the planned interface `AUDIT_FINDING` was raised on
+        self.amended = False
+        self.keeping_open = False
 
     def _flaw(self, name: str) -> bool:
         made = super()._flaw(name)
@@ -60,7 +63,75 @@ class RecordedProjectAgents(SimulatedAgents):
         if agent == "redteam_critic_guard" and finding and self._flaw("redteam_flags_once"):
             self.calls[agent] = self.calls.get(agent, 0) + 1
             return {"verdict": "REVISE", "summary": "One chapter claims more than the results show.", "findings": [dict(finding)]}
+        if agent == "code_auditor":
+            self.calls[agent] = self.calls.get(agent, 0) + 1
+            return self._audit(payload)
+        if agent == "thesis_reviewer":
+            return self._review(super().__call__(agent, system_prompt, payload, tier), payload)
+        if agent == "task_planner":
+            return self._amend_in_replan(super().__call__(agent, system_prompt, payload, tier), payload.get("repair_dossier") or {})
         return super().__call__(agent, system_prompt, payload, tier)
+
+    # --- 9.12: the auditor, the re-plan and the reviewer (§LXVI.7) --------------------------------------------------
+
+    def _audit(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """The code auditor. A test carrying `FITTED_MARKER` is `test_fits_code` until the tester rewrites it (01 of
+        9.12: the finding went to the coder while the test waited for the module). `AUDIT_FINDING` is raised once and
+        held while the planned interface is the one it was raised on (01 of 9.12: "the plan says ..." kept open through
+        redesigns). Every other open finding is fixed."""
+        module, planned = str(payload.get("file")), str(payload.get("planned_interface") or "")
+        tests = payload.get("tests") or {}
+        held, marker = getattr(self.rp, "AUDIT_FINDING", None), getattr(self.rp, "FITTED_MARKER", None)
+        statuses, still = [], set()
+        for f in payload.get("open_findings") or []:
+            if f["type"] == "test_fits_code":
+                keeps = bool(marker) and marker in str(tests.get(f["file"], ""))
+            else:
+                keeps = bool(held) and f["file"] == held["file"] and planned == self.held_against
+            statuses.append({"id": f["id"], "status": "still_open" if keeps else "fixed", "reason": "simulated"})
+            if keeps:
+                still.add(f["file"])
+        findings = []
+        for test, source in tests.items():
+            if marker and marker in source and test not in still:
+                function = re.findall(r"^def (test_\w+)", source.split(marker)[0], re.M)[-1]
+                findings.append({
+                    "type": "test_fits_code", "file": test, "function": function,
+                    "problem": "The test asserts what the code returns now, not what the interface promises.",
+                    "fix": "Assert the value the planned interface states.",
+                })
+        if held and module == held["file"] and self._flaw("auditor_holds_against_old_plan"):
+            self.held_against = planned
+            findings.append(dict(held))
+        return {"findings": findings, "open_findings_status": statuses}
+
+    def _amend_in_replan(self, answer: dict[str, Any], dossier: dict[str, Any]) -> dict[str, Any]:
+        """The re-plan of the module the auditor held: a new interface (`AMENDED_INTERFACE`), once."""
+        held = getattr(self.rp, "AUDIT_FINDING", None)
+        if held and "auditor_holds_against_old_plan" in self.made and not self.amended:
+            if any(e.get("vertex") == held["file"] for e in dossier.get("failed") or []):
+                self.amended = True
+                return {**answer, "interfaces": {held["file"]: self.rp.AMENDED_INTERFACE}}
+        return answer
+
+    def _review(self, answer: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+        """The reviewer of `agents.py`, and: a defect of the code the results show (`REVIEW_CODE_BUG`, with the first
+        findings); a second finding in the first round of which the first stays open one round more (02 of 9.12)."""
+        findings = list(answer.get("findings") or [])
+        if findings and (bug := getattr(self.rp, "REVIEW_CODE_BUG", None)) and self._flaw("reviewer_finds_code_bug"):
+            findings.append(dict(bug))
+        if self.keeping_open and payload.get("open_findings"):
+            self.keeping_open = False
+            first, *rest = payload["open_findings"]
+            statuses = [{"id": first["id"], "status": "still_open", "reason": "The section still says the same."}]
+            return {**answer, "open_findings_status": statuses + [{"id": f["id"], "status": "fixed", "reason": "Revised."} for f in rest]}
+        if findings and self._flaw("reviewer_keeps_one_open"):
+            self.keeping_open = True
+            findings.append({
+                "type": "edit_section", "where": "thesis.md#ch1", "problem": "1.1 does not state the research question.",
+                "fix": "State the research question the experiment answers.", "severity": "blocking", "blocking_kind": "missing_element",
+            })
+        return {**answer, "findings": findings}
 
     # --- planning ---------------------------------------------------------------------------------------------
 

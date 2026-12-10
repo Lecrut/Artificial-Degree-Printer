@@ -5,122 +5,200 @@
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement academic_blueprint/parameters.py: Central module holding all research parameters: sizes, seeds, repetitions, and detection thresholds.. Implement every name its interface declares: its constants.",
+      "description": "Implement academic_blueprint/parameters.py: Holds all research parameters as named constants: signal dimensions, anomaly types and rates, contamination level, ensemble size, subspace fraction, window sizes, number of repetitions, seeds, and detector thresholds (including coherence weighting power, coherence weight floor, and calibrated threshold).. Implement every name its interface declares: its constants.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "T3"
+        "task_id": "D2_1"
       },
       "files": [],
       "failures": 0
     },
-    "data/synthetic_generator.py": {
+    "data/synthetic_telemetry.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement data/synthetic_generator.py: Generates multi-channel synthetic physiological telemetry and injects ground-truth anomalies at known timestamps.. Implement every name its interface declares: generate_dataset.",
-      "attempts": 1,
-      "history": [],
-      "last_writer": {
-        "agent": "seed_coder",
-        "task_id": "T4"
-      },
-      "files": [],
-      "failures": 0
-    },
-    "models/zscore_detector.py": {
-      "kind": "code",
-      "owner": "coder",
-      "state": "verified",
-      "description": "Implement models/zscore_detector.py: Implements a static 1D Z-score anomaly detection baseline based on rolling window statistics.. Implement every name its interface declares: ZScoreDetector, ZScoreDetector.__init__, ZScoreDetector.predict.",
-      "attempts": 1,
-      "history": [],
-      "last_writer": {
-        "agent": "seed_coder",
-        "task_id": "T6"
-      },
-      "files": [],
-      "failures": 0
-    },
-    "models/ensemble_detector.py": {
-      "kind": "code",
-      "owner": "coder",
-      "state": "verified",
-      "description": "Implement models/ensemble_detector.py: Implements the proposed random subspace ensemble anomaly detection method using aggregated Z-scores.. Implement every name its interface declares: RandomSubspaceEnsemble, RandomSubspaceEnsemble.__init__, RandomSubspaceEnsemble.predict.",
-      "attempts": 1,
+      "description": "Implement data/synthetic_telemetry.py: Generates synthetic multi-channel physiological telemetry signals with configurable normal patterns and injected anomalies of known types and positions, returning ground-truth anomaly windows.. Implement every name its interface declares: generate_signal, inject_anomaly.",
+      "attempts": 4,
       "history": [
         {
-          "task_id": "D1_1",
+          "task_id": "R4_1",
           "issues": [
-            "CODE_AUDIT setting_outside_parameters [models/ensemble_detector.py > RandomSubspaceEnsemble.predict]: The line `ZScoreDetector(window=ENVELOPE_WINDOW, threshold=1000000000.0).predict(signal_c)` hardcodes the threshold `1000000000.0` instead of using a setting from the parameters module or the standard Z_THRESHOLD. Fix: Replace the hardcoded threshold value with a parameter from the parameters module or remove the ZScoreDetector call if it is not part of the intended logic (as its output is discarded). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
-            "CODE_AUDIT not_the_planned_method [models/ensemble_detector.py > RandomSubspaceEnsemble.predict]: The docstring promises to compute Z-scores using the `ZScoreDetector` class (or similar dedicated logic), but the implementation discards the output of `ZScoreDetector` (assigned to `pred_c` and then ignored) and manually computes Z-scores inside a loop. Furthermore, the manual calculation includes the current point `t` in the window for the mean and standard deviation (signal_c[t - ENVELOPE_WINDOW:t] excludes t, so the mean/std are past-only, which is correct, BUT the `ZScoreDetector` call suggests the method was intended to use the detector's internal state/logic, not manual numpy ops). More critically, the `ZScoreDetector` is instantiated and called but its result is not used, creating dead code and a mismatch with the 'Implements... aggregates Z-scores' promise if the detector is the int"
+            "CODE_AUDIT setting_outside_parameters [data/synthetic_telemetry.py > inject_anomaly]: The local constant `_SPIKE_GAP: int = 5` (line 92) controls how many individual impulse positions are placed within a spike anomaly window and directly determines the character and detectability of the spike anomaly, yet it is not read from the parameters module. Fix: Move `_SPIKE_GAP` into `academic_blueprint/parameters.py` and import it in this module so the spike gap is controlled by the experiment settings. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
           ],
-          "version": "671e1f5bbdae"
+          "version": "724ca56fa5c9"
+        },
+        {
+          "task_id": "R4_1",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [data/synthetic_telemetry.py > inject_anomaly]: The local constant `_SPIKE_GAP: int = 5` (line 92) controls how many individual impulse positions are placed within a spike anomaly window and directly determines the character and detectability of the spike anomaly, yet it is not read from the parameters module. Fix: Move `_SPIKE_GAP` into `academic_blueprint/parameters.py` and import it in this module so the spike gap is controlled by the experiment settings. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "724ca56fa5c9"
+        },
+        {
+          "task_id": "R4_1_FIX2",
+          "issues": [
+            "ANSWER_REJECTED: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothin...\n- IMPORT_OUTSIDE_SPEC [data/synthetic_telemetry.py]: imports SPIKE_GAP from academic_blueprint/parameters.py; its interface has ANOMALY_RATES, ANOMALY_TYPES, ARTIFACT_PROPORTION, CALIBRATED_THRESHOLD, COHERENCE_POWER, COHERENCE_WEIGHT_FLOOR, CONTAMINATION_RATE, DRIFT_ADJ_AMPLITUDE, DRIFT_MAX_SLOPE, DRIFT_MIN_SLOPE, MAD_SCALE_FACTOR, MAX_ANOMALY_DURATION, MIN_ANOMALY_DURATION, NOISE_STD, N_CHANNELS, N_ESTIMATORS, N_REPETITIONS, RANK_CALIBRATION_BINS, RELATIONAL_WEIGHT_FLOOR, ROLLING_WINDOW, SEEDS, SIGNAL_LENGTH, SPIKE_ADJ_AMPLITUDE, SPIKE_MAX_MAG, SPIKE_MIN_MAG, SUBSPACE_FRACTION, WINDOW_SIZE, ZSCORE_THRESHOLD"
+          ],
+          "version": "724ca56fa5c9"
+        },
+        {
+          "task_id": "R4_1",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [data/synthetic_telemetry.py > inject_anomaly]: The local constant `_SPIKE_GAP: int = 5` (line 92) controls how many individual impulse positions are placed within a spike anomaly window and directly determines the character and detectability of the spike anomaly, yet it is not read from the parameters module. Fix: Move `_SPIKE_GAP` into `academic_blueprint/parameters.py` and import it in this module so the spike gap is controlled by the experiment settings. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "724ca56fa5c9"
+        },
+        {
+          "task_id": "REPLAN",
+          "issues": [
+            "Interface of data/synthetic_telemetry.py changed by the re-plan."
+          ]
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "D1_1_FIX1"
+        "task_id": "R5_1"
+      },
+      "files": [],
+      "failures": 0
+    },
+    "detectors/rank_calibrated_detector.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement detectors/rank_calibrated_detector.py: Implements the TRACE-C baseline: a rank-calibrated relational anomaly detector that computes rolling median/MAD residuals per channel, calibrates them through empirical CDF with rank-calibration bins, and produces a fused cross-channel anomaly score using per-timestep relational consistency weighting; imports the decision threshold from the parameters module rather than defining it locally.. Implement every name its interface declares: RankCalibratedDetector, RankCalibratedDetector.fit, RankCalibratedDetector.predict, RankCalibratedDetector.score.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D2_4",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [detectors/rank_calibrated_detector.py > RankCalibratedDetector.fit]: Each channel's bin edges are computed from its own absolute-residual quantiles (line ~35: `edges = np.quantile(abs_res, quantiles)`), so under the empirical CDF every channel maps ~50% of normal data above 0.5; the binary vote (`calibrated > 0.5`) then fires for ~half of all channels regardless of anomaly, inflating the relational-consistency weights and making the detector effectively always-on. Fix: Compute the bin edges from the pooled absolute residuals across all channels (stack them before calling `np.quantile`) so that 0.5 corresponds to a consistent, cross-channel median of anomalousness. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [detectors/rank_calibrated_detector.py > RankCalibratedDetector.score]: The docstring promises scores in [0, 1], but the fused score (`mean_score * weights`) cannot exceed 0.5 because `weights = np.maximum(votes / N_CHANNELS, RELATIONAL_WEIGHT_FLOOR)` has a maximum of 1.0 (when votes == N_CHANNELS) while `mean_score` peaks at 1.0, and in practice both are well below their maxima; the `CALIBRATED_THRESHOLD` comparison in `predict` therefore operates on a compressed scale that may never reach or may trivially exceed the threshold depending on its value. Fix: Either normalise the fused score to span [0, 1] (e.g., divide by the theoretical maximum or by the weight) or apply the threshold to the mean calibrated score before weighting, so the documented [0, 1] range and the threshold semantics are respected. (the tests pass; this is what they do not check — ke"
+          ],
+          "version": "ed82ced3f99b"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D2_4_FIX1"
       },
       "files": [],
       "failures": 1
     },
-    "evaluation/evaluator.py": {
+    "detectors/subspace_base_detector.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement evaluation/evaluator.py: Calculates F1-score, precision, and recall metrics for predicted anomaly masks against ground truth.. Implement every name its interface declares: evaluate_metrics.",
-      "attempts": 1,
-      "history": [],
-      "last_writer": {
-        "agent": "seed_coder",
-        "task_id": "T10"
-      },
-      "files": [],
-      "failures": 0
-    },
-    "experiment/run_experiment.py": {
-      "kind": "entry",
-      "owner": "coder",
-      "state": "verified",
-      "description": "Implement experiment/run_experiment.py: Orchestrates the research experiment, running the evaluation protocol for both methods across all defined seeds and repetitions, and writes the results to results.csv.. Implement every name its interface declares: run_experiment.",
+      "description": "Implement detectors/subspace_base_detector.py: Implements a single robust-z subspace detector using rolling median/MAD residuals on a subset of channels, forming the base learner of the ensemble.. Implement every name its interface declares: SubspaceBaseDetector, SubspaceBaseDetector.fit, SubspaceBaseDetector.predict, SubspaceBaseDetector.score.",
       "attempts": 1,
       "history": [
         {
-          "task_id": "D2_1",
+          "task_id": "T6",
           "issues": [
-            "CODE_AUDIT test_data_leak [experiment/run_experiment.py > run_experiment]: The `ZScoreDetector` is instantiated and called `predict` within the inner loop (line 28), but it is not re-initialized or fitted between repetitions. Since the detector is stateful (calculating mean/std), it accumulates statistics from previous repetitions of the same seed, causing data leakage from earlier repetitions into the evaluation of the current one. Fix: Instantiate a fresh `ZScoreDetector` instance inside the repetition loop (or ensure the detector is stateless/reset before each prediction) so that it only uses the data from the current iteration. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+            "CODE_AUDIT not_the_planned_method [detectors/subspace_base_detector.py > SubspaceBaseDetector.predict]: The `fit` method stores `_rolling_medians` and `_rolling_mads`, but `predict` never reads them; it recomputes median and MAD entirely from the provided signal using the same windowing logic. This makes `predict` self-contained and independent of `fit`, violating the docstring's contract that the detector is fitted on a reference distribution and then scores new data against it. Fix: Make `predict` use the stored `_rolling_medians` and `_rolling_mads` (keyed by channel index) to compute residuals as |col[i] − stored_median[i]| and scale by stored MAD, rather than recomputing both from the input signal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [detectors/subspace_base_detector.py > SubspaceBaseDetector.score]: Identical to `predict`: `score` ignores the reference statistics stored by `fit` (`_rolling_medians`, `_rolling_mads`) and recomputes median and MAD from the input signal, so the fitted model has no effect on scoring output. Fix: Make `score` use the stored `_rolling_medians` and `_rolling_mads` to compute residuals against the reference distribution rather than recomputing windowing statistics from the input signal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
           ],
-          "version": "ed112386b7f3"
-        },
-        {
-          "task_id": "D2_1_FIX1",
-          "issues": [
-            "ANSWER_REJECTED: Symbol edits rejected (nothing from this answer was saved):\n- run_experiment.py:run_experiment: an ast_edits element named after the module replaces the WHOLE file, and this code would delete RESULTS_FILENAME. To change one symbol, name that symbol; to replace the module, return all of it in 'files'."
-          ],
-          "version": "ed112386b7f3"
-        },
-        {
-          "task_id": "D2_1",
-          "issues": [
-            "CODE_AUDIT test_data_leak [experiment/run_experiment.py > run_experiment]: The `ZScoreDetector` is instantiated and called `predict` within the inner loop (line 28), but it is not re-initialized or fitted between repetitions. Since the detector is stateful (calculating mean/std), it accumulates statistics from previous repetitions of the same seed, causing data leakage from earlier repetitions into the evaluation of the current one. Fix: Instantiate a fresh `ZScoreDetector` instance inside the repetition loop (or ensure the detector is stateless/reset before each prediction) so that it only uses the data from the current iteration. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
-          ],
-          "version": "ed112386b7f3"
+          "version": "f3e54667cb98"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "D2_1_FIX2"
+        "task_id": "T6_FIX1"
       },
       "files": [],
-      "failures": 3
+      "failures": 1
     },
-    "experiment/plots.py": {
+    "detectors/random_subspace_ensemble.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement detectors/random_subspace_ensemble.py: Implements the proposed random subspace ensemble with adaptive inter-channel coherence weighting: builds an ensemble of subspace detectors and dynamically weights them by cross-channel consistency of anomaly scores; imports coherence weighting power and weight floor from the parameters module rather than defining them locally.. Implement every name its interface declares: RandomSubspaceEnsemble, RandomSubspaceEnsemble.__init__, RandomSubspaceEnsemble.fit, RandomSubspaceEnsemble.predict, RandomSubspaceEnsemble.score.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "R4_2",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_predict_detects_anomalies ______________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:92: in test_predict_detects_anomalies\nassert anomaly_detected > 0, 'No anomaly time samples detected'\nE AssertionError: No anomaly time samples detected\nE assert 0 > 0\n_____________________________________________________________________________________________________________________________________ test_score_higher_at_anomalies ______________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:145: in test_score_higher_at_anomalies"
+          ],
+          "version": "d422c9dcb308"
+        },
+        {
+          "task_id": "R6_1",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_predict_detects_anomalies ______________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:92: in test_predict_detects_anomalies\nassert anomaly_detected > 0, 'No anomaly time samples detected'\nE AssertionError: No anomaly time samples detected\nE assert 0 > 0\n_____________________________________________________________________________________________________________________________________ test_score_higher_at_anomalies ______________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:145: in test_score_higher_at_anomalies"
+          ],
+          "version": "1ff07371b0ec"
+        },
+        {
+          "task_id": "R6_1",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_predict_detects_anomalies ______________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:92: in test_predict_detects_anomalies\nassert anomaly_detected > 0, 'No anomaly time samples detected'\nE AssertionError: No anomaly time samples detected\nE assert 0 > 0\n______________________________________________________________________________________________________________________________ test_score_discriminates_with_extreme_anomaly ______________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:202: in test_score_discriminates_with_"
+          ],
+          "version": "091a828f7ba1"
+        },
+        {
+          "task_id": "R6_1",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_predict_detects_anomalies ______________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:92: in test_predict_detects_anomalies\nassert anomaly_detected > 0, 'No anomaly time samples detected'\nE AssertionError: No anomaly time samples detected\nE assert 0 > 0\n_____________________________________________________________________________________________________________________________________ test_score_higher_at_anomalies ______________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:145: in test_score_higher_at_anomalies"
+          ],
+          "version": "604327de47a8"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R6_1_FIX2"
+      },
+      "files": [],
+      "failures": 13
+    },
+    "evaluation/metrics.py": {
       "kind": "code",
       "owner": "coder",
       "state": "verified",
-      "description": "Implement experiment/plots.py: Reads experimental results and generates comparative figures (metrics and ROC curves) for the thesis.. Implement every name its interface declares: make_plots.",
+      "description": "Implement evaluation/metrics.py: Computes evaluation metrics (precision, recall, F1-score, AUC-ROC) from predicted anomaly labels or scores against ground-truth anomaly windows; compute_auc accepts a pre-converted flat binary array, labels_to_binary returns valid predictions paired with a zero array when ground-truth windows are empty, and scores_to_flat handles orientation reliably.. Implement every name its interface declares: windows_to_binary, scores_to_flat, flags_to_binary, compute_f1, compute_precision, compute_recall, compute_auc, labels_to_binary.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D2_9",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [evaluation/metrics.py > labels_to_binary]: The function calls windows_to_binary with window=0 (no expansion), while the planned docstring specifies that `ground_truth_windows` should be expanded by ±window samples using the provided `window` parameter. This removes the ground-truth spatial expansion step, causing the downstream matching functions (compute_f1, compute_precision, compute_recall) to apply the sole source of tolerance instead of combining expansion and matching tolerance as planned. Fix: Pass the `window` argument through to windows_to_binary (i.e., use window=window instead of window=0) so that ground-truth anomaly regions are expanded by ±window samples as the planned docstring specifies. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [evaluation/metrics.py > compute_auc]: The function calls windows_to_binary(ground_truth, ...) treating the `ground_truth` argument as a list of [start, length, channel] window tuples, but both the actual and planned docstrings state that `ground_truth` is a flat binary label array (0/1 per timestep). Treating each 0 or 1 as a 3-element tuple [start, length, channel] causes an IndexError or misinterpretation, making AUC computation incorrect. Fix: Since `ground_truth` is already a flat binary array, expand it by treating contiguous regions of 1s as anomaly windows and expanding each by ±window samples, or simply apply a dilation/erosion operation on the binary array directly rather than passing it through windows_to_binary which expects window-tuple format. (the tests pass; this is what they do not check — keep the planned interface and make the code com"
+          ],
+          "version": "5f582b654505"
+        },
+        {
+          "task_id": "D2_9",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [evaluation/metrics.py > compute_auc]: The planned interface specifies that the function uses sklearn.metrics.roc_auc_score internally and imports it at the top of the module. The implementation omits both the import and the library call, instead hand-rolling AUC computation via the rank-sum (Mann-Whitney U) method. While the hand-rolled computation may be numerically correct, it diverges from the planned method and forfeits sklearn's tested tie-breaking and edge-case handling. Fix: Import roc_auc_score from sklearn.metrics and replace the manual rank-sum AUC computation with a single call to sklearn's roc_auc_score(expanded_gt, predicted_scores). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "893afb1de532"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D2_9_FIX2"
+      },
+      "files": [],
+      "failures": 2
+    },
+    "evaluation/experiment_runner.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "stub",
+      "description": "Implement evaluation/experiment_runner.py: Orchestrates the full experiment loop: for each repetition and seed, generates data, fits both detectors, scores predictions, aggregates metrics across anomaly types, and writes results.csv.. Implement every name its interface declares: run_experiment.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0
+    },
+    "figures/plot_results.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures/plot_results.py: Reads results.csv and produces publication-quality figures: F1 comparison bar chart, per-anomaly-type breakdown, and score distributions.. Implement every name its interface declares: generate_figures.",
       "attempts": 1,
       "history": [],
       "last_writer": {
@@ -130,88 +208,109 @@
       "files": [],
       "failures": 0
     },
-    "tests/test_synthetic_generator.py": {
+    "tests/test_synthetic_telemetry.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of generate_dataset from data/synthetic_generator.py in tests/test_synthetic_generator.py, through the declared interface only.",
-      "attempts": 1,
-      "history": [
-        {
-          "task_id": "T5",
-          "issues": [
-            "Pytest failure:\n________________________________________________________________________________________________________________________________ test_generate_dataset_ground_truth_binary ________________________________________________________________________________________________________________________________\ntests\\test_synthetic_generator.py:37: in test_generate_dataset_ground_truth_binary\nassert np.all(unique_vals in [0.0, 1.0])\n^^^^^^^^^^^^^^^^^^^^^^^^^\nE ValueError: The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()\n__________________________________________________________________________________________________________________________________ test_generate_dataset_anomaly_spikes ___________________________________________________________________________________________________________________________________\ntests\\test_synthetic_generat"
-          ],
-          "version": "c47ff3a2e7b1"
-        }
-      ],
-      "last_writer": {
-        "agent": "seed_tester",
-        "task_id": "T5_FIX1"
-      },
-      "files": [],
-      "failures": 1
-    },
-    "tests/test_zscore_detector.py": {
-      "kind": "test",
-      "owner": "tester",
-      "state": "verified",
-      "description": "Unit tests of ZScoreDetector from models/zscore_detector.py in tests/test_zscore_detector.py, through the declared interface only.",
+      "description": "Unit tests of generate_signal, inject_anomaly from data/synthetic_telemetry.py in tests/test_synthetic_telemetry.py, through the declared interface only.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "T7"
+        "task_id": "D2_3"
       },
       "files": [],
       "failures": 0
     },
-    "tests/test_ensemble_detector.py": {
+    "tests/test_rank_calibrated_detector.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of RandomSubspaceEnsemble from models/ensemble_detector.py in tests/test_ensemble_detector.py, through the declared interface only.",
-      "attempts": 2,
+      "description": "Unit tests of RankCalibratedDetector from detectors/rank_calibrated_detector.py in tests/test_rank_calibrated_detector.py, through the declared interface only.",
+      "attempts": 1,
       "history": [
         {
-          "task_id": "D1_2",
+          "task_id": "D2_5",
           "issues": [
-            "Pytest failure:\n__________________________________________________________________________________________________________________________________ test_init_determinism_and_attributes ___________________________________________________________________________________________________________________________________\ntests\\test_ensemble_detector.py:41: in test_init_determinism_and_attributes\nassert isinstance(idx, int)\nE assert False\nE + where False = isinstance(np.int64(0), int)\n___________________________________________________________________________________________________________________________________ test_predict_output_shape_and_type ____________________________________________________________________________________________________________________________________\ntests\\test_ensemble_detector.py:58: in test_predict_output_shape_and_type\nassert len(prediction) == N_TIMESTEPS\nE asse"
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_detects_injected_anomalies _____________________________________________________________________________________________________________________________________\ntests\\test_rank_calibrated_detector.py:188: in test_detects_injected_anomalies\nassert detected > 0, (\nE AssertionError: Detector found zero anomalies despite strong injected spikes\nE assert 0 > 0\nFAILED tests\\test_rank_calibrated_detector.py::test_detects_injected_anomalies - AssertionError: Detector found zero anomalies despite strong injected spikes\n1 failed, 15 passed in 6.95s"
           ],
-          "version": "85f461be6561"
-        },
-        {
-          "task_id": "D1_2",
-          "issues": [
-            "Pytest failure:\n___________________________________________________________________________________________________________________________________ test_predict_output_shape_and_type ____________________________________________________________________________________________________________________________________\ntests\\test_ensemble_detector.py:39: in test_predict_output_shape_and_type\nassert len(prediction) == n_timesteps\nE assert 12 == 100\nE + where 12 = len([False, False, False, False, False, False, ...])\n_______________________________________________________________________________________________________________________________________ test_detect_obvious_anomaly _______________________________________________________________________________________________________________________________________\ntests\\test_ensemble_detector.py:53: in test_detect_obvious_anomaly\nassert bool(predic"
-          ],
-          "version": "9cc04643ffb9"
-        },
-        {
-          "task_id": "D1_2",
-          "issues": [
-            "Pytest failure:\n___________________________________________________________________________________________________________________________________ test_predict_output_shape_and_type ____________________________________________________________________________________________________________________________________\ntests\\test_ensemble_detector.py:40: in test_predict_output_shape_and_type\nassert len(prediction) == N_TIMESTEPS\nE assert 12 == 1000\nE + where 12 = len([False, False, False, False, False, False, ...])\n_______________________________________________________________________________________________________________________________________ test_detect_obvious_anomaly _______________________________________________________________________________________________________________________________________\ntests\\test_ensemble_detector.py:54: in test_detect_obvious_anomaly\nassert bool(predi"
-          ],
-          "version": "aeffb47e9c94"
+          "version": "b6371868b746"
         }
       ],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "R2_1"
+        "task_id": "D2_5_FIX1"
       },
       "files": [],
-      "failures": 3
+      "failures": 1
     },
-    "tests/test_evaluator.py": {
+    "tests/test_subspace_base_detector.py": {
       "kind": "test",
       "owner": "tester",
       "state": "verified",
-      "description": "Unit tests of evaluate_metrics from evaluation/evaluator.py in tests/test_evaluator.py, through the declared interface only.",
+      "description": "Unit tests of SubspaceBaseDetector from detectors/subspace_base_detector.py in tests/test_subspace_base_detector.py, through the declared interface only.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_6"
+      },
+      "files": [],
+      "failures": 0
+    },
+    "tests/test_random_subspace_ensemble.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "written",
+      "description": "Unit tests of RandomSubspaceEnsemble from detectors/random_subspace_ensemble.py in tests/test_random_subspace_ensemble.py, through the declared interface only.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "D2_8",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________________ test_predict_returns_correct_length ___________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:58: in test_predict_returns_correct_length\nassert len(labels) == n_samples\nE assert 8 == 200\nE + where 8 = len([0, 0, 0, 1, 0, 0, ...])\n___________________________________________________________________________________________________________________________________ test_predict_returns_binary_values ____________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:69: in test_predict_returns_binary_values\nassert len(labels) == 200\nE "
+          ],
+          "version": "d4348ec0800b"
+        },
+        {
+          "task_id": "D2_8",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________________ test_predict_returns_correct_length ___________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:51: in test_predict_returns_correct_length\nassert len(labels) == len(test_signal[0])\nE assert 8 == 200\nE + where 8 = len([0, 0, 0, 1, 0, 0, ...])\nE + and 200 = len([0.18905338179353307, -0.5227484414807474, -0.41306354339189344, -2.4414673826398556, 1.799707382720902, 1.1441658720372287, ...])\n___________________________________________________________________________________________________________________________________ test_predict_returns_binary_values ___________________________________________________________________________________"
+          ],
+          "version": "8069aa6017e4"
+        },
+        {
+          "task_id": "D2_8",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_predict_detects_anomalies ______________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:91: in test_predict_detects_anomalies\nassert anomaly_detected > 0, 'No anomaly channels detected'\nE AssertionError: No anomaly channels detected\nE assert 0 > 0\n_____________________________________________________________________________________________________________________________________ test_score_higher_at_anomalies ______________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:142: in test_score_higher_at_anomalies\nassert "
+          ],
+          "version": "4a5b9451565f"
+        },
+        {
+          "task_id": "R4_2",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________________ test_predict_returns_correct_length ___________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:57: in test_predict_returns_correct_length\nassert len(labels) == n_samples\nE assert 8 == 200\nE + where 8 = len([0, 0, 0, 1, 0, 0, ...])\n___________________________________________________________________________________________________________________________________ test_predict_returns_binary_values ____________________________________________________________________________________________________________________________________\ntests\\test_random_subspace_ensemble.py:67: in test_predict_returns_binary_values\nassert len(labels) == 200\nE "
+          ],
+          "version": "42c1f52f0d49"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "R4_2_FIX1"
+      },
+      "files": [],
+      "failures": 0
+    },
+    "tests/test_metrics.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of windows_to_binary, scores_to_flat, flags_to_binary, compute_f1, compute_precision, compute_recall, compute_auc, labels_to_binary from evaluation/metrics.py in tests/test_metrics.py, through the declared interface only.",
       "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_tester",
-        "task_id": "T11"
+        "task_id": "D2_10"
       },
       "files": [],
       "failures": 0
@@ -219,7 +318,7 @@
     "results.csv": {
       "kind": "data",
       "owner": null,
-      "state": "verified",
+      "state": "spec",
       "description": "",
       "attempts": 0,
       "history": [],
@@ -242,8 +341,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Wstęp — Wprowadzenie do problemu detekcji anomalii w danych fizjologicznych, sformułowanie tezy pracy oraz określenie celów i zakresu.",
-      "attempts": 1,
+      "description": "Wstęp i problem badawczy — Definicja problemu detekcji anomalii w wielokanałowej telemetrii fizjologicznej, cel pracy, teza badawcza, zakres i struktura pracy.",
+      "attempts": 3,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -253,25 +352,12 @@
       "kind": "section",
       "owner": "writer",
       "state": "verified",
-      "description": "Wprowadzenie do problemu — Znaczenie monitorowania stanu fizjologicznego człowieka i wyzwania związane z anomaliami w wielokanałowej telemetrii.",
+      "description": "Kontekst i motywacja — Znaczenie monitoringu fizjologicznego, problem wielokanałowej telemetrii, wyzwanie detekcji anomalii w warunkach zanieczyszczenia danych.",
       "attempts": 0,
-      "history": [
-        {
-          "task_id": "V1_1",
-          "issues": [
-            "Rozdział 1 ma tylko 958 słów, co jest nieadekwatnie krótkie dla rozdziału wstępnego pracy magisterskiej. Sekcja 1.1 (Wprowadzenie do problemu) liczy 234 słowa, 1.2 (Cel i teza) 335 słów, a 1.3 (Struktura pracy) 304 słowa. Żadna z nich nie osiąga minimalnej zalecanej długości (800-1100 słów). Rozdział wprowadzający powinien szerzej motywować problem, definiować kluczowe pojęcia oraz uzasadniać wybór metody. — Rozszerzyć sekcję 1.1 o szczegółowe omówienie wyzwań detekcji anomalii w danych medycznych (np. klasa nierównowagi, brak etykiet, koszt błędów typu I i II). W sekcji 1.2 dokładniej opisać kryteria sukcesu oraz hipotyzę badawczą, wskazując, dlaczego F1-score jest miarą kluczową w kontekście klinicznym. W sekcji 1.3 krótko opisać, co zawiera każdy kolejny rozdział, aby czytelnik zrozumiał strukturę pracy."
-          ]
-        },
-        {
-          "task_id": "V2_1",
-          "issues": [
-            "W sekcji 1.1 pojawia się zdanie: 'Badania w tym obszarze, opisane m.in. w przeglądzie metodyk wykrywania anomalii \\cite{yuan2022trustworthy}, wskazują, że nowoczesne modele... często wymagają dużej ilości danych uczących...'. Praca ma strukturę pięciu rozdziałów, w której rozdział 2 ('Stan wiedzy') jest dedykowany przeglądowi literatury. Cytowanie szczegółowych wyników i wniosków z konkretnych prac naukowych we Wstępie (rozdział 1) jest niedopuszczalne pod względem konwencji akademickiej dla pracy magisterskiej; Wstęp powinien ogólnie sformułować problem i uzasadnić potrzebę badań, delegując szczegółową krytykę stanu wiedzy do rozdziału 2. — Zusunięcie konkretnego cytowania \\cite{yuan2022trustworthy} i szczegółowych wniosków z niego w sekcji 1.1. Zamiast tego należy ogólnie stwierdzić: 'W literaturze przedmiotu (rozdział 2) zidentyfikowano ograniczenia złożonych modeli głębokiego uczenia w kontekście zanieczyszczenia danych i wymaganą pojemnością zbiorów treningowych, co skłania do poszukiwania prostszych, statystycznie uziemionych alternatyw.' Szczegółowy opis pracy Yuana i in. należy przenieść do rozdziału 2."
-          ]
-        }
-      ],
+      "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "V2_1"
+        "task_id": "D2_12"
       },
       "files": [],
       "failures": 0
@@ -280,25 +366,12 @@
       "kind": "section",
       "owner": "writer",
       "state": "verified",
-      "description": "Cel i teza pracy — Formalne określenie celu pracy, hipotezy badawczej oraz kryterium sukcesu.",
+      "description": "Cel pracy i teza badawcza — Formułacja celu: opracowanie odpornego detektora opartego na komitecie losowych podprzestrzeni; sformułowanie tezy o przewadze nad detektorem TRACE-C.",
       "attempts": 0,
-      "history": [
-        {
-          "task_id": "V1_1",
-          "issues": [
-            "Rozdział 1 ma tylko 958 słów, co jest nieadekwatnie krótkie dla rozdziału wstępnego pracy magisterskiej. Sekcja 1.1 (Wprowadzenie do problemu) liczy 234 słowa, 1.2 (Cel i teza) 335 słów, a 1.3 (Struktura pracy) 304 słowa. Żadna z nich nie osiąga minimalnej zalecanej długości (800-1100 słów). Rozdział wprowadzający powinien szerzej motywować problem, definiować kluczowe pojęcia oraz uzasadniać wybór metody. — Rozszerzyć sekcję 1.1 o szczegółowe omówienie wyzwań detekcji anomalii w danych medycznych (np. klasa nierównowagi, brak etykiet, koszt błędów typu I i II). W sekcji 1.2 dokładniej opisać kryteria sukcesu oraz hipotyzę badawczą, wskazując, dlaczego F1-score jest miarą kluczową w kontekście klinicznym. W sekcji 1.3 krótko opisać, co zawiera każdy kolejny rozdział, aby czytelnik zrozumiał strukturę pracy."
-          ]
-        },
-        {
-          "task_id": "V2_1",
-          "issues": [
-            "Sekcja 1.2 formułuje kryterium sukcesu, wskazując, że 'kluczową metryką rozstrzygającą o prawdziwości hipotezy jest miara F1-score', oraz wymienia precyzję i czułość jako metryki pomocnicze. Nie wskazuje jednak wprost, że metryki te stanowią formalny zestaw 'metrics' przyjęty do oceny, ani nie odnosi się do faktu, że F1-score jest jedyną metryką rozstrzygającą o statusie hipotezy (potwierdzenia/obalenia), podczas gdy pozostałe służą analizie mechanizmu. Tekst sugeruje równorzędność metryk w kontekście weryfikacji, co jest niezgodne z definicją hipotezy badawczej, gdzie F1 jest kryterium 'better: higher'. — W sekcji 1.2 należy jednoznacznie rozdzielić kryterium rozstrzygające (F1-score) od metryk diagnostycznych (precision, recall). Należy dodać zdanie: 'Głównym kryterium oceny poprawności hipotezy będzie wartość F1-score. Pozostałe metryki (precyzja i czułość) posłużą do interpretacji mechanizmu działania metody i analizy błędów typów I i II, ale nie będą rozstrzygały o potwierdzeniu lub obaleniu tezy badawczej.'"
-          ]
-        }
-      ],
+      "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "V2_1"
+        "task_id": "D2_12"
       },
       "files": [],
       "failures": 0
@@ -307,19 +380,26 @@
       "kind": "section",
       "owner": "writer",
       "state": "verified",
-      "description": "Struktura pracy — Skrócony opis zawartości kolejnych rozdziałów dyplomu.",
+      "description": "Zakres i metodologia badań — Zakres eksperymentów na danych syntetycznych, powtarzalność, metryki oceny, kryterium sukcesu.",
       "attempts": 0,
-      "history": [
-        {
-          "task_id": "V1_1",
-          "issues": [
-            "Rozdział 1 ma tylko 958 słów, co jest nieadekwatnie krótkie dla rozdziału wstępnego pracy magisterskiej. Sekcja 1.1 (Wprowadzenie do problemu) liczy 234 słowa, 1.2 (Cel i teza) 335 słów, a 1.3 (Struktura pracy) 304 słowa. Żadna z nich nie osiąga minimalnej zalecanej długości (800-1100 słów). Rozdział wprowadzający powinien szerzej motywować problem, definiować kluczowe pojęcia oraz uzasadniać wybór metody. — Rozszerzyć sekcję 1.1 o szczegółowe omówienie wyzwań detekcji anomalii w danych medycznych (np. klasa nierównowagi, brak etykiet, koszt błędów typu I i II). W sekcji 1.2 dokładniej opisać kryteria sukcesu oraz hipotyzę badawczą, wskazując, dlaczego F1-score jest miarą kluczową w kontekście klinicznym. W sekcji 1.3 krótko opisać, co zawiera każdy kolejny rozdział, aby czytelnik zrozumiał strukturę pracy."
-          ]
-        }
-      ],
+      "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "V1_1"
+        "task_id": "D2_12"
+      },
+      "files": [],
+      "failures": 0
+    },
+    "thesis.md#ch1.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Struktura pracy — Krótki opis rozdziałów i logiki wykładu.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_12"
       },
       "files": [],
       "failures": 0
@@ -328,8 +408,8 @@
       "kind": "chapter",
       "owner": "writer",
       "state": "verified",
-      "description": "Stan wiedzy — Przegląd współczesnych metod detekcji anomalii oraz analiza ich ograniczeń w kontekście telemetrii fizjologicznej.",
-      "attempts": 1,
+      "description": "Przegląd metod detekcji anomalii — Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej, w tym podejścia komitetowe i podprzestrzenne.",
+      "attempts": 2,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -339,12 +419,12 @@
       "kind": "section",
       "owner": "writer",
       "state": "verified",
-      "description": "Metody głębokiego uczenia — Omówienie metod opartych na sieciach LSTM i autoenkoderach (malhotra2016lstmbased, zhang2025encodethende) oraz ich ograniczeń obliczeniowych.",
+      "description": "Metody statystyczne detekcji anomalii — Detektory oparte na wartości Z, MAD, rozkładach normalnych; wady w kontekście wielokanałowym i zanieczyszczonych danych.",
       "attempts": 0,
       "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "T2"
+        "task_id": "R1_4"
       },
       "files": [],
       "failures": 0
@@ -353,12 +433,12 @@
       "kind": "section",
       "owner": "writer",
       "state": "verified",
-      "description": "Metody statystyczne i komitetowe — Analiza metod statystycznych, w tym podejść do analizy podprzestrzeni (bacher2021nonparametri) i detekcji w warunkach zanieczyszczeń (ozbek2026robustness).",
+      "description": "Metody oparte na uczeniu maszynowym — Autoenkodery, LSTM (EncDec-AD), Isolation Forest, SPINEX; mocne i słabe strony w detekcji anomalii czasowych.",
       "attempts": 0,
       "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "T2"
+        "task_id": "R1_4"
       },
       "files": [],
       "failures": 0
@@ -367,12 +447,12 @@
       "kind": "section",
       "owner": "writer",
       "state": "verified",
-      "description": "Statystyczne detektory bazowe — Przegląd klasycznych metod statystycznych, w tym Z-score i odchylenia standardowego, jako punktów odniesienia.",
+      "description": "Detekcja anomalii w telemetrii wielokanałowej — Przegląd metod dla danych wielokanałowych: TRACE-C, STAGER, RADTD; problemy skalowania i odporności.",
       "attempts": 0,
       "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "T2"
+        "task_id": "R1_4"
       },
       "files": [],
       "failures": 0
@@ -381,12 +461,26 @@
       "kind": "section",
       "owner": "writer",
       "state": "verified",
-      "description": "Zapotrzebowanie na lekkie metody — Uzasadnienie potrzeby rozwoju metod odpornych, a jednocześnie obliczeniowo efektywnych, dla zastosowań medycznych.",
+      "description": "Komitety i metody podprzestrzenne — Random Subspace, ensembles detektorów, adaptacyjne ważenie; luka badawcza w kontekście telemetrii fizjologicznej.",
       "attempts": 0,
       "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "T2"
+        "task_id": "R1_4"
+      },
+      "files": [],
+      "failures": 0
+    },
+    "thesis.md#ch2.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Odporność na zanieczyszczenie danych treningowych — Wpływ anomalii w danych treningowych na skuteczność detektorów; podejścia radzenia sobie z kontaminacją.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R1_4"
       },
       "files": [],
       "failures": 0
@@ -394,9 +488,9 @@
     "thesis.md#ch3": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "verified",
-      "description": "Metodyka — Opis zaproponowanej metody komitetu losowych podprzestrzeni oraz rozwiązania bazowego (Z-score).",
-      "attempts": 1,
+      "state": "failed",
+      "description": "Propozycja metody: komitet losowych podprzestrzeni — Szczegółowy opis proponowanego detektora, algorytmu ważenia i rozwiązania bazowego.",
+      "attempts": 2,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -405,26 +499,13 @@
     "thesis.md#ch3.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "verified",
-      "description": "Generacja danych syntetycznych — Opis modelu generatywnego dla wielokanałowej telemetrii fizjologicznej i procedury wstrzykiwania anomalii.",
+      "state": "failed",
+      "description": "Architektura komitetu losowych podprzestrzeni — Konceptia: losowy podzbiór kanałów dla każdego podwykładnika, budowa komitetu, rola różnorodności podprzestrzeni.",
       "attempts": 0,
-      "history": [
-        {
-          "task_id": "V1_2",
-          "issues": [
-            "Seksja 3.1 (Generacja danych syntetycznych) ma zaledwie 456 słów, co jest znacznie poniżej wytycznej minimalnej (800 słów) dla rozdziału metodycznego pracy magisterskiej. Brak szczegółowego opisu parametrów generowania szumu (np. konkretny rozkład, amplitudy sygnałów sinusoidalnych, dokładna metoda wstrzykiwania anomalii), co uniemożliwia pełną reprodukowalność eksperymentu przez czytelnika. — Rozszerz opis procedury generacyjnej o konkretne parametry (np. amplitudy komponentów sinusoidalnych, rozkład szumu białego, dokładną procedurę wstrzykiwania impulsów anomalii), a także uzasadnij wybór liczby kanałów (12) i długości serii (1000 kroków) w kontekście realnej telemetrii fizjologicznej."
-          ]
-        },
-        {
-          "task_id": "V2_2",
-          "issues": [
-            "The pipeline description and the figure caption (Rysunek~\\ref{fig:pipeline}) incorrectly state that the decision is based on the 'Średnia komitetowa $A_t$' (committee average) being compared to the threshold. However, Section 3.3 explicitly defines the decision rule as $d_t = 1$ if $A_t > \\tau$, where $A_t = \\frac{1}{M} \\sum S_{m,t}$ and $S_{m,t} = \\max_{c \\in S_m} |Z_{c,t}|$. While mathematically consistent in the text, the phrasing 'Średnia komitetowa' implies a simple average of raw Z-scores or detector outputs, which is ambiguous compared to the defined 'average of max absolute Z-scores'. More critically, the text in 3.3 says 'Agregacja informacji... realizowana tutaj poprzez uśrednianie ekstremalnych wartości statystyki Z' but the equation defines $A_t$ as the mean of the maxima. The discrepancy is in the interpretation of 'average'. However, the main issue is that the figure shows a generic 'Average' step, which is technically $A_t$, but the text in the introduction of Chapter 3 and the figure caption should be precise. Actually, looking closer at 3.2, the baseline aggregates channels to a 1D signal (average). The proposed method does NOT average channels first; it computes Z per channel, takes max per subspace, then averages those maxima. The figure is generic enough. \n\nLet's look for a stronger issue.\n\nIn Section 3.1, it states: \"Liczba anomalii w jednym odcinku sygnału wynosi 20.\" and \"Amplituda impulsu jest losowana... zapewniającą, że odchylenie od normy jest wielokrotnie większe od odchylenia standardowego szumu bazowego\". \n\nIn Section 3.2, the baseline Z-score detector is described as aggregating channels to a 1D signal (average) BEFORE computing Z-score? \nText: \"W pracy zastosowano detekcję opartą na agregacji kanałów do jednego sygnału jednowymiarowego (średnia z kanałów)... Detekcja anomalii sprowadza się do progu...\" and the formula for $Z_t$ uses $x_t$. If $x$ is the aggregated signal, then the baseline computes Z-score on the *mean* of the channels.\n\nIn Section 3.3, the proposed method computes $Z_{c,t}$ for each channel independently, then takes max over subspaces.\n\nThe results show the ensemble method has significantly better F1 (0.253 vs 0.070) and Recall (0.15 vs 0.039) but lower Precision (0.88 vs 0.54). Wait, the precision of the ensemble is HIGH (0.88) while the baseline is low (0.54). This suggests the ensemble is very accurate when it predicts positive, but misses many (low recall). The baseline is very noisy (low precision) but also misses (low recall). \n\nIs there a contradiction?\nThe text in 3.1 says the amplitude is \"significantly larger than the standard deviation of the base noise\" and \"enables absolute identification of anomalies by statistical detectors\". \nHowever, the results show very low recall for both methods (15% for ensemble, 4% for baseline). If the anomalies were 'absolutely identifiable' by a simple Z-score with a threshold of 3.0 (which corresponds to a 99.7% confidence interval), we would expect a much higher recall. A recall of 15% means 85% of anomalies are missed. This contradicts the claim in 3.1 that the generated anomalies are designed for \"bezwarunkową identyfikację anomalii przez detektory statystyczne\" (unconditional identification by statistical detectors). \n\nThe problem is that the text overpromises the ease of detection for the synthetic data, implying it should be 'easy' or 'unconditional', but the results show that even the proposed method misses 85% of anomalies. This is a `contradicts_results` issue regarding the characterization of the experiment's difficulty/ground truth properties in the Methodology chapter.\n\nAdditionally, the baseline description in 3.2 says it uses \"rolling statistics\" and \"average of channels\". If the baseline averages 12 channels, and an anomaly is a spike in ONE channel (as implied by 'local anomalies' in 3.3: \"anomalia wpływająca na wybraną grupę sensorów\"), the average would dilute the spike significantly. 12 channels, spike in 1. The average Z-score might not exceed 3.0 if the noise in the other 11 channels masks it or if the spike amplitude is not high enough relative to the variance of the *average* signal. The variance of the average of uncorrelated noise is $\\sigma^2/12$. So the Z-score of the average would be larger by a factor of $\\sqrt{12}$? No. If $x_{avg} = \\frac{1}{12}\\sum x_c$, the mean is the same, but the std is $\\sigma/\\sqrt{12}$. So $Z_{avg} = \\frac{x_{avg} - \\mu}{\\sigma/\\sqrt{12}}$. If one channel spikes by $A$, $x_{avg}$ increases by $A/12$. The Z-score increase is $\\frac{A/12}{\\sigma/\\sqrt{12}} = \\frac{A}{\\sigma \\sqrt{12}}$. If $A/\\sigma$ is large (e.g. 10), the Z-score is $10/3.46 \\approx 2.8$, which is below the threshold of 3.0. This explains the low recall of the baseline. The text in 3.1 claims the amplitude is \"wielokrotnie większe\" (multiple times larger) than std, but doesn't specify how many times. If it's only 2-3 times, the baseline will fail. The ensemble takes the max, so it sees the full spike in that channel, hence higher recall. \n\nThe issue is the phrasing in 3.1: \"umożliwia bezwarunkową identyfikację anomalii\" (enables unconditional identification). This is false given the results (85% miss rate for the proposed method). The anomalies are not 'unconditionally' identifiable by any method, especially not the baseline. The text should accurately reflect that the synthetic setup tests the *ability* of the methods to detect, not that the anomalies are trivially detectable by design.\n\nAlso, Section 3.2 describes the baseline as aggregating channels to a 1D signal. This is a specific implementation detail. Is this a standard Z-score baseline? A standard Z-score detector on multivariate data would likely compute Z for each channel independently and then combine them (e.g., max, mean, or Mahalanobis). Defining the baseline as '1D Z-score on channel average' is a very specific and weak baseline. The thesis statement compares 'Random Subspace Ensembles' vs 'Static 1D Z-score detector'. This is valid if that is the defined baseline. However, the text in 3.2 justifies this by saying it is a 'classical example'. Calling a 'mean-of-channels Z-score' a 'classical example' of Z-score detection is misleading. The classical Z-score for multivariate data is often per-channel. This makes the baseline artificially weak, which is a methodological weakness. \n\nFinding: `edit_section` in ch3, section 3.2. The characterization of the baseline as 'classical' and '1D average' needs to be more precise or justified as a 'reduction-based' baseline, not 'the' classical Z-score. The phrase 'klasyczny przykład heurystycznego algorytmu' is vague. More importantly, the claim in 3.1 about 'unconditional identification' is contradicted by the results.\n\nLet's check the 'unconditional identification' claim again. \"Taka amplituda zapewnia, że odchylenie od normy jest wielokrotnie większe od odchylenia standardowego szumu bazowego, co umożliwia bezwarunkową identyfikację anomalii przez detektory statystyczne\". \nResults: Ensemble Recall = 0.15. Baseline Recall = 0.04. \nThis is NOT unconditional identification. It is difficult identification. The text misrepresents the nature of the synthetic data difficulty. This is a `contradicts_results` issue (the text claims the setup allows easy/unconditional detection, but results show poor performance).\n\nAnother point: The figure `fig:pipeline` is in Section 3.1 (or start of 3). The text says \"Schemat... przedstawiono na Rysunku...\". This is fine. \n\nSection 3.1: \"Liczba anomalii... 20\". Total time steps 1000. Anomaly rate 2%. \nSection 3.3: \"Liczba wymiarów... 6 dla C=12\". \n\nLet's look at the language. \"Rozdział ten przedstawia...\" (Chapter 3 intro). \n\nThe main blocking issue is the contradiction between the claim of 'unconditional identification' in 3.1 and the low recall in the results. The methodology chapter sets the stage for the experiment. If it claims the anomalies are easy to detect, it invalidates the interpretation of the results in Chapter 4/5 (where one might expect near-perfect scores if the claim was true, or one might question the methods if they fail 'easy' data). Since the methods fail, the data is not 'easy' in the sense of 'unconditional detection' by simple stats. The text must be corrected to say the amplitude is large *relative to noise* to *allow* detection by methods that properly model the channel independence (like the ensemble), but not necessarily by all statistical methods (like the averaging baseline).\n\nFix: Rewrite the sentence in 3.1 about 'unconditional identification' to be more modest, e.g., \"The amplitude is chosen to be significantly larger than the noise standard deviation, allowing detection by methods capable of isolating anomalous channels, while posing a challenge for methods that aggregate all channels.\" \n\nSecond finding: The baseline description in 3.2. \"W pracy zastosowano detekcję opartą na agregacji kanałów do jednego sygnału jednowymiarowego (średnia z kanałów)...\". This is a valid baseline, but calling it 'classical' is problematic. The standard Z-score for time series is per-channel. The 'mean Z-score' is a specific variant. The text should clarify that this is a 'channel-averaged Z-score' baseline to highlight the difference in dimensionality reduction strategy, which is the core of the thesis (ensemble vs 1D reduction). If it's just presented as 'the Z-score method', it implies this is the standard definition, which is incorrect for multivariate data. This is a `minor` issue or `blocking` if it misleads the reader about the state of the art. Given the thesis statement is about 'Random Subspace' vs 'Static 1D', the distinction is crucial. The text should explicitly label it as 'Channel-Averaged Z-Score (CAZS)' or similar to distinguish from 'Per-Channel Z-Score'.\n\nHowever, the most severe issue is the 'unconditional identification' claim.\n\nAlso, check Section 3.3. \"Agregacja informacji... realizowana tutaj poprzez uśrednianie ekstremalnych wartości statystyki Z\". \nEquation: $A_t = \\frac{1}{M} \\sum S_{m,t}$ where $S_{m,t} = \\max |Z|$. \nThis is correct. \n\nIs there any code bug? \nResults: \nEnsemble F1: 0.25, Precision: 0.89, Recall: 0.15. \nIf Precision is 0.89, it means when it says 'anomaly', it is right 89% of the time. \nIf Recall is 0.15, it finds 15% of anomalies. \nThis implies the method is very conservative. \nBaseline: Precision 0.54, Recall 0.04. \nThis is very noisy and misses most.\n\nThe discrepancy in 3.1 regarding 'unconditional identification' is the main text/number contradiction.\n\nAnother potential issue: Section 3.2 mentions \"rolling statistics\" and complexity $O(T)$. This is a valid implementation detail. \n\nSection 3.1: \"Wektor etykiet przyjmuje wartość 1.0 dla kroków, w których występuje anomalia\". \n\"Liczba anomalii... 20\". \nDoes 'anomaly' refer to the 20 spikes, or the duration? \n\"Każda anomalia jest modelowana jako impuls amplitudowy (spike) o krótkim czasie trwania.\" \nIf a spike has a duration, how many steps are labeled 1? \nUsually, a 'spike' is 1 step. If it has 'short duration', maybe 5 steps? \nIf 20 anomalies * 5 steps = 100 steps labeled 1 out of 1000. \nPrecision/Recall are calculated on these labels. \nIf the text says 'Liczba anomalii... 20' but implies 100 labeled steps, the metric calculation depends on the definition of an 'event' vs 'point'. \nStandard F1 is point-wise. \nIf the text is ambiguous about the duration of the spike, it is a minor clarity issue. \n\"impuls ... o krótkim czasie trwania\". \nIt should specify the duration (e.g., 1-3 steps). \n\nLet's focus on the 'unconditional identification' claim as the primary blocking finding. \n\nAlso, the title of Chapter 3 is 'Metodyka' (Methodology). It covers Data Generation, Baseline, and Proposed Method. \nStructure is fine. \n\nOne more check: The abstract says \"The results clearly confirm the research hypothesis... ensemble method achieves significantly higher F1\". \nThesis statement: \"...skuteczniej (wyższy F1-score)\". \nResults: 0.253 vs 0.070. This is supported. \n\nThe contradiction is in the *premise* set up in the Methodology (3.1) that the data is set up for 'unconditional identification'. This makes the poor performance of the baseline (and the 'only' 15% recall of the ensemble) surprising or contradictory to the stated design intent. If the design intent was 'easy detection', why does the ensemble only get 15%? It suggests the 'unconditional' claim is false. \n\nFix for 3.1: Replace 'umożliwia bezwarunkową identyfikację' with a more accurate statement like 'umożliwia detekcję przez metody zdolne do izolacji sygnału w pojedynczych kanałach, jednocześnie stanowiąc wyzwanie dla metod opartych na agregacji'.\n\nIs there a `missing_literature` in ch3? \nCh3 is Methodology. It defines the methods. It doesn't need to cite the literature for the *implementation* details (unless comparing to specific papers' implementations of Z-score or Random Subspaces). The literature chapter (Ch2) is for that. However, if the method 'Random Subspace Ensemble' is a known concept (e.g., from Bacher 2021), it should be cited in 3.3 or the text should note that this work adapts the concept from [bacher2021nonparametri]. The prompt says the writer uses the provided literature. \nIn 3.3, the method is described as 'zaproponowano...'. It does not cite Bacher 2021. \nIf the method is novel, it's fine. If it's an adaptation, it should be cited. \nGiven `literature` includes `bacher2021nonparametri` (Subspace Analysis... Ensembles), it is highly likely the thesis builds on or compares to this. \nChapter 3 should probably mention the theoretical basis. \nHowever, Chapter 2 is 'Stan wiedzy' (Literature). Usually, Methodology describes the *proposed* method in detail, referencing the literature if it's an adaptation. If the thesis claims to *propose* a new method, it's fine. If it's a standard method, it should be attributed. \nThe abstract says \"zaproponowano i zaimplementowano nową metodę\". \nIf it is 'new', citing Bacher might be a contradiction (if Bacher did it before). \nBut Bacher is 'Non-Parametric Subspace Analysis... Ensembles'. It's related. \nThe thesis should clarify in 3.3 if this is a novel contribution or an application of existing techniques. \nSince `thesis_statement` says \"Komitet... wykrywa... skuteczniej\", it implies a comparison. \nI will flag a `missing_literature` or `edit_section` in 3.3 to ensure the relationship with existing subspace ensemble work (Bacher) is clarified, to avoid claiming novelty for a standard technique if it isn't. Or, if it is novel, why wasn't Bacher cited as related work in Ch3? \nActually, the literature is in Ch2. Ch3 should reference Ch2 if relevant. \nI will add a finding that Section 3.3 should explicitly state how the proposed method relates to the subspace ensemble approaches discussed in Chapter 2 (specifically `bacher2021nonparametri`) to ensure proper attribution or differentiation. \n\nWait, the prompt says `where` for `missing_literature` is `thesis.md#ch<N>`. \nIf I put it in Ch3, it means Ch3 is missing the comparison/attribution. \n\nLet's refine the 'unconditional' finding. It is `edit_section` in 3.1. \n\nFinal list:\n1. `edit_section` in 3.1: Contradiction between 'unconditional identification' claim and low recall results.\n2. `edit_section` in 3.2: Mischaracterization of the baseline as 'classical Z-score' when it is specifically 'channel-averaged Z-score', which is a specific and weak variant. This needs to be explicit to justify the comparison.\n3. `edit_section` in 3.3: Lack of attribution/differentiation regarding subspace ensembles. Should reference `bacher2021nonparametri` (from Ch2) to clarify novelty or adaptation. — 1. In Section 3.1, revise the sentence stating that the amplitude 'enables unconditional identification of anomalies by statistical detectors'. Replace it with a statement that the amplitude is significantly larger than the noise, allowing detection by methods that exploit channel independence (like the proposed ensemble), while noting that it poses a challenge for methods that aggregate channels (like the baseline), consistent with the observed recall rates. 2. In Section 3.2, explicitly define the baseline as a 'Channel-Averaged Z-Score' (or similar specific name) and clarify that this is a specific 1D reduction strategy chosen to highlight the limitations of static dimensionality reduction, rather than describing it as the general 'classical Z-score' method, which is ambiguous for multivariate data. 3. In Section 3.3, add a sentence referencing the related work on subspace ensembles (e.g., citing Bacher et al. from Chapter 2) to clarify whether this work proposes a novel variant or applies existing concepts to physiological telemetry."
-          ]
-        }
-      ],
+      "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "V2_2"
+        "task_id": "R6_3"
       },
       "files": [],
       "failures": 0
@@ -432,26 +513,13 @@
     "thesis.md#ch3.2": {
       "kind": "section",
       "owner": "writer",
-      "state": "verified",
-      "description": "Metoda bazowa: Z-score — Opis algorytmu detekcji anomalii opartej na statystykach Z-score w oknie czasowym.",
+      "state": "failed",
+      "description": "Podstawowy detektor podprzestrzenny (rolling median/MAD) — Detektor robust-z wewnątrz podprzestrzeni: obliczanie residuów, skalowanie MAD, wyznaczanie progów.",
       "attempts": 0,
-      "history": [
-        {
-          "task_id": "V1_2",
-          "issues": [
-            "Seksja 3.2 (Metoda bazowa: Z-score) ma 463 słowa, co jest poniżej wytycznej (800 słów). Opis jest zbyt ogólnikowy i nie przedstawia szczegółów implementacyjnych (np. jak dokładnie obliczane są statystyki w oknie, jaka jest złożoność obliczeniowa), co jest wymagane w rozdziale metodycznym. — Dodaj szczegółowy opis algorytmu obliczania statystyk w oknie ruchomym (rolling mean/std), omów złożoność obliczeniową metody oraz uzasadnij wybór parametru okna (W=60) i progu (τ=3.0) na podstawie analizy właściwości statystycznych danych."
-          ]
-        },
-        {
-          "task_id": "V2_2",
-          "issues": [
-            "The pipeline description and the figure caption (Rysunek~\\ref{fig:pipeline}) incorrectly state that the decision is based on the 'Średnia komitetowa $A_t$' (committee average) being compared to the threshold. However, Section 3.3 explicitly defines the decision rule as $d_t = 1$ if $A_t > \\tau$, where $A_t = \\frac{1}{M} \\sum S_{m,t}$ and $S_{m,t} = \\max_{c \\in S_m} |Z_{c,t}|$. While mathematically consistent in the text, the phrasing 'Średnia komitetowa' implies a simple average of raw Z-scores or detector outputs, which is ambiguous compared to the defined 'average of max absolute Z-scores'. More critically, the text in 3.3 says 'Agregacja informacji... realizowana tutaj poprzez uśrednianie ekstremalnych wartości statystyki Z' but the equation defines $A_t$ as the mean of the maxima. The discrepancy is in the interpretation of 'average'. However, the main issue is that the figure shows a generic 'Average' step, which is technically $A_t$, but the text in the introduction of Chapter 3 and the figure caption should be precise. Actually, looking closer at 3.2, the baseline aggregates channels to a 1D signal (average). The proposed method does NOT average channels first; it computes Z per channel, takes max per subspace, then averages those maxima. The figure is generic enough. \n\nLet's look for a stronger issue.\n\nIn Section 3.1, it states: \"Liczba anomalii w jednym odcinku sygnału wynosi 20.\" and \"Amplituda impulsu jest losowana... zapewniającą, że odchylenie od normy jest wielokrotnie większe od odchylenia standardowego szumu bazowego\". \n\nIn Section 3.2, the baseline Z-score detector is described as aggregating channels to a 1D signal (average) BEFORE computing Z-score? \nText: \"W pracy zastosowano detekcję opartą na agregacji kanałów do jednego sygnału jednowymiarowego (średnia z kanałów)... Detekcja anomalii sprowadza się do progu...\" and the formula for $Z_t$ uses $x_t$. If $x$ is the aggregated signal, then the baseline computes Z-score on the *mean* of the channels.\n\nIn Section 3.3, the proposed method computes $Z_{c,t}$ for each channel independently, then takes max over subspaces.\n\nThe results show the ensemble method has significantly better F1 (0.253 vs 0.070) and Recall (0.15 vs 0.039) but lower Precision (0.88 vs 0.54). Wait, the precision of the ensemble is HIGH (0.88) while the baseline is low (0.54). This suggests the ensemble is very accurate when it predicts positive, but misses many (low recall). The baseline is very noisy (low precision) but also misses (low recall). \n\nIs there a contradiction?\nThe text in 3.1 says the amplitude is \"significantly larger than the standard deviation of the base noise\" and \"enables absolute identification of anomalies by statistical detectors\". \nHowever, the results show very low recall for both methods (15% for ensemble, 4% for baseline). If the anomalies were 'absolutely identifiable' by a simple Z-score with a threshold of 3.0 (which corresponds to a 99.7% confidence interval), we would expect a much higher recall. A recall of 15% means 85% of anomalies are missed. This contradicts the claim in 3.1 that the generated anomalies are designed for \"bezwarunkową identyfikację anomalii przez detektory statystyczne\" (unconditional identification by statistical detectors). \n\nThe problem is that the text overpromises the ease of detection for the synthetic data, implying it should be 'easy' or 'unconditional', but the results show that even the proposed method misses 85% of anomalies. This is a `contradicts_results` issue regarding the characterization of the experiment's difficulty/ground truth properties in the Methodology chapter.\n\nAdditionally, the baseline description in 3.2 says it uses \"rolling statistics\" and \"average of channels\". If the baseline averages 12 channels, and an anomaly is a spike in ONE channel (as implied by 'local anomalies' in 3.3: \"anomalia wpływająca na wybraną grupę sensorów\"), the average would dilute the spike significantly. 12 channels, spike in 1. The average Z-score might not exceed 3.0 if the noise in the other 11 channels masks it or if the spike amplitude is not high enough relative to the variance of the *average* signal. The variance of the average of uncorrelated noise is $\\sigma^2/12$. So the Z-score of the average would be larger by a factor of $\\sqrt{12}$? No. If $x_{avg} = \\frac{1}{12}\\sum x_c$, the mean is the same, but the std is $\\sigma/\\sqrt{12}$. So $Z_{avg} = \\frac{x_{avg} - \\mu}{\\sigma/\\sqrt{12}}$. If one channel spikes by $A$, $x_{avg}$ increases by $A/12$. The Z-score increase is $\\frac{A/12}{\\sigma/\\sqrt{12}} = \\frac{A}{\\sigma \\sqrt{12}}$. If $A/\\sigma$ is large (e.g. 10), the Z-score is $10/3.46 \\approx 2.8$, which is below the threshold of 3.0. This explains the low recall of the baseline. The text in 3.1 claims the amplitude is \"wielokrotnie większe\" (multiple times larger) than std, but doesn't specify how many times. If it's only 2-3 times, the baseline will fail. The ensemble takes the max, so it sees the full spike in that channel, hence higher recall. \n\nThe issue is the phrasing in 3.1: \"umożliwia bezwarunkową identyfikację anomalii\" (enables unconditional identification). This is false given the results (85% miss rate for the proposed method). The anomalies are not 'unconditionally' identifiable by any method, especially not the baseline. The text should accurately reflect that the synthetic setup tests the *ability* of the methods to detect, not that the anomalies are trivially detectable by design.\n\nAlso, Section 3.2 describes the baseline as aggregating channels to a 1D signal. This is a specific implementation detail. Is this a standard Z-score baseline? A standard Z-score detector on multivariate data would likely compute Z for each channel independently and then combine them (e.g., max, mean, or Mahalanobis). Defining the baseline as '1D Z-score on channel average' is a very specific and weak baseline. The thesis statement compares 'Random Subspace Ensembles' vs 'Static 1D Z-score detector'. This is valid if that is the defined baseline. However, the text in 3.2 justifies this by saying it is a 'classical example'. Calling a 'mean-of-channels Z-score' a 'classical example' of Z-score detection is misleading. The classical Z-score for multivariate data is often per-channel. This makes the baseline artificially weak, which is a methodological weakness. \n\nFinding: `edit_section` in ch3, section 3.2. The characterization of the baseline as 'classical' and '1D average' needs to be more precise or justified as a 'reduction-based' baseline, not 'the' classical Z-score. The phrase 'klasyczny przykład heurystycznego algorytmu' is vague. More importantly, the claim in 3.1 about 'unconditional identification' is contradicted by the results.\n\nLet's check the 'unconditional identification' claim again. \"Taka amplituda zapewnia, że odchylenie od normy jest wielokrotnie większe od odchylenia standardowego szumu bazowego, co umożliwia bezwarunkową identyfikację anomalii przez detektory statystyczne\". \nResults: Ensemble Recall = 0.15. Baseline Recall = 0.04. \nThis is NOT unconditional identification. It is difficult identification. The text misrepresents the nature of the synthetic data difficulty. This is a `contradicts_results` issue (the text claims the setup allows easy/unconditional detection, but results show poor performance).\n\nAnother point: The figure `fig:pipeline` is in Section 3.1 (or start of 3). The text says \"Schemat... przedstawiono na Rysunku...\". This is fine. \n\nSection 3.1: \"Liczba anomalii... 20\". Total time steps 1000. Anomaly rate 2%. \nSection 3.3: \"Liczba wymiarów... 6 dla C=12\". \n\nLet's look at the language. \"Rozdział ten przedstawia...\" (Chapter 3 intro). \n\nThe main blocking issue is the contradiction between the claim of 'unconditional identification' in 3.1 and the low recall in the results. The methodology chapter sets the stage for the experiment. If it claims the anomalies are easy to detect, it invalidates the interpretation of the results in Chapter 4/5 (where one might expect near-perfect scores if the claim was true, or one might question the methods if they fail 'easy' data). Since the methods fail, the data is not 'easy' in the sense of 'unconditional detection' by simple stats. The text must be corrected to say the amplitude is large *relative to noise* to *allow* detection by methods that properly model the channel independence (like the ensemble), but not necessarily by all statistical methods (like the averaging baseline).\n\nFix: Rewrite the sentence in 3.1 about 'unconditional identification' to be more modest, e.g., \"The amplitude is chosen to be significantly larger than the noise standard deviation, allowing detection by methods capable of isolating anomalous channels, while posing a challenge for methods that aggregate all channels.\" \n\nSecond finding: The baseline description in 3.2. \"W pracy zastosowano detekcję opartą na agregacji kanałów do jednego sygnału jednowymiarowego (średnia z kanałów)...\". This is a valid baseline, but calling it 'classical' is problematic. The standard Z-score for time series is per-channel. The 'mean Z-score' is a specific variant. The text should clarify that this is a 'channel-averaged Z-score' baseline to highlight the difference in dimensionality reduction strategy, which is the core of the thesis (ensemble vs 1D reduction). If it's just presented as 'the Z-score method', it implies this is the standard definition, which is incorrect for multivariate data. This is a `minor` issue or `blocking` if it misleads the reader about the state of the art. Given the thesis statement is about 'Random Subspace' vs 'Static 1D', the distinction is crucial. The text should explicitly label it as 'Channel-Averaged Z-Score (CAZS)' or similar to distinguish from 'Per-Channel Z-Score'.\n\nHowever, the most severe issue is the 'unconditional identification' claim.\n\nAlso, check Section 3.3. \"Agregacja informacji... realizowana tutaj poprzez uśrednianie ekstremalnych wartości statystyki Z\". \nEquation: $A_t = \\frac{1}{M} \\sum S_{m,t}$ where $S_{m,t} = \\max |Z|$. \nThis is correct. \n\nIs there any code bug? \nResults: \nEnsemble F1: 0.25, Precision: 0.89, Recall: 0.15. \nIf Precision is 0.89, it means when it says 'anomaly', it is right 89% of the time. \nIf Recall is 0.15, it finds 15% of anomalies. \nThis implies the method is very conservative. \nBaseline: Precision 0.54, Recall 0.04. \nThis is very noisy and misses most.\n\nThe discrepancy in 3.1 regarding 'unconditional identification' is the main text/number contradiction.\n\nAnother potential issue: Section 3.2 mentions \"rolling statistics\" and complexity $O(T)$. This is a valid implementation detail. \n\nSection 3.1: \"Wektor etykiet przyjmuje wartość 1.0 dla kroków, w których występuje anomalia\". \n\"Liczba anomalii... 20\". \nDoes 'anomaly' refer to the 20 spikes, or the duration? \n\"Każda anomalia jest modelowana jako impuls amplitudowy (spike) o krótkim czasie trwania.\" \nIf a spike has a duration, how many steps are labeled 1? \nUsually, a 'spike' is 1 step. If it has 'short duration', maybe 5 steps? \nIf 20 anomalies * 5 steps = 100 steps labeled 1 out of 1000. \nPrecision/Recall are calculated on these labels. \nIf the text says 'Liczba anomalii... 20' but implies 100 labeled steps, the metric calculation depends on the definition of an 'event' vs 'point'. \nStandard F1 is point-wise. \nIf the text is ambiguous about the duration of the spike, it is a minor clarity issue. \n\"impuls ... o krótkim czasie trwania\". \nIt should specify the duration (e.g., 1-3 steps). \n\nLet's focus on the 'unconditional identification' claim as the primary blocking finding. \n\nAlso, the title of Chapter 3 is 'Metodyka' (Methodology). It covers Data Generation, Baseline, and Proposed Method. \nStructure is fine. \n\nOne more check: The abstract says \"The results clearly confirm the research hypothesis... ensemble method achieves significantly higher F1\". \nThesis statement: \"...skuteczniej (wyższy F1-score)\". \nResults: 0.253 vs 0.070. This is supported. \n\nThe contradiction is in the *premise* set up in the Methodology (3.1) that the data is set up for 'unconditional identification'. This makes the poor performance of the baseline (and the 'only' 15% recall of the ensemble) surprising or contradictory to the stated design intent. If the design intent was 'easy detection', why does the ensemble only get 15%? It suggests the 'unconditional' claim is false. \n\nFix for 3.1: Replace 'umożliwia bezwarunkową identyfikację' with a more accurate statement like 'umożliwia detekcję przez metody zdolne do izolacji sygnału w pojedynczych kanałach, jednocześnie stanowiąc wyzwanie dla metod opartych na agregacji'.\n\nIs there a `missing_literature` in ch3? \nCh3 is Methodology. It defines the methods. It doesn't need to cite the literature for the *implementation* details (unless comparing to specific papers' implementations of Z-score or Random Subspaces). The literature chapter (Ch2) is for that. However, if the method 'Random Subspace Ensemble' is a known concept (e.g., from Bacher 2021), it should be cited in 3.3 or the text should note that this work adapts the concept from [bacher2021nonparametri]. The prompt says the writer uses the provided literature. \nIn 3.3, the method is described as 'zaproponowano...'. It does not cite Bacher 2021. \nIf the method is novel, it's fine. If it's an adaptation, it should be cited. \nGiven `literature` includes `bacher2021nonparametri` (Subspace Analysis... Ensembles), it is highly likely the thesis builds on or compares to this. \nChapter 3 should probably mention the theoretical basis. \nHowever, Chapter 2 is 'Stan wiedzy' (Literature). Usually, Methodology describes the *proposed* method in detail, referencing the literature if it's an adaptation. If the thesis claims to *propose* a new method, it's fine. If it's a standard method, it should be attributed. \nThe abstract says \"zaproponowano i zaimplementowano nową metodę\". \nIf it is 'new', citing Bacher might be a contradiction (if Bacher did it before). \nBut Bacher is 'Non-Parametric Subspace Analysis... Ensembles'. It's related. \nThe thesis should clarify in 3.3 if this is a novel contribution or an application of existing techniques. \nSince `thesis_statement` says \"Komitet... wykrywa... skuteczniej\", it implies a comparison. \nI will flag a `missing_literature` or `edit_section` in 3.3 to ensure the relationship with existing subspace ensemble work (Bacher) is clarified, to avoid claiming novelty for a standard technique if it isn't. Or, if it is novel, why wasn't Bacher cited as related work in Ch3? \nActually, the literature is in Ch2. Ch3 should reference Ch2 if relevant. \nI will add a finding that Section 3.3 should explicitly state how the proposed method relates to the subspace ensemble approaches discussed in Chapter 2 (specifically `bacher2021nonparametri`) to ensure proper attribution or differentiation. \n\nWait, the prompt says `where` for `missing_literature` is `thesis.md#ch<N>`. \nIf I put it in Ch3, it means Ch3 is missing the comparison/attribution. \n\nLet's refine the 'unconditional' finding. It is `edit_section` in 3.1. \n\nFinal list:\n1. `edit_section` in 3.1: Contradiction between 'unconditional identification' claim and low recall results.\n2. `edit_section` in 3.2: Mischaracterization of the baseline as 'classical Z-score' when it is specifically 'channel-averaged Z-score', which is a specific and weak variant. This needs to be explicit to justify the comparison.\n3. `edit_section` in 3.3: Lack of attribution/differentiation regarding subspace ensembles. Should reference `bacher2021nonparametri` (from Ch2) to clarify novelty or adaptation. — 1. In Section 3.1, revise the sentence stating that the amplitude 'enables unconditional identification of anomalies by statistical detectors'. Replace it with a statement that the amplitude is significantly larger than the noise, allowing detection by methods that exploit channel independence (like the proposed ensemble), while noting that it poses a challenge for methods that aggregate channels (like the baseline), consistent with the observed recall rates. 2. In Section 3.2, explicitly define the baseline as a 'Channel-Averaged Z-Score' (or similar specific name) and clarify that this is a specific 1D reduction strategy chosen to highlight the limitations of static dimensionality reduction, rather than describing it as the general 'classical Z-score' method, which is ambiguous for multivariate data. 3. In Section 3.3, add a sentence referencing the related work on subspace ensembles (e.g., citing Bacher et al. from Chapter 2) to clarify whether this work proposes a novel variant or applies existing concepts to physiological telemetry."
-          ]
-        }
-      ],
+      "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "V2_2"
+        "task_id": "R6_3"
       },
       "files": [],
       "failures": 0
@@ -459,32 +527,41 @@
     "thesis.md#ch3.3": {
       "kind": "section",
       "owner": "writer",
-      "state": "verified",
-      "description": "Metoda proponowana: Random Subspace Ensembles — Opis architektury komitetu, mechanizmu losowania podprzestrzeni oraz agregacji wyników.",
+      "state": "failed",
+      "description": "Adaptacyjne ważenie na podstawie zgodności międzykanałowej — Mechanizm obliczania wag podwykładników: miara koherentności anomalii między kanałami w podprzestrzeni, aktualizacja wag.",
       "attempts": 0,
-      "history": [
-        {
-          "task_id": "V1_2",
-          "issues": [
-            "Seksja 3.3 (Metoda proponowana) zawiera opis implementacji (użycie NumPy, testy jednostkowe), co jest nieodpowiednie dla rozdziału metodycznego. Rozdział ten powinien opisywać metodę jako koncepcję matematyczną, a nie jako tour kodu. — Usuń lub przenieś do rozdziału 4 (Eksperymenty) opisy techniczne dotyczące implementacji w NumPy i testów jednostkowych. Skup się na formalnym opisie architektury komitetu, mechanizmie losowania podprzestrzeni oraz matematycznym uzasadnieniu mechanizmu głosowania większościowego."
-          ]
-        },
-        {
-          "task_id": "V1_2",
-          "issues": [
-            "The thesis describes the ensemble method (Section 3.3) as averaging the channel values within each subspace to create a 1D vector (\\bar{x}_m), and then calculating the Z-score on this averaged vector. It also describes the final decision as a 'majority vote' (głosowanie większościowe) on binary decisions. However, the code in `models/ensemble_detector.py` calculates the Z-score for each channel independently, takes the maximum absolute Z-score across the channels in the subspace for each member, and then averages these maximum scores across all members to produce a single scalar score, which is compared to the threshold. The code does not perform binary majority voting, nor does it average the raw signals before Z-scoring. — Rewrite Section 3.3 to accurately describe the implemented algorithm: 1) Compute Z-scores for each channel independently using a rolling window. 2) For each ensemble member, take the maximum absolute Z-score across its assigned subset of channels. 3) Average these maximum scores across all ensemble members. 4) Flag an anomaly if the averaged score exceeds the threshold. Remove the description of 'majority voting' and 'averaging channel values before Z-scoring'."
-          ]
-        },
-        {
-          "task_id": "V2_2",
-          "issues": [
-            "The pipeline description and the figure caption (Rysunek~\\ref{fig:pipeline}) incorrectly state that the decision is based on the 'Średnia komitetowa $A_t$' (committee average) being compared to the threshold. However, Section 3.3 explicitly defines the decision rule as $d_t = 1$ if $A_t > \\tau$, where $A_t = \\frac{1}{M} \\sum S_{m,t}$ and $S_{m,t} = \\max_{c \\in S_m} |Z_{c,t}|$. While mathematically consistent in the text, the phrasing 'Średnia komitetowa' implies a simple average of raw Z-scores or detector outputs, which is ambiguous compared to the defined 'average of max absolute Z-scores'. More critically, the text in 3.3 says 'Agregacja informacji... realizowana tutaj poprzez uśrednianie ekstremalnych wartości statystyki Z' but the equation defines $A_t$ as the mean of the maxima. The discrepancy is in the interpretation of 'average'. However, the main issue is that the figure shows a generic 'Average' step, which is technically $A_t$, but the text in the introduction of Chapter 3 and the figure caption should be precise. Actually, looking closer at 3.2, the baseline aggregates channels to a 1D signal (average). The proposed method does NOT average channels first; it computes Z per channel, takes max per subspace, then averages those maxima. The figure is generic enough. \n\nLet's look for a stronger issue.\n\nIn Section 3.1, it states: \"Liczba anomalii w jednym odcinku sygnału wynosi 20.\" and \"Amplituda impulsu jest losowana... zapewniającą, że odchylenie od normy jest wielokrotnie większe od odchylenia standardowego szumu bazowego\". \n\nIn Section 3.2, the baseline Z-score detector is described as aggregating channels to a 1D signal (average) BEFORE computing Z-score? \nText: \"W pracy zastosowano detekcję opartą na agregacji kanałów do jednego sygnału jednowymiarowego (średnia z kanałów)... Detekcja anomalii sprowadza się do progu...\" and the formula for $Z_t$ uses $x_t$. If $x$ is the aggregated signal, then the baseline computes Z-score on the *mean* of the channels.\n\nIn Section 3.3, the proposed method computes $Z_{c,t}$ for each channel independently, then takes max over subspaces.\n\nThe results show the ensemble method has significantly better F1 (0.253 vs 0.070) and Recall (0.15 vs 0.039) but lower Precision (0.88 vs 0.54). Wait, the precision of the ensemble is HIGH (0.88) while the baseline is low (0.54). This suggests the ensemble is very accurate when it predicts positive, but misses many (low recall). The baseline is very noisy (low precision) but also misses (low recall). \n\nIs there a contradiction?\nThe text in 3.1 says the amplitude is \"significantly larger than the standard deviation of the base noise\" and \"enables absolute identification of anomalies by statistical detectors\". \nHowever, the results show very low recall for both methods (15% for ensemble, 4% for baseline). If the anomalies were 'absolutely identifiable' by a simple Z-score with a threshold of 3.0 (which corresponds to a 99.7% confidence interval), we would expect a much higher recall. A recall of 15% means 85% of anomalies are missed. This contradicts the claim in 3.1 that the generated anomalies are designed for \"bezwarunkową identyfikację anomalii przez detektory statystyczne\" (unconditional identification by statistical detectors). \n\nThe problem is that the text overpromises the ease of detection for the synthetic data, implying it should be 'easy' or 'unconditional', but the results show that even the proposed method misses 85% of anomalies. This is a `contradicts_results` issue regarding the characterization of the experiment's difficulty/ground truth properties in the Methodology chapter.\n\nAdditionally, the baseline description in 3.2 says it uses \"rolling statistics\" and \"average of channels\". If the baseline averages 12 channels, and an anomaly is a spike in ONE channel (as implied by 'local anomalies' in 3.3: \"anomalia wpływająca na wybraną grupę sensorów\"), the average would dilute the spike significantly. 12 channels, spike in 1. The average Z-score might not exceed 3.0 if the noise in the other 11 channels masks it or if the spike amplitude is not high enough relative to the variance of the *average* signal. The variance of the average of uncorrelated noise is $\\sigma^2/12$. So the Z-score of the average would be larger by a factor of $\\sqrt{12}$? No. If $x_{avg} = \\frac{1}{12}\\sum x_c$, the mean is the same, but the std is $\\sigma/\\sqrt{12}$. So $Z_{avg} = \\frac{x_{avg} - \\mu}{\\sigma/\\sqrt{12}}$. If one channel spikes by $A$, $x_{avg}$ increases by $A/12$. The Z-score increase is $\\frac{A/12}{\\sigma/\\sqrt{12}} = \\frac{A}{\\sigma \\sqrt{12}}$. If $A/\\sigma$ is large (e.g. 10), the Z-score is $10/3.46 \\approx 2.8$, which is below the threshold of 3.0. This explains the low recall of the baseline. The text in 3.1 claims the amplitude is \"wielokrotnie większe\" (multiple times larger) than std, but doesn't specify how many times. If it's only 2-3 times, the baseline will fail. The ensemble takes the max, so it sees the full spike in that channel, hence higher recall. \n\nThe issue is the phrasing in 3.1: \"umożliwia bezwarunkową identyfikację anomalii\" (enables unconditional identification). This is false given the results (85% miss rate for the proposed method). The anomalies are not 'unconditionally' identifiable by any method, especially not the baseline. The text should accurately reflect that the synthetic setup tests the *ability* of the methods to detect, not that the anomalies are trivially detectable by design.\n\nAlso, Section 3.2 describes the baseline as aggregating channels to a 1D signal. This is a specific implementation detail. Is this a standard Z-score baseline? A standard Z-score detector on multivariate data would likely compute Z for each channel independently and then combine them (e.g., max, mean, or Mahalanobis). Defining the baseline as '1D Z-score on channel average' is a very specific and weak baseline. The thesis statement compares 'Random Subspace Ensembles' vs 'Static 1D Z-score detector'. This is valid if that is the defined baseline. However, the text in 3.2 justifies this by saying it is a 'classical example'. Calling a 'mean-of-channels Z-score' a 'classical example' of Z-score detection is misleading. The classical Z-score for multivariate data is often per-channel. This makes the baseline artificially weak, which is a methodological weakness. \n\nFinding: `edit_section` in ch3, section 3.2. The characterization of the baseline as 'classical' and '1D average' needs to be more precise or justified as a 'reduction-based' baseline, not 'the' classical Z-score. The phrase 'klasyczny przykład heurystycznego algorytmu' is vague. More importantly, the claim in 3.1 about 'unconditional identification' is contradicted by the results.\n\nLet's check the 'unconditional identification' claim again. \"Taka amplituda zapewnia, że odchylenie od normy jest wielokrotnie większe od odchylenia standardowego szumu bazowego, co umożliwia bezwarunkową identyfikację anomalii przez detektory statystyczne\". \nResults: Ensemble Recall = 0.15. Baseline Recall = 0.04. \nThis is NOT unconditional identification. It is difficult identification. The text misrepresents the nature of the synthetic data difficulty. This is a `contradicts_results` issue (the text claims the setup allows easy/unconditional detection, but results show poor performance).\n\nAnother point: The figure `fig:pipeline` is in Section 3.1 (or start of 3). The text says \"Schemat... przedstawiono na Rysunku...\". This is fine. \n\nSection 3.1: \"Liczba anomalii... 20\". Total time steps 1000. Anomaly rate 2%. \nSection 3.3: \"Liczba wymiarów... 6 dla C=12\". \n\nLet's look at the language. \"Rozdział ten przedstawia...\" (Chapter 3 intro). \n\nThe main blocking issue is the contradiction between the claim of 'unconditional identification' in 3.1 and the low recall in the results. The methodology chapter sets the stage for the experiment. If it claims the anomalies are easy to detect, it invalidates the interpretation of the results in Chapter 4/5 (where one might expect near-perfect scores if the claim was true, or one might question the methods if they fail 'easy' data). Since the methods fail, the data is not 'easy' in the sense of 'unconditional detection' by simple stats. The text must be corrected to say the amplitude is large *relative to noise* to *allow* detection by methods that properly model the channel independence (like the ensemble), but not necessarily by all statistical methods (like the averaging baseline).\n\nFix: Rewrite the sentence in 3.1 about 'unconditional identification' to be more modest, e.g., \"The amplitude is chosen to be significantly larger than the noise standard deviation, allowing detection by methods capable of isolating anomalous channels, while posing a challenge for methods that aggregate all channels.\" \n\nSecond finding: The baseline description in 3.2. \"W pracy zastosowano detekcję opartą na agregacji kanałów do jednego sygnału jednowymiarowego (średnia z kanałów)...\". This is a valid baseline, but calling it 'classical' is problematic. The standard Z-score for time series is per-channel. The 'mean Z-score' is a specific variant. The text should clarify that this is a 'channel-averaged Z-score' baseline to highlight the difference in dimensionality reduction strategy, which is the core of the thesis (ensemble vs 1D reduction). If it's just presented as 'the Z-score method', it implies this is the standard definition, which is incorrect for multivariate data. This is a `minor` issue or `blocking` if it misleads the reader about the state of the art. Given the thesis statement is about 'Random Subspace' vs 'Static 1D', the distinction is crucial. The text should explicitly label it as 'Channel-Averaged Z-Score (CAZS)' or similar to distinguish from 'Per-Channel Z-Score'.\n\nHowever, the most severe issue is the 'unconditional identification' claim.\n\nAlso, check Section 3.3. \"Agregacja informacji... realizowana tutaj poprzez uśrednianie ekstremalnych wartości statystyki Z\". \nEquation: $A_t = \\frac{1}{M} \\sum S_{m,t}$ where $S_{m,t} = \\max |Z|$. \nThis is correct. \n\nIs there any code bug? \nResults: \nEnsemble F1: 0.25, Precision: 0.89, Recall: 0.15. \nIf Precision is 0.89, it means when it says 'anomaly', it is right 89% of the time. \nIf Recall is 0.15, it finds 15% of anomalies. \nThis implies the method is very conservative. \nBaseline: Precision 0.54, Recall 0.04. \nThis is very noisy and misses most.\n\nThe discrepancy in 3.1 regarding 'unconditional identification' is the main text/number contradiction.\n\nAnother potential issue: Section 3.2 mentions \"rolling statistics\" and complexity $O(T)$. This is a valid implementation detail. \n\nSection 3.1: \"Wektor etykiet przyjmuje wartość 1.0 dla kroków, w których występuje anomalia\". \n\"Liczba anomalii... 20\". \nDoes 'anomaly' refer to the 20 spikes, or the duration? \n\"Każda anomalia jest modelowana jako impuls amplitudowy (spike) o krótkim czasie trwania.\" \nIf a spike has a duration, how many steps are labeled 1? \nUsually, a 'spike' is 1 step. If it has 'short duration', maybe 5 steps? \nIf 20 anomalies * 5 steps = 100 steps labeled 1 out of 1000. \nPrecision/Recall are calculated on these labels. \nIf the text says 'Liczba anomalii... 20' but implies 100 labeled steps, the metric calculation depends on the definition of an 'event' vs 'point'. \nStandard F1 is point-wise. \nIf the text is ambiguous about the duration of the spike, it is a minor clarity issue. \n\"impuls ... o krótkim czasie trwania\". \nIt should specify the duration (e.g., 1-3 steps). \n\nLet's focus on the 'unconditional identification' claim as the primary blocking finding. \n\nAlso, the title of Chapter 3 is 'Metodyka' (Methodology). It covers Data Generation, Baseline, and Proposed Method. \nStructure is fine. \n\nOne more check: The abstract says \"The results clearly confirm the research hypothesis... ensemble method achieves significantly higher F1\". \nThesis statement: \"...skuteczniej (wyższy F1-score)\". \nResults: 0.253 vs 0.070. This is supported. \n\nThe contradiction is in the *premise* set up in the Methodology (3.1) that the data is set up for 'unconditional identification'. This makes the poor performance of the baseline (and the 'only' 15% recall of the ensemble) surprising or contradictory to the stated design intent. If the design intent was 'easy detection', why does the ensemble only get 15%? It suggests the 'unconditional' claim is false. \n\nFix for 3.1: Replace 'umożliwia bezwarunkową identyfikację' with a more accurate statement like 'umożliwia detekcję przez metody zdolne do izolacji sygnału w pojedynczych kanałach, jednocześnie stanowiąc wyzwanie dla metod opartych na agregacji'.\n\nIs there a `missing_literature` in ch3? \nCh3 is Methodology. It defines the methods. It doesn't need to cite the literature for the *implementation* details (unless comparing to specific papers' implementations of Z-score or Random Subspaces). The literature chapter (Ch2) is for that. However, if the method 'Random Subspace Ensemble' is a known concept (e.g., from Bacher 2021), it should be cited in 3.3 or the text should note that this work adapts the concept from [bacher2021nonparametri]. The prompt says the writer uses the provided literature. \nIn 3.3, the method is described as 'zaproponowano...'. It does not cite Bacher 2021. \nIf the method is novel, it's fine. If it's an adaptation, it should be cited. \nGiven `literature` includes `bacher2021nonparametri` (Subspace Analysis... Ensembles), it is highly likely the thesis builds on or compares to this. \nChapter 3 should probably mention the theoretical basis. \nHowever, Chapter 2 is 'Stan wiedzy' (Literature). Usually, Methodology describes the *proposed* method in detail, referencing the literature if it's an adaptation. If the thesis claims to *propose* a new method, it's fine. If it's a standard method, it should be attributed. \nThe abstract says \"zaproponowano i zaimplementowano nową metodę\". \nIf it is 'new', citing Bacher might be a contradiction (if Bacher did it before). \nBut Bacher is 'Non-Parametric Subspace Analysis... Ensembles'. It's related. \nThe thesis should clarify in 3.3 if this is a novel contribution or an application of existing techniques. \nSince `thesis_statement` says \"Komitet... wykrywa... skuteczniej\", it implies a comparison. \nI will flag a `missing_literature` or `edit_section` in 3.3 to ensure the relationship with existing subspace ensemble work (Bacher) is clarified, to avoid claiming novelty for a standard technique if it isn't. Or, if it is novel, why wasn't Bacher cited as related work in Ch3? \nActually, the literature is in Ch2. Ch3 should reference Ch2 if relevant. \nI will add a finding that Section 3.3 should explicitly state how the proposed method relates to the subspace ensemble approaches discussed in Chapter 2 (specifically `bacher2021nonparametri`) to ensure proper attribution or differentiation. \n\nWait, the prompt says `where` for `missing_literature` is `thesis.md#ch<N>`. \nIf I put it in Ch3, it means Ch3 is missing the comparison/attribution. \n\nLet's refine the 'unconditional' finding. It is `edit_section` in 3.1. \n\nFinal list:\n1. `edit_section` in 3.1: Contradiction between 'unconditional identification' claim and low recall results.\n2. `edit_section` in 3.2: Mischaracterization of the baseline as 'classical Z-score' when it is specifically 'channel-averaged Z-score', which is a specific and weak variant. This needs to be explicit to justify the comparison.\n3. `edit_section` in 3.3: Lack of attribution/differentiation regarding subspace ensembles. Should reference `bacher2021nonparametri` (from Ch2) to clarify novelty or adaptation. — 1. In Section 3.1, revise the sentence stating that the amplitude 'enables unconditional identification of anomalies by statistical detectors'. Replace it with a statement that the amplitude is significantly larger than the noise, allowing detection by methods that exploit channel independence (like the proposed ensemble), while noting that it poses a challenge for methods that aggregate channels (like the baseline), consistent with the observed recall rates. 2. In Section 3.2, explicitly define the baseline as a 'Channel-Averaged Z-Score' (or similar specific name) and clarify that this is a specific 1D reduction strategy chosen to highlight the limitations of static dimensionality reduction, rather than describing it as the general 'classical Z-score' method, which is ambiguous for multivariate data. 3. In Section 3.3, add a sentence referencing the related work on subspace ensembles (e.g., citing Bacher et al. from Chapter 2) to clarify whether this work proposes a novel variant or applies existing concepts to physiological telemetry."
-          ]
-        }
-      ],
+      "history": [],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "V2_2"
+        "task_id": "R6_3"
+      },
+      "files": [],
+      "failures": 0
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Rozwiązanie bazowe: detektor rank-calibrated relational (TRACE-C) — Implementacja baseline'u TRACE-C: residua rolling median/MAD, kalibracja rangowa rozkładów residuów, złączony wynik międzykanałowy z ważeniem relacyjnym.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_3_FIX2"
+      },
+      "files": [],
+      "failures": 0
+    },
+    "thesis.md#ch3.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Generowanie danych syntetycznych — Model sygnału fizjologicznego, typy anomalii (skoki, dryfy, zaniki), wstrzykiwanie anomalii, kontrola parametrów.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_3"
       },
       "files": [],
       "failures": 0
@@ -492,9 +569,9 @@
     "thesis.md#ch4": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "verified",
-      "description": "Eksperymenty — Protokół badawczy, przedstawienie wyników eksperymentów oraz ich analiza statystyczna.",
-      "attempts": 1,
+      "state": "spec",
+      "description": "Eksperymenty i analiza wyników — Protokół eksperymentów, prezentacja i analiza wyników numerycznych oraz wykresów.",
+      "attempts": 0,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -503,91 +580,64 @@
     "thesis.md#ch4.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "verified",
-      "description": "Protokół eksperymentalny — Opis konfiguracji eksperymentu, doboru parametrów oraz powtórzeń. Protokół składa się z 3 niezależnych powtórzeń, z których każde wykorzystuje 3 różne ziarna losowości (0, 1, 2), co daje łącznie 9 wykonania pomiarowe (runs).",
+      "state": "spec",
+      "description": "Protokół eksperymentalny — Konfiguracja eksperymentu: liczba powtórzeń, ziarna losowości, typy i proporcje anomalii, poziom zanieczyszczenia, metryki oceny.",
       "attempts": 0,
-      "history": [
-        {
-          "task_id": "V2_3",
-          "issues": [
-            "W sekcji 4.1 twierdzono, że 'eksperyment wykonano w 3 niezależnych powtórzeniach' oraz że dane pochodzą z ziaren [0, 1, 2]. Plik wynikowy (results.csv) oraz kontekst sekcji 4.3 wskazują na 9 wykonania (n_runs=9). To wewnętrzne sprzeczne stwierdzenie na temat protokołu eksperymentalnego podważa wiarygodność danych liczbowych w całym rozdziale. — Doprecyzować opis protokołu w sekcji 4.1. Należy wskazać, że eksperyment składał się z 3 powtórzeń (replikacji) konfiguracji, każde z 3 ziarami (0, 1, 2), co daje łącznie 9 niezależnych wykonania pomiarowych (runs). Zaktualizować liczbę powtórzeń na 9 w kontekście obliczania statystyk (średnia, odchylenie standardowe) lub wyjaśnić, że metryki uśredniono po 9 obserwacjach."
-          ]
-        }
-      ],
-      "last_writer": {
-        "agent": "seed_writer",
-        "task_id": "D2_2"
-      },
+      "history": [],
+      "last_writer": null,
       "files": [],
       "failures": 0
     },
     "thesis.md#ch4.2": {
       "kind": "section",
       "owner": "writer",
-      "state": "verified",
-      "description": "Wyniki numeryczne — Prezentacja uzyskanych wartości metryk F1-score, precyzji i czułości dla obu metod, obliczonych na podstawie pliku results.csv.",
+      "state": "spec",
+      "description": "Wyniki główne: porównanie F1-score — Tabela i wykres porównawczy F1-score obu metod z rozrzutem między powtórzeniami; test statystycznej istotności.",
       "attempts": 0,
       "history": [],
-      "last_writer": {
-        "agent": "seed_writer",
-        "task_id": "D2_2"
-      },
+      "last_writer": null,
       "files": [],
       "failures": 0
     },
     "thesis.md#ch4.3": {
       "kind": "section",
       "owner": "writer",
-      "state": "verified",
-      "description": "Analiza odporności — Badanie rozrzutu wyników między powtórzeniami i odporności metod na szum. Należy podać rzeczywistą wartość odchylenia standardowego wyników (np. dla precyzji) z pliku results.csv, a nie twierdzić o jej zerowości bez dowodu.",
+      "state": "spec",
+      "description": "Wyniki według typów anomalii — Rozbicie wyników per typ anomalii (skok, dryf, zanik); analiza przewagi komitetu przy anomaliiach jednokanałowych.",
       "attempts": 0,
-      "history": [
-        {
-          "task_id": "V2_3",
-          "issues": [
-            "W sekcji 4.1 twierdzono, że 'eksperyment wykonano w 3 niezależnych powtórzeniach' oraz że dane pochodzą z ziaren [0, 1, 2]. Plik wynikowy (results.csv) oraz kontekst sekcji 4.3 wskazują na 9 wykonania (n_runs=9). To wewnętrzne sprzeczne stwierdzenie na temat protokołu eksperymentalnego podważa wiarygodność danych liczbowych w całym rozdziale. — Doprecyzować opis protokołu w sekcji 4.1. Należy wskazać, że eksperyment składał się z 3 powtórzeń (replikacji) konfiguracji, każde z 3 ziarami (0, 1, 2), co daje łącznie 9 niezależnych wykonania pomiarowych (runs). Zaktualizować liczbę powtórzeń na 9 w kontekście obliczania statystyk (średnia, odchylenie standardowe) lub wyjaśnić, że metryki uśredniono po 9 obserwacjach."
-          ]
-        },
-        {
-          "task_id": "V2_3",
-          "issues": [
-            "W sekcji 4.3 stwierdzono, że 'odchylenie standardowe precyzji komitetu wynosi zero' oraz że 'w każdym z powtórzeń komitet osiągał identyczny wynik precyzji'. Wartość ta pochodzi z niepoprawnie zinterpretowanego lub błędnego wyznaczenia rozrzutu, ponieważ w danych (results.csv) odchylenie standardowe precyzji dla random_subspace_ensemble wynosi 0.314 (nie zero). Taka sama błędna narracja o 'identycznym wyniku' nie pasuje do statystyki. — Poprawić analizę w sekcji 4.3 w odniesieniu do precyzji komitetu. Podać rzeczywistą wartość odchylenia standardowego (ok. 0.314) wynikającą z results.csv. Przeanalizować źródła tego rozrzutu (np. zależność od specyfiki wstrzykniętych anomalii w danym wykonaniu), zamiast fałszywego twierdzenia o braku zmienności."
-          ]
-        },
-        {
-          "task_id": "V2_3",
-          "issues": [
-            "Section 4.3 states that the standard deviation of the ensemble's precision is zero ('Wartość odchylenia równa zero oznacza...'), claiming identical precision in every repetition. However, the results file `results.csv` shows a standard deviation of 0.31427 for the ensemble's precision, indicating significant variance between runs (not identical results). — Correct Section 4.3 to report the actual standard deviation of the ensemble's precision (referencing the CSV value via pointer) and adjust the discussion to reflect the observed variability in precision rather than claiming it is perfectly stable/zero-variance."
-          ]
-        }
-      ],
-      "last_writer": {
-        "agent": "seed_writer",
-        "task_id": "D2_2"
-      },
+      "history": [],
+      "last_writer": null,
       "files": [],
       "failures": 0
     },
     "thesis.md#ch4.4": {
       "kind": "section",
       "owner": "writer",
-      "state": "verified",
-      "description": "Wizualizacja wyników — Prezentacja wykresów porównawczych oraz krzywych ROC.",
+      "state": "spec",
+      "description": "Wpływ zanieczyszczenia danych treningowych — Analiza odporności obu metod na różne poziomy kontaminacji danych treningowych.",
       "attempts": 0,
       "history": [],
-      "last_writer": {
-        "agent": "seed_writer",
-        "task_id": "D2_2"
-      },
+      "last_writer": null,
+      "files": [],
+      "failures": 0
+    },
+    "thesis.md#ch4.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Analiza rozrzutu i stabilności — Rozrzut wyników między ziarnami i powtórzeniami; stabilność komitetu vs. detektora TRACE-C.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
       "files": [],
       "failures": 0
     },
     "thesis.md#ch5": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "verified",
-      "description": "Wnioski — Ocenia prawdziwości tezy pracy, omówienie ograniczeń i kierunków dalszych badań.",
-      "attempts": 1,
+      "state": "spec",
+      "description": "Wnioski i kierunku dalszych badań — Podsumowanie weryfikacji tezy, ograniczenia metody, propozycje rozszerzeń.",
+      "attempts": 0,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -596,35 +646,33 @@
     "thesis.md#ch5.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "verified",
-      "description": "Podsumowanie wyników — Ocena, czy komitet losowych podprzestrzeni wykazał wyższą skuteczność niż detektor bazowy. Różnicę w wartościach metryki F1 należy podać jako wynik odejmowania wartości z pliku results.csv, unikając błędnych cytatów.",
+      "state": "spec",
+      "description": "Weryfikacja tezy badawczej — Odpowiedź na pytanie badawcze na podstawie wyników; potwierdzenie lub obalenie tezy o przewadze komitetu.",
       "attempts": 0,
-      "history": [
-        {
-          "task_id": "V1_3",
-          "issues": [
-            "W podrozdziale 5.1 stwierdzono, że różnica między F1-score metody proponowanej a bazowej wynosi 0.307. Zgodnie z danymi w `results.csv`, wartość F1 komitetu to 0.3072, a Z-score to 0.0902, co daje różnicę 0.217. Podana w tekście wartość jest błędna (wygląda na to, że powtórzono wartość metryki zamiast obliczyć różnicę). — Popraw wyliczenie różnicy na 0.217 (lub 0.2171) w podrozdziale 5.1, w miejscu wskazującym na statystycznie istotną przewagę metody komitetowej."
-          ]
-        }
-      ],
-      "last_writer": {
-        "agent": "seed_writer",
-        "task_id": "D2_3"
-      },
+      "history": [],
+      "last_writer": null,
       "files": [],
       "failures": 0
     },
     "thesis.md#ch5.2": {
       "kind": "section",
       "owner": "writer",
-      "state": "verified",
-      "description": "Ograniczenia i dalsze kierunki badań — Omówienie ograniczeń przyjętych modeli oraz propozycje rozwoju metody.",
+      "state": "spec",
+      "description": "Ograniczenia badania — Ograniczenia danych syntetycznych, zakresu typów anomalii, skalowalności metody na dużą liczbę kanałów.",
       "attempts": 0,
       "history": [],
-      "last_writer": {
-        "agent": "seed_writer",
-        "task_id": "D2_3"
-      },
+      "last_writer": null,
+      "files": [],
+      "failures": 0
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Kierunki dalszych badań — Potencjalne rozszerzenia: adaptacja do rzeczywistych danych, dynamiczna selekcja podprzestrzeni, inne mechanizmy ważenia.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
       "files": [],
       "failures": 0
     }
@@ -634,10 +682,12 @@
       "type": "I",
       "members": {
         "academic_blueprint/parameters.py": "P",
-        "data/synthetic_generator.py": "C",
-        "models/zscore_detector.py": "C",
-        "models/ensemble_detector.py": "C",
-        "experiment/run_experiment.py": "C"
+        "data/synthetic_telemetry.py": "C",
+        "detectors/rank_calibrated_detector.py": "C",
+        "detectors/subspace_base_detector.py": "C",
+        "detectors/random_subspace_ensemble.py": "C",
+        "evaluation/metrics.py": "C",
+        "evaluation/experiment_runner.py": "C"
       },
       "spec": {
         "import": "academic_blueprint.parameters",
@@ -646,13 +696,69 @@
             "kind": "const",
             "type": "int"
           },
-          "N_TIMESTEPS": {
+          "SIGNAL_LENGTH": {
             "kind": "const",
             "type": "int"
           },
-          "N_ANOMALIES": {
+          "ANOMALY_TYPES": {
+            "kind": "const",
+            "type": "list[str]"
+          },
+          "ANOMALY_RATES": {
+            "kind": "const",
+            "type": "dict[str, float]"
+          },
+          "CONTAMINATION_RATE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "MIN_ANOMALY_DURATION": {
             "kind": "const",
             "type": "int"
+          },
+          "MAX_ANOMALY_DURATION": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SPIKE_MIN_MAG": {
+            "kind": "const",
+            "type": "float"
+          },
+          "SPIKE_MAX_MAG": {
+            "kind": "const",
+            "type": "float"
+          },
+          "SPIKE_ADJ_AMPLITUDE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DRIFT_MIN_SLOPE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DRIFT_MAX_SLOPE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DRIFT_ADJ_AMPLITUDE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "NOISE_STD": {
+            "kind": "const",
+            "type": "float"
+          },
+          "ARTIFACT_PROPORTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "N_ESTIMATORS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SUBSPACE_FRACTION": {
+            "kind": "const",
+            "type": "float"
           },
           "N_REPETITIONS": {
             "kind": "const",
@@ -660,125 +766,263 @@
           },
           "SEEDS": {
             "kind": "const",
-            "type": "list"
+            "type": "list[int]"
           },
-          "SUBSPACE_SIZE": {
-            "kind": "const",
-            "type": "int"
-          },
-          "N_ENSEMBLE_MEMBERS": {
-            "kind": "const",
-            "type": "int"
-          },
-          "Z_THRESHOLD": {
+          "ZSCORE_THRESHOLD": {
             "kind": "const",
             "type": "float"
           },
-          "ENVELOPE_WINDOW": {
+          "ROLLING_WINDOW": {
+            "kind": "const",
+            "type": "int"
+          },
+          "MAD_SCALE_FACTOR": {
+            "kind": "const",
+            "type": "float"
+          },
+          "RANK_CALIBRATION_BINS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "RELATIONAL_WEIGHT_FLOOR": {
+            "kind": "const",
+            "type": "float"
+          },
+          "COHERENCE_POWER": {
+            "kind": "const",
+            "type": "float"
+          },
+          "COHERENCE_WEIGHT_FLOOR": {
+            "kind": "const",
+            "type": "float"
+          },
+          "CALIBRATED_THRESHOLD": {
+            "kind": "const",
+            "type": "float"
+          },
+          "WINDOW_SIZE": {
             "kind": "const",
             "type": "int"
           }
         },
         "uses": {},
-        "packages": []
+        "packages": [],
+        "interface": "\"\"\"Central parameters for the robust anomaly detection experiment.\"\"\"\nN_CHANNELS: int = 8\nSIGNAL_LENGTH: int = 1000\nANOMALY_TYPES: list[str] = ['spike', 'drift', 'dropout']\nANOMALY_RATES: dict[str, float] = {'spike': 0.15, 'drift': 0.1, 'dropout': 0.05}\nCONTAMINATION_RATE: float = 0.1\nMIN_ANOMALY_DURATION: int = 10\nMAX_ANOMALY_DURATION: int = 50\nSPIKE_MIN_MAG: float = 3.0\nSPIKE_MAX_MAG: float = 6.0\nSPIKE_ADJ_AMPLITUDE: float = 0.3\nDRIFT_MIN_SLOPE: float = 0.05\nDRIFT_MAX_SLOPE: float = 0.15\nDRIFT_ADJ_AMPLITUDE: float = 0.2\nNOISE_STD: float = 0.05\nARTIFACT_PROPORTION: float = 0.01\nN_ESTIMATORS: int = 50\nSUBSPACE_FRACTION: float = 0.5\nN_REPETITIONS: int = 20\nSEEDS: list[int] = list(range(20))\nZSCORE_THRESHOLD: float = 3.0\nROLLING_WINDOW: int = 100\nMAD_SCALE_FACTOR: float = 1.4826\nRANK_CALIBRATION_BINS: int = 10\nRELATIONAL_WEIGHT_FLOOR: float = 0.01\nCOHERENCE_POWER: float = 2.0\nCOHERENCE_WEIGHT_FLOOR: float = 0.05\nCALIBRATED_THRESHOLD: float = 3.0\nWINDOW_SIZE: int = 50\n"
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:data/synthetic_generator.py": {
+    "I:data/synthetic_telemetry.py": {
       "type": "I",
       "members": {
-        "data/synthetic_generator.py": "P",
-        "experiment/run_experiment.py": "C",
-        "tests/test_synthetic_generator.py": "T"
+        "data/synthetic_telemetry.py": "P",
+        "evaluation/experiment_runner.py": "C",
+        "tests/test_synthetic_telemetry.py": "T"
       },
       "spec": {
-        "import": "data.synthetic_generator",
+        "import": "data.synthetic_telemetry",
         "symbols": {
-          "generate_dataset": {
+          "generate_signal": {
             "kind": "func",
             "params": [
-              "seed"
+              "n_channels",
+              "length",
+              "rng"
             ],
             "required": [
-              "seed"
+              "n_channels",
+              "length"
+            ]
+          },
+          "inject_anomaly": {
+            "kind": "func",
+            "params": [
+              "signal",
+              "anomaly_type",
+              "start",
+              "length",
+              "channel",
+              "rng"
+            ],
+            "required": [
+              "signal",
+              "anomaly_type",
+              "start",
+              "length",
+              "channel"
             ]
           }
         },
         "uses": {
           "academic_blueprint/parameters.py": [
-            "N_ANOMALIES",
+            "ANOMALY_RATES",
+            "ANOMALY_TYPES",
+            "ARTIFACT_PROPORTION",
+            "CONTAMINATION_RATE",
+            "DRIFT_ADJ_AMPLITUDE",
+            "DRIFT_MAX_SLOPE",
+            "DRIFT_MIN_SLOPE",
+            "MAX_ANOMALY_DURATION",
+            "MIN_ANOMALY_DURATION",
+            "NOISE_STD",
             "N_CHANNELS",
-            "N_TIMESTEPS"
+            "SEEDS",
+            "SIGNAL_LENGTH",
+            "SPIKE_ADJ_AMPLITUDE",
+            "SPIKE_MAX_MAG",
+            "SPIKE_MIN_MAG"
           ]
         },
         "packages": [
           "numpy"
-        ]
+        ],
+        "interface": "\"\"\"Generates synthetic multi-channel physiological telemetry signals with configurable normal patterns and injected anomalies of known types and positions, providing ground-truth anomaly windows and a detailed injection log for per-anomaly-type evaluation.\"\"\"\nimport numpy as np\nfrom academic_blueprint.parameters import N_CHANNELS, SIGNAL_LENGTH, ANOMALY_TYPES, ANOMALY_RATES, CONTAMINATION_RATE, SEEDS, MIN_ANOMALY_DURATION, MAX_ANOMALY_DURATION, SPIKE_MIN_MAG, SPIKE_MAX_MAG, SPIKE_ADJ_AMPLITUDE, DRIFT_MIN_SLOPE, DRIFT_MAX_SLOPE, DRIFT_ADJ_AMPLITUDE, NOISE_STD, ARTIFACT_PROPORTION\n_DEFAULT_SEED: int = 0\n\ndef generate_signal(n_channels: int, length: int, rng: int=_DEFAULT_SEED) -> tuple[list, list, list]:\n    \"\"\"Generates a synthetic multi-channel physiological telemetry signal with injected anomalies.\n\n    Args:\n        n_channels: Number of signal channels (>= 1).\n        length: Number of samples per channel (>= 1).\n        rng: Random seed for reproducibility.\n\n    Returns:\n        Tuple of (signal, ground_truth, injection_log).\n\n    Edge cases:\n        - length <= 0 or n_channels <= 0 raises ValueError.\n        - If length is too small to fit any anomaly, ground_truth and injection_log are empty.\"\"\"\n    ...\ndef inject_anomaly(signal: list, anomaly_type: str, start: int, length: int, channel: int, rng: int=_DEFAULT_SEED) -> list:\n    \"\"\"Injects a single anomaly of the given type into the provided multi-channel signal.\n\n    Operates on a deep copy. For spike: adds random-signed impulse of magnitude in\n    [SPIKE_MIN_MAG, SPIKE_MAX_MAG] across the full anomaly window on the primary channel.\n    For drift: adds linear ramp with slope in [DRIFT_MIN_SLOPE, DRIFT_MAX_SLOPE].\n    For dropout: zeroes the affected region.\n    Adjacent channels affected with reduced amplitude for spike and drift.\n\n    Args:\n        signal: List of per-channel lists of float values.\n        anomaly_type: One of 'spike', 'drift', 'dropout'.\n        start: Inclusive start index.\n        length: Number of samples affected.\n        channel: Primary channel index (0-based).\n        rng: Random seed.\n\n    Returns:\n        Modified copy of signal with the anomaly injected.\n\n    Edge cases:\n        - If start + length exceeds channel length, anomaly is truncated.\n        - If start < 0, raises ValueError.\n        - Unknown anomaly_type raises ValueError.\"\"\"\n    ...\ndef _generate_normal_signal(n_channels: int, length: int, rng: np.random.Generator) -> list[list[float]]:\n    \"\"\"Generates a clean multi-channel physiological-like signal.\n\n    Returns a plain Python list of lists of float.\"\"\"\n    ..."
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:models/zscore_detector.py": {
+    "I:detectors/rank_calibrated_detector.py": {
       "type": "I",
       "members": {
-        "models/zscore_detector.py": "P",
-        "models/ensemble_detector.py": "C",
-        "experiment/run_experiment.py": "C",
-        "tests/test_zscore_detector.py": "T"
+        "detectors/rank_calibrated_detector.py": "P",
+        "evaluation/experiment_runner.py": "C",
+        "tests/test_rank_calibrated_detector.py": "T"
       },
       "spec": {
-        "import": "models.zscore_detector",
+        "import": "detectors.rank_calibrated_detector",
         "symbols": {
-          "ZScoreDetector": {
+          "RankCalibratedDetector": {
             "kind": "class"
           },
-          "ZScoreDetector.__init__": {
+          "RankCalibratedDetector.fit": {
             "kind": "method",
             "params": [
               "self",
-              "window",
-              "threshold"
-            ],
-            "required": []
-          },
-          "ZScoreDetector.predict": {
-            "kind": "method",
-            "params": [
-              "self",
-              "signal"
+              "train_signal"
             ],
             "required": [
-              "signal"
+              "train_signal"
             ]
           },
-          "ZScoreDetector.window": {
-            "kind": "attr"
+          "RankCalibratedDetector.predict": {
+            "kind": "method",
+            "params": [
+              "self",
+              "test_signal"
+            ],
+            "required": [
+              "test_signal"
+            ]
           },
-          "ZScoreDetector.threshold": {
+          "RankCalibratedDetector.score": {
+            "kind": "method",
+            "params": [
+              "self",
+              "test_signal"
+            ],
+            "required": [
+              "test_signal"
+            ]
+          },
+          "RankCalibratedDetector.threshold": {
             "kind": "attr"
           }
         },
         "uses": {
           "academic_blueprint/parameters.py": [
-            "ENVELOPE_WINDOW",
-            "Z_THRESHOLD"
+            "CALIBRATED_THRESHOLD",
+            "MAD_SCALE_FACTOR",
+            "N_CHANNELS",
+            "RANK_CALIBRATION_BINS",
+            "RELATIONAL_WEIGHT_FLOOR",
+            "ROLLING_WINDOW",
+            "ZSCORE_THRESHOLD"
           ]
         },
-        "packages": []
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implements the TRACE-C baseline: a rank-calibrated relational anomaly detector that computes rolling median/MAD residuals per channel, calibrates them through discretised empirical CDF rank-calibration bins, and produces a fused cross-channel anomaly score using per-timestep relational consistency weighting.\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint.parameters import N_CHANNELS, ZSCORE_THRESHOLD, ROLLING_WINDOW, MAD_SCALE_FACTOR, RANK_CALIBRATION_BINS, RELATIONAL_WEIGHT_FLOOR, CALIBRATED_THRESHOLD\n\n\nclass RankCalibratedDetector:\n    \"\"\"A rank-calibrated relational anomaly detector (TRACE-C baseline) that calibrates per-channel rolling MAD residuals through discretised empirical CDF bins and fuses cross-channel scores with per-timestep relational consistency weighting. The decision threshold for binary predictions is imported as CALIBRATED_THRESHOLD from the parameters module.\"\"\"\n    threshold: float = CALIBRATED_THRESHOLD\n\n    def fit(self, train_signal: list) -> None:\n        \"\"\"Fit the detector on a (possibly contaminated) training signal.\n\n        Args:\n            train_signal: A list of N_CHANNELS lists, each of length SIGNAL_LENGTH, representing multi-channel time-series data.\n\n        The method computes rolling median/MAD residuals for each channel on the training data, builds an empirical CDF from the absolute residual distribution per channel, and stores rank-calibration bin boundaries for use during scoring. The training signal may contain anomalous segments (contamination); the robust MAD-based approach mitigates their influence.\"\"\"\n        ...\n\n    def predict(self, test_signal: list) -> list:\n        \"\"\"Return binary anomaly labels for the test signal.\n\n        Args:\n            test_signal: A list of N_CHANNELS lists, each of length SIGNAL_LENGTH.\n\n        Returns:\n            A list of ints (0 or 1) of length SIGNAL_LENGTH. A value of 1 indicates an anomaly at that timestep. The decision is made by comparing the fused cross-channel anomaly score at each timestep against CALIBRATED_THRESHOLD (imported from the parameters module). Labels are 0 everywhere if the detector has not been fitted (fit called before predict).\"\"\"\n        ...\n\n    def score(self, test_signal: list) -> list:\n        \"\"\"Return continuous anomaly scores for each timestep in the test signal.\n\n        Args:\n            test_signal: A list of N_CHANNELS lists, each of length SIGNAL_LENGTH.\n\n        Returns:\n            A list of floats of length SIGNAL_LENGTH. Each value is in [0, 1] and represents the fused cross-channel anomaly score at that timestep, computed by weighting each channel's rank-calibrated score by its per-timestep relational consistency (agreement with other channels). Scores near 0 indicate normal behaviour; scores near 1 indicate likely anomalies. Calling score before fit raises an error or returns zeros.\"\"\"\n        ...\n\n\ndef _rolling_median(signal: np.ndarray, window: int) -> np.ndarray:\n    \"\"\"Compute the rolling median of a 1-D signal over a given window size. Returns an array of the same length as the input signal, where each element is the median of the window centered at that position; edges are handled by expanding the window.\"\"\"\n    ...\n\n\ndef _rolling_mad(signal: np.ndarray, window: int) -> np.ndarray:\n    \"\"\"Compute the rolling Median Absolute Deviation (MAD) of a 1-D signal over a given window size. Returns an array of the same length as the input, where each element is the MAD of the window centered at that position; edges are handled by expanding the window.\"\"\"\n    ...\n\n\ndef _rolling_residuals(signal: np.ndarray) -> tuple:\n    \"\"\"Compute rolling median/MAD residuals for a single channel signal.\n\n    Returns a tuple of three 1-D arrays of the same length as the input:\n      (center: rolling median, scaled_mad: rolling MAD multiplied by MAD_SCALE_FACTOR, residuals: (signal - center) / scaled_mad).\n    If scaled_mad is zero at a given position, the residual is set to 0.0.\"\"\"\n    ...\n"
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:models/ensemble_detector.py": {
+    "I:detectors/subspace_base_detector.py": {
       "type": "I",
       "members": {
-        "models/ensemble_detector.py": "P",
-        "experiment/run_experiment.py": "C",
-        "tests/test_ensemble_detector.py": "T"
+        "detectors/subspace_base_detector.py": "P",
+        "detectors/random_subspace_ensemble.py": "C",
+        "tests/test_subspace_base_detector.py": "T"
       },
       "spec": {
-        "import": "models.ensemble_detector",
+        "import": "detectors.subspace_base_detector",
+        "symbols": {
+          "SubspaceBaseDetector": {
+            "kind": "class"
+          },
+          "SubspaceBaseDetector.fit": {
+            "kind": "method",
+            "params": [
+              "self",
+              "signal",
+              "channel_indices"
+            ],
+            "required": [
+              "signal",
+              "channel_indices"
+            ]
+          },
+          "SubspaceBaseDetector.predict": {
+            "kind": "method",
+            "params": [
+              "self",
+              "signal",
+              "channel_indices"
+            ],
+            "required": [
+              "signal",
+              "channel_indices"
+            ]
+          },
+          "SubspaceBaseDetector.score": {
+            "kind": "method",
+            "params": [
+              "self",
+              "signal",
+              "channel_indices"
+            ],
+            "required": [
+              "signal",
+              "channel_indices"
+            ]
+          }
+        },
+        "uses": {
+          "academic_blueprint/parameters.py": [
+            "MAD_SCALE_FACTOR",
+            "N_CHANNELS",
+            "ROLLING_WINDOW",
+            "SUBSPACE_FRACTION",
+            "ZSCORE_THRESHOLD"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implements a single robust-z subspace detector using rolling median/MAD residuals on a subset of channels, forming the base learner of the ensemble.\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint.parameters import ROLLING_WINDOW, MAD_SCALE_FACTOR, ZSCORE_THRESHOLD, SUBSPACE_FRACTION, N_CHANNELS\n\n\n_ROLLING_WINDOW: int = ROLLING_WINDOW\n_MAD_SCALE_FACTOR: float = MAD_SCALE_FACTOR\n_ZSCORE_THRESHOLD: float = ZSCORE_THRESHOLD\n_SUBSPACE_FRACTION: float = SUBSPACE_FRACTION\n_SUBSPACE_SIZE: int = int(N_CHANNELS * SUBSPACE_FRACTION)\n\n\nclass SubspaceBaseDetector:\n    \"\"\"A robust anomaly detector that operates on a subset of channels, computing rolling median/MAD residuals and normalised robust-z scores per channel within the subspace.\"\"\"\n    def fit(self, signal: list, channel_indices: list) -> None:\n        \"\"\"Fits the detector on the given signal restricted to the specified channel indices. For each selected channel, computes rolling median and rolling MAD over ROLLING_WINDOW samples, storing the resulting residual statistics as the reference distribution. Does not modify the input signal. Calling fit replaces any previously stored statistics. After fitting, the detector is ready to score or predict on any signal.\"\"\"\n        ...\n\n    def predict(self, signal: list, channel_indices: list) -> list:\n        \"\"\"Returns a list of binary anomaly labels (0 = normal, 1 = anomalous) of length equal to the number of time samples in signal. For each selected channel, the detector computes rolling median/MAD residuals on the given signal, then derives a robust-z score by dividing the absolute residual by (MAD * MAD_SCALE_FACTOR). A time point is labelled anomalous if the robust-z exceeds ZSCORE_THRESHOLD. The final per-sample label is the logical OR across all channels in the subspace: a sample is anomalous if any channel flags it. Returns a list of int with values in {0, 1}. If the signal is empty, returns an empty list. The detector must have been fitted before calling this method.\"\"\"\n        ...\n\n    def score(self, signal: list, channel_indices: list) -> list:\n        \"\"\"Returns a list of continuous anomaly scores (floats in [0, inf)) of length equal to the number of time samples in signal. For each selected channel, the detector computes rolling median/MAD residuals and derives a robust-z score by dividing the absolute residual by (MAD * MAD_SCALE_FACTOR). The final per-sample score is the maximum robust-z across all channels in the subspace, so that the score reflects the strongest deviation observed in any subspace channel at that time point. Higher values indicate stronger anomalousness. Returns a list of float. If the signal is empty, returns an empty list. The detector must have been fitted before calling this method. The scores are unbounded above and are suitable for threshold-independent metrics such as AUC-ROC or for downstream ensemble weighting.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:detectors/random_subspace_ensemble.py": {
+      "type": "I",
+      "members": {
+        "detectors/random_subspace_ensemble.py": "P",
+        "evaluation/experiment_runner.py": "C",
+        "tests/test_random_subspace_ensemble.py": "T"
+      },
+      "spec": {
+        "import": "detectors.random_subspace_ensemble",
         "symbols": {
           "RandomSubspaceEnsemble": {
             "kind": "class"
@@ -789,93 +1033,203 @@
               "self",
               "seed"
             ],
+            "required": []
+          },
+          "RandomSubspaceEnsemble.fit": {
+            "kind": "method",
+            "params": [
+              "self",
+              "train_signal"
+            ],
             "required": [
-              "seed"
+              "train_signal"
             ]
           },
           "RandomSubspaceEnsemble.predict": {
             "kind": "method",
             "params": [
               "self",
-              "multichannel_signal"
+              "test_signal"
             ],
             "required": [
-              "multichannel_signal"
+              "test_signal"
             ]
           },
-          "RandomSubspaceEnsemble.n_members": {
-            "kind": "attr"
-          },
-          "RandomSubspaceEnsemble.subspace_size": {
-            "kind": "attr"
-          },
-          "RandomSubspaceEnsemble.channel_indices": {
-            "kind": "attr"
-          },
-          "RandomSubspaceEnsemble.seed": {
-            "kind": "attr"
+          "RandomSubspaceEnsemble.score": {
+            "kind": "method",
+            "params": [
+              "self",
+              "test_signal"
+            ],
+            "required": [
+              "test_signal"
+            ]
           }
         },
         "uses": {
           "academic_blueprint/parameters.py": [
-            "ENVELOPE_WINDOW",
+            "COHERENCE_POWER",
+            "COHERENCE_WEIGHT_FLOOR",
             "N_CHANNELS",
-            "N_ENSEMBLE_MEMBERS",
-            "SUBSPACE_SIZE",
-            "Z_THRESHOLD"
+            "N_ESTIMATORS",
+            "SUBSPACE_FRACTION"
           ],
-          "models/zscore_detector.py": [
-            "ZScoreDetector"
+          "detectors/subspace_base_detector.py": [
+            "SubspaceBaseDetector"
           ]
         },
         "packages": [
           "numpy"
-        ]
+        ],
+        "interface": "\"\"\"Implements the proposed random subspace ensemble with adaptive inter-channel coherence weighting: builds an ensemble of subspace detectors on random channel subsets and dynamically weights them by cross-channel consistency of anomaly scores.\"\"\"\nimport numpy as np\nfrom academic_blueprint.parameters import N_CHANNELS, SUBSPACE_FRACTION, N_ESTIMATORS, COHERENCE_POWER, COHERENCE_WEIGHT_FLOOR\nfrom detectors.subspace_base_detector import SubspaceBaseDetector\n_SUBSPACE_SIZE: int = int(N_CHANNELS * SUBSPACE_FRACTION)\n_N_ESTIMATORS: int = N_ESTIMATORS\n_COHERENCE_POWER: float = COHERENCE_POWER\n_WEIGHT_FLOOR: float = COHERENCE_WEIGHT_FLOOR\n\nclass RandomSubspaceEnsemble:\n    \"\"\"A random subspace ensemble anomaly detector that creates N_ESTIMATORS SubspaceBaseDetector instances on random channel subsets and combines their scores with adaptive inter-channel coherence weights.\"\"\"\n\n    def __init__(self, seed: int=0) -> None:\n        \"\"\"Initialises the ensemble with a random seed for reproducibility.\"\"\"\n        ...\n    def fit(self, train_signal: list) -> None:\n        \"\"\"Builds and fits the ensemble on the training signal.\n\n        train_signal is channel-major (n_channels, n_samples). For each of N_ESTIMATORS\n        detectors, a random subset of SUBSPACE_SIZE channel indices is drawn and a\n        SubspaceBaseDetector is fitted on the transposed (n_samples, n_channels) view\n        of the signal restricted to those indices. Previous fit state is replaced.\"\"\"\n        ...\n    def predict(self, test_signal: list) -> list:\n        \"\"\"Returns a list of binary anomaly labels (0 or 1) of length equal to len(test_signal[0]).\n\n        test_signal is channel-major (n_channels, n_samples). Each base detector predicts\n        on the transposed signal for its channel subset. Coherence-weighted voting across\n        detectors at each time sample: weight_i = (fraction of others whose score >= own\n        score) ** COHERENCE_POWER, floored at WEIGHT_FLOOR, normalized. Weighted vote > 0.5\n        means anomaly. Returns empty list if test_signal is empty.\"\"\"\n        ...\n    def score(self, test_signal: list) -> list:\n        \"\"\"Returns a list of continuous anomaly scores (float in [0, inf)) of length equal to len(test_signal[0]).\n\n        test_signal is channel-major (n_channels, n_samples). Each base detector scores\n        on the transposed signal. Coherence weights per time sample: weight_i = (fraction\n        of others whose score >= own score) ** COHERENCE_POWER, floored at WEIGHT_FLOOR,\n        normalized. Final score is weighted average. Returns empty list if test_signal is empty.\"\"\"\n        ..."
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:evaluation/evaluator.py": {
+    "I:evaluation/metrics.py": {
       "type": "I",
       "members": {
-        "evaluation/evaluator.py": "P",
-        "experiment/run_experiment.py": "C",
-        "tests/test_evaluator.py": "T"
+        "evaluation/metrics.py": "P",
+        "evaluation/experiment_runner.py": "C",
+        "tests/test_metrics.py": "T"
       },
       "spec": {
-        "import": "evaluation.evaluator",
+        "import": "evaluation.metrics",
         "symbols": {
-          "evaluate_metrics": {
+          "windows_to_binary": {
             "kind": "func",
             "params": [
-              "y_true",
-              "y_pred"
+              "windows",
+              "length",
+              "window"
             ],
             "required": [
-              "y_true",
-              "y_pred"
+              "windows"
+            ]
+          },
+          "scores_to_flat": {
+            "kind": "func",
+            "params": [
+              "scores",
+              "n_channels",
+              "length"
+            ],
+            "required": [
+              "scores",
+              "n_channels"
+            ]
+          },
+          "flags_to_binary": {
+            "kind": "func",
+            "params": [
+              "flags",
+              "n_channels",
+              "length"
+            ],
+            "required": [
+              "flags",
+              "n_channels"
+            ]
+          },
+          "compute_f1": {
+            "kind": "func",
+            "params": [
+              "predicted",
+              "ground_truth",
+              "window"
+            ],
+            "required": [
+              "predicted",
+              "ground_truth",
+              "window"
+            ]
+          },
+          "compute_precision": {
+            "kind": "func",
+            "params": [
+              "predicted",
+              "ground_truth",
+              "window"
+            ],
+            "required": [
+              "predicted",
+              "ground_truth",
+              "window"
+            ]
+          },
+          "compute_recall": {
+            "kind": "func",
+            "params": [
+              "predicted",
+              "ground_truth",
+              "window"
+            ],
+            "required": [
+              "predicted",
+              "ground_truth",
+              "window"
+            ]
+          },
+          "compute_auc": {
+            "kind": "func",
+            "params": [
+              "predicted_scores",
+              "ground_truth",
+              "window"
+            ],
+            "required": [
+              "predicted_scores",
+              "ground_truth",
+              "window"
+            ]
+          },
+          "labels_to_binary": {
+            "kind": "func",
+            "params": [
+              "labels",
+              "ground_truth_windows",
+              "window"
+            ],
+            "required": [
+              "labels",
+              "ground_truth_windows",
+              "window"
             ]
           }
         },
-        "uses": {},
+        "uses": {
+          "academic_blueprint/parameters.py": [
+            "SIGNAL_LENGTH",
+            "WINDOW_SIZE"
+          ]
+        },
         "packages": [
-          "numpy"
-        ]
+          "sklearn"
+        ],
+        "interface": "\"\"\"Computes evaluation metrics (precision, recall, F1-score, AUC-ROC) from predicted anomaly labels or continuous scores against ground-truth anomaly windows, with bridging functions that convert raw anomaly-window tuples and channel-aware detector outputs into unified flat binary or score arrays of length N.\"\"\"\n\n\nfrom academic_blueprint.parameters import WINDOW_SIZE, SIGNAL_LENGTH\nfrom sklearn.metrics import roc_auc_score\n\n\ndef windows_to_binary(windows: list, length: int=SIGNAL_LENGTH, window: int=WINDOW_SIZE) -> list:\n    \"\"\"Convert ground-truth anomaly windows into a flat binary array of length N with each anomaly region expanded by ±window samples. Each element of `windows` is a 3-element list or tuple [start, length, channel] where start is the first anomaly index, length is the duration in samples, and channel is the channel index (ignored for flattening — all channels are treated uniformly). The anomaly region [start, start+length-1] is expanded by ±window samples on both sides (clamped to [0, length-1]). Each resulting position within any expanded region is set to 1; all other positions are 0. Returns a flat list of ints (0 or 1) of length `length`. Returns a list of `length` zeros if `windows` is empty. Duplicate or overlapping expanded regions are handled idempotently (positions remain 1).\"\"\"\n    ...\n\n\ndef scores_to_flat(scores: list, n_channels: int, length: int=SIGNAL_LENGTH) -> list:\n    \"\"\"Convert a channel-aware detector score matrix into a flat per-timestep score vector by averaging across channels at each timestep. `scores` is a 2D structure. The function determines orientation unambiguously: if len(scores) == n_channels and (len(scores) == 0 or len(scores[0]) != n_channels), the layout is channel-major (n_channels rows × length columns); if len(scores) == length and (len(scores) == 0 or len(scores[0]) != length), the layout is timestep-major (length rows × n_channels columns); otherwise, if len(scores) == n_channels, channel-major is assumed; else timestep-major is assumed. For each timestep, the scores across all channels are averaged (arithmetic mean) to produce a single scalar. Returns a flat list of floats of length `length`. Returns a list of `length` zeros if `scores` is empty or if any channel sub-array is empty.\"\"\"\n    ...\n\n\ndef flags_to_binary(flags: list, n_channels: int, length: int=SIGNAL_LENGTH) -> list:\n    \"\"\"Convert a channel-aware detector prediction (per-timestep per-channel anomaly flags) into a flat binary array of length N by applying a logical OR across channels at each timestep. `flags` is a 2D structure. The function determines orientation unambiguously: if len(flags) == n_channels and (len(flags) == 0 or len(flags[0]) != n_channels), the layout is channel-major (n_channels rows × length columns); if len(flags) == length and (len(flags) == 0 or len(flags[0]) != length), the layout is timestep-major (length rows × n_channels columns); otherwise, if len(flags) == n_channels, channel-major is assumed; else timestep-major is assumed. At each timestep, if any channel has a positive (non-zero) flag, the flat output is 1; otherwise 0. Returns a flat list of ints (0 or 1) of length `length`. Returns a list of `length` zeros if `flags` is empty or if any channel sub-array is empty.\"\"\"\n    ...\n\n\ndef compute_f1(predicted: list, ground_truth: list, window: int) -> float:\n    \"\"\"Compute the F1-score (harmonic mean of precision and recall) for anomaly detection using window-tolerant matching. Both `predicted` and `ground_truth` are flat binary label arrays of equal length N (1 = anomaly at that timestep, 0 = normal). `predicted` should be the first element returned by `labels_to_binary` (already in binary form); `ground_truth` should be the second element returned by `labels_to_binary` (already expanded by ±window samples). The `window` parameter provides additional tolerance for matching: a predicted positive within ±window samples of any ground-truth positive is considered a true positive match. A predicted positive not within ±window of any ground-truth positive is a false positive. A ground-truth positive not within ±window of any predicted positive is a false negative. Precision and recall are computed from these window-tolerant TP/FP/FN counts, and F1 is their harmonic mean. Returns a float in [0.0, 1.0]. Returns 0.0 if there are no predicted positives and no ground-truth positives. Returns 0.0 if either list is empty. Returns 0.0 if predicted and ground_truth have different lengths.\"\"\"\n    ...\n\n\ndef compute_precision(predicted: list, ground_truth: list, window: int) -> float:\n    \"\"\"Compute the precision (fraction of predicted positives that are true positives under window-tolerant matching) for anomaly detection. Both `predicted` and `ground_truth` are flat binary label arrays of equal length N (1 = anomaly, 0 = normal). `predicted` should be the first element returned by `labels_to_binary`; `ground_truth` should be the second element returned by `labels_to_binary` (already expanded). The `window` parameter provides additional tolerance for matching predicted positives to ground-truth positives: a predicted positive within ±window of any ground-truth positive is a true positive, otherwise a false positive. Returns a float in [0.0, 1.0]. Returns 0.0 if there are no predicted positives. Returns 0.0 if either list is empty. Returns 0.0 if predicted and ground_truth have different lengths.\"\"\"\n    ...\n\n\ndef compute_recall(predicted: list, ground_truth: list, window: int) -> float:\n    \"\"\"Compute the recall (fraction of ground-truth positives that are detected under window-tolerant matching) for anomaly detection. Both `predicted` and `ground_truth` are flat binary label arrays of equal length N (1 = anomaly, 0 = normal). `predicted` should be the first element returned by `labels_to_binary`; `ground_truth` should be the second element returned by `labels_to_binary` (already expanded). The `window` parameter provides additional tolerance for matching ground-truth positives to predicted positives: a ground-truth positive within ±window of any predicted positive is detected (true positive), otherwise a false negative. Returns a float in [0.0, 1.0]. Returns 0.0 if there are no ground-truth positives. Returns 0.0 if either list is empty. Returns 0.0 if predicted and ground_truth have different lengths.\"\"\"\n    ...\n\n\ndef compute_auc(predicted_scores: list, ground_truth: list, window: int) -> float:\n    \"\"\"Compute the Area Under the ROC Curve (AUC-ROC) for anomaly detection. `predicted_scores` is a flat continuous score array of length N (higher = more anomalous), as produced by `scores_to_flat`. `ground_truth` is a flat binary label array of length N (1 = anomaly, 0 = normal) that is ALREADY in binary form — the caller is responsible for converting raw anomaly windows via `windows_to_binary` before passing. The `window` parameter provides additional expansion tolerance: each contiguous ground-truth anomaly region in `ground_truth` is expanded by ±window samples (clamped to boundaries), widening the positive class zone for evaluation. The function uses `sklearn.metrics.roc_auc_score` internally. Returns a float in [0.0, 1.0]. Returns 0.5 if there are no positive or no negative samples in the expanded ground truth (degenerate case where AUC is undefined). Returns 0.0 if either list is empty. Returns 0.0 if predicted_scores and ground_truth have different lengths.\"\"\"\n    ...\n\n\ndef labels_to_binary(labels: list, ground_truth_windows: list, window: int) -> tuple[list, list]:\n    \"\"\"Convert predicted anomaly labels and ground-truth anomaly windows into expanded binary arrays for evaluation. `labels` (predicted) is a flat binary label array of length N (1 = anomaly at that timestep, 0 = normal), as produced by `flags_to_binary`. `ground_truth_windows` is a list of [start, length, channel] tuples as returned by `generate_signal`. The `window` parameter expands each contiguous ground-truth anomaly region by ±window samples, widening the tolerance zone around known anomalies. Returns a tuple of two flat binary lists of equal length N: the first element is the unchanged predicted array (always valid, never discarded), and the second is the expanded ground-truth binary array computed via `windows_to_binary` where each ground-truth anomaly region is widened by ±window samples (clamped to array boundaries). Both arrays contain only 0s and 1s. The length N is inferred from the length of `labels`. When `ground_truth_windows` is empty, the first element is the unchanged predicted array and the second element is a list of N zeros (no anomalies in ground truth). Returns ([], []) only if `labels` itself is empty.\"\"\"\n    ...\n"
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:experiment/run_experiment.py": {
+    "I:evaluation/experiment_runner.py": {
       "type": "I",
       "members": {
-        "experiment/run_experiment.py": "P"
+        "evaluation/experiment_runner.py": "P"
       },
       "spec": {
-        "import": "experiment.run_experiment",
+        "import": "evaluation.experiment_runner",
         "symbols": {
-          "RESULTS_FILENAME": {
+          "METHOD_ENSEMBLE": {
             "kind": "const",
             "type": "str"
+          },
+          "METHOD_BASELINE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "TRAIN_FRACTION": {
+            "kind": "const",
+            "type": "float"
           },
           "run_experiment": {
             "kind": "func",
@@ -885,43 +1239,50 @@
         },
         "uses": {
           "academic_blueprint/parameters.py": [
+            "ANOMALY_RATES",
+            "ANOMALY_TYPES",
+            "CONTAMINATION_RATE",
+            "N_CHANNELS",
             "N_REPETITIONS",
-            "SEEDS"
+            "SEEDS",
+            "SIGNAL_LENGTH",
+            "WINDOW_SIZE"
           ],
-          "data/synthetic_generator.py": [
-            "generate_dataset"
+          "data/synthetic_telemetry.py": [
+            "generate_signal",
+            "inject_anomaly"
           ],
-          "models/zscore_detector.py": [
-            "ZScoreDetector"
+          "detectors/rank_calibrated_detector.py": [
+            "RankCalibratedDetector"
           ],
-          "models/ensemble_detector.py": [
+          "detectors/random_subspace_ensemble.py": [
             "RandomSubspaceEnsemble"
           ],
-          "evaluation/evaluator.py": [
-            "evaluate_metrics"
+          "evaluation/metrics.py": [
+            "compute_auc",
+            "compute_f1",
+            "compute_precision",
+            "compute_recall"
           ]
         },
         "packages": [
-          "numpy",
-          "pandas"
-        ]
+          "csv",
+          "numpy"
+        ],
+        "interface": "\"\"\"Entrypoint that orchestrates the full experiment loop over repetitions and seeds, generating synthetic telemetry with per-anomaly-type ground-truth tracking, fitting both detectors on anomaly-contaminated training data, computing per-type and aggregate metrics, and writing results.csv.\"\"\"\n\n\nimport csv\nimport numpy as np\nfrom academic_blueprint.parameters import N_CHANNELS, SIGNAL_LENGTH, ANOMALY_TYPES, ANOMALY_RATES, CONTAMINATION_RATE, N_REPETITIONS, SEEDS, WINDOW_SIZE\nfrom data.synthetic_telemetry import generate_signal, inject_anomaly\nfrom detectors.rank_calibrated_detector import RankCalibratedDetector\nfrom detectors.random_subspace_ensemble import RandomSubspaceEnsemble\nfrom evaluation.metrics import compute_f1, compute_precision, compute_recall, compute_auc\n\n\nMETHOD_ENSEMBLE: str = 'random_subspace_ensemble'\nMETHOD_BASELINE: str = 'rank_calibrated_detector'\nTRAIN_FRACTION: float = 0.7\n_MIN_ANOMALY_LEN: int = 10\n_MAX_ANOMALY_LEN: int = 50\n\n\ndef run_experiment() -> None:\n    \"\"\"Runs the full anomaly-detection experiment and writes results.csv to the workspace root directory. The experiment iterates over N_REPETITIONS repetitions (seeded by SEEDS[i]) and evaluates per-anomaly-type metrics. For each repetition i: (1) generate_signal is called once with N_CHANNELS, SIGNAL_LENGTH, and SEEDS[i], producing the full multi-channel signal, overall per-timestep ground-truth labels, and an injection log listing each injected anomaly's type, start, length, channel, and affected_channels. (2) Per-anomaly-type binary label lists are constructed by iterating the injection log and collecting all sample indices on all affected_channels for anomalies of that type, setting binary labels to 1 at those indices (and 0 elsewhere) for each type in ANOMALY_TYPES. (3) The signal, overall ground truth, and all per-type label arrays are split into a training portion (first round(TRAIN_FRACTION * SIGNAL_LENGTH) samples per channel) and a test portion (the remaining samples per channel). Anomaly log entries whose start index is less than train_len belong to the training contamination pool; entries at or beyond train_len are discarded for contamination purposes since they already reside in the test region. (4) The training data is contaminated by injecting anomalies of the same types found in ANOMALY_TYPES: for each anomaly type, the number of contaminating injections is determined as max(1, round(CONTAMINATION_RATE * train_len * fraction_of_type)), where fraction_of_type is ANOMALY_RATES[type] divided by the sum of all ANOMALY_RATES values. Each contaminating injection is placed at a random valid start position within the first train_len samples (ensuring valid anomaly duration), with a duration sampled uniformly from [_MIN_ANOMALY_LEN, _MAX_ANOMALY_LEN] (private constants mirroring generate_signal's internal anomaly duration bounds), on a randomly selected channel, and applied via inject_anomaly. All injections are placed onto the same training signal copy sequentially. A fresh numpy RandomState seeded with SEEDS[i] + 1000 is used for all contamination randomness, ensuring reproducibility. (5) A RankCalibratedDetector is fitted on the contaminated training portion and produces binary predictions and continuous scores on the test portion via predict() and score(). (6) A RandomSubspaceEnsemble is instantiated with SEEDS[i], fitted on the contaminated training portion, and produces binary predictions and continuous scores on the test portion via predict() and score(). (7) For AUC computation, the test-portion of the overall ground_truth array (from step 3) is used as-is as a flat binary ground-truth array of length equal to the test portion length. For F1, precision, and recall computation, the test portions of the per-anomaly-type label arrays are each expanded by ±WINDOW_SIZE samples (clamped to array boundaries) to produce flat binary evaluation arrays, matching each metric function's expected input format. Per-anomaly-type metrics are then computed: for each anomaly type, compute_f1, compute_precision, and compute_recall are called with the method's test predictions and the expanded per-type binary evaluation array, using WINDOW_SIZE as the tolerance window; compute_auc is called with the method's test scores and the overall test ground-truth array with WINDOW_SIZE. The same metrics are also computed against the overall ground truth for aggregate evaluation. The resulting results.csv has header: method,metric,value,std_dev,n_runs,setting. Rows are: (a) per-anomaly-type rows with setting 'anomaly_type=<type>' for each method, metric, and anomaly type, containing the mean and standard deviation across N_REPETITIONS repetitions, with n_runs equal to N_REPETITIONS; (b) aggregate rows with empty setting, for each method and metric, containing the mean and standard deviation across all N_REPETITIONS repetitions of the overall-ground-truth metric, with n_runs equal to N_REPETITIONS. The method column contains exactly 'random_subspace_ensemble' (the proposed method) and 'rank_calibrated_detector' (the baseline). The metric column contains exactly 'f1_score', 'precision', 'recall', 'auc_roc'. The hypothesis states that 'random_subspace_ensemble' achieves a higher f1_score than 'rank_calibrated_detector'; the aggregate f1_score rows for both methods enable this comparison. The function is deterministic: calling it twice with the same SEEDS produces identical results.csv content. The function prints per-repetition progress to stdout.\"\"\"\n    ...\n"
       },
       "fingerprint": null,
       "observed": []
     },
-    "I:experiment/plots.py": {
+    "I:figures/plot_results.py": {
       "type": "I",
       "members": {
-        "experiment/plots.py": "P"
+        "figures/plot_results.py": "P"
       },
       "spec": {
-        "import": "experiment.plots",
+        "import": "figures.plot_results",
         "symbols": {
-          "RESULTS_FILE": {
-            "kind": "const",
-            "type": "str"
-          },
-          "make_plots": {
+          "generate_figures": {
             "kind": "func",
             "params": [],
             "required": []
@@ -930,8 +1291,12 @@
         "uses": {},
         "packages": [
           "matplotlib",
-          "pandas"
-        ]
+          "numpy",
+          "os",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Reads results.csv and produces publication-quality figures: F1 comparison bar chart, per-anomaly-type breakdown, and score distributions.\"\"\"\n\n\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nimport os\n\n\ndef generate_figures() -> None:\n    \"\"\"Reads results.csv from the workspace root and produces publication-quality figures into the figures/ directory. Creates three categories of plots: (1) a grouped bar chart comparing f1_score between methods (random_subspace_ensemble and rank_calibrated_detector) with error bars showing standard deviation across repetitions; (2) per-anomaly-type breakdown bar charts showing f1_score stratified by anomaly type (jump, drift, dropout) for each method; (3) distribution plots (box plots or violin plots) of f1_score per method to visualise spread and stability. Each figure is saved as a PNG file in figures/ with a descriptive filename (e.g., figures/f1_comparison.png, figures/f1_per_anomaly_type.png, figures/f1_distributions.png). If results.csv is missing or empty, the function raises a FileNotFoundError. Uses a consistent seaborn style for all figures.\"\"\"\n    ...\n"
       },
       "fingerprint": null,
       "observed": []
@@ -939,25 +1304,28 @@
     "R:run": {
       "type": "R",
       "members": {
-        "experiment/run_experiment.py": "P",
+        "evaluation/experiment_runner.py": "P",
         "results.csv": "O",
-        "experiment/plots.py": "C",
+        "figures/plot_results.py": "C",
         "academic_blueprint/parameters.py": "C",
-        "data/synthetic_generator.py": "C",
-        "evaluation/evaluator.py": "C",
-        "models/ensemble_detector.py": "C",
-        "models/zscore_detector.py": "C"
+        "data/synthetic_telemetry.py": "C",
+        "detectors/random_subspace_ensemble.py": "C",
+        "detectors/rank_calibrated_detector.py": "C",
+        "detectors/subspace_base_detector.py": "C",
+        "evaluation/metrics.py": "C"
       },
       "spec": {
-        "entry": "experiment/run_experiment.py:run_experiment",
+        "entry": "evaluation/experiment_runner.py:run_experiment",
         "metrics": [
           "f1_score",
           "precision",
-          "recall"
+          "recall",
+          "auc_roc"
         ],
-        "plots": "experiment/plots.py:make_plots"
+        "plots": "figures/plot_results.py:generate_figures",
+        "parameters": "academic_blueprint/parameters.py"
       },
-      "fingerprint": "37769e3db93c151f73d3e3ccf64778b34273bdb371da37e637f26a422504859e",
+      "fingerprint": null,
       "observed": []
     },
     "N:thesis.md#ch1": {
@@ -967,30 +1335,40 @@
         "references.bib": "C",
         "thesis.md#ch1.1": "S",
         "thesis.md#ch1.2": "S",
-        "thesis.md#ch1.3": "S"
+        "thesis.md#ch1.3": "S",
+        "thesis.md#ch1.4": "S",
+        "evaluation/metrics.py": "C",
+        "academic_blueprint/parameters.py": "C"
       },
       "spec": {
-        "title": "Wstęp",
-        "focus": "Wprowadzenie do problemu detekcji anomalii w danych fizjologicznych, sformułowanie tezy pracy oraz określenie celów i zakresu.",
+        "title": "Wstęp i problem badawczy",
+        "focus": "Definicja problemu detekcji anomalii w wielokanałowej telemetrii fizjologicznej, cel pracy, teza badawcza, zakres i struktura pracy.",
         "uses_results": false,
         "role": "introduction",
         "sections": [
           {
-            "title": "Wprowadzenie do problemu",
-            "focus": "Znaczenie monitorowania stanu fizjologicznego człowieka i wyzwania związane z anomaliami w wielokanałowej telemetrii."
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie monitoringu fizjologicznego, problem wielokanałowej telemetrii, wyzwanie detekcji anomalii w warunkach zanieczyszczenia danych."
           },
           {
-            "title": "Cel i teza pracy",
-            "focus": "Formalne określenie celu pracy, hipotezy badawczej oraz kryterium sukcesu."
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Formułacja celu: opracowanie odpornego detektora opartego na komitecie losowych podprzestrzeni; sformułowanie tezy o przewadze nad detektorem TRACE-C."
+          },
+          {
+            "title": "Zakres i metodologia badań",
+            "focus": "Zakres eksperymentów na danych syntetycznych, powtarzalność, metryki oceny, kryterium sukcesu."
           },
           {
             "title": "Struktura pracy",
-            "focus": "Skrócony opis zawartości kolejnych rozdziałów dyplomu."
+            "focus": "Krótki opis rozdziałów i logiki wykładu."
           }
         ]
       },
-      "fingerprint": null,
-      "observed": []
+      "fingerprint": "{\"\\\\ref_ast{academic_blueprint/parameters.py:ANOMALY_RATES}\": \"{'spike': 0.15, 'drift': 0.1, 'dropout': 0.05}\", \"\\\\ref_ast{academic_blueprint/parameters.py:ANOMALY_TYPES}\": \"['spike', 'drift', 'dropout']\", \"\\\\ref_ast{academic_blueprint/parameters.py:ARTIFACT_PROPORTION}\": \"0.01\", \"\\\\ref_ast{academic_blueprint/parameters.py:CALIBRATED_THRESHOLD}\": \"3.0\", \"\\\\ref_ast{academic_blueprint/parameters.py:COHERENCE_POWER}\": \"2.0\", \"\\\\ref_ast{academic_blueprint/parameters.py:COHERENCE_WEIGHT_FLOOR}\": \"0.05\", \"\\\\ref_ast{academic_blueprint/parameters.py:CONTAMINATION_RATE}\": \"0.1\", \"\\\\ref_ast{academic_blueprint/parameters.py:DRIFT_MAX_SLOPE}\": \"0.15\", \"\\\\ref_ast{academic_blueprint/parameters.py:DRIFT_MIN_SLOPE}\": \"0.05\", \"\\\\ref_ast{academic_blueprint/parameters.py:MAD_SCALE_FACTOR}\": \"1.4826\", \"\\\\ref_ast{academic_blueprint/parameters.py:MAX_ANOMALY_DURATION}\": \"50\", \"\\\\ref_ast{academic_blueprint/parameters.py:MIN_ANOMALY_DURATION}\": \"10\", \"\\\\ref_ast{academic_blueprint/parameters.py:NOISE_STD}\": \"0.05\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_CHANNELS}\": \"8\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_ESTIMATORS}\": \"50\", \"\\\\ref_ast{academic_blueprint/parameters.py:RANK_CALIBRATION_BINS}\": \"10\", \"\\\\ref_ast{academic_blueprint/parameters.py:RELATIONAL_WEIGHT_FLOOR}\": \"0.01\", \"\\\\ref_ast{academic_blueprint/parameters.py:ROLLING_WINDOW}\": \"100\", \"\\\\ref_ast{academic_blueprint/parameters.py:SEEDS}\": \"list(range(20))\", \"\\\\ref_ast{academic_blueprint/parameters.py:SIGNAL_LENGTH}\": \"1000\", \"\\\\ref_ast{academic_blueprint/parameters.py:SPIKE_MAX_MAG}\": \"6.0\", \"\\\\ref_ast{academic_blueprint/parameters.py:SPIKE_MIN_MAG}\": \"3.0\", \"\\\\ref_ast{academic_blueprint/parameters.py:SUBSPACE_FRACTION}\": \"0.5\", \"\\\\ref_ast{academic_blueprint/parameters.py:WINDOW_SIZE}\": \"50\", \"\\\\ref_ast{academic_blueprint/parameters.py:ZSCORE_THRESHOLD}\": \"3.0\", \"\\\\ref_ast{evaluation/metrics.py:labels_to_binary}\": \"labels_to_binary\"}",
+      "observed": [
+        "academic_blueprint/parameters.py",
+        "evaluation/metrics.py"
+      ]
     },
     "N:thesis.md#ch2": {
       "type": "N",
@@ -1000,29 +1378,34 @@
         "thesis.md#ch2.1": "S",
         "thesis.md#ch2.2": "S",
         "thesis.md#ch2.3": "S",
-        "thesis.md#ch2.4": "S"
+        "thesis.md#ch2.4": "S",
+        "thesis.md#ch2.5": "S"
       },
       "spec": {
-        "title": "Stan wiedzy",
-        "focus": "Przegląd współczesnych metod detekcji anomalii oraz analiza ich ograniczeń w kontekście telemetrii fizjologicznej.",
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej, w tym podejścia komitetowe i podprzestrzenne.",
         "uses_results": false,
         "role": "literature",
         "sections": [
           {
-            "title": "Metody głębokiego uczenia",
-            "focus": "Omówienie metod opartych na sieciach LSTM i autoenkoderach (malhotra2016lstmbased, zhang2025encodethende) oraz ich ograniczeń obliczeniowych."
+            "title": "Metody statystyczne detekcji anomalii",
+            "focus": "Detektory oparte na wartości Z, MAD, rozkładach normalnych; wady w kontekście wielokanałowym i zanieczyszczonych danych."
           },
           {
-            "title": "Metody statystyczne i komitetowe",
-            "focus": "Analiza metod statystycznych, w tym podejść do analizy podprzestrzeni (bacher2021nonparametri) i detekcji w warunkach zanieczyszczeń (ozbek2026robustness)."
+            "title": "Metody oparte na uczeniu maszynowym",
+            "focus": "Autoenkodery, LSTM (EncDec-AD), Isolation Forest, SPINEX; mocne i słabe strony w detekcji anomalii czasowych."
           },
           {
-            "title": "Statystyczne detektory bazowe",
-            "focus": "Przegląd klasycznych metod statystycznych, w tym Z-score i odchylenia standardowego, jako punktów odniesienia."
+            "title": "Detekcja anomalii w telemetrii wielokanałowej",
+            "focus": "Przegląd metod dla danych wielokanałowych: TRACE-C, STAGER, RADTD; problemy skalowania i odporności."
           },
           {
-            "title": "Zapotrzebowanie na lekkie metody",
-            "focus": "Uzasadnienie potrzeby rozwoju metod odpornych, a jednocześnie obliczeniowo efektywnych, dla zastosowań medycznych."
+            "title": "Komitety i metody podprzestrzenne",
+            "focus": "Random Subspace, ensembles detektorów, adaptacyjne ważenie; luka badawcza w kontekście telemetrii fizjologicznej."
+          },
+          {
+            "title": "Odporność na zanieczyszczenie danych treningowych",
+            "focus": "Wpływ anomalii w danych treningowych na skuteczność detektorów; podejścia radzenia sobie z kontaminacją."
           }
         ]
       },
@@ -1037,31 +1420,45 @@
         "thesis.md#ch3.1": "S",
         "thesis.md#ch3.2": "S",
         "thesis.md#ch3.3": "S",
-        "academic_blueprint/parameters.py": "C"
+        "thesis.md#ch3.4": "S",
+        "thesis.md#ch3.5": "S",
+        "data/synthetic_telemetry.py": "C",
+        "academic_blueprint/parameters.py": "C",
+        "evaluation/experiment_runner.py": "C"
       },
       "spec": {
-        "title": "Metodyka",
-        "focus": "Opis zaproponowanej metody komitetu losowych podprzestrzeni oraz rozwiązania bazowego (Z-score).",
+        "title": "Propozycja metody: komitet losowych podprzestrzeni",
+        "focus": "Szczegółowy opis proponowanego detektora, algorytmu ważenia i rozwiązania bazowego.",
         "uses_results": false,
         "role": "method",
         "sections": [
           {
-            "title": "Generacja danych syntetycznych",
-            "focus": "Opis modelu generatywnego dla wielokanałowej telemetrii fizjologicznej i procedury wstrzykiwania anomalii."
+            "title": "Architektura komitetu losowych podprzestrzeni",
+            "focus": "Konceptia: losowy podzbiór kanałów dla każdego podwykładnika, budowa komitetu, rola różnorodności podprzestrzeni."
           },
           {
-            "title": "Metoda bazowa: Z-score",
-            "focus": "Opis algorytmu detekcji anomalii opartej na statystykach Z-score w oknie czasowym."
+            "title": "Podstawowy detektor podprzestrzenny (rolling median/MAD)",
+            "focus": "Detektor robust-z wewnątrz podprzestrzeni: obliczanie residuów, skalowanie MAD, wyznaczanie progów."
           },
           {
-            "title": "Metoda proponowana: Random Subspace Ensembles",
-            "focus": "Opis architektury komitetu, mechanizmu losowania podprzestrzeni oraz agregacji wyników."
+            "title": "Adaptacyjne ważenie na podstawie zgodności międzykanałowej",
+            "focus": "Mechanizm obliczania wag podwykładników: miara koherentności anomalii między kanałami w podprzestrzeni, aktualizacja wag."
+          },
+          {
+            "title": "Rozwiązanie bazowe: detektor rank-calibrated relational (TRACE-C)",
+            "focus": "Implementacja baseline'u TRACE-C: residua rolling median/MAD, kalibracja rangowa rozkładów residuów, złączony wynik międzykanałowy z ważeniem relacyjnym."
+          },
+          {
+            "title": "Generowanie danych syntetycznych",
+            "focus": "Model sygnału fizjologicznego, typy anomalii (skoki, dryfy, zaniki), wstrzykiwanie anomalii, kontrola parametrów."
           }
         ]
       },
       "fingerprint": null,
       "observed": [
-        "academic_blueprint/parameters.py"
+        "academic_blueprint/parameters.py",
+        "data/synthetic_telemetry.py",
+        "evaluation/experiment_runner.py"
       ]
     },
     "N:thesis.md#ch4": {
@@ -1074,36 +1471,38 @@
         "thesis.md#ch4.2": "S",
         "thesis.md#ch4.3": "S",
         "thesis.md#ch4.4": "S",
-        "academic_blueprint/parameters.py": "C"
+        "thesis.md#ch4.5": "S"
       },
       "spec": {
-        "title": "Eksperymenty",
-        "focus": "Protokół badawczy, przedstawienie wyników eksperymentów oraz ich analiza statystyczna.",
+        "title": "Eksperymenty i analiza wyników",
+        "focus": "Protokół eksperymentów, prezentacja i analiza wyników numerycznych oraz wykresów.",
         "uses_results": true,
         "role": "experiments",
         "sections": [
           {
             "title": "Protokół eksperymentalny",
-            "focus": "Opis konfiguracji eksperymentu, doboru parametrów oraz powtórzeń. Protokół składa się z 3 niezależnych powtórzeń, z których każde wykorzystuje 3 różne ziarna losowości (0, 1, 2), co daje łącznie 9 wykonania pomiarowe (runs)."
+            "focus": "Konfiguracja eksperymentu: liczba powtórzeń, ziarna losowości, typy i proporcje anomalii, poziom zanieczyszczenia, metryki oceny."
           },
           {
-            "title": "Wyniki numeryczne",
-            "focus": "Prezentacja uzyskanych wartości metryk F1-score, precyzji i czułości dla obu metod, obliczonych na podstawie pliku results.csv."
+            "title": "Wyniki główne: porównanie F1-score",
+            "focus": "Tabela i wykres porównawczy F1-score obu metod z rozrzutem między powtórzeniami; test statystycznej istotności."
           },
           {
-            "title": "Analiza odporności",
-            "focus": "Badanie rozrzutu wyników między powtórzeniami i odporności metod na szum. Należy podać rzeczywistą wartość odchylenia standardowego wyników (np. dla precyzji) z pliku results.csv, a nie twierdzić o jej zerowości bez dowodu."
+            "title": "Wyniki według typów anomalii",
+            "focus": "Rozbicie wyników per typ anomalii (skok, dryf, zanik); analiza przewagi komitetu przy anomaliiach jednokanałowych."
           },
           {
-            "title": "Wizualizacja wyników",
-            "focus": "Prezentacja wykresów porównawczych oraz krzywych ROC."
+            "title": "Wpływ zanieczyszczenia danych treningowych",
+            "focus": "Analiza odporności obu metod na różne poziomy kontaminacji danych treningowych."
+          },
+          {
+            "title": "Analiza rozrzutu i stabilności",
+            "focus": "Rozrzut wyników między ziarnami i powtórzeniami; stabilność komitetu vs. detektora TRACE-C."
           }
         ]
       },
-      "fingerprint": "{\"\\\\ref_ast{academic_blueprint/parameters.py:ENVELOPE_WINDOW}\": \"60\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_ANOMALIES}\": \"20\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_CHANNELS}\": \"12\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_ENSEMBLE_MEMBERS}\": \"5\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}\": \"3\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_TIMESTEPS}\": \"1000\", \"\\\\ref_ast{academic_blueprint/parameters.py:SEEDS}\": \"[0, 1, 2]\", \"\\\\ref_ast{academic_blueprint/parameters.py:SUBSPACE_SIZE}\": \"6\", \"\\\\ref_ast{academic_blueprint/parameters.py:Z_THRESHOLD}\": \"3.0\", \"\\\\ref_csv{results.csv:random_subspace_ensemble+f1_score:n_runs}\": \"9\", \"\\\\ref_csv{results.csv:random_subspace_ensemble+f1_score:std_dev}\": \"0.06558671593614356\", \"\\\\ref_csv{results.csv:random_subspace_ensemble+f1_score:value:pct}\": null, \"\\\\ref_csv{results.csv:random_subspace_ensemble+f1_score:value}\": \"0.30724637681159417\", \"\\\\ref_csv{results.csv:random_subspace_ensemble+precision:std_dev}\": \"0.0\", \"\\\\ref_csv{results.csv:random_subspace_ensemble+precision:value:pct}\": null, \"\\\\ref_csv{results.csv:random_subspace_ensemble+precision:value}\": \"1.0\", \"\\\\ref_csv{results.csv:random_subspace_ensemble+recall:std_dev}\": \"0.04714045207910317\", \"\\\\ref_csv{results.csv:random_subspace_ensemble+recall:value:pct}\": null, \"\\\\ref_csv{results.csv:zscore_detector+f1_score:std_dev}\": \"0.0071833069834823775\", \"\\\\ref_csv{results.csv:zscore_detector+f1_score:value:pct}\": null, \"\\\\ref_csv{results.csv:zscore_detector+f1_score:value}\": \"0.09015873015873016\", \"\\\\ref_csv{results.csv:zscore_detector+precision:std_dev}\": \"0.37712361663282534\", \"\\\\ref_csv{results.csv:zscore_detector+precision:value:pct}\": null, \"\\\\ref_csv{results.csv:zscore_detector+precision:value}\": \"0.7333333333333334\", \"\\\\ref_csv{results.csv:zscore_detector+recall:std_dev}\": \"0.0\", \"\\\\ref_csv{results.csv:zscore_detector+recall:value:pct}\": null}",
-      "observed": [
-        "academic_blueprint/parameters.py"
-      ]
+      "fingerprint": null,
+      "observed": []
     },
     "N:thesis.md#ch5": {
       "type": "N",
@@ -1112,87 +1511,104 @@
         "references.bib": "C",
         "results.csv": "C",
         "thesis.md#ch5.1": "S",
-        "thesis.md#ch5.2": "S"
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S"
       },
       "spec": {
-        "title": "Wnioski",
-        "focus": "Ocenia prawdziwości tezy pracy, omówienie ograniczeń i kierunków dalszych badań.",
+        "title": "Wnioski i kierunku dalszych badań",
+        "focus": "Podsumowanie weryfikacji tezy, ograniczenia metody, propozycje rozszerzeń.",
         "uses_results": true,
         "role": "conclusions",
         "sections": [
           {
-            "title": "Podsumowanie wyników",
-            "focus": "Ocena, czy komitet losowych podprzestrzeni wykazał wyższą skuteczność niż detektor bazowy. Różnicę w wartościach metryki F1 należy podać jako wynik odejmowania wartości z pliku results.csv, unikając błędnych cytatów."
+            "title": "Weryfikacja tezy badawczej",
+            "focus": "Odpowiedź na pytanie badawcze na podstawie wyników; potwierdzenie lub obalenie tezy o przewadze komitetu."
           },
           {
-            "title": "Ograniczenia i dalsze kierunki badań",
-            "focus": "Omówienie ograniczeń przyjętych modeli oraz propozycje rozwoju metody."
+            "title": "Ograniczenia badania",
+            "focus": "Ograniczenia danych syntetycznych, zakresu typów anomalii, skalowalności metody na dużą liczbę kanałów."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Potencjalne rozszerzenia: adaptacja do rzeczywistych danych, dynamiczna selekcja podprzestrzeni, inne mechanizmy ważenia."
           }
         ]
       },
-      "fingerprint": "{\"\\\\ref_csv{results.csv:random_subspace_ensemble+f1_score:std_dev}\": \"0.06558671593614356\", \"\\\\ref_csv{results.csv:random_subspace_ensemble+f1_score:value}\": \"0.30724637681159417\", \"\\\\ref_csv{results.csv:random_subspace_ensemble+precision:value:pct}\": null, \"\\\\ref_csv{results.csv:random_subspace_ensemble+recall:value:pct}\": null, \"\\\\ref_csv{results.csv:random_subspace_ensemble+recall:value}\": \"0.18333333333333332\", \"\\\\ref_csv{results.csv:zscore_detector+f1_score:std_dev}\": \"0.0071833069834823775\", \"\\\\ref_csv{results.csv:zscore_detector+f1_score:value}\": \"0.09015873015873016\", \"\\\\ref_csv{results.csv:zscore_detector+precision:std_dev}\": \"0.37712361663282534\", \"\\\\ref_csv{results.csv:zscore_detector+precision:value}\": \"0.7333333333333334\", \"\\\\ref_csv{results.csv:zscore_detector+recall:value:pct}\": null, \"\\\\ref_csv{results.csv:zscore_detector+recall:value}\": \"0.05\"}",
+      "fingerprint": null,
       "observed": []
     }
   },
   "order": [
     [
       "I:academic_blueprint/parameters.py",
-      "I:data/synthetic_generator.py"
+      "I:data/synthetic_telemetry.py"
     ],
     [
       "I:academic_blueprint/parameters.py",
-      "I:experiment/run_experiment.py"
+      "I:detectors/random_subspace_ensemble.py"
     ],
     [
       "I:academic_blueprint/parameters.py",
-      "I:models/ensemble_detector.py"
+      "I:detectors/rank_calibrated_detector.py"
     ],
     [
       "I:academic_blueprint/parameters.py",
-      "I:models/zscore_detector.py"
+      "I:detectors/subspace_base_detector.py"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "I:evaluation/experiment_runner.py"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "I:evaluation/metrics.py"
     ],
     [
       "I:academic_blueprint/parameters.py",
       "R:run"
     ],
     [
-      "I:data/synthetic_generator.py",
-      "I:experiment/run_experiment.py"
+      "I:data/synthetic_telemetry.py",
+      "I:evaluation/experiment_runner.py"
     ],
     [
-      "I:data/synthetic_generator.py",
+      "I:data/synthetic_telemetry.py",
       "R:run"
     ],
     [
-      "I:evaluation/evaluator.py",
-      "I:experiment/run_experiment.py"
+      "I:detectors/random_subspace_ensemble.py",
+      "I:evaluation/experiment_runner.py"
     ],
     [
-      "I:evaluation/evaluator.py",
+      "I:detectors/random_subspace_ensemble.py",
       "R:run"
     ],
     [
-      "I:experiment/run_experiment.py",
+      "I:detectors/rank_calibrated_detector.py",
+      "I:evaluation/experiment_runner.py"
+    ],
+    [
+      "I:detectors/rank_calibrated_detector.py",
       "R:run"
     ],
     [
-      "I:models/ensemble_detector.py",
-      "I:experiment/run_experiment.py"
+      "I:detectors/subspace_base_detector.py",
+      "I:detectors/random_subspace_ensemble.py"
     ],
     [
-      "I:models/ensemble_detector.py",
+      "I:detectors/subspace_base_detector.py",
       "R:run"
     ],
     [
-      "I:models/zscore_detector.py",
-      "I:experiment/run_experiment.py"
+      "I:evaluation/experiment_runner.py",
+      "R:run"
     ],
     [
-      "I:models/zscore_detector.py",
-      "I:models/ensemble_detector.py"
+      "I:evaluation/metrics.py",
+      "I:evaluation/experiment_runner.py"
     ],
     [
-      "I:models/zscore_detector.py",
+      "I:evaluation/metrics.py",
       "R:run"
     ],
     [

@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.orchestration.building.plan_facts import plan_setting
 from adk.core.workspace_files import RESULTS_FILE, is_test_file
 from adk.hypergraph import save
 from adk.hypergraph.model import section_id
@@ -442,8 +443,8 @@ class BuildingMixin:
         from adk.tools.building.experiment_runner import execute_workspace_experiment
 
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        entrypoint = str(blueprint.get("entrypoint") or "").strip() if isinstance(blueprint, dict) else ""
-        plots = str(blueprint.get("plots") or "").strip() if isinstance(blueprint, dict) else ""
+        entrypoint = str(plan_setting(self._project_h(), blueprint, "entrypoint")).strip()
+        plots = str(plan_setting(self._project_h(), blueprint, "plots")).strip()
         # The figures run only on results that passed their checks: run together, a figures script that read an
         # incomplete results.csv raised first and took the blame for the experiment (03 of 28.11; the mock of 03).
         result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None)
@@ -455,7 +456,7 @@ class BuildingMixin:
             result = {"ok": False, "error": texts.EXPERIMENT_NO_RESULTS}
         # A clean exit with a file that lacks a declared metric measured nothing either (01 of 29.11: `run_experiment`
         # caught every error, wrote the header alone, and results.csv and the results chapter were `verified`).
-        declared = [str(m).strip() for m in blueprint.get("metrics") or []] if isinstance(blueprint, dict) else []
+        declared = [str(m).strip() for m in plan_setting(self._project_h(), blueprint, "metrics")]
         if result.get("ok") and not result.get("skipped") and (problem := _results_measure_nothing(self.workspace_dir / RESULTS_FILE, declared)):
             result = {"ok": False, "error": problem}
         if result.get("ok") and not result.get("skipped") and plots:

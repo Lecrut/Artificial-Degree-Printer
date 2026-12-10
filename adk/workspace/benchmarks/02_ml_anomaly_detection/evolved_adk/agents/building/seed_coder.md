@@ -84,6 +84,11 @@ Paths are relative to the workspace; subdirectories are created automatically.
 Optional in any form: `"contract_change": {"reason": "<why a contracted signature changes>"}`.
 Do not include conversational filler or explanatory prose outside the JSON object.
 
+---
+
+## CONSOLIDATED EVOLUTIONARY INVARIANTS
+- **INVARIANT**: When a method's contract follows a fit-then-use pattern, every downstream method must read the state its predecessor stored as instance attributes rather than recomputing equivalents from its own input, because a consumer that ignores fitted state is mathematically identical to an unfitted baseline and the pattern loses its purpose.
+- **INVARIANT**: When a method compares an input value against a threshold constant, verify that the threshold's domain matches the input's domain before using it, because a threshold written for a different numerical range silently renders the comparison dead code while still passing tests that never exercise that boundary.
+- **INVARIANT**: When a method's docstring declares a per-sample output, trace the output shape through every intermediate operation and confirm the final return iterates over the sample axis (not an axis for estimators, components, or ensemble members), because collapsing over the wrong axis produces a result whose length equals an internal count instead of the number of samples.
+
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When the task is to implement a detector or classifier that must recognize specific patterns or anomalies, derive the detection threshold and logic parameters from the explicit data characteristics provided in the specification or tests, and validate the logic against the expected positive cases before finalizing, because a heuristic or default threshold that is too strict or generic will fail to identify the targeted signals required by the validation.
-- **RULE**: When implementing a method that uses auxiliary detectors or helper objects, instantiate them only when their output is used in the calculation, and read all threshold or parameter literals from the specified configuration module, because dead code with hardcoded settings contradicts the plan's intent to cite named constants in the thesis and creates misleading dependencies.

@@ -344,6 +344,15 @@ REDTEAM_FINDING = {
     "fix": "Name the draw rate of both methods with their pointers.",
 }
 
+FITTED_MARKER = "# what the code returns now"
+AUDIT_FINDING = {
+    "type": "not_the_planned_method", "file": "baseline.py", "function": "act",
+    "problem": "The plan reads as if the player shared one generator; act draws from its own.",
+    "fix": "Draw from the generator the plan names.",
+}
+# The re-plan's answer to it (01 of 9.12: the interface changed, the auditor's finding stood against the old one).
+AMENDED_INTERFACE = BASELINE.replace('"""One of `valid_actions`, chosen uniformly."""', '"""One of `valid_actions`, chosen uniformly by its own seeded generator."""')
+
 SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "plan:experiment.py": [("entry_docstring_wrong_keyword",)],
     "plan:qlearner.py": [("interface_magic_default",)],
@@ -351,7 +360,8 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "qlearner.py": [("coder_symbol_edit_breaks",)],
     "trainer.py": [("trainer_calls_opponent_wrong",)],
     "experiment.py": [("experiment_lacks_planned_constant",), ("experiment_counts_wrong_mark",)],
-    "tests/test_qlearner.py": [("tester_reads_private_attribute",)],
+    # 01 of 9.12: a test fitted to the code, written after its module was verified (read with it, §LXVI.7)
+    "tests/test_qlearner.py": [("tester_reads_private_attribute",), ("tester_fits_the_code",)],
     "tests/test_environment.py": [("tester_no_assertions",)],
     "thesis.md#ch1": [("writer_types_project_value",)],
     "thesis.md#ch2": [("writer_front_matter",)],
@@ -367,6 +377,7 @@ WHOLE_RUN = (
     "second_module_critic_blocks",
     "redteam_flags_once",
     "reviewer_sends_back",
+    "auditor_holds_against_old_plan",  # 01 of 9.12: an open finding against a plan a re-plan then changed (§LXVI.7)
 )
 
 MISTAKES = {
@@ -385,6 +396,8 @@ MISTAKES = {
     "tester_reads_private_attribute": m.append(
         "\n\ndef test_the_table_starts_empty() -> None:\n    assert QLearningAgent(0.5, 0.9, 0.1, 1)._q == {}\n"
     ),
+    # 01 of 9.12: a test fitted to the code; the auditor's `test_fits_code` went to the coder (§LXVI.7).
+    "tester_fits_the_code": m.replace("    assert agent.greedy(state, [0, 4, 8]) == 4\n", f"    assert agent.greedy(state, [0, 4, 8]) == 4  {FITTED_MARKER}\n"),
     # 01 of 29.11: `test_x_wins_diagonal` called the game and asserted nothing. TEST_NO_ASSERTIONS.
     "tester_no_assertions": m.append(
         "\n\ndef test_x_wins_diagonal() -> None:\n    env = TicTacToeEnv()\n    env.reset()\n    for action in (0, 1, 4, 2, 8):\n        env.step(action)\n"
@@ -407,6 +420,8 @@ EVIDENCE = {
     "experiment_counts_wrong_mark": [("verdict", "experiment.py", "is exactly 0 in every run")],
     "tester_reads_private_attribute": [("rejected", "TEST_OUTSIDE_SPEC [tests/test_qlearner.py]")],
     "tester_no_assertions": [("rejected", "TEST_NO_ASSERTIONS [tests/test_environment.py]")],
+    # the finding names the test: its tester repairs it, not the coder of the module (fix 1 of §LXVI.2)
+    "tester_fits_the_code": [("failed_file", "tests/test_qlearner.py", "test_fits_code"), ("failed_file", "tests/test_qlearner.py", '"failed_agent": "seed_tester"')],
     "writer_types_project_value": [("verdict", "thesis.md#ch1", "TYPED_PROJECT_NUMBER")],
     "writer_front_matter": [("verdict", "thesis.md#ch2", "FRONT_MATTER_IN_CHAPTER")],
     "writer_bad_pointer": [("verdict", "thesis.md#ch3", "epsilon_decay")],

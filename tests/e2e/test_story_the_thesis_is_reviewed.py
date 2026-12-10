@@ -169,8 +169,9 @@ def test_only_blocking_findings_send_the_thesis_back_and_minor_ones_are_reported
     assert [e["event"] for e in _events(orch, seen) if e["event"] == "THESIS_REVIEW_MINOR"] == ["THESIS_REVIEW_MINOR"]
 
 
-def _reviewing(tmp_path: Path, answers: list[list[dict]]):
-    """An orchestrator whose reviewer answers each round with the next list of findings; sends nothing back for real."""
+def _reviewing(tmp_path: Path, answers: list[list[dict]], statuses: list[dict[str, str]] | None = None):
+    """An orchestrator whose reviewer answers each round with the next list of findings; sends nothing back for real.
+    The open findings it is given are `fixed` unless `statuses` (id → status) says otherwise."""
     from adk.orchestration.common import _RunState
     from tests.support.failed_vertex_project import _planned
 
@@ -182,7 +183,9 @@ def _reviewing(tmp_path: Path, answers: list[list[dict]]):
         if "redteam" in str(prompt):
             return _NO_REDTEAM_FINDINGS
         payloads.append(payload)
-        return {"status": "ok", "output": {"verdict": "REVISE", "findings": answers[min(len(payloads), len(answers)) - 1]}}
+        judged = [{"id": f["id"], "status": (statuses or {}).get(f["id"], "fixed")} for f in payload.get("open_findings") or []]
+        found = [dict(f) for f in answers[min(len(payloads), len(answers)) - 1]]
+        return {"status": "ok", "output": {"verdict": "REVISE", "findings": found, "open_findings_status": judged}}
 
     orch._call_agent = reviewer
     orch._send_back = lambda *_a, **_k: None
@@ -203,6 +206,30 @@ def test_the_review_stops_when_two_rounds_leave_as_many_findings(tmp_path: Path)
 
     assert [orch._review_thesis(state) for _ in range(3)] == [True, True, False]  # 2, 1, then 2 again: not fewer
     assert [e["counts"] for e in _events(orch, seen) if e["event"] == "THESIS_REVIEW_NO_PROGRESS"] == [[2, 1, 2]]
+
+
+def test_the_reviewer_judges_its_open_findings_and_does_not_read_from_zero(tmp_path: Path) -> None:
+    """02 of 9.12 (§LXVI.6): every round read the thesis from zero and found as much anew. Like the code auditor, the
+    reviewer gets its open findings with ids and judges them first; one it does not judge stays open, one it closes is
+    gone, and the red team is told what is already asked for."""
+    redteam_saw: list[dict] = []
+    orch, state, payloads = _reviewing(tmp_path, [[_edit("a"), _edit("b")], [], []], statuses={"R1": "still_open"})
+    reviewer = orch._call_agent
+    orch._call_agent = lambda prompt, payload, *a, **k: (redteam_saw.append(payload) or _NO_REDTEAM_FINDINGS) if "redteam" in str(prompt) else reviewer(prompt, payload, *a, **k)
+    seen = len(orch.logger.events_path.read_text(encoding="utf-8").splitlines()) if orch.logger.events_path.exists() else 0
+
+    assert orch._review_thesis(state) is True
+    assert [f["id"] for f in orch._review_open] == ["R1", "R2"] and "open_findings" not in payloads[0]
+    assert orch._review_thesis(state) is True  # R1 still open, R2 fixed, nothing new
+    assert [f["id"] for f in payloads[1]["open_findings"]] == ["R1", "R2"] and redteam_saw[1]["already_raised"] == ["a"]  # R2 closed before it reads
+    assert [(f["id"], f["problem"]) for f in orch._review_open] == [("R1", "a")]
+    reviewed = [e for e in _events(orch, seen) if e["event"] == "THESIS_REVIEWED"]
+    assert reviewed[1]["closed"] == ["R2"] and reviewed[1]["last_id"] == 2
+
+    orch._call_agent = lambda prompt, *_a, **_k: _NO_REDTEAM_FINDINGS if "redteam" in str(prompt) else {
+        "status": "ok", "output": {"verdict": "ACCEPT", "findings": []},  # no verdict on R1: it stays open
+    }
+    assert orch._review_thesis(state) is False and [f["id"] for f in orch._review_open] == ["R1"]
 
 
 def test_a_method_finding_cut_as_too_late_is_settled_for_the_next_readings(tmp_path: Path) -> None:
@@ -235,7 +262,7 @@ def test_a_resumed_run_goes_on_with_the_rounds_and_the_settled_findings_of_the_r
     orch._restore_review_state()
 
     assert orch._review_rounds == 1  # the one reading in the history (the round set by hand was not logged)
-    assert orch._review_counts == [1] and orch._review_signature == [("edit_section", "thesis.md#ch1")]
+    assert orch._review_counts == [1] and orch._review_signature == ["R1"] and orch._review_last_id == 1
     assert orch._review_settled == ["No ablation of the subspaces."]
 
 

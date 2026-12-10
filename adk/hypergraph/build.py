@@ -138,10 +138,12 @@ def build_from_plan(
     chapters: list[dict[str, Any]],
     metrics: list[str],
     plots: str | None = None,
+    parameters: str | None = None,
 ) -> tuple[Hypergraph, list[Violation]]:
-    """The full H (§VII.12.6). Call after `code_violations` passed; what still breaks an invariant is returned."""
+    """The full H (§VII.12.6). Call after `code_violations` passed; what still breaks an invariant is returned.
+    Each I bag keeps its interface text (`interface`), from which σ is computed: the one record of the plan (§LXVI H1)."""
     modules = {module_import_path(rel): rel for rel in interfaces}
-    specs = {rel: spec_from_stub(rel, src, modules) for rel, src in interfaces.items()}
+    specs = {rel: {**spec_from_stub(rel, src, modules), "interface": src} for rel, src in interfaces.items()}
     entry_file = (entrypoint or "").partition(":")[0]
     descriptions: dict[str, str] = {}
     for t in tasks:
@@ -168,7 +170,9 @@ def build_from_plan(
             continue
         test = _test_target(target)
         stem = name.removeprefix("test_").removesuffix(".py")
-        module = next((m for m in specs if Path(m).stem == stem), None) or next(
+        # The plan says which module a test tests (`tests_module`, §LXVI H4); the name only for tasks without it.
+        named = str(t.get("tests_module") or "").replace("\\", "/")
+        module = (named if named in specs else None) or next((m for m in specs if Path(m).stem == stem), None) or next(
             (m for m in specs if Path(m).stem in stem), None
         )
         if module is None:
@@ -185,7 +189,7 @@ def build_from_plan(
             members[plots_file] = "C"
         edges["R:run"] = Edge(
             "R:run", "R", members,
-            {"entry": entrypoint, "metrics": list(metrics or []), "plots": plots if plots_file in specs else ""},
+            {"entry": entrypoint, "metrics": list(metrics or []), "plots": plots if plots_file in specs else "", "parameters": parameters or ""},
         )
         closure, frontier = set(), [entry_file]
         while frontier:

@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.orchestration.building.plan_facts import plan_setting
 from adk.hypergraph import Hypergraph
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE
@@ -46,6 +47,14 @@ def _chapter_of_pointer(workspace: Path, finding: str) -> int | None:
     return next((n for n, text in sorted(sections.items()) if pointer.group(0) in text), None)
 
 
+def _waits_for(finding: str, pending_files: list[str]) -> bool:
+    """A pointer finding a later task may settle: it names a file still to be written, or a setting no code reads
+    while some code is still to be written."""
+    if "<" in finding or ": no such file. The results are in " in finding:
+        return False
+    return any(pf in finding for pf in pending_files) or ("no code of the experiment reads" in finding and any(pf.endswith(".py") for pf in pending_files))
+
+
 class DocumentAuditMixin:
     """Part of NeuroSymbolicOrchestrator (through VerificationMixin); relies on the attributes set in its __init__."""
 
@@ -66,8 +75,7 @@ class DocumentAuditMixin:
             if number is not None and h is not None and vertex in h.vertices and (any_state or h.vertices[vertex].state in ("verified", "stale")):
                 broken.setdefault(vertex, []).append(finding)
         for vertex, found in broken.items():
-            self.__dict__.setdefault("_pointers_broken", {})[vertex] = found
-            self._set_vertex_state(vertex, "stale", by="POINTER_BROKEN", findings=found[:3])
+            self._send_chapter_back(vertex, "POINTER_BROKEN", found)
 
     def _audit_documents(
         self,
@@ -92,7 +100,9 @@ class DocumentAuditMixin:
                 for doc_file in doc_files:
                     if ".compiled." in doc_file.name:
                         continue
-                    comp = compile_symbolic_references(doc_file, self.workspace_dir)
+                    # Freshness was settled by the fingerprint just above; a CSV older than some `.py` is not the
+                    # writer's to fix (02 of 9.12: V1_3 and V2_3 failed on it while the experiment module was failed).
+                    comp = compile_symbolic_references(doc_file, self.workspace_dir, check_freshness=False)
                     if comp["status"] == "FAIL":
                         ref_errors.extend(comp["errors"])
                     # §XXXII P2: a control character (a JSON-eaten backslash) fails the PDF with no line to repair.
@@ -105,7 +115,10 @@ class DocumentAuditMixin:
                     elsewhere = [e for e in ref_errors if (p := _POINTER_AT_START.match(e)) and p.group(0) not in own]
                     ref_errors = [e for e in ref_errors if e not in elsewhere]
                     contract_warnings += elsewhere
-                    self._send_back_chapters_with(elsewhere, h)
+                    # What waits for a later task in the own chapter waits in another one too: chapters 1 and 2 of 01
+                    # (10.12) sent each other back eight times for settings the code, not written yet, did not read.
+                    pending = self._get_pending_future_files(current_task)
+                    self._send_back_chapters_with([e for e in elsewhere if not _waits_for(e, pending)], h)
                 # The text problems of the whole document, placed in their chapter and section (§LVI P3/P4): the own
                 # chapter's fail this task, another chapter's are warnings and send that chapter back.
                 thesis_md = self.workspace_dir / THESIS_FILE
@@ -126,7 +139,7 @@ class DocumentAuditMixin:
                 # §LVI: chapter 2 passed with its own bare `\times`, found only by chapter 3).
                 ref_errors.extend(own_text_problems)
                 # §XLI.5 B2: a value of the project typed into the text instead of its pointer goes stale on a redesign.
-                parameters = str(blueprint_now.get("parameters") or "") if isinstance(blueprint_now, dict) else ""
+                parameters = str(plan_setting(h, blueprint_now, "parameters"))
                 ref_errors.extend(typed_number_findings(self.workspace_dir, str(target_node), is_final_gate, parameters or None))
                 ref_errors.extend(abstract_findings(self.workspace_dir, h, str(target_node)))
                 ref_errors.extend(diagram_findings(self.workspace_dir, h, str(target_node)))

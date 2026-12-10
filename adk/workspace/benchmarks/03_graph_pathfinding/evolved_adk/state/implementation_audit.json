@@ -1,6 +1,11 @@
 {
   "failed": [
-    "experiment.py"
+    "experiment.py",
+    "thesis.md#ch2",
+    "thesis.md#ch2.1",
+    "thesis.md#ch2.2",
+    "thesis.md#ch2.3",
+    "thesis.md#ch2.4"
   ],
   "files": {
     "config.py": {
@@ -14,23 +19,28 @@
       "used_by": [
         "core.py",
         "experiment.py",
-        "weighted_astar.py"
+        "figures.py"
       ],
       "tests": [],
       "errors": [],
       "parses": true,
-      "lines": 11,
-      "fingerprint": "929430eccd6b5f9af2cedbd6a504d61608c9e9f5e3ae1962d07ce475b2551c2a",
+      "lines": 29,
+      "fingerprint": "b65f92e987854aafe70eea5b973960a0385cd870f159c262bab55ae627a39353",
       "imports": [],
       "constants": [
         "SEED",
         "GRID_SIZE",
         "OBSTACLE_DENSITY",
-        "REPETITIONS",
-        "SEEDS",
-        "WEIGHTS",
-        "COST_STRAIGHT",
-        "COST_DIAGONAL"
+        "GRID_SIZES",
+        "OBSTACLE_DENSITIES",
+        "WEIGHT_VALUES",
+        "SEEDS_PER_PROFILE",
+        "NUM_REPETITIONS",
+        "DEFAULT_GRID_SIZE",
+        "DEFAULT_OBSTACLE_DENSITY",
+        "START_PROBABILITY",
+        "PATH_COST_SUBOPTIMALITY_THRESHOLD",
+        "PARAMETER_JUSTIFICATION"
       ],
       "classes": [],
       "functions": [],
@@ -50,8 +60,8 @@
       "failures": 0,
       "uses": {
         "config.py": [
-          "GRID_SIZE",
-          "OBSTACLE_DENSITY",
+          "DEFAULT_GRID_SIZE",
+          "DEFAULT_OBSTACLE_DENSITY",
           "SEED"
         ]
       },
@@ -66,8 +76,8 @@
       ],
       "errors": [],
       "parses": true,
-      "lines": 81,
-      "fingerprint": "a90b9a07b0528b7770177505b623f851977053f649b835ee436080f92330c1ee",
+      "lines": 99,
+      "fingerprint": "8df0119a1b16983e8c4fb9e9a0a6935abebe07b3514c93b46216605fd07531bc",
       "imports": [
         "import heapq",
         "import math",
@@ -75,15 +85,18 @@
         "import config"
       ],
       "constants": [
-        "COST_STRAIGHT",
-        "COST_DIAGONAL"
+        "FREE",
+        "OBSTACLE",
+        "_DIAGONAL_COST",
+        "_STRAIGHT_COST",
+        "_8_NEIGHBOR_OFFSETS"
       ],
       "classes": [],
       "functions": [
         {
           "name": "generate_obstacle_grid",
-          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
-          "docstring": "Generates a size x size grid of integers where 1 is an obstacle and 0 is a free cell.",
+          "signature": "generate_obstacle_grid(size: int=config.DEFAULT_GRID_SIZE, density: float=config.DEFAULT_OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "Returns a size x size 2D grid where each cell is OBSTACLE (1) or FREE (0).",
           "calls": [
             "random.Random",
             "range",
@@ -93,13 +106,14 @@
         },
         {
           "name": "search_grid",
-          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
-          "docstring": "Runs Dijkstra's algorithm on the 8-connected grid to find the optimal path from start to goal.",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int, list[tuple[int, int]]]",
+          "docstring": "Baseline Dijkstra search on the 8-connected grid.",
           "calls": [
-            "float",
             "heapq.heappop",
             "heapq.heappush",
             "len",
+            "path.append",
+            "path.reverse",
             "set",
             "visited.add"
           ],
@@ -109,11 +123,15 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "generate_obstacle_grid": "Takes grid size, density, and seed, and returns a 2D list of integers where 1 represents an obstacle and 0 is a free cell. It initializes a grid using a seeded random number generator and then forces the first row and last column to 0 to ensure a specific connectivity path. The function is deterministic for a given seed.",
-          "search_grid": "Takes a grid, start coordinates, and goal coordinates, and returns a tuple containing the total path cost (float) and the number of nodes expanded (int). It performs Dijkstra's algorithm on an 8-connected grid, treating diagonal moves as cost sqrt(2) and orthogonal moves as cost 1. If the start or goal is out of bounds or an obstacle, it immediately returns (inf, 0); if the goal is unreachable, it"
+          "generate_obstacle_grid": "Takes size, density, and seed; returns a size×size list-of-lists of ints (0 or 1). If size ≤ 0 returns empty list. If density ≥ 1.0 fills entirely with OBSTACLE, if ≤ 0.0 fills with FREE, otherwise creates a seeded Random instance and sets each cell to OBSTACLE with probability equal to density. Afterwards the top row (row 0) and rightmost column (size-1) are unconditionally set to FREE. The RNG i",
+          "search_grid": "Runs Dijkstra's algorithm on an 8-connected grid with straight-step cost 1.0 and diagonal cost sqrt(2), using a min-heap keyed on cumulative distance. Maintains dist and predecessor dictionaries; nodes are finalized (expanded counter incremented) the first time popped from the heap. Upon popping the goal, reconstructs the path by back-tracking through the predecessor map and reversing it. Returns "
         },
         "matches_interface": true,
-        "suspicious": []
+        "suspicious": [
+          "generate_obstacle_grid: when density >= 1.0 or density <= 0.0 the seed parameter is ignored (no RNG is created), so the guarantee that identical (size, density, seed) produces identical grids holds only trivially—changing seed between two such calls makes no difference.",
+          "search_grid: start and goal passability is never validated; if start or goal is an OBSTACLE cell the search will still expand start and may never reach goal, silently returning math.inf without any error.",
+          "search_grid: nodes_expanded counts finalized pops including duplicates that are skipped via the visited set check before incrementing, so the counter correctly excludes stale entries; however the plan says it includes 'start and goal' in the count, which is true only if goal is reachable—if goal is "
+        ]
       }
     },
     "weighted_astar.py": {
@@ -121,14 +139,9 @@
       "kind": "code",
       "state": "verified",
       "implemented": true,
-      "attempts": 1,
-      "failures": 0,
-      "uses": {
-        "config.py": [
-          "COST_DIAGONAL",
-          "COST_STRAIGHT"
-        ]
-      },
+      "attempts": 2,
+      "failures": 5,
+      "uses": {},
       "used_by": [
         "experiment.py"
       ],
@@ -140,43 +153,53 @@
       ],
       "errors": [],
       "parses": true,
-      "lines": 79,
-      "fingerprint": "fa7c400fdce4166ba3c30e2ab4929e741cfd92ec263b580119e42e5c0ea4d10c",
+      "lines": 72,
+      "fingerprint": "81a6c729c70becd2fa838183772e1bc154c1aefc746eb818aabb14a3f66ff6ea",
       "imports": [
-        "import math",
         "import heapq",
-        "from config import COST_STRAIGHT, COST_DIAGONAL"
+        "import math"
       ],
-      "constants": [
-        "COST_STRAIGHT",
-        "COST_DIAGONAL"
-      ],
+      "constants": [],
       "classes": [],
       "functions": [
         {
           "name": "octile_distance",
-          "signature": "octile_distance(start: tuple[int, int], goal: tuple[int, int]) -> float",
-          "docstring": "Returns the octile distance between start and goal on an 8-connected grid.",
+          "signature": "octile_distance(r1: int, c1: int, r2: int, c2: int) -> float",
+          "docstring": "Returns the octile distance (heuristic estimate) between two grid coordinates (r1, c1) and (r2, c2). Octile distance is the admissible heuri",
           "calls": [
             "abs",
             "float",
+            "math.sqrt",
             "max",
             "min"
           ],
           "raises": []
         },
         {
-          "name": "weighted_astar_search",
-          "signature": "weighted_astar_search(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float=1.0) -> tuple[float, int, bool]",
-          "docstring": "Finds a path from start to goal on an 8-connected grid using the weighted A* algorithm.",
+          "name": "compute_path_cost",
+          "signature": "compute_path_cost(grid: list[list[int]], path: list[tuple[int, int]]) -> float",
+          "docstring": "Computes the total traversal cost of a path on the grid. Each step between consecutive nodes in *path* costs 1 if it is a straight (orthogon",
           "calls": [
-            "_in_bounds",
-            "closed_set.add",
-            "float",
+            "abs",
+            "len",
+            "math.sqrt",
+            "range"
+          ],
+          "raises": []
+        },
+        {
+          "name": "weighted_astar",
+          "signature": "weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], epsilon: float) -> tuple[float, int, list[tuple[int, int]]]",
+          "docstring": "Runs the weighted A* search on an 8-connected grid from *start* to *goal*. The priority function is f(n) = g(n) + epsilon * h(n), where g(n)",
+          "calls": [
+            "closed.add",
             "heapq.heappop",
             "heapq.heappush",
             "len",
+            "math.sqrt",
             "octile_distance",
+            "path.append",
+            "path.reverse",
             "set"
           ],
           "raises": []
@@ -185,16 +208,15 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "octile_distance": "Takes start and goal as (row, col) tuples and computes the octile distance using the formula max(dr, dc) + (COST_DIAGONAL - COST_STRAIGHT) * min(dr, dc). It imports COST_STRAIGHT and COST_DIAGONAL from config but immediately redefines them locally as 1.0 and sqrt(2.0) respectively. Returns the result as a non-negative float.",
-          "weighted_astar_search": "Performs weighted A* search on an 8-connected grid defined by a 2D list where 1 is an obstacle. It initializes a priority queue with the start node, using f_score = g_score + weight * octile_distance. It iteratively pops nodes, updating g_score and f_score for unvisited neighbors, until the goal is reached or the queue is empty, returning (path_cost, expansions, found).",
-          "weighted_astar_search._in_bounds": "Checks if a given (row, col) coordinate falls within the grid dimensions (rows, cols). Returns true if 0 <= r < rows and 0 <= c < cols, otherwise false."
+          "octile_distance": "Takes two grid coordinates (r1, c1) and (r2, c2) as integers. Computes dr and dc as the absolute differences, then returns max(dr,dc) + (sqrt(2)-1)*min(dr,dc) cast to float. This is the standard admissible octile heuristic for 8-connected grids with orthogonal cost 1 and diagonal cost sqrt(2).",
+          "compute_path_cost": "Takes a grid (unused) and a list of (row, col) tuples representing a path. Iterates over consecutive pairs in the path, adding sqrt(2) for diagonal steps (both row and column differ by 1) and 1.0 for all other steps, returning the total as a float. An empty path returns 0.0; a single-node path returns 0.0 since the loop body does not execute.",
+          "weighted_astar": "Takes an 8-connected grid, start/goal coordinates, and an epsilon weight (>=1). First checks that start and goal are passable (grid value 0) and that start != goal; then runs a min-heap A* with priority f = g + epsilon*h (h from octile_distance), tie-breaking on lower h-value. It explores up to 8 neighbors per expanded node, updates g_score and came_from, and on reaching the goal reconstructs the "
         },
-        "matches_interface": false,
+        "matches_interface": true,
         "suspicious": [
-          "weighted_astar_search: Redefines COST_STRAIGHT and COST_DIAGONAL locally, ignoring the imported values from config.py, which may cause inconsistent costs if config values differ.",
-          "weighted_astar_search: Returns path_cost=0.0 when start equals goal, which may not align with conventions if zero-cost paths are expected to be handled differently.",
-          "weighted_astar_search: Uses a counter for heap tie-breaking, but does not ensure strict ordering if f_scores are equal, which may affect deterministic behavior in some cases.",
-          "octile_distance: Relies on locally redefined constants rather than imported ones, creating a hidden dependency that contradicts the module's import statement."
+          "compute_path_cost: the `grid` parameter is accepted but never read; any caller passing an invalid grid to catch errors will get no warning.",
+          "compute_path_cost: non-diagonal multi-cell steps (e.g., dr=2, dc=0) are charged a flat 1.0 instead of the expected 2.0, silently under-reporting cost for non-adjacent path entries.",
+          "weighted_astar: start and goal indices are not bounds-checked before indexing into grid; if either coordinate is out of bounds, an IndexError is raised rather than returning the documented (inf, -1, []) tuple."
         ]
       }
     },
@@ -203,59 +225,114 @@
       "kind": "entry",
       "state": "failed",
       "implemented": true,
-      "attempts": 2,
-      "failures": 3,
+      "attempts": 3,
+      "failures": 9,
       "uses": {
-        "config.py": [
-          "GRID_SIZE",
-          "OBSTACLE_DENSITY",
-          "REPETITIONS",
-          "SEEDS",
-          "WEIGHTS"
-        ],
+        "config.py": [],
         "core.py": [
           "generate_obstacle_grid",
           "search_grid"
         ],
         "weighted_astar.py": [
-          "weighted_astar_search"
+          "weighted_astar"
         ]
       },
       "used_by": [],
       "tests": [],
       "errors": [
-        "CODE_AUDIT setting_outside_parameters [experiment.py > run_experiment]: The variable `max_retries` is hardcoded to 100 on line 39, which is an experimental setting (a count of retries) that should be defined in the parameters module `config.py` to ensure the experiment configuration is centralized a"
+        "Metric 'statistical_significance' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
       ],
       "parses": true,
-      "lines": 130,
-      "fingerprint": "808b4ff65f744b95cb607ef1a5f3951bd6798a10a2558a99b2baca7ca3972b0b",
+      "lines": 168,
+      "fingerprint": "ea9eb6b28e3259ec1cc7d94830f8762986a8d46ca27d475bbac6c0f372ce1098",
       "imports": [
-        "import math",
+        "import numpy as np",
         "import pandas as pd",
-        "from config import SEEDS, WEIGHTS, REPETITIONS, GRID_SIZE, OBSTACLE_DENSITY",
-        "from core import generate_obstacle_grid, search_grid",
-        "from weighted_astar import weighted_astar_search"
+        "import config",
+        "import math",
+        "import random",
+        "from core import generate_obstacle_grid, search_grid, FREE",
+        "from weighted_astar import weighted_astar"
       ],
-      "constants": [],
+      "constants": [
+        "MAX_WA_STAR_EXPANSIONS",
+        "MAX_DIJKSTRA_EXPANSIONS",
+        "UNREACHABLE_MARKER_COST",
+        "UNREACHABLE_MARKER_EXPANSIONS",
+        "METRIC_NODE_EXPANSIONS",
+        "METRIC_PATH_COST",
+        "METRIC_SUBOPTIMALITY_RATIO",
+        "METRIC_STATISTICAL_SIGNIFICANCE",
+        "METHOD_WA_STAR",
+        "METHOD_DIJKSTRA",
+        "SETTING_SEPARATOR",
+        "_TOLERANCE",
+        "_EMPTY",
+        "_MIN_WILCOXON_SAMPLES"
+      ],
       "classes": [],
       "functions": [
         {
+          "name": "_wilcoxon_pvalue",
+          "signature": "_wilcoxon_pvalue(dijkstra_exp: list[float], wa_star_exp: list[float]) -> float",
+          "docstring": "Returns the two-sided Wilcoxon signed-rank p-value for paired expansions, or 1.0 when undefined.",
+          "calls": [
+            "_norm_cdf",
+            "float",
+            "int",
+            "len",
+            "math.isnan",
+            "math.sqrt",
+            "max",
+            "min",
+            "np.abs",
+            "np.any",
+            "np.argsort",
+            "np.array"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_add_mean_rows",
+          "signature": "_add_mean_rows(rows: list[dict[str, float | str | int]], method: str, values: list[float], metric: str, setting: str) -> None",
+          "docstring": "Appends mean, std_dev, and n_runs for the given values and metric to *rows*.",
+          "calls": [
+            "float",
+            "len",
+            "np.array",
+            "np.mean",
+            "np.std",
+            "rows.append"
+          ],
+          "raises": []
+        },
+        {
           "name": "run_experiment",
           "signature": "run_experiment() -> None",
-          "docstring": "Executes the comparative pathfinding experiment and writes the aggregated results to 'results.csv' in the current working directory.",
+          "docstring": "Runs the full experimental protocol and writes results.csv in the workspace root.",
           "calls": [
-            "_calc_stats",
-            "agg_values.extend",
-            "all_values.items",
-            "all_values.keys",
-            "all_values['dijkstra', 'expansions', setting_str].append",
-            "all_values['dijkstra', 'path_cost', setting_str].append",
-            "all_values['dijkstra', 'suboptimality_ratio', setting_str].a",
-            "all_values['weighted_astar', 'expansions', setting_str].appe",
-            "all_values['weighted_astar', 'path_cost', setting_str].appen",
-            "all_values['weighted_astar', 'suboptimality_ratio', setting_",
-            "df.sort_values",
-            "df.sort_values(by=['method', 'metric', 'setting'], kind='mer"
+            "_add_mean_rows",
+            "_wilcoxon_pvalue",
+            "abs",
+            "all_d_cost.extend",
+            "all_d_exp.extend",
+            "all_subopt.extend",
+            "all_w_cost.extend",
+            "all_w_exp.extend",
+            "df.to_csv",
+            "dijkstra_costs.append",
+            "dijkstra_expansions_list.append",
+            "float"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_norm_cdf",
+          "signature": "_norm_cdf(x: float) -> float",
+          "docstring": "Standard normal cumulative distribution function via math.erfc.",
+          "calls": [
+            "math.erfc",
+            "math.sqrt"
           ],
           "raises": []
         }
@@ -263,13 +340,18 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "run_experiment": "Iterates through combinations of weights, seeds, and repetitions, generating obstacle grids and running both Dijkstra (with retry logic up to 100 times if no path is found) and Weighted A* to collect expansions, path costs, and suboptimality ratios. It aggregates these metrics into a DataFrame, calculates mean and standard deviation for each setting and an overall aggregate, and writes the sorted ",
-          "run_experiment._calc_stats": "Calculates the mean, sample standard deviation (using Bessel's correction for n > 1), and count for a provided list of floats. Returns a tuple of (mean, std_dev, count) and handles empty lists by returning (0.0, 0.0, 0)."
+          "_wilcoxon_pvalue": "Takes two equally-lengthed lists of paired expansion counts (Dijkstra and weighted A*) and returns a two-sided p-value as a float in [0,1], or 1.0 if fewer than 3 samples, all differences are zero, variance is non-positive, or the result is NaN. It computes the differences, filters zeros, assigns average ranks to tied absolute differences, sums positive and negative signed ranks separately, then a",
+          "_add_mean_rows": "Takes a mutable list of dicts, a method name, a list of floats, a metric name, and a setting string, and appends a single summary row with mean, sample standard deviation (ddof=1, or 0.0 for single-element lists), and run count to the list. Returns None.",
+          "run_experiment": "Iterates over all combinations of grid_size, obstacle_density, and epsilon from config, then over seeds and repetitions, generating an obstacle grid, selecting start/goal, running Dijkstra and weighted A*, skipping unreachable or degenerate runs, and collecting per-run metrics. After collecting all data, it aggregates per-configuration means and a per-configuration Wilcoxon p-value, then aggregate",
+          "_norm_cdf": "Takes a single float z-value and returns the standard normal CDF evaluated at that value, computed as 0.5 * erfc(-x / sqrt(2)). Returns a float in (0, 1)."
         },
-        "matches_interface": true,
+        "matches_interface": false,
         "suspicious": [
-          "run_experiment: The variable `max_retries` is hardcoded to 100 instead of being imported from config.py, as required by the plan for centralized configuration.",
-          "run_experiment: If Dijkstra finds no path after 100 retries, the loop continues without recording any data for that iteration, which may lead to inconsistent sample sizes across different weights if obstacle density is high."
+          "run_experiment: the planned interface requires scipy.stats.wilcoxon, but the code uses a home-grown normal-approximation (_wilcoxon_pvalue) that imports no scipy; if scipy.stats.wilcoxon is expected downstream or for correctness, this is a deviation.",
+          "_wilcoxon_pvalue: the tie-correction formula uses sum of t*(t+1)*(2t+1)/48 per tie group, which is a known variant but the standard Wilcoxon tie correction is sum(t^3 - t)/48; this inflates or deflates the variance depending on tie sizes, potentially skewing the p-value.",
+          "run_experiment: the error reports statistical_significance is exactly 0 with std_dev 0 in every run; this means _wilcoxon_pvalue returns 0.0 for every configuration, implying the z-statistic is always so extreme that _norm_cdf underflows to 0, which happens when weighted A* consistently uses identic",
+          "_wilcoxon_pvalue: uses min(W_plus, W_minus) for the z-statistic numerator, which is appropriate for a two-sided test, but the tie correction denominator (48 instead of the standard 48 for the sum(t^3-t)/48 formulation) means the variance is computed differently from the textbook formula, which could",
+          "run_experiment: the start and goal can be the same cell picked from different RNG instances with adjacent seeds; the code skips start==goal but does not check reachability before invoking search_grid/weighted_astar, relying on those functions to return unreachable markers — if those functions raise "
         ]
       }
     },
@@ -279,59 +361,179 @@
       "state": "verified",
       "implemented": true,
       "attempts": 1,
-      "failures": 0,
-      "uses": {},
+      "failures": 1,
+      "uses": {
+        "config.py": [
+          "PATH_COST_SUBOPTIMALITY_THRESHOLD"
+        ]
+      },
       "used_by": [],
       "tests": [],
       "errors": [],
       "parses": true,
-      "lines": 73,
-      "fingerprint": "e929682e99105299b823f2df3fe7897cc48f5f406c33b5c5b85e5db3b7889c06",
+      "lines": 215,
+      "fingerprint": "9351e21dc58142df99740987e52bbe488cb947115a492ae81bb7a5ad495b559a",
       "imports": [
         "import os",
+        "import pandas as pd",
+        "import numpy as np",
         "import matplotlib",
         "import matplotlib.pyplot as plt",
-        "import pandas as pd"
+        "from config import PATH_COST_SUBOPTIMALITY_THRESHOLD"
       ],
       "constants": [
-        "RESULTS_FILE",
-        "FIGURES_DIR",
-        "FIG_WIDTH",
-        "FIG_HEIGHT"
+        "RESULTS_CSV_PATH",
+        "FIGURES_DIR"
       ],
       "classes": [],
       "functions": [
         {
-          "name": "generate_plots",
-          "signature": "generate_plots() -> None",
-          "docstring": "Reads the experimental results from 'results.csv' in the current working directory and generates comparative visualizations saved to the 'fi",
+          "name": "create_plots",
+          "signature": "create_plots() -> None",
+          "docstring": "Reads results.csv (method, metric, value, std_dev, n_runs, setting), creates the figures/ directory if absent, and writes three PNG figures ",
+          "calls": [
+            "ValueError",
+            "_find_inflection_point",
+            "_load_results",
+            "_parse_setting",
+            "_plot_expansion_reduction",
+            "_plot_inflection_point",
+            "_plot_suboptimality",
+            "agg_df['method'].str.lower",
+            "agg_df['method'].str.lower().str.contains",
+            "all_setting_rows.iterrows",
+            "df['method'].str.lower",
+            "df['method'].str.lower().str.contains"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_load_results",
+          "signature": "_load_results(csv_path: str) -> pd.DataFrame",
+          "docstring": "Reads the CSV file at csv_path and returns a DataFrame with columns 'method', 'metric', 'value', 'std_dev', 'n_runs', 'setting'. Rows where ",
           "calls": [
             "FileNotFoundError",
-            "ax.bar",
-            "ax.legend",
-            "ax.set_title",
-            "ax.set_xlabel",
-            "ax.set_xticklabels",
-            "ax.set_xticks",
-            "ax.set_ylabel",
-            "df[df['metric'] == 'expansions'].copy",
-            "df[df['metric'] == 'suboptimality_ratio'].copy",
-            "df_exp.groupby",
-            "df_exp.groupby('method')['value'].mean"
+            "df['setting'].fillna",
+            "df['setting'].fillna('').astype",
+            "os.path.exists",
+            "pd.read_csv"
           ],
           "raises": [
             "FileNotFoundError"
+          ]
+        },
+        {
+          "name": "_parse_setting",
+          "signature": "_parse_setting(setting_str: str) -> dict[str, str]",
+          "docstring": "Parses a semicolon-delimited key=value setting string (e.g. 'grid_size=100;density=0.2') into a dict mapping each key (str) to its value (st",
+          "calls": [
+            "key.strip",
+            "pair.partition",
+            "pair.strip",
+            "setting_str.split",
+            "value.strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_expansion_reduction",
+          "signature": "_plot_expansion_reduction(aggregate: pd.DataFrame, dijkstra_expansions: float, output_path: str) -> None",
+          "docstring": "Creates and saves a line plot of mean node_expansions versus epsilon for each grid-size-and-density setting. aggregate is the subset of the ",
+          "calls": [
+            "aggregate.copy",
+            "aggregate.groupby",
+            "aggregate['setting'].apply",
+            "ax.axhline",
+            "ax.grid",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "d.get",
+            "fig.savefig"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_suboptimality",
+          "signature": "_plot_suboptimality(aggregate: pd.DataFrame, output_path: str) -> None",
+          "docstring": "Creates and saves a line plot of mean path_cost_suboptimality_ratio versus epsilon for each grid-size-and-density setting. A horizontal dash",
+          "calls": [
+            "aggregate.copy",
+            "aggregate.groupby",
+            "aggregate['setting'].apply",
+            "ax.axhline",
+            "ax.grid",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "d.get",
+            "fig.savefig"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_inflection_point",
+          "signature": "_plot_inflection_point(aggregate: pd.DataFrame, output_path: str) -> None",
+          "docstring": "Computes the numerical derivative of the mean node-expansion reduction fraction and the mean suboptimality ratio with respect to epsilon fro",
+          "calls": [
+            "ValueError",
+            "_find_inflection_point",
+            "ax1.axvline",
+            "ax1.get_legend_handles_labels",
+            "ax1.grid",
+            "ax1.legend",
+            "ax1.plot",
+            "ax1.set_title",
+            "ax1.set_xlabel",
+            "ax1.set_ylabel",
+            "ax1.tick_params",
+            "ax1.twinx"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_find_inflection_point",
+          "signature": "_find_inflection_point(epsilons: list[float], reduction_fractions: list[float], suboptimalities: list[float]) -> float",
+          "docstring": "Computes the numerical derivative of reduction_fractions and suboptimalities with respect to epsilons (element-wise), then returns the small",
+          "calls": [
+            "ValueError",
+            "abs",
+            "float",
+            "len",
+            "np.gradient",
+            "range"
+          ],
+          "raises": [
+            "ValueError"
           ]
         }
       ],
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "generate_plots": "Reads 'results.csv' from the current directory, raising FileNotFoundError if absent, and creates the 'figures/' directory if it does not exist. It parses the CSV into a pandas DataFrame, silently returning if 'metric' or 'method' columns are missing, otherwise generating two bar charts for 'expansions' and 'suboptimality_ratio' metrics. The function groups data by 'method' and optional 'setting', "
+          "create_plots": "Takes no arguments, returns None. Loads results.csv via _load_results, validates that both 'node_expansions' and 'path_cost_suboptimality_ratio' metrics are present (raises ValueError otherwise), creates the figures/ directory, then filters WA* vs Dijkstra rows to build three datasets and delegates to _plot_expansion_reduction, _plot_suboptimality, and _plot_inflection_point. For the inflection-po",
+          "_load_results": "Takes a csv_path string, checks os.path.exists (raises FileNotFoundError if missing), reads the CSV with pd.read_csv, adds a 'setting' column filled with empty strings if absent or NaN, casts it to str, and returns the DataFrame. Does not validate or enforce the presence of the other expected columns (method, metric, value, std_dev, n_runs).",
+          "_parse_setting": "Takes a semicolon-delimited key=value string, splits on ';', partitions each segment on '=' (skipping segments without '='), strips whitespace from keys and values, and returns a dict mapping key strings to value strings. Returns an empty dict for an empty or falsy input string.",
+          "_plot_expansion_reduction": "Takes a filtered DataFrame of WA* node_expansion rows, the scalar dijkstra_expansions baseline, and an output_path. Parses each row's setting to extract epsilon (as float) and a group label (grid_size, density), groups by label, and plots each group's value vs epsilon as a line with markers. Draws a horizontal dashed red line at dijkstra_expansions, adds axis labels, title, legend, and grid, then ",
+          "_plot_suboptimality": "Structurally identical to _plot_expansion_reduction but plots path_cost_suboptimality_ratio vs epsilon and draws a horizontal dashed line at PATH_COST_SUBOPTIMALITY_THRESHOLD instead of the Dijkstra baseline. Parses settings the same way, groups by grid_size and density, sorts each group by epsilon, and saves a 300 dpi PNG. Handles the empty-DataFrame case with a minimal reference-only figure.",
+          "_plot_inflection_point": "Takes a WA* aggregate DataFrame (rows with empty setting) and an output_path. Imports WEIGHT_VALUES from config (not declared in the planned interface's imports), iterates over WEIGHT_VALUES to string-match epsilon values in the setting column, computes reduction fractions and suboptimality values, then calls _find_inflection_point. Plots both numerical derivatives on twin y-axes with a vertical d",
+          "_find_inflection_point": "Takes three equally-sized lists (epsilons, reduction_fractions, suboptimalities), raises ValueError if fewer than three elements. Computes np.gradient of each list with respect to epsilons, then scans from index 1 forward to find the first index where the suboptimality derivative exceeds the absolute value of the reduction-fraction derivative, returning the corresponding epsilon as a float. Raises"
         },
         "matches_interface": true,
         "suspicious": [
-          "generate_plots: Returns None silently if 'metric' or 'method' columns are missing from the CSV, failing to raise an error or create any figures, which may mask data format errors for callers expecting file outputs."
+          "create_plots: Epsilon matching in setting strings uses string-containment on repr(eps), f'{eps:g}', and f'{eps}' — floating-point formatting variations will cause silent failures, yielding 0.0 placeholders instead of real data for those epsilon values.",
+          "_plot_inflection_point: Receives wa_agg (aggregate rows where setting is empty string) but then tries to match epsilon substrings inside those empty settings, which can never succeed; furthermore it imports WEIGHT_VALUES from config, which is not in the planned interface's declared imports or in the",
+          "create_plots: Inflection-point figure omission is handled by printing a warning rather than the plan-specified behavior; the docstring says a warning is printed, which matches, but _plot_inflection_point's own docstring says it raises ValueError, creating a contradiction between the caller's and the",
+          "_load_results: Only validates and fills the 'setting' column; does not check for required columns like 'method', 'metric', 'value', 'std_dev', 'n_runs', so downstream functions will raise KeyError on a malformed CSV rather than a clear diagnostic.",
+          "_plot_expansion_reduction: Creates settings_parsed by applying _parse_setting to the original aggregate, then immediately reassigns aggregate = aggregate.copy(), so the parsed series is linked to the pre-copy frame; this works because pandas aligns by index but is fragile if the copy ever resets the"
         ]
       }
     }

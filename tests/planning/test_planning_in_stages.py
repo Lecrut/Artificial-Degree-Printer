@@ -335,15 +335,20 @@ def test_the_tasks_follow_from_the_outline_and_the_interfaces() -> None:
     outline = outline_of(outline_from_plan(plan))
     tasks = planned_tasks(outline, plan["interfaces"], True, set())
     targets = [(t["target_node"], t["assigned_agent"]) for t in tasks]
-    assert targets[0] == ("thesis.md", "seed_writer") and "Chapter 1" in tasks[0]["description"]  # no researcher (§LIX)
     assert ("tests/test_mod_a.py", "seed_tester") in targets and ("tests/test_mod_b.py", "seed_tester") in targets
     assert not any(t.endswith(("test_experiment.py", "test_figures.py")) for t, _ in targets)  # called by the harness
     assert targets.index(("src/mod_a.py", "seed_coder")) + 1 == targets.index(("tests/test_mod_a.py", "seed_tester"))
-    assert "Chapter 2" in tasks[-1]["description"]  # results after the code
+    # Every chapter after the code, in its order (§LXVI.8): an introduction written first sent the literature chapter
+    # back for settings no code read yet, and the other way round (01 of 10.12); no researcher task (§LIX).
     method = {**outline, "academic_blueprint": {**outline["academic_blueprint"], "planned_chapters": [
         {"index": 1, "title": "Wstęp i cel", "role": "introduction"}, {"index": 2, "title": "Metoda i architektura", "role": "method"}, {"index": 3, "title": "Przegląd literatury", "role": "literature"}]}}
-    order = [" ".join(t["description"].split()[:2]) for t in planned_tasks(method, plan["interfaces"], True, set())]
-    assert order[:2] == ["Chapter 1", "Chapter 3"] and order[-1] == "Chapter 2"  # a chapter on the method waits for the code
+    ordered = planned_tasks(method, plan["interfaces"], True, set())
+    order = [" ".join(t["description"].split()[:2]) for t in ordered if t["target_node"] == "thesis.md"]
+    assert order == ["Chapter 1", "Chapter 2", "Chapter 3"] and ordered[0]["target_node"] != "thesis.md"
+    assert [t["target_node"] for t in ordered[-3:]] == ["thesis.md"] * 3
+    assert {t["target_node"]: t.get("tests_module") for t in tasks if t["assigned_agent"] == "seed_tester"} == {
+        "tests/test_mod_a.py": "src/mod_a.py", "tests/test_mod_b.py": "src/mod_b.py",
+    }
     assert all(t["target_node"].endswith(".py") for t in planned_tasks(outline, plan["interfaces"], False, set()))
 
 

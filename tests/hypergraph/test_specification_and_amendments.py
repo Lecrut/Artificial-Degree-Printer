@@ -55,6 +55,39 @@ def test_contract_change_may_add_to_the_interface(tmp_path: Path):
     assert any('"SPEC_CHANGED"' in line for line in (orch.logger.events_path.read_text(encoding="utf-8").splitlines()))
 
 
+
+def test_a_contract_change_changes_the_one_interface_agents_read(tmp_path: Path):
+    """§LXVI H1, 01 of 9.12: `SPEC_CHANGED` added `WINDOW_SIZE` to σ of params.py, while the interface text the coder,
+    the tester and the code auditor read (the blueprint) never had it, and a redesign rebuilt H from that text."""
+    from adk.core.models import read_json_state
+    from adk.orchestration.building.plan_facts import planned_interfaces
+
+    orch = _spec_orch(tmp_path)
+    assert load(orch.hypergraph_path).edges["I:src/config.py"].spec["interface"] == _CONFIG  # kept in H from the plan
+    added = _CONFIG + "TEST_SPLIT: float = 0.2\n"
+    orch._materialize_workspace_artifact(
+        "src/config.py", {"files": [{"filename": "src/config.py", "content": added}], "contract_change": {"reason": "split ratio"}}
+    )
+    interface = load(orch.hypergraph_path).edges["I:src/config.py"].spec["interface"]
+    assert "TEST_SPLIT" in interface and read_json_state(orch.blueprint_path)["interfaces"]["src/config.py"] == interface
+    assert "TEST_SPLIT" in planned_interfaces(orch._project_h(), {})["src/config.py"]
+    shown = orch._context_for("src/data_generator.py", "src/data_generator.py")["specification"]["src/config.py"]
+    assert "TEST_SPLIT" in str(shown)
+
+
+def test_the_experiment_settings_are_read_from_h_and_from_the_blueprint_only_before_it(tmp_path: Path):
+    """§LXVI H1: entry, metrics, plots and parameters live in `R:run.spec`; an H built before 10.12 has no parameters."""
+    from adk.orchestration.building.plan_facts import plan_setting
+
+    orch = _spec_orch(tmp_path)
+    h = orch._project_h()
+    blueprint = {"entrypoint": "elsewhere.py:main", "metrics": ["auc"], "parameters": "src/config.py"}
+    assert plan_setting(h, blueprint, "entrypoint") == "src/experiment.py:run_experiment"  # H, not the copy
+    assert plan_setting(h, blueprint, "metrics") == [] and plan_setting(h, blueprint, "parameters") == ""
+    del h.edges["R:run"].spec["parameters"]
+    assert plan_setting(h, blueprint, "parameters") == "src/config.py"
+    assert plan_setting(None, blueprint, "metrics") == ["auc"]
+
 def test_files_outside_the_plan_and_appended_public_symbols_are_rejected(tmp_path: Path):
     """X3/X4, 02: `_iforest.py` in the root and `validation.py` became nodes and contract."""
     orch = _spec_orch(tmp_path)

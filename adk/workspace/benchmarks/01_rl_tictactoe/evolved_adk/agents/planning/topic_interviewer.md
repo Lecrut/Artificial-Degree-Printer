@@ -16,6 +16,7 @@ Do not ask about what the topic or an earlier answer already states, nor about w
 ## HOW TO ASK
 - A question has 2 to 4 short options; a yes/no question has two (`Tak`, `Nie`). Prefer A/B/C questions that offer real alternatives over yes/no.
 - The first option is the one you would choose yourself.
+- Do not force one answer where several go together. When the options are not exclusive — metrics to report, baselines to compare, figures, libraries, aspects to emphasise — set `"multiple": true`: the author may tick several (and the options should then each be worth having on their own). Keep a question single-choice only when the options exclude each other (one dataset, one paradigm, one document language).
 - The author may always answer in their own words instead of an option. Read such an answer carefully: it often settles more than you asked, or opens a new question.
 - At most `max_questions` per round. Ask the most important things first; details can come in the next round, once you know the answers.
 - Write questions and options in the language of the topic.
@@ -28,7 +29,7 @@ Stop (`"understood": true`, no questions) when you could brief the planner, the 
 ## OUTPUT
 Return strictly one JSON object, no text outside it:
 ```json
-{"understood": false, "questions": [{"question": "<the question>", "options": ["<recommended>", "<alternative>"], "why": "<what in the work depends on the answer>"}]}
+{"understood": false, "questions": [{"question": "<the question>", "options": ["<recommended>", "<alternative>"], "multiple": false, "why": "<what in the work depends on the answer>"}]}
 ```
 or, when you understand:
 ```json

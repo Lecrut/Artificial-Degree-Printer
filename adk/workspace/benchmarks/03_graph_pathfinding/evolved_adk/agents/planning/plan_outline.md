@@ -116,3 +116,6 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
 }
 ```
 To read code instead of answering, return only `{"revision": {"need_source": ["<path>.py"]}}` (the single exception to the whole-object rule).
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When designing an experiment that compares multiple algorithms, verify that every shared interface (baseline and proposed) promises to return all metrics the comparison requires, because a missing return value in one algorithm's contract makes the comparison impossible regardless of what the experiment module does. When planning chapters and sections, count the total planned sections and ensure they fall within the document type's required range, adding sections with distinct subjects where chapters are under-planned, because the number of sections determines the document's depth and coverage. When the user prompt requires justifying specific parameter choices, ensure at least one module provides a mechanism (such as a justification mapping) that the methodology chapter can reference, because every number in the thesis must be traceable to code or experiment results.

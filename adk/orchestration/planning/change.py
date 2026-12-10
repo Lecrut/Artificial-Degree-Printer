@@ -10,7 +10,8 @@ import difflib
 import re
 from typing import Any
 
-from adk.core.models import read_json_state, write_json_state
+from adk.orchestration.building.plan_facts import planned_interfaces
+from adk.core.models import read_json_state
 from adk.orchestration import agent_texts as texts
 from adk.hypergraph import code_violations, save
 from adk.hypergraph.build import spec_from_stub
@@ -92,7 +93,7 @@ class PlanChangeMixin:
         if f"I:{module}" not in h.edges:
             return False
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        interfaces = dict(blueprint.get("interfaces") or {})
+        interfaces = planned_interfaces(h, blueprint)
         typos = _typos(issues, interfaces.get(module, "")) if rule == "TEST_OUTSIDE_SPEC" else []
         if typos:
             # A test misspelling a declared name is the test's error, not a gap in σ (2026-11-20, 02: `no_std` for
@@ -184,15 +185,10 @@ class PlanChangeMixin:
         edge = h.edges[f"I:{module}"]
         if _contract_changed(edge.spec, new, interfaces.get(module, ""), source):
             self._reopen_test_review(h, module)
-        for producer in set(new["uses"]) - set(edge.spec.get("uses", {})):
-            if f"I:{producer}" in h.edges and not h.would_cycle(f"I:{producer}", edge.id):
-                h.edges[f"I:{producer}"].members.setdefault(module, "C")
-                h.order = sorted(set(h.order) | {(f"I:{producer}", edge.id)})
-        edge.spec = new
+        blueprint["interfaces"] = candidate
+        self._set_interface(h, module, source, blueprint)  # σ, its users and the blueprint's copy (§LXVI H1)
         # A new contract starts the small model again (§XXIX D6): the failures counted against the old one say nothing
         # about it. This is the only way in for `SPEC_AMENDED` and for an interface the re-plan changes.
         for vertex in (module, *h.tests_of(module)):
             h.vertices[vertex].failures = 0
-        blueprint["interfaces"] = candidate
-        write_json_state(self.blueprint_path, blueprint)
         return []

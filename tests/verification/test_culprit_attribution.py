@@ -13,6 +13,7 @@ from adk.orchestration.verification.attribution import _pytest_culprits, _traceb
 from adk.orchestration.verification.findings import repair_findings
 from adk.orchestrator import NeuroSymbolicOrchestrator
 from adk.tools.verification import test_runner
+from tests.support.planned_projects import set_plan_facts
 from tests.support.failed_vertex_project import _CONFIG as _CONFIG_failed_vertex_project
 from tests.support.failed_vertex_project import _planned
 from tests.support.orchestrator_sandbox import _orch
@@ -134,8 +135,7 @@ def test_a_failed_figures_run_fails_the_task_of_the_plots_module(tmp_path: Path)
     task = {"task_id": "R3_1", "target_node": "config.py"}  # the entrypoint of this plan is core.py
     orch._last_experiment_error = "Traceback (most recent call last):\n  File \"config.py\", line 3, in plots\nValueError: boom"
     assert orch._run_verification_step(task, include_docs=False)["status"] == "PASS"  # config.py is not the plots module
-    blueprint = json.loads(orch.blueprint_path.read_text(encoding="utf-8"))
-    orch.blueprint_path.write_text(json.dumps({**blueprint, "plots": "config.py:make_figures"}), encoding="utf-8")
+    set_plan_facts(orch, plots="config.py:make_figures")
     report = orch._run_verification_step(task, include_docs=False)
     assert report["status"] == "FAIL" and "boom" in json.dumps(report)
 
@@ -155,8 +155,7 @@ def test_metrics_that_measure_nothing_fail_any_module_the_experiment_runs_and_th
     defense = orch._run_verification_step({"task_id": "FINAL", "target_node": "core.py"}, include_docs=False, is_final_gate=True)
     assert defense["status"] == "FAIL" and defense["failed_file"] == "core.py"
     # The figures only read the results: 01 of 1.12 sent three repairs to `figures.py` for them (§LIII S7).
-    blueprint = json.loads(orch.blueprint_path.read_text(encoding="utf-8"))
-    orch.blueprint_path.write_text(json.dumps({**blueprint, "plots": "config.py:make_figures"}), encoding="utf-8")
+    set_plan_facts(orch, plots="config.py:make_figures")
     figures = orch._run_verification_step({"task_id": "R6_2", "target_node": "config.py"}, include_docs=False)
     assert "measures nothing" not in json.dumps(figures)
 
@@ -459,6 +458,5 @@ def test_a_run_over_the_time_limit_is_the_parameters_modules_not_where_its_stack
     orch._last_experiment_error = f"{EXPERIMENT_TIMED_OUT} 180s. The run was here when the limit came:\n  File \"core.py\", line 9, in train"
     task = {"task_id": "T2", "target_node": "core.py"}  # the entrypoint of this plan
     assert orch._run_verification_step(task, include_docs=False)["failed_file"] == "core.py"  # no parameters module declared
-    blueprint = json.loads(orch.blueprint_path.read_text(encoding="utf-8"))
-    orch.blueprint_path.write_text(json.dumps({**blueprint, "parameters": "config.py"}), encoding="utf-8")
+    set_plan_facts(orch, parameters="config.py")
     assert orch._run_verification_step(task, include_docs=False)["failed_file"] == "config.py"

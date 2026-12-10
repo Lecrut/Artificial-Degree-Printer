@@ -8,6 +8,7 @@ from typing import Any
 
 from adk.orchestration.common import available_package_imports
 from adk.orchestration.verification.findings import focus_symbols, repair_findings, symbol_sources
+from tests.support.planned_projects import set_plan_facts
 from tests.support.failed_vertex_project import _CONFIG as _CONFIG_failed_vertex_project
 from tests.support.failed_vertex_project import _planned, _repair_once
 from tests.support.orchestrator_sandbox import _orch
@@ -171,8 +172,7 @@ def test_the_used_part_of_an_interface_is_the_named_definitions_with_their_docst
 
 def test_the_tester_reads_the_full_interface_of_the_module_under_test(tmp_path: Path):
     orch, _h = _planned(tmp_path)
-    blueprint = {"interfaces": {"core.py": "def f() -> tuple[int, int]:\n    \"\"\"Pair.\"\"\"\n    ...\n"}}
-    orch.blueprint_path.write_text(__import__("json").dumps(blueprint), encoding="utf-8")
+    set_plan_facts(orch, interfaces={"core.py": "def f() -> tuple[int, int]:\n    \"\"\"Pair.\"\"\"\n    ...\n"})
     context = orch._context_for("tests/test_core.py", "tests/test_core.py")
     assert "def f() -> tuple[int, int]" in context["specification"]["core.py"]["interface"]
     assert "symbols" in context["specification"]["core.py"]  # σ stays
@@ -269,7 +269,7 @@ def test_the_coder_reads_its_own_planned_interface_once_the_file_is_no_longer_a_
     """§XXXVIII.3: after the first write the docstring of the plan is gone from the file, and the tester judges against it."""
     orch, _h = _planned(tmp_path)
     own = 'def own() -> dict:\n    """Return the keys episode_rewards and wins."""\n    ...\n'
-    orch.blueprint_path.write_text(__import__("json").dumps({"interfaces": {"core.py": own}}), encoding="utf-8")
+    set_plan_facts(orch, interfaces={"core.py": own})
     (orch.workspace_dir / "core.py").write_text('def own() -> dict:\n    """Run."""\n    return {"reward_history": []}\n', encoding="utf-8")
     assert "episode_rewards" in orch._context_for("core.py", "core.py")["specification"]["core.py"]["interface"]
 

@@ -27,3 +27,24 @@ def with_plan(
     save(h, orch.hypergraph_path)
     orch.hypergraph = h
     return h
+
+
+def set_plan_facts(orch: Any, **facts: Any) -> None:
+    """Change a fact of the plan the way the harness keeps it (§LXVI H1): in H (`I.spec["interface"]`, `R:run.spec`)
+    and in its copy, the blueprint. A test that wrote the blueprint alone now changes nothing the harness reads."""
+    from adk.orchestration.building.plan_facts import RUN_KEYS
+
+    blueprint = json.loads(orch.blueprint_path.read_text(encoding="utf-8")) if orch.blueprint_path.exists() else {}
+    h = orch._project_h()
+    for rel, source in (facts.pop("interfaces", None) or {}).items():
+        blueprint.setdefault("interfaces", {})[rel] = source
+        if h is not None and f"I:{rel}" in h.edges:
+            h.edges[f"I:{rel}"].spec["interface"] = source
+    run = h.edges.get("R:run") if h is not None else None
+    for key, value in facts.items():
+        blueprint[key] = value
+        if run is not None and key in RUN_KEYS:
+            run.spec[RUN_KEYS[key]] = value
+    if h is not None:
+        save(h, orch.hypergraph_path)
+    orch.blueprint_path.write_text(json.dumps(blueprint), encoding="utf-8")

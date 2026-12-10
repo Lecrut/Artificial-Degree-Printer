@@ -115,7 +115,7 @@ def test_the_findings_of_a_failed_defense_go_to_the_module_the_chapter_or_the_wh
     h = orch._project_h()
     assert h.vertices["plot_results.py"].state == "failed"
     assert "unstack" in json.dumps(h.vertices["plot_results.py"].history)
-    assert h.vertices["thesis.md#ch1"].state == "stale" and "TYPED_PROJECT_NUMBER" in " ".join(orch._pointers_broken["thesis.md#ch1"])
+    assert h.vertices["thesis.md#ch1"].state == "stale" and "TYPED_PROJECT_NUMBER" in " ".join(h.vertices["thesis.md#ch1"].history[-1]["issues"])
     assert added == ["Q2_CH2", "Q2_THESIS"]
     by_id = {t["task_id"]: t for t in state.tasks}
     assert by_id["Q2_CH2"]["target_node"] == "thesis.md#ch2" and "Wyniki" in by_id["Q2_CH2"]["description"]
