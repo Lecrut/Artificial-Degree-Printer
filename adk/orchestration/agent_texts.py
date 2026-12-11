@@ -233,6 +233,25 @@ def test_contradicts_verified_module(module: str) -> str:
     )
 
 
+def arbiter_blames_test(test: str, reason: str) -> str:
+    return f"The arbiter judged {test} wrong, not the module: {reason}"
+
+
+def arbiter_blames_code(module: str, reason: str) -> str:
+    return f"The arbiter judged the plan and the test right and {module} wrong: {reason}"
+
+
+def arbiter_note(decision: str, reason: str, interface: str = "") -> str:
+    """What the author of the next attempt is told after the same failure came back and the arbiter judged it (§LXVII.9 N2)."""
+    planned = f" The planned interface now:\n{interface}\n" if interface else ""
+    return {
+        "AMEND": f"The same failure came back after a repair; the arbiter found the plan wrong and amended it: {reason}.{planned}"
+                 " Make this file follow the amended interface.",
+        "TEST": f"The same failure came back after a repair of the module; the arbiter found this test wrong: {reason}.{planned}"
+                " Fix the test to what the interface promises; the module stays as it is.",
+    }.get(decision, f"The same failure came back after a repair; the arbiter found the code wrong: {reason}.{planned}")
+
+
 def test_review_before_module_repair(module: str, test: str, interface: str = "") -> str:
     planned = f" The planned interfaces involved:\n{interface}\n" if interface else " "
     return (

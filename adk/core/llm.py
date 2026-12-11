@@ -21,6 +21,9 @@ LLM_WALL_CLOCK_LIMIT_S = int(os.environ.get("HARNESS_LLM_WALL_CLOCK_LIMIT_S", "6
 # Waits before the next attempt when the provider itself fails (HTTP 5xx/429, a refused connection). 02 of 6.12: seven
 # calls got 502 within 14 s, every one read as an empty answer, and the empty review accepted the thesis.
 PROVIDER_RETRY_WAITS_S = (15, 30, 60, 120, 240)
+# A prompt the model read below this share of the estimate (~3.5 characters per token) was cut; the probe of 10.12
+# read 95% of the estimate on a whole prompt.
+TRUNCATED_SHARE = 0.7
 _sleep = time.sleep  # tests replace it
 
 
@@ -237,6 +240,7 @@ def call_agent(
         system_prompt=system_prompt, user_payload=user_payload, combined_prompt=combined_prompt,
     )
     api_res: dict[str, Any] = {}
+    overflow: dict[str, int] | None = None
     try:
         if _CUSTOM_LLM_HANDLER is not None:
             answer = _CUSTOM_LLM_HANDLER(path.stem, system_prompt, user_payload, model_tier)
@@ -248,8 +252,7 @@ def call_agent(
             # The wall-clock limit covers the whole call; urlopen's own timeout only bounds a single socket
             # operation, so a stalled stream never returns.
             user_only_prompt = f"=== INPUT JSON PAYLOAD ===\n{serialized_payload}{action_directive}\n"
-            if overflow := context_overflow(active_provider, system_prompt.strip(), user_only_prompt):
-                note_overflow(call, overflow)
+            overflow = context_overflow(active_provider, system_prompt.strip(), user_only_prompt)
 
             def _dispatch() -> dict[str, Any]:
                 if active_provider == "google":
@@ -307,6 +310,10 @@ def call_agent(
 
     p_tok = int(api_res.get("prompt_tokens") or 0)
     c_tok = int(api_res.get("completion_tokens") or 0)
+    # Over the window by the estimate is a cut prompt only when the model says it read less: the cabbage server reads
+    # whole prompts whatever `num_ctx` asks (141k tokens at 32k, §LXVII.5). Without a count the estimate stands.
+    if overflow and (not p_tok or p_tok < TRUNCATED_SHARE * overflow["est_tokens"]):
+        note_overflow(call, {**overflow, "read_tokens": p_tok})
     decision_summary = finish_call(
         call, provider=effective_provider, model_name=model_name, raw_response=raw_response_str,
         parsed_output=parsed_output, tokens=(p_tok, c_tok, int(api_res.get("total_tokens") or (p_tok + c_tok))),

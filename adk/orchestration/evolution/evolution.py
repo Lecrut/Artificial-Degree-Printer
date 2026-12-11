@@ -275,6 +275,11 @@ class EvolutionMixin:
                 verification_dir=self.adk_root / "tools" / "verification",
                 evolution_history_path=self.evolution_history_path,
             )
+            # 03 of 10.12: a rejected validator left no trace (§LXVII.8). A promoted one is already in the history file.
+            if promo.get("status") == "PROMOTED":
+                self.logger.log_event("VALIDATOR_PROMOTED", details=promo)
+            else:
+                self._record_evolution_event({"type": "VALIDATOR_REJECTED", "details": promo})
             return {"action": "CREATE_TOOL", "decision": "CREATE_TOOL", "details": promo}
 
         target_mut_agent = _extract_agent_str(decision_out.get("agent_id"), failed_agent)
@@ -356,12 +361,9 @@ class EvolutionMixin:
         lines = [line for line in signature.splitlines() if ":" in line]
         # Only paths: a traceback's head is no file (01 of 6.12 reported `Traceback (most recent call last)` as one).
         files = sorted(set(_PY_PATH.findall(signature)))
-        non_empty = [line.strip() for line in signature.splitlines() if line.strip()]
-        prose_rule = bool(non_empty) and all(
-            line.startswith(("TYPED_PROJECT_NUMBER", "LITERATURE_NUMBER", "ABSTRACT_MISSING", "FRONT_MATTER_IN_CHAPTER"))
-            for line in non_empty
-        )
-        wrong_result = prose_rule or (bool(lines) and all(line.rsplit(":", 1)[-1].strip() in ("assert", "AssertionError") for line in lines))
+        # A text check that survived a writer's rule is not the writer's by definition: in 10.12 it was the check itself
+        # ("Theorem 2" taken for `WEIGHT_VALUES = 2`, §LXVII.3), so it is reported like any other suspect of the harness.
+        wrong_result = bool(lines) and all(line.rsplit(":", 1)[-1].strip() in ("assert", "AssertionError") for line in lines)
         details = {
             "files_in_error": files,
             "signature": signature,

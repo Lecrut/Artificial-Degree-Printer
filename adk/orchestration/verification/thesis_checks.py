@@ -96,23 +96,33 @@ def text_problem_findings(thesis_text: str) -> dict[int, list[str]]:
     return found
 
 
-def typed_number_findings(workspace: Path, target_node: str, whole_thesis: bool = False, parameters: str | None = None) -> list[str]:
-    """Findings for the chapter of `target_node` (`thesis.md#chN`), or for every chapter at the final gate; the values
-    are those of the research parameters module (`parameters`) and of the results."""
+def typed_number_findings(
+    workspace: Path, target_node: str, whole_thesis: bool = False, parameters: str | None = None,
+) -> tuple[list[str], list[str]]:
+    """(findings, warnings) for the chapter of `target_node` (`thesis.md#chN`), or for every chapter at the final gate;
+    the values are those of the research parameters module (`parameters`) and of the results. Small whole numbers are
+    warnings (`literal_numbers.SMALL_WHOLE`, §LXVII.3)."""
     thesis = workspace / THESIS_FILE
     if not thesis.is_file():
-        return []
+        return [], []
     sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
     _, _, anchor = target_node.partition("#ch")
     wanted = sorted(sections) if whole_thesis else [int(anchor)] if anchor.isdigit() else []
     values = project_values(workspace, parameters) if wanted else {}
     found: list[str] = []
-    for number in wanted:
-        if number in sections and (typed := typed_project_numbers(sections[number], values, with_sentences=True)):
+    warnings: list[str] = []
+    for number in [n for n in wanted if n in sections]:
+        small_typed: list[str] = []
+        small_cited: list[str] = []
+        if typed := typed_project_numbers(sections[number], values, with_sentences=True, small=small_typed):
             found.append(texts.typed_project_numbers(number, typed))
-        if number in sections and (cited := literature_numbers_without_pointer(sections[number])):
+        if cited := literature_numbers_without_pointer(sections[number], small=small_cited):
             found.append(texts.literature_numbers_without_pointer(number, cited))
-    return found
+        if small_typed:
+            warnings.append(texts.typed_project_numbers(number, small_typed))
+        if small_cited:
+            warnings.append(texts.literature_numbers_without_pointer(number, small_cited))
+    return found, warnings
 
 
 def front_matter_findings(workspace: Path, target_node: str, whole_thesis: bool = False) -> list[str]:

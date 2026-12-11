@@ -84,4 +84,11 @@ Paths are relative to the workspace; subdirectories are created automatically.
 Optional in any form: `"contract_change": {"reason": "<why a contracted signature changes>"}`.
 Do not include conversational filler or explanatory prose outside the JSON object.
 
+---
+
+## CONSOLIDATED EVOLUTIONARY INVARIANTS
+- **INVARIANT**: When a function's docstring describes a specific computation, the implementation must perform exactly that computation, because tests verify type and shape but not semantic correctness, so a body that deviates from the docstring silently violates the planned interface contract.
+- **INVARIANT**: When a docstring names a non-uniform or domain-specific algorithm, derive every contributing factor from the actual per-element runtime data rather than assuming uniformity or equal weights, because the algorithm's defining property is its non-uniform computation and hardcoding uniform values produces results that pass type checks yet compute the wrong quantity.
+
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When you implement a function whose planned interface declares parameters to import from the parameters module, verify that every such parameter is both imported and actually referenced in the function body, and replace every numeric literal that serves as an experiment setting (convergence limits, iteration counts, seed counts, thresholds) with the corresponding named parameter, because a parameter declared in the specification but absent from the implementation leaves the experiment ungoverned and a literal default hides a setting from the thesis configuration.

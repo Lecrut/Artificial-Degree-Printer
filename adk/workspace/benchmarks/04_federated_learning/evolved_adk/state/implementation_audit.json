@@ -1,0 +1,930 @@
+{
+  "failed": [
+    "client.py",
+    "metrics.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "adaptive_fedprox.py",
+        "client.py",
+        "data_generator.py",
+        "experiment.py",
+        "fedavg.py",
+        "fedprox.py",
+        "metrics.py",
+        "server.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 27,
+      "fingerprint": "849caf9e4d9bc9451a6174de2b015f8fa66d93eead3ae7c974a87ec6d1227db9",
+      "imports": [],
+      "constants": [
+        "N_CLIENTS",
+        "DIRICHLET_ALPHAS",
+        "STRAGGLER_FRACTIONS",
+        "N_ROUNDS",
+        "N_REPETITIONS",
+        "N_SEEDS",
+        "FEDPROX_MU_VALUES",
+        "N_SAMPLES",
+        "N_FEATURES",
+        "N_CLASSES",
+        "CLASS_WEIGHTS",
+        "LOCAL_EPOCHS",
+        "LOCAL_BATCH_SIZE",
+        "LEARNING_RATE",
+        "REGULARIZATION_C",
+        "TEST_FRACTION",
+        "RANDOM_SEED",
+        "FRACTION_PARTICIPATE",
+        "LOCAL_SOLVER",
+        "ASYMPTOTIC_ACC_THRESHOLD",
+        "ADAPTIVE_MU_MIN",
+        "ADAPTIVE_MU_MAX",
+        "ADAPTIVE_MU_ADAPTATION_RATE",
+        "MAX_ITER"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": false,
+        "suspicious": [
+          "STRAGGLER_FRACTIONS: plan declares (0.2, 0.5, 0.8); file defines (0.0, 0.2) — callers expecting three fractions will only see two, and 0.0 may be mishandled as 'no straggler' rather than a zero-fraction participant.",
+          "FEDPROX_MU_VALUES: plan declares (0.0, 0.01, 0.1, 1.0); file defines (0.0, 0.01, 0.1) — the 1.0 mu value is missing, so any experiment grid expecting four values will fail or under-explore.",
+          "N_FEATURES: plan says 10; file says 5 — downstream models and data generators sized for 10 features will receive 5-feature data, causing dimension mismatches or silently wrong results.",
+          "CLASS_WEIGHTS: plan declares (0.4, 0.35, 0.25); file declares (0.2, 0.3, 0.5) — the distribution is inverted, giving class 2 the highest weight instead of the lowest.",
+          "ADAPTIVE_MU_MAX: plan says 1.0; file says 0.1, and ADAPTIVE_MU_ADAPTATION_RATE: plan says 2.0; file says 0.1 — the adaptive mu mechanism is bounded to a tenth of the planned maximum and adapts twenty times slower, severely limiting convergence speed and final regularization strength."
+        ]
+      }
+    },
+    "data_generator.py": {
+      "file": "data_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {
+        "parameters.py": [
+          "CLASS_WEIGHTS",
+          "N_CLASSES",
+          "N_CLIENTS",
+          "N_FEATURES",
+          "N_SAMPLES",
+          "TEST_FRACTION"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 52,
+      "fingerprint": "09778a0af89e974794393108180b8df383db90984264f76fe8775cf48c05f0e0",
+      "imports": [
+        "from parameters import N_CLIENTS, N_SAMPLES, N_FEATURES, N_CLASSES, CLASS_WEIGHTS, TEST_FRACTION",
+        "import numpy as np",
+        "from typing import Any"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_data",
+          "signature": "generate_data(n_samples: int, n_features: int, n_classes: int, seed: int) -> tuple",
+          "docstring": "Generate synthetic multiclass classification data. Returns a tuple (X, y) where X is a numpy array of shape (n_samples, n_features) containi",
+          "calls": [
+            "np.asarray",
+            "np.random.default_rng",
+            "rng.choice",
+            "rng.standard_normal",
+            "weights.sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "dirichlet_partition",
+          "signature": "dirichlet_partition(indices: np.ndarray, labels: np.ndarray, n_clients: int, alpha: float, seed: int) -> list",
+          "docstring": "Partition data indices across clients using the Dirichlet distribution to simulate statistical heterogeneity. For each class label independe",
+          "calls": [
+            "class_indices[start:end].tolist",
+            "counts.sum",
+            "len",
+            "np.argsort",
+            "np.array",
+            "np.floor",
+            "np.floor(proportions * len(class_indices)).astype",
+            "np.full",
+            "np.random.default_rng",
+            "np.unique",
+            "partitions[i].extend",
+            "range"
+          ],
+          "raises": []
+        },
+        {
+          "name": "get_federated_dataset",
+          "signature": "get_federated_dataset(alpha: float, seed: int) -> tuple",
+          "docstring": "Generate a complete federated dataset by calling generate_data with the constants from parameters.py, splitting the data into train and test",
+          "calls": [
+            "dirichlet_partition",
+            "generate_data",
+            "int",
+            "len",
+            "np.arange",
+            "np.random.default_rng",
+            "rng.permutation"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_data": "Takes n_samples, n_features, n_classes, and seed; creates a seeded RNG, generates X as a standard-normal array of shape (n_samples, n_features), truncates CLASS_WEIGHTS to the first n_classes entries, normalizes them, and draws y via rng.choice with those probabilities. Returns (X, y) as numpy arrays; deterministic for a given seed.",
+          "dirichlet_partition": "Takes a flat array of indices, corresponding labels, n_clients, a Dirichlet concentration alpha, and a seed. For each unique class label it draws one Dirichlet vector of dimension n_clients, computes integer counts by flooring the scaled proportions, distributes any leftover samples to the clients with the largest fractional parts, then slices class_indices sequentially to build each client's inde",
+          "get_federated_dataset": "Takes alpha and seed; calls generate_data with constants from parameters.py, then creates a second RNG with the same seed to shuffle and split indices into train/test by TEST_FRACTION. It re-indexes the training subset with np.arange(len(X_train)), passes those local indices and y_train to dirichlet_partition, and returns the 5-tuple (X_train, y_train, X_test, y_test, client_partitions). Determini"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "dirichlet_partition: the docstring says returned arrays contain indices 'into the original dataset' but get_federated_dataset passes re-indexed (local) positions, so client_partitions actually index into the training subset, not the original full dataset.",
+          "get_federated_dataset: generate_data and the shuffling RNG are both seeded with the same value; two separate RNG instances share the same seed, which is correct for determinism but could confuse a maintainer into thinking correlated randomness is produced.",
+          "get_federated_dataset: client_partitions contain positional indices into the training array (0..len(X_train)-1) in shuffled order, not into the original pre-shuffle dataset; callers that try to map them back to original X or y will get wrong rows."
+        ]
+      }
+    },
+    "model.py": {
+      "file": "model.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "client.py",
+        "server.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_model.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 44,
+      "fingerprint": "86166b6da24f2b482e0bf3ea3750631a7bdc237de4d9fb825ecd8c159af6e783",
+      "imports": [
+        "import parameters",
+        "from sklearn.linear_model import LogisticRegression",
+        "import numpy as np"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "LocalModel",
+          "bases": [],
+          "attributes": [
+            "model: LogisticRegression | None = None"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "LocalModel.train",
+          "signature": "train(self, x: np.ndarray, y: np.ndarray) -> 'LocalModel'",
+          "docstring": "Train the logistic regression model on local client data x (2D array of shape [n_local, n_features]) and labels y (1D array of shape [n_loca",
+          "calls": [
+            "LogisticRegression",
+            "len",
+            "np.unique",
+            "self.model.fit"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LocalModel.predict",
+          "signature": "predict(self, x: np.ndarray) -> np.ndarray",
+          "docstring": "Predict class labels for samples in x (2D array of shape [n, n_features]). Returns a 1D integer array of shape [n] with predicted class labe",
+          "calls": [
+            "hasattr",
+            "len",
+            "np.array",
+            "np.zeros",
+            "range",
+            "self.model.predict"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LocalModel.get_weights",
+          "signature": "get_weights(self) -> np.ndarray | None",
+          "docstring": "Return the coefficient (weight) matrix of the trained model as a 2D array of shape [n_classes, n_features], suitable for federated averaging",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "LocalModel.get_parameters",
+          "signature": "get_parameters(self) -> tuple | None",
+          "docstring": "Return a tuple (coef, intercept) where coef is a 2D array of shape [n_classes, n_features] and intercept is a 1D array of shape [n_classes],",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "LocalModel.set_parameters",
+          "signature": "set_parameters(self, coef: np.ndarray, intercept: np.ndarray) -> None",
+          "docstring": "Set the model parameters from aggregated global values: coef (2D array of shape [n_classes, n_features]) and intercept (1D array of shape [n",
+          "calls": [
+            "LogisticRegression"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "LocalModel.train": "Takes a 2D numpy array x of shape [n_local, n_features] and a 1D integer array y of labels, returns self. If x is empty or y has fewer than two unique classes, it short-circuits and returns self without fitting. Otherwise it creates a new LogisticRegression using parameters.REGULARIZATION_C, parameters.LOCAL_SOLVER, and parameters.LOCAL_EPOCHS as max_iter, fits it on (x, y), stores it in self.mode",
+          "LocalModel.predict": "Takes a 2D numpy array x and returns a 1D integer array of predicted class labels. If self.model is None it returns an array of zeros with length equal to x.shape[0]. If the fitted model lacks a 'classes_' attribute (which can happen when set_parameters was used to inject weights on an unfitted model), it synthesizes a classes_ array as range(n_rows_of_coef_). Then it delegates to self.model.predi",
+          "LocalModel.get_weights": "Returns self.model.coef_ (a 2D array of shape [n_classes, n_features]) if the model exists, or None if self.model is None. It exposes only the coefficient matrix, not the intercept.",
+          "LocalModel.get_parameters": "Returns a tuple (coef, intercept) from self.model.coef_ and self.model.intercept_ if the model exists, or (None, None) if self.model is None. Provides the full parameter set for federated aggregation.",
+          "LocalModel.set_parameters": "Accepts coef and intercept numpy arrays and assigns them directly onto the sklearn LogisticRegression's coef_ and intercept_ attributes. If self.model is None, it first creates a new unfitted LogisticRegression with the configured solver, regularization, and max_iter. Does not call fit; relies on direct attribute assignment."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "LocalModel.train: the planned interface specifies max_iter=1000 as a hardcoded constant, but the implementation uses parameters.LOCAL_EPOCHS; if that parameter differs from 1000, the model will iterate a different number of times than planned.",
+          "LocalModel.get_parameters: the planned interface says it returns None when the model is not fitted, but the implementation returns the tuple (None, None) instead, which is a different sentinel that callers checking `is None` on the return value will not catch.",
+          "LocalModel.set_parameters: assigning coef_ and intercept_ directly on an unfitted LogisticRegression without calling fit means other sklearn internal state (n_iter_, n_features_in_, classes_) remains unset; the predict workaround patches classes_ but does not address n_features_in_ or other attribut",
+          "LocalModel.predict: the workaround that synthesizes classes_ from coef_ assumes square or at least well-shaped coef_; if coef_ were 1D (binary classification in older sklearn), len(self.model.coef_) would be n_features, not n_classes, producing an incorrect classes_ array."
+        ]
+      }
+    },
+    "client.py": {
+      "file": "client.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 5,
+      "uses": {
+        "parameters.py": [
+          "LOCAL_SOLVER",
+          "REGULARIZATION_C"
+        ],
+        "model.py": [
+          "LocalModel"
+        ]
+      },
+      "used_by": [
+        "adaptive_fedprox.py",
+        "fedavg.py",
+        "fedprox.py",
+        "server.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_client.py",
+          "state": "spec"
+        }
+      ],
+      "errors": [
+        "tests/test_client.py > TestTrainLocal.test_coefficient_shape_matches_data, line 91: `assert coef.shape[0] == n_classes` -- TestTrainLocal.test_coefficient_shape_matches_data: assert 1 == 2",
+        "tests/test_client.py > TestTrainLocal.test_intercept_length_matches_classes, line 104: `assert len(intercept) == n_classes` -- TestTrainLocal.test_intercept_length_matches_classes: assert 1 == 2 (where 1 = len(array([-0.24178583])))"
+      ],
+      "parses": true,
+      "lines": 60,
+      "fingerprint": "eae18a4ca1a79c9744306fb98db7e9b35c5f3fb13cf7d8609dc444695825cda2",
+      "imports": [
+        "import math",
+        "import numpy as np",
+        "from sklearn.linear_model import LogisticRegression",
+        "from model import LocalModel",
+        "from parameters import LOCAL_SOLVER, REGULARIZATION_C"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "Client",
+          "bases": [],
+          "attributes": [
+            "client_id: int",
+            "local_model: LocalModel"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "Client.__init__",
+          "signature": "__init__(self, client_id: int, x: np.ndarray, y: np.ndarray) -> None",
+          "docstring": "Initialize a Client with a unique integer client_id, local feature array x (2D numpy array of shape [n_local, n_features]), and local label ",
+          "calls": [
+            "LocalModel",
+            "np.asarray"
+          ],
+          "raises": []
+        },
+        {
+          "name": "Client.train_local",
+          "signature": "train_local(self, global_coef: np.ndarray, global_intercept: np.ndarray, mu: float) -> tuple",
+          "docstring": "Perform local training on the client's data partition using sklearn's LogisticRegression.",
+          "calls": [
+            "LocalModel",
+            "LogisticRegression",
+            "math.exp",
+            "np.asarray",
+            "proximal_model.get_parameters",
+            "proximal_model.train",
+            "self.local_model.get_parameters",
+            "self.local_model.set_parameters",
+            "self.local_model.train"
+          ],
+          "raises": []
+        },
+        {
+          "name": "Client.get_updated_model",
+          "signature": "get_updated_model(self) -> tuple",
+          "docstring": "Return the current model parameters of this client as a tuple (coef, intercept) without performing any training. Delegates to local_model.ge",
+          "calls": [
+            "self.local_model.get_parameters"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "Client.__init__": "Stores client_id, converts x to float64 and y to int numpy arrays stored as _x and _y, and creates a fresh unfitted LocalModel instance as self.local_model. No validation of array shapes or emptiness is performed.",
+          "Client.train_local": "If _x has zero rows, returns (None, None). Otherwise sets local_model parameters to the global model, trains on local data via local_model.train, then extracts (coef_trained, intercept_trained). If mu > 0, creates a second LocalModel with C = REGULARIZATION_C * exp(-mu) using LogisticRegression directly (bypassing LocalModel's own solver parameter), trains it, then computes coef and intercept as a",
+          "Client.get_updated_model": "Delegates to self.local_model.get_parameters(); returns (None, None) if the result is None, otherwise returns the tuple of (coef, intercept) from the local model."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "Client.train_local: The proximal interpolation formula uses (1-mu) * (coef_trained + coef_proximal) / 2 + mu * global_coef, which averages the trained and proximal coefficients before blending with the global model. The plan specifies a simpler convex combination coef = (1-mu)*coef_trained + mu*glob",
+          "Client.train_local: The returned coef and intercept shapes depend on sklearn's LogisticRegression behavior for multiclass problems, not on local data shape. Tests show shape[0]==1 instead of n_classes==2, indicating the underlying model produces wrong-dimensioned output for the multiclass case.",
+          "Client.train_local: The proximal model is constructed by directly assigning proximal_model.model = LogisticRegression(...), bypassing LocalModel's own solver configuration and initialization logic, which may behave differently from LOCAL_SOLVER set in parameters.",
+          "Client.train_local: The plan's interpolation formula is described as penalizing deviation from the global model via a simple two-term convex combination, but the actual code introduces a three-way average (trained + proximal)/2 blended with global, which is a different regularization scheme.",
+          "Client.__init__: No guard for empty x or mismatched x/y lengths; if x is empty the shape check in train_local returns (None, None) but get_updated_model still delegates to an untrained model."
+        ]
+      }
+    },
+    "straggler.py": {
+      "file": "straggler.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "fedprox.py",
+        "server.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_straggler.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 24,
+      "fingerprint": "babfc3ab402772ae7e49d1e3a44ea9235985f08170d6e6de1bac43a2b0e5dd1a",
+      "imports": [],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "select_participating_clients",
+          "signature": "select_participating_clients(n_clients: int, fraction: float, seed: int) -> list[int]",
+          "docstring": "Return a sorted list of unique client indices (ints in [0, n_clients)) that participate in a round.",
+          "calls": [
+            "int",
+            "list",
+            "math.ceil",
+            "min",
+            "np.random.default_rng",
+            "range",
+            "rng.choice",
+            "sorted"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "select_participating_clients": "Takes the total number of clients, a participation fraction (float), and an integer seed; returns a sorted list of unique integer client indices in [0, n_clients). It short-circuits to the full range when fraction >= 1.0 or an empty list when fraction <= 0.0; otherwise it computes n_select = ceil(n_clients * fraction), clamps it to n_clients, creates a numpy Generator seeded with `seed`, draws n_s"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "select_participating_clients: n_select is clamped with min(n_select, n_clients) but when fraction is in (0, 1) and n_clients is very large, math.ceil(n_clients * fraction) could equal n_clients for values like 0.999…, bypassing the random selection and effectively returning all clients despite fract"
+        ]
+      }
+    },
+    "server.py": {
+      "file": "server.py",
+      "kind": "code",
+      "state": "stub",
+      "implemented": false,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "client.py": [
+          "Client"
+        ],
+        "straggler.py": [
+          "select_participating_clients"
+        ],
+        "model.py": [
+          "LocalModel"
+        ],
+        "parameters.py": [
+          "N_CLASSES",
+          "N_CLIENTS",
+          "N_FEATURES"
+        ]
+      },
+      "used_by": [
+        "adaptive_fedprox.py",
+        "fedavg.py",
+        "fedprox.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_server.py",
+          "state": "spec"
+        }
+      ],
+      "errors": [],
+      "behavior": {}
+    },
+    "fedavg.py": {
+      "file": "fedavg.py",
+      "kind": "code",
+      "state": "stub",
+      "implemented": false,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "N_CLIENTS",
+          "N_ROUNDS",
+          "N_SEEDS",
+          "RANDOM_SEED"
+        ],
+        "server.py": [
+          "Server"
+        ],
+        "client.py": [
+          "Client"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_fedavg.py",
+          "state": "spec"
+        }
+      ],
+      "errors": [],
+      "behavior": {}
+    },
+    "fedprox.py": {
+      "file": "fedprox.py",
+      "kind": "code",
+      "state": "stub",
+      "implemented": false,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "N_CLIENTS",
+          "N_ROUNDS"
+        ],
+        "server.py": [
+          "Server"
+        ],
+        "client.py": [
+          "Client"
+        ],
+        "straggler.py": [
+          "select_participating_clients"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_fedprox.py",
+          "state": "spec"
+        }
+      ],
+      "errors": [],
+      "behavior": {}
+    },
+    "adaptive_fedprox.py": {
+      "file": "adaptive_fedprox.py",
+      "kind": "code",
+      "state": "stub",
+      "implemented": false,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "client.py": [
+          "Client"
+        ],
+        "server.py": [
+          "Server"
+        ],
+        "parameters.py": [
+          "ADAPTIVE_MU_ADAPTATION_RATE",
+          "ADAPTIVE_MU_MAX",
+          "ADAPTIVE_MU_MIN",
+          "N_CLIENTS",
+          "N_ROUNDS"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_adaptive_fedprox.py",
+          "state": "spec"
+        }
+      ],
+      "errors": [],
+      "behavior": {}
+    },
+    "metrics.py": {
+      "file": "metrics.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {
+        "parameters.py": [
+          "ASYMPTOTIC_ACC_THRESHOLD"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_metrics.py",
+          "state": "spec"
+        }
+      ],
+      "errors": [
+        "CODE_AUDIT not_the_planned_method [metrics.py > aggregate_metrics]: The function accesses history[-1][\"accuracy\"] and h[-1][\"drift\"] (dict key lookups on history elements), but the tests supply histories as plain lists of floats (e.g., [0.2, 0.5, 0.8]), which are not dicts and would cause a TypeErro"
+      ],
+      "parses": true,
+      "lines": 51,
+      "fingerprint": "2073d9013d8f06bff9f2e5e14501527e81403a13ba2f5417dba7f92b3795fff3",
+      "imports": [
+        "import numpy as np",
+        "from parameters import ASYMPTOTIC_ACC_THRESHOLD"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_accuracy",
+          "signature": "compute_accuracy(history: list[dict]) -> float",
+          "docstring": "Return the final test accuracy from a single training history by reading the 'accuracy' field of the last dict in the list. The history is a",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "compute_convergence_rounds",
+          "signature": "compute_convergence_rounds(history: list[dict], threshold: float) -> int",
+          "docstring": "Return the 0-based index of the first round at which the 'accuracy' field of the per-round dicts in history reaches or exceeds the given thr",
+          "calls": [
+            "enumerate"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_drift",
+          "signature": "compute_drift(client_models: list[np.ndarray], global_model: np.ndarray) -> float",
+          "docstring": "Return the mean L2 (Euclidean) distance between each client model and the global model, measuring client divergence. Each element of client_",
+          "calls": [
+            "float",
+            "np.linalg.norm",
+            "np.mean"
+          ],
+          "raises": []
+        },
+        {
+          "name": "aggregate_metrics",
+          "signature": "aggregate_metrics(all_histories: list[list[dict]]) -> dict[str, float]",
+          "docstring": "Aggregate a list of training histories (one per repetition) into summary statistics. Each element of all_histories is a list of per-round di",
+          "calls": [
+            "compute_accuracy",
+            "compute_convergence_rounds",
+            "float",
+            "len",
+            "np.mean",
+            "np.std"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_accuracy": "Takes a list of per-round dicts and returns a float: the 'accuracy' value of the last dict in the list. If the list is empty it returns 0.0. It performs a single index access on the last element with no loops or external calls.",
+          "compute_convergence_rounds": "Takes a list of per-round dicts and a float threshold, iterates through the list with enumerate, and returns the 0-based index of the first dict whose 'accuracy' field is >= the threshold. Returns -1 if the threshold is never reached or the history is empty.",
+          "compute_drift": "Takes a list of flat 1-D numpy arrays (client models) and a global model array. Computes the L2 norm of the difference between each client model and the global model via np.linalg.norm, then returns the mean of those distances as a float (via np.mean). Returns 0.0 if client_models is empty.",
+          "aggregate_metrics": "Takes a list of histories (one list of per-round dicts per repetition). It computes mean final accuracy via compute_accuracy, sample standard deviation via np.std with ddof=1, mean convergence rounds via compute_convergence_rounds using ASYMPTOTIC_ACC_THRESHOLD, and mean client drift by reading h[-1]['drift'] from each non-empty history. Returns a dict with keys 'final_accuracy', 'accuracy_std', '"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "aggregate_metrics: accesses history[-1]['drift'] on each non-empty history; if any per-round dict lacks the 'drift' key, a KeyError is raised. The card's error log also notes that tests supply plain float lists rather than dicts, which would cause a TypeError on subscript access.",
+          "aggregate_metrics: uses ddof=1 for standard deviation (sample std), but the planned interface docstring simply says 'standard deviation' without specifying sample vs. population; a caller expecting population std (ddof=0) would get a different value, especially noticeable with only two histories.",
+          "compute_convergence_rounds: does not guard against an empty history explicitly, though the for-loop naturally returns -1 in that case; this is correct but relies on implicit behavior.",
+          "aggregate_metrics: convergence_rounds in the returned dict is computed as the mean of only the converged histories' indices, excluding -1 results. This means a scenario where some histories converge and others do not yields a mean over only the converged subset, which may overstate convergence speed"
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "stub",
+      "implemented": false,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "ASYMPTOTIC_ACC_THRESHOLD",
+          "DIRICHLET_ALPHAS",
+          "FEDPROX_MU_VALUES",
+          "N_CLIENTS",
+          "N_REPETITIONS",
+          "N_ROUNDS",
+          "N_SEEDS",
+          "RANDOM_SEED",
+          "STRAGGLER_FRACTIONS"
+        ],
+        "data_generator.py": [
+          "get_federated_dataset"
+        ],
+        "fedavg.py": [
+          "run_fedavg"
+        ],
+        "fedprox.py": [
+          "run_fedprox"
+        ],
+        "adaptive_fedprox.py": [
+          "run_adaptive_fedprox"
+        ],
+        "metrics.py": [
+          "aggregate_metrics"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "behavior": {}
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 380,
+      "fingerprint": "4f9a555ca1ba06a05cdf4620ac3df20bcb4d1415f59e9e0a679cbc2906fff3ba",
+      "imports": [
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import os",
+        "import pandas as pd",
+        "import seaborn as sns",
+        "from pathlib import Path",
+        "from typing import Any"
+      ],
+      "constants": [
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_FIG_DPI",
+        "_FIGURES_DIR",
+        "_RESULTS_FILE",
+        "_METHOD_COLORS",
+        "_METHOD_LABELS",
+        "_ALPHA_LABELS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_load_results",
+          "signature": "_load_results() -> pd.DataFrame",
+          "docstring": "Read the results CSV file from the workspace root. Returns a DataFrame with columns 'method', 'metric', 'value', and optional 'std_dev', 'n_",
+          "calls": [
+            "FileNotFoundError",
+            "Path",
+            "df['setting'].fillna",
+            "df['setting'].fillna('').astype",
+            "path.exists",
+            "path.resolve",
+            "pd.read_csv"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        },
+        {
+          "name": "_setup_style",
+          "signature": "_setup_style() -> None",
+          "docstring": "Configure matplotlib and seaborn for publication-quality output: set seaborn style to 'whitegrid', configure font sizes via rcParams (font.s",
+          "calls": [
+            "plt.rcParams.update",
+            "sns.set_style"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_save_figure",
+          "signature": "_save_figure(fig: matplotlib.figure.Figure, filename: str) -> None",
+          "docstring": "Save the given Figure to the _FIGURES_DIR directory with the given filename, using tight_layout and the configured DPI. Creates _FIGURES_DIR",
+          "calls": [
+            "fig.savefig",
+            "fig.tight_layout",
+            "os.makedirs",
+            "os.path.join",
+            "plt.close"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_convergence_curves",
+          "signature": "_plot_convergence_curves(df: pd.DataFrame) -> None",
+          "docstring": "Generate one convergence-curve subplot per Dirichlet alpha value, saved as 'convergence_curves.png'. Each subplot shows test accuracy vs. co",
+          "calls": [
+            "_ALPHA_LABELS.get",
+            "_METHOD_COLORS.get",
+            "_METHOD_LABELS.get",
+            "_save_figure",
+            "ax.fill_between",
+            "ax.plot",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "axes[0, 0].get_legend_handles_labels",
+            "conv_rows.dropna",
+            "conv_rows['alpha'].unique"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_accuracy_comparison",
+          "signature": "_plot_accuracy_comparison(df: pd.DataFrame) -> None",
+          "docstring": "Generate a grouped bar chart comparing final accuracy across methods and Dirichlet alpha levels, saved as 'accuracy_comparison.png'. X-axis ",
+          "calls": [
+            "_ALPHA_LABELS.get",
+            "_METHOD_COLORS.get",
+            "_METHOD_LABELS.get",
+            "_save_figure",
+            "acc_detail.dropna",
+            "acc_detail['alpha'].unique",
+            "acc_detail['setting'].apply",
+            "acc_rows['method'].unique",
+            "acc_rows['setting'].fillna",
+            "acc_rows['setting'].fillna('').astype",
+            "acc_rows['setting'].fillna('').astype(str).str.strip",
+            "acc_rows[acc_rows['setting'].fillna('').astype(str).str.stri"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_straggler_resilience",
+          "signature": "_plot_straggler_resilience(df: pd.DataFrame) -> None",
+          "docstring": "Generate a line plot showing final accuracy vs. straggler fraction for each method at the lowest alpha level, saved as 'straggler_resilience",
+          "calls": [
+            "_ALPHA_LABELS.get",
+            "_METHOD_COLORS.get",
+            "_METHOD_LABELS.get",
+            "_save_figure",
+            "acc_rows.dropna",
+            "acc_rows['setting'].apply",
+            "acc_with_alpha['alpha'].min",
+            "alpha_data['method'].unique",
+            "alpha_data['straggler_fraction'].unique",
+            "ax.errorbar",
+            "ax.legend",
+            "ax.set_title"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_drift_comparison",
+          "signature": "_plot_drift_comparison(df: pd.DataFrame) -> None",
+          "docstring": "Generate a grouped bar chart comparing mean client drift across methods and Dirichlet alpha levels, saved as 'drift_comparison.png'. X-axis ",
+          "calls": [
+            "_ALPHA_LABELS.get",
+            "_METHOD_COLORS.get",
+            "_METHOD_LABELS.get",
+            "_save_figure",
+            "acc_detail.dropna",
+            "acc_detail['alpha'].unique",
+            "acc_detail['setting'].apply",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_convergence_speed",
+          "signature": "_plot_convergence_speed(df: pd.DataFrame) -> None",
+          "docstring": "Generate a grouped bar chart comparing convergence rounds (lower is better) across methods and Dirichlet alpha levels, saved as 'convergence",
+          "calls": [
+            "_ALPHA_LABELS.get",
+            "_METHOD_COLORS.get",
+            "_METHOD_LABELS.get",
+            "_save_figure",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "ax.text",
+            "bar.get_height"
+          ],
+          "raises": []
+        },
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Entry point. Reads results.csv from the current working directory, calls _setup_style(), ensures the figures/ directory exists, then calls e",
+          "calls": [
+            "_load_results",
+            "_plot_accuracy_comparison",
+            "_plot_convergence_curves",
+            "_plot_convergence_speed",
+            "_plot_drift_comparison",
+            "_plot_straggler_resilience",
+            "_setup_style",
+            "os.makedirs"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_load_results": "Constructs a Path from the module-level _RESULTS_FILE ('results.csv') relative to the current working directory; raises FileNotFoundError if it does not exist. Reads the CSV via pd.read_csv and returns the raw DataFrame, only normalising the 'setting' column to non-null strings if that column is present. Does not parse the 'setting' string into a dict as the docstring claims—it leaves it as a raw ",
+          "_setup_style": "Takes no arguments and returns None. Sets seaborn's style to 'whitegrid' and updates matplotlib rcParams for font sizes (font.size=11, axes.labelsize=11, axes.titlesize=12, legend.fontsize=10) and figure DPI to _FIG_DPI (300). No state is returned; it modifies global matplotlib/seaborn configuration only.",
+          "_save_figure": "Accepts a matplotlib Figure and a filename string. Creates the 'figures/' directory if absent, joins the path, applies tight_layout, saves the figure as PNG at 300 DPI, and closes the figure to free memory. Returns None.",
+          "_plot_convergence_curves": "Filters df for rows whose 'metric' contains 'accuracy_per_round', then parses 'alpha' and 'round' from the 'setting' string via regex. Groups by round per method per alpha, computes mean value and mean std_dev, and plots one subplot per alpha with lines and shaded ±1 std bands for each method. Produces a shared figure-level legend from the first subplot's handles; saves as 'convergence_curves.png'",
+          "_plot_accuracy_comparison": "Filters for metric=='final_accuracy', then separates rows into aggregate (empty setting) and detail (non-empty setting with parseable alpha). If detail rows with alpha exist, builds a grouped bar chart grouped by alpha with methods as sub-bars, annotated with mean values and ±1 std error bars. Falls back to a simple bar chart from aggregate rows if no alpha-tagged rows are found. Saves as 'accurac",
+          "_plot_straggler_resilience": "Filters for metric=='final_accuracy', parses alpha and straggler_fraction from the setting string via regex, and selects rows with the minimum alpha value present in the data. Plots accuracy vs. straggler fraction as an errorbar line chart with one line per method, includes the alpha label in the title, and saves as 'straggler_resilience.png'. Returns early if no rows have both alpha and straggler",
+          "_plot_drift_comparison": "Takes the DataFrame, filters for a drift metric, and generates a grouped bar chart of mean client drift across methods and Dirichlet alpha levels with ±1 std error bars. Saves as 'drift_comparison.png'. Skips gracefully if no drift metric rows are found. Returns None.",
+          "_plot_convergence_speed": "Takes the DataFrame, filters for a convergence_rounds metric, and generates a grouped bar chart comparing rounds-to-threshold across methods and alpha levels. Annotates each bar with its value via ax.text. Saves as 'convergence_speed.png'. Skips gracefully if no convergence_rounds metric is found. Returns None.",
+          "create_figures": "Entry point that calls _load_results() to read the CSV (propagating FileNotFoundError if absent), calls _setup_style() to configure global plotting parameters, ensures the 'figures/' directory exists via os.makedirs, then calls each of the five _plot_* functions in sequence. Takes no arguments and returns None."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_load_results: The docstring states that the 'setting' column is 'parsed into a dict with keys such as alpha, straggler_fraction', but the code does no such parsing—it only fills NaN with empty strings. All downstream plot functions must re-parse 'setting' themselves via regex, which is fragile and ",
+          "_plot_accuracy_comparison: The docstring says 'Aggregate rows (empty setting) are used', but when alpha-tagged detail rows exist the function exclusively uses those and ignores aggregate rows entirely, contradicting the interface description.",
+          "_plot_convergence_curves: The grouped aggregation uses a conditional expression 'agg(mean_std=(...) if ... else (...))' which evaluates the condition only once at the DataFrame level. If 'std_dev' is absent, mean_std falls back to mean of 'value' rather than zero or NaN, producing misleadingly narro",
+          "_plot_convergence_curves: The regex for parsing round ('round=(\\d+)') and the regex for parsing alpha ('alpha=([\\d.]+)') are duplicated as local closures across multiple functions with no shared utility, risking divergence if the setting format changes.",
+          "_plot_convergence_curves: The 'squeeze=False' in plt.subplots forces axes to always be 2D, but with a single alpha value the resulting 1×1 grid still works; however, the suptitle placement with bbox_to_anchor=(0.5, -0.02) may overlap with the legend on single-alpha figures."
+        ]
+      }
+    }
+  }
+}

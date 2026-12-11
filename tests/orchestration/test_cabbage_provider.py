@@ -170,3 +170,27 @@ def test_a_prompt_over_the_window_is_kept_in_the_runs_history(monkeypatch: pytes
     [overflow] = [e for e in new if e["event"] == "CONTEXT_OVERFLOW"]  # the first call fits its window
     assert overflow["step"] == starts[1] and overflow["agent"] == "thesis_reviewer" and overflow["num_ctx"] == 100
     assert overflow["est_tokens"] > 90 and overflow["num_predict"] == 10
+
+
+def test_a_prompt_over_the_window_is_reported_only_when_the_model_read_less(monkeypatch: pytest.MonkeyPatch) -> None:
+    """10.12: 28-62 `CONTEXT_OVERFLOW` per task, yet the cabbage server read 141k tokens at `num_ctx` 32768 (§LXVII.5)."""
+    from adk.core import llm
+    from adk.core.logger import get_process_logger
+    from adk.core.models import resolve_adk_path
+
+    _flaky_cabbage(monkeypatch, [])
+    read: list[int] = []
+    monkeypatch.setattr(LLMConnectionManager, "call_cabbage", lambda *_a, **_kw: {
+        "status": "ok", "raw_text": '{"verdict": "ACCEPT", "findings": []}', "prompt_tokens": read.pop(0)})
+    monkeypatch.setenv("CABBAGE_NUM_CTX", "100")
+    monkeypatch.setenv("CABBAGE_NUM_PREDICT", "10")
+    reviewer = resolve_adk_path("agents/verification/thesis_reviewer.md")
+    events = get_process_logger().events_path
+    before = len(events.read_text(encoding="utf-8").splitlines()) if events.is_file() else 0
+    read += [10**6, 50]  # the whole prompt, then a cut one
+    llm.call_agent(reviewer, {"thesis": "short"}, "LRM", "cabbage")
+    llm.call_agent(reviewer, {"thesis": "short"}, "LRM", "cabbage")
+    new = [json.loads(line) for line in events.read_text(encoding="utf-8").splitlines()[before:]]
+    starts = [e["step"] for e in new if e["event"] == "LLM_CALL_START"]
+    [overflow] = [e for e in new if e["event"] == "CONTEXT_OVERFLOW"]
+    assert overflow["step"] == starts[1] and overflow["read_tokens"] == 50

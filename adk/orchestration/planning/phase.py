@@ -202,6 +202,8 @@ class PlanningMixin:
         toc_structure = {"chapters": planned_chapters} if isinstance(planned_chapters, list) else planned_chapters
         blueprint_raw["table_of_contents"] = toc_structure
         blueprint_raw["planned_chapters"] = planned_chapters
+        if warned := {m: w for m, w in self.__dict__.get("_critic_warnings", {}).items() if w}:
+            blueprint_raw["critic_warnings"] = warned
         plan_out["academic_blueprint"] = blueprint_raw
         write_json_state(self.blueprint_path, blueprint_raw)
 

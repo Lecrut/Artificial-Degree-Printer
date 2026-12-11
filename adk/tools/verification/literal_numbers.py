@@ -29,10 +29,21 @@ _DISPLAY_MATH = re.compile(r"\\\[.*?\\\]|\$\$.*?\$\$", re.DOTALL)
 _INLINE_MATH = re.compile(r"\\\(.*?\\\)|(?<!\\)\$[^$\n]+?(?<!\\)\$", re.DOTALL)
 _OPTIONS = re.compile(r"(?<=[\w}])\[[^\]\n]*\]")
 # "rozdział 3", "rys. 2", "tabela 1", "Section 4", "eq. 2": numbers that name a place of the document
-_PLACE = re.compile(r"(?:rozdzia\w*|podrozdzia\w*|rysun\w*|rys\.|tabel\w*|tab\.|sekcj\w*|wz[oó]r\w*|r[oó]wnani\w*|chapter|figure|fig\.|table|section|eq\.|equation)\s*~?\s*\d+(?:\.\d+)*", re.IGNORECASE)
+# ... and numbers that name a statement or a step of the text: "Theorem 2", "\emph{Case~2: ...}", "krok 3" (03 of
+# 10.12: WEIGHT_VALUES = 2 failed chapter 2 on "Theorem 2" and "Case 2" to the end of the run, §LXVII.3)
+_PLACE = re.compile(
+    r"(?:rozdzia\w*|podrozdzia\w*|rysun\w*|rys\.|tabel\w*|tab\.|sekcj\w*|wz[oó]r\w*|r[oó]wnani\w*|chapter|figure|fig\.|table|section|eq\.|equation"
+    r"|theorem|lemma|corollary|proposition|definition|case|step|stage|phase|example|assumption|condition"
+    r"|twierdzeni\w*|lemat\w*|wniose\w*|definicj\w*|przypad\w*|krok\w*|etap\w*|faz\w*|przykład\w*|założeni\w*|warun\w*)"
+    r"\s*~?\s*\d+(?:\.\d+)*",
+    re.IGNORECASE,
+)
 # A number joined to a word by a hyphen is part of a term, not a value: `8-connected`, `2-D` (03 of 1.12: SEEDS = 8
-# failed chapter 3 nineteen times on "an 8-connected grid", §LIII).
-_NUMBER = re.compile(r"(?<![\w.,\\])(\d+(?:[.,]\d+)?)(\s*%)?(?![\w]|-[^\W\d_])")
+# failed chapter 3 nineteen times on "an 8-connected grid", §LIII). `\%` is LaTeX's percent sign.
+_NUMBER = re.compile(r"(?<![\w.,\\])(\d+(?:[.,]\d+)?)(\s*\\?%)?(?![\w]|-[^\W\d_])")
+# A whole number up to this, with no percent sign, is as often the language as a value ("(2)", "[4]", "Big 2", "3×3"):
+# reported as a warning, never failed (§LXVII.3: all 15 small TYPED hits of 16 runs were of that kind).
+SMALL_WHOLE = 10
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")  # not the point of `83.7`: a sentence ends before a space
 _YEAR = range(1900, 2101)
 SENTENCE_SHOWN = 160
@@ -94,27 +105,39 @@ def _prose_only(text: str) -> str:
     return _LIST_MARK.sub(" ", _HEADING.sub(" ", _IMAGE.sub(" ", _OPTIONS.sub(" ", without_math))))
 
 
-def literature_numbers_without_pointer(text: str) -> list[str]:
+def _small_whole(typed: str, percent: bool) -> bool:
+    return not percent and typed.isdigit() and int(typed) <= SMALL_WHOLE
+
+
+def literature_numbers_without_pointer(text: str, small: list[str] | None = None) -> list[str]:
     """Sentences that cite a paper and still type a number (§XLI.5 A3): a number of the literature is written as
-    `\\ref_lit{key:id}`, the paper's own claim, never recalled. Places of the document, years and list marks aside."""
+    `\\ref_lit{key:id}`, the paper's own claim, never recalled. Places of the document, years and list marks aside.
+    With `small`, a sentence whose numbers are all small whole numbers goes there instead (a warning)."""
     clean = _prose_only(text)
     found: list[str] = []
     for sentence in _SENTENCE_END.split(clean):
         if "\\cite{" not in sentence and "\\ref_lit{" not in sentence:  # the project check skips both kinds of sentence
             continue
         rest = _PLACE.sub(" ", _POINTER.sub(" ", sentence))
-        typed = [
-            m.group(0).strip() for m in _NUMBER.finditer(rest)
+        numbers = [
+            m for m in _NUMBER.finditer(rest)
             if (n := float(m.group(1).replace(",", "."))) not in _PLAIN and not (n.is_integer() and int(n) in _YEAR and not m.group(2))
         ]
-        if typed:
-            found.append(f"{', '.join(typed)} in “{sentence.strip()[:SENTENCE_SHOWN]}”")
+        if numbers:
+            item = f"{', '.join(m.group(0).strip() for m in numbers)} in “{sentence.strip()[:SENTENCE_SHOWN]}”"
+            if small is not None and all(_small_whole(m.group(1), bool(m.group(2))) for m in numbers):
+                small.append(item)
+            else:
+                found.append(item)
     return found
 
 
-def typed_project_numbers(text: str, values: dict[float, list[str]], *, with_sentences: bool = False) -> list[str]:
+def typed_project_numbers(
+    text: str, values: dict[float, list[str]], *, with_sentences: bool = False, small: list[str] | None = None,
+) -> list[str]:
     """`<number> (= <pointer>)` for every number of the text that is a project value: the pointer to write instead.
-    Places of the document, math formulas, years, and sentences that cite a paper are left alone."""
+    Places of the document, math formulas, years, and sentences that cite a paper are left alone. With `small`, the
+    small whole numbers go there instead (a warning)."""
     if not values:
         return []
     clean = _TABLE_HEADER.sub("\n", _prose_only(text))
@@ -132,5 +155,11 @@ def typed_project_numbers(text: str, values: dict[float, list[str]], *, with_sen
             hits = [src for value, sources in values.items() if _matches(typed, percent, value) for src in sources]
             if hits:
                 item = f"{typed}{'%' if percent else ''} (= {' or '.join(dict.fromkeys(hits))})"
-                found.append(f"{item} in “{snippet}”" if with_sentences and snippet else item)
+                item = f"{item} in “{snippet}”" if with_sentences and snippet else item
+                if small is not None and _small_whole(typed, percent):
+                    small.append(item)
+                else:
+                    found.append(item)
+    if small is not None:
+        small[:] = list(dict.fromkeys(small))
     return list(dict.fromkeys(found))

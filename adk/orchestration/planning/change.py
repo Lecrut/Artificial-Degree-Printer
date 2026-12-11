@@ -22,6 +22,7 @@ from adk.tools.verification.hypothesis import hypothesis_methods
 _SPEC_RULES = ("API_MISSING", "API_KIND", "API_SIGNATURE", "TEST_OUTSIDE_SPEC", "IMPORT_OUTSIDE_SPEC", "TYPE_ERROR")
 _FINDING = re.compile(rf"\b({'|'.join(_SPEC_RULES)}) \[([^\]]+)\]")
 AMENDMENTS_PER_MODULE = 2  # per run: after that the module's tasks fail as gaps, the plan is not rewritten forever
+ARBITER_FILE_CHARS = 12000  # a test or an implementation shown to the arbiter
 
 
 def _spec_findings(issues: list[Any]) -> set[tuple[str, str]]:
@@ -151,6 +152,96 @@ class PlanChangeMixin:
         self.logger.log_event("SPEC_AMENDED", module=module, rule=rule, task_id=task_id, reason=reason)
         print(f"  [PLAN ZMIENIONY] Interfejs {module} poprawiony przez planistę: {reason[:200]}", flush=True)
         return True
+
+    def _arbitrate(self, failed_file: str, issues: list[Any], task_id: str) -> dict[str, str]:
+        """The same failure came back after its author's repair (§LXVII.9 N2): `plan_change_guard`, the judge of σ breaches,
+        is asked which artifact is wrong, with the dependencies, the critic's warnings and the test besides.
+        `AMEND` changes the plan here (this module's interface or a dependency's); `TEST` and `CODE` return the culprit
+        file for the next attempt. Once per (module, failure). {} when not asked or no usable verdict.
+
+        10.12: `N_STATES = 5478` against a base-3 state code (01), a test's hand-computed path cost (03) and a shape the
+        plan left open (02) each ended in "same error, stop repairing" with the plan never questioned."""
+        h = self._project_h()
+        owner = h.owner_of(failed_file) if h is not None else None
+        if owner is None:
+            return {}
+        module = h.tested_module(owner) if h.vertices[owner].kind == "test" else owner
+        signature = "\n".join(sorted({str(i)[:120] for i in issues}))
+        asked = self.__dict__.setdefault("_arbitrated", set())
+        if module is None or f"I:{module}" not in h.edges or (module, signature) in asked:
+            return {}
+        asked.add((module, signature))
+        blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
+        interfaces = planned_interfaces(h, blueprint)
+        deps = sorted(d for d in h.edges[f"I:{module}"].spec.get("uses", {}) if d in interfaces)
+        tests = [t for test in h.tests_of(module) for t in h.files_of(test) if any(t.rsplit("/", 1)[-1] in str(i) for i in issues)]
+        warnings = blueprint.get("critic_warnings") or {}
+
+        def _read(rel: str) -> str:
+            path = self.workspace_dir / rel
+            return path.read_text(encoding="utf-8", errors="replace")[:ARBITER_FILE_CHARS] if path.is_file() else ""
+
+        answer = self._call_agent(
+            self.agents_dir / "planning" / "plan_change_guard.md",
+            {
+                "module": module,
+                "interface": interfaces.get(module, ""),
+                "dependencies": {d: interfaces[d] for d in deps},
+                "critic_warnings": {m: warnings[m] for m in (module, *deps) if warnings.get(m)},
+                "repeated_findings": [str(i) for i in issues][:4],
+                "test": _read(tests[0]) if tests else "",
+                "implementation": _read(module),
+                "previous_attempts": h.vertices[owner].history[-6:],
+                "used_by": {
+                    e.id.removeprefix("I:"): e.spec.get("uses", {}).get(module, [])
+                    for e in h.edges.values()
+                    if e.type == "I" and module in e.spec.get("uses", {})
+                },
+                "rejected_writes": self._rejected_writes(owner),
+            },
+            model_tier="LRM",
+            provider=self.provider,
+        )
+        output = answer.get("output") if answer.get("status") == "ok" else None
+        output = output if isinstance(output, dict) else {}
+        decision = str(output.get("decision") or "").upper().replace("KEEP", "CODE")  # KEEP: the interface stands
+        reason = str(output.get("reason") or "")
+        if decision not in ("AMEND", "TEST", "CODE"):
+            self.logger.log_event("ARBITER_UNANSWERED", module=module, task_id=task_id, error=answer.get("error"))
+            return {}
+        self.logger.log_event("ARBITER_VERDICT", module=module, decision=decision, task_id=task_id, reason=reason)
+        print(f"  [ARBITER] {module}: {decision} — {reason[:200]}", flush=True)
+        if decision == "TEST":
+            if not tests:
+                return {}
+            h.vertices[owner].history.append({"task_id": "ARBITER", "issues": [texts.arbiter_blames_test(tests[0], reason)]})
+            save(h, self.hypergraph_path)
+            return {"decision": "TEST", "file": tests[0], "reason": reason}
+        if decision == "CODE":
+            h.vertices[owner].history.append({"task_id": "ARBITER", "issues": [texts.arbiter_blames_code(module, reason)]})
+            save(h, self.hypergraph_path)
+            return {"decision": "CODE", "file": module, "reason": reason}
+        target = str(output.get("module") or module)
+        counts = self.__dict__.setdefault("_amendments", {})
+        if target not in (module, *deps) or not str(output.get("interface") or "").strip() or counts.get(target, 0) >= AMENDMENTS_PER_MODULE:
+            self.logger.log_event("SPEC_AMEND_REJECTED", module=target, task_id=task_id, violations=["not an amendable module or no interface"])
+            return {}
+        users = {
+            e.id.removeprefix("I:"): e.spec.get("uses", {}).get(target, [])
+            for e in h.edges.values()
+            if e.type == "I" and target in e.spec.get("uses", {})
+        }
+        refused = self._apply_amendment(target, str(output["interface"]), interfaces, blueprint, users)
+        if refused:
+            self.logger.log_event("SPEC_AMEND_REJECTED", module=target, task_id=task_id, violations=refused)
+            return {}
+        counts[target] = counts.get(target, 0) + 1
+        h = self._project_h()
+        h.vertices[owner].history.append({"task_id": "ARBITER", "issues": [f"Interface of {target} amended by the arbiter: {reason}"]})
+        save(h, self.hypergraph_path)
+        self.logger.log_event("SPEC_AMENDED", module=target, rule="ARBITER", task_id=task_id, reason=reason)
+        print(f"  [PLAN ZMIENIONY] Interfejs {target} poprawiony przez arbitra: {reason[:200]}", flush=True)
+        return {"decision": "AMEND", "file": target, "reason": reason}  # a dependency amended: its author goes next
 
     def _reopen_test_review(self, h: Any, module: str) -> None:
         """σ of `module` changed in substance: its tests were written against the old interface. Each may be reviewed

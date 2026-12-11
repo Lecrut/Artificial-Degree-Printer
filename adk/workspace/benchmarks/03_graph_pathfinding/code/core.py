@@ -1,54 +1,40 @@
-"""Existing module providing the seeded obstacle grid generator and the baseline Dijkstra search on 8-connected grids with straight-step cost 1 and diagonal cost sqrt(2), now returning path cost, expanded-node count and the reconstructed optimal path."""
+"""Generates seeded obstacle grids and runs Dijkstra search on an 8-connected grid, serving as the baseline pathfinding method."""
+from config import GRID_SIZES, OBSTACLE_DENSITY, SEED
 import heapq
 import math
 import random
-import config
-FREE: int = 0
-OBSTACLE: int = 1
-_DIAGONAL_COST: float = math.sqrt(2)
 _STRAIGHT_COST: float = 1.0
-_8_NEIGHBOR_OFFSETS: tuple[tuple[int, int], ...] = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
+_DIAGONAL_COST: float = math.sqrt(2)
 
-def generate_obstacle_grid(size: int=config.DEFAULT_GRID_SIZE, density: float=config.DEFAULT_OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]:
-    """Returns a size x size 2D grid where each cell is OBSTACLE (1) or FREE (0).
+def generate_obstacle_grid(size: int, density: float=OBSTACLE_DENSITY, seed: int=SEED) -> list[list[int]]:
+    """Returns a size x size grid where 0 is free and 1 is an obstacle, seeded for determinism.
 
-    The top row (row 0) and the rightmost column (column index size-1) are
-    always FREE to guarantee at least one viable path along the border.
-    The RNG is seeded with *seed* for reproducibility.
-    Returns [] if size <= 0, all-FREE if density <= 0.0,
-    all-OBSTACLE (except top row and rightmost column) if density >= 1.0.
+    The start cell (0, 0) and the goal cell (size - 1, size - 1) are always free.
     """
-    if size <= 0:
-        return []
-    if density >= 1.0:
-        grid: list[list[int]] = [[OBSTACLE] * size for _ in range(size)]
-    elif density <= 0.0:
-        grid = [[FREE] * size for _ in range(size)]
-    else:
-        rng = random.Random(seed)
-        grid = [[OBSTACLE if rng.random() < density else FREE for _ in range(size)] for _ in range(size)]
-    for i in range(size):
-        grid[0][i] = FREE
-        grid[i][size - 1] = FREE
+    rng = random.Random(seed)
+    grid: list[list[int]] = [[1 if rng.random() < density else 0 for _ in range(size)] for _ in range(size)]
+    grid[0][0] = 0
+    grid[size - 1][size - 1] = 0
     return grid
 
-def search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int, list[tuple[int, int]]]:
-    """Baseline Dijkstra search on the 8-connected grid.
+def search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]:
+    """Runs Dijkstra's algorithm on an 8-connected grid.
 
-    Straight steps cost 1.0 and diagonal steps cost sqrt(2).
-    Returns (path_cost, nodes_expanded, path). If the goal is
-    unreachable, returns (math.inf, nodes_expanded_so_far, []).
+    Returns (cost, expansions) where cost is the shortest path cost or math.inf
+    if unreachable, and expansions is the count of nodes expanded.
     """
+    n = len(grid)
+    sr, sc = start
+    gr, gc = goal
+    if grid[sr][sc] == 1 or grid[gr][gc] == 1:
+        return (float('inf'), 0)
     if start == goal:
-        return (0.0, 1, [start])
-    rows = len(grid)
-    cols = len(grid[0]) if rows > 0 else 0
-    neighbors: list[tuple[int, int, float]] = [(dr, dc, _DIAGONAL_COST if dr != 0 and dc != 0 else _STRAIGHT_COST) for dr, dc in _8_NEIGHBOR_OFFSETS]
+        return (0.0, 1)
     pq: list[tuple[float, tuple[int, int]]] = [(0.0, start)]
     dist: dict[tuple[int, int], float] = {start: 0.0}
-    prev: dict[tuple[int, int], tuple[int, int]] = {}
     visited: set[tuple[int, int]] = set()
     expanded = 0
+    neighbors: list[tuple[int, int, float]] = [(-1, 0, _STRAIGHT_COST), (1, 0, _STRAIGHT_COST), (0, -1, _STRAIGHT_COST), (0, 1, _STRAIGHT_COST), (-1, -1, _DIAGONAL_COST), (-1, 1, _DIAGONAL_COST), (1, -1, _DIAGONAL_COST), (1, 1, _DIAGONAL_COST)]
     while pq:
         d, curr = heapq.heappop(pq)
         if curr in visited:
@@ -56,22 +42,23 @@ def search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, 
         visited.add(curr)
         expanded += 1
         if curr == goal:
-            path: list[tuple[int, int]] = []
-            node: tuple[int, int] = curr
-            while node != start:
-                path.append(node)
-                node = prev[node]
-            path.append(start)
-            path.reverse()
-            return (d, expanded, path)
+            return (d, expanded)
         cr, cc = curr
         for dr, dc, cost in neighbors:
             nr, nc = (cr + dr, cc + dc)
-            if 0 <= nr < rows and 0 <= nc < cols and (grid[nr][nc] == FREE):
-                nxt: tuple[int, int] = (nr, nc)
+            if 0 <= nr < n and 0 <= nc < n and (grid[nr][nc] == 0):
+                nxt = (nr, nc)
                 nxt_d = d + cost
                 if nxt not in dist or nxt_d < dist[nxt]:
                     dist[nxt] = nxt_d
-                    prev[nxt] = curr
                     heapq.heappush(pq, (nxt_d, nxt))
-    return (math.inf, expanded, [])
+    return (float('inf'), expanded)
+
+def shortest_path_cost(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> float:
+    """Returns the optimal path cost from start to goal using Dijkstra's algorithm.
+
+    Delegates to search_grid and returns only the cost component.
+    Returns math.inf if the goal is unreachable.
+    """
+    cost, _ = search_grid(grid, start, goal)
+    return cost

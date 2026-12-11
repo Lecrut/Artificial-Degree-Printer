@@ -49,3 +49,7 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When a test asserts a numeric value that results from a heuristic or path-search computation, derive the expected value by independently computing it within the test (e.g., summing the known path edges, applying the stated formula) rather than hard-coding a single number, because hand-traced or guessed values will diverge from what the implementation actually computes once real arithmetic is applied.
+- **RULE**: When a test's docstring or description states a precondition or setup (e.g. 'goal is surrounded by obstacles', 'the heuristic is admissible'), construct the input so that the stated condition is fully satisfied and verified before any assertion runs, and design the assertion so that a trivial or degenerate implementation (one returning zeros, empty results, or a constant) would fail it, because a test whose scenario does not match its own description proves nothing and a one-directional inequality is satisfied by any value below the bound.

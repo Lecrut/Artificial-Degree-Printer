@@ -140,7 +140,9 @@ class DocumentAuditMixin:
                 ref_errors.extend(own_text_problems)
                 # §XLI.5 B2: a value of the project typed into the text instead of its pointer goes stale on a redesign.
                 parameters = str(plan_setting(h, blueprint_now, "parameters"))
-                ref_errors.extend(typed_number_findings(self.workspace_dir, str(target_node), is_final_gate, parameters or None))
+                typed, small_numbers = typed_number_findings(self.workspace_dir, str(target_node), is_final_gate, parameters or None)
+                ref_errors.extend(typed)
+                contract_warnings += small_numbers
                 ref_errors.extend(abstract_findings(self.workspace_dir, h, str(target_node)))
                 ref_errors.extend(diagram_findings(self.workspace_dir, h, str(target_node)))
                 ref_errors.extend(front_matter_findings(self.workspace_dir, str(target_node), is_final_gate))

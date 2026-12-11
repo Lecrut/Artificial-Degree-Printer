@@ -64,10 +64,5 @@ Return strictly one JSON object, no text outside it:
 }
 ```
 
----
-
-## CONSOLIDATED EVOLUTIONARY INVARIANTS
-- **INVARIANT**: When a module processes a shared data structure, declare one authoritative convention in the module docstring and use it consistently across every function, because incompatible representations within the same module turn every caller into a guess.
-- **INVARIANT**: When a dependency's output feeds this module or this module's output feeds a consumer, trace the exact representation through the chain and bridge any mismatch this module must own, because a silent gap between declared interfaces breaks the pipeline with no other module able to fill it.
-
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When a function or method's signature depends on the shape of data it receives, verify the data's format against the actual output type declared in the producing dependency's interface and match it exactly, because inferring or transforming the data format introduces hidden contracts between modules that consumers cannot see and will violate.

@@ -2,46 +2,45 @@
   "modules": [
     {
       "file": "config.py",
-      "purpose": "Central module holding all research parameters: grid sizes, obstacle densities, weight sweep values, seed lists, repetition counts and metric-related constants used throughout the experiment, plus a PARAMETER_JUSTIFICATION dictionary mapping each parameter to a short rationale string for code-backed traceability.",
+      "purpose": "Central repository of all research parameters including grid sizes, obstacle densities, epsilon weight values, repetition counts, random seeds, success threshold, and result filenames used across the experiment.",
       "depends_on": [],
       "provides": [
         "SEED",
         "GRID_SIZES",
-        "OBSTACLE_DENSITIES",
-        "WEIGHT_VALUES",
-        "SEEDS_PER_PROFILE",
+        "OBSTACLE_DENSITY",
+        "EPSILON_VALUES",
         "NUM_REPETITIONS",
-        "DEFAULT_GRID_SIZE",
-        "DEFAULT_OBSTACLE_DENSITY",
-        "START_PROBABILITY",
-        "PATH_COST_SUBOPTIMALITY_THRESHOLD",
-        "PARAMETER_JUSTIFICATION"
+        "NUM_SEEDS",
+        "RESULTS_FILE",
+        "SUCCESS_THRESHOLD"
       ]
     },
     {
       "file": "core.py",
-      "purpose": "Existing module providing the seeded obstacle grid generator and the baseline Dijkstra search on 8-connected grids with straight-step cost 1 and diagonal cost sqrt(2), now returning path, cost and expanded-node count.",
+      "purpose": "Generates seeded obstacle grids and runs Dijkstra search on an 8-connected grid, serving as the baseline pathfinding method.",
       "depends_on": [
         "config.py"
       ],
       "provides": [
         "generate_obstacle_grid(size, density, seed) -> list[list[int]]",
-        "search_grid(grid, start, goal) -> tuple[float, int, list[tuple[int, int]]]"
+        "search_grid(grid, start, goal) -> tuple[float, int]",
+        "shortest_path_cost(grid, start, goal) -> float"
       ]
     },
     {
       "file": "weighted_astar.py",
-      "purpose": "Implements the weighted A* search algorithm with octile distance heuristic and a tunable weight parameter epsilon, returning the path cost, number of expanded nodes and the reconstructed path.",
-      "depends_on": [],
+      "purpose": "Implements the weighted A* algorithm with octile distance heuristic where priority is f(n) = g(n) + ε·h_octile(n), supporting configurable epsilon weight values.",
+      "depends_on": [
+        "config.py"
+      ],
       "provides": [
-        "octile_distance(r1, c1, r2, c2) -> float",
-        "weighted_astar(grid, start, goal, epsilon) -> tuple[float, int, list[tuple[int, int]]]",
-        "compute_path_cost(grid, path) -> float"
+        "octile_heuristic(node, goal) -> float",
+        "weighted_astar_search(grid, start, goal, epsilon) -> tuple[float, int]"
       ]
     },
     {
       "file": "experiment.py",
-      "purpose": "Runs the full experimental protocol: iterates over grid sizes, obstacle densities, weight values, seeds and repetitions, invokes both Dijkstra and weighted A* on each configuration, computes a paired Wilcoxon signed-rank test (p-value) via scipy.stats.wilcoxon for node expansions of WA* vs Dijkstra per configuration, and writes results.csv with aggregated metrics including statistical_significance.",
+      "purpose": "Orchestrates the full experimental campaign by iterating over grid sizes, obstacle densities, epsilon weights, and seeds, collecting metrics and writing results.csv.",
       "depends_on": [
         "config.py",
         "core.py",
@@ -53,28 +52,26 @@
     },
     {
       "file": "figures.py",
-      "purpose": "Reads results.csv and produces publication-quality figures: node expansion reduction vs. weight, suboptimality ratio vs. weight, and inflection point identification.",
+      "purpose": "Reads results.csv and generates publication-quality figures showing the trade-off between node expansions and suboptimality ratio across epsilon values, using the success threshold from config.py.",
       "depends_on": [
         "config.py"
       ],
       "provides": [
-        "create_plots() -> None"
+        "generate_figures() -> None"
       ]
     }
   ],
   "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:create_plots",
+  "plots": "figures.py:generate_figures",
   "academic_blueprint": {
     "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
-    "thesis_statement": "Ważony algorytm A* z heurystyką oktylową (WA*) rozwija istotnie mniej węzłów niż algorytm Dijkstry przy akceptowalnej suboptymalności ścieżki (ratio ≤ 1.05 dla ε ≤ 2.0), a istnieje punkt zwrotny ε*, powyżej którego wzrost suboptymalności przewyższa zysk w redukcji węzłów.",
-    "baseline_comparison": "Istniejąca implementacja Dijkstry z pliku core.py na tych samych siatkach i parach (start, meta); porównanie na tych samych metrykach (liczba rozwiniętych węzłów, koszt ścieżki, suboptymalność, istotność statystyczna).",
-    "baseline_source": "none: żadna z prac literaturowych nie implementuje klasycznego WA* z heurystyką oktylową na siatkach z losowymi przeszkodami w sposób nadający się do odtworzenia w ramach tego eksperymentu; bazą jest istniejący moduł Dijkstra z core.py",
+    "thesis_statement": "Ważony A* z heurystyką oktylową i wagą ε > 1 rozwija istotnie mniej węzłów niż algorytm Dijkstra przy koszcie niewielkiego wzrostu suboptymalności ścieżki (stosunek kosztu ≤ 1.1); istnieje graniczna wartość ε, powyżej której suboptymalność rośnie gwałtownie.",
+    "baseline_comparison": "Bazowa implementacja algorytmu Dijkstry z istniejącego projektu (8-kierunkowa siatka, krok prosty = 1, diagonalny = √2), porównywana na tych samych siatkach i metrykach co ważony A*.",
+    "baseline_source": "kirilenko2022transpath",
     "parameters": "config.py",
     "metrics": [
       "node_expansions",
-      "path_cost",
-      "path_cost_suboptimality_ratio",
-      "statistical_significance"
+      "suboptimality_ratio"
     ],
     "hypothesis": {
       "method": "weighted_astar",
@@ -85,105 +82,109 @@
     "planned_chapters": [
       {
         "index": 1,
-        "title": "Introduction",
-        "focus": "Problem optymalizacji ścieżek na siatkach, cel artykułu (badanie kompromisu WA* vs Dijkstra), teza i kryterium sukcesu, zakres pracy.",
+        "title": "Wprowadzenie",
+        "focus": "Problem wyszukiwania ścieżek na siatkach z przeszkodami, cel artykułu — zbadanie kompromisu między liczbą rozwiniętych węzłów a suboptymalnością w ważonym A* z heurystyką oktylową.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Motivation and Problem Statement",
-            "focus": "Znaczenie wyszukiwania ścieżek w robotyce i grach, ograniczenia Dijkstry (brak heurystyki), idea ważonego A* z metryką oktylową."
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie efektywnego wyszukiwania ścieżek w robotyce, planowaniu tras i grach; skalowanie problemów przestrzennych i ograniczenia algorytmów exact na dużych siatkach."
           },
           {
-            "title": "Objectives and Thesis",
-            "focus": "Teza: WA* redukuje węzły kosztem suboptymalności; kryterium sukcesu (redukcja węzłów i próg suboptymalności); zakres eksperymentu."
-          },
-          {
-            "title": "Related Work Overview",
-            "focus": "Krótki przegląd podejść do optymalizacji wyszukiwania ścieżek na siatkach: heurystyki uczone (TransPath, UPath, SLOPE), wielorozdzielczość, algorytmy dwukierunkowe; wskazanie luki — brak systematycznego przeglądu wag klasycznego WA* z heurystyką oktylową."
+            "title": "Cel i zakres badań",
+            "focus": "Formułacja problemu badawczego, hipoteza (WA* z ε>1 redukuje węzłów kosztem suboptymalności), kryterium sukcesu (stosunek kosztu ≤ 1.1), struktura artykułu."
           }
         ]
       },
       {
         "index": 2,
-        "title": "Background and Related Work",
-        "focus": "Algorytmy Dijkstry i A*, dopuszczalność heurystyki oktylowej, przegląd istniejących podejść (uczenie heurystyk, WA*), luka badawcza.",
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy na temat algorytmów heurystycznych, uczenia heurystyk i kompromisu optymalność–wydajność w wyszukiwaniu ścieżek.",
         "role": "literature",
         "sections": [
           {
-            "title": "Classical Search Algorithms",
-            "focus": "Dijkstra na siatkach 8-kierunkowych, A* i warunek dopuszczalności heurystyki, wzór na odległość oktylową."
+            "title": "Algorytmy Dijkstry i A*",
+            "focus": "Podstawy teoretyczne Dijkstry i A*, złożoność czasowa i pamięciowa, pojęcie dopuszczalności heurystyki, metryka oktylowa jako domyślna heurystyka dla siatek 8-kierunkowych, warunek konsystencji."
           },
           {
-            "title": "Octile Distance and Admissibility",
-            "focus": "Formalna definicja odległości oktylowej na siatkach 8-kierunkowych, dowód dopuszczalności i spójności heurystyki przy koszcie kroków prostych = 1 i przekątnych = sqrt(2)."
+            "title": "Ważony A* i kompromis optymalność–wydajność",
+            "focus": "Wariant ε-ważony A* f(n) = g(n) + ε·h(n), granica suboptymalności (rozwinięcie ε-podporządkujące), dotychczasowe prace empiryczne łączące wagę z liczbą rozwiniętych węzłów, interpretacja ε=1 vs ε>1."
           },
           {
-            "title": "Weighted A* and Bounded Suboptimality",
-            "focus": "Wzór f(n) = g(n) + ε·h(n), teoretyczne ograniczenie kosztu ścieżki WA* przez ε·koszt_optymalny, uzasadnienie zakresu wag ε ∈ [1.0, 5.0]."
-          },
-          {
-            "title": "Learned Heuristics and Extensions",
-            "focus": "Przegląd prac: TransPath, UPath, SLOPE, VikPath, Multi-Resolution A*, DAA*, RC-A*; wskazanie luki — brak systematycznego przeglądu wag klasycznego WA* z heurystyką oktylową."
+            "title": "Uczone heurystyki i nowsze metody",
+            "focus": "TransPath, UPath, SLOPE, DAA* i inne podejścia uczenia heurystyk; identyfikacja luki badawczej — brak systematycznego badania ważonego A* z kontrolowaną wagą na proceduralnych siatkach."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Methodology",
-        "focus": "Opis implementacji WA* z metryką oktylową, generator siatek, parametry eksperymentu z uzasadnieniem z PARAMETER_JUSTIFICATION, metryki i protokół pomiaru włącznie z testem istotności.",
+        "title": "Metoda badawcza",
+        "focus": "Opis implementacji ważonego A*, generatora siatek, protokołu eksperymentalnego oraz definicji metryk oceny.",
         "role": "method",
         "sections": [
           {
-            "title": "Weighted A* with Octile Heuristic",
-            "focus": "Wzór f(n) = g(n) + ε·h_octile(n), implementacja z kolejką priorytetową, obsługa wag ε ≥ 1 i gwarancja podoptymalności."
+            "title": "Architektura systemu i istniejący kod bazowy",
+            "focus": "Modularna struktura projektu (config, core, weighted_astar, experiment, figures), rola istniejącego generatora siatek i implementacji Dijkstry jako punktu wyjścia."
           },
           {
-            "title": "Grid Generation and Experiment Protocol",
-            "focus": "Generator siatek z losowymi przeszkodami; uzasadnienie doboru rozmiarów (50–200), gęstości (10–40%), sweep wag (20+ wartości), ziarna losowości i powtórzeń — odwołanie się do config.PARAMETER_JUSTIFICATION jako źródła uzasadnienia każdego parametru; sposób agregacji wyników."
+            "title": "Implementacja ważonego A* z metryką oktylową",
+            "focus": "Wzór f(n) = g(n) + ε·h_octile(n), obliczanie heurystyki oktylowej, obsługa parametru ε, kolejka priorytetowa, integracja z istniejącym interfejsem siatki."
           },
           {
-            "title": "Implementation Details",
-            "focus": "Struktury danych: kolejka priorytetowa (heapq), zbiór odwiedzonych, generowanie sąsiadów 8-kierunkowych; obsługa nieosiągalnych celów; złożoność obliczeniowa obu algorytmów."
+            "title": "Generator siatek i parametry eksperymentalne",
+            "focus": "Proceduralne generowanie siatek z kontrolowaną gęstością przeszkód, rozmiary siatek, wartości ε, liczba powtórzeń i ziaren losowości, zapewnienie powtarzalności."
           },
           {
-            "title": "Evaluation Metrics",
-            "focus": "Precyzyjne definicje metryk: node_expansions, path_cost, path_cost_suboptimality_ratio, statistical_significance (p-value z testu parzystego Wilcoxona dla node_expansions Dijkstra vs WA*); strategia agregacji (średnia ± 95% CI)."
+            "title": "Definicja metryk i kryterium sukcesu",
+            "focus": "Formalna definicja node_expansions (liczba rozwiniętych węzłów), suboptimality_ratio (koszt ścieżki / koszt Dijkstry), sposób wyznaczania kosztu optymalnego, próg sukcesu (ratio ≤ 1.1) i sposób agregacji wyników."
+          },
+          {
+            "title": "Protokół eksperymentalny",
+            "focus": "Przebieg eksperymentu: iteracja po rozmiarach siatek, gęstościach, wartościach ε i ziarnach; zapis wyników do results.csv; narzędzia analityczne (pandas, matplotlib)."
           }
         ]
       },
       {
         "index": 4,
-        "title": "Results",
-        "focus": "Wyniki eksperymentu: wykresy redukcji węzłów, suboptymalności i punkt zwrotny ε*, analiza w zależności od rozmiaru siatki i gęstości przeszkód, wyniki testów istotności.",
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników porównawczych Dijkstry i ważonego A* na wykresach i tabelach.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Node Expansion Reduction",
-            "focus": "Wykres średniej liczby węzłów vs. ε dla różnych rozmiarów i gęstości siatek; identyfikacja redukcji 40–70% przy typowych wagach; wyniki testu Wilcoxona potwierdzające istotność różnicy."
+            "title": "Porównanie liczby rozwiniętych węzłów",
+            "focus": "Wykresy zależności liczby węzłów od ε dla różnych rozmiarów siatek i gęstości przeszkód; mediana i IQR; redukcja węzłów względem Dijkstry."
           },
           {
-            "title": "Path Suboptimality and Trade-off Analysis",
-            "focus": "Wykres suboptymalności vs. ε, wyznaczenie punktu zwrotnego ε* z pochodnych krzywych, analiza kompromisu węzły/suboptymalność."
+            "title": "Analiza suboptymalności ścieżek",
+            "focus": "Rozkład stosunku kosztu ścieżki do optymalnego; identyfikacja wartości ε przekraczającej próg 1.1; wykresy suboptymalności vs ε."
           },
           {
-            "title": "Impact of Grid Size and Obstacle Density",
-            "focus": "Jak rozmiar siatki i gęstość przeszkód wpływają na krzywą kompromisową; czy ε* zależy od parametrów siatki; analiza interakcji czynników."
+            "title": "Identyfikacja granicznej wartości ε",
+            "focus": "Wyznaczenie punktu zwrotnego (Knee point), powyżej którego suboptymalność rośnie gwałtownie, a zysk na węzłach maleje; analiza wrażliwości na rozmiar siatki."
+          },
+          {
+            "title": "Wpływ rozmiaru siatki i gęstości przeszkód",
+            "focus": "Jak parametry siatki (rozmiar, gęstość) wpływają na oba metryki; analiza interakcji między ε a właściwościami siatki."
           }
         ]
       },
       {
         "index": 5,
-        "title": "Conclusions",
-        "focus": "Weryfikacja tezy, ograniczenia badania (tylko siatki 2D, analityczna heurystyka), wnioski i kierunki dalszych prac.",
+        "title": "Wnioski",
+        "focus": "Odpowiedź na hipotezę badawczą, odniesienie do literatury, ograniczenia badań i kierunki dalszych prac.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Summary and Thesis Verification",
-            "focus": "Czy hipoteza została potwierdzona lub odrzucona na podstawie results.csv; interpretacja punktu zwrotnego ε*; podsumowanie istotności statystycznej."
+            "title": "Podsumowanie i weryfikacja hipotezy",
+            "focus": "Czy ważony A* spełnia kryterium sukcesu (węzłów mniej, suboptymalność ≤ 1.1); porównanie z wynikami TransPath i UPath; praktyczne implikacje doboru ε."
           },
           {
-            "title": "Limitations and Future Work",
-            "focus": "Ograniczenia: statyczne siatki, analityczna heurystyka; kierunki: uczenie heurystyk, siatki 3D, algorytmy dwukierunkowe."
+            "title": "Ograniczenia badań",
+            "focus": "Ograniczenia proceduralnych siatek w stosunku do map rzeczywistych, brak heurystykuczonych, stała gęstość przeszkód w obręcie eksperymentu, skalowanie czasowe."
+          },
+          {
+            "title": "Kierunki dalszych prac",
+            "focus": "Możliwe rozszerzenia: uczenie heurystyk (TransPath, SLOPE), adaptacyjne dobowaga ε, siatki nieregularne, algorytmy dwukierunkowe, środowiska dynamiczne."
           }
         ]
       }

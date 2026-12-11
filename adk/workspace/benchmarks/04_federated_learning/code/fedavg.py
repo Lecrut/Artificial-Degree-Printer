@@ -1,18 +1,54 @@
-"""Implement the FedAvg algorithm: server-side weighted averaging of client models after parallel local training."""
+"""Implement the FedAvg baseline algorithm by orchestrating server rounds with standard weighted averaging of client models, without any proximal term."""
 import numpy as np
-from model import LogisticModel
+from parameters import N_CLIENTS, N_ROUNDS, N_SEEDS
+from server import Server
+from client import Client
+from straggler import select_participating_clients
 
-class FedAvgTrainer:
-    """Server-side trainer implementing the FedAvg aggregation rule: each client's (W, b) is averaged across active clients, weighted by the number of local training samples each client holds."""
-    n_features: int
-    n_classes: int
-    learning_rate: float
-    local_epochs: int
+_FEDAVG_MU: float = 0.0
 
-    def __init__(self, model_params: tuple[int, int], learning_rate: float, local_epochs: int):
-        """Store model_params unpacked into self.n_features (model_params[0]) and self.n_classes (model_params[1]), along with self.learning_rate and self.local_epochs as public attributes. No LogisticModel is created at init time; the trainer is stateless regarding model weights and relies entirely on client-provided models during server_round. These parameters are retained for reference and potential re-initialization if needed by the caller. The model_params argument is a tuple[int, int] representing (n_features, n_classes), enabling uniform instantiation across FedAvgTrainer, FedProxTrainer, and AdaptiveFedProxTrainer by the federated engine."""
-        raise NotImplementedError
+def run_fedavg(data_partition: list, test_data: tuple, straggler_fraction: float, seed: int) -> list:
+    """Run the full FedAvg federated training loop for N_ROUNDS rounds.
 
-    def server_round(self, client_models: list[LogisticModel], client_samples: list[int]) -> tuple[np.ndarray, np.ndarray]:
-        """Aggregate the weights of all active clients via sample-count-weighted averaging and return the new global model parameters as (W, b). client_models[i] is the LogisticModel of the i-th active client after its local training in the current round; client_samples[i] is the number of local training samples held by that client. Weights are computed as W_global = sum(n_i * W_i) / sum(n_i) and b_global = sum(n_i * b_i) / sum(n_i), where n_i = client_samples[i]. Both W_global and b_global are newly allocated numpy arrays (not views into any client's internal arrays). If client_models is empty, raises ValueError. If all client_samples are zero, falls back to uniform (unweighted) averaging over len(client_models) clients. The caller is responsible for running local training on each client model before calling this method. This signature is compatible with FedProxTrainer and AdaptiveFedProxTrainer so that federated_engine can invoke server_round uniformly across all three trainers without conditional branching."""
-        raise NotImplementedError
+    Args:
+        data_partition: List of per-client data splits; each element is (x_i, y_i).
+        test_data: Tuple (test_x, test_y) for evaluating the global model each round.
+        straggler_fraction: Fraction of clients that drop out each round.
+        seed: Integer random seed governing client permutation and straggler selection.
+
+    Returns:
+        The server's round_history: a list of N_ROUNDS dicts with keys
+        'round', 'accuracy', 'n_participating', 'drift'.
+    """
+    test_x, test_y = test_data
+    rng = np.random.default_rng(seed)
+    client_seed_map = rng.permutation(N_CLIENTS)
+    clients: list = []
+    for i in range(N_CLIENTS):
+        x_i, y_i = data_partition[i]
+        clients.append(Client(client_id=i, x=x_i, y=y_i))
+    server = Server(n_clients=N_CLIENTS, clients=clients)
+    server.initialize_global_model()
+    round_history: list = []
+    for round_idx in range(N_ROUNDS):
+        participating = select_participating_clients(N_CLIENTS, straggler_fraction, int(client_seed_map[round_idx % len(client_seed_map)]))
+        g_coef = server.global_coef
+        g_intercept = server.global_intercept
+        client_models: list = []
+        for i in range(N_CLIENTS):
+            if i in participating:
+                if g_coef is not None and g_intercept is not None:
+                    coef, intercept = clients[i].train_local(g_coef, g_intercept, _FEDAVG_MU)
+                    client_models.append((coef, intercept))
+                else:
+                    client_models.append(None)
+            else:
+                client_models.append(None)
+        weights = [float(len(data_partition[i][0])) if i in participating else 0.0 for i in range(N_CLIENTS)]
+        server.run_round(client_models, weights)
+        coef_g, intercept_g = server.get_global_model()
+        if coef_g is not None and intercept_g is not None:
+            acc = float(np.mean(server.evaluate((coef_g, intercept_g), test_x, test_y)))
+            server.round_history[-1]['accuracy'] = acc
+        round_history = server.get_round_history()
+    return round_history[:N_ROUNDS]

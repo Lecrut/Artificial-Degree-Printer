@@ -73,3 +73,19 @@ def test_the_table_the_comparisons_and_the_metric_checks_read_the_aggregates(tmp
     assert _declared_vs_measured_metrics(["expansions"], tmp_path) == []
     _columns, rows = _results_targets(tmp_path, ["results.csv"])
     assert "results.csv:dijkstra+expansions:value" in rows and "results.csv:astar_w1.5+expansions@density=0.2;size=32:value" in rows
+
+
+def test_many_settings_are_offered_by_their_parts_and_a_target_built_from_them_compiles(tmp_path: Path, monkeypatch) -> None:
+    """03 of 10.12: 561 settings, every row in `may_cite` (3366 targets, 333k characters of the writer's prompt, §LXVII.4)."""
+    from adk.orchestration.building import context
+
+    _results(tmp_path, SWEEP)
+    _columns, rows = _results_targets(tmp_path, ["results.csv"])
+    assert context._compact_setting_rows(rows) == (rows, {})  # few settings: every row, as before
+    monkeypatch.setattr(context, "SETTING_ROWS_LISTED", 2)
+    listed, settings = context._compact_setting_rows(rows)
+    assert listed == ["results.csv:dijkstra+expansions:value", "results.csv:astar_w1.5+expansions:value"]
+    assert settings == {"density": ["0.2"], "size": ["16", "32"]}
+    doc = tmp_path / "thesis.md"
+    doc.write_text("\\ref_csv{results.csv:astar_w1.5+expansions@size=32;density=0.2:value}\n", encoding="utf-8")
+    assert compile_symbolic_references(doc, tmp_path, write_compiled=False)["errors"] == []

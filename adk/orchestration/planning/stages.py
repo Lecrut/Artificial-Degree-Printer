@@ -291,6 +291,7 @@ class PlanStagesMixin:
         deps = {d: interface_view(accepted.get(d) or existing[d]) for d in entry["depends_on"] if d in accepted or d in existing}
         consumers = [module_entry(outline, c) for c in dependents(outline, rel)]
         fb, source, critic_left, objections = list(feedback), previous or "", MODULE_CRITIC_ROUNDS, []
+        warned: list[str] = []  # the critic's last non-blocking notes: kept with the plan for the arbiter (§LXVII.9 N3)
         for attempt in range(1, MODULE_ROUNDS + 1):
             answer = self._call_planning_agent(self.agents_dir / "planning" / "plan_module.md", {
                 **{k: plan_payload.get(k) for k in _MODULE_KEYS}, "outline": outline_view(outline), "module": entry,
@@ -317,6 +318,7 @@ class PlanStagesMixin:
                     **{k: plan_payload.get(k) for k in _CRITIC_KEYS},
                 }, {rel, Path(rel).name})
                 critic = verdict[0] if verdict else []
+                warned = verdict[1] if verdict else warned
                 if critic:
                     critic_left -= 1
                     objections = critic
@@ -329,6 +331,9 @@ class PlanStagesMixin:
             # next to the outline's `provides` is no evidence of a mistake (§XXX P8: two blocks became a rule
             # "state only in classes" that the outline's module-level promises then made impossible).
             self._learn_from_critic("plan_module", rel, objections)
+            # 01 of 10.12: "5478 vs 3^9 = 19683" three times as a warning, then read by no one while the module failed on
+            # exactly that (§LXVII.2). The plan keeps it (`critic_warnings`), the arbiter of a repeated failure reads it.
+            self.__dict__.setdefault("_critic_warnings", {})[rel] = warned
             self.logger.log_event("PLAN_MODULE_ACCEPTED", module=rel, attempts=attempt, over_critic=objections if attempt > 1 else [])
             print(f"  [PLAN 2/4: INTERFEJS {rel}] przyjęty (próby: {attempt})", flush=True)
             return {"ok": True, "source": source, "problems": [], "needs": needs}

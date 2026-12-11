@@ -50,6 +50,32 @@ def _results_targets(workspace: Path, outputs: list[str]) -> tuple[list[str], li
     return list(dict.fromkeys(columns)), list(dict.fromkeys(rows))
 
 
+# Rows of single settings listed one by one up to this many; above, their parts (03 of 10.12: 561 settings, 3366 rows,
+# 333k characters of the writer's prompt, §LXVII.4).
+SETTING_ROWS_LISTED = 200
+
+
+def _compact_setting_rows(rows: list[str]) -> tuple[list[str], dict[str, list[str]]]:
+    """(rows, settings): every row when the single-setting rows are few; else the aggregates only and the values of each
+    setting key, from which the writer builds `method+metric@key=value;key=value` (the compiler checks the row exists)."""
+    single = [r for r in rows if "@" in r]
+    if len(single) <= SETTING_ROWS_LISTED:
+        return rows, {}
+    values: dict[str, set[str]] = {}
+    for r in single:
+        setting = r.partition("@")[2].rsplit(":", 1)[0] if r.endswith(":value") else r.partition("@")[2]
+        for part in setting.split(";"):
+            key, _, value = part.partition("=")
+            values.setdefault(key, set()).add(value)
+    def _order(value: str) -> tuple[int, float, str]:
+        try:
+            return (0, float(value), value)
+        except ValueError:
+            return (1, 0.0, value)
+
+    return [r for r in rows if "@" not in r], {k: sorted(v, key=_order) for k, v in sorted(values.items())}
+
+
 class ContextMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
@@ -148,6 +174,7 @@ class ContextMixin:
         ]
         outputs = sorted({m for e in h.edges.values() if e.type == "R" for m, role in e.members.items() if role == "O"})
         columns, rows = _results_targets(self.workspace_dir, outputs)
+        rows, settings = _compact_setting_rows(rows)
         figures = sorted(
             p.relative_to(self.workspace_dir).as_posix()
             for p in (self.workspace_dir.rglob("*") if self.workspace_dir.exists() else [])
@@ -160,6 +187,7 @@ class ContextMixin:
                 "available_ast_symbols": symbols,
                 "available_csv_columns": columns,
                 "available_csv_rows": rows,
+                **({"available_csv_settings": settings} if settings else {}),
                 "available_figures": figures,
             },
             "planned_chapters": [{k: c[k] for k in ("title", "focus", "role") if c.get(k)} for c in chapters],

@@ -29,6 +29,13 @@ def test_unparsable_python_never_reaches_the_disk(tmp_path: Path) -> None:
     assert not (orch.workspace_dir / "game.py").exists()
 
 
+def test_a_character_outside_the_locale_does_not_crash_the_undefined_name_check() -> None:
+    # 04 of 10.12: "≥" in a planned docstring, piped to ruff in cp1250 -> UnicodeEncodeError, run CRASHED (§LXVII.6).
+    source = 'def f(x):\n    """Returns x ≥ 0."""\n    return y\n'
+
+    assert test_runner.undefined_names(source, "m.py") == [(3, "y")]
+
+
 def test_rejected_answer_is_retried_once_at_the_same_agent_with_the_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     orch = _orch(tmp_path)
     calls: list[dict[str, Any]] = []

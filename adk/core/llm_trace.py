@@ -174,13 +174,15 @@ def finish_call(
 
 def note_overflow(call: AgentCall, overflow: dict[str, int]) -> None:
     """A prompt over the model's window, kept in `events.jsonl` with its call's step: the warning went only to the
-    console before, 5 times in 01 and 20 in 02 of 7.12, and neither the run's history nor the viewer showed it."""
+    console before, 5 times in 01 and 20 in 02 of 7.12, and neither the run's history nor the viewer showed it.
+    Written after the answer, when the model read clearly less than was sent (`read_tokens`; 0 = not reported)."""
     get_process_logger().log_event(
         "CONTEXT_OVERFLOW", step=call.step, agent=call.agent, model=call.model_name, task_id=call.task_id, **overflow,
     )
+    read = f"model przeczytał {overflow['read_tokens']}" if overflow.get("read_tokens") else "dostawca nie podał, ile przeczytał"
     print(
         f"  [{call.provider.upper()}] {call.agent}: szacowany prompt ~{overflow['est_tokens']} tokenów + "
-        f"{overflow['num_predict']} na odpowiedź przekracza num_ctx={overflow['num_ctx']}; początek promptu zostanie ucięty.",
+        f"{overflow['num_predict']} na odpowiedź przekracza num_ctx={overflow['num_ctx']}; {read}: początek promptu ucięty.",
         flush=True,
     )
 

@@ -205,6 +205,17 @@ def test_install_decision_no_longer_exists(tmp_path: Path):
     assert res["action"] == "UNKNOWN"
 
 
+def test_a_rejected_validator_leaves_an_event(tmp_path: Path):
+    """03 of 10.12: `hardcoded_assertion_validator.py` was rejected with no trace in the run's history (§LXVII.8)."""
+    orch, res = _evolution_with_decision(tmp_path, {
+        "action": "CREATE_TOOL", "tool_name": "never_flags.py", "tool_code": "import sys\nsys.exit(0)\n",
+        "bad_sample": "x = 1\n", "good_sample": "x = 2\n",
+    })
+    assert res["details"]["status"] == "REJECTED"
+    events = json.loads(orch.evolution_history_path.read_text(encoding="utf-8"))["events"]
+    assert events[-1]["type"] == "VALIDATOR_REJECTED" and events[-1]["details"]["validator_name"] == "never_flags.py"
+
+
 def test_unknown_evolution_action_is_reported(tmp_path: Path):
     _orch, res = _evolution_with_decision(tmp_path, {"action": "REWRITE_EVERYTHING"})
     assert res["action"] == "UNKNOWN"

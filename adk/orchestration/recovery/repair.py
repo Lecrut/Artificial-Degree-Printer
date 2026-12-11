@@ -67,6 +67,16 @@ class RepairMixin:
             # a coder's task failing on a wrong test must discipline the tester (R5).
             failed_agent = str(report.get("failed_agent") or task.get("assigned_agent", "seed_coder"))
             failed_file = str(report.get("failed_file") or node_file)
+            # The arbiter's verdict on the failure that came back (§LXVII.9 N2/N4): the next attempt goes to the file it
+            # blamed, and the evolution learns from that author, not from the one the verdict named.
+            arbiter = task.pop("arbiter", None) or {}
+            if arbiter.get("file"):
+                failed_file = str(arbiter["file"])
+                h_now = self._project_h()
+                owner = h_now.owner_of(failed_file) if h_now is not None else None
+                author = h_now.vertices[owner].last_writer if owner is not None else None
+                failed_agent = _agent_for_path(failed_file) if is_test_file(failed_file) else str((author or {}).get("agent") or _agent_for_path(failed_file))
+            plan_blamed = arbiter.get("decision") == "AMEND"
             state.agent_failures[failed_agent] = state.agent_failures.get(failed_agent, 0) + 1
             cycle_trace: dict[str, Any] = {
                 "cycle_number": state.replan_count,
@@ -93,8 +103,8 @@ class RepairMixin:
                 _test_to_review(h, produced_by, self.__dict__.setdefault("_reviewed_tests", set()), self.__dict__.setdefault("_pending_review", set()))
                 if h is not None else None
             )
-            fast = attempt <= FAST_REPAIR_ATTEMPTS or review
-            if fast and self._new_pattern(state, failed_agent, category, hits):
+            fast = attempt <= FAST_REPAIR_ATTEMPTS or review or bool(arbiter)
+            if fast and not plan_blamed and self._new_pattern(state, failed_agent, category, hits):
                 # E1 (§LVII.5): the pattern is judged when it appears, not only once a task has used up its fast
                 # repairs. 03 of 4.12 repaired every task fast and never asked the architect, with `run:TypeError` and
                 # `pytest:assert` of the coder in four tasks each. The repair goes on the fast path either way.
@@ -145,6 +155,8 @@ class RepairMixin:
                     notes.insert(0, texts.test_review_before_module_repair(
                         produced_by, review, self._planned_interface([produced_by, h.tested_module(review) or ""])
                     ))
+                if arbiter:
+                    notes.insert(0, texts.arbiter_note(arbiter["decision"], arbiter.get("reason", ""), self._planned_interface([fast_target])))
                 fast_task = {
                     **task,
                     "repair_of": t_id,
@@ -183,9 +195,20 @@ class RepairMixin:
                     report["failed_agent"] = report.get("failed_agent") or failed_agent
                     report.setdefault("issues", []).append(builder_error)
                     report.setdefault("errors", []).append(builder_error)
-                if report["status"] != "PASS" and signature_before and (
-                    _issue_signature({"issues": _collect_report_issues(report)}) == signature_before
-                ) and not _spec_findings(_collect_report_issues(report)) and not review and (
+                after = _collect_report_issues(report)
+                same_again = report["status"] != "PASS" and bool(signature_before) and _issue_signature({"issues": after}) == signature_before
+                arbitrable = (
+                    same_again and not review and not _spec_findings(after) and not is_mechanical_failure(after)
+                    and h is not None and h.owner_of(failed_file) is not None
+                    and h.vertices[h.owner_of(failed_file)].kind in ("code", "entry", "test")
+                )
+                if arbitrable and (verdict := self._arbitrate(failed_file, after, t_id)).get("decision") in ("AMEND", "TEST"):
+                    # §LXVII.9 N2: the author's repair changed nothing and the arbiter blamed another artifact (the plan, the
+                    # test). One more attempt, at that file (once per module and failure: `_arbitrate` asks once). A `CODE`
+                    # verdict stays in the vertex's history for the author; its budget does not change.
+                    task["arbiter"] = verdict
+                    task["repair_attempts"] = attempt - 1
+                elif same_again and not _spec_findings(after) and not review and (
                     h is None or failed_file not in h.vertices  # a vertex keeps its second attempt (§XXVII)
                 ):
                     # §XIV Q3: the same error after the author's repair (01: T1 and T2 three times each) — this

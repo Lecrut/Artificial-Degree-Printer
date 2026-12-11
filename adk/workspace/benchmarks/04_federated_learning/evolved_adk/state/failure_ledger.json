@@ -2,23 +2,48 @@
   "failures": [
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"adaptive_fedprox.py\", \"experiment.py\"], \"examples\": [\"PLAN_CRITIC [adaptive_fedprox.py:server_round]: AdaptiveFedProxTrainer.server_round accepts a `global_model` parameter that does not exist in the outline's promised signature (`server_round(client_models, client_samples) -> tuple`). This breaks interface uniformity: federated_engine.py calling run_experiment with a generic trainer would pass only two arguments, but AdaptiveFedProxTrainer requires three, while FedProxTrainer's implementation already accepts the same three-argument signature. Fix: Remove the `global_model` parameter from server_round. Store an internal global model in __init__ (constructed from model_params as FedProxTrainer does) and update it in-place each round, so the public signature matches the outline: `server_round(self, client_models, client_samples) -> tuple`. The internal global model serves as the proximal reference for compute_adaptive_mu and for local training. Change together: [AdaptiveFedProxTrainer.server_round] Change signature from `server_round(self, client_models, client_samples, global_model)` to `server_round(self, client_models, client_samples)`.; [AdaptiveFedProxTrainer.__init__] Construct an internal LogisticModel from model_params and store as self.global_model, matching FedProxTrainer's pattern.; [AdaptiveFedProxTrainer.server_round] Use self.global_model instead of the removed parameter; update it in-place after aggregation (same as FedProxTrainer)..\", \"PLAN_CRITIC [experiment.py]: `from data_generator import generate_noniid_data, get_global_test_set, GLOBAL_TEST_SIZE` imports `GLOBAL_TEST_SIZE`, which is not listed among data_generator.py's provided names (`generate_noniid_data`, `get_global_test_set`). The harness check that experiment.py imports only names declared by its dependencies will reject this import. Fix: Remove `GLOBAL_TEST_SIZE` from the import statement. Define a module-level constant `GLOBAL_TEST_SIZE: int = 500` inside experiment.py (or derive the test-set size from an existing parameter constant), and pass it as the `size` argument to `get_global_test_set`. Change together: [experiment.py] Change `from data_generator import generate_noniid_data, get_global_test_set, GLOBAL_TEST_SIZE` to `from data_generator import generate_noniid_data, get_global_test_set` and add a module-level constant `GLOBAL_TEST_SIZE: int = 500` in experiment.py..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a method's public signature is dictated by an outline or by a shared interface contract that other modules call generically, match that contract exactly and manage any additional internal state (e.g. a running reference model, a cached value) inside __init__ and the method body, because adding parameters beyond what the contract declares breaks every generic caller that follows the contract."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"fedprox.py\"], \"examples\": [\"PLAN_CRITIC [fedprox.py:run_fedprox]: Server.__init__ accepts only (n_clients, clients), but the fedprox.py docstring states 'creates a Server with N_CLIENTS clients and the provided seed' and Server.execute_round requires an internal base seed set at construction for straggler selection. There is no way to pass the seed to the Server using its declared constructor signature. Fix: In the fedprox.py docstring, remove the claim that the seed is passed to the Server constructor. Instead, derive all randomness (straggler selection, data shuffling) from the function-level `seed` parameter by explicitly calling `select_participating_clients` from straggler.py inside run_fedprox, passing the derived seed, and collecting client models via Client.train_local, then passing the collected models and weights to Server.run_round. Alternatively, the Server constructor must be updated to accept a seed parameter — but that requires a change to server.py's interface (the outline must change Server.__init__). Change together: [fedprox.py:run_fedprox] Rewrite the docstring to describe the orchestration using select_participating_clients directly (imported from straggler.py) rather than relying on Server.execute_round. The function should: (1) create Client objects, (2) create Server(n_clients=N_CLIENTS, clients=client_list), (3) call Server.initialize_global_model(), (4) loop N_ROUNDS: call select_participating_clients(N_CLIENTS, straggler_fraction, seed_derived_from_seed_and_round), call Client\", \"PLAN_CRITIC [experiment.py:run_experiment]: The import `from parameters import …, ADAPTIVE_MU_MIN` references a constant not declared in `parameters.py`'s provides list (it contains N_CLIENTS, DIRICHLET_ALPHAS, …, ASYMPTOTIC_ACC_THRESHOLD only). The harness will refuse the stub because it imports a name not declared by the dependency. Fix: Remove `ADAPTIVE_MU_MIN` from the import statement in `experiment.py`; the entrypoint does not need it — adaptive mu logic is internal to `adaptive_fedprox.py` which already imports it from `parameters.py`. Change together: [experiment.py] Remove `ADAPTIVE_MU_MIN` from the `from parameters import …` line..\", \"PLAN_CRITIC [experiment.py:run_experiment]: `aggregate_metrics` in `metrics.py` returns a dict with three keys ('final_accuracy', 'accuracy_std', 'convergence_rounds') but does not include 'client_drift'. The docstring of `run_experiment` promises a 'client_drift' metric row in `results.csv`, and the academic blueprint lists 'client_drift' as a required metric, yet `aggregate_metrics` cannot produce it. Fix: Extend the `aggregate_metrics` signature/docstring in `metrics.py` to also accept drift information (e.g. accept a parallel list of per-history drift lists or accept round_history dicts) and return a fourth key 'client_drift'. Alternatively, redefine 'client_drift' as the mean of the 'drift' field from the last N_ROUNDS//5 entries of each history (the run_* functions already record per-round drift), making `aggregate_metrics` the single place that computes it. Change together: [metrics.py:aggregate_metrics] Add 'client_drift' to the returned dict, computed from drift data derivable from the input histories (or extend the input format to include drift values)..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function's docstring promises a value, metric, or behaviour, verify that every imported dependency and every called dependency method actually declares that name in its provides list or return dict; if a gap exists, either remove the promise from the docstring or file a `needs` request against the dependency — never import a name absent from the dependency's provides list and never describe a result the dependency cannot produce."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T20\", \"T4\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [model.py > LocalModel.get_weights]: The planned interface specifies that get_weights returns None when the model has not been fitted, but the implementation returns np.empty((0, 0), dtype=float) instead. Fix: Return None when self.model is None, matching the planned interface contract. (the tests pass; this is what they do not check — keep the planned interface a\", \"CODE_AUDIT not_the_planned_method [figures.py > _plot_convergence_curves]: The docstring promises curves 'averaged across repetitions with shaded ±1 std band', but the function plots each row's value and std_dev directly without any grouping or averaging by (method, round); if the CSV contains multiple repetitions per round, multiple points are plotted for the same round rather than a single avera\"], \"roles\": {\"T4\": \"module\", \"T20\": \"figures\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 1, \"failed\": 1}, \"figures\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"figures.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [figures.py > _plot_convergence_curves]: The docstring promises curves 'averaged across repetitions with shaded ±1 std band', but the function plots each row's value and std_dev directly without any grouping or averaging by (method, round); if the CSV contains multiple repetitions per round, multiple points are plotted for the same round rather than a single averaged point. Fix: Group by (method, round), compute the mean of 'value' and the mean of 'std_dev' across repetitions within each group, then plot the averaged values with the averaged standard deviation bands. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 7, \"cycle_index\": 8, \"task_id\": \"T20\", \"target_node\": \"figures.py\"}",
+      "injected_rule": "When a function's docstring describes an aggregation, grouping, conditional, or edge-case behaviour, the implementation body must perform exactly that operation and nothing else, because tests typically verify that a function runs without error or returns a value of the right type — they do not verify that the logic matches the promised computation, so a mismatch between docstring and body passes tests yet violates the planned interface contract."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:ValueError\", \"occurrences\": 2, \"tasks\": [\"T3\", \"T7\"], \"examples\": [\"Pytest failure: .FFF..F.................                                                                                                                                                                                                                                                                             [100%]\\n====================================================================================\", \"Pytest failure: ....FFFFF.F                                                                                                                                                                                                                                                                                          [100%]\\n====================================================================================\"], \"roles\": {\"T3\": \"test\", \"T7\": \"test\"}, \"role_record\": {\"module\": {\"first_try\": 4, \"after_repair\": 2, \"failed\": 2}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"client.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ....FFFFF.F                                                                                                                                                                                                                                                                                          [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n______________________________________________________________________________________________________________________ TestTrainLocal.test_returns_valid_coefficients_after_training ______________________________________________________________________________________________________________________\\ntests\\\\test_client.py:93: in test_returns_valid_coefficients_after_training\\n    coef, intercept = client.train_local(\\nclient.py:46: in train_local\\n    coef = coef - LEARNING_RATE * grad_w\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (3,10) (10,3)\\n___________________________________________________________________________________________________________________________ TestTrainLocal.test_coefficient_shape_matches_data ____________________________________________________________________________________________________________________________\\ntests\\\\test_client.py:114: in test_coefficient_shape_matches_data\\n    coef, intercept = client.train_local(\\nclient.py:46: in train_local\\n    coef = coef - LEARNING_RATE * grad_w\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (3,10) (10,3)\\n__________________________________________________________________________________________________________________________ TestTrainLocal.test_intercept_length_matches_classes ___________________________________________________________________________________________________________________________\\ntests\\\\test_client.py:133: in test_intercept_length_matches_classes\\n    coef, intercept = client.train_local(\\nclient.py:46: in train_local\\n    coef = coef - LEARNING_RATE * grad_w\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (3,10) (10,3)\\n_______________________________________________________________________________________________________________________________ TestTrainLocal.test_training_improves_model _______________________________________________________________________________________________________________________________\\ntests\\\\test_client.py:151: in test_training_improves_model\\n    coef, intercept = client.train_local(\\nclient.py:46: in train_local\\n    coef = coef - LEARNING_RATE * grad_w\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (2,10) (10,2)\\n________________________________________________________________________________________________________________________________ TestTrainLocal.test_train_with_nonzero_mu ________________________________________________________________________________________________________________________________\\ntests\\\\test_client.py:171: in test_train_with_nonzero_mu\\n    coef, intercept = client.train_local(\\nclient.py:44: in train_local\\n    grad_w = grad_w + mu / 2 * (coef - np.asarray(global_coef, dtype=np.float64))\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (10,3) (3,10)\\n______________________________________________________________________________________________________________________ TestTrainLocal.test_multiple_trains_produce_different_models _______________________________________________________________________________________________________________________\\ntests\\\\test_client.py:208: in test_multiple_trains_produce_different_models\\n    coef1, _ = client.train_local(\\nclient.py:46: in train_local\\n    coef = coef - LEARNING_RATE * grad_w\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (2,10) (10,2)\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_client.py::TestTrainLocal::test_returns_valid_coefficients_after_training - ValueError: operands could not be broadcast together with shapes (3,10) (10,3)\\nFAILED tests\\\\test_client.py::TestTrainLocal::test_coefficient_shape_matches_data - ValueError: operands could not be broadcast together with shapes (3,10) (10,3)\\nFAILED tests\\\\test_client.py::TestTrainLocal::test_intercept_length_matches_classes - ValueError: operands could not be broadcast together with shapes (3,10) (10,3)\\nFAILED tests\\\\test_client.py::TestTrainLocal::test_training_improves_model - ValueError: operands could not be broadcast together with shapes (2,10) (10,2)\\nFAILED tests\\\\test_client.py::TestTrainLocal::test_train_with_nonzero_mu - ValueError: operands could not be broadcast together with shapes (10,3) (3,10)\\nFAILED tests\\\\test_client.py::TestTrainLocal::test_multiple_trains_produce_different_models - ValueError: operands could not be broadcast together with shapes (2,10) (10,2)\\n6 failed, 5 passed in 1.01s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 15, \"cycle_index\": 19, \"task_id\": \"T7\", \"target_node\": \"tests/test_client.py\"}",
+      "injected_rule": "When your implementation performs a matrix or vector arithmetic operation on values received from another module or returned by a function, verify the expected shape and orientation (e.g. row-major vs column-major, samples-by-features vs features-by-samples) against the docstring or annotation before the operation, and transpose or reshape one operand when the two are transposes of each other, because a shape mismatch in arithmetic will propagate into every downstream operation and cause repeated broadcast failures across unrelated lines of the same function."
     },
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"adaptive_fedprox.py\", \"fedavg.py\"], \"examples\": [\"PLAN_CRITIC [fedavg.py:FedAvgTrainer.server_round]: FedAvgTrainer.server_round signature is (self, client_models, client_samples) while FedProxTrainer.server_round is (self, client_models, client_samples, global_model) and AdaptiveFedProxTrainer.server_round is (self, client_models, client_samples). The federated_engine cannot call all three trainers uniformly: it would need conditional branching to pass global_model for FedProxTrainer but not for the other two, and the engine docstring acknowledges this inconsistency ('passing global_model as an additional argument for FedProxTrainer'), indicating the interface is broken by design. Fix: Unify server_round signatures so all three trainers accept the same arguments. Change FedProxTrainer.server_round to (self, client_models: list[LogisticModel], client_samples: list[int]) -> tuple[tuple[np.ndarray, np.ndarray], float], matching FedAvgTrainer and AdaptiveFedProxTrainer. Since FedProxTrainer already stores self.global_model internally, it does not need global_model as an external argument. Change together: [fedprox.py:FedProxTrainer.server_round] Remove the global_model: LogisticModel parameter from server_round; use self.global_model (already maintained internally) instead.; [federated_engine.py:run_experiment] Call trainer.server_round(client_models, client_samples) uniformly for all three trainers without conditional branching on FedProxTrainer..\", \"PLAN_CRITIC [adaptive_fedprox.py:AdaptiveFedProxTrainer.server_round]: AdaptiveFedProxTrainer.server_round docstring states it performs local training inside server_round (step 2: 'perform local_epochs full-batch gradient descent steps... using learning_rate, the computed adaptive mu'), but federated_engine.py's run_experiment already dispatches local training to client models BEFORE calling trainer.server_round. This means local training is either done twice (once by the engine, once inside adaptive's server_round) or the engine skips it for adaptive_fedprox (inconsistent dispatch). Additionally, AdaptiveFedProxTrainer.server_round has no access to client training data (X, y) — it only receives client_models and client_samples — so it cannot perform local training as described. Fix: Remove the local training responsibility from AdaptiveFedProxTrainer.server_round. The engine should handle local training uniformly for all methods (as it does for FedAvg). AdaptiveFedProxTrainer.server_round should only: (1) compute adaptive mu via compute_adaptive_mu, (2) return the adaptive mu and aggregated weights. The engine must then pass the computed mu to client models for proximal regularization before calling server_round, OR the engine must set the proximal reference on each client model before local training. Restructure so that the engine computes adaptive mu, then calls local_train with that mu, then calls server_round for aggregation only. Change together: [adaptive_fedprox.py:Ad\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a module's method is called by another module in a loop or dispatch pattern (e.g. an engine iterating over multiple implementations), verify that the caller's control flow and the method's data dependencies (inputs it needs to fulfill its docstring's described behaviour) are consistent before committing to the signature; if the method cannot perform its described work with the parameters its caller provides, restructure responsibility so that the computation the method needs is done where the required data is available, because an interface whose contract contradicts the caller's dispatch leads to duplicated or impossible logic at build time."
-    },
-    {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"fedavg.py\"], \"examples\": [\"PLAN_CRITIC [experiment.py:main]: The NUM_REPETITIONS constant (5) is defined in parameters.py and imported by experiment.py, but is never actually used in the logic described. The main() docstring iterates over 'every combination of method, Dirichlet alpha, and seed (from RANDOM_SEEDS)' — which already has 5 seeds — making NUM_REPETITIONS redundant or suggesting that RANDOM_SEEDS (length 5) and NUM_REPETITIONS (5) represent different concepts that are conflated. More critically, the results.csv schema includes 'n_runs' which should reflect the number of repetitions, but the docstring equates n_runs with len(RANDOM_SEEDS), not NUM_REPETITIONS. This creates ambiguity: are there NUM_REPETITIONS independent runs each using len(RANDOM_SEEDS) seeds, or are the seeds themselves the repetitions? Fix: Clarify that NUM_REPETITIONS equals the number of seeds (i.e., each seed is one repetition) and that len(RANDOM_SEEDS) == NUM_REPETITIONS. Remove the ambiguity by either removing NUM_REPETITIONS from parameters.py (since RANDOM_SEEDS already encodes this) or by asserting len(RANDOM_SEEDS) == NUM_REPETITIONS in main(). Set n_runs = len(RANDOM_SEEDS) explicitly. Change together: [parameters.py:NUM_REPETITIONS] Either remove NUM_REPETITIONS or add a comment/assertion that it must equal len(RANDOM_SEEDS).; [experiment.py:main] Use len(RANDOM_SEEDS) as n_runs in results.csv aggregation rather than referencing NUM_REPETITIONS separately..\", \"PLAN_CRITIC [fedavg.py:FedAvgTrainer.__init__]: The outline declares `FedAvgTrainer.__init__(model_params, learning_rate, local_epochs)` but the source implements `__init__(self, n_features: int, n_classes: int, learning_rate: float, local_epochs: int)`. The parameter `model_params` is replaced by two separate scalars `n_features` and `n_classes`, changing the constructor's public signature from 3 arguments to 4. This breaks uniform instantiation in `federated_engine.py` and `experiment.py`: they cannot create `FedAvgTrainer`, `FedProxTrainer`, and `AdaptiveFedProxTrainer` with a common constructor pattern when one trainer expects `(model_params, ...)` and the others expect `(n_features, n_classes, ...)`. Fix: Change the `__init__` signature to accept `model_params: tuple[int, int]` as a single first argument (representing `(n_features, n_classes)`), then unpack internally: `self.n_features, self.n_classes = model_params`. This restores the outline-declared signature and ensures all three trainers can be instantiated uniformly. Change together: [fedavg.py:FedAvgTrainer.__init__] Replace `def __init__(self, n_features: int, n_classes: int, learning_rate: float, local_epochs: int)` with `def __init__(self, model_params: tuple[int, int], learning_rate: float, local_epochs: int)` and unpack `self.n_features, self.n_classes = model_params` inside the body..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 6, \"cycle_index\": 6, \"source\": \"planning_critic\"}",
-      "injected_rule": "When multiple concepts in a module describe the same underlying quantity (e.g. repetitions vs seeds, iterations vs epochs), either unify them into one named constant or add an explicit assertion or comment establishing their equivalence, because separate constants with no declared relationship create ambiguity that consumers resolve differently each time."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"adaptive_fedprox.py\", \"metrics.py\"], \"examples\": [\"PLAN_CRITIC [adaptive_fedprox.py:run_adaptive_fedprox]: The docstring states `data_partition is a list of N_CLIENTS dicts, each with keys 'x' ... and 'y' ...`, but experiment.py builds and passes data_partition as `a list of (x_i, y_i) numpy-array tuples` (the canonical format shared by run_fedavg and run_fedprox). Passing tuples will raise a TypeError on dict-key access inside the adaptive_fedprox body. Fix: Change the run_adaptive_fedprox docstring to declare data_partition as \\\"a list of N_CLIENTS tuples (x_i, y_i) where x_i is a 2D np.ndarray ... and y_i is a 1D np.ndarray ...\\\", matching the canonical format used by run_fedavg and run_fedprox.\", \"PLAN_CRITIC [metrics.py:aggregate_metrics]: The return docstring declares \\\"exactly three keys: 'final_accuracy', 'accuracy_std', 'convergence_rounds'\\\", but 'client_drift' is one of the four declared metrics that experiment.py expects aggregate_metrics to return (\\\"aggregate_metrics, which returns final_accuracy, accuracy_std, convergence_rounds, and client_drift\\\"). The missing fourth key means client_drift will be absent from the results.csv rows. Fix: Add 'client_drift' as the fourth key in the aggregate_metrics return docstring, computed as the mean of client_drift values from the last DRIFT_WINDOW rounds across all histories (0.0 if no drift data is available). Change together: [experiment.py:run_experiment] Confirm the experiment.py docstring remains consistent: it already expects aggregate_metrics to return client_drift, so no change is needed there, but verify the aggregation logic matches (mean of last DRIFT_WINDOW drift entries across repetitions)..\", \"PLAN_CRITIC [metrics.py:compute_accuracy,metrics.py:compute_convergence_rounds]: Both functions declare `history` as `list[float]` (per-round accuracy values), but run_fedavg, run_fedprox, and run_adaptive_fedprox all return `list[dict]` (each dict has keys 'round', 'accuracy', 'n_participating', 'drift'). Passing the returned history directly will cause failures; the caller must extract accuracy values first, which the current signatures do not signal. Fix: Change the `history` parameter type in both compute_accuracy and compute_convergence_rounds to `list[dict]`, and update their docstrings to state they extract the 'accuracy' field from each dict. For example: compute_accuracy reads `history[-1]['accuracy']`; compute_convergence_rounds iterates over `h['accuracy']` for each dict in history. Change together: [experiment.py:run_experiment] Remove the intermediate step 'accuracies are extracted as a list of floats and passed to aggregate_metrics'; instead pass the raw history dicts directly to aggregate_metrics and to compute_accuracy/compute_convergence_rounds.; [metrics.py:aggregate_metrics] Update all_histories parameter type to `list[list[dict]]` and adjust the docstring to reflect that each history is a list of per-round dicts (not plain floats), extracting accuracy via the 'accuracy' key internally..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function receives a data structure produced by another module, read the accepted interface of that producing module and use its declared type, shape, and structure verbatim in the signature and docstring — do not assume a simplified or abstracted form of the data (e.g., plain floats instead of per-round dicts, tuples instead of dicts); because the interface contract between modules must match exactly at the boundary, and every mismatch causes a runtime error that no downstream repair can silently fix."
     },
     {
       "agent": "plan_outline",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:7\", \"outline:8\"], \"examples\": [\"PLAN_CRITIC [academic_blueprint.metrics]: The metric 'accuracy_std_across_seeds' is declared in the metrics list but run_experiment returns per-run dicts with keys 'method', 'accuracies', 'final_accuracy', 'convergence_rounds', 'mu_history' — none of which is named 'accuracy_std_across_seeds'. The experiment must compute cross-seed std_dev during aggregation and map it to the declared metric name, but no interface or docstring makes this mapping explicit, and the metric name does not correspond to any field returned by any module the experiment calls. Fix: In experiment.py:main, after collecting all per-run metric dicts for a given (method, alpha) pair, compute the population standard deviation of final_accuracy across seeds and store it under the metric name 'accuracy_std_across_seeds' in the results DataFrame. Update the main() docstring to explicitly state: the metric 'accuracy_std_across_seeds' is derived during aggregation (not returned by run_experiment) as np.std([run['final_accuracy'] for run in runs]) with ddof=0, and is reported with std_dev=0.0 and n_runs=1 per alpha setting. Change together: [experiment.py:main] Add explicit step in docstring: after collecting per-run dicts, compute accuracy_std_across_seeds as population std of final_accuracy values across seeds for each (method, alpha) group, and emit it as a separate metric row with value=that_std, std_dev=0.0, n_runs=1..\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: The outline plans 13 sections across 5 chapters, which is below the guidance range of 16–20 for an IEEE conference paper; the thesis will read as thin, leaving important methodological and experimental details unaddressed. Fix: Add sections to Chapters 1, 3, 4, and 5 to cover subjects each chapter must address for an IEEE conference paper. Specifically: Chapter 1 — add a section on 'Scope and Limitations of This Study'; Chapter 3 — add sections on 'Straggler Simulation Protocol Details' and 'Evaluation Metrics and Aggregation Procedure' (splitting the current Experimental Protocol into distinct methodological concerns); Chapter 4 — add sections on 'Comparative Accuracy Analysis Across Methods' and 'Effect of Heterogeneity Level (Dirichlet α) on Convergence'; Chapter 5 — add a section on 'Practical Implications for Federated Deployment'. Change together: [academic_blueprint.planned_chapters[0].sections] Add a third section titled 'Scope and Limitations of This Study' with focus on linear model constraints, synthetic data scope, single-process simulation, and generalizability caveats.; [academic_blueprint.planned_chapters[2].sections] Split 'Experimental Protocol' into two sections: (1) 'Straggler and Client Participation Protocol' covering dropout scheduling, partial participation fairness, and seed-based reproducibility; (2) 'Evaluation Metrics and Aggregation Procedure' covering accuracy computation, convergence criteria, cr\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 9, \"source\": \"planning_critic\"}",
-      "injected_rule": "When you declare a metric that no single module's function returns directly, add a dedicated aggregation or post-processing module whose provides list explicitly names the derived metric and documents the computation (formula, inputs, grouping keys), or make the experiment module's docstring state the derivation; because the interface critic and downstream builders must see where every declared metric originates from the module dependency graph, not only in the entrypoint's runtime logic."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:4\", \"outline:5\"], \"examples\": [\"PLAN_CRITIC [academic_blueprint.metrics]: The declared metrics list includes 'client_drift', but figures.py contains no plotting function that uses per-round drift histories or plots accuracy-per-round convergence curves from the CSV data. _plot_convergence_curves expects rows with metric 'accuracy_per_round' which experiment.py never writes, so the primary convergence figure will always be skipped. Fix: Remove 'convergence_curves' expectations: either add a dedicated per-round accuracy output in experiment.py (writing rows with metric='accuracy_per_round' for each method per setting), or restructure _plot_convergence_curves to work with the data experiment.py actually produces (e.g., approximate trends from final_accuracy and convergence_rounds). The simplest fix: have experiment.py also write per-round accuracy rows with metric='accuracy_per_round' (setting includes 'round' index), so that _plot_convergence_curves can function as designed. Change together: [experiment.py:run_experiment] Add writing of per-round accuracy rows: for each repetition, each round's accuracy from the history is written as a row with method, metric='accuracy_per_round', value=<round_accuracy>, setting including 'alpha', 'straggler_fraction', and 'round'.; [figures.py:_plot_convergence_curves] No change needed to the function's interface; it already expects 'accuracy_per_round' metric rows..\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: The outline plans 10 sections total across 5 chapters, far below the 16–20 section guidance for this document type. The thesis and article will come out structurally thin, with each chapter carrying only 2 sections that cannot adequately cover the required breadth. Fix: Expand each chapter's sections to cover the full range of subjects expected. Specifically: Chapter 1 (Introduction) add sections on 'Problem Background and Terminology' (definitions of federated learning, non-IID, stragglers) and 'Contributions Summary' (bullet-point list of concrete contributions). Chapter 2 (Related Work) add 'Statistical Heterogeneity in FL' (Dirichlet partitions, label distribution skew) and 'Adaptive Regularization Methods' (gradient-divergence-based tuning, supergradient methods beyond FedProx). Chapter 3 (Methodology) add 'Data Generation and Dirichlet Partitioning' (synthetic data pipeline details) and 'Evaluation Protocol and Metrics' (metric definitions, straggler model, repetition protocol, statistical testing). Chapter 4 (Results) add 'Effect of Dirichlet Alpha on Convergence' and 'Statistical Significance and Robustness Analysis' (cross-seed variability tests, confidence intervals). Chapter 5 (Conclusions) add 'Practical Implications for FL Deployment' (guidelines for choosing mu in production systems). Change together: [academic_blueprint.planned_chapters] Each chapter gains 2–3 additional sections as specified, bringing the tota\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 6, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you plan sections for a chapter, enumerate every distinct subject the chapter's role requires before settling on a count, and verify the total across all chapters against the document type's section range, because a chapter with too few sections cannot cover its role's breadth and a metric declared in the blueprint without a corresponding data-producing function in the experiment module creates a figure that will never render."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D2_11\", \"T19\"], \"examples\": [\"Pytest failure: ..................F....                                                                                                                                                                                                                                                                              [100%]\\n====================================================================================\", \"Pytest failure: ..................F....                                                                                                                                                                                                                                                                              [100%]\\n====================================================================================\"], \"roles\": {\"T19\": \"test\", \"D2_11\": \"module\"}, \"role_record\": {\"test\": {\"first_try\": 2, \"after_repair\": 2, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_metrics.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ..................F....                                                                                                                                                                                                                                                                              [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n____________________________________________________________________________________________________________________________ test_aggregate_metrics_two_histories_mean_and_std ____________________________________________________________________________________________________________________________\\ntests\\\\test_metrics.py:106: in test_aggregate_metrics_two_histories_mean_and_std\\n    assert result['accuracy_std'] == pytest.approx(expected_std)\\nE   assert 0.14142135623730953 == 0.10000000000000003 Â± 1.0e-07\\nE     \\nE     comparison failed\\nE     Obtained: 0.14142135623730953\\nE     Expected: 0.10000000000000003 Â± 1.0e-07\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_metrics.py::test_aggregate_metrics_two_histories_mean_and_std - assert 0.14142135623730953 == 0.10000000000000003 Â± 1.0e-07\\n1 failed, 22 passed in 0.11s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 6, \"cycle_index\": 36, \"task_id\": \"D2_11\", \"target_node\": \"metrics.py\"}",
+      "injected_rule": "When a test asserts a numeric result, derive the expected value by independently recomputing the full algorithm (including the correct formula for the statistic, e.g. sample vs. population standard deviation, correct aggregation order, correct weighting) using plain Python or NumPy inside the test itself, rather than hard-coding a value or assuming an implementation detail, because a mismatch between the test's reference computation and the specification's described formula is the most common source of assertion failures and the test must mirror the contract, not a guess."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:TypeError\", \"occurrences\": 2, \"tasks\": [\"D2_8\", \"R4_3\"], \"examples\": [\"Pytest failure: FFFFFFFFFFFFF                                                                                                                                                                                                                                                                                        [100%]\\n====================================================================================\", \"Pytest failure: ....FFF.FFFFF.FFFF.......FF..F...                                                                                                                                                                                                                                                                    [100%]\\n====================================================================================\"], \"roles\": {\"D2_8\": \"test\", \"R4_3\": \"test\"}, \"role_record\": {\"module\": {\"first_try\": 6, \"after_repair\": 4, \"failed\": 7}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"server.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ....FFF.FFFFF.FFFF.......FF..F...                                                                                                                                                                                                                                                                    [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n______________________________________________________________________________________________________________________ TestInitializeGlobalModel.test_reinitialize_preserves_history ______________________________________________________________________________________________________________________\\ntests\\\\test_server.py:67: in test_reinitialize_preserves_history\\n    server.run_round([(np.ones((N_CLASSES, N_FEATURES)), np.ones(N_CLASSES))], [1.0])\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n___________________________________________________________________________________________________________________________________ TestAggregate.test_weighted_average ___________________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:80: in test_weighted_average\\n    coef, intercept = server.aggregate([(c1, i1), (c2, i2)], [1.0, 3.0])\\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nserver.py:82: in aggregate\\n    coef_sum += w_norm * coef\\n                ^^^^^^^^^^^^^\\nE   TypeError: can't multiply sequence by non-int of type 'numpy.float64'\\n__________________________________________________________________________________________________________________________________ TestAggregate.test_skips_none_entries __________________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:91: in test_skips_none_entries\\n    coef, intercept = server.aggregate([(c1, i1), None, (c1 * 2, i1 * 2)], [1.0, 1.0, 1.0])\\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nserver.py:82: in aggregate\\n    coef_sum += w_norm * coef\\n                ^^^^^^^^^^^^^\\nE   TypeError: can't multiply sequence by non-int of type 'numpy.float64'\\n________________________________________________________________________________________________________________________________ TestAggregate.test_does_not_modify_state _________________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:109: in test_does_not_modify_state\\n    server.aggregate([(c, np.ones(N_CLASSES)), None], [1.0, 1.0])\\nserver.py:82: in aggregate\\n    coef_sum += w_norm * coef\\n                ^^^^^^^^^^^^^\\nE   TypeError: can't multiply sequence by non-int of type 'numpy.float64'\\n____________________________________________________________________________________________________________________________ TestAggregate.test_weights_normalized_internally _____________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:121: in test_weights_normalized_internally\\n    coef_a, _ = server.aggregate([(c1, i), (c2, i)], [1.0, 1.0])\\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nserver.py:82: in aggregate\\n    coef_sum += w_norm * coef\\n                ^^^^^^^^^^^^^\\nE   TypeError: can't multiply sequence by non-int of type 'numpy.float64'\\n_____________________________________________________________________________________________________________________________ TestRunRound.test_returns_coef_intercept_tuple ______________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:133: in test_returns_coef_intercept_tuple\\n    result = server.run_round([(c, i)], [1.0])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n_______________________________________________________________________________________________________________________________ TestRunRound.test_updates_global_parameters _______________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:146: in test_updates_global_parameters\\n    server.run_round([(c, i), (c * 2, i * 2)], [1.0, 1.0])\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n_________________________________________________________________________________________________________________________________ TestRunRound.test_appends_round_history _________________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:155: in test_appends_round_history\\n    server.run_round([(c, i)], [1.0])\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n____________________________________________________________________________________________________________________________ TestRunRound.test_drift_identical_models_is_zero _____________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:188: in test_drift_identical_models_is_zero\\n    server.run_round([(c, i), (c, i)], [1.0, 1.0])\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n_____________________________________________________________________________________________________________________________ TestRunRound.test_drift_diverse_models_positive _____________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:198: in test_drift_diverse_models_positive\\n    server.run_round([(c1, i), (c2, i), (c3, i)], [1.0, 1.0, 1.0])\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n________________________________________________________________________________________________________________________________ TestRunRound.test_round_index_increments _________________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:206: in test_round_index_increments\\n    server.run_round([(c, i)], [1.0])\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n_________________________________________________________________________________________________________________________________ TestRunRound.test_partial_participation _________________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:217: in test_partial_participation\\n    server.run_round([(c1, i), None, (c2, i)], [1.0, 1.0, 1.0])\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n___________________________________________________________________________________________________________________________ TestGetGlobalModel.test_returns_current_after_round ___________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:291: in test_returns_current_after_round\\n    server.run_round([(c, i)], [1.0])\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n______________________________________________________________________________________________________________________________ TestGetRoundHistory.test_returns_history_list ______________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:303: in test_returns_history_list\\n    server.run_round([(c, i)], [1.0])\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n_______________________________________________________________________________________________________________________________ TestExecuteRound.test_appends_history_entry _______________________________________________________________________________________________________________________________\\ntests\\\\test_server.py:325: in test_appends_history_entry\\n    server.execute_round(0.2, 0.01, test_x, test_y)\\nserver.py:115: in execute_round\\n    run_round_result = self.run_round(client_models, weights)\\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nserver.py:51: in run_round\\n    coef_sum += w_norm * np.asarray(model[0], dtype=float)\\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nE   ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n============================================================================================================================================ warnings summary =============================================================================================================================================\\nadk/workspace/benchmarks/_evolved_adk_state/04_federated_learning/workspace/tests/test_server.py::TestExecuteRound::test_appends_history_entry\\n  D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\.venv\\\\Lib\\\\site-packages\\\\sklearn\\\\linear_model\\\\_logistic.py:599: ConvergenceWarning: lbfgs failed to converge after 5 iteration(s) (status=1):\\n  STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT\\n  \\n  Increase the number of iterations to improve the convergence (max_iter=5).\\n  You might also want to scale the data as shown in:\\n      https://scikit-learn.org/stable/modules/preprocessing.html\\n  Please also refer to the documentation for alternative solver options:\\n      https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression\\n    n_iter_i = _check_optimize_result(\\n\\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_server.py::TestInitializeGlobalModel::test_reinitialize_preserves_history - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestAggregate::test_weighted_average - TypeError: can't multiply sequence by non-int of type 'numpy.float64'\\nFAILED tests\\\\test_server.py::TestAggregate::test_skips_none_entries - TypeError: can't multiply sequence by non-int of type 'numpy.float64'\\nFAILED tests\\\\test_server.py::TestAggregate::test_does_not_modify_state - TypeError: can't multiply sequence by non-int of type 'numpy.float64'\\nFAILED tests\\\\test_server.py::TestAggregate::test_weights_normalized_internally - TypeError: can't multiply sequence by non-int of type 'numpy.float64'\\nFAILED tests\\\\test_server.py::TestRunRound::test_returns_coef_intercept_tuple - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestRunRound::test_updates_global_parameters - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestRunRound::test_appends_round_history - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestRunRound::test_drift_identical_models_is_zero - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestRunRound::test_drift_diverse_models_positive - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestRunRound::test_round_index_increments - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestRunRound::test_partial_participation - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestGetGlobalModel::test_returns_current_after_round - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestGetRoundHistory::test_returns_history_list - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\nFAILED tests\\\\test_server.py::TestExecuteRound::test_appends_history_entry - ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (2, 3) + inhomogeneous part.\\n15 failed, 18 passed, 1 warning in 1.13s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 38, \"cycle_index\": 52, \"task_id\": \"R4_3\", \"target_node\": \"tests/test_server.py\"}",
+      "injected_rule": "When the specification of a module you call declares that a function or method returns a tuple of arrays (e.g. coefficient and intercept), convert each element of that tuple to a NumPy array at the point where you store or unpack it—before any arithmetic on the composite structure—because tuples containing arrays of differing lengths or structures cannot be passed to np.asarray as a whole without raising an inhomogeneous-shape ValueError, and a scalar multiplied by a tuple does not perform element-wise arithmetic but instead attempts repetition or raises a TypeError."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:metric_mismatch\", \"occurrences\": 2, \"tasks\": [\"R4_1\", \"R5_1\"], \"examples\": [\"CODE_AUDIT metric_mismatch [fedavg.py > run_fedavg]: The averaging weights are hardcoded as a uniform `[1.0 / N_CLIENTS] * N_CLIENTS` for all clients regardless of whether they actually participated in the current round; non-participating clients (those not in `participating`) still receive weight 1/N_CLIENTS, so the global model update is incorrectly diluted rather than being a proper weighted av\", \"CODE_AUDIT metric_mismatch [fedavg.py > run_fedavg]: The weights list is hardcoded to uniform [1.0/N_CLIENTS]*N_CLIENTS, giving equal weight to every client in the server's global-model update regardless of how many local samples each client holds; this violates the 'weighted averaging' the docstring promises, as the correct FedAvg weights are proportional to each participating client's local data\"], \"roles\": {\"R4_1\": \"module\", \"R5_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 7, \"after_repair\": 5, \"failed\": 9}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"fedavg.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT metric_mismatch [fedavg.py > run_fedavg]: The weights list is hardcoded to uniform [1.0/N_CLIENTS]*N_CLIENTS, giving equal weight to every client in the server's global-model update regardless of how many local samples each client holds; this violates the 'weighted averaging' the docstring promises, as the correct FedAvg weights are proportional to each participating client's local dataset size. Fix: Compute per-client weights from the sizes of the clients' local datasets (e.g., len(x_i) for participating clients, 0 for non-participating) so the global model update is a true sample-weighted average rather than a uniform average. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [fedavg.py > run_fedavg]: The import `from parameters import FEDPROX_MU_VALUES` is present but the name is never used in the function body; it is dead code left from a previous version, which is misleading but not harmful. Fix: Remove the unused import of FEDPROX_MU_VALUES to avoid confusion. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 48, \"cycle_index\": 63, \"task_id\": \"R5_1\", \"target_node\": \"fedavg.py\"}",
+      "injected_rule": "When a function's docstring names a domain-specific computation (e.g. weighted averaging, proportional aggregation, normalized distribution), derive every factor of that computation from the actual per-element data available at runtime rather than assuming uniformity or equal contribution across all elements, because the algorithm's defining property is precisely the non-uniform weighting and hardcoding a uniform value produces a result that passes interface and type checks but silently computes the wrong quantity."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"D1_1\", \"R5_1\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [client.py > Client.train_local]: Line 38 uses hardcoded `max_iter=1000` for the proximal LogisticRegression solver; this solver convergence limit is an experiment setting that should be sourced from parameters (or at minimum from a named constant) rather than buried as a magic number, making it invisible to anyone reading the experiment configuration. Fix: De\", \"CODE_AUDIT setting_outside_parameters [fedavg.py > run_fedavg]: The planned interface imports N_SEEDS from parameters but the source never imports or reads it; N_SEEDS remains in unread_parameters, so the experiment's planned multi-seed configuration is not reflected in the code. Fix: Import N_SEEDS from the parameters module and use it (or have the calling experiment read it) so that the number o\"], \"roles\": {\"D1_1\": \"module\", \"R5_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 7, \"after_repair\": 5, \"failed\": 9}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"fedavg.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [fedavg.py > run_fedavg]: The planned interface imports N_SEEDS from parameters but the source never imports or reads it; N_SEEDS remains in unread_parameters, so the experiment's planned multi-seed configuration is not reflected in the code. Fix: Import N_SEEDS from the parameters module and use it (or have the calling experiment read it) so that the number of seeds is governed by the parameter module rather than being absent or implicitly controlled outside this module. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 49, \"cycle_index\": 64, \"task_id\": \"R5_1\", \"target_node\": \"fedavg.py\"}",
+      "injected_rule": "When you implement a function whose planned interface declares parameters to import from the parameters module, verify that every such parameter is both imported and actually referenced in the function body, and replace every numeric literal that serves as an experiment setting (convergence limits, iteration counts, seed counts, thresholds) with the corresponding named parameter, because a parameter declared in the specification but absent from the implementation leaves the experiment ungoverned and a literal default hides a setting from the thesis configuration."
     }
   ],
   "category_log": [
@@ -26,7 +51,7 @@
       "cycle": 1,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "adaptive_fedprox.py"
+      "task_id": "fedprox.py"
     },
     {
       "cycle": 2,
@@ -35,28 +60,166 @@
       "task_id": "experiment.py"
     },
     {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "audit:test_data_leak",
+      "task_id": "T2"
+    },
+    {
       "cycle": 3,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "fedavg.py"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T3"
     },
     {
       "cycle": 4,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T19"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T20"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T20"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T24"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T24"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "pytest:AttributeError",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_coder",
+      "category": "pytest:AttributeError",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_tester",
+      "category": "pytest:ValueError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 3,
       "agent": "plan_module",
       "category": "critic",
       "task_id": "adaptive_fedprox.py"
     },
     {
-      "cycle": 5,
+      "cycle": 4,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "experiment.py"
+      "task_id": "metrics.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:4"
     },
     {
       "cycle": 6,
-      "agent": "plan_module",
+      "agent": "plan_outline",
       "category": "critic",
-      "task_id": "fedavg.py"
+      "task_id": "outline:5"
     },
     {
       "cycle": 7,
@@ -65,48 +228,393 @@
       "task_id": "adaptive_fedprox.py"
     },
     {
-      "cycle": 8,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:7"
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_1"
     },
     {
-      "cycle": 9,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:8"
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D1_1"
     },
     {
-      "cycle": 10,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment.py"
+      "cycle": 26,
+      "agent": "seed_tester",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_11"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_11"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_11"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_coder",
+      "category": "pytest:TypeError",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_coder",
+      "category": "pytest:TypeError",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R3_2"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_coder",
+      "category": "pytest:TypeError",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_coder",
+      "category": "pytest:TypeError",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "D2_10"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_10"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_coder",
+      "category": "audit:swallowed_error",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_13"
     }
   ],
   "rules": [
     {
       "agent": "plan_module",
-      "rule": "When a method's public signature is dictated by an outline or by a shared interface contract that other modules call generically, match that contract exactly and manage any additional internal state (e.g. a running reference model, a cached value) inside __init__ and the method body, because adding parameters beyond what the contract declares breaks every generic caller that follows the contract.",
+      "rule": "When a function's docstring promises a value, metric, or behaviour, verify that every imported dependency and every called dependency method actually declares that name in its provides list or return dict; if a gap exists, either remove the promise from the docstring or file a `needs` request against the dependency — never import a name absent from the dependency's provides list and never describe a result the dependency cannot produce.",
       "category": "critic",
       "cycle": 2
     },
     {
+      "agent": "seed_coder",
+      "rule": "When a function's docstring describes an aggregation, grouping, conditional, or edge-case behaviour, the implementation body must perform exactly that operation and nothing else, because tests typically verify that a function runs without error or returns a value of the right type — they do not verify that the logic matches the promised computation, so a mismatch between docstring and body passes tests yet violates the planned interface contract.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 8
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When your implementation performs a matrix or vector arithmetic operation on values received from another module or returned by a function, verify the expected shape and orientation (e.g. row-major vs column-major, samples-by-features vs features-by-samples) against the docstring or annotation before the operation, and transpose or reshape one operand when the two are transposes of each other, because a shape mismatch in arithmetic will propagate into every downstream operation and cause repeated broadcast failures across unrelated lines of the same function.",
+      "category": "pytest:ValueError",
+      "cycle": 19
+    },
+    {
       "agent": "plan_module",
-      "rule": "When a module's method is called by another module in a loop or dispatch pattern (e.g. an engine iterating over multiple implementations), verify that the caller's control flow and the method's data dependencies (inputs it needs to fulfill its docstring's described behaviour) are consistent before committing to the signature; if the method cannot perform its described work with the parameters its caller provides, restructure responsibility so that the computation the method needs is done where the required data is available, because an interface whose contract contradicts the caller's dispatch leads to duplicated or impossible logic at build time.",
+      "rule": "When a function receives a data structure produced by another module, read the accepted interface of that producing module and use its declared type, shape, and structure verbatim in the signature and docstring — do not assume a simplified or abstracted form of the data (e.g., plain floats instead of per-round dicts, tuples instead of dicts); because the interface contract between modules must match exactly at the boundary, and every mismatch causes a runtime error that no downstream repair can silently fix.",
       "category": "critic",
       "cycle": 4
     },
     {
-      "agent": "plan_module",
-      "rule": "When multiple concepts in a module describe the same underlying quantity (e.g. repetitions vs seeds, iterations vs epochs), either unify them into one named constant or add an explicit assertion or comment establishing their equivalence, because separate constants with no declared relationship create ambiguity that consumers resolve differently each time.",
+      "agent": "plan_outline",
+      "rule": "When you plan sections for a chapter, enumerate every distinct subject the chapter's role requires before settling on a count, and verify the total across all chapters against the document type's section range, because a chapter with too few sections cannot cover its role's breadth and a metric declared in the blueprint without a corresponding data-producing function in the experiment module creates a figure that will never render.",
       "category": "critic",
       "cycle": 6
     },
     {
-      "agent": "plan_outline",
-      "rule": "When you declare a metric that no single module's function returns directly, add a dedicated aggregation or post-processing module whose provides list explicitly names the derived metric and documents the computation (formula, inputs, grouping keys), or make the experiment module's docstring state the derivation; because the interface critic and downstream builders must see where every declared metric originates from the module dependency graph, not only in the entrypoint's runtime logic.",
-      "category": "critic",
-      "cycle": 9
+      "agent": "seed_tester",
+      "rule": "When a test asserts a numeric result, derive the expected value by independently recomputing the full algorithm (including the correct formula for the statistic, e.g. sample vs. population standard deviation, correct aggregation order, correct weighting) using plain Python or NumPy inside the test itself, rather than hard-coding a value or assuming an implementation detail, because a mismatch between the test's reference computation and the specification's described formula is the most common source of assertion failures and the test must mirror the contract, not a guess.",
+      "category": "pytest:assert",
+      "cycle": 36
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When the specification of a module you call declares that a function or method returns a tuple of arrays (e.g. coefficient and intercept), convert each element of that tuple to a NumPy array at the point where you store or unpack it—before any arithmetic on the composite structure—because tuples containing arrays of differing lengths or structures cannot be passed to np.asarray as a whole without raising an inhomogeneous-shape ValueError, and a scalar multiplied by a tuple does not perform element-wise arithmetic but instead attempts repetition or raises a TypeError.",
+      "category": "pytest:TypeError",
+      "cycle": 52
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a function's docstring names a domain-specific computation (e.g. weighted averaging, proportional aggregation, normalized distribution), derive every factor of that computation from the actual per-element data available at runtime rather than assuming uniformity or equal contribution across all elements, because the algorithm's defining property is precisely the non-uniform weighting and hardcoding a uniform value produces a result that passes interface and type checks but silently computes the wrong quantity.",
+      "category": "audit:metric_mismatch",
+      "cycle": 63
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When you implement a function whose planned interface declares parameters to import from the parameters module, verify that every such parameter is both imported and actually referenced in the function body, and replace every numeric literal that serves as an experiment setting (convergence limits, iteration counts, seed counts, thresholds) with the corresponding named parameter, because a parameter declared in the specification but absent from the implementation leaves the experiment ungoverned and a literal default hides a setting from the thesis configuration.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 64
+    }
+  ],
+  "compactions": [
+    {
+      "agent": "seed_coder",
+      "cycle": 1,
+      "rules_consolidated_count": 4,
+      "consolidated_rules": [
+        "When a function's docstring describes an aggregation, grouping, conditional, or edge-case behaviour, the implementation body must perform exactly that operation and nothing else, because tests typically verify that a function runs without error or returns a value of the right type — they do not verify that the logic matches the promised computation, so a mismatch between docstring and body passes tests yet violates the planned interface contract.",
+        "When your implementation performs a matrix or vector arithmetic operation on values received from another module or returned by a function, verify the expected shape and orientation (e.g. row-major vs column-major, samples-by-features vs features-by-samples) against the docstring or annotation before the operation, and transpose or reshape one operand when the two are transposes of each other, because a shape mismatch in arithmetic will propagate into every downstream operation and cause repeated broadcast failures across unrelated lines of the same function.",
+        "When the specification of a module you call declares that a function or method returns a tuple of arrays (e.g. coefficient and intercept), convert each element of that tuple to a NumPy array at the point where you store or unpack it—before any arithmetic on the composite structure—because tuples containing arrays of differing lengths or structures cannot be passed to np.asarray as a whole without raising an inhomogeneous-shape ValueError, and a scalar multiplied by a tuple does not perform element-wise arithmetic but instead attempts repetition or raises a TypeError.",
+        "When a function's docstring names a domain-specific computation (e.g. weighted averaging, proportional aggregation, normalized distribution), derive every factor of that computation from the actual per-element data available at runtime rather than assuming uniformity or equal contribution across all elements, because the algorithm's defining property is precisely the non-uniform weighting and hardcoding a uniform value produces a result that passes interface and type checks but silently computes the wrong quantity."
+      ],
+      "dropped_ineffective": [
+        {
+          "rule": "When your implementation performs a matrix or vector arithmetic operation on values received from another module or returned by a function, verify the expected shape and orientation (e.g. row-major vs column-major, samples-by-features vs features-by-samples) against the docstring or annotation before the operation, and transpose or reshape one operand when the two are transposes of each other, because a shape mismatch in arithmetic will propagate into every downstream operation and cause repeated broadcast failures across unrelated lines of the same function.",
+          "category": "pytest:ValueError",
+          "before": 2,
+          "after": 8,
+          "cycles_after": 44
+        },
+        {
+          "rule": "When the specification of a module you call declares that a function or method returns a tuple of arrays (e.g. coefficient and intercept), convert each element of that tuple to a NumPy array at the point where you store or unpack it—before any arithmetic on the composite structure—because tuples containing arrays of differing lengths or structures cannot be passed to np.asarray as a whole without raising an inhomogeneous-shape ValueError, and a scalar multiplied by a tuple does not perform element-wise arithmetic but instead attempts repetition or raises a TypeError.",
+          "category": "pytest:TypeError",
+          "before": 3,
+          "after": 1,
+          "cycles_after": 11
+        }
+      ],
+      "invariants": [
+        "When a function's docstring describes a specific computation, the implementation must perform exactly that computation, because tests verify type and shape but not semantic correctness, so a body that deviates from the docstring silently violates the planned interface contract.",
+        "When a docstring names a non-uniform or domain-specific algorithm, derive every contributing factor from the actual per-element runtime data rather than assuming uniformity or equal weights, because the algorithm's defining property is its non-uniform computation and hardcoding uniform values produces results that pass type checks yet compute the wrong quantity."
+      ]
     }
   ]
 }

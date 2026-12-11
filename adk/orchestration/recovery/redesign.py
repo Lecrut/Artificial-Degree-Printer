@@ -263,6 +263,9 @@ class RedesignMixin:
                 (self.workspace_dir / path).unlink()
             self.logger.log_event("REDESIGN_RESET", module=rel, files=paths)
         merged = {**blueprint, **plan_out["academic_blueprint"], "interfaces": interfaces}
+        warned = {**(blueprint.get("critic_warnings") or {}), **self.__dict__.get("_critic_warnings", {})}
+        if warned := {m: w for m, w in warned.items() if w and m in interfaces}:
+            merged["critic_warnings"] = warned
         if isinstance(merged.get("planned_chapters"), list):
             merged["table_of_contents"] = {"chapters": merged["planned_chapters"]}
         write_json_state(self.blueprint_path, merged)

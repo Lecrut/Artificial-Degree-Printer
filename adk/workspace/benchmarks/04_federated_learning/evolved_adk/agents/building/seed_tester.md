@@ -49,3 +49,6 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When a test asserts a numeric result, derive the expected value by independently recomputing the full algorithm (including the correct formula for the statistic, e.g. sample vs. population standard deviation, correct aggregation order, correct weighting) using plain Python or NumPy inside the test itself, rather than hard-coding a value or assuming an implementation detail, because a mismatch between the test's reference computation and the specification's described formula is the most common source of assertion failures and the test must mirror the contract, not a guess.

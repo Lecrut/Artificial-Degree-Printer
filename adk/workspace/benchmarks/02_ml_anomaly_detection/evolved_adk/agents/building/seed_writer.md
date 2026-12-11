@@ -14,7 +14,7 @@ Names written as `<...>` below are placeholders, never values to copy. `done_whe
 - `thesis_statement` (the claim and its success criterion), `baseline_comparison` and `metrics`: what the plan promised the thesis settles.
 - `hypothesis_status` (after the experiment, when the plan declared a hypothesis): `status` — `potwierdzona`, `obalona` or `nierozstrzygnięta` — computed by code from the results, with `why` (the values and the spread). The claim and the question stay as planned; the text reports the status as it is.
 - `references`: each key of `available_citation_keys` with its `title`, `authors` and `year`.
-- `may_cite`: every pointer target you may write (`available_ast_symbols`, `available_csv_rows`, `available_csv_columns`, `available_figures`).
+- `may_cite`: every pointer target you may write (`available_ast_symbols`, `available_csv_rows`, `available_csv_columns`, `available_figures`). When the experiment swept many settings, `available_csv_rows` lists the aggregates only and `available_csv_settings` gives the values of each setting key: a result of one setting is `<method>+<metric>@<key>=<value>;<key>=<value>` with a method and metric of a listed row and one value of every key.
 - By the chapter's role you also get:
   - `method_concepts` (role `method`): the planned interface of every module — signatures and docstrings that say what each part does;
   - `test_cases` (role `method`): every test with what it checks (the edge cases);
@@ -121,3 +121,4 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When writing prose in the language of the thesis, compose every word entirely in that language and verify each word uses only the script of that language — no Cyrillic, Chinese or other non-Latin characters may appear anywhere, even inside a word that is partly in the thesis language — because the typesetting toolchain fails on such characters and the reader cannot read them.

@@ -66,6 +66,7 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-12-06 | **Przegląd XXXIV — drogi naprawy → §LX** | pięć dróg naprawy (szybka, przeplanowanie, zadania recenzji, cykl naprawy, kolejka z audytu); dwie ostatnie zgadują cel z tekstu uwag: obrona 01 z 5.12 naprawiała cały `thesis.md` jednym wywołaniem (`ANSWER_CUT_OFF`), `Q1_PDF` w 04 celował w całą pracę przy błędzie w rozdziale 2 | **wdrożone (§LX.3)** |
 | 2026-12-08 | **Audyt XXXV — przebieg 8.12 → §LXI** | 01: zły test (plansza „remisu” już wygrana), znaleziska pytesta bez wartości `assert`; 02: zakleszczenie audytora kodu z `IMPORT_OUTSIDE_SPEC`; 03: błąd TikZ wskazany przy złej linii | wartości `assert` w znaleziskach wdrożone (§LXI.2); 02 i 03 otwarte (§LXI.3) |
 | 2026-12-10 | **Audyt XXXVI — przebieg 9.12 (01, 02) i przegląd użycia hipergrafu → §LXVI** | 01: zakleszczenie `test_fits_code` (ustalenie o teście do kodera, test czeka na moduł), otwarte ustalenia audytora przeżywają zmianę planu; 02: pisarz obwiniany o nieaktualny `results.csv`; przegląd: interfejs w blueprincie i σ w H rozjechane, kolejka zadań obok H, rozdział zadania z opisu, powody `stale` tylko w pamięci | poprawki 1–3 (§LXVI.2) i H1–H4 wdrożone, H5 zmienione (§LXVI.5); rejestr recenzenta i akta przeplanowania bez całej pracy (§LXVI.6); mocki nowego przepływu, audyt testu z modułem (§LXVI.7); rozdziały po kodzie, filtr odesłań (§LXVI.8); otwarte: pomiar `VERTEX_WITHOUT_TASK`, długi prompt kodera |
+| 2026-12-10 | **Audyt XXXVII — przebieg 10.12 (01–04, `qwen4:35b`) → §LXVII** | wszystkie trzy `PRZEPLANOWANIE BEZ POSTEPU`: porażki, których nikt nie może naprawić (sprzeczny plan 01 przepuszczony przez krytyka modułu jako `blocking: false`, zły test obciąża kodera, niejednoznaczny kształt wyniku); fałszywe `TYPED_PROJECT_NUMBER`/`LITERATURE_NUMBER`; `may_cite` z każdym wierszem CSV; 04: `UnicodeEncodeError` w `_run_tool`; `CONTEXT_OVERFLOW` na cabbage to fałszywy alarm (pomiar); ewolucja: 1 z 14 reguł trzyma, uczy się złej winy, `HARNESS_BUG_REPORTED` bez odbiorcy, w historii żaden nowy agent nie okazał się pomocny (§LXVII.8) | **otwarte — do dyskusji o sposobach naprawy** |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -6903,3 +6904,137 @@ Nie w mockach: akta przeplanowania z niezaliczonym podrozdziałem (test jednostk
 Testy: kolejność w `test_the_tasks_follow_from_the_outline_and_the_interfaces` i `test_no_researcher_tasks_in_the_queue`; `test_another_chapter_is_not_sent_back_for_what_a_later_task_settles`. Zmienione przez nową kolejność: `test_benchmark_runner_single_task_in_isolated_tmp` (zły wskaźnik rozdziału 1 łapie jego własne zadanie, bez odesłania), `test_the_author_removes_reorders_and_adds_tasks_between_two_tasks` (prośba autora do napisanego rozdziału nie czeka na kod), dowód `writer_invents_result_row` w nagranym 03 wrócił do werdyktu rozdziału 1.
 
 Otwarte z tego przebiegu (do decyzji): główny krytyk blokował dwa razy `seed` w `trainer.py` regułą funkcji startowej (dotyczy tylko `entrypoint`); rewizja szkicu po krytyku otwiera nowe zarzuty krytyka szkicu (7 z 8 modułów od nowa); model z `.env` (`qwen3.6:35b`), nie `CABBAGE_DEFAULT_MODEL`.
+
+---
+
+# §LXVII. Audyt XXXVII — przebieg 10.12 (01–04, `qwen4:35b`) (2026-12-10)
+
+Commit `1e33a8a` („benchmarks 10.12”), provider `cabbage`, `qwen4:35b` na obu poziomach, 921 wywołań, 3 h 51 min. Narzędzia: `scripts/progress.py`, `scripts/scorecard.py`, `events.jsonl` i `llm_interactions.jsonl` zadań, nowy `scripts/probe_context.py`.
+
+## §LXVII.1. Wynik
+
+| zadanie | status | drabina | czas | wywołania | przeplanowania | koniec |
+|---|---|---|---|---|---|---|
+| 01 | `COMPLETED_WITH_GAPS` | `P....W..` (2) | 60 min | 313 | 6 | `PRZEPLANOWANIE BEZ POSTEPU`: `q_learning_agent.py`, `thesis.md#ch1` |
+| 02 | `COMPLETED_WITH_GAPS` | `P....W..` (2) | 63 min | 341 | 6 | j.w.: `detectors/random_subspace_ensemble.py`, `thesis.md#ch3` |
+| 03 | `COMPLETED_WITH_GAPS` | `P.DNHW..` (5) | 100 min | 215 | 6 | j.w.: `core.py`, `thesis.md#ch2` |
+| 04 | `CRASHED` | `P.......` (1) | 5 min | 52 | 0 | `UnicodeEncodeError` przed pierwszym zadaniem |
+
+Wobec 9.12 gorzej: 01 i 02 bez danych (9.12: `P.DNHWF.` i `PCDNHWF.`), odsetek zweryfikowanych za pierwszym razem 32% / 22% / 30%. Wspólny wzór 01–03: jeden moduł kodu, którego nikt nie naprawił, i jeden rozdział odsyłany w kółko; sześć przeplanowań na zadanie, `interfaces_changed` niepuste w 2 z 18.
+
+## §LXVII.2. Porażki, których żaden agent nie może naprawić
+
+Werdykt trafia do tego, kto pisał ostatni; nie ma drogi „błędny jest plan / test” do kogoś, kto może go zmienić — albo ta droga istnieje, ale nie zadziałała.
+
+- **01 — plan sprzeczny sam ze sobą, krytyk to widział.** `parameters.py`/`game.py`: `N_STATES = 5478` (liczba osiągalnych pozycji), a stan to liczba trójkowa planszy z zakresu [0, 3^9 = 19683). Każda wersja agenta: `IndexError: index 8024 is out of bounds for axis 0 with size 5478` (`q_learning_agent.py > QLearningAgent.update`), 22 × `DATA_FAILED`. Obejście kodera (`_MAX_STATE_INDEX = 19683`) audytor odrzucił jako `setting_outside_parameters` — słusznie wobec planu. `module_critic_guard` zgłosił tę rozbieżność **trzy razy, za każdym razem `blocking: false`**: 15:58 „~25% of entries are unreachable … acceptable”, fix „add a comment”; 16:33 (po przeprojektowaniu) „3^9 = 19683 is the total number of base-3 encodings … the phrasing could confuse readers”, fix „**No change required**”. Krytyk ocenił to jako sprawę opisu, nie sprawdził, czy zakres produkowanego indeksu mieści się w alokowanym rozmiarze. Przeplanowanie (runda 2 zmieniła `game.py`) zostawiło 5478. Nie sprawdzone: czy akta przeplanowania niosą traceback z wykonania i czy krytyk dostaje go w ponownym czytaniu.
+- **03 — zły test obciąża kodera.** `tests/test_core.py > test_search_grid_straight_path`: `assert abs(cost - (1.0 + 2.0 * math.sqrt(2))) < 1e-09`, różnica 0.41421356 = √2 − 1 (najpewniej źle policzona liczba kroków ukośnych w oczekiwanej wartości; do potwierdzenia na siatce z testu). 11 werdyktów `failed_agent = seed_coder`, 5 testerowi; koder testu zmienić nie może. Wcześniej ten sam test: `assert inf < 1e-09`.
+- **02 — kształt wyniku nierozstrzygnięty planem.** `RandomSubspaceEnsemble.predict` zwraca 8 etykiet (po kanale), testy oczekują 150–400 (po próbce czasu): `assert 8 == 150`, `assert 8 == 200`, `assert 8 == 400`. Tester i koder przerzucają się przez cztery przeplanowania (`test_predict_detects_anomalies` 15 × koder + 4 × tester), audytor dokłada `not_the_planned_method` (sposób ważenia detektorów) i `setting_outside_parameters` (`_COHERENCE_POWER = 2.0`, próg `0.5`). Nie sprawdzone: czy planowany docstring `predict` mówi o kształcie.
+- Pochodne, nie przyczyny: „`\ref_ast{…:SEEDS}`: no code of the experiment reads SEEDS” u pisarza (02: 6 + 3 + 3) — kod eksperymentu nie powstał, bo moduł wyżej padł.
+
+## §LXVII.3. Sprawdzanie liczb w tekście — fałszywe alarmy
+
+`tools/verification/literal_numbers.py`: każda liczba całkowita w prozie równa wartości stałej projektu to `TYPED_PROJECT_NUMBER`; każda liczba w zdaniu z `\cite` to `LITERATURE_NUMBER`. Przy małych wartościach (2, 3) dopasowanie samej liczby prawie nic nie znaczy. Z przebiegu:
+- „(1) każda para … (2) …” — wyliczenie → „2 (= `\ref_ast{parameters.py:SEEDS}`)” (01, rozdz. 2, wielokrotnie);
+- „Three metrics … (1) … (2) …” → „2 (= `\ref_ast{config.py:WEIGHT_VALUES}`)” (03, rozdz. 1);
+- „**Theorem 2 (Consistency).**”, „\emph{Case 2: Diagonal step.}” → to samo (03, rozdz. 2);
+- „gra karciana Big 2” obok `\cite{patwa2026selfplay}` → `LITERATURE_NUMBER` (01, rozdz. 1).
+
+Udział w odrzuceniach: 01 — 37 z 96 werdyktów `FAIL` (19 TYPED + 18 LITERATURE), 03 — 23 z 70. 03 kończy przebieg na `REPAIR_STUCK` z sygnaturą `TYPED_PROJECT_NUMBER … config.py:WEIGHT_VALUES`. Nawrót wzoru: „8-connected” (§LIII), nagłówek tabeli (§LVI P10), znaczniki list (`_LIST_MARK`, tylko na początku wiersza) — każdy wyjątek łatany osobno; numerowanie w tekście, twierdzenia, przypadki, nazwy własne z cyfrą nie są wyjątkami.
+
+## §LXVII.4. Ładunek pisarza: `may_cite` i odpowiedzi odrzucone
+
+- **03: `may_cite.available_csv_rows` zawiera każdy wiersz `results.csv`** (3366 wierszy × metryki × ustawienia = 333k znaków; `orchestration/building/context.py`, klucz `available_csv_rows`). Mediana promptu pisarza w 03: ~400k znaków (~114k tokenów), max 463k; reguły (`system_prompt`, 15,6k) to ~3%.
+- 01: `rejected_answer` do 86k znaków (cała poprzednia odpowiedź), `existing_content` do 44k; 02: `existing_content` do 63k, `papers` 18k.
+- Pisarz zużył 122/313 (01), 69/341 (02), 99/215 (03) wywołań.
+
+## §LXVII.5. `CONTEXT_OVERFLOW` na cabbage — fałszywy alarm (pomiar)
+
+Harness (`core/connection.context_overflow`) ostrzega „początek promptu zostanie ucięty”, gdy szacunek (znaki / 3,5) + `num_predict` > `num_ctx` (domyślnie 32768 z `CABBAGE_NUM_CTX`/`OLLAMA_NUM_CTX`). Zdarzeń: 9.12 — 0–14 na zadanie (`qwen3.8:27b`), 10.12 — 28 / 62 / 61. Pomiar `scripts/probe_context.py` (hasło na początku promptu, pytanie na końcu):
+
+| `num_ctx` | wysłane | `prompt_eval_count` | hasło |
+|---|---|---|---|
+| 32 768 | ~26k | 24 844 | zachowane |
+| 65 536 | ~52k | 51 196 | zachowane |
+| 131 072 | ~105k | 103 900 | zachowane |
+| 32 768 | ~52k | 51 250 | zachowane |
+| 32 768 | ~140k | 141 646 | zachowane |
+
+`qwen4:35b` na proxy: `context_length` 262 144; serwer ignoruje `num_ctx` z zapytania i czyta prompt w całości. Pisarz widział swoje reguły — jego porażki z §LXVII.3 nie są skutkiem ucięcia. Długi ładunek (§LXVII.4) zostaje problemem uwagi i czasu, nie okna. Ostrzeżenie jest prawdziwe tylko dla lokalnej Ollamy, która `num_ctx` honoruje.
+
+## §LXVII.6. 04: `UnicodeEncodeError` w `_run_tool`
+
+`tools/verification/test_runner._run_tool` → `subprocess.run(cmd, capture_output=True, text=True, …)` bez `encoding`: na Windows strumień do rufa (`undefined_names`, `input=source`) koduje się w cp1250. Szkielet planu z „≥” (`≥`) w docstringu → `ORCHESTRATOR_CRASHED` w `_build_project_hypergraph` → `write_gate._reject_undefined_names`, przed pierwszym zadaniem. Ten sam błąd każdego wywołania `_run_tool` z tekstem spoza cp1250 (wejście lub wyjście).
+
+## §LXVII.7. Otwarte — do dyskusji o sposobach naprawy
+
+1. Krytyk modułu: rozbieżność rozmiaru/zakresu między modułami jako `non-blocking` (§LXVII.2, 01). Czy dowód z wykonania (traceback) wraca do krytyka/przeplanowania jako zarzut wobec planu.
+2. Przypisanie winy test ↔ kod, gdy oczekiwana wartość testu jest błędna (03) albo plan nie rozstrzyga kształtu (02).
+3. Kryterium `TYPED_PROJECT_NUMBER` / `LITERATURE_NUMBER` dla małych liczb całkowitych (§LXVII.3).
+4. Rozmiar `may_cite.available_csv_rows` i `rejected_answer` (§LXVII.4).
+5. `CONTEXT_OVERFLOW` dla cabbage: ostrzeżenie bez pokrycia (§LXVII.5).
+6. `encoding="utf-8"` w `_run_tool` (§LXVII.6).
+
+## §LXVII.8. Ewolucja (warstwa 4) w 10.12 i w historii
+
+Nowy `scripts/evolution_effect.py` (tylko `events.jsonl`, `--commits N` z historii git): dla `AGENT_MUTATED` wyzwalacz = najczęstszy kształt `first_issue` mutowanego agenta w 20 min przed regułą; reguła „trzyma”, gdy ten kształt nie wraca. Dla `AGENT_SPLIT`/`AGENT_CREATED`: wywołania i zadania nowych agentów po, obok rodzica przed. Ograniczenia: reguły z etapu planowania (krytyk, bez werdyktów) nie są mierzone; „trzyma” obejmuje też przypadki, gdy przebieg skończył się zaraz po regule; 03 i 04 w części commitów niepowtarzane (liczone podwójnie w sumach).
+
+**10.12.** Architekt wywołany 29 razy (01: 7, 02: 12, 03: 5, 04: 5): 28 × `MUTATE_AGENT`, 1 × `CREATE_TOOL`, 0 × `CREATE_AGENT`/`SPLIT_AGENT`. Mutacji 23 (9 z planowania), odrzuconych 5. Z 14 reguł z budowania **jedna** zatrzymała swój wyzwalacz (`seed_tester`, 01, 16:34); pozostałe 13 — ten sam kształt wrócił (np. 01 `seed_coder` 16:10: ×3 przed → ×13 po; 03 `seed_writer` 18:07: ×3 → ×20).
+
+**Ewolucja uczy się złej winy.** Architekt dostaje porażkę z `failed_agent` werdyktu, więc poprawia agenta, który nie był przyczyną:
+- 01: trzy reguły `seed_coder` o zakresie indeksu / rozmiarze tablicy („validate that the key falls within the valid range”, „derive the size dynamically … rather than pre-allocating”) — przyczyną jest `N_STATES` w planie (§LXVII.2); druga reguła wprost każe obejść plan, czego audytor zabrania (`setting_outside_parameters`).
+- 03: `seed_coder` 18:13 „apply the diagonal cost multiplier uniformly …” — błędny był test (tester zmieniał oczekiwaną wartość: `1+2√2` → `√2` → `3+√2`, różnice 0,414 / 2,0 / 1,0).
+- 03: `seed_writer` 18:07 „use the pointer … at every occurrence — in theorem statements, proof cases” — utrwala w prompcie fałszywy alarm `TYPED_PROJECT_NUMBER` z „Theorem 2” / „Case 2” (§LXVII.3).
+
+**Detektor „przyczyna poza agentem” działa, ale nikt go nie słucha.** `HARNESS_BUG_REPORTED` 11 razy (01: 6, 02: 4, 03: 1), w tym `TYPED_PROJECT_NUMBER` w każdym z trzech zadań, `IndexError` z 01 i `setting_outside_parameters` z 02, z powodem „Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie)”. Skutek (`evolution._report_harness_bug`, `repair.py`, `generations.py`): koniec napraw zadania i wpis w liście braków w pracy. Zgłoszenie nie trafia do krytyka planu, do przeplanowania jako zarzut wobec interfejsu ani do sprawdzenia, które je wygenerowało. Przy tym `_report_harness_bug` traktuje `TYPED_PROJECT_NUMBER`/`LITERATURE_NUMBER` z definicji jako winę agenta (`prose_rule` → `REPAIR_STUCK`), choć w tym przebiegu to sprawdzenie było przyczyną.
+
+**`CREATE_TOOL` odrzucony po cichu.** 03, 18:17: `hardcoded_assertion_validator.py` (wykrywa stałą oczekiwaną w `assert`). Brak zdarzenia o wyniku `evaluate_and_promote_validator`, `promoted_validators: []`. Sam pomysł chybiony (stała oczekiwana w teście bywa poprawna), ale odrzucenie powinno być widać w zdarzeniach.
+
+**Nowy pomocny agent — w całej historii ani razu.** Zdarzenia od 17.11 (wszystkie commity „benchmarks”):
+
+| przebieg | zdarzenie | rodzic przed | nowi agenci po |
+|---|---|---|---|
+| 17.11 02 | `AGENT_CREATED` `dyn_anomaly_ml_specialist` | — | 0 wywołań (przebieg `CRASHED`) |
+| 1.12 03 | `seed_writer` → `narrative` + `technical` | 4/5 zadań, 4 za pierwszym | `narrative`: 15 wywołań, 0 zadań ukończonych; `technical`: 4 wywołania, 1 ukończone |
+| 4.12 01 | `seed_coder` → `module_coder` + `experiment_coder` | 9 ukończonych (7 za pierwszym), 2 nieudane | `module_coder`: 31 wywołań, 1 ukończone, 3 nieudane; `experiment_coder`: 0 wywołań |
+| 4.12 v2 01 | `seed_coder` → `core_module_coder` + `visualization_coder` | 12 (11), 3 | 4 wywołania, 1 ukończone; drugi: 0 |
+| 7.12 01 | `seed_coder` → `core_module_coder` + `experiment_coder` | 5 (4), 3 | 25 wywołań, 2 ukończone, 1 nieudane; drugi: 2 wywołania, 0 |
+| 8.12 01 | `seed_coder` → `core_logic_coder` + `visualization_experiment_coder` | 9 (6), 2 | 6 wywołań, 0 ukończonych, 1 nieudane; drugi: 0 |
+| 9.12 01 | `seed_coder` → `core_module_coder` + `experiment_coder` | 6 (5), 3 | 1 wywołanie, 1 ukończone; drugi: 7 wywołań, 0 |
+
+Wzór: podział przychodzi późno (po kilkudziesięciu wywołaniach), jedno dziecko prawie zawsze nie dostaje pracy, drugie radzi sobie gorzej niż rodzic przed podziałem. Ten sam podział `seed_coder` w 01 powtarza się co dzień, bo piaskownica startuje od zera (`runner.py`: `_prepare_evolved_adk_sandbox(…, reset=True)`): rejestr każdego przebiegu to `seed_coder`, `seed_tester`, `seed_writer`, a reguły i podziały nie przechodzą do następnego przebiegu. Ewolucja jest dziś wyłącznie wewnątrz przebiegu.
+
+Historia (12 ostatnich commitów, z podwójnymi): 149 mutacji, reguł z budowania mierzalnych 67, z czego 28 „trzyma” (~42%, z zastrzeżeniem wyżej); 10.12 to 1 z 14.
+
+**Zakłócenie porównania z 9.12:** zmiana modelu (`qwen3.8:27b` → `qwen4:35b`) i poprawki §LXVI.2–§LXVI.8 weszły razem; spadek drabiny w 01/02 nie da się przypisać jednemu z nich bez przebiegu kontrolnego.
+
+7. (dopisane) Ewolucja dziedziczy winę werdyktu; `HARNESS_BUG_REPORTED` bez odbiorcy; `prose_rule` w `_report_harness_bug`; brak zdarzenia o wyniku `CREATE_TOOL`; podziały bez zysku i bez pamięci między przebiegami (`reset=True`) — czy ewolucja ma przechodzić między przebiegami, to decyzja projektowa.
+
+## §LXVII.9. Plan naprawczy (N1–N8 wdrożone 11.12, N9–N10 otwarte)
+
+Ustalenie z kodu: harness ma już arbitra planu — `planning/change._amend_spec_if_wrong` → `plan_change_guard` (AMEND / interfejs zostaje, zmiana przez `_set_interface`, limit `AMENDMENTS_PER_MODULE = 2`). Wołany tylko z `repair.py`, gdy powtarza się ustalenie z `_SPEC_RULES` (`API_MISSING`, `API_KIND`, `API_SIGNATURE`, `TEST_OUTSIDE_SPEC`, `IMPORT_OUTSIDE_SPEC`, `TYPE_ERROR`). Błąd wykonania (`IndexError`), powtarzająca się asercja i ustalenia audytora (`setting_outside_parameters`) do niego nie trafiają — tam naprawa kończy się `REPAIR_STUCK`/`HARNESS_BUG_REPORTED`.
+
+| # | objaw | jak się objawiał | rozwiązanie |
+|---|---|---|---|
+| N1 | 04 pada przed pierwszym zadaniem | `UnicodeEncodeError '≥'` w `_run_tool` (ruff przez stdin, cp1250) | `encoding="utf-8", errors="replace"` w `subprocess.run` w `_run_tool` (i przegląd innych `text=True` bez `encoding`); test: `undefined_names` na źródle z „≥” |
+| N2 | błąd planu/testu kończy naprawę zamiast trafić do arbitra | 01 `IndexError … size 5478` ×22 `DATA_FAILED`; 02 `assert 8 == 150/200/400` przez 4 przeplanowania; 03 zmienne oczekiwania testu; `interfaces_changed` puste 16/18 | poszerzyć wyzwalacz `_amend_spec_if_wrong`: także ten sam błąd po raz drugi na tym samym wierzchołku (sygnatura jak w `REPAIR_SAME_ERROR`) i każde `HARNESS_BUG_REPORTED`/`REPAIR_STUCK` przed końcem napraw. Arbiter dostaje dodatkowo nieudany test i traceback. Trzy werdykty zamiast dwóch: `AMEND` (plan → `_set_interface`, jak dziś), `TEST` (zadanie testera z powodem arbitra), `CODE` (koder z powodem). Werdykt przestawia `failed_agent` przed ewolucją (N4) |
+| N3 | ostrzeżenia krytyka modułu giną | 01: trzy razy „5478 vs 3^9 = 19683”, `blocking: false`, nikt tego później nie czyta | nieblokujące uwagi krytyka zapisywać w H przy module (`Vertex.history`, rodzaj `critic_warning`) i podawać arbitrowi (N2) oraz w aktach przeplanowania tego modułu. Progu blokowania krytyka nie ruszamy (więcej fałszywych blokad planowania); opcjonalnie przykład w pkt 2 promptu: „zakres wartości produkowanych przez jeden moduł większy niż rozmiar alokowany przez drugi = blokujące” |
+| N4 | ewolucja uczy niewinnego agenta | 13/14 reguł bez skutku; reguły kodera o indeksach (wina planu), o przekątnej (wina testu), pisarza „pointer w Theorem 2” (wina sprawdzenia) | architekt wołany z winą po werdykcie arbitra (N2): `AMEND` → reguła dla `plan_module` (lub żadna), `TEST` → `seed_tester`; w `_report_harness_bug` usunąć założenie `prose_rule` → wina agenta; `HARNESS_BUG_REPORTED` blokuje mutację agenta za ten sam kształt (dziś reguła i zgłoszenie idą obok siebie) |
+| N5 | fałszywe `TYPED_PROJECT_NUMBER`/`LITERATURE_NUMBER` | „(1) … (2)”, „Theorem 2”, „Case 2”, „Big 2”; 37/96 odrzuceń w 01, 23/70 w 03, koniec 03 | `literal_numbers`: (a) `_PLACE` o numerację w tekście: `theorem|lemma|case|step|definition|twierdzeni\w*|lemat\w*|przypad\w*|krok\w*|definicj\w*` i wyliczenia w nawiasie `(N)`; (b) liczba całkowita ≤ 10 bez jednostki/procentu → ostrzeżenie, nie blokada (wartości typu `SEEDS = 2` są nie do odróżnienia od języka; zgodnie z „łagodne wskazówki zamiast twardych limitów”). Przed zmianą: przeliczyć na zapisanych rozdziałach 9.12–10.12, ile prawdziwych trafień (np. „5 powtórzeń” przy `N_REPEATS = 5`) by przepadło |
+| N6 | prompt pisarza w 03 ~400k znaków | `may_cite.available_csv_rows` = każdy wiersz `results.csv` (3366) | `_results_targets`: wiersze zbiorcze `method+metric` w całości; wiersze z ustawieniem — zamiast iloczynu, listy składników (`methods`, `metrics`, `settings`) i format klucza `method+metric@setting`; `ref_compiler` i tak sprawdza istnienie wiersza. Drugorzędnie: `rejected_answer` tylko z sekcjami, których dotyczą ustalenia |
+| N7 | fałszywy `CONTEXT_OVERFLOW` | 28–62 zdarzeń na zadanie, a serwer czyta 141k tokenów przy `num_ctx = 32768` | ostrzeżenie z pomiaru zamiast szacunku: po odpowiedzi porównać `prompt_eval_count` z szacunkiem; zdarzenie tylko, gdy model przeczytał wyraźnie mniej (np. < 70%). Działa dla każdego dostawcy; alternatywa bez kodu: `CABBAGE_NUM_CTX=262144` w `.env` |
+| N8 | `CREATE_TOOL` znika bez śladu | 03, 18:17: brak zdarzenia, `promoted_validators: []` | zdarzenie `VALIDATOR_PROMOTED` / `VALIDATOR_REJECTED` (z powodem z `evaluate_and_promote_validator`) |
+| N9 | podziały bez zysku | 6 podziałów: jedno dziecko bez pracy, drugie gorsze od rodzica; ten sam podział `seed_coder` co dzień | najpierw pomiar przyczyny „dziecka bez pracy” (role zadań po podziale vs role dziecka); decyzja autora: czy ewolucja ma przechodzić między przebiegami (`reset=True` w `runner.py`) — np. przenoszenie tylko reguł, które „trzymały” (`evolution_effect.py`) |
+| N10 | nie wiadomo, co pogorszyło 10.12 | model `qwen3.8:27b` → `qwen4:35b` i §LXVI.2–8 razem | po N1–N7: przebieg 01 i 02 na `qwen4:35b`, a jeden przebieg kontrolny na `qwen3.8:27b` |
+
+Kolejność: N1, N7, N8 (małe, bez ryzyka) → N5, N6 (fałszywe porażki i ładunek pisarza) → N2 + N3 + N4 (jedna zmiana: arbiter z trzema werdyktami, wina przed ewolucją) → N9 (decyzja) → N10 (benchmark).
+
+**Wdrożone 11.12 (N1–N8; N9 i N10 do ustalenia przy następnym przebiegu):**
+- **N1** `test_runner.undefined_names`: ruff przez stdin z `encoding="utf-8"` (tylko ten wywołanie: pytest i python dziecka piszą w cp1250). Test: źródło z „≥”.
+- **N7** `llm.py`: `CONTEXT_OVERFLOW` dopiero po odpowiedzi, gdy dostawca nie podał `prompt_eval_count` albo model przeczytał < `TRUNCATED_SHARE = 0.7` szacunku; komunikat mówi, ile przeczytał.
+- **N8** `evolution.py`: `VALIDATOR_PROMOTED` / `VALIDATOR_REJECTED` (ze szczegółami z `evaluate_and_promote_validator`).
+- **N5** `literal_numbers`: `_PLACE` o numerację (theorem, lemma, case, step, … i polskie odpowiedniki), `\%` jako procent; liczba całkowita < `SMALL_WHOLE = 10` bez jednostki → ostrzeżenie w `contract_warnings`, nie odrzucenie (`typed_number_findings` zwraca `(found, warnings)`). Część „(N)” wyliczeń nie dodana osobno — mieści się w regule małych liczb.
+- **N6** `building/context.py`: powyżej `SETTING_ROWS_LISTED = 200` wierszy z ustawieniem `may_cite` daje wiersze zbiorcze + `available_csv_settings` (klucz → wartości); `seed_writer.md` mówi, jak złożyć `<metoda>+<metryka>@k=v;...`. Na 03: 333k → 580 znaków. Nie zrobione: przycięcie `rejected_answer`.
+- **N3** `stages._module_stage`: nieblokujące uwagi `module_critic_guard` przy przyjętym module → `blueprint["critic_warnings"][moduł]`; zachowywane przy przeprojektowaniu (`redesign.py`).
+- **N2** bez nowego agenta: `plan_change_guard.md` dostał werdykt `TEST` (tylko gdy dostaje test) i zmianę interfejsu zależności (tylko gdy dostaje zależności); `change._arbitrate` (`KEEP` = `CODE`) woła go także dla błędów wykonania i asercji: ten sam (niemechaniczny) błąd po naprawie autora na wierzchołku code/entry/test → jedno pytanie na (moduł, sygnaturę) z interfejsem, zależnościami, `critic_warnings`, testem i kodem. `AMEND` (moduł lub jego zależność, przez `_apply_amendment`, `SPEC_AMENDED rule=ARBITER`) i `TEST` dają jedną dodatkową próbę na wskazanym pliku (autor zależności / tester, z notatką `arbiter_note`); `CODE` zostaje w historii wierzchołka bez zmiany budżetu. Zdarzenia `ARBITER_VERDICT` / `ARBITER_UNANSWERED`.
+- **N4** `repair.py`: po werdykcie `failed_agent` = autor wskazanego pliku; przy `AMEND` ewolucja pominięta. `_report_harness_bug`: `REPAIR_STUCK` (wina agenta) tylko, gdy wszystkie linie sygnatury to asercje; reguła prozy pisarza, która nie pomogła, idzie już jako `HARNESS_BUG_REPORTED` (dawniej `prose_rule` → zawsze agent).
+- Testy: `test_write_gate` (locale), `test_cabbage_provider` (overflow), `test_agent_creation_splitting_and_mutation` (validator), `test_thesis_writing_material` (numeracja, małe liczby), `test_results_with_settings` (składniki ustawień), `replanning/test_failure_arbiter.py` (AMEND zależności, TEST, odmowa modułu spoza zależności).

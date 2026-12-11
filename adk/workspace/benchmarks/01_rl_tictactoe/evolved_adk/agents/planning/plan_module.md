@@ -65,4 +65,4 @@ Return strictly one JSON object, no text outside it:
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When writing a docstring that names a metric, a figure, or a data column, verify that the name refers to the same kind of measurement as what the dependency's accepted interface actually produces and stores, because a docstring that promises a value no dependency computes creates a contract the coder cannot fulfil and the critic must block.
+- **RULE**: When a docstring describes an algorithm that requires inputs beyond the method's own parameters (e.g. enumerating actions from a state), verify that every such input is either a parameter or obtainable from the module's own attributes or dependencies, because a docstring that references unavailable data creates an unimplementable contract. When a design causes repeated invocation of an expensive operation (e.g. training from scratch inside every evaluation call), trace the call chain and count the total invocations against the declared time budget before committing the interface, because the interface must be feasible within the experiment constraints.

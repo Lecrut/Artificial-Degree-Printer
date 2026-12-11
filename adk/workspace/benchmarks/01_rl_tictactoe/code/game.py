@@ -1,126 +1,72 @@
-"""Implements the Tic-Tac-Toe game as a Gymnasium-compatible environment with a 3x3 board, discrete state-action encoding, step logic returning the full 5-tuple, terminal detection and reward calculation."""
-import gymnasium as gym
-from gymnasium import spaces
-import numpy as np
-EMPTY: int = 0
-PLAYER_X: int = 1
-PLAYER_O: int = 2
-N_STATES: int = 5478
-N_ACTIONS: int = 9
-WIN_REWARD: float = 1.0
-LOSE_REWARD: float = -1.0
-DRAW_REWARD: float = 0.0
-STEP_PENALTY: float = 0.0
-ALL_WINNING_LINES: tuple[tuple[int, ...], ...] = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6))
+"""Encapsulates tic-tac-toe game rules, board representation, legal-move generation, and game-outcome detection as a self-contained game environment."""
+from __future__ import annotations
+from random import Random
+from typing import List, Tuple, Optional, Dict
+REWARD_WIN: float = 1.0
+REWARD_LOSS: float = -1.0
+REWARD_DRAW: float = 0.5
+BOARD_SIZE: int = 3
+EMPTY_CELL: str = '.'
+PLAYER_X: str = 'X'
+PLAYER_O: str = 'O'
+CELLS: int = 9
+WINNING_LINES: List[Tuple[int, int, int]] = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
 
-class TicTacToeEnv(gym.Env):
-    """A Gymnasium-compatible 3x3 Tic-Tac-Toe environment where a single agent (PLAYER_X) acts against an implicit random opponent (PLAYER_O)."""
-    N_STATES: int = 5478
-    N_ACTIONS: int = 9
+class TicTacToeGame:
+    """A 3x3 tic-tac-toe environment that manages board state, turn alternation, legal-move generation, terminal detection, and reward computation from a single-agent perspective (PLAYER_X)."""
+    board: tuple[str, ...]
+    current_player: str
+    _rng: Random
 
-    def __init__(self, render_mode: str | None=None):
-        """Initialises the TicTacToeEnv with observation and action spaces."""
-        self.render_mode: str | None = render_mode
-        super().__init__()
-        self.observation_space: spaces.Discrete = spaces.Discrete(N_STATES)
-        self.action_space: spaces.Discrete = spaces.Discrete(N_ACTIONS)
-        self.board: np.ndarray = np.zeros(9, dtype=int)
-        self.rng: np.random.Generator = np.random.default_rng()
-        self._terminated: bool = False
+    def __init__(self, seed: int):
+        """Initializes the game with the given random seed for reproducibility. The board is reset to all EMPTY_CELL and current_player is set to PLAYER_X. Two calls with the same seed produce identical sequences of random decisions during the game (used for random-agent opponent moves)."""
+        self._rng = Random(seed)
+        self.board = tuple((EMPTY_CELL for _ in range(CELLS)))
+        self.current_player = PLAYER_X
 
-    def reset(self, seed: int | None=None, options: dict | None=None) -> tuple[int, dict]:
-        """Resets the board to all EMPTY cells and returns (state, info)."""
-        if seed is not None:
-            self.rng = np.random.default_rng(seed)
-        self.board = np.zeros(9, dtype=int)
-        self._terminated = False
-        actual_seed = int(seed) if seed is not None else None
-        return (self._board_to_state(), {'seed': actual_seed})
+    def reset(self) -> dict[str, object]:
+        """Resets the board to all EMPTY_CELL, sets current_player to PLAYER_X, and returns a dict with key 'observation' (value: tuple[str, ...] of 9 cells, row-major, each cell one of '.', 'X', 'O'). Calling reset on a fresh game is valid and idempotent."""
+        self.board = tuple((EMPTY_CELL for _ in range(CELLS)))
+        self.current_player = PLAYER_X
+        return {'observation': self.board}
 
-    def step(self, action: int) -> tuple[int, float, bool, bool, dict]:
-        """Applies the agent's action (PLAYER_X), then a random opponent move (PLAYER_O), returning the full 5-tuple."""
-        if self._terminated:
-            raise RuntimeError('Cannot step: episode is already terminal.')
-        if not 0 <= action < N_ACTIONS:
-            raise ValueError(f'Action {action} is out of range [0, {N_ACTIONS}).')
-        info: dict = {}
-        chosen_action: int = action
-        if self.board[action] != EMPTY:
-            legal = self.get_legal_actions()
-            if not legal:
-                self._terminated = True
-                return (self._board_to_state(), DRAW_REWARD, True, False, {'winner': None, 'board': tuple(self.board), 'illegal_action': False})
-            chosen_action = int(self.rng.choice(legal))
-            info['illegal_action'] = True
-            info['chosen_action'] = chosen_action
-        else:
-            info['illegal_action'] = False
-        self.board[chosen_action] = PLAYER_X
-        winner = self._is_winner()
-        if winner == PLAYER_X:
-            self._terminated = True
-            info['winner'] = 'X'
-            info['board'] = tuple(self.board)
-            return (self._board_to_state(), WIN_REWARD, True, False, info)
-        if self._is_full():
-            self._terminated = True
-            info['winner'] = None
-            info['board'] = tuple(self.board)
-            return (self._board_to_state(), DRAW_REWARD, True, False, info)
-        legal = self.get_legal_actions()
-        idx: int = int(self.rng.integers(low=0, high=len(legal)))
-        self.board[legal[idx]] = PLAYER_O
-        winner = self._is_winner()
-        if winner == PLAYER_O:
-            self._terminated = True
-            info['winner'] = 'O'
-            info['board'] = tuple(self.board)
-            return (self._board_to_state(), LOSE_REWARD, True, False, info)
-        if self._is_full():
-            self._terminated = True
-            info['winner'] = None
-            info['board'] = tuple(self.board)
-            return (self._board_to_state(), DRAW_REWARD, True, False, info)
-        info['winner'] = None
-        info['board'] = tuple(self.board)
-        return (self._board_to_state(), STEP_PENALTY, False, False, info)
+    def legal_actions(self) -> list[int]:
+        """Returns a sorted list of integer indices (0–8) of all cells currently equal to EMPTY_CELL. Returns an empty list if the board is full. The list is never empty on a non-terminal board."""
+        return [i for i, cell in enumerate(self.board) if cell == EMPTY_CELL]
 
-    def get_random_action(self) -> int:
-        """Returns a uniformly random legal action from the current board."""
-        legal = [i for i in range(N_ACTIONS) if self.board[i] == EMPTY]
-        if not legal:
-            raise RuntimeError('No legal actions available: the board is full.')
-        return int(self.rng.choice(legal))
+    def step(self, action: int) -> dict[str, object]:
+        """Places the current player's symbol at position `action` (0–8), then alternates current_player. If the opponent (PLAYER_O) is the new current player and the game is not terminal, the opponent automatically makes one random legal move using the internal Random instance. Returns a dict with keys: 'observation' (tuple[str, ...] — board snapshot after all moves), 'reward' (float — non-zero only if the game just ended from PLAYER_X's perspective: REWARD_WIN if X wins, REWARD_LOSS if O wins, REWARD_DRAW if draw; 0.0 otherwise), 'done' (bool — True if the game is terminal after all moves), 'info' (dict with key 'x_action' value int and 'o_action' value Optional[int], where o_action is None if the game ended before O moved). Raises ValueError if action is not in legal_actions()."""
+        if action not in self.legal_actions():
+            raise ValueError(f'Illegal action: {action}')
+        x_action: int = action
+        board_list = list(self.board)
+        board_list[action] = self.current_player
+        self.board = tuple(board_list)
+        self.current_player = PLAYER_O if self.current_player == PLAYER_X else PLAYER_X
+        o_action: Optional[int] = None
+        if not self.is_terminal():
+            legal = self.legal_actions()
+            o_action = self._rng.choice(legal)
+            board_list = list(self.board)
+            board_list[o_action] = PLAYER_O
+            self.board = tuple(board_list)
+            self.current_player = PLAYER_X
+        done = self.is_terminal()
+        r = self.reward() if done else 0.0
+        return {'observation': self.board, 'reward': r, 'done': done, 'info': {'x_action': x_action, 'o_action': o_action}}
 
-    def get_legal_actions(self) -> tuple[int, ...]:
-        """Returns a tuple of all legal action indices in ascending order."""
-        return tuple((i for i in range(N_ACTIONS) if self.board[i] == EMPTY))
+    def is_terminal(self) -> bool:
+        """Returns True if the current board represents a finished game: either a player has formed a winning line (three in a row/column/diagonal) or the board is completely full (draw). Returns False otherwise."""
+        for a, b, c in WINNING_LINES:
+            if self.board[a] != EMPTY_CELL and self.board[a] == self.board[b] == self.board[c]:
+                return True
+        return EMPTY_CELL not in self.board
 
-    def _is_winner(self) -> int:
-        """Returns 0 if no winner, 1 if PLAYER_X won, or 2 if PLAYER_O won."""
-        for line in ALL_WINNING_LINES:
-            a, b, c = line
-            val = self.board[a]
-            if val != EMPTY and val == self.board[b] and (val == self.board[c]):
-                return int(val)
-        return 0
-
-    def _is_full(self) -> bool:
-        """Returns True if all 9 cells on the board are occupied."""
-        return not np.any(self.board == EMPTY)
-
-    def _board_to_state(self) -> int:
-        """Converts the 9-cell board to a base-3 integer state index."""
-        state = 0
-        for i in range(9):
-            state += int(self.board[i]) * 3 ** i
-        return state
-
-    def _state_to_board(self, state: int) -> tuple[int, ...]:
-        """Converts a base-3 integer state back to a 9-element board tuple."""
-        board: list[int] = []
-        remaining = state
-        for _ in range(9):
-            board.append(remaining % 3)
-            remaining //= 3
-        return tuple(board)
+    def reward(self) -> float:
+        """Returns the reward for the current terminal board state from PLAYER_X's perspective: REWARD_WIN if X has a winning line, REWARD_LOSS if O has a winning line, REWARD_DRAW if the board is full with no winner. Returns 0.0 if the game is not terminal. Must be called after step() when the returned 'done' is True to confirm the reward, or may be queried independently."""
+        for a, b, c in WINNING_LINES:
+            if self.board[a] != EMPTY_CELL and self.board[a] == self.board[b] == self.board[c]:
+                return REWARD_WIN if self.board[a] == PLAYER_X else REWARD_LOSS
+        if EMPTY_CELL not in self.board:
+            return REWARD_DRAW
+        return 0.0

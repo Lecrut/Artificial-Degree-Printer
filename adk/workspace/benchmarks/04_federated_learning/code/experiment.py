@@ -1,34 +1,183 @@
-"""Entrypoint that executes all method-configuration-repetition combinations of the federated learning experiment, aggregates results into results.csv, and orchestrates the full experimental campaign."""
-import pandas as pd
+"""Experiment entrypoint that runs FedAvg, FedProx, and Adaptive FedProx across all Dirichlet alpha levels and straggler fractions, aggregates metrics over repetitions and seeds, and writes results.csv."""
+import csv
 import numpy as np
-from parameters import NUM_CLIENTS, NUM_ROUNDS, NUM_REPETITIONS, RANDOM_SEEDS, DIRICHLET_ALPHAS, STRAGGLER_COUNT, LEARNING_RATE, LOCAL_EPOCHS, FEDPROX_MU_FIXED, FEDPROX_MU_ADAPTIVE_SCALE, N_FEATURES, N_CLASSES, SAMPLES_PER_CLIENT_MEAN, SAMPLES_PER_CLIENT_STD
-from data_generator import generate_noniid_data, get_global_test_set
-from federated_engine import run_experiment
-from fedavg import FedAvgTrainer
-from fedprox import FedProxTrainer
-from adaptive_fedprox import AdaptiveFedProxTrainer
-RESULTS_FILE: str = 'results.csv'
-GLOBAL_TEST_SIZE: int = 500
+from parameters import N_CLIENTS, N_ROUNDS, N_REPETITIONS, N_SEEDS, DIRICHLET_ALPHAS, STRAGGLER_FRACTIONS, FEDPROX_MU_VALUES, ASYMPTOTIC_ACC_THRESHOLD, RANDOM_SEED
+from data_generator import get_federated_dataset
+from fedavg import run_fedavg
+from fedprox import run_fedprox
+from adaptive_fedprox import run_adaptive_fedprox
+from metrics import aggregate_metrics
 
-def main() -> None:
-    """Execute the full federated learning experimental campaign and write results to results.csv in the workspace root.
+RESULTS_FILENAME: str = 'results.csv'
+DRIFT_WINDOW: int = 10
 
-    The function begins by asserting that len(RANDOM_SEEDS) == NUM_REPETITIONS, establishing that each seed in RANDOM_SEEDS corresponds to exactly one independent repetition of the experiment. These two constants are equivalent representations of the same quantity: NUM_REPETITIONS is the count, and RANDOM_SEEDS provides the specific seed values for each repetition.
 
-    The function iterates over every combination of method ('fedavg', 'fedprox', 'adaptive_fedprox'), Dirichlet alpha (from DIRICHLET_ALPHAS), and seed (from RANDOM_SEEDS). For each combination it: (1) generates non-IID client data via generate_noniid_data using the current alpha and seed, (2) generates a global test set via get_global_test_set with size=GLOBAL_TEST_SIZE, (3) constructs the appropriate trainer (FedAvgTrainer with model_params=(N_FEATURES, N_CLASSES), learning_rate=LEARNING_RATE, local_epochs=LOCAL_EPOCHS; or FedProxTrainer with the same plus mu=FEDPROX_MU_FIXED; or AdaptiveFedProxTrainer with the same plus mu_scale=FEDPROX_MU_ADAPTIVE_SCALE), and (4) calls run_experiment(method_name, trainer, client_data, global_test, NUM_ROUNDS, STRAGGLER_COUNT, seed) to obtain a metrics dict.
+def run_experiment() -> None:
+    """Run the complete federated learning experiment and write results.csv to the workspace root."""
+    all_rows: list[dict[str, str | float]] = []
 
-    Results from all repetitions (len(RANDOM_SEEDS) seeds, which equals NUM_REPETITIONS) for a given (method, alpha) pair are aggregated. The global aggregate is computed by pooling final accuracies across all alphas and all seeds.
+    # Collect per-setting results for aggregate computation
+    all_settings_results: dict[str, dict[str, list[list[dict[str, float]]]]] = {}
 
-    The conditions varied across experiments are the Dirichlet heterogeneity level (alpha). The 'setting' column in results.csv encodes this as 'alpha=<value>' for per-alpha aggregate rows and is empty ('') for global aggregate rows (averaged across all alphas). The 'method' column takes values 'fedavg', 'fedprox', or 'adaptive_fedprox'.
+    for alpha in DIRICHLET_ALPHAS:
+        for straggler_fraction in STRAGGLER_FRACTIONS:
+            setting_key = f"alpha={alpha};straggler_fraction={straggler_fraction}"
+            all_settings_results[setting_key] = {}
 
-    The function writes results.csv as a tidy DataFrame with columns: method, metric, value, std_dev, n_runs, setting. Exactly three metrics are reported for every method:
-    - 'test_accuracy': value is the mean final test accuracy across seeds (from run_experiment's 'final_accuracy' key); std_dev is the population standard deviation of final test accuracy across seeds (ddof=0); n_runs equals len(RANDOM_SEEDS). Rows: one per alpha (setting='alpha=<value>') plus one global aggregate row with setting='' where value and std_dev are computed across all alphas and seeds pooled.
-    - 'convergence_rounds': value is the mean convergence_rounds across seeds; std_dev is the population standard deviation across seeds (ddof=0); n_runs equals len(RANDOM_SEEDS). Same row structure as test_accuracy.
-    - 'accuracy_std_across_seeds': value is the population standard deviation of final test accuracy across seeds for a given method and alpha; std_dev is 0.0; n_runs is 1. Rows: one per alpha (setting='alpha=<value>'). The global aggregate row (setting='') has value equal to the mean of per-alpha std values, std_dev equal to the population standard deviation of those per-alpha std values, and n_runs equals len(DIRICHLET_ALPHAS).
+            for seed_idx in range(N_SEEDS):
+                seed = RANDOM_SEED + seed_idx
+                X_train, y_train, X_test, y_test, client_partitions = get_federated_dataset(alpha, seed)
 
-    Total rows in results.csv: 3 methods × 3 metrics × (len(DIRICHLET_ALPHAS) + 1) rows = 3 × 3 × 4 = 36 rows.
+                # Build canonical data_partition and test_data
+                data_partition: list[tuple[np.ndarray, np.ndarray]] = [
+                    (X_train[client_partitions[i]], y_train[client_partitions[i]])
+                    for i in range(N_CLIENTS)
+                ]
+                test_data: tuple[np.ndarray, np.ndarray] = (X_test, y_test)
 
-    The hypothesis compares method='adaptive_fedprox' against baseline='fedavg' on metric 'test_accuracy', where higher is better.
+                # Run FedAvg
+                fedavg_histories: list[list[dict[str, float]]] = []
+                for rep in range(N_REPETITIONS):
+                    rep_seed = seed * 1000 + rep * 100
+                    history = run_fedavg(data_partition, test_data, straggler_fraction, rep_seed)
+                    fedavg_histories.append(history)
+                all_settings_results[setting_key]['fedavg'] = all_settings_results[setting_key].get('fedavg', []) + fedavg_histories
 
-    The function prints no output to stdout. It is deterministic: two invocations produce identical results.csv given the same parameters.py constants. If any run_experiment call raises an exception, the exception propagates and results.csv is not written."""
-    raise NotImplementedError
+                # Run FedProx for each mu
+                for mu in FEDPROX_MU_VALUES:
+                    method_name = f"fedprox_mu{mu}"
+                    fedprox_histories: list[list[dict[str, float]]] = []
+                    for rep in range(N_REPETITIONS):
+                        rep_seed = seed * 1000 + rep * 100 + 1
+                        history = run_fedprox(data_partition, test_data, mu, straggler_fraction, rep_seed)
+                        fedprox_histories.append(history)
+                    all_settings_results[setting_key][method_name] = all_settings_results[setting_key].get(method_name, []) + fedprox_histories
+
+                # Run Adaptive FedProx
+                adaptive_histories: list[list[dict[str, float]]] = []
+                for rep in range(N_REPETITIONS):
+                    rep_seed = seed * 1000 + rep * 100 + 2
+                    history = run_adaptive_fedprox(data_partition, test_data, straggler_fraction, rep_seed)
+                    adaptive_histories.append(history)
+                all_settings_results[setting_key]['adaptive_fedprox'] = all_settings_results[setting_key].get('adaptive_fedprox', []) + adaptive_histories
+
+    # Now compute metrics and write rows
+    method_names = ['fedavg'] + [f"fedprox_mu{mu}" for mu in FEDPROX_MU_VALUES] + ['adaptive_fedprox']
+
+    # Per-setting rows
+    for setting_key, methods_data in all_settings_results.items():
+        for method_name in method_names:
+            histories = methods_data[method_name]
+            if not histories:
+                continue
+
+            # Aggregate metrics via aggregate_metrics
+            agg = aggregate_metrics(histories)
+
+            # Write final_accuracy
+            all_rows.append({
+                'method': method_name,
+                'metric': 'final_accuracy',
+                'value': f"{agg['final_accuracy']:.6f}",
+                'std_dev': '',
+                'n_runs': len(histories),
+                'setting': setting_key
+            })
+            # Write accuracy_std
+            all_rows.append({
+                'method': method_name,
+                'metric': 'accuracy_std',
+                'value': f"{agg['accuracy_std']:.6f}",
+                'std_dev': '',
+                'n_runs': len(histories),
+                'setting': setting_key
+            })
+            # Write convergence_rounds
+            all_rows.append({
+                'method': method_name,
+                'metric': 'convergence_rounds',
+                'value': f"{agg['convergence_rounds']:.6f}",
+                'std_dev': '',
+                'n_runs': len(histories),
+                'setting': setting_key
+            })
+            # Write client_drift
+            all_rows.append({
+                'method': method_name,
+                'metric': 'client_drift',
+                'value': f"{agg['client_drift']:.6f}",
+                'std_dev': '',
+                'n_runs': len(histories),
+                'setting': setting_key
+            })
+
+            # Per-round accuracy rows
+            for r in range(N_ROUNDS):
+                round_accuracies = []
+                for hist in histories:
+                    if r < len(hist):
+                        round_accuracies.append(hist[r]['accuracy'])
+                if not round_accuracies:
+                    continue
+                mean_acc = float(np.mean(round_accuracies))
+                std_acc = float(np.std(round_accuracies, ddof=0)) if len(round_accuracies) > 1 else ''
+                all_rows.append({
+                    'method': method_name,
+                    'metric': f'accuracy_per_round_r{r}',
+                    'value': f"{mean_acc:.6f}",
+                    'std_dev': f"{std_acc:.6f}" if std_acc != '' else '',
+                    'n_runs': len(round_accuracies),
+                    'setting': setting_key
+                })
+
+    # Aggregate rows (empty setting) across all settings
+    for method_name in method_names:
+        # Collect all histories across all settings
+        all_method_histories: list[list[dict[str, float]]] = []
+        for setting_key, methods_data in all_settings_results.items():
+            all_method_histories.extend(methods_data[method_name])
+
+        if not all_method_histories:
+            continue
+
+        agg = aggregate_metrics(all_method_histories)
+
+        all_rows.append({
+            'method': method_name,
+            'metric': 'final_accuracy',
+            'value': f"{agg['final_accuracy']:.6f}",
+            'std_dev': '',
+            'n_runs': len(all_method_histories),
+            'setting': ''
+        })
+        all_rows.append({
+            'method': method_name,
+            'metric': 'accuracy_std',
+            'value': f"{agg['accuracy_std']:.6f}",
+            'std_dev': '',
+            'n_runs': len(all_method_histories),
+            'setting': ''
+        })
+        all_rows.append({
+            'method': method_name,
+            'metric': 'convergence_rounds',
+            'value': f"{agg['convergence_rounds']:.6f}",
+            'std_dev': '',
+            'n_runs': len(all_method_histories),
+            'setting': ''
+        })
+        all_rows.append({
+            'method': method_name,
+            'metric': 'client_drift',
+            'value': f"{agg['client_drift']:.6f}",
+            'std_dev': '',
+            'n_runs': len(all_method_histories),
+            'setting': ''
+        })
+
+    # Write results.csv
+    fieldnames = ['method', 'metric', 'value', 'std_dev', 'n_runs', 'setting']
+    with open(RESULTS_FILENAME, 'w', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(all_rows)

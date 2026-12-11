@@ -1,22 +1,51 @@
-"""Generate synthetic multiclass classification data partitioned across clients using a Dirichlet distribution to produce controllable statistical heterogeneity for the federated learning experiment."""
+"""Generate synthetic multiclass classification data and partition it across clients using a Dirichlet distribution to simulate non-IID statistical heterogeneity in a federated learning setting."""
+from parameters import N_CLIENTS, N_SAMPLES, N_FEATURES, N_CLASSES, CLASS_WEIGHTS, TEST_FRACTION
 import numpy as np
-GLOBAL_TEST_SIZE: int = 500
-DIRICHLET_CONCENTRATION_MIN: float = 0.01
-MIN_SAMPLES_PER_CLIENT: int = 10
-FEATURE_SCALE: float = 1.0
-LABEL_BIAS_SCALE: float = 2.0
-LABEL_NOISE_SCALE: float = 1.0
+from typing import Any
 
-def generate_noniid_data(num_clients: int, n_features: int, n_classes: int, alpha: float, samples_per_client_mean: int, samples_per_client_std: int, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Generate synthetic multiclass classification data partitioned across clients with Dirichlet-based non-IID heterogeneity.
+def generate_data(n_samples: int, n_features: int, n_classes: int, seed: int) -> tuple:
+    """Generate synthetic multiclass classification data. Returns a tuple (X, y) where X is a numpy array of shape (n_samples, n_features) containing feature values drawn from a standard normal distribution, and y is a numpy array of shape (n_samples,) with integer class labels in {0, 1, ..., n_classes-1}. Class labels are assigned according to the probability distribution given by CLASS_WEIGHTS from parameters.py. The function is deterministic for a given seed value: two calls with identical arguments produce identical arrays."""
+    rng = np.random.default_rng(seed)
+    X = rng.standard_normal(size=(n_samples, n_features))
+    weights = np.asarray(CLASS_WEIGHTS[:n_classes], dtype=np.float64)
+    weights = weights / weights.sum()
+    y = rng.choice(n_classes, size=n_samples, p=weights)
+    return (X, y)
 
-    For each client, draw a label from a class distribution obtained via np.random.Dirichlet([alpha]*n_classes), then generate feature vectors as class-conditional Gaussian samples (mean derived from a per-class bias scaled by LABEL_BIAS_SCALE, identity covariance scaled by FEATURE_SCALE, additive noise of std LABEL_NOISE_SCALE). The number of samples for each client is drawn from a normal distribution with mean samples_per_client_mean and std samples_per_client_std, clamped to be at least MIN_SAMPLES_PER_CLIENT.
+def dirichlet_partition(indices: np.ndarray, labels: np.ndarray, n_clients: int, alpha: float, seed: int) -> list:
+    """Partition data indices across clients using the Dirichlet distribution to simulate statistical heterogeneity. For each class label independently, a Dirichlet sample of dimension n_clients with concentration parameter alpha is drawn; samples for that class are then proportionally assigned to clients based on the Dirichlet proportions. Lower alpha values produce more heterogeneous (skewed) partitions. Returns a list of length n_clients where each element is a numpy array of sample indices (into the original dataset) assigned to that client. A client may receive zero samples if the Dirichlet draw assigns a negligible proportion. The function is deterministic for a given seed value."""
+    rng = np.random.default_rng(seed)
+    partitions: list[list[int]] = [[] for _ in range(n_clients)]
+    unique_classes = np.unique(labels)
+    for c in unique_classes:
+        class_mask = labels == c
+        class_indices = indices[class_mask]
+        proportions = rng.dirichlet(np.full(n_clients, alpha))
+        counts = np.floor(proportions * len(class_indices)).astype(int)
+        remainder = len(class_indices) - counts.sum()
+        if remainder > 0:
+            fractional_part = proportions * len(class_indices) - counts
+            top_clients = np.argsort(-fractional_part)[:remainder]
+            counts[top_clients] += 1
+        start = 0
+        for i in range(n_clients):
+            end = start + counts[i]
+            partitions[i].extend(class_indices[start:end].tolist())
+            start = end
+    return [np.array(p, dtype=int) for p in partitions]
 
-    Returns a list of length num_clients where each element is a tuple (X, y): X is an np.ndarray of shape (n_i, n_features) with float64 dtype, y is an np.ndarray of shape (n_i,) with integer dtype holding class labels in [0, n_classes). The alpha parameter controls the concentration of the Dirichlet distribution: lower values produce more heterogeneous partitions (fewer classes per client), alpha=1.0 yields approximately uniform partitions. The seed parameter is passed to a fresh np.random.Generator via np.random.default_rng(seed) so that two calls with the same arguments and seed produce identical output. An empty list is never returned when num_clients >= 1; however individual clients may end up with only a single class when alpha is very small."""
-    raise NotImplementedError
-
-def get_global_test_set(n_features: int, n_classes: int, size: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
-    """Generate a global test dataset that reflects the overall class distribution for evaluating federated models.
-
-    Returns a tuple (X_test, y_test) where X_test is an np.ndarray of shape (size, n_features) with float64 dtype and y_test is an np.ndarray of shape (size,) with integer dtype holding class labels in [0, n_classes). Features are drawn from class-conditional Gaussian distributions using the same generation logic as generate_noniid_data (per-class bias scaled by LABEL_BIAS_SCALE, identity covariance scaled by FEATURE_SCALE, noise std LABEL_NOISE_SCALE) but with a uniform class distribution (equal probability for each class) so the test set is representative of all classes. The seed parameter is passed to np.random.default_rng(seed) so that two calls with the same arguments and seed return identical arrays. The returned arrays are independent of any client partition."""
-    raise NotImplementedError
+def get_federated_dataset(alpha: float, seed: int) -> tuple:
+    """Generate a complete federated dataset by calling generate_data with the constants from parameters.py, splitting the data into train and test sets (test fraction given by TEST_FRACTION), and partitioning the training indices across N_CLIENTS clients via dirichlet_partition. Returns a tuple (X_train, y_train, X_test, y_test, client_partitions) where X_train is a numpy array of shape (n_train, n_features), y_train is a numpy array of shape (n_train,), X_test is a numpy array of shape (n_test, n_features), y_test is a numpy array of shape (n_test,), and client_partitions is a list of length N_CLIENTS where each element is a numpy array of indices into the training data. The function is deterministic for a given seed value."""
+    X, y = generate_data(N_SAMPLES, N_FEATURES, N_CLASSES, seed)
+    rng = np.random.default_rng(seed)
+    shuffled_indices = rng.permutation(N_SAMPLES)
+    n_test = int(N_SAMPLES * TEST_FRACTION)
+    test_indices = shuffled_indices[:n_test]
+    train_indices_orig = shuffled_indices[n_test:]
+    X_test = X[test_indices]
+    y_test = y[test_indices]
+    X_train = X[train_indices_orig]
+    y_train = y[train_indices_orig]
+    train_indices = np.arange(len(X_train))
+    client_partitions = dirichlet_partition(train_indices, y_train, N_CLIENTS, alpha, seed)
+    return (X_train, y_train, X_test, y_test, client_partitions)

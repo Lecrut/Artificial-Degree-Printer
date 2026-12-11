@@ -106,8 +106,8 @@ def test_the_chapter_of_the_task_is_checked_and_the_conclusions_need_the_abstrac
     (orch.workspace_dir / "thesis.md").write_text(
         "## Rozdział 3: Wyniki\nOkno miało 50 próbek.\n\n## Rozdział 4: Wnioski\nTeza się potwierdza.\n", encoding="utf-8"
     )
-    [finding] = typed_number_findings(orch.workspace_dir, "thesis.md#ch3")
-    assert "TYPED_PROJECT_NUMBER [thesis.md, Chapter 3]" in finding and typed_number_findings(orch.workspace_dir, "thesis.md#ch4") == []
+    [finding], _ = typed_number_findings(orch.workspace_dir, "thesis.md#ch3")
+    assert "TYPED_PROJECT_NUMBER [thesis.md, Chapter 3]" in finding and typed_number_findings(orch.workspace_dir, "thesis.md#ch4") == ([], [])
     assert "ABSTRACT_MISSING" in abstract_findings(orch.workspace_dir, h, "thesis.md#ch4")[0]
     assert abstract_findings(orch.workspace_dir, h, "thesis.md#ch3") == []
     abstract = {"pl": "Streszczenie.", "en": "Abstract.", "keywords_pl": ["detekcja"], "keywords_en": ["detection"]}
@@ -211,6 +211,22 @@ def test_a_number_joined_to_a_word_is_a_term_and_the_same_number_alone_is_a_valu
     assert typed_project_numbers("The experiment used 8 seeds.", values) == ["8 (= \\ref_ast{params.py:SEEDS})"]
 
 
+def test_numbering_is_a_place_and_a_small_whole_number_is_only_a_warning():
+    """03 of 10.12: `WEIGHT_VALUES = 2` failed chapter 2 on "Theorem 2" / "Case 2" to the end of the run; 01 failed
+    on "(2)" of a list and on the card game "Big 2" next to a citation (§LXVII.3)."""
+    from adk.tools.verification.literal_numbers import literature_numbers_without_pointer
+
+    values = {2.0: ["\\ref_ast{config.py:WEIGHT_VALUES}"], 500.0: ["\\ref_ast{config.py:N_EPISODES}"]}
+    assert typed_project_numbers("**Theorem 2 (Consistency).** \\emph{Case~2: Diagonal step.} Twierdzenie 2 i krok 2.", values) == []
+    small: list[str] = []
+    assert typed_project_numbers("Warunki: (1) każda para, (2) współczynnik. Agent grał 500 epizodów.", values, small=small) == [
+        "500 (= \\ref_ast{config.py:N_EPISODES})"]
+    assert small == ["2 (= \\ref_ast{config.py:WEIGHT_VALUES})"]
+    cited: list[str] = []
+    assert literature_numbers_without_pointer("Praca \\cite{patwa2026selfplay} bada grę Big 2.", small=cited) == [] and len(cited) == 1
+    assert literature_numbers_without_pointer("W \\cite{ozbek2026robustness} szum od 1\\% do 10\\%.", small=[]) != []  # a percent fails
+
+
 def test_a_writer_section_must_be_a_planned_chapter_or_a_numbered_subsection():
     """03 of 1.12: `### III. Methodology` and `A. Problem Formulation…` were appended as chapters of their own; the
     thesis grew to 15 chapters and `\\section{\\subsection{…}}` stopped the PDF (§LIII)."""
@@ -301,11 +317,11 @@ def test_math_formulas_never_trigger_typed_project_numbers_and_findings_quote_th
         "\\begin{equation}z_t = (x_t - \\mu)^2 / \\sigma^2\\end{equation}\n",
         encoding="utf-8",
     )
-    assert typed_number_findings(tmp_path, "thesis.md#ch3", parameters="params.py") == []
+    assert typed_number_findings(tmp_path, "thesis.md#ch3", parameters="params.py") == ([], [])
     (tmp_path / "thesis.md").write_text(
         "## Rozdział 3: Metodologia\nPróg detekcji ustawiono na 2.0 odchylenia standardowego.\n", encoding="utf-8"
     )
-    [finding] = typed_number_findings(tmp_path, "thesis.md#ch3", parameters="params.py")
+    [finding], _ = typed_number_findings(tmp_path, "thesis.md#ch3", parameters="params.py")
     assert "2.0 (= \\ref_ast{params.py:Z_THRESHOLD})" in finding and "Próg detekcji ustawiono na 2.0" in finding
 
 

@@ -73,7 +73,8 @@ def undefined_names(source: str, filename: str) -> list[tuple[int, str]]:
         return []
     proc = _run_tool(
         [ruff_bin, "check", "--isolated", "--select", "F821", "--output-format", "concise", "--stdin-filename", filename, "-"],
-        20, "Ruff", [], input=source,
+        # ruff reads and writes UTF-8; the locale default (cp1250) crashed 04 of 10.12 on a "≥" in a docstring (§LXVII.6)
+        20, "Ruff", [], input=source, encoding="utf-8",
     )
     return [(int(m.group(1)), m.group(2)) for m in _UNDEFINED.finditer(proc.stdout if proc else "")]
 
