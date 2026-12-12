@@ -41,6 +41,20 @@ def later_section(payload: dict[str, Any]) -> dict[str, Any] | None:
     return {"section_title": title, "section_content": body, "summary": f"Wrote {title}."}
 
 
+def with_author_changes(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """A writer's answer to a revision carrying the author's changes (`author_changes`, 12.12): the section written
+    anew with the author's words in it, so the old passages are gone and each replacement stands, as the write
+    checks. None without changes or without a section named in the call."""
+    changes = payload.get("author_changes") or []
+    found = _LATER_SECTION.search(str((payload.get("task") or {}).get("description") or ""))
+    if not changes or not found:
+        return None
+    title = f"{found.group(2)} {found.group(4)}"
+    kept = [str(c.get("replacement") or "") for c in changes if c.get("source") != "markup" and c.get("replacement")]
+    body = " ".join(kept) or "Rozdział rozwija tu omówione wcześniej zagadnienia."
+    return {"section_title": title, "section_content": body, "summary": f"Took the author's changes in {title}."}
+
+
 def _broken_plots(script: str) -> str:
     """The figures script whose declared function (same signature) raises when the harness runs it."""
     found = _PLOTS_DEF.search(script)
@@ -196,9 +210,14 @@ class SimulatedAgents:
         if agent == "author_feedback_triage":
             # Each note to the first chapter written so far, as the author asked (§LXIII).
             first = min((int(n) for n in payload.get("chapters") or {}), default=0)
+            # A comment is about the text of its own section (the harness keeps its place).
             return {"findings": [
                 {"type": "edit_section", "where": f"thesis.md#ch{first}", "problem": f"Autor: „{note}”", "fix": "Zrobić, o co prosi autor."}
                 for note in payload.get("author_notes") or [] if first
+            ] + [
+                {"type": "edit_section", "where": f"thesis.md#ch{str(c.get('section')).split('.')[0]}", "problem": f"Autor: „{c.get('comment')}”",
+                 "fix": "Zmienić ten fragment.", "comment": c.get("id")}
+                for c in payload.get("author_comments") or []
             ]}
         if agent == "redteam_critic_guard":
             return {"verdict": "ACCEPT", "findings": [], "summary": "The code, the results and the text agree."}
@@ -434,6 +453,8 @@ class SimulatedAgents:
         return self._writer(payload, first)
 
     def _writer(self, payload: dict[str, Any], first: bool) -> dict[str, Any]:
+        if taken := with_author_changes(payload):
+            return taken
         if section := later_section(payload):
             # 02 of 4.12: a later section of a chapter with `	imes` outside math; the check of the whole thesis must
             # place it (chapter, section, passage) and the repair revise that section alone (§LVI P3/P4).

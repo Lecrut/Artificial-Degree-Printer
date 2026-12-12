@@ -9,6 +9,8 @@ export const liveLabels = {
   board: 'Kolejka zadań',
   boardHint: (n: number) => `${n} zadań z task_queue.json`,
   columns: { TODO: 'do zrobienia', WAITING: 'czeka', IN_PROGRESS: 'w toku', DONE: 'gotowe', FAILED: 'padło' } as Record<string, string>,
+  blocked: 'zablokowane',
+  blockedHint: 'przebieg się zakończył, a te zadania nie ruszyły: czekały na coś, co nie powstało',
   repairing: (n: number) => `naprawa ${n}`,
   repairs: (n: number) => (n === 1 ? '1 naprawa' : n < 5 ? `${n} naprawy` : `${n} napraw`),
   overview: 'Przegląd',

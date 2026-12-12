@@ -14,7 +14,7 @@ from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import _RunState
 from adk.orchestration.run.author_import import BACK_MATTER, PREAMBLE, changed_parts, read_import, split_marked
 from adk.orchestration.run.gate_summary import directions_summary
-from adk.orchestration.run.pause import EXPORT_DIR, EXPORT_ZIP, IMPORT_DIR, PAUSE_FILE
+from adk.orchestration.run.pause import EXPORT_DIR, EXPORT_ZIP, IMPORT_DIR, PAUSE_COMMENTS, PAUSE_FILE, comment_findings, read_comments
 from adk.orchestration.run.send_back_scope import sections_at_fault
 from adk.orchestration.verification.factual_audit import pdf_error_section
 from adk.tools.building.thesis_layout import THESIS_LEVELS, _body_headings, _escape_latex_prose, _section_marks
@@ -139,8 +139,10 @@ def test_the_builder_revises_only_the_sections_a_requeued_task_names(tmp_path: P
     assert len(calls) == 1 and "ONLY section 3.2" in calls[0]
 
 
-def _pause(tmp_path: Path, answer: str, dropped: str | None):
+def _pause(tmp_path: Path, answer: str, dropped: str | None, review: list[dict[str, str]] | None = None):
     orch = _orch(tmp_path)
+    if review is not None:  # the viewer's review: comments and the changes of the text it read from the file
+        (orch.state_dir / PAUSE_COMMENTS).write_text(json.dumps(review), encoding="utf-8")
 
     def latex(_ws: Path) -> Path:
         path = orch.workspace_dir / "thesis.tex"
@@ -175,13 +177,19 @@ def test_continue_without_notes_resumes_with_no_work_and_the_export_was_ready(tm
         assert {"thesis.tex", "README.txt"} <= set(z.namelist()) and "XeLaTeX" in z.read("README.txt").decode("utf-8") and "%% adk:3.2" in z.read("thesis.tex").decode("utf-8")
 
 
+_CHANGE = {"section": "3.2", "passage": "Algorytm działa w czasie 0.91 s.", "replacement": "Algorytm działa w czasie liniowym, 0.91 s.", "source": "latex"}
+
+
 def test_the_authors_edit_and_note_become_author_tasks_on_their_sections(tmp_path: Path):
-    edited = _TEX.replace("w czasie 0.91 s.", "w czasie liniowym, 0.91 s.")
-    orch, state, sent, _ = _pause(tmp_path, "Wstęp jest za krótki.", dropped=edited)
+    """12.12: the viewer reads the dropped LaTeX into changes of the text; those, not the file's sections, are the
+    writer's task, and they ride on it to be checked at the write (`author_changes`)."""
+    edited = _TEX.replace("w czasie 0.91 s.", "w czasie liniowym, 0.91 s.").replace("Wstęp rozdziału.", "Inny wstęp.")
+    orch, state, sent, _ = _pause(tmp_path, "Wstęp jest za krótki.", dropped=edited, review=[_CHANGE])
     assert sent is True
     edit = next(t for t in state.tasks if t["target_node"] == "thesis.md#ch3")
     assert edit["by_author"] and edit["revise_sections"] == [2] and edit["task_id"].startswith("P1_")
-    assert "liniowym" in edit["description"]
+    assert "liniowym" in edit["description"] and "Inny wstęp" not in edit["description"]  # the file alone changes nothing
+    assert [c["id"] for c in edit["author_changes"]] == ["Z1"] and "may not refuse" in edit["description"]
     note = next(t for t in state.tasks if t["target_node"] == "thesis.md#ch1")  # the mock triage places it in ch1
     assert note["by_author"] and "Wstęp jest za krótki." in note["description"]
     h = orch._project_h()
@@ -207,6 +215,8 @@ def test_a_finished_run_resumed_with_the_authors_latex_and_notes_gets_their_task
     (folder / "exported.tex").write_text(_TEX, encoding="utf-8")
     (folder / "import.tex").write_text(_TEX.replace("0.91 s.", "0.91 s, a remisy liczymy osobno."), encoding="utf-8")
     (folder / "notes.json").write_text(json.dumps(["Brakuje liczby remisów."]), encoding="utf-8")
+    change = {**_CHANGE, "replacement": "Algorytm działa w czasie 0.91 s, a remisy liczymy osobno."}
+    (folder / "comments.json").write_text(json.dumps([change]), encoding="utf-8")
     state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[])
     assert orch._take_feedback_folder(state, folder) is True
     assert {t["target_node"] for t in state.tasks} == {"thesis.md#ch3", "thesis.md#ch1"}
@@ -224,3 +234,76 @@ def test_an_older_latex_without_marks_is_one_note_with_the_whole_change(tmp_path
     orch._take_feedback_folder(state, folder)
     [task] = state.tasks
     assert "+Algorytm działa w czasie 1 s." in task["description"]
+
+
+def test_a_general_note_on_the_method_fails_the_module_for_the_re_plan_with_the_authors_words(tmp_path: Path):
+    """11.12, review mode: „metoda jest bardzo słaba, bo jest niewiele lepsza niż losowa” is no writer's task — the
+    experiment as a whole (`where` empty) fails its entry module, which the re-plan takes with the note in its history."""
+    orch = _orch(tmp_path)
+    folder = tmp_path / "feedback"
+    folder.mkdir()
+    note = "Metoda jest bardzo słaba, bo jest niewiele lepsza niż losowa."
+    (folder / "notes.json").write_text(json.dumps([note]), encoding="utf-8")
+    orch._call_agent = lambda *_a, **_k: {"status": "ok", "output": {"findings": [
+        {"type": "change_method", "where": "", "problem": f"„{note}”", "fix": "Wzmocnij metodę i porównaj ją z losową."},
+    ]}}
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[])
+    assert orch._take_feedback_folder(state, folder) is True
+    assert state.tasks == [] and orch._failed_vertices() == ["src/experiment.py"]
+    assert any(note in str(e) for e in orch._project_h().vertices["src/experiment.py"].history)
+
+
+_COMMENT = {"section": "3.2", "passage": "Algorytm daje F1", "comment": "Napisz, z czym porównujesz F1."}
+
+
+def test_a_comment_on_a_passage_revises_only_its_section_with_the_authors_words(tmp_path: Path):
+    """11.12, comment mode: the author selects a passage in the viewer and comments it; the place is not guessed."""
+    orch = _orch(tmp_path)
+    folder = tmp_path / "feedback"
+    folder.mkdir()
+    (folder / "comments.json").write_text(json.dumps([_COMMENT, {"section": "x", "comment": "bez miejsca"}]), encoding="utf-8")
+    state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[])
+    assert orch._take_feedback_folder(state, folder) is True
+    [task] = state.tasks
+    assert task["target_node"] == "thesis.md#ch3" and task["by_author"] and task["revise_sections"] == [2]
+    assert "Napisz, z czym porównujesz F1." in task["description"] and "Algorytm daje F1" in task["description"]
+
+
+def test_a_comment_keeps_its_place_whatever_the_triage_says_and_none_is_lost(tmp_path: Path):
+    path = tmp_path / "comments.json"
+    path.write_text(json.dumps([_COMMENT, {"section": "3.1", "comment": "Za ogólnie."}, {"section": "5.1", "comment": "Brak wniosków."}]), encoding="utf-8")
+    comments = read_comments(path)
+    assert [c["id"] for c in comments] == ["C1", "C2", "C3"]
+    raw = [
+        {"type": "change_method", "where": "model.py", "problem": "p", "fix": "porównaj z baseline", "comment": "C1"},
+        {"type": "edit_section", "where": "thesis.md#ch1", "problem": "p", "fix": "f", "comment": "nie_ma"},
+    ]
+    found, unplaced = comment_findings(raw, comments, chapters={1, 3}, modules={"model.py"})
+    method, fallback = found
+    assert method["type"] == "change_method" and method["where"] == "model.py" and "Napisz, z czym" in method["problem"]
+    assert fallback["where"] == "thesis.md#ch3" and fallback["sections"] == ["1"] and "Za ogólnie." in fallback["problem"]
+    assert len(unplaced) == 1 and "Brak wniosków." in unplaced[0]  # chapter 5 is not written yet: for the final review
+
+
+def test_comments_given_on_the_pause_card_go_with_the_answer_and_continue_drops_them(tmp_path: Path):
+    orch, state, sent, _ = _pause_with_comments(tmp_path / "send", texts.PAUSE_SEND)
+    assert sent is True and [t["target_node"] for t in state.tasks] == ["thesis.md#ch3"]
+    assert not (orch.state_dir / PAUSE_COMMENTS).exists()
+    orch, state, sent, _ = _pause_with_comments(tmp_path / "continue", texts.PAUSE_CONTINUE)
+    assert sent is False and state.tasks == [] and not (orch.state_dir / PAUSE_COMMENTS).exists()
+
+
+def _pause_with_comments(tmp_path: Path, answer: str):
+    tmp_path.mkdir()
+    orch = _orch(tmp_path)
+    orch._thesis_latex = lambda _ws: None
+    orch._export_thesis = lambda: None
+    (orch.state_dir / PAUSE_FILE).write_text("{}", encoding="utf-8")
+    (orch.state_dir / PAUSE_COMMENTS).write_text(json.dumps([_COMMENT]), encoding="utf-8")
+    set_human_handler(lambda _q, _o: answer)
+    try:
+        state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[])
+        sent = orch._pause_if_requested(state)
+    finally:
+        set_human_handler(None)
+    return orch, state, sent, None

@@ -119,6 +119,20 @@ def test_a_results_chapter_waits_for_current_results():
     assert readiness(h, "thesis.md#ch4") == []
 
 
+def test_a_section_of_the_results_chapter_waits_for_current_results_too():
+    """11.12: only `chapter` vertices were checked; a task on one section (4.1) would run with no results.csv."""
+    from adk.hypergraph.build import build_from_plan
+    from tests.support.sample_research_project import _ENTRY, _GOOD
+
+    chapters = [{"index": 1, "title": "Wstęp", "focus": "cel"},
+                {"index": 4, "title": "Wyniki", "focus": "eksperyment", "sections": [{"title": "Tabela", "focus": "f1"}]}]
+    h, _ = build_from_plan(_GOOD, _ENTRY, [], chapters, ["f1"])
+    assert h.vertices["thesis.md#ch4.1"].kind == "section"
+    assert readiness(h, "thesis.md#ch4.1") == ["results.csv: the experiment has not produced current results"]
+    h.vertices["results.csv"].state = "verified"
+    assert readiness(h, "thesis.md#ch4.1") == []
+
+
 def test_a_test_waits_for_its_module_to_be_verified(tmp_path: Path):
     _orch_, h = _planned(tmp_path)
     h.vertices["core.py"].state = "impl"

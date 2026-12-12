@@ -916,18 +916,46 @@ PAUSE_DETAILS = (
 PAUSE_NO_EXPORT = "Pracy jeszcze nie ma albo nie dała się złożyć do LaTeX-a: możesz wpisać uwagi."
 
 
-def author_edited_part(part: str) -> str:
+def author_comment(section: str, passage: str, comment: str) -> str:
+    """The author's comment on a passage they selected in the viewer (comment mode), in their words."""
+    where = f"section {section}" if "." in section else f"the opening of chapter {section}"
+    quoted = f" on the passage “{passage}”" if passage else ""
+    return f"The author commented on {where}{quoted}: “{comment}”"
+
+
+def author_changed_part(part: str) -> str:
     where = f"section {part}" if "." in part else f"the opening of chapter {part} (before its first section)"
-    return f"The author edited {where} in the exported LaTeX by hand"
+    return f"The author replaced passages of {where} with their own words"
 
 
-def author_edit_fix(diff: str) -> str:
+def _author_change(c: dict[str, str]) -> str:
+    if c.get("source") == "markup":
+        return f"[{c['id']}] the LaTeX “{c['passage']}” became “{c['replacement']}” (carry it as the Markdown it was rendered from)"
+    if not c["replacement"]:
+        return f"[{c['id']}] delete “{c['passage']}”"
+    return f"[{c['id']}] “{c['passage']}” -> “{c['replacement']}”"
+
+
+def author_changes_fix(changes: list[dict[str, str]]) -> str:
     return (
-        "carry the author's change into thesis.md faithfully, in Markdown: their wording stays word for word; LaTeX "
-        "markup becomes the Markdown it was rendered from (\\textbf -> **, \\cite{k} -> [k]); a number of the results "
-        "the author typed or kept stays a `\\ref_*` pointer when it is that value. The change (unified diff of the "
-        f"exported LaTeX against the author's):\n{diff}"
+        "put each of the author's changes into thesis.md, with edits (Form C) of those passages. The author's text is "
+        "not up for discussion: you may not refuse it, leave it out or change what it says. You may only polish it so "
+        "it fits the sentence: punctuation, capital letters, typos, an ending; a value of the results stays its "
+        "`\\ref_*` pointer. The changes: " + " ; ".join(_author_change(c) for c in changes)
     )
+
+
+def author_changes_dropped(missing: list[dict[str, str]]) -> str:
+    return (
+        "Nothing of the answer was saved: the author's changes are not in the text, and the author's text must be "
+        "taken (only punctuation, capital letters, typos and endings may differ): "
+        + " ; ".join(_author_change(c) for c in missing) + "."
+    )
+
+
+AUTHOR_COMMENT_FIX = (
+    "change that passage as the comment asks, and only what it asks; the rest of the section stays as it is"
+)
 
 
 def author_section_task(target: str, findings: list[str]) -> str:

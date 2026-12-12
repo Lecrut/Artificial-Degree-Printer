@@ -85,4 +85,3 @@ Optional in any form: `"contract_change": {"reason": "<why a contracted signatur
 Do not include conversational filler or explanatory prose outside the JSON object.
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When writing a figure or plot function, read every experiment constant (file paths, thresholds, baselines, grid dimensions) from the parameters module at call time — never define a local constant or literal that shadows a value already declared in the plan's parameters interface, because a locally shadowed setting is invisible to the thesis and to the code auditor, and a global aggregate over a column that spans multiple settings produces an invalid baseline: match each row to its counterpart within the same setting before computing reductions.

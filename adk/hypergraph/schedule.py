@@ -34,7 +34,7 @@ def readiness(h: Hypergraph, vertex: str) -> list[str]:
     """Why `vertex` cannot be worked on yet (empty: it can). A module waits for the modules it uses to have an
     implementation (it is written against their σ, but runs on their code) and never builds on a failed one; a
     test waits for its module to be verified (2026-11-18: the tests of a failed qagent.py ran and were blamed for
-    it); a chapter waits for the results it cites, and for the code it cites."""
+    it); a chapter, and each of its sections, waits for the results it cites, and for the code it cites."""
     v = h.vertices[vertex]
     reasons: list[str] = []
     if v.kind in ("code", "entry"):
@@ -48,8 +48,14 @@ def readiness(h: Hypergraph, vertex: str) -> list[str]:
         module = h.tested_module(vertex)
         if module in h.vertices and h.vertices[module].state != "verified":
             reasons.append(f"{module} is not verified yet")
-    elif v.kind == "chapter":
-        for member, role in h.edges[f"N:{vertex}"].members.items():
+    elif v.kind in ("chapter", "section"):
+        # A section waits for what its chapter cites (11.12: a task on one section of the results chapter would have
+        # been written with no results.csv; only `chapter` was checked).
+        chapter = vertex if v.kind == "chapter" else next(
+            (e.id.partition(":")[2] for e in h.edges.values() if e.type == "N" and e.members.get(vertex) == "S"), None,
+        )
+        edge = h.edges.get(f"N:{chapter}")
+        for member, role in (edge.members.items() if edge else []):
             source = h.vertices.get(member)
             if role != "C" or source is None:
                 continue

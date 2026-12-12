@@ -84,12 +84,6 @@ Paths are relative to the workspace; subdirectories are created automatically.
 Optional in any form: `"contract_change": {"reason": "<why a contracted signature changes>"}`.
 Do not include conversational filler or explanatory prose outside the JSON object.
 
----
-
-## CONSOLIDATED EVOLUTIONARY INVARIANTS
-- **INVARIANT**: When an algorithmic or structural component has a governing property (complexity, range, count, amplitude), read it from the parameters module by its declared name rather than hardcoding a numeric argument, because a setting invisible to the plan cannot be cited in the thesis.
-- **INVARIANT**: When combining or comparing values from repeated experimental runs, align them on their shared experimental key (run index, seed, or setting combination) rather than on positional index in separate collections, because row order is not guaranteed across sources.
-- **INVARIANT**: When a function receives a collection whose elements carry individual semantics as described in its contract, process each element at the granularity the contract specifies rather than pooling or re-indexing, because downstream callers and tests rely on that granularity.
-- **INVARIANT**: When assembling arrays before passing them to a method with a specific dimensionality requirement, inspect both the callee's expected shape and the caller's actual produced shape and reshape to match before the call, because stacking independently shaped arrays can introduce or collapse axes.
-
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When a planned docstring describes the mechanism a method must use (e.g. a threshold comparison, a per-instance seed derivation), verify that every line of the implementation exercises that mechanism as described, not just that the method produces a result — because the audit checks whether the code computes what the docstring claims, and a passing test suite may not cover the semantic contract the plan promises.
+- **RULE**: When a numeric or configuration constant appears as a literal in a function body or argument position, trace it back to the parameters module and import the corresponding named constant instead of hardcoding the value — even when the literal matches the parameter's current value, because the parameter's presence in the module is the contract that the code reads it, and a literal breaks the citation chain regardless of correctness at runtime.

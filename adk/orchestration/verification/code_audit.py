@@ -8,7 +8,13 @@ Its findings are opinions until code stands behind them: a known type, and a fun
 later reading of the module closes it: `fixed`, or `withdrawn` with a reason. The next reading gets the open findings
 to judge first, so the audit converges instead of drawing a new opinion each round. Before, a vertex was blocked once
 per run and its later findings were warnings (§XI B0): 02 of 6.12 lost "F1 is computed with a z-score threshold on
-probabilities" that way, and the thesis reported F1 = 0."""
+probabilities" that way, and the thesis reported F1 = 0.
+
+It did not converge either (11.12): fedavg.py of 04 got 13 findings in a row, "read mu from the parameters" and "mu
+from the parameters breaks FedAvg" by turns, and a quarter of all failed verdicts were the auditor's. So the findings
+of a module fail its task for `BLOCKING_READINGS` readings (per planned interface); after that they are still judged,
+but as warnings. A `setting_outside_parameters` blocks only where the harness counted a number of the module outside
+the parameters: a setting no code reads is a fault of the plan, not of the module (03: core.py and GRID_SIZE)."""
 
 from __future__ import annotations
 
@@ -31,6 +37,7 @@ CODE_AUDIT_TYPES = (
     "setting_outside_parameters",
 )
 AUDIT_SOURCE_CHARS = 12000  # of the module and of each of its tests
+BLOCKING_READINGS = 2  # readings of a module, under one planned interface, whose open findings fail its task
 _CLOSED = ("fixed", "withdrawn")
 _AUDITED_FILE = re.compile(r"^CODE_AUDIT \w+ \[(\S+?\.py) > ")  # `texts.code_audit_finding`
 
@@ -137,13 +144,16 @@ class CodeAuditMixin:
         # 'alpha=0.1;gamma=0.9'" open through two redesigns that no longer said so, and the findings only grew.
         plan = hashlib.sha256(planned.encode("utf-8")).hexdigest()[:16]
         plans: dict[str, str] = self.__dict__.setdefault("_code_audit_plan", {})
-        if ledger.get(module) and plans.get(module, plan) != plan:
-            self.logger.log_event("CODE_AUDIT_RESET", task_id=task.get("task_id"), file=module, dropped=[f["text"] for f in ledger[module]])
-            ledger[module] = []
+        readings: dict[str, int] = self.__dict__.setdefault("_code_audit_readings", {})
+        if plans.get(module, plan) != plan:
+            readings[module] = 0
+            if ledger.get(module):
+                self.logger.log_event("CODE_AUDIT_RESET", task_id=task.get("task_id"), file=module, dropped=[f["text"] for f in ledger[module]])
+                ledger[module] = []
         plans[module] = plan
         still = list(ledger.get(module, []))
         if seen.get(module) == fingerprint:
-            return [f["text"] for f in still], []
+            return self._audit_verdict(module, [f["text"] for f in still], [])
         seen[module] = fingerprint
         parameters = str(plan_setting(h, blueprint, "parameters"))
         numbers = numbers_outside_parameters(source) if module != parameters else []
@@ -179,16 +189,27 @@ class CodeAuditMixin:
         closed = [f["id"] for f in still if verdicts.get(f["id"]) in _CLOSED]
         still = [f for f in still if f["id"] not in closed]  # an open finding left without a verdict stays open
         numbering = self.__dict__.setdefault("_code_audit_ids", {})
+        unbacked: list[str] = []  # a setting the harness counted no number for: the plan's fault, a warning
         for f in _usable_findings(output, module, {module: source, **tests}):
-            if f["text"] not in [s["text"] for s in still]:
+            if f["type"] == "setting_outside_parameters" and not numbers:
+                unbacked.append(f["text"])
+            elif f["text"] not in [s["text"] for s in still]:
                 numbering[module] = numbering.get(module, 0) + 1
                 still.append({**f, "id": f"A{numbering[module]}"})
         ledger[module] = still
+        if still:
+            readings[module] = readings.get(module, 0) + 1
         self.logger.log_event(
             "CODE_AUDITED", task_id=task.get("task_id"), file=module, findings=[f["text"] for f in still], closed=closed, withdrawn=withdrawn,
-            open=still, last_id=numbering.get(module, 0), plan=plan,
+            open=still, last_id=numbering.get(module, 0), plan=plan, readings=readings.get(module, 0), unbacked=unbacked,
         )
-        return [f["text"] for f in still], withdrawn
+        return self._audit_verdict(module, [f["text"] for f in still], [*withdrawn, *unbacked])
+
+    def _audit_verdict(self, module: str, open_findings: list[str], warnings: list[str]) -> tuple[list[str], list[str]]:
+        """(blocking, warnings): the open findings block for the first `BLOCKING_READINGS` readings, then warn."""
+        if self.__dict__.get("_code_audit_readings", {}).get(module, 0) > BLOCKING_READINGS:
+            return [], [*warnings, *open_findings]
+        return open_findings, warnings
 
     def _restore_code_audit_state(self) -> None:
         """The open findings and their numbering, from the run's history on resume: they lived only in memory, so a
@@ -199,10 +220,12 @@ class CodeAuditMixin:
         ledger: dict[str, list[dict[str, str]]] = {}
         numbering: dict[str, int] = {}
         plans: dict[str, str] = {}
+        readings: dict[str, int] = {}
         for e in events:
             if e.get("event") == "CODE_AUDITED" and isinstance(e.get("open"), list):
                 ledger[str(e.get("file"))] = [f for f in e["open"] if isinstance(f, dict)]
                 numbering[str(e.get("file"))] = int(e.get("last_id") or 0)
+                readings[str(e.get("file"))] = int(e.get("readings") or 0)
                 if e.get("plan"):
                     plans[str(e.get("file"))] = str(e["plan"])
             elif e.get("event") == "CODE_AUDIT_RESET":
@@ -210,3 +233,4 @@ class CodeAuditMixin:
         self._code_audit_open = {m: f for m, f in ledger.items() if f}
         self._code_audit_ids = numbering
         self._code_audit_plan = plans
+        self._code_audit_readings = readings

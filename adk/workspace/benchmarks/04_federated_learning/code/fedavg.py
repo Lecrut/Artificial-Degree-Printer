@@ -1,54 +1,48 @@
-"""Implement the FedAvg baseline algorithm by orchestrating server rounds with standard weighted averaging of client models, without any proximal term."""
+"""Implements the FedAvg algorithm: server broadcasts weights, selected clients train locally with no proximal term (mu=0), server averages results, simulating stragglers."""
 import numpy as np
-from parameters import N_CLIENTS, N_ROUNDS, N_SEEDS
-from server import Server
-from client import Client
-from straggler import select_participating_clients
+import numpy.typing as npt
+from academic_blueprint import N_FEATURES, N_CLASSES, ROUNDS, LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE
+from local_trainer import train_local
+from server import aggregate, select_participants, compute_mean_gradient_norm, compute_weight_variance
 
-_FEDAVG_MU: float = 0.0
-
-def run_fedavg(data_partition: list, test_data: tuple, straggler_fraction: float, seed: int) -> list:
-    """Run the full FedAvg federated training loop for N_ROUNDS rounds.
-
-    Args:
-        data_partition: List of per-client data splits; each element is (x_i, y_i).
-        test_data: Tuple (test_x, test_y) for evaluating the global model each round.
-        straggler_fraction: Fraction of clients that drop out each round.
-        seed: Integer random seed governing client permutation and straggler selection.
-
-    Returns:
-        The server's round_history: a list of N_ROUNDS dicts with keys
-        'round', 'accuracy', 'n_participating', 'drift'.
-    """
-    test_x, test_y = test_data
-    rng = np.random.default_rng(seed)
-    client_seed_map = rng.permutation(N_CLIENTS)
-    clients: list = []
-    for i in range(N_CLIENTS):
-        x_i, y_i = data_partition[i]
-        clients.append(Client(client_id=i, x=x_i, y=y_i))
-    server = Server(n_clients=N_CLIENTS, clients=clients)
-    server.initialize_global_model()
-    round_history: list = []
-    for round_idx in range(N_ROUNDS):
-        participating = select_participating_clients(N_CLIENTS, straggler_fraction, int(client_seed_map[round_idx % len(client_seed_map)]))
-        g_coef = server.global_coef
-        g_intercept = server.global_intercept
-        client_models: list = []
-        for i in range(N_CLIENTS):
-            if i in participating:
-                if g_coef is not None and g_intercept is not None:
-                    coef, intercept = clients[i].train_local(g_coef, g_intercept, _FEDAVG_MU)
-                    client_models.append((coef, intercept))
-                else:
-                    client_models.append(None)
-            else:
-                client_models.append(None)
-        weights = [float(len(data_partition[i][0])) if i in participating else 0.0 for i in range(N_CLIENTS)]
-        server.run_round(client_models, weights)
-        coef_g, intercept_g = server.get_global_model()
-        if coef_g is not None and intercept_g is not None:
-            acc = float(np.mean(server.evaluate((coef_g, intercept_g), test_x, test_y)))
-            server.round_history[-1]['accuracy'] = acc
-        round_history = server.get_round_history()
-    return round_history[:N_ROUNDS]
+def run_fedavg(client_data: list, straggler_prob: float, seed: int) -> dict:
+    """Runs the FedAvg federated learning algorithm for ROUNDS communication rounds over clients whose data is provided in client_data. Each element of client_data is a dict with keys 'X' (numpy float64 array of shape (n_i, N_FEATURES), the local features) and 'y' (numpy int64 array of shape (n_i,), local integer class labels in [0, N_CLASSES-1]), as produced by data_generator.generate_clients. The algorithm proceeds as follows for each round: (1) call server.select_participants with len(client_data), straggler_prob, and a seed derived deterministically from the input seed and the round index (e.g. seed + round_index) to obtain the list of participating client indices; (2) for each participating client, call local_trainer.train_local with that client's X, y, the current global weight matrix (initially zeros of shape (N_FEATURES, N_CLASSES)), mu=0.0, lr=LEARNING_RATE, local_epochs=LOCAL_EPOCHS, batch_size=BATCH_SIZE, and a per-client seed derived deterministically from the input seed, round index, and client index; (3) call server.aggregate on the returned weight arrays and sample counts to obtain the new global weights; (4) record the loss per round as the mean of the losses returned by participating clients; (5) compute and store the inter-round weight delta and weight variance using server functions. Two calls with identical arguments (same client_data, straggler_prob, seed) produce identical outputs. If no clients participate in a round, the global weights remain unchanged and the round loss is recorded as float('inf'). The return value is a dict with exactly the following keys: 'rounds' — a list of ROUNDS floats, each being the mean training loss across participating clients in that round (float('inf') if no client participated), ordered by round index from 0 to ROUNDS-1; 'final_loss' — a float equal to the last finite loss found by scanning rounds in reverse order (float('inf') if all rounds are inf); 'mean_gradient_norm' — a non-negative float equal to the result of server.compute_mean_gradient_norm on the full list of inter-round weight deltas (shape (N_FEATURES, N_CLASSES) each), computed over all rounds after the first; 'weight_variances' — a list of ROUNDS floats, each element being the result of server.compute_weight_variance between the global weights after round t and round t-1; the first element (round 0) is 0.0 since there is no prior global state. Edge cases: if client_data is empty, returns a dict with rounds=[inf]*ROUNDS, final_loss=inf, mean_gradient_norm=0.0, weight_variances=[0.0]*ROUNDS. If straggler_prob=1.0 all clients drop out every round and the same degenerate result occurs."""
+    if len(client_data) == 0:
+        return {'rounds': [float('inf')] * ROUNDS, 'final_loss': float('inf'), 'mean_gradient_norm': 0.0, 'weight_variances': [0.0] * ROUNDS}
+    global_weights = np.zeros((N_FEATURES, N_CLASSES), dtype=np.float64)
+    rounds: list = []
+    weight_variances: list = []
+    weight_updates: list = []
+    prev_weights: np.ndarray | None = None
+    for round_idx in range(ROUNDS):
+        participants = select_participants(len(client_data), straggler_prob, seed + round_idx)
+        if not participants:
+            rounds.append(float('inf'))
+            weight_variances.append(0.0)
+            if prev_weights is None:
+                prev_weights = global_weights.copy()
+            continue
+        models: list = []
+        sample_counts: list = []
+        losses: list = []
+        for client_idx in participants:
+            client = client_data[client_idx]
+            X: npt.NDArray[np.float64] = client['X']
+            y: npt.NDArray[np.int64] = client['y']
+            client_seed = seed * 1000003 + round_idx * 10007 + client_idx
+            new_weights, loss = train_local(X, y, global_weights, 0.0, LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE, client_seed)
+            models.append(new_weights)
+            sample_counts.append(len(X))
+            losses.append(loss)
+        global_weights = aggregate(models, sample_counts)
+        round_loss = float(np.mean(losses)) if losses else float('inf')
+        rounds.append(round_loss)
+        if prev_weights is None:
+            weight_variances.append(0.0)
+        else:
+            weight_variances.append(compute_weight_variance(global_weights, prev_weights))
+            weight_updates.append(global_weights - prev_weights)
+        prev_weights = global_weights.copy()
+    mean_gradient_norm = compute_mean_gradient_norm(weight_updates)
+    final_loss = next((x for x in reversed(rounds) if x < float('inf')), float('inf'))
+    return {'rounds': rounds, 'final_loss': final_loss, 'mean_gradient_norm': mean_gradient_norm, 'weight_variances': weight_variances}

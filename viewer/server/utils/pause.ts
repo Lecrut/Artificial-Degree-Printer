@@ -1,6 +1,7 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { importExtension, importProblem } from '#shared/utils/authorImport'
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { checkComments } from '#shared/utils/thesisComments'
+import { feedbackFile } from './authorFeedback'
 import { liveQuestion } from './human'
 import { launchStatus } from './launcher'
 import { liveTask, sandboxOf } from './live'
@@ -37,21 +38,21 @@ export async function exportedThesis(task: string): Promise<Buffer> {
   return zip
 }
 
-/** The author's edited LaTeX (`.tex` or the zip), the only file of `state/author_import/`; read when they answer. */
-export async function saveImport(task: string, name: string, data: Buffer): Promise<void> {
+/** The author's review for the paused run, read when they answer: the comments (`state/author_comments.json`) and
+ *  the corrected LaTeX uploaded for the review, the only file of `state/author_import/`. */
+export async function saveReview(task: string, raw: unknown, fileId: string | null): Promise<void> {
   await pauseWaiting(task)
-  const problem = importProblem(name, data.length)
-  if (problem) throw createError({ statusCode: 400, statusMessage: `The file cannot be imported (${problem})` })
+  const comments = checkComments(raw)
+  if (!comments) throw createError({ statusCode: 400, statusMessage: 'comments must be a list' })
+  const path = stateOf(task, 'author_comments.json')
+  await writeFile(`${path}.tmp`, JSON.stringify(comments), 'utf-8')
+  await rename(`${path}.tmp`, path)
   const folder = stateOf(task, 'author_import')
   await rm(folder, { recursive: true, force: true })
-  await mkdir(folder, { recursive: true })
-  const path = join(folder, `import${importExtension(name)}`)
-  await writeFile(`${path}.part`, data)
-  await rename(`${path}.part`, path)
-}
-
-/** The dropped file taken back before the answer. */
-export async function removeImport(task: string): Promise<void> {
-  await pauseWaiting(task)
-  await rm(stateOf(task, 'author_import'), { recursive: true, force: true })
+  const file = fileId ? await feedbackFile(fileId) : null
+  if (fileId && !file) throw createError({ statusCode: 400, statusMessage: 'The uploaded file is gone; drop it again' })
+  if (file) {
+    await mkdir(folder, { recursive: true })
+    await copyFile(file, join(folder, basename(file)))
+  }
 }

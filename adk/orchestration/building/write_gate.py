@@ -19,6 +19,7 @@ from adk.tools.building import edit_ast_node
 from adk.tools.building.ast_editor import MODULE_ALIASES, declared_names, split_existing_symbols, whole_module_loss
 from adk.orchestration.building.document_write import DocumentWriteMixin, _chapters_lost
 from adk.orchestration.building.import_hints import importable_names, own_declarations
+from adk.orchestration.run.author_changes import missing_changes
 from adk.tools.verification.ref_compiler import escaped_newlines
 from adk.tools.verification.test_runner import undefined_names
 from adk.orchestration.common import (
@@ -74,6 +75,7 @@ class WriteGateMixin(DocumentWriteMixin):
             self._enforce_spec_on_write(originals, llm_output)  # σ in the project hypergraph is the contract (A5)
             self._reject_undefined_names(originals)
             self._reject_escaped_newlines(originals)
+            self._reject_dropped_author_changes(originals, (writer or {}).get("author_changes") or [])
         except MaterializationError:
             for dest, before in originals.items():
                 if before is None:
@@ -81,7 +83,18 @@ class WriteGateMixin(DocumentWriteMixin):
                 else:
                     dest.write_text(before, encoding="utf-8")
             raise
-        self._record_written(node_path, originals, writer)
+        self._record_written(node_path, originals, {k: v for k, v in (writer or {}).items() if k != "author_changes"} or None)
+
+    def _reject_dropped_author_changes(self, originals: dict[Path, str | None], changes: list[dict[str, str]]) -> None:
+        """The author's changes of the text are taken, never judged (12.12): an answer of their section's writer that
+        leaves one out is not saved, and the writer gets it back with the change it dropped."""
+        thesis = (self.workspace_dir / THESIS_FILE).resolve()
+        if not changes or thesis not in {dest.resolve() for dest in originals} or not thesis.is_file():
+            return
+        before = next(b for dest, b in originals.items() if dest.resolve() == thesis) or ""
+        if missing := missing_changes(before, thesis.read_text(encoding="utf-8", errors="replace"), changes):
+            self.logger.log_event("AUTHOR_CHANGES_DROPPED", changes=[c["id"] for c in missing])
+            raise MaterializationError(texts.author_changes_dropped(missing))
 
     def _reject_undefined_names(self, originals: dict[Path, str | None]) -> None:
         """Code that uses a name it never defines or imports is not saved (F821 at the write, like a syntax error).

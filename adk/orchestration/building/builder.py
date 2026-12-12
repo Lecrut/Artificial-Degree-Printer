@@ -16,6 +16,7 @@ from adk.hypergraph.model import section_id
 from adk.hypergraph.oracles import stub_functions
 from adk.hypergraph.schedule import CONTENT_STATE
 from adk.orchestration import agent_texts as texts
+from adk.orchestration.run.author_changes import changes_of_section
 from adk.tools.verification.results_format import SETTING, row_key
 from adk.core.models import read_json_state
 from adk.orchestration.common import (
@@ -236,8 +237,11 @@ class BuildingMixin:
             given = task.get("revise_sections")
             named = [k for k in given if 1 <= k <= len(sections)] if isinstance(given, list) else sections_named(base, chapter_no, len(sections))
             if not named:
-                payload = {**builder_payload, "task": {**builder_payload["task"], "description": base + texts.REVISE_CHANGED_SECTIONS_ONLY}}
-                return self._answer_and_write(agent_md, payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
+                changes = changes_of_section(task.get("author_changes") or [], chapter_no, None)
+                payload = {**builder_payload, "task": {**builder_payload["task"], "description": base + texts.REVISE_CHANGED_SECTIONS_ONLY},
+                           **({"author_changes": changes} if changes else {})}
+                whole = {**writer, "author_changes": changes}
+                return self._answer_and_write(agent_md, payload, model_tier, node_path, task, whole, rejected_outputs, agent_id)
             plan = [
                 (k, texts.revise_section_task(base, f"{chapter_no}.{k}", sections[k - 1]["title"], self._author_edited(str(node_id), k)))
                 for k in named
@@ -255,12 +259,16 @@ class BuildingMixin:
         llm_res: dict[str, Any] = {}
         for k, description in plan:
             document = full_target.read_text(encoding="utf-8") if full_target.exists() else ""
+            # The author's changes of this section: given to the writer and checked at the write (`author_changes`).
+            changes = changes_of_section(task.get("author_changes") or [], chapter_no, k)
             payload = {
                 **builder_payload,
                 "task": {**builder_payload["task"], "description": description},
                 "existing_content": _document_context(document, description, str(node_id)) if len(document) > 1500 else document,
+                **({"author_changes": changes} if changes else {}),
             }
-            llm_res = self._answer_and_write(agent_md, payload, model_tier, node_path, task, writer, rejected_outputs, agent_id)
+            of_section = {**writer, "author_changes": changes}
+            llm_res = self._answer_and_write(agent_md, payload, model_tier, node_path, task, of_section, rejected_outputs, agent_id)
             self._section_written(str(node_id), k, writer)
         return llm_res
 

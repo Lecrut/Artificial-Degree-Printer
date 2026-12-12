@@ -4,6 +4,7 @@ import type { CallsFocus } from '#shared/types/calls'
 import { thesisWritten } from '#shared/utils/authorImport'
 import { humanExchanges } from '#shared/utils/human'
 import { STOPPED_STATUSES } from '#shared/utils/live'
+import { commentsKey } from '#shared/utils/thesisComments'
 import { labels } from '~/utils/labels'
 
 const { task, events, hypergraph, queue, traceStamp, connected, loaded, failed, reconnect, summary, at } = useLiveRun()
@@ -13,6 +14,8 @@ const running = computed(() => summary.value?.status === 'RUNNING')
 // „Eksportuj i wstrzymaj” once there is text to export: an empty thesis has nothing to download or correct.
 const written = computed(() => thesisWritten(events.value))
 provideRunGoing(running)
+// The comment draft of this run (thesis tab), sent with the pause card.
+const comments = computed(() => (summary.value && at.value ? commentsKey(at.value.task, summary.value.started) : null))
 const tab = ref('overview')
 const focusCalls = ref<CallsFocus | null>(null)
 // One side panel at a time: a new run (`?launch=1`, the old /launch address), the console of `main.py` (`?console=1`,
@@ -89,13 +92,14 @@ function showCalls(next: CallsFocus) {
             <LiveStoppedAlert v-if="STOPPED_STATUSES.has(summary.status)" :task="task" :status="summary.status" :events="events" />
             <RunHeader :summary="summary" :at="at" />
             <v-row>
-              <v-col cols="12" lg="4"><LiveNowCard :events="events" :running="running" /></v-col>
-              <v-col cols="12" lg="8"><LiveTaskBoard :queue="queue" :events="events" /></v-col>
+              <!-- "Teraz" above the board until xl: side by side, the five columns of the board did not fit. -->
+              <v-col cols="12" xl="4"><LiveNowCard :events="events" :running="running" /></v-col>
+              <v-col cols="12" xl="8"><LiveTaskBoard :queue="queue" :events="events" /></v-col>
             </v-row>
           </div>
         </v-tabs-window-item>
         <v-tabs-window-item value="questions">
-          <LiveQuestionsPanel :question="question" :task="questionTask" :history="history" :sending="sending" :error="answerError" @answer="answer" />
+          <LiveQuestionsPanel :question="question" :task="questionTask" :history="history" :sending="sending" :error="answerError" :comments-key="comments" @answer="answer" />
         </v-tabs-window-item>
         <v-tabs-window-item value="timeline"><TimelineRunTimeline :events="events" :at="at" newest-first @show-calls="showCalls" /></v-tabs-window-item>
         <v-tabs-window-item value="graph">
@@ -103,7 +107,7 @@ function showCalls(next: CallsFocus) {
         </v-tabs-window-item>
         <v-tabs-window-item value="agents"><AgentsPanel :at="at" :focus="focusCalls" :live-stamp="traceStamp" /></v-tabs-window-item>
         <!-- The thesis and the files are read again with every batch of events, only while their tab is open. -->
-        <v-tabs-window-item value="thesis"><LiveThesisPanel :at="at" :stamp="tab === 'thesis' ? events.length : 0" /></v-tabs-window-item>
+        <v-tabs-window-item value="thesis"><LiveThesisPanel :at="at" :stamp="tab === 'thesis' ? events.length : 0" :comments-key="comments" :active="tab === 'thesis'" /></v-tabs-window-item>
         <v-tabs-window-item value="files"><FilesPanel :at="at" :hypergraph="hypergraph" :stamp="tab === 'files' ? events.length : 0" /></v-tabs-window-item>
       </v-tabs-window>
     </template>

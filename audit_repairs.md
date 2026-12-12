@@ -7038,3 +7038,27 @@ Kolejność: N1, N7, N8 (małe, bez ryzyka) → N5, N6 (fałszywe porażki i ła
 - **N2** bez nowego agenta: `plan_change_guard.md` dostał werdykt `TEST` (tylko gdy dostaje test) i zmianę interfejsu zależności (tylko gdy dostaje zależności); `change._arbitrate` (`KEEP` = `CODE`) woła go także dla błędów wykonania i asercji: ten sam (niemechaniczny) błąd po naprawie autora na wierzchołku code/entry/test → jedno pytanie na (moduł, sygnaturę) z interfejsem, zależnościami, `critic_warnings`, testem i kodem. `AMEND` (moduł lub jego zależność, przez `_apply_amendment`, `SPEC_AMENDED rule=ARBITER`) i `TEST` dają jedną dodatkową próbę na wskazanym pliku (autor zależności / tester, z notatką `arbiter_note`); `CODE` zostaje w historii wierzchołka bez zmiany budżetu. Zdarzenia `ARBITER_VERDICT` / `ARBITER_UNANSWERED`.
 - **N4** `repair.py`: po werdykcie `failed_agent` = autor wskazanego pliku; przy `AMEND` ewolucja pominięta. `_report_harness_bug`: `REPAIR_STUCK` (wina agenta) tylko, gdy wszystkie linie sygnatury to asercje; reguła prozy pisarza, która nie pomogła, idzie już jako `HARNESS_BUG_REPORTED` (dawniej `prose_rule` → zawsze agent).
 - Testy: `test_write_gate` (locale), `test_cabbage_provider` (overflow), `test_agent_creation_splitting_and_mutation` (validator), `test_thesis_writing_material` (numeracja, małe liczby), `test_results_with_settings` (składniki ustawień), `replanning/test_failure_arbiter.py` (AMEND zależności, TEST, odmowa modułu spoza zależności).
+
+# §LXVIII. Audyt XXXVIII — przebieg 11.12 (01–04) (2026-12-11)
+
+## §LXVIII.1. Diagnoza
+- Wszystkie cztery przebiegi skończyły `REPLAN_EXHAUSTED`. 01 i 04 ucięty twardym limitem 6 przeplanowań, choć każda runda dokładała zweryfikowane wierzchołki (01: 17 → 19 → 20 → 21; 04: 14 → 17 → 20 → 21). 02 i 03 stanęły naprawdę (3 rundy bez nowego wierzchołka).
+- Odsetek zadań za pierwszym razem spadł do 10–32% (wcześniej 50–75%), wywołań na zweryfikowany wierzchołek 2–4× więcej. Werdykty FAIL z `CODE_AUDIT` (9.12 → 11.12): 01 10 → 26, 02 6 → 20, 03 10 → 18, 04 0 → 35. Od 8.12 uwaga blokuje do zamknięcia, od 10.12 audytor dostaje planowany interfejs.
+- Audytor nie zbiega: `fedavg.py` (04) 13 uwag na jedną funkcję, „mu z parametrów” i „mu z parametrów łamie FedAvg” na zmianę; „nieużywany import, nieszkodliwy” jako blokada. 03: `core.py` blokowany za `GRID_SIZE` z `config.py`, którego nikt nie czyta (wada planu). `HARNESS_BUG_REPORTED` 25× na tych regułach.
+- Kaskada na pracę: rozdziały padają na `\ref_ast{parameters.py:X}: no code of the experiment reads…`, gdy moduł eksperymentu wisi na audycie; w 02 także wskaźniki na symbole usunięte przy przeprojektowaniu (`FREQ_LOW`, 33×) i obce litery (20×).
+
+## §LXVIII.2. Wdrożone 11.12
+- `replan.py`: bez `MAX_REPLANS`; jedyny limit to `REPLANS_WITHOUT_PROGRESS = 3` (wierzchołków jest skończenie wiele).
+- `code_audit.py`: `BLOCKING_READINGS = 2` — otwarte uwagi modułu blokują przez 2 czytania z otwartymi uwagami na jeden planowany interfejs, potem są ostrzeżeniami (nadal oceniane; licznik `readings` w `CODE_AUDITED`, odtwarzany przy wznowieniu, zerowany nowym interfejsem). `setting_outside_parameters` bez liczby policzonej przez `numbers_outside_parameters` → ostrzeżenie (`unbacked`).
+- Viewer: tablica kolejki pokazuje `vertex`, wykrzyknik z powodem `TASK_WAITING`, po końcu przebiegu kolumna „zablokowane”; „Teraz” nad kolejką poniżej `xl`.
+- Testy: `test_code_auditor` (blokada przez 2 czytania, ostrzeżenie bez policzonej liczby), `test_replan_of_failed_vertices` (bez twardego limitu).
+
+## §LXVIII.3. Otwarte
+- ~~Reguła „rozdział czeka na wyniki” obejmuje tylko `chapter`~~ — wdrożone 11.12: `schedule.readiness` sprawdza podrozdział przez worek `N:` jego rozdziału (test `test_a_section_of_the_results_chapter_waits_for_current_results_too`).
+- Tryb krytyki pracy i naprawiania (następny krok).
+
+## §LXVIII.4. Recenzja pracy w viewerze (11.12)
+- Zgłoszenie: krytyka pracy ma iść albo przez pobrany i poprawiony LaTeX (było, §LXIII), albo jak komentarze w Google Docs: podświetlone fragmenty z komentarzami, uwagi ogólne, tryb recenzenta (zaznaczasz i od razu komentujesz), przeciągnij-i-upuść poprawionej pracy w tym samym widoku. Pierwsza wersja (przycisk „Komentuj” + okno modalne) odrzucona przez autora.
+- Viewer: pasek „Recenzja pracy” nad pracą, podświetlenia `<mark>` z dymkami, dymek przy zaznaczeniu, lista obok; jeden szkic recenzji `{ comments, file }` na serwerze per przebieg (`commentsKey` = zadanie + start), wspólny dla zakładki Praca, okna wznowienia i karty pauzy; `/api/live/import` i `useAuthorImport` usunięte (plik zawsze przez `/api/feedback`, przy pauzie kopiowany przez `/api/live/review`).
+- Harness (`run/pause.py`): `read_comments`, `comment_findings` — miejsca komentarza nie zgaduje model; triage tylko rozróżnia tekst / metodę / kod; nic nie ginie (fallback na podrozdział, rozdział nienapisany → recenzja końcowa). Uwagi ogólne idą jako notatki (jak dotąd).
+- Testy: `test_pause_and_author_import.py` (komentarz → zadanie na jego podrozdziale, triage nie przesuwa miejsca, pauza z komentarzami, „kontynuuj” je odrzuca), viewer `thesisComments.test.ts`.

@@ -116,6 +116,3 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
 }
 ```
 To read code instead of answering, return only `{"revision": {"need_source": ["<path>.py"]}}` (the single exception to the whole-object rule).
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When you plan sections for a chapter, enumerate every distinct subject the chapter's role requires before settling on a count, and verify the total across all chapters against the document type's section range, because a chapter with too few sections cannot cover its role's breadth and a metric declared in the blueprint without a corresponding data-producing function in the experiment module creates a figure that will never render.

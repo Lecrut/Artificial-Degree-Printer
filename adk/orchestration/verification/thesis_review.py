@@ -37,7 +37,9 @@ _SECTION_TYPES = ("edit_section", "missing_literature")
 _METHOD_TYPES = ("new_experiment", "change_method")
 # F5 (§LVII.6): what makes a finding blocking is decided here, not by how many there are. Fewer findings than the round
 # before is not a thesis without defects; the loop goes on blocking ones and the review is accepted when none is left.
-BLOCKING_KINDS = ("contradicts_results", "missing_element", "unsupported_claim", "method_error", "author_request")
+# `language_error` (12.12): wrong Polish (agreement, inflection, spelling, calques) and prose a supervisor returns
+# (the text narrating itself) went back as `minor` and stayed: the thesis of 01 of 11.12 kept "jedną z paradygmatów".
+BLOCKING_KINDS = ("contradicts_results", "missing_element", "unsupported_claim", "method_error", "author_request", "language_error")
 _CLOSED = ("fixed", "withdrawn")
 _CHAPTER = re.compile(r"(?:thesis\.md)?#?ch(?:apter)?\s*(\d+)", re.IGNORECASE)
 
@@ -325,6 +327,7 @@ class ThesisReviewMixin:
                 "description": (texts.author_section_task if by_author else texts.review_section_task)(target, notes),
                 **({"by_author": True} if by_author else {"review_round": round_no}),
                 **({"revise_sections": exact} if exact else {}),
+                **({"author_changes": changes} if (changes := [c for f in items for c in f.get("author_changes") or []]) else {}),
             })
             if h is not None and target in h.vertices:  # the sections it names are open again (§LVIII.4)
                 self._remember_in_sections(h, target, f"{prefix}_{i}", [f["problem"] for f in items] if exact else notes)

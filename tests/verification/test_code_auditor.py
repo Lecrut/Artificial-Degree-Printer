@@ -1,5 +1,6 @@
 """The code auditor (§LIX.2 pt 3): a module that passes its tests is read for what they cannot see; a finding the code
-stands behind (a known type, a function the named file defines) fails the task once, then it is a warning."""
+stands behind (a known type, a function the named file defines) fails the task until it is closed, for at most
+`BLOCKING_READINGS` readings; then it is a warning."""
 
 from __future__ import annotations
 
@@ -74,14 +75,45 @@ def test_a_finding_stays_open_until_a_later_reading_closes_it(tmp_path: Path) ->
     [opened] = calls[1]["payload"]["open_findings"]
     assert opened["id"] == "A1" and opened["function"] == "play"
 
-    orch._call_agent = lambda _md, payload, **_kw: calls.append({"payload": payload}) or {"status": "ok", "output": {"findings": []}}
-    _change(orch)
-    assert orch._code_audit({"task_id": "T2_FIX3"}, "game.py", h) == (blocking, [])  # no verdict on A1: it stays open
-
     answer = {"open_findings_status": [{"id": "A1", "status": "withdrawn", "reason": "seed % 3 is the game's rule"}], "findings": []}
     orch._call_agent = lambda _md, _payload, **_kw: {"status": "ok", "output": answer}
     _change(orch)
-    assert orch._code_audit({"task_id": "T2_FIX4"}, "game.py", h) == ([], blocking)
+    assert orch._code_audit({"task_id": "T2_FIX3"}, "game.py", h) == ([], blocking)
+
+
+def test_a_finding_without_a_verdict_stays_open_and_blocks_for_two_readings_then_warns(tmp_path: Path) -> None:
+    """04 of 11.12: fedavg.py got 13 findings in a row, "read mu from the parameters" and "mu from the parameters
+    breaks FedAvg" by turns. Silence still closes nothing, but past `BLOCKING_READINGS` the module is not failed."""
+    orch, h, calls = _audited(tmp_path, {"findings": [_finding(problem="returns seed % 3, not a game")]})
+    blocking, _withdrawn = orch._code_audit({"task_id": "T2"}, "game.py", h)
+    orch._call_agent = lambda _md, payload, **_kw: calls.append({"payload": payload}) or {"status": "ok", "output": {"findings": []}}
+    _change(orch)
+    assert orch._code_audit({"task_id": "T2_FIX1"}, "game.py", h) == (blocking, [])  # no verdict on A1: it stays open
+    _change(orch)
+    assert orch._code_audit({"task_id": "T2_FIX2"}, "game.py", h) == ([], blocking)  # the third reading: a warning
+    assert orch._code_audit({"task_id": "T2_FIX3"}, "game.py", h) == ([], blocking)  # the same code, not read: still
+    assert calls[-1]["payload"]["open_findings"][0]["id"] == "A1"  # still judged
+
+    for name in ("_code_audit_open", "_code_audit_ids", "_code_audit_seen", "_code_audit_readings"):
+        del orch.__dict__[name]
+    orch._restore_code_audit_state()
+    assert orch._code_audit_readings["game.py"] == 3
+
+
+def test_a_setting_outside_the_parameters_without_a_counted_number_is_a_warning(tmp_path: Path) -> None:
+    """03 of 11.12: core.py was failed for GRID_SIZE, a setting of config.py no code read: a fault of the plan."""
+    unbacked = _finding(type="setting_outside_parameters", problem="GRID_SIZE of config.py is never read")
+    orch, h, _calls = _audited(tmp_path, {"findings": [unbacked]})
+    game = orch.workspace_dir / "game.py"
+    game.write_text(game.read_text(encoding="utf-8").replace("seed % 3", "seed % SEED"), encoding="utf-8")
+    blocking, warnings = orch._code_audit({"task_id": "T2"}, "game.py", h)  # game.py has no number of its own
+    assert blocking == [] and [w.split(":")[0] for w in warnings] == ["CODE_AUDIT setting_outside_parameters [game.py > play]"]
+    assert orch._code_audit_open.get("game.py") == []
+
+    orch, h, _calls = _audited(tmp_path / "counted", {"findings": [unbacked]})
+    # game.py types a 3 outside config.py: the harness counted it
+    blocking, warnings = orch._code_audit({"task_id": "T2"}, "game.py", h)
+    assert len(blocking) == 1 and warnings == []
 
 
 def test_a_stub_and_a_test_vertex_are_not_audited(tmp_path: Path) -> None:

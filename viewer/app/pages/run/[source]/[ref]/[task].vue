@@ -2,6 +2,7 @@
 import { mdiChartTimelineVariant, mdiFileCodeOutline, mdiFileDocumentOutline, mdiGraphOutline, mdiRobotOutline } from '@mdi/js'
 import type { CallsFocus } from '#shared/types/calls'
 import type { RunRef, SourceKind } from '#shared/types/run'
+import { commentsKey } from '#shared/utils/thesisComments'
 import { labels } from '~/utils/labels'
 
 const route = useRoute()
@@ -12,6 +13,7 @@ const at = computed<RunRef>(() => ({
 }))
 const { data: bundle, pending, error, refresh } = useRunBundle(at)
 provideRunGoing(() => bundle.value?.summary.status === 'RUNNING')
+const comments = computed(() => (bundle.value ? commentsKey(at.value.task, bundle.value.summary.started) : null))
 const tab = ref('timeline')
 const focusCalls = ref<CallsFocus | null>(null)
 
@@ -46,7 +48,7 @@ function showCalls(next: CallsFocus) {
           <AgentsPanel :at="at" :focus="focusCalls" />
         </v-tabs-window-item>
         <v-tabs-window-item value="thesis">
-          <ThesisPanel :at="at" :files="bundle.files" />
+          <ThesisPanel :at="at" :files="bundle.files" :comments-key="comments" :active="tab === 'thesis'" />
         </v-tabs-window-item>
         <v-tabs-window-item value="files">
           <FilesPanel :at="at" :hypergraph="bundle.hypergraph" />

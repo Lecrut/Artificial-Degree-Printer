@@ -3,7 +3,7 @@ import type { Hypergraph } from '../types/hypergraph'
 import type { RunEvent } from '../types/run'
 import { parseCsv } from './csv'
 import { incidenceMatrix } from './incidence'
-import { activeTask, boardColumns, openCall } from './live'
+import { activeTask, boardColumns, openCall, waitingReasons } from './live'
 import { renderThesis } from './markdown'
 
 const v = (kind: string) => ({ kind, owner: null, state: 'spec', description: '', attempts: 0, history: [], last_writer: null, files: [] })
@@ -63,5 +63,15 @@ describe('views', () => {
     const queue = [{ task_id: 'T7', description: '', target_node: 't.py', assigned_agent: 'seed_tester', status: 'FAILED', repair_attempts: 2 }]
     expect(boardColumns(queue, 'T7').IN_PROGRESS.map(t => t.task_id)).toEqual(['T7'])
     expect(boardColumns(queue, null).FAILED.map(t => t.task_id)).toEqual(['T7'])
+  })
+
+  it('tells what a waiting task waits for: the reasons of its last TASK_WAITING', () => {
+    const csv = 'results.csv: the experiment has not produced current results'
+    const events: RunEvent[] = [
+      { ts: '1', event: 'TASK_WAITING', task_id: 'D2_14', vertex: 'thesis.md#ch4', reasons: ['experiment.py failed; it waits for its re-plan'] },
+      { ts: '2', event: 'TASK_WAITING', task_id: 'D2_14', vertex: 'thesis.md#ch4', reasons: [csv] },
+      { ts: '3', event: 'TASK_DONE', task_id: 'T1' },
+    ]
+    expect(waitingReasons(events)).toEqual({ D2_14: [csv] })
   })
 })

@@ -22,8 +22,10 @@ from adk.orchestration.verification.failure_kinds import error_signature
 from adk.orchestration.building.interface_view import interface_view
 from adk.orchestration.planning.interfaces import _plan_interfaces
 
-REPLANS_WITHOUT_PROGRESS = 3 # re-plans in a row after which no new vertex was verified: the run ends with gaps
-MAX_REPLANS = 6
+# Re-plans in a row after which no new vertex was verified: the run ends with gaps. The only limit: a fixed cap of 6
+# cut 01 and 04 of 11.12 while every round still verified new vertices (17 → 19 → 20 → 21); the vertices are finite,
+# so a run that keeps verifying new ones ends anyway.
+REPLANS_WITHOUT_PROGRESS = 3
 DEPENDENCY_CHARS = 20000  # code of one dependency in the dossier: whole modules (2026-11-23, 01: environment.py was cut at 4000 of 6165 characters, `step()` never reached the planner)
 LATEST_ERROR_CHARS = 1500  # one finding of the current blocker copied into the task description
 _REPLANNABLE = ("code", "entry", "test", "chapter")
@@ -222,7 +224,7 @@ class FragmentReplanMixin:
         ever.update(v for v, x in h.vertices.items() if x.state == "verified")
         progress.append(len(ever))
         stalled = len(progress) > REPLANS_WITHOUT_PROGRESS and progress[-1] <= progress[-1 - REPLANS_WITHOUT_PROGRESS]
-        if stalled or len(progress) > MAX_REPLANS:
+        if stalled:
             # Chapters made stale by the last results are written once more before the run ends: 02 of 1.12 stopped one
             # second after chapters 4 and 5 went stale and published "every metric is 0" beside F1 0.93/0.98 (§LIII S6).
             if self._requeue_stale_chapters(state):

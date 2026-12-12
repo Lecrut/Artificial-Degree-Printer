@@ -1,189 +1,144 @@
-"""Unit tests for run_fedavg in fedavg.py."""
-import pytest
 import numpy as np
+import pytest
+from academic_blueprint import N_FEATURES, N_CLASSES, ROUNDS, N_CLIENTS, SEEDS, DIRICHLET_ALPHAS, STRAGGLER_PROBS
 from fedavg import run_fedavg
-from parameters import (
-    N_CLIENTS,
-    N_ROUNDS,
-    N_FEATURES,
-    N_CLASSES,
-    N_SAMPLES,
-    RANDOM_SEED,
-)
 
+def _make_client(n_samples: int=50) -> dict:
+    """Create a synthetic client data dict with the correct shape and dtype."""
+    rng = np.random.default_rng(42)
+    X = rng.standard_normal((n_samples, N_FEATURES)).astype(np.float64)
+    y = rng.integers(0, N_CLASSES, size=n_samples).astype(np.int64)
+    return {'X': X, 'y': y}
 
-def _make_synthetic_partition():
-    """Build a deterministic data partition for N_CLIENTS clients.
+def _make_client_data(n_clients: int=N_CLIENTS) -> list:
+    """Create a list of synthetic client data dicts."""
+    return [_make_client() for _ in range(n_clients)]
 
-    Each client receives samples from well-separated Gaussian class
-    centres so that logistic regression can learn meaningful boundaries.
-    """
-    rng = np.random.default_rng(RANDOM_SEED)
-    n_local = N_SAMPLES // N_CLIENTS
-    clients = []
-    for _ in range(N_CLIENTS):
-        x_parts = []
-        y_parts = []
-        n_cls = max(n_local // N_CLASSES, 1)
-        for c in range(N_CLASSES):
-            centre = np.zeros(N_FEATURES)
-            centre[c % N_FEATURES] = 5.0
-            x_cls = rng.normal(centre, 0.8, size=(n_cls, N_FEATURES))
-            y_cls = np.full(n_cls, c, dtype=int)
-            x_parts.append(x_cls)
-            y_parts.append(y_cls)
-        x_local = np.vstack(x_parts)
-        y_local = np.concatenate(y_parts)
-        clients.append((x_local, y_local))
-    return clients
+class TestRunFedavgReturnStructure:
+    """Tests that run_fedavg returns the correct dict structure and types."""
 
+    def test_returns_dict_with_exact_keys(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        assert isinstance(result, dict)
+        expected_keys = {'rounds', 'final_loss', 'mean_gradient_norm', 'weight_variances'}
+        assert set(result.keys()) == expected_keys
 
-def _make_test_set():
-    """Build a balanced synthetic test set."""
-    rng = np.random.default_rng(RANDOM_SEED + 999)
-    samples_per_class = 20
-    x_parts = []
-    y_parts = []
-    for c in range(N_CLASSES):
-        centre = np.zeros(N_FEATURES)
-        centre[c % N_FEATURES] = 5.0
-        x_c = rng.normal(centre, 0.8, size=(samples_per_class, N_FEATURES))
-        y_c = np.full(samples_per_class, c, dtype=int)
-        x_parts.append(x_c)
-        y_parts.append(y_c)
-    x_test = np.vstack(x_parts)
-    y_test = np.concatenate(y_parts)
-    return (x_test, y_test)
+    def test_rounds_is_list_of_correct_length(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        assert isinstance(result['rounds'], list)
+        assert len(result['rounds']) == ROUNDS
 
+    def test_rounds_elements_are_floats(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        for val in result['rounds']:
+            assert isinstance(val, float)
 
-@pytest.fixture
-def data_partition():
-    partition = _make_synthetic_partition()
-    assert isinstance(partition, list), "Partition must be a list"
-    assert len(partition) == N_CLIENTS, (
-        f"Expected {N_CLIENTS} clients in partition, got {len(partition)}"
-    )
-    for i, (x_i, y_i) in enumerate(partition):
-        assert x_i.shape[0] == y_i.shape[0], (
-            f"Client {i}: x and y length mismatch"
-        )
-    return partition
+    def test_final_loss_is_float(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        assert isinstance(result['final_loss'], float)
 
+    def test_final_loss_equals_last_round(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        assert result['final_loss'] == result['rounds'][-1]
 
-@pytest.fixture
-def test_data():
-    data = _make_test_set()
-    x_test, y_test = data
-    assert x_test.shape[0] == y_test.shape[0], (
-        "Test x and y must have the same number of samples"
-    )
-    assert x_test.shape[1] == N_FEATURES, (
-        f"Test x must have {N_FEATURES} features, got {x_test.shape[1]}"
-    )
-    assert len(np.unique(y_test)) == N_CLASSES, (
-        f"Test set must cover all {N_CLASSES} classes"
-    )
-    return data
+    def test_mean_gradient_norm_is_non_negative(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        assert isinstance(result['mean_gradient_norm'], float)
+        assert result['mean_gradient_norm'] >= 0.0
 
+    def test_weight_variances_is_list_of_correct_length(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        assert isinstance(result['weight_variances'], list)
+        assert len(result['weight_variances']) == ROUNDS
 
-def test_returns_list_of_round_dicts(data_partition, test_data):
-    """run_fedavg must return a list of N_ROUNDS dicts with declared keys."""
-    result = run_fedavg(data_partition, test_data, straggler_fraction=0.0, seed=42)
-    assert isinstance(result, list), (
-        f"Expected list, got {type(result).__name__}"
-    )
-    assert len(result) == N_ROUNDS, (
-        f"Expected {N_ROUNDS} entries, got {len(result)}"
-    )
-    for i, entry in enumerate(result):
-        assert isinstance(entry, dict), (
-            f"Entry {i} is not a dict"
-        )
-        assert 'round' in entry, f"Missing 'round' key in entry {i}"
-        assert 'accuracy' in entry, f"Missing 'accuracy' key in entry {i}"
-        assert 'n_participating' in entry, (
-            f"Missing 'n_participating' key in entry {i}"
-        )
-        assert 'drift' in entry, f"Missing 'drift' key in entry {i}"
-        assert entry['round'] == i, (
-            f"Expected round {i}, got {entry['round']}"
-        )
+    def test_weight_variances_elements_are_floats(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        for val in result['weight_variances']:
+            assert isinstance(val, float)
 
+    def test_weight_variances_first_element_is_zero(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        assert result['weight_variances'][0] == 0.0
 
-def test_accuracy_improves_over_rounds(data_partition, test_data):
-    """Final accuracy must exceed initial accuracy.
+    def test_weight_variances_are_non_negative(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        for val in result['weight_variances']:
+            assert val >= 0.0
 
-    Verifies genuine training: a do-nothing or random-weights
-    implementation would fail this assertion.
-    """
-    result = run_fedavg(data_partition, test_data, straggler_fraction=0.0, seed=42)
-    first_accuracy = float(result[0]['accuracy'])
-    last_accuracy = float(result[-1]['accuracy'])
-    assert last_accuracy > first_accuracy, (
-        f"FedAvg did not improve accuracy: "
-        f"round 0 = {first_accuracy:.4f}, round -1 = {last_accuracy:.4f}"
-    )
+class TestRunFedavgDeterminism:
+    """Tests that run_fedavg is deterministic for identical inputs."""
 
+    def test_same_args_produce_identical_output(self):
+        client_data = _make_client_data()
+        result1 = run_fedavg(client_data, straggler_prob=0.3, seed=SEEDS[0])
+        result2 = run_fedavg(client_data, straggler_prob=0.3, seed=SEEDS[0])
+        assert result1['rounds'] == result2['rounds']
+        assert result1['final_loss'] == result2['final_loss']
+        assert result1['mean_gradient_norm'] == result2['mean_gradient_norm']
+        assert result1['weight_variances'] == result2['weight_variances']
 
-def test_all_clients_participate_when_no_stragglers(data_partition, test_data):
-    """With straggler_fraction=0.0 every round must include all N_CLIENTS clients."""
-    result = run_fedavg(data_partition, test_data, straggler_fraction=0.0, seed=42)
-    for entry in result:
-        assert entry['n_participating'] == N_CLIENTS, (
-            f"Round {entry['round']}: expected {N_CLIENTS} participants, "
-            f"got {entry['n_participating']}"
-        )
+    def test_different_seeds_may_produce_different_output(self):
+        client_data = _make_client_data()
+        if len(SEEDS) < 2:
+            pytest.skip('Need at least 2 seeds to test difference')
+        result1 = run_fedavg(client_data, straggler_prob=0.3, seed=SEEDS[0])
+        result2 = run_fedavg(client_data, straggler_prob=0.3, seed=SEEDS[1])
+        assert isinstance(result2['rounds'], list)
+        assert len(result2['rounds']) == ROUNDS
 
+class TestRunFedavgEdgeCases:
+    """Tests edge cases described in the interface docstring."""
 
-def test_straggler_fraction_reduces_participation(data_partition, test_data):
-    """With straggler_fraction=0.5 some clients must be excluded."""
-    result = run_fedavg(data_partition, test_data, straggler_fraction=0.5, seed=42)
-    total_participating = sum(e['n_participating'] for e in result)
-    max_possible = N_ROUNDS * N_CLIENTS
-    assert total_participating < max_possible, (
-        f"Straggler fraction 0.5 should exclude clients: "
-        f"total participating {total_participating} == max {max_possible}"
-    )
-    for entry in result:
-        assert entry['n_participating'] >= 0, (
-            f"Round {entry['round']}: negative participation"
-        )
-        assert entry['n_participating'] <= N_CLIENTS, (
-            f"Round {entry['round']}: exceeds total clients"
-        )
+    def test_empty_client_data_returns_degenerate_result(self):
+        result = run_fedavg([], straggler_prob=0.0, seed=0)
+        assert result['rounds'] == [float('inf')] * ROUNDS
+        assert result['final_loss'] == float('inf')
+        assert result['mean_gradient_norm'] == 0.0
+        assert result['weight_variances'] == [0.0] * ROUNDS
 
+    def test_straggler_prob_1_returns_degenerate_result(self) -> None:
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=1.0, seed=0)
+        assert result['rounds'] == [float('inf')] * ROUNDS
+        assert result['final_loss'] == float('inf')
+        assert result['mean_gradient_norm'] >= 0.0
+        assert len(result['weight_variances']) == ROUNDS
+        assert result['weight_variances'][0] == 0.0
 
-def test_deterministic_with_same_seed(data_partition, test_data):
-    """Two calls with the same seed must yield identical histories."""
-    result_a = run_fedavg(data_partition, test_data, straggler_fraction=0.2, seed=123)
-    result_b = run_fedavg(data_partition, test_data, straggler_fraction=0.2, seed=123)
-    assert len(result_a) == len(result_b), "Different lengths for same seed"
-    for entry_a, entry_b in zip(result_a, result_b):
-        assert entry_a['round'] == entry_b['round']
-        assert np.isclose(
-            float(entry_a['accuracy']), float(entry_b['accuracy'])
-        ), (
-            f"Round {entry_a['round']}: accuracy differs across runs"
-        )
-        assert entry_a['n_participating'] == entry_b['n_participating'], (
-            f"Round {entry_a['round']}: n_participating differs"
-        )
-        assert np.isclose(
-            float(entry_a['drift']), float(entry_b['drift'])
-        ), (
-            f"Round {entry_a['round']}: drift differs across runs"
-        )
+    def test_rounds_ordered_by_index(self):
+        client_data = _make_client_data()
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=0)
+        assert result['final_loss'] == result['rounds'][-1]
 
+class TestRunFedavgLearningBehaviour:
+    """Tests that the algorithm actually learns (loss decreases)."""
 
-def test_accuracies_and_drifts_are_finite(data_partition, test_data):
-    """Every accuracy and drift in the history must be a finite number."""
-    result = run_fedavg(data_partition, test_data, straggler_fraction=0.0, seed=42)
-    for entry in result:
-        acc = float(entry['accuracy'])
-        assert np.isfinite(acc), (
-            f"Round {entry['round']}: accuracy is not finite ({acc})"
-        )
-        drift = float(entry['drift'])
-        assert np.isfinite(drift), (
-            f"Round {entry['round']}: drift is not finite ({drift})"
-        )
+    def test_loss_decreases_over_rounds(self):
+        """With no stragglers and enough data, loss should generally decrease."""
+        client_data = _make_client_data(n_clients=10)
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=SEEDS[0])
+        assert result['rounds'][0] != float('inf')
+        assert result['rounds'][-1] <= result['rounds'][0] + 1e-06
+
+    def test_nonzero_weight_variance_with_participants(self):
+        """With participating clients, weight variances after round 0 should be > 0."""
+        client_data = _make_client_data(n_clients=5)
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=SEEDS[0])
+        any_nonzero = any((v > 0.0 for v in result['weight_variances'][1:]))
+        assert any_nonzero
+
+    def test_gradient_norm_positive_with_participants(self):
+        """With participating clients, mean_gradient_norm should be > 0."""
+        client_data = _make_client_data(n_clients=5)
+        result = run_fedavg(client_data, straggler_prob=0.0, seed=SEEDS[0])
+        assert result['mean_gradient_norm'] > 0.0

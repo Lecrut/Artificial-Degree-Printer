@@ -6,25 +6,7 @@
         "status": "mutated",
         "agent": "plan_module",
         "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\planning\\plan_module.md",
-        "injected_rule": "When a function or method's signature depends on the shape of data it receives, verify the data's format against the actual output type declared in the producing dependency's interface and match it exactly, because inferring or transforming the data format introduces hidden contracts between modules that consumers cannot see and will violate.",
-        "active_rules_count": 1,
-        "compacted": false,
-        "compaction_details": null
-      }
-    },
-    {
-      "type": "MUTATION_REJECTED",
-      "agent": "plan_module",
-      "rule": "When a consumer module must reshape or aggregate data before passing it to this module (or to another module), declare that transformation as a public helper function within the module that owns the source or target data format, rather than leaving it as an undocumented caller obligation, because a transformation only described in a docstring but not enforced by any declared signature becomes an invisible contract that callers violate silently.",
-      "reason": "repeats an existing rule: When a function or method's signature depends on the shape of data it receives, "
-    },
-    {
-      "type": "AGENT_MUTATED",
-      "details": {
-        "status": "mutated",
-        "agent": "seed_coder",
-        "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_coder.md",
-        "injected_rule": "When constructing an algorithmic component (a model, a detector, a generator), inspect the parameters-module interface declared in the specification for a setting that governs the relevant property (complexity, range, count, amplitude) before writing any numeric argument; every such property must be read from the parameters module by its declared name, because a hardcoded value silently escapes the plan's configuration and cannot be cited in the thesis.",
+        "injected_rule": "When a module produces or aggregates multiple quantities (metrics, statistics, or derived values), every public interface that promises per-group output must enumerate exactly which quantities are computed per group; do not restrict certain quantities to a single group or to an 'empty setting' unless a consumer explicitly requires only the aggregate, because consumers and figures that expect uniform per-group data will break when some quantities are silently limited.",
         "active_rules_count": 1,
         "compacted": false,
         "compaction_details": null
@@ -32,9 +14,21 @@
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T8",
+      "task_id": "T2_FIX2",
       "agent": "seed_coder",
-      "error": "Code uses names it never defines or imports; nothing from this answer was saved. Fix the places below and return the answer again in the same format:\n- evaluation.py:6: `np` is never defined or imported -- add the import line `import numpy as np` at the top of the file\n- evaluation.py:13: `np` is never defined or imported -- add the import line `import numpy as np` at the top of the file"
+      "error": "Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothing was saved. Keep every planned public name and signature, import only names the producer's interface declares, keep helpers private (`_name`), and write no files outside the plan. A deliberate change of an interface needs 'contract_change': {'reason': '<why>'}; a name other modules use cannot be removed.\n- IMPORT_OUTSIDE_SPEC [data_generator.py]: imports _ANOMALY_BASELINES, _ANOMALY_STD_FACTORS, _BASE_NOISE_STD, _CONTEXTUAL_ANOMALY_WIDTH, _DRIFT_AMPLITUDE, _N_HARMONICS, _POINT_ANOMALY_MAGNITUDE from parameters.py; its interface has ANOMALY_PROPORTION, ANOMALY_TYPES, CHANNEL_NAMES, CONFIDENCE_LEVEL, CONTAMINATION_RATIOS, ISOLATION_N_ESTIMATORS, N_CHANNELS, N_REPETITIONS, N_SEEDS_PER_REPETITION, N_SUBSPACES, N_TEST_SAMPLES, RANDOM_SEED_BASE, SIGNAL_FREQ_HZ, SIGNAL_LENGTH, SUBSPACE_FRACTION, Z_THRESHOLD"
+    },
+    {
+      "type": "AGENT_MUTATED",
+      "details": {
+        "status": "mutated",
+        "agent": "seed_coder",
+        "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_coder.md",
+        "injected_rule": "When a planned docstring describes the mechanism a method must use (e.g. a threshold comparison, a per-instance seed derivation), verify that every line of the implementation exercises that mechanism as described, not just that the method produces a result — because the audit checks whether the code computes what the docstring claims, and a passing test suite may not cover the semantic contract the plan promises.",
+        "active_rules_count": 1,
+        "compacted": false,
+        "compaction_details": null
+      }
     },
     {
       "type": "AGENT_MUTATED",
@@ -42,17 +36,11 @@
         "status": "mutated",
         "agent": "seed_tester",
         "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_tester.md",
-        "injected_rule": "When computing expected values in a test (e.g. a metric like recall or precision), trace through the implementation logic step by step inside the test or build the expected value from the same definition the implementation follows (TP/(TP+FN)), because hard-coding a number that contradicts the documented formula means the test asserts a wrong expectation rather than verifying behaviour.",
+        "injected_rule": "When you write a test that expects a detection, classification or aggregation function to produce non-trivial output on crafted input, first verify that the input's structure and the aggregation logic are compatible so the expected output is achievable — re-read the interface's docstring for how the function combines or thresholds results and confirm the test input is designed to trigger that path, because an input that does not align with the aggregation strategy silently produces all-zero output and the test fails on its own construction rather than on a code bug.",
         "active_rules_count": 1,
         "compacted": false,
         "compaction_details": null
       }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T10",
-      "agent": "seed_coder",
-      "error": "Code does not parse; nothing from this answer was saved. Fix the places below and return the answer again in the same format:\n- figures.py:105: invalid syntax\n   104:             extra.set_visible(False)\n   105:     else:\n   106:         ax_main = axes[0]"
     },
     {
       "type": "AGENT_MUTATED",
@@ -60,7 +48,7 @@
         "status": "mutated",
         "agent": "seed_coder",
         "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_coder.md",
-        "injected_rule": "When a function combines or compares values that originate from repeated experimental runs, align the values on their shared experimental key (run index, seed, or setting combination) rather than on their positional index in separate collections, because row order is not guaranteed to match across sources and positional pairing silently substitutes a different repetition for the matching one.",
+        "injected_rule": "When a numeric or configuration constant appears as a literal in a function body or argument position, trace it back to the parameters module and import the corresponding named constant instead of hardcoding the value — even when the literal matches the parameter's current value, because the parameter's presence in the module is the contract that the code reads it, and a literal breaks the citation chain regardless of correctness at runtime.",
         "active_rules_count": 2,
         "compacted": false,
         "compaction_details": null
@@ -68,15 +56,69 @@
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T13_FIX1",
+      "task_id": "T13",
       "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'anomalia ekstremalna influje \\\\\\\\(\\\\\\\\sigma\\\\\\\\), zmniejszając |Z| pozostałych obse...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T13_FIX2",
+      "task_id": "T13",
       "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Komitety (ang.\\\\\\\\ ensembles) stanowią rodzinę metod, w których Finalna decyzja...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 4: 'find' \"z normalizowane score'y anomaliiності przez średnią arytmetyczną\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 18: 'find' 'wysoka wartość anomaliiności w pojedynczym podzbiorze' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "T13_FIX1",
+      "agent": "seed_writer",
+      "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "T14",
+      "agent": "seed_writer",
+      "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "T14_FIX1",
+      "agent": "seed_writer",
+      "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "T14_FIX2",
+      "agent": "seed_writer",
+      "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
+    },
+    {
+      "type": "AGENT_MUTATED",
+      "details": {
+        "status": "mutated",
+        "agent": "seed_tester",
+        "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_tester.md",
+        "injected_rule": "When you write a test whose expected count, total, or magnitude is derived from a configuration parameter (ratio, threshold, count) passed to the function under test, first verify that your input data's size and composition are consistent with that parameter's effect, and use a proportional tolerance (e.g. relative to the total number of items generated) rather than an absolute or parameter-proportional tolerance, because the function may operate on a larger effective population than the test input suggests and an absolute tolerance that was reasonable at a small scale becomes far too tight at larger scales.",
+        "active_rules_count": 2,
+        "compacted": false,
+        "compaction_details": null
+      }
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "R1_3",
+      "agent": "seed_tester",
+      "error": "Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothing was saved. Keep every planned public name and signature, import only names the producer's interface declares, keep helpers private (`_name`), and write no files outside the plan. A deliberate change of an interface needs 'contract_change': {'reason': '<why>'}; a name other modules use cannot be removed.\n- TEST_OUTSIDE_SPEC [tests/test_zscore_baseline.py]: reads ZScoreDetector._threshold, which the interface does not declare (test only declared methods and attributes)"
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "R1_4_FIX1",
+      "agent": "seed_writer",
+      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "R2_1_FIX2",
+      "agent": "seed_coder",
+      "error": "Code uses names it never defines or imports; nothing from this answer was saved. Fix the places below and return the answer again in the same format:\n- evaluator.py:32: `N_SUBSPACES` is never defined or imported -- add the import line `from parameters import N_SUBSPACES` at the top of the file\n- evaluator.py:32: `SUBSPACE_FRACTION` is never defined or imported -- add the import line `from parameters import SUBSPACE_FRACTION` at the top of the file"
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
@@ -86,31 +128,79 @@
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T14",
+      "task_id": "T15",
       "agent": "seed_writer",
-      "error": "The text has a literal \\n where you meant a line break; LaTeX reads \\n followed by a word as an undefined command and the PDF does not compile. Nothing from this answer was saved. Inside a TikZ node or a table cell write \\\\ (two backslashes) for a line break; in prose start a new line. Fix every place below and return the answer again in the same format:\n- «Pozycja czasowa $i$ klasyfikowana jest jako anomalna, jeśli:\\n\\begin{equation}\n  \\bar{s}_i \\ge \\tau_» (\\n)"
+      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R1_2",
-      "agent": "seed_coder",
-      "error": "Symbol edits rejected (nothing from this answer was saved):\n- subspace_detector.py:RandomSubspaceDetector.fit: SyntaxError in new_code: unexpected indent at line 3 of your code: `def fit(self, signals: list[np.ndarray]) -> None:` is indented by 4 spaces, the line before by 0. Every statement of one block (the body of a `def` with its docstring) must start at the same indentation."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "subspace_detector.py"
-        ],
-        "signature": "subspace_detector.py:audit:setting_outside_parameters",
-        "task_id": "R1_2",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
+      "task_id": "T16_FIX1",
+      "agent": "seed_writer",
+      "error": "Nothing of the answer was saved: edit 4: 'find' 'liczba powtórzeń (\\\\\\\\ref_ast{parameters.py:N_REPETITIONS}) i ziaren losowości ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R1_3",
+      "task_id": "V1_2",
+      "agent": "seed_writer",
+      "error": "Nothing of the answer was saved: edit 4: 'find' 'zagregować znormalizowane odstępstwa — np. medianą — aby otrzymać jednolicie ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 5: 'find' 'w zakresem anomalii' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V1_3",
+      "agent": "seed_writer",
+      "error": "Nothing of the answer was saved: edit 2: 'find' 'oba algorytmy działają w trybie nienadzorowanym, receiving only the signal ma...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 5: 'find' 'Faza uczenia przebiega niezależnie' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V1_3_FIX1",
+      "agent": "seed_writer",
+      "error": "Nothing of the answer was saved: edit 2: 'find' 'osobnym, losowo wybranym podzbiorze kanałów, stanowiącym \\\\ref_ast{parameters....' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V1_4",
+      "agent": "seed_writer",
+      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V1_4_FIX1",
+      "agent": "seed_writer",
+      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V1_5",
+      "agent": "seed_writer",
+      "error": "Nothing of the answer was saved: edit 1: 'find' 'detektor oparty na wartości Z z agregacją medianową' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V1_5_FIX1",
+      "agent": "seed_writer",
+      "error": "The answer for 'thesis.md' was not saved: the fields ['find', 'replace'] match no allowed shape. Allowed: ('files[{filename, content}]', 'ast_edits[{symbol, code, file?}]', 'source_code (Python target only)', 'test_code + test_file', 'section_title + section_content', 'sections[{section_title, section_content}]', 'edits[{find, replace}] (thesis.md)'). Return files in 'files' as a list of {'filename', 'content'}."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V1_5_FIX2",
+      "agent": "seed_writer",
+      "error": "Nothing of the answer was saved: edit 10: 'find' 'rozrzut między powtórzeniami jest na tyle veliš, że' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V2_2",
+      "agent": "seed_writer",
+      "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V2_3",
+      "agent": "seed_writer",
+      "error": "Nothing of the answer was saved: edit 1: 'replace' drops the heading '### 3.2 Detektor bazowy: Z-score z agregacją medianową' that 'find' holds; keep every heading line; edit 3: 'find' 'Wielokanałowa telemetriia fizjologiczna' occurs 2 times in thesis.md; quote more of the passage around it so it occurs once."
+    },
+    {
+      "type": "BUILDER_ANSWER_REJECTED",
+      "task_id": "V2_4",
       "agent": "seed_writer",
       "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
     },
@@ -120,7 +210,7 @@
         "status": "mutated",
         "agent": "seed_writer",
         "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_writer.md",
-        "injected_rule": "When writing prose in the language of the thesis, compose every word entirely in that language and verify each word uses only the script of that language — no Cyrillic, Chinese or other non-Latin characters may appear anywhere, even inside a word that is partly in the thesis language — because the typesetting toolchain fails on such characters and the reader cannot read them.",
+        "injected_rule": "When a constant or setting appears in a chapter, cite it only if the experiment's code actually reads and uses that constant — a constant defined but never referenced by any executed code is not a factor the results depend on and should not be described as a setting that influenced the outcome; cite only settings the experiment exercises, because a planned-but-unused setting is a finding about the code, not a fact the thesis reports.",
         "active_rules_count": 1,
         "compacted": false,
         "compaction_details": null
@@ -128,695 +218,33 @@
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R1_3_FIX1",
+      "task_id": "V2_5",
       "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 2: 'find' 'Miara anomaliності może przyjmować postać odległości do \\\\(k\\\\)-tego najbliższe...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 10: 'find' 'anomalia ekstremalna influje \\\\(\\\\sigma\\\\), zmniejszając |Z| pozostałych obserwa...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 18: 'find' 'Metody oparte na sąsiedztwie najbli¿szych sąsiadów (k-Nearest Neighbors, k-NN...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 19: 'find' 'score anomaliności dla obserwacji \\\\(\\\\mathbf{x}\\\\) wyznaczany jest as odległość...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 26: 'find' 'Miara anomaliności może przyjmować postać odległości do \\\\(k\\\\)-tego najbliższe...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+      "error": "Nothing of the answer was saved: edit 2: 'find' 'komitety losowych podprzestrzeni zyskują na przewadze głównie wtedy, gdy dime...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R1_3_FIX2",
+      "task_id": "R4_2",
       "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Miara anomaliijności może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego najbli...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' 'score anomaliijności dla obserwacji \\\\\\\\(\\\\mathbf{x}\\\\\\\\) wyznaczany jest jako odl...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 4: 'find' 'Miara anomaliności może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego nearest ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 5: 'find' 'score anomaliności dla obserwacji \\\\\\\\(\\\\mathbf{x}\\\\\\\\) wyznaczany jest as odległo...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+      "error": "Nothing of the answer was saved: edit 1: 'find' 'Wpływ współczynnika kontaminacji i jego rola w architekturze komitetu. Współc...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R1_3_FIX2",
+      "task_id": "R4_2_FIX1",
       "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Finalna decyzja klasyfikacyjna lub score anomaliiności wyznaczany jest' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+      "error": "Nothing of the answer was saved: edit 1: 'find' 'zbiórze oznaczonych przez ekspertów jako punkt odniesienia' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'replace' drops the heading '### 4.3 Wpływ kontaminacji danych treningowych' that 'find' holds; keep every heading line."
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R1_4",
+      "task_id": "R4_2_FIX2",
       "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 2: 'find' 'Anomalia ta possesses' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 3: 'find' 'consiste' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 11: 'find' 'anomaliiemi' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 12: 'find' 'zizolowana' occurs 2 times in thesis.md; quote more of the passage around it so it occurs once; edit 15: 'find' 'Wykorzystywanej niezawisźnie' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 16: 'find' 'anomalijności' occurs 32 times in thesis.md; quote more of the passage around it so it occurs once; edit 18: 'find' 'Niespokrywalne' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 19: 'find' 'Jest to Trywialny' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 25: 'find' 'odczuwalne implikacje' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 28: 'find' 'podprzestrzeniowego losowania' occurs 2 times in thesis.md; quote more of the passage around it so it occurs once; edit 30: 'find' 'podprzestrzeniowe losowania' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 31: 'find' 'Results obtained' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
+      "error": "Nothing of the answer was saved: edit 1: 'find' 'zdrorowane, w którym detektor jest trenowany wyłącznie na danych normalnych, ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
     },
     {
       "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R1_4_FIX1",
-      "agent": "seed_writer",
-      "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R1_4_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 12: 'find' 'Wyniki wszystkich \\\\ref_ast{parameters.py:N_REPETITIONS} powtórzeń gromadzone' occurs 2 times in thesis.md; quote more of the passage around it so it occurs once."
-    },
-    {
-      "type": "AGENT_MUTATED",
-      "details": {
-        "status": "mutated",
-        "agent": "seed_coder",
-        "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_coder.md",
-        "injected_rule": "When a function receives a collection whose elements carry individual semantics (per-recording, per-condition, per-subject) as described in its docstring or interface, process each element with the granularity the contract specifies (per-element fitting, per-element scoring) rather than silently pooling or indexing into the collection, because the interface's promise about how elements relate is what downstream callers and tests rely on and a silent aggregation changes the algorithm's meaning.",
-        "active_rules_count": 3,
-        "compacted": false,
-        "compaction_details": null
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T7",
-      "agent": "seed_tester",
-      "error": "Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothing was saved. Keep every planned public name and signature, import only names the producer's interface declares, keep helpers private (`_name`), and write no files outside the plan. A deliberate change of an interface needs 'contract_change': {'reason': '<why>'}; a name other modules use cannot be removed.\n- TEST_INVALID_ON_STUBS [tests/test_subspace_detector.py]: against the stubs a test may fail only with NotImplementedError; these fail for a reason of their own: test_fit_with_fewer_channels_than_subspace_dim: assert 2 < 2"
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T11",
-      "agent": "seed_coder",
-      "error": "Symbol edits rejected (nothing from this answer was saved):\n- experiment_runner.py:_module_top: The new code of _module_top contains no definition of `_module_top`; nothing was saved. The code of one symbol starts with its header (`def _module_top(...):` or `class _module_top:`); a body alone cannot be placed."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T15_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 2: 'find' 'Stosunek anomalii do wszystkich próbek stanowi zatem około \\\\SI{0.5}{\\\\percent}...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T15_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 2: 'find' 'Stosunek anomalii do wszystkich próbek stanowi zatem około \\\\SI{0.5}{\\\\percent}...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "T16_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'zbuduje zespół детекторów, z których każdy operuje na losowo wybranej podprze...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R2_3_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'zbyt duże $m$ zmniejsza różnorodność komitetu, przybliżając go do pojedynczeg...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' 'anomaliiności' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 3: 'find' 'detektora全 wymiarowego' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R2_3_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' '50' occurs 3 times in thesis.md; quote more of the passage around it so it occurs once."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R2_3_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'anomaliiności' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' 'i 方法om' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R2_10",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Anomalia consist z jednorazowego, wysokim amplitudowo impulsu występującego w...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 4: 'find' 'przyданym sygnale wejściowym detektorprodukuje zawsze identyczne wyniki' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 12: 'find' \"znormalizowanych score'ów anomalijności\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 15: 'find' 'każdy z $M$ detektorów składowych trenowany jest na kanałach z $\\\\mathcal{S}_j...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 16: 'find' 'ścieżka od korzenia do liścia dla danej obserwacji ma długość równą głębokośc...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 28: 'find' 'Kod projektu podzielony jest na odrębne moduły, z których każdy realizuje jed...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R2_10_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 4: 'find' 'przy danym sygnale wejściowym detektorprodukuje zawsze identyczne wyniki — ni...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 20: 'find' 'Dwa uruchomienia z identycznym ziarnem i tym samym sygnałem wejściowym dają i...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 22: 'find' 'przy której detektor nadal zapisuje dane, lecz nie odbiera on faktycznego pom...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R2_10_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 4: 'find' 'przy danym sygnale wejściowym detektorprodukuje zawsze identyczne wyniki' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 15: 'find' 'co wymaga adaptacyjnych mechanizmów aktualizacji parametrów lub stosowania ok...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 21: 'find' 'zaprojektowana primarnie z myślą o danych jednowymiarowych lub umiarkowanie w...' occurs 5 times in thesis.md; quote more of the passage around it so it occurs once."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_2_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' '#### Metody oparte na rozkładach prawdopodobieństwa\\n\\nDo najpopularniejszych n...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' '#### Metody oparte na sąsiedztwie (k-NN)\\n\\nMetody oparte na sąsiedztwie najbli...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_2_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'co ma miejsce w多数physiological signals exhibiting skewness or heavy tails -- ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 3: 'find' 'Miara anomalności może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego nearest s...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 4: 'find' 'score anomalności dla obserwacji \\\\\\\\(\\\\\\\\mathbf{x}\\\\\\\\) wyznaczany jest as odległo...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 5: 'find' 'Anomalią jest obserwacja o score \\\\\\\\(s(\\\\\\\\mathbf{x})\\\\\\\\) significantly przekracz...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 6: 'find' \"interpretowność score'a anomalności (im dalej od sąsiadów, tym bardziej niety...\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "UNKNOWN_CITATIONS_DROPPED",
-      "keys": [
-        "chalapathi2020survey",
-        "chandola2015anomaly",
-        "hawkins2004identification",
-        "markovtsou2018deep"
-      ]
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_3_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 8: 'find' 'możliwości' occurs 7 times in thesis.md; quote more of the passage around it so it occurs once."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_3_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 8: 'find' 'zaproponowano primarnie z myślą o danych jednowymiarowych' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 9: 'find' 'które nie stanowią anomalii patologicznych' occurs 6 times in thesis.md; quote more of the passage around it so it occurs once; edit 10: 'find' 'nabija szczególnej wagi' occurs 6 times in thesis.md; quote more of the passage around it so it occurs once; edit 11: 'find' 'stosunku średnich odległości do sąsiadów, lub -- w bardziej wyrafinowanych wa...' occurs 4 times in thesis.md; quote more of the passage around it so it occurs once; edit 12: 'find' \"Stosunkowa łatwość implementacji oraz interpretowalność score'a anomalijności\" occurs 3 times in thesis.md; quote more of the passage around it so it occurs once; edit 14: 'find' 'Miara anomalijności może przyjmować postać odległości do \\\\(k\\\\)-tego najbliższ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 15: 'find' 'która jest anomalna wyłącznie w określonym kontekście — danym wartościach inn...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 17: 'find' 'Konfiguracja anomalii w próbce kalibracyjnej zaburza estymator' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 18: 'find' \"Stosunkowa łatwość implementacji oraz interpretowalność score'a anomalijności...\" occurs 2 times in thesis.md; quote more of the passage around it so it occurs once; edit 19: 'find' \"Stosunkowa łatwość implementacji oraz interpretowalność score'a anomaliijnośc...\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 21: 'find' 'Miara anomaliijności może przyjmować postać odległości do \\\\(k\\\\)-tego najbliżs...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 22: 'find' 'Miara anomalijności może przyjmować postać odległości do \\\\(k\\\\)-tego najbliższ...' oc"
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_4",
-      "agent": "seed_writer",
-      "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
-    },
-    {
-      "type": "UNKNOWN_CITATIONS_DROPPED",
-      "keys": [
-        "breunig2000lof",
-        "mahalanobis1936generalisation",
-        "reynolds2000speaker",
-        "shyu2003anomaly"
-      ]
-    },
-    {
-      "type": "UNKNOWN_CITATIONS_DROPPED",
-      "keys": [
-        "breunig2000lof",
-        "mahalanobis1936generalisation",
-        "reynolds2000speaker",
-        "shyu2003anomaly"
-      ]
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_5",
-      "agent": "seed_writer",
-      "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
-    },
-    {
-      "type": "UNKNOWN_CITATIONS_DROPPED",
-      "keys": [
-        "breunig2000lof",
-        "chandola2009anomaly",
-        "hinton2006reducing",
-        "liu2008isolation",
-        "masci2015stacking",
-        "ortiz2014improving",
-        "scholkopf2001estimating",
-        "tax2004support"
-      ]
-    },
-    {
-      "type": "UNKNOWN_CITATIONS_DROPPED",
-      "keys": [
-        "breiman1996bagging",
-        "freund1997decision",
-        "friedman2001greedy",
-        "ho1998random",
-        "kuncheva2003measures",
-        "liu2008isolation"
-      ]
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_9",
-      "agent": "seed_writer",
-      "error": "The text has a literal \\n where you meant a line break; LaTeX reads \\n followed by a word as an undefined command and the PDF does not compile. Nothing from this answer was saved. Inside a TikZ node or a table cell write \\\\ (two backslashes) for a line break; in prose start a new line. Fix every place below and return the answer again in the same format:\n- «ektura ta ilustruje Rysunek~\\ref{fig:subspace_architecture}.\\n\n\\begin{figure}[htbp]\n\\centering\n\\begi» (\\n)"
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_9",
+      "task_id": "R5_1",
       "agent": "seed_writer",
       "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_11_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Dla danych wielowymiarowych rozkład normalny wymaga oszacowania macierzy kowa...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' '($j = 1, \\\\\\\\dots, M$) otrzymuje podmacierz $\\\\\\\\mathbf{X}_{S_j}$ zawierającą kol...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_12_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 7: 'find' '\\\\ref_ast{config.py:FOREST_CONTAMINATION}' occurs 2 times in thesis.md; quote more of the passage around it so it occurs once; edit 8: 'find' '\\\\ref_ast{parameters.py:N_SCORING_METRICS}' occurs 2 times in thesis.md; quote more of the passage around it so it occurs once."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_12_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 7: 'find' 'kontaminacją lasu \\\\ref_ast{config.py:FOREST_CONTAMINATION}' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_13_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 7: 'find' '\\\\ref_ast{config.py:FOREST_CONTAMINATION}' occurs 2 times in thesis.md; quote more of the passage around it so it occurs once; edit 8: 'find' '\\\\ref_ast{parameters.py:N_SCORING_METRICS}' occurs 2 times in thesis.md; quote more of the passage around it so it occurs once; edit 9: 'find' 'dokonuje必要nej korekcji' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 13: 'find' '其中 $|\\\\\\\\mathcal{D}|$ jest liczbą poprawnie wykrytych anomalii.' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "baseline_detector.py",
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "\\ref_ast{baseline_detector.py:Z_THRESHOLD}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD.\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}: File <id> does not exist Closest existing targets: parameters.py:N_ESTIMATORS_SUBSPACE.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist Closest existing targets: parameters.py:N_TREES_PER_FOREST.\n\\ref_ast{config.py:SUBSPACE_DIM}: File <id> does not exist Closest existing targets: parameters.py:SUBSPACE_DIM.\n\\ref_ast{parameters.py:FREQ_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE, parameters.py:SIGNAL_FREQ_RANGE.\n\\ref_ast{parameters.py:FREQ_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD, parameters.py:NOISE_LEVEL.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, monitoringu临床, pozostać完全, problem融合, rekonstrukcja输入, wy利用, возможности, بين) in «e per kana\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності, i其他kanaly, z索引ami) in «($j = #, \\dots, M$) otrzymuje podmacierz $\\mathbf{X}_{S_j}$ z\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (eliminuje问题, jak电极, jest开发, której以及, na获得, odwzorowują常见的, где) in «tektorów anomalii przy znanym \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (podpróbek训练owych) in «certain limitations. Po pierwsze, dobórhyperparametr — zwłaszcza liczby drzew\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (się后才) in «wistym początku, opóźnienie jest bliskie zeru; jeśli pierwsza predykcja pojawia się后才 ki\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (wzorce跨kanołowe) in «wej telemetrii fizjologicznej, w której anomalie manifestedują się jako złożon\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w模块, że森林) in «oces ten został zautomatyzowany w klasie <id> zrealizowanej w模块 <id>.»: a model slip",
-        "task_id": "R3_13",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "baseline_detector.py",
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "\\ref_ast{baseline_detector.py:Z_THRESHOLD}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD.\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}: File <id> does not exist Closest existing targets: parameters.py:N_ESTIMATORS_SUBSPACE.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist Closest existing targets: parameters.py:N_TREES_PER_FOREST.\n\\ref_ast{config.py:SUBSPACE_DIM}: File <id> does not exist Closest existing targets: parameters.py:SUBSPACE_DIM.\n\\ref_ast{parameters.py:FREQ_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE, parameters.py:SIGNAL_FREQ_RANGE.\n\\ref_ast{parameters.py:FREQ_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD, parameters.py:NOISE_LEVEL.\n\\ref_ast{parameters.py:FREQ_RANGE}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, monitoringu临床, pozostać完全, problem融合, rekonstrukcja输入, wy利用, возможности, بين) in «e per kana\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності, i其他kanaly, z索引ami) in «($j = #, \\dots, M$) otrzymuje podmacierz $\\mathbf{X}_{S_j}$ z\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (eliminuje问题, jak电极, jest开发, której以及, na获得, odwzorowują常见的, где) in «tektorów anomalii przy znanym \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (particularly当rozrzut, składowej健康nej) in «zewnętrznych zbiorów danych. Każdy sygnał wielokanałowy t\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (podpróbek训练owych) in «certain limitations. Po pierwsze, dobórhyperparametr — zwłaszcza liczby drzew\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (się后才) in «wistym początku, opóźnienie jest bliskie zeru; jeśli pierwsza predykcja pojawia się后才 ki\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (wzorce跨kanołowe) in «wej telemetrii fizjologicznej, w której anomalie manifestedują się jako złożon\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w模块, że森林) in «oces ten został zautomatyzowany w klasie <id> zrealizowanej w模块 <id>.»: a model slip",
-        "task_id": "R3_14",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_15_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Miara anomaliності może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego nearest ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "baseline_detector.py",
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "\\ref_ast{baseline_detector.py:Z_THRESHOLD}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD.\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}: File <id> does not exist Closest existing targets: parameters.py:N_ESTIMATORS_SUBSPACE.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist Closest existing targets: parameters.py:N_TREES_PER_FOREST.\n\\ref_ast{config.py:SUBSPACE_DIM}: File <id> does not exist Closest existing targets: parameters.py:SUBSPACE_DIM.\n\\ref_ast{parameters.py:FREQ_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE, parameters.py:SIGNAL_FREQ_RANGE.\n\\ref_ast{parameters.py:FREQ_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD, parameters.py:NOISE_LEVEL.\n\\ref_ast{parameters.py:FREQ_RANGE}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, monitoringu临床, pozostać完全, problem融合, rekonstrukcja输入, wy利用, возможности, بين) in «e per kana\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності, i其他kanaly, z索引ami) in «($j = #, \\dots, M$) otrzymuje podmacierz $\\mathbf{X}_{S_j}$ z\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (eliminuje问题, jak电极, jest开发, której以及, na获得, odwzorowują常见的, где) in «tektorów anomalii przy znanym \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (particularly当rozrzut, składowej健康nej) in «zewnętrznych zbiorów danych. Każdy sygnał wielokanałowy t\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (podpróbek训练owych) in «certain limitations. Po pierwsze, dobórhyperparametr — zwłaszcza liczby drzew\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (się后才) in «wistym początku, opóźnienie jest bliskie zeru; jeśli pierwsza predykcja pojawia się后才 ki\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (wzorce跨kanołowe) in «wej telemetrii fizjologicznej, w której anomalie manifestedują się jako złożon\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w模块, że森林) in «oces ten został zautomatyzowany w klasie <id> zrealizowanej w模块 <id>.»: a model slip",
-        "task_id": "R3_15",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "baseline_detector.py",
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "\\ref_ast{baseline_detector.py:Z_THRESHOLD}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD.\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}: File <id> does not exist Closest existing targets: parameters.py:N_ESTIMATORS_SUBSPACE.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist Closest existing targets: parameters.py:N_TREES_PER_FOREST.\n\\ref_ast{config.py:SUBSPACE_DIM}: File <id> does not exist Closest existing targets: parameters.py:SUBSPACE_DIM.\n\\ref_ast{parameters.py:FREQ_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE, parameters.py:SIGNAL_FREQ_RANGE.\n\\ref_ast{parameters.py:FREQ_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD, parameters.py:NOISE_LEVEL.\n\\ref_ast{parameters.py:FREQ_RANGE}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, monitoringu临床, pozostać完全, problem融合, rekonstrukcja输入, wy利用, возможности, بين) in «e per kana\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності, i其他kanaly, z索引ami) in «($j = #, \\dots, M$) otrzymuje podmacierz $\\mathbf{X}_{S_j}$ z\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (być我的代表ny, składowej健康nej, że任何) in «anie danych syntetycznych.** Każdy sygnał wielokanałowy tworzo\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (eliminuje问题, jak电极, jest开发, której以及, na获得, odwzorowują常见的, где) in «tektorów anomalii przy znanym \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (particularly当rozrzut, składowej健康nej) in «zewnętrznych zbiorów danych. Każdy sygnał wielokanałowy t\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (podpróbek训练owych) in «certain limitations. Po pierwsze, dobórhyperparametr — zwłaszcza liczby drzew\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (się后才) in «wistym początku, opóźnienie jest bliskie zeru; jeśli pierwsza predykcja pojawia się后才 ki\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (wzorce跨kanołowe) in «wej telemetrii fizjologicznej, w której anomalie manifestedują się jako złożon\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w模块, że森林) in «oces ten został zautomatyzowany w klasie <id> zrealizowanej w模块 <id>.»: a model slip",
-        "task_id": "R3_17",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "baseline_detector.py",
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "\\ref_ast{baseline_detector.py:Z_THRESHOLD}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD.\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}: File <id> does not exist Closest existing targets: parameters.py:N_ESTIMATORS_SUBSPACE.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist Closest existing targets: parameters.py:N_TREES_PER_FOREST.\n\\ref_ast{config.py:SUBSPACE_DIM}: File <id> does not exist Closest existing targets: parameters.py:SUBSPACE_DIM.\n\\ref_ast{parameters.py:FREQ_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE, parameters.py:SIGNAL_FREQ_RANGE.\n\\ref_ast{parameters.py:FREQ_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD, parameters.py:NOISE_LEVEL.\n\\ref_ast{parameters.py:FREQ_RANGE}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, monitoringu临床, pozostać完全, problem融合, rekonstrukcja输入, wy利用, возможности, بين) in «e per kana\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності, i其他kanaly, z索引ami) in «($j = #, \\dots, M$) otrzymuje podmacierz $\\mathbf{X}_{S_j}$ z\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (być我的代表ny, składowej健康nej, że任何) in «anie danych syntetycznych.** Każdy sygnał wielokanałowy tworzo\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (eliminuje问题, jak电极, jest开发, której以及, na获得, odwzorowują常见的, где) in «tektorów anomalii przy znanym \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (particularly当rozrzut, składowej健康nej) in «zewnętrznych zbiorów danych. Każdy sygnał wielokanałowy t\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (podpróbek训练owych) in «certain limitations. Po pierwsze, dobórhyperparametr — zwłaszcza liczby drzew\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (się后才) in «wistym początku, opóźnienie jest bliskie zeru; jeśli pierwsza predykcja pojawia się后才 ki\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (wzorce跨kanołowe) in «wej telemetrii fizjologicznej, w której anomalie manifestedują się jako złożon\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w模块, że森林) in «oces ten został zautomatyzowany w klasie <id> zrealizowanej w模块 <id>.»: a model slip",
-        "task_id": "R3_18",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_19",
-      "agent": "seed_writer",
-      "error": "The text has a literal \\n where you meant a line break; LaTeX reads \\n followed by a word as an undefined command and the PDF does not compile. Nothing from this answer was saved. Inside a TikZ node or a table cell write \\\\ (two backslashes) for a line break; in prose start a new line. Fix every place below and return the answer again in the same format:\n- «powtórzeniami. Wartości te dostępne są w postaci wskaźników:\\n\n- Średnia wartość F1-score dla detekt» (\\n)"
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_19_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Miara anomaliності może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego najbliżs...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 3: 'find' '($j = 1, \\\\\\\\dots, M$) otrzymuje podmacierz $\\\\\\\\mathbf{X}_{S_j}$ zawierającą kol...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 4: 'find' 'anomaliiності' occurs 4 times in thesis.md; quote more of the passage around it so it occurs once; edit 12: 'find' 'możliwości' occurs 6 times in thesis.md; quote more of the passage around it so it occurs once; edit 27: 'find' 'składowej健康nej' occurs 3 times in thesis.md; quote more of the passage around it so it occurs once; edit 32: 'find' '\\\\\\\\ref_ast{parameters.py:FREQ_LOW}' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 33: 'find' '\\\\\\\\ref_ast{parameters.py:FREQ_HIGH}' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 34: 'find' '\\\\\\\\ref_ast{baseline_detector.py:Z_THRESHOLD}' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 35: 'find' '\\\\\\\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 36: 'find' '\\\\\\\\ref_ast{config.py:SUBSPACE_DIM}' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 37: 'find' '\\\\\\\\ref_ast{config.py:N_TREES_PER_FOREST}' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 38: 'find' '\\\\\\\\ref_ast{config.py:FOREST_CONTAMINATION}' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 39: 'find' '\\\\\\\\ref_ast{parameters.py:FREQ_RANGE}' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 40: 'find' '\\\\\\\\ref_ast{parameters.py:N_SCORING_METRICS}' is not in thesis.md; copy the passage exactly as it stands in 'exis"
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_19_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Miara anomaliності może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego nearest ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' 'score anomaliności dla obserwacji \\\\\\\\(\\\\mathbf{x}\\\\\\\\) wyznaczany jest as odległo...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 5: 'find' ' ,де ' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "baseline_detector.py",
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "Fast repair R#_#_FIX# on thesis.md#ch#.# raised an exception: Nothing of the answer was saved: edit #: <id> <id> is not in thesis.md; copy the passage exactly as it stands in <id>; edit #: <id> <id> i\n\\ref_ast{baseline_detector.py:Z_THRESHOLD}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD.\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}: File <id> does not exist Closest existing targets: parameters.py:N_ESTIMATORS_SUBSPACE.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist Closest existing targets: parameters.py:N_TREES_PER_FOREST.\n\\ref_ast{config.py:SUBSPACE_DIM}: File <id> does not exist Closest existing targets: parameters.py:SUBSPACE_DIM.\n\\ref_ast{parameters.py:FREQ_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE, parameters.py:SIGNAL_FREQ_RANGE.\n\\ref_ast{parameters.py:FREQ_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD, parameters.py:NOISE_LEVEL.\n\\ref_ast{parameters.py:FREQ_RANGE}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, monitoringu临床, pozostać完全, problem融合, rekonstrukcja输入, wy利用, возможности, بين) in «e per kana\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності, i其他kanaly, z索引ami) in «($j = #, \\dots, M$) otrzymuje podmacierz $\\mathbf{X}_{S_j}$ z\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (być我的代表ny, składowej健康nej, że任何) in «anie danych syntetycznych.** Każdy sygnał wielokanałowy tworzo\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (eliminuje问题, jak电极, jest开发, której以及, na获得, odwzorowują常见的, где) in «tektorów anomalii przy znanym \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (particularly当rozrzut, składowej健康nej) in «zewnętrznych zbiorów danych. Każdy sygnał wielokanałowy t\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (podpróbek训练owych) in «certain limitations. Po pierwsze, dobórhyperparametr — zwłaszcza liczby drzew\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (się后才) in «wistym początku, opóźnienie jest bliskie zeru; jeśli pierwsza predykcja pojawia się后才 ki\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (wzorce跨kanołowe) in «wej telemetrii fizjologicznej, w której anomalie manifestedują się jako złożon\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w模块, że森林) in «oces ten został zautomatyzowany w klasie <id> zrealizowanej w模块 <id>.»: a model slip\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (zakładало, значnie) in «cza rozrzut wynikający z zmienności losowej. Jeżeli odchylenie standardowe ",
-        "task_id": "R3_19",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_20",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Miara anomaliності może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego nearest ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' 'score anomaliności dla obserwacji \\\\\\\\(\\\\mathbf{x}\\\\\\\\) wyznaczany jest as odległo...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 5: 'find' ' ,де ' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "baseline_detector.py",
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "\\ref_ast{baseline_detector.py:Z_THRESHOLD}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD.\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}: File <id> does not exist Closest existing targets: parameters.py:N_ESTIMATORS_SUBSPACE.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist Closest existing targets: parameters.py:N_TREES_PER_FOREST.\n\\ref_ast{config.py:SUBSPACE_DIM}: File <id> does not exist Closest existing targets: parameters.py:SUBSPACE_DIM.\n\\ref_ast{parameters.py:FREQ_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE, parameters.py:SIGNAL_FREQ_RANGE.\n\\ref_ast{parameters.py:FREQ_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD, parameters.py:NOISE_LEVEL.\n\\ref_ast{parameters.py:FREQ_RANGE}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, monitoringu临床, pozostać完全, problem融合, rekonstrukcja输入, wy利用, возможности, بين) in «e per kana\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності, i其他kanaly, z索引ami) in «($j = #, \\dots, M$) otrzymuje podmacierz $\\mathbf{X}_{S_j}$ z\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (być我的代表ny, składowej健康nej, że任何) in «anie danych syntetycznych.** Każdy sygnał wielokanałowy tworzo\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (eliminuje问题, jak电极, jest开发, której以及, na获得, odwzorowują常见的, где) in «tektorów anomalii przy znanym \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (particularly当rozrzut, składowej健康nej) in «zewnętrznych zbiorów danych. Każdy sygnał wielokanałowy t\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (podpróbek训练owych) in «certain limitations. Po pierwsze, dobórhyperparametr — zwłaszcza liczby drzew\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (się后才) in «wistym początku, opóźnienie jest bliskie zeru; jeśli pierwsza predykcja pojawia się后才 ki\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (wzorce跨kanołowe) in «wej telemetrii fizjologicznej, w której anomalie manifestedują się jako złożon\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w模块, że森林) in «oces ten został zautomatyzowany w klasie <id> zrealizowanej w模块 <id>.»: a model slip\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (zakładало, значnie) in «cza rozrzut wynikający z zmienności losowej. Jeżeli odchylenie standardowe ",
-        "task_id": "R3_20",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_21_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'w kontekście metod odległościowych i statystycznych kluczowe znaczenie ma dob...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' 'Dla porównania, detektor bazowy operuje na progu wartości Z (\\\\ref_ast{baselin...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 3: 'find' 'Parametry komitetu (\\\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}, \\\\ref_ast{confi...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 4: 'find' 'Zakres częstotliwości składowej zdrowej wyznaczony jest przez \\\\ref_ast{parame...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 5: 'find' 'Liczba metryk oceny (\\\\ref_ast{parameters.py:N_SCORING_METRICS})' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 6: 'find' 'Dolna i górna granica zakresu częstotliwości (\\\\ref_ast{parameters.py:SIGNAL_F...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 7: 'find' 'Miara anomaliності może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego najbliżs...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 9: 'find' 'odległości do \\\\\\\\(k\\\\\\\\)-tego najbliższego sąsiada, score anomaliności' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 12: 'find' 'Miara anomalijności może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 13: 'find' 'Miara anomaliijności może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 20: 'find' 'sumę składowej健康nej (okresowe sinusoidy o częstotliwościach' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 21: 'find' 'występuje particu"
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_21_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 9: 'find' 'Monitoringu临床' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 12: 'find' 'que森林' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 15: 'find' 'jest开发' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 16: 'find' 'się后才 kilka' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 26: 'find' \"score'ów wszystkich detektorów\" occurs 5 times in thesis.md; quote more of the passage around it so it occurs once."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "baseline_detector.py",
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "Fast repair R#_#_FIX# on thesis.md#ch#.# raised an exception: Nothing of the answer was saved: edit #: <id> <id> is not in thesis.md; copy the passage exactly as it stands in <id>; edit #: <id> <id> i\n\\ref_ast{baseline_detector.py:Z_THRESHOLD}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD.\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}: File <id> does not exist Closest existing targets: parameters.py:N_ESTIMATORS_SUBSPACE.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist Closest existing targets: parameters.py:N_TREES_PER_FOREST.\n\\ref_ast{config.py:SUBSPACE_DIM}: File <id> does not exist Closest existing targets: parameters.py:SUBSPACE_DIM.\n\\ref_ast{parameters.py:FREQ_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE, parameters.py:SIGNAL_FREQ_RANGE.\n\\ref_ast{parameters.py:FREQ_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD, parameters.py:NOISE_LEVEL.\n\\ref_ast{parameters.py:FREQ_RANGE}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, monitoringu临床, pozostać完全, problem融合, rekonstrukcja输入, wy利用, возможности, بين) in «e per kana\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності, i其他kanaly, z索引ami) in «($j = #, \\dots, M$) otrzymuje podmacierz $\\mathbf{X}_{S_j}$ z\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (być我的代表ny, składowej健康nej, że任何) in «anie danych syntetycznych.** Każdy sygnał wielokanałowy tworzo\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (eliminuje问题, jak电极, jest开发, której以及, na获得, odwzorowują常见的, где) in «tektorów anomalii przy znanym \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (kontekstu应用acyjnego, lecz亦, всех) in «ziego. Niemniej jednak współczynnik zanieczyszczenia wpływa n\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (particularly当rozrzut, składowej健康nej) in «zewnętrznych zbiorów danych. Każdy sygnał wielokanałowy t\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (podpróbek训练owych) in «certain limitations. Po pierwsze, dobórhyperparametr — zwłaszcza liczby drzew\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (się后才) in «wistym początku, opóźnienie jest bliskie zeru; jeśli pierwsza predykcja pojawia się后才 ki\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (wzorce跨kanołowe) in «wej telemetrii fizjologicznej, w której anomalie manifestedują się jako złożon\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w模块, że森林) in «oces ten został zautomatyzowany w klasie <id> zrealizowanej w模块 <id>.»: a model slip\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (zakładало, значnie) in «cza rozrzut wynikający z zmienności losowej. Jeżeli odchylenie standardowe ",
-        "task_id": "R3_21",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "UNKNOWN_CITATIONS_DROPPED",
-      "keys": [
-        "mahalanobis1936"
-      ]
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R3_22_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'odległościach Mahalanobisa\\\\cite{mahalanobis1936} w pełnowymiarowej przestrzen...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' 'Jeśli \\\\(m = 1\\\\), komitet redukuje się do zbioru niezależnych detektorów jedno...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 3: 'find' \"R3_22_FIX2: \\\\ref_ast{parameters.py:FREQ_LOW} — Symbol 'FREQ_LOW' not found\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 4: 'find' \"R3_22_FIX2: \\\\ref_ast{parameters.py:FREQ_HIGH} — Symbol 'FREQ_HIGH' not found\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 5: 'find' \"R3_22_FIX2: \\\\ref_ast{baseline_detector.py:Z_THRESHOLD} — Symbol 'Z_THRESHOLD'...\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 6: 'find' \"R3_22_FIX2: \\\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE} — File 'config.py' does...\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 7: 'find' \"R3_22_FIX2: \\\\ref_ast{config.py:SUBSPACE_DIM} — File 'config.py' does not exist\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 8: 'find' \"R3_22_FIX2: \\\\ref_ast{config.py:N_TREES_PER_FOREST} — File 'config.py' does no...\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 9: 'find' \"R3_22_FIX2: \\\\ref_ast{config.py:FOREST_CONTAMINATION} — File 'config.py' does ...\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 10: 'find' \"R3_22_FIX2: \\\\ref_ast{parameters.py:FREQ_RANGE} — Symbol 'FREQ_RANGE' not found\" is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 11: 'find' 'R3_22_FIX2: \\\\ref_ast{parameters.py:N_SCORING_METRICS} — no code reads N_SCORI...' is not in thesis.md; copy the passage exactly as it stands in 'existi"
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "baseline_detector.py",
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "Fast repair R#_#_FIX# on thesis.md#ch#.# raised an exception: Nothing of the answer was saved: edit #: <id> <id> is not in thesis.md; copy the passage exactly as it stands in <id>; edit #: <id> <id> i\n\\ref_ast{baseline_detector.py:Z_THRESHOLD}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD.\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_ESTIMATORS_SUBSPACE}: File <id> does not exist Closest existing targets: parameters.py:N_ESTIMATORS_SUBSPACE.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist Closest existing targets: parameters.py:N_TREES_PER_FOREST.\n\\ref_ast{config.py:SUBSPACE_DIM}: File <id> does not exist Closest existing targets: parameters.py:SUBSPACE_DIM.\n\\ref_ast{parameters.py:FREQ_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE, parameters.py:SIGNAL_FREQ_RANGE.\n\\ref_ast{parameters.py:FREQ_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:Z_THRESHOLD, parameters.py:NOISE_LEVEL.\n\\ref_ast{parameters.py:FREQ_RANGE}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_HIGH}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:SIGNAL_FREQ_RANGE_LOW}: Symbol <id> not found in <id> Closest existing targets: parameters.py:SIGNAL_FREQ_RANGE, parameters_module.py:FREQ_RANGE.\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, monitoringu临床, pozostać完全, problem融合, rekonstrukcja输入, wy利用, возможности, بين) in «e per kana\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності, i其他kanaly, z索引ami) in «($j = #, \\dots, M$) otrzymuje podmacierz $\\mathbf{X}_{S_j}$ z\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (być我的代表ny, składowej健康nej, że任何) in «anie danych syntetycznych.** Każdy sygnał wielokanałowy tworzo\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (eliminuje问题, jak电极, jest开发, której以及, na获得, odwzorowują常见的, где) in «tektorów anomalii przy znanym \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (kontekstu应用acyjnego, lecz亦, всех) in «ziego. Niemniej jednak współczynnik zanieczyszczenia wpływa n\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (nie存在uje, poszczególnые, składowej健康nej, значnie) in «tosunku do łącznej liczby dostępnych kanałów.\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (particularly当rozrzut, składowej健康nej) in «zewnętrznych zbiorów danych. Każdy sygnał wielokanałowy t\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (podpróbek训练owych) in «certain limitations. Po pierwsze, dobórhyperparametr — zwłaszcza liczby drzew\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (się后才) in «wistym początku, opóźnienie jest bliskie zeru; jeśli pierwsza predykcja pojawia się后才 ki\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (wzorce跨kanołowe) in «wej telemetrii fizjologicznej, w której anomalie manifestedują się jako złożon\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w模块, że森林) in «oces ten został zautomatyzowany w klasie <id> zrealizowanej w模块 <id>.»: a model slip\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (zakładало, значnie) in «cza rozrzut wynikający z zmienności losowej. Jeżeli odchylenie standardowe ",
-        "task_id": "R3_22",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D1_1_FIX2",
-      "agent": "seed_coder",
-      "error": "Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothing was saved. Keep every planned public name and signature, import only names the producer's interface declares, keep helpers private (`_name`), and write no files outside the plan. A deliberate change of an interface needs 'contract_change': {'reason': '<why>'}; a name other modules use cannot be removed.\n- API_MISSING [experiment_runner.py]: the interface declares SUBSPACE_SCORE_PERCENTILE, the file lacks them\n- IMPORT_OUTSIDE_SPEC [experiment_runner.py]: imports SUBSPACE_SCORE_PERCENTILE from parameters.py; its interface has ANOMALY_TYPES, EXPERIMENT_SETTINGS, FOREST_CONTAMINATION, NOISE_LEVEL, N_ANOMALIES, N_CHANNELS, N_ESTIMATORS_SUBSPACE, N_REPETITIONS, N_SAMPLES, N_SCORING_METRICS, N_TREES_PER_FOREST, RANDOM_SEED_BASE, SIGNAL_FREQ_RANGE, SUBSPACE_DIM, Z_THRESHOLD"
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "experiment_runner.py"
-        ],
-        "signature": "experiment_runner.py:audit:setting_outside_parameters",
-        "task_id": "D1_1",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D1_2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' '### Wartość Z (z-score) jako detektor punktowy\\n\\nDetekcja anomalii na podstawi...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D1_2_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'podczas gdy anomalia leży w rzadziej zaludnionych obszarach przestrzeni cech....' occurs 3 times in thesis.md; quote more of the passage around it so it occurs once."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D1_2_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Elektroencefalogram, rejestrujący aktywność elektryczną kory mózgowej za pomo...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D1_2_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Miara anomaliności może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego najbliżs...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D1_4",
-      "agent": "seed_writer",
-      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "parameters.py"
-        ],
-        "signature": "TYPED_PROJECT_NUMBER [thesis.md, Chapter #]: these numbers are values of the project typed into the text: #% (= \\ref_ast{parameters.py:SIGNAL_FREQ_RANGE}) in “Rozmiar pudełka (rozmiar międzyćwiartkowy\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (być我的代表ny, składowej健康nej, że任何) in «anie danych syntetycznych.** Każdy sygnał wielokanałowy tworzo\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (składowej健康nej) in «czby detektorów w komitecie, wymiaru podprzestrzeni czy rozkładu częstotliwości\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (всех) in «ziego. Niemniej jednak współczynnik zanieczyszczenia wpływa na rozkład score'ów всех dete",
-        "task_id": "D1_4",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "MUTATION_REJECTED",
-      "agent": "plan_module",
-      "rule": "When you design a consumer module that receives data from multiple producer dependencies, read every producer's declared return type and output shape from its accepted interface, then design your parameter types and any intermediate transformation to match that exact output — do not assume a canonical shape or introduce a mandatory reshaping step that the producer does not perform; when a figure or plot function claims to visualize certain data, enumerate which keys and row-level granularity the entrypoint's results.csv schema actually writes, and restrict the figure descriptions to data those rows contain.",
-      "reason": "repeats an existing rule: When a function or method's signature depends on the shape of data it receives, "
-    },
-    {
-      "type": "MUTATION_REJECTED",
-      "agent": "plan_module",
-      "rule": "When declaring a data format or column convention that consumers will use to distinguish row types or filter data, state in the docstring which values identify which rows (e.g., which column holds what for each category) and verify the convention against the consumer's filtering logic in the outline, because an ambiguous or inverted convention silently breaks the consumer's selection logic without raising an error. When declaring parameter names in a method signature, copy them verbatim from the accepted interface or outline entry that defines the contract, because a consumer will call using keyword arguments matching that declared name and any deviation causes a runtime TypeError.",
-      "reason": "repeats an existing rule: When a function or method's signature depends on the shape of data it receives, "
-    },
-    {
-      "type": "AGENT_MUTATED",
-      "details": {
-        "status": "mutated",
-        "agent": "seed_coder",
-        "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_coder.md",
-        "injected_rule": "When a caller assembles or stacks data (e.g. via numpy.vstack, np.concatenate, list comprehension) before passing it to a method that expects a specific dimensionality, inspect both the shape the callee's contract requires and the shape the caller actually produces, and reshape or ravel the assembled array to match before the call, because stacking independently shaped arrays can yield an extra leading axis or collapse dimensions in ways that violate the callee's 2-D expectation.",
-        "active_rules_count": 0,
-        "compacted": true,
-        "compaction_details": {
-          "status": "consolidated",
-          "agent": "seed_coder",
-          "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_coder.md",
-          "cycle": 1,
-          "rules_consolidated": 4,
-          "dropped_ineffective": [],
-          "invariants": [
-            "When an algorithmic or structural component has a governing property (complexity, range, count, amplitude), read it from the parameters module by its declared name rather than hardcoding a numeric argument, because a setting invisible to the plan cannot be cited in the thesis.",
-            "When combining or comparing values from repeated experimental runs, align them on their shared experimental key (run index, seed, or setting combination) rather than on positional index in separate collections, because row order is not guaranteed across sources.",
-            "When a function receives a collection whose elements carry individual semantics as described in its contract, process each element at the granularity the contract specifies rather than pooling or re-indexing, because downstream callers and tests rely on that granularity.",
-            "When assembling arrays before passing them to a method with a specific dimensionality requirement, inspect both the callee's expected shape and the caller's actual produced shape and reshape to match before the call, because stacking independently shaped arrays can introduce or collapse axes."
-          ]
-        }
-      }
-    },
-    {
-      "type": "PROMPT_CONSOLIDATED",
-      "details": {
-        "status": "consolidated",
-        "agent": "seed_coder",
-        "file": "D:\\studia-local\\Artificial-Degree-Printer\\adk\\workspace\\benchmarks\\_evolved_adk_state\\02_ml_anomaly_detection\\agents\\building\\seed_coder.md",
-        "cycle": 1,
-        "rules_consolidated": 4,
-        "dropped_ineffective": [],
-        "invariants": [
-          "When an algorithmic or structural component has a governing property (complexity, range, count, amplitude), read it from the parameters module by its declared name rather than hardcoding a numeric argument, because a setting invisible to the plan cannot be cited in the thesis.",
-          "When combining or comparing values from repeated experimental runs, align them on their shared experimental key (run index, seed, or setting combination) rather than on positional index in separate collections, because row order is not guaranteed across sources.",
-          "When a function receives a collection whose elements carry individual semantics as described in its contract, process each element at the granularity the contract specifies rather than pooling or re-indexing, because downstream callers and tests rely on that granularity.",
-          "When assembling arrays before passing them to a method with a specific dimensionality requirement, inspect both the callee's expected shape and the caller's actual produced shape and reshape to match before the call, because stacking independently shaped arrays can introduce or collapse axes."
-        ]
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D2_8",
-      "agent": "seed_writer",
-      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D2_8",
-      "agent": "seed_writer",
-      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D2_8_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Miara anomaliності może przyjmować postać odległości do \\\\\\\\(k\\\\\\\\)-tego najbliżs...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: needs 'find' (a passage of thesis.md, copied exactly) and 'replace' (its new text, may be empty)."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "parameters.py"
-        ],
-        "signature": "Fast repair D#_#_FIX# on thesis.md#ch# raised an exception: Nothing of the answer was saved: edit #: <id> <id> is not in thesis.md; copy the passage exactly as it stands in <id>.\nNo results exist yet (the experiment has not run, so there is no results.csv): no \\ref_csv{...} pointer can resolve. Remove every \\ref_csv{...} from your text and describe the planned metrics in words\nTYPED_PROJECT_NUMBER [thesis.md, Chapter #]: these numbers are values of the project typed into the text: # (= \\ref_ast{parameters.py:N_ESTIMATORS_SUBSPACE}) in “Każdy system detekcji anomalii w telem\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, anomaliiності, детektor, детektory, детektorów) in «akcyjne z dwóch powodów: po pierwsze, uśr\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, fluktuacje自主, kontekstów应用owych, od真正, wyznaczenia的整体, возможности) in «(EEG), fotopletyzmogr\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliности) in «lnych miar odległości (np. odległość do \\(k\\)-tego sąsiada), LOF odnosi stopień a\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliності, w遥danych) in «czas as anomalia leży w rzadziej zaludnionych obszarach przestrzeni cec",
-        "task_id": "D2_8",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D2_9",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' '### 3.2 Detektor bazowy: metoda wartości Z\\nMetoda wartości Z (z-score) należy...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D2_9_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' '\\\\begin{equation}\\n  x_i(t) = \\\\sum_{k=1}^{K} A_{i,k} \\\\sin(2\\\\pi f_{i,k} t + \\\\phi...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 3: 'find' 'Ponieważ celem pracy jest\\\\u0000 i walidacja detektorów, necessary jest dyspon...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "D2_9_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Biblioteka NumPy stanowi fundament obliczeniowy całej implementacji. Udostępn...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "config.py",
-          "parameters.py",
-          "parameters_module.py"
-        ],
-        "signature": "No results exist yet (the experiment has not run, so there is no results.csv): no \\ref_csv{...} pointer can resolve. Remove every \\ref_csv{...} from your text and describe the planned metrics in words\n\\ref_ast{config.py:FOREST_CONTAMINATION}: File <id> does not exist Closest existing targets: parameters.py:FOREST_CONTAMINATION.\n\\ref_ast{config.py:N_TREES_PER_FOREST}: File <id> does not exist\n\\ref_ast{parameters.py:EXPERIMENT_SETTINGS}: no code of the experiment reads EXPERIMENT_SETTINGS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned se\n\\ref_ast{parameters.py:FREQ_RANGE}: Symbol <id> not found in <id> Closest existing targets: parameters_module.py:FREQ_RANGE.\n\\ref_ast{parameters.py:N_SCORING_METRICS}: no code of the experiment reads N_SCORING_METRICS, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned settin\n\\ref_ast{parameters.py:N_TREES_PER_FOREST}: Symbol <id> not found in <id> Closest existing targets: parameters.py:N_REPETITIONS, parameters.py:ANOMALY_TYPES.\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (braku重叠, cztery基本nym, kontekście临床nym, przez算术zną, się后才, sygnaле, uśredniane算术nie, 尽管) in «wiada s\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (particularly当rozrzut, składowej健康nej) in «Zakres częstotliwości składowej健康nej oraz poziom szumu są",
-        "task_id": "D2_9",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R4_1_FIX1",
-      "agent": "seed_coder",
-      "error": "Symbol edits rejected (nothing from this answer was saved):\n- subspace_detector.py:RandomSubspaceDetector.fit: SyntaxError in new_code: unexpected indent at line 5 of your code: `def fit(self, signals: np.ndarray) -> None:` is indented by 4 spaces, the line before by 0. Every statement of one block (the body of a `def` with its docstring) must start at the same indentation."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R4_4",
-      "agent": "seed_writer",
-      "error": "The answer for 'thesis.md' was not saved: it is not valid JSON (cut off, an unterminated string, or an unescaped LaTeX backslash). Return valid JSON with 'section_title' and 'section_content' (or 'sections'), doubling every LaTeX backslash (\\\\frac, \\\\bar, \\\\text) and keeping subsections concise."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R4_4_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Miara anomalijności może przyjmować postać odległości do \\\\(k\\\\)-tego najbliższ...' occurs 3 times in thesis.md; quote more of the passage around it so it occurs once."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R4_4_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 3: 'find' 'W każdym drzewie ścieżka od korzenia do liścia' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 4: 'find' 'im krótsza średnia ścieżka od korzenia do liścia, tym bardziej anomalna jest ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R4_4_FIX1",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Anomalie wielokanałowości' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R4_4_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Miara anomalności może przyjmować postać odległości do' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'; edit 2: 'find' 'W wariancie podstawowym, score anomalijności dla obserwacji' occurs 3 times in thesis.md; quote more of the passage around it so it occurs once; edit 3: 'find' \"interpretowalność score'a anomalijności (im dalej od sąsiadów\" occurs 3 times in thesis.md; quote more of the passage around it so it occurs once."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "parameters.py"
-        ],
-        "signature": "TYPED_PROJECT_NUMBER [thesis.md, Chapter #]: these numbers are values of the project typed into the text: # (= \\ref_ast{parameters.py:N_ESTIMATORS_SUBSPACE}) in “**Wyzwanie szumu pomiarowego.** Sygnał\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂) in «przykład arytia serca (ECG) może współwystępować ze spadkiem saturacji tlenem (SpO₂) wsku\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності) in «les) stanowią rodzinę metod, w których Finalna decyzja klasyfikacyjna lub score \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w遥danych) in «ię równie odległe. Po drugie, dobór metryki odległościowej staje się krytyczny: w遥dan",
-        "task_id": "R4_4",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R5_3",
-      "agent": "seed_writer",
-      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R5_3_FIX1",
-      "agent": "seed_writer",
-      "error": "The answer for 'thesis.md' was not saved: it was cut off at the answer limit (about 25 000 characters) before its JSON closed. Return less in one answer: only the sections you change, each under its own title in 'sections' — never the whole chapter again."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R5_3_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Ograniczenia te motywują poszukiwanie podejść, które -- bez rezygnacji z wyra...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "BUILDER_ANSWER_REJECTED",
-      "task_id": "R5_3_FIX2",
-      "agent": "seed_writer",
-      "error": "Nothing of the answer was saved: edit 1: 'find' 'Finalna decyzja klasyfikacyjna lub score anomaliiności wyznaczany jest przez ...' is not in thesis.md; copy the passage exactly as it stands in 'existing_content'."
-    },
-    {
-      "type": "HARNESS_BUG_REPORTED",
-      "details": {
-        "files_in_error": [
-          "parameters.py"
-        ],
-        "signature": "TYPED_PROJECT_NUMBER [thesis.md, Chapter #]: these numbers are values of the project typed into the text: # (= \\ref_ast{parameters.py:N_ESTIMATORS_SUBSPACE}) in “Sygnał ten jest wrażliwy na zakłócenia\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (SpO₂, stanowi标志, значnym) in «ormację diagnostyczną. Przykładowo, współwystępowanie spadku SpO# i t\nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (anomaliiності) in «les) stanowią rodzinę metod, w których Finalna decyzja klasyfikacyjna lub score \nthesis.md, Chapter #, section #.# -- Letters of another script (Cyrillic, Chinese, ...) in the text (w遥danych, zależności跨) in «zej wariancji. Podejścia per kanał z agregacją -- choć proste -- nie wyc",
-        "task_id": "R5_3",
-        "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-        "source": "harness"
-      }
     }
   ]
 }

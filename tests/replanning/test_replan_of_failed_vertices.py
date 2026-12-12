@@ -55,6 +55,19 @@ def test_re_planning_without_progress_ends_the_run_with_gaps(tmp_path: Path):
     assert stop["status"] == "COMPLETED_WITH_GAPS" and stop["reason"] == "REPLAN_EXHAUSTED" and stop["failed_vertices"] == ["config.py"]
 
 
+def test_re_planning_that_keeps_verifying_new_vertices_has_no_fixed_cap(tmp_path: Path):
+    """01 and 04 of 11.12 were stopped by a cap of 6 re-plans while every round still verified new vertices."""
+    orch, h = _planned(tmp_path)
+    h.vertices["config.py"].state = FAILED
+    orch._call_agent = lambda *_a, **_k: {"status": "ok", "output": {"tasks": []}}
+    orch._redesign_due = lambda *_a: False
+    state = _RunState(user_prompt="p", max_retries=2, multi_cycle_waves=True, tasks=[])
+    for round_ in range(9):
+        orch.__dict__.setdefault("_replan_ever_verified", set()).add(f"new_{round_}.py")  # a new vertex each round
+        assert "tasks" in orch._replan_failed(state)
+    assert len(orch._replan_progress) == 9
+
+
 def test_nothing_failed_means_no_re_plan(tmp_path: Path):
     orch, _h = _planned(tmp_path)
     orch._call_agent = lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("no planner call expected"))

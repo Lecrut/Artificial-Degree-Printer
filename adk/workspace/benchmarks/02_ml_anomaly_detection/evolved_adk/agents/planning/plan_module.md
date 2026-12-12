@@ -65,4 +65,4 @@ Return strictly one JSON object, no text outside it:
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a function or method's signature depends on the shape of data it receives, verify the data's format against the actual output type declared in the producing dependency's interface and match it exactly, because inferring or transforming the data format introduces hidden contracts between modules that consumers cannot see and will violate.
+- **RULE**: When a module produces or aggregates multiple quantities (metrics, statistics, or derived values), every public interface that promises per-group output must enumerate exactly which quantities are computed per group; do not restrict certain quantities to a single group or to an 'empty setting' unless a consumer explicitly requires only the aggregate, because consumers and figures that expect uniform per-group data will break when some quantities are silently limited.

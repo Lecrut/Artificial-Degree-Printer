@@ -1,6 +1,6 @@
 import type { QueueTask } from '../types/live'
 import type { RunEvent } from '../types/run'
-import { num, str } from './events'
+import { list, num, str } from './events'
 
 export interface OpenCall {
   step: number
@@ -50,6 +50,15 @@ export function boardColumns(queue: QueueTask[], active: string | null = null): 
     columns[(BOARD_COLUMNS as readonly string[]).includes(status) ? status as BoardColumn : 'TODO'].push(task)
   }
   return columns
+}
+
+/** Why each waiting task waits: the reasons of its last `TASK_WAITING` (a chapter waits for results.csv, ...). */
+export function waitingReasons(events: RunEvent[]): Record<string, string[]> {
+  const reasons: Record<string, string[]> = {}
+  for (const e of events) {
+    if (e.event === 'TASK_WAITING') reasons[str(e, 'task_id')] = list(e, 'reasons')
+  }
+  return reasons
 }
 
 /** Statuses of a run that stopped before its end and can go on from its saved state. */

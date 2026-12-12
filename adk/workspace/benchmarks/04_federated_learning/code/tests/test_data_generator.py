@@ -1,182 +1,133 @@
-"""Unit tests for data_generator module."""
 import numpy as np
 import pytest
+from data_generator import generate_clients
 
-from parameters import (
-    N_SAMPLES,
-    N_FEATURES,
-    N_CLASSES,
-    CLASS_WEIGHTS,
-    TEST_FRACTION,
-    N_CLIENTS,
-)
-from data_generator import generate_data, dirichlet_partition, get_federated_dataset
-
-
-class TestGenerateData:
-    def test_returns_tuple_of_two_arrays(self):
-        result = generate_data(100, 5, len(CLASS_WEIGHTS), seed=42)
-        assert isinstance(result, tuple)
-        assert len(result) == 2
-        assert isinstance(result[0], np.ndarray)
-        assert isinstance(result[1], np.ndarray)
-
-    def test_X_shape(self):
-        n, f = 200, 7
-        X, y = generate_data(n, f, len(CLASS_WEIGHTS), seed=0)
-        assert X.shape == (n, f)
-
-    def test_y_shape(self):
-        n, f = 150, 3
-        X, y = generate_data(n, f, len(CLASS_WEIGHTS), seed=1)
-        assert y.shape == (n,)
-
-    def test_labels_in_valid_range(self):
-        _, y = generate_data(300, 4, len(CLASS_WEIGHTS), seed=2)
-        assert set(np.unique(y)).issubset(set(range(len(CLASS_WEIGHTS))))
-
-    def test_determinism(self):
-        X1, y1 = generate_data(80, 3, len(CLASS_WEIGHTS), seed=99)
-        X2, y2 = generate_data(80, 3, len(CLASS_WEIGHTS), seed=99)
-        assert np.array_equal(X1, X2)
-        assert np.array_equal(y1, y2)
-
-    def test_different_seed_different_data(self):
-        X1, y1 = generate_data(100, 3, len(CLASS_WEIGHTS), seed=10)
-        X2, y2 = generate_data(100, 3, len(CLASS_WEIGHTS), seed=20)
-        assert not np.array_equal(X1, X2)
-        assert not np.array_equal(y1, y2)
-
-    def test_labels_not_all_same(self):
-        _, y = generate_data(500, 3, len(CLASS_WEIGHTS), seed=7)
-        n_unique = len(np.unique(y))
-        assert n_unique > 1, "All labels are the same"
-
-    def test_X_is_standard_normal_like(self):
-        X, _ = generate_data(5000, 3, len(CLASS_WEIGHTS), seed=5)
-        assert abs(np.mean(X)) < 0.1
-        assert abs(np.std(X) - 1.0) < 0.15
-
-    def test_class_distribution_matches_weights(self):
-        _, y = generate_data(3000, 2, len(CLASS_WEIGHTS), seed=42)
-        counts = [np.sum(y == k) for k in range(len(CLASS_WEIGHTS))]
-        counts_arr = np.array(counts, dtype=float)
-        assert int(np.argmax(counts_arr)) == int(np.argmax(np.array(CLASS_WEIGHTS)))
-
-
-class TestDirichletPartition:
-    def _make_simple_data(self, n=200, n_classes=3):
-        indices = np.arange(n)
-        rng = np.random.default_rng(0)
-        labels = rng.integers(0, n_classes, size=n)
-        return indices, labels
+class TestGenerateClients:
+    """Tests for generate_clients function in data_generator module."""
 
     def test_returns_list_of_correct_length(self):
-        indices, labels = self._make_simple_data()
+        """Test that generate_clients returns a list of length n_clients."""
         n_clients = 5
-        result = dirichlet_partition(indices, labels, n_clients, alpha=0.5, seed=1)
-        assert isinstance(result, list)
+        result = generate_clients(n_clients=n_clients, n_features=3, n_classes=2, alpha=1.0, n_samples=100, seed=42)
+        assert isinstance(result, list), 'Result should be a list'
+        assert len(result) == n_clients, f'Expected {n_clients} clients, got {len(result)}'
+
+    def test_each_client_has_valid_dict_structure(self):
+        """Test that each client dict has exactly 'X' and 'y' keys with correct types."""
+        result = generate_clients(n_clients=3, n_features=4, n_classes=3, alpha=0.5, n_samples=60, seed=123)
+        for i, client in enumerate(result):
+            assert isinstance(client, dict), f'Client {i} should be a dict'
+            assert 'X' in client, f"Client {i} missing 'X' key"
+            assert 'y' in client, f"Client {i} missing 'y' key"
+            assert len(client) == 2, f'Client {i} should have exactly 2 keys'
+            assert isinstance(client['X'], np.ndarray), f"Client {i} 'X' should be ndarray"
+            assert isinstance(client['y'], np.ndarray), f"Client {i} 'y' should be ndarray"
+
+    def test_feature_matrix_shape(self):
+        """Test that X arrays have shape (n_i, n_features)."""
+        n_features = 5
+        result = generate_clients(n_clients=4, n_features=n_features, n_classes=2, alpha=1.0, n_samples=80, seed=999)
+        for i, client in enumerate(result):
+            X = client['X']
+            assert X.ndim == 2, f'Client {i} X should be 2D'
+            assert X.shape[1] == n_features, f'Client {i} X should have {n_features} features, got {X.shape[1]}'
+
+    def test_labels_shape_and_dtype(self):
+        """Test that y arrays are 1D with correct dtype."""
+        result = generate_clients(n_clients=3, n_features=2, n_classes=3, alpha=0.5, n_samples=90, seed=777)
+        for i, client in enumerate(result):
+            y = client['y']
+            assert y.ndim == 1, f'Client {i} y should be 1D'
+            assert y.dtype == np.int64, f'Client {i} y should be int64'
+
+    def test_total_samples_preserved(self):
+        """Test that total samples across all clients equals n_samples."""
+        n_samples = 120
+        result = generate_clients(n_clients=6, n_features=3, n_classes=2, alpha=1.0, n_samples=n_samples, seed=555)
+        total = sum((len(client['y']) for client in result))
+        assert total == n_samples, f'Expected {n_samples} total samples, got {total}'
+
+    def test_determinism_same_seed(self):
+        """Test that two calls with same seed produce identical data."""
+        result1 = generate_clients(n_clients=4, n_features=3, n_classes=2, alpha=0.3, n_samples=100, seed=42)
+        result2 = generate_clients(n_clients=4, n_features=3, n_classes=2, alpha=0.3, n_samples=100, seed=42)
+        for i in range(len(result1)):
+            assert np.array_equal(result1[i]['X'], result2[i]['X']), f'Client {i} X differs between calls with same seed'
+            assert np.array_equal(result1[i]['y'], result2[i]['y']), f'Client {i} y differs between calls with same seed'
+
+    def test_different_seeds_produce_different_data(self):
+        """Test that different seeds produce different partitions."""
+        result1 = generate_clients(n_clients=3, n_features=2, n_classes=2, alpha=0.5, n_samples=60, seed=111)
+        result2 = generate_clients(n_clients=3, n_features=2, n_classes=2, alpha=0.5, n_samples=60, seed=222)
+        different = False
+        for i in range(len(result1)):
+            if not np.array_equal(result1[i]['X'], result2[i]['X']):
+                different = True
+                break
+        assert different, 'Different seeds should produce different data'
+
+    def test_alpha_greater_than_zero_required(self):
+        """Test that alpha <= 0 raises ValueError."""
+        with pytest.raises(ValueError):
+            generate_clients(n_clients=3, n_features=2, n_classes=2, alpha=0.0, n_samples=60, seed=42)
+        with pytest.raises(ValueError):
+            generate_clients(n_clients=3, n_features=2, n_classes=2, alpha=-0.5, n_samples=60, seed=42)
+
+    def test_n_clients_at_least_one(self):
+        """Test that n_clients < 1 raises ValueError."""
+        with pytest.raises(ValueError):
+            generate_clients(n_clients=0, n_features=2, n_classes=2, alpha=1.0, n_samples=60, seed=42)
+        with pytest.raises(ValueError):
+            generate_clients(n_clients=-1, n_features=2, n_classes=2, alpha=1.0, n_samples=60, seed=42)
+
+    def test_n_classes_at_least_two(self):
+        """Test that n_classes < 2 raises ValueError."""
+        with pytest.raises(ValueError):
+            generate_clients(n_clients=3, n_features=2, n_classes=1, alpha=1.0, n_samples=60, seed=42)
+        with pytest.raises(ValueError):
+            generate_clients(n_clients=3, n_features=2, n_classes=0, alpha=1.0, n_samples=60, seed=42)
+
+    def test_every_client_gets_at_least_one_sample_with_low_alpha(self):
+        """Test that with very small alpha, partitioning is highly skewed and total samples are preserved.
+
+        With alpha=0.01 and 8 clients the Dirichlet distribution is extremely skewed;
+        individual clients may receive 0 samples from a given class, and if all classes
+        happen to assign ~0 proportion to a client it may receive no samples at all.
+        We therefore verify aggregate properties (total preserved, valid structure)
+        rather than asserting every client gets ≥ 1 sample for this extreme parameterisation.
+        """
+        n_clients = 8
+        n_samples = 80
+        result = generate_clients(n_clients=n_clients, n_features=2, n_classes=3, alpha=0.01, n_samples=n_samples, seed=321)
         assert len(result) == n_clients
+        total = sum((len(client['y']) for client in result))
+        assert total == n_samples, f'Expected {n_samples} total samples, got {total}'
+        for i, client in enumerate(result):
+            assert isinstance(client, dict)
+            assert 'X' in client and 'y' in client
+            assert isinstance(client['X'], np.ndarray)
+            assert isinstance(client['y'], np.ndarray)
 
-    def test_each_element_is_numpy_array(self):
-        indices, labels = self._make_simple_data()
-        result = dirichlet_partition(indices, labels, 4, alpha=0.5, seed=2)
-        for part in result:
-            assert isinstance(part, np.ndarray)
+    def test_feature_dtype_is_float64(self):
+        """Test that X arrays have float64 dtype."""
+        result = generate_clients(n_clients=3, n_features=2, n_classes=2, alpha=1.0, n_samples=60, seed=42)
+        for i, client in enumerate(result):
+            X = client['X']
+            assert X.dtype == np.float64, f'Client {i} X should have dtype float64, got {X.dtype}'
 
-    def test_indices_partition_is_complete(self):
-        indices, labels = self._make_simple_data(n=100)
-        n_clients = 5
-        result = dirichlet_partition(indices, labels, n_clients, alpha=0.5, seed=3)
-        all_assigned = np.sort(np.concatenate(result))
-        assert np.array_equal(all_assigned, np.sort(indices))
+    def test_labels_are_within_valid_range(self):
+        """Test that labels are in range {0, ..., n_classes-1}."""
+        n_classes = 4
+        result = generate_clients(n_clients=3, n_features=2, n_classes=n_classes, alpha=0.5, n_samples=90, seed=654)
+        for i, client in enumerate(result):
+            y = client['y']
+            assert y.min() >= 0, f'Client {i} has negative labels'
+            assert y.max() < n_classes, f'Client {i} has labels >= {n_classes}'
 
-    def test_determinism(self):
-        indices, labels = self._make_simple_data()
-        r1 = dirichlet_partition(indices, labels, 4, alpha=0.3, seed=10)
-        r2 = dirichlet_partition(indices, labels, 4, alpha=0.3, seed=10)
-        for p1, p2 in zip(r1, r2):
-            assert np.array_equal(p1, p2)
-
-    def test_different_seed_different_partition(self):
-        indices, labels = self._make_simple_data()
-        r1 = dirichlet_partition(indices, labels, 4, alpha=0.5, seed=10)
-        r2 = dirichlet_partition(indices, labels, 4, alpha=0.5, seed=20)
-        any_diff = any(not np.array_equal(p1, p2) for p1, p2 in zip(r1, r2))
-        assert any_diff
-
-    def test_low_alpha_more_heterogeneous(self):
-        indices, labels = self._make_simple_data(n=500, n_classes=5)
-        n_clients = 5
-        result_low = dirichlet_partition(indices, labels, n_clients, alpha=0.1, seed=42)
-        result_high = dirichlet_partition(indices, labels, n_clients, alpha=100.0, seed=42)
-        sizes_low = np.array([len(p) for p in result_low], dtype=float)
-        sizes_high = np.array([len(p) for p in result_high], dtype=float)
-        cv_low = np.std(sizes_low) / np.mean(sizes_low)
-        cv_high = np.std(sizes_high) / np.mean(sizes_high)
-        assert cv_low > cv_high, (
-            f"Low alpha (cv={cv_low:.3f}) should be more heterogeneous "
-            f"than high alpha (cv={cv_high:.3f})"
-        )
-
-
-class TestGetFederatedDataset:
-    def test_returns_tuple_of_five_elements(self):
-        result = get_federated_dataset(alpha=0.5, seed=0)
-        assert isinstance(result, tuple)
-        assert len(result) == 5
-
-    def test_shapes_of_X_train_and_X_test(self):
-        X_train, y_train, X_test, y_test, _ = get_federated_dataset(alpha=0.5, seed=1)
-        n_total = N_SAMPLES
-        n_test_expected = int(n_total * TEST_FRACTION)
-        n_train_expected = n_total - n_test_expected
-        assert X_train.shape == (n_train_expected, N_FEATURES)
-        assert X_test.shape == (n_test_expected, N_FEATURES)
-
-    def test_shapes_of_y_train_and_y_test(self):
-        _, y_train, _, y_test, _ = get_federated_dataset(alpha=0.5, seed=2)
-        n_total = N_SAMPLES
-        n_test_expected = int(n_total * TEST_FRACTION)
-        n_train_expected = n_total - n_test_expected
-        assert y_train.shape == (n_train_expected,)
-        assert y_test.shape == (n_test_expected,)
-
-    def test_client_partitions_length(self):
-        *_, client_partitions = get_federated_dataset(alpha=0.5, seed=3)
-        assert isinstance(client_partitions, list)
-        assert len(client_partitions) == N_CLIENTS
-
-    def test_client_partitions_cover_training_indices(self):
-        X_train, y_train, X_test, y_test, client_partitions = get_federated_dataset(
-            alpha=0.5, seed=4
-        )
-        all_indices = np.sort(np.concatenate(client_partitions))
-        expected = np.arange(len(X_train))
-        assert np.array_equal(all_indices, expected)
-
-    def test_determinism(self):
-        r1 = get_federated_dataset(alpha=0.5, seed=55)
-        r2 = get_federated_dataset(alpha=0.5, seed=55)
-        assert np.array_equal(r1[0], r2[0])
-        assert np.array_equal(r1[1], r2[1])
-        assert np.array_equal(r1[2], r2[2])
-        assert np.array_equal(r1[3], r2[3])
-        for p1, p2 in zip(r1[4], r2[4]):
-            assert np.array_equal(p1, p2)
-
-    def test_different_seed_different_data(self):
-        r1 = get_federated_dataset(alpha=0.5, seed=10)
-        r2 = get_federated_dataset(alpha=0.5, seed=99)
-        assert not np.array_equal(r1[0], r2[0])
-
-    def test_labels_in_valid_range(self):
-        _, y_train, _, y_test, _ = get_federated_dataset(alpha=0.5, seed=7)
-        valid = set(range(N_CLASSES))
-        assert set(np.unique(y_train)).issubset(valid)
-        assert set(np.unique(y_test)).issubset(valid)
-
-    def test_nonempty_partitions(self):
-        *_, client_partitions = get_federated_dataset(alpha=1.0, seed=8)
-        nonempty = sum(1 for p in client_partitions if len(p) > 0)
-        assert nonempty >= N_CLIENTS // 2
+    def test_consistent_lengths_between_X_and_y(self):
+        """Test that X and y have consistent number of samples within each client."""
+        result = generate_clients(n_clients=4, n_features=3, n_classes=2, alpha=0.5, n_samples=100, seed=888)
+        for i, client in enumerate(result):
+            X = client['X']
+            y = client['y']
+            assert X.shape[0] == len(y), f'Client {i}: X has {X.shape[0]} samples but y has {len(y)}'

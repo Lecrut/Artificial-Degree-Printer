@@ -2,117 +2,114 @@
   "modules": [
     {
       "file": "parameters.py",
-      "purpose": "Central repository of all research parameters—hyperparameter grids, training budgets, evaluation counts, random seeds, reward values, thresholds—for the Q-Learning tic-tac-toe experiment.",
+      "purpose": "Holds every research parameter and game constant as a named constant: learning rates, discount factors, epsilon schedules, training/evaluation sizes, seeds, convergence thresholds, hyperparameter sweep grid, reward values, board dimensions, and cell-count constants.",
       "depends_on": [],
       "provides": [
-        "EPSILON_VALUES",
         "ALPHA_VALUES",
+        "GAMMA_VALUES",
+        "EPSILON_START",
+        "EPSILON_END",
+        "EPSILON_DECAY",
         "TRAINING_EPISODES",
-        "N_SEEDS",
-        "N_EVAL_GAMES",
-        "SEEDS",
-        "REWARD_WIN",
-        "REWARD_DRAW",
-        "REWARD_LOSS",
-        "DISCOUNT_FACTOR",
+        "EVALUATION_EPISODES",
+        "NUM_SEEDS",
+        "RANDOM_SEEDS",
         "CONVERGENCE_THRESHOLD",
-        "CONVERGENCE_WINDOW",
-        "HIGH_WIN_THRESHOLD",
-        "LOW_WIN_THRESHOLD"
+        "ALPHA",
+        "GAMMA",
+        "EPSILON",
+        "CONVERGENCE_EPISODE_LIMIT",
+        "REWARD_WIN",
+        "REWARD_LOSE",
+        "REWARD_DRAW",
+        "NUM_CELLS",
+        "BOARD_SIZE"
       ]
     },
     {
-      "file": "game.py",
-      "purpose": "Encapsulates tic-tac-toe game rules, board representation, legal-move generation, and game-outcome detection as a self-contained environment.",
-      "depends_on": [],
-      "provides": [
-        "TicTacToeGame",
-        "TicTacToeGame.reset() -> dict",
-        "TicTacToeGame.legal_actions() -> list",
-        "TicTacToeGame.step(int) -> dict",
-        "TicTacToeGame.is_terminal() -> bool",
-        "TicTacToeGame.reward() -> float"
-      ]
-    },
-    {
-      "file": "random_agent.py",
-      "purpose": "Implements a baseline agent that selects actions uniformly at random from legal moves, serving as the comparison opponent.",
-      "depends_on": [],
-      "provides": [
-        "RandomAgent",
-        "RandomAgent.__init__(int)",
-        "RandomAgent.select_action(list) -> int"
-      ]
-    },
-    {
-      "file": "q_learning_agent.py",
-      "purpose": "Implements the tabular Q-Learning agent with ε-greedy exploration and configurable learning rate, discount factor, and initialization.",
-      "depends_on": [],
-      "provides": [
-        "QLearningAgent",
-        "QLearningAgent.__init__(float, float, float, int)",
-        "QLearningAgent.select_action(list) -> int",
-        "QLearningAgent.update_state_action(tuple, float, tuple, float) -> None"
-      ]
-    },
-    {
-      "file": "trainer.py",
-      "purpose": "Orchestrates the training loop for a Q-Learning agent against the random opponent, records per-episode rewards and tracks convergence, and evaluates both the trained Q-Learning agent and the baseline random agent using a shared metric protocol.",
-      "depends_on": [
-        "parameters.py",
-        "game.py",
-        "random_agent.py",
-        "q_learning_agent.py"
-      ],
-      "provides": [
-        "train_agent(float, float, int, int) -> dict",
-        "evaluate_agent(float, float, int, int, int) -> dict",
-        "evaluate_random_agent(int, int) -> dict"
-      ]
-    },
-    {
-      "file": "experiment.py",
-      "purpose": "Runs the full hyperparameter grid experiment across all ε–α configurations, repetitions, and seeds; evaluates both the Q-Learning agent and the random baseline; writes results.csv with correctly named methods and aggregate rows; prints a summary.",
-      "depends_on": [
-        "parameters.py",
-        "game.py",
-        "q_learning_agent.py",
-        "random_agent.py",
-        "trainer.py"
-      ],
-      "provides": [
-        "run_experiment() -> None"
-      ]
-    },
-    {
-      "file": "figures.py",
-      "purpose": "Reads results.csv and generates publication-quality figures showing win rates, convergence behaviour, and hyperparameter interaction effects, including the Q-Learning vs random-agent comparison.",
+      "file": "tic_tac_toe_env.py",
+      "purpose": "Provides a Gymnasium-compatible tic-tac-toe environment where each step() applies exactly one move for the current player, with get_legal_actions for enumerating empty cells, board_to_state for encoding boards as integer keys for Q-Learning, and random_legal_action for selecting a uniform random legal move; all reward and game constants are read from parameters.py.",
       "depends_on": [
         "parameters.py"
       ],
       "provides": [
-        "create_figures() -> None"
+        "TicTacToeEnv",
+        "TicTacToeEnv.reset(seed: int) -> tuple",
+        "TicTacToeEnv.step(action: int) -> tuple",
+        "TicTacToeEnv.get_legal_actions() -> list",
+        "TicTacToeEnv.is_terminal() -> bool",
+        "TicTacToeEnv.agent_player: int",
+        "TicTacToeEnv.current_player: int",
+        "TicTacToeEnv.last_reward: float",
+        "random_legal_action(legal_actions: list, rng: object) -> int",
+        "board_to_state(board: object, agent_player: int) -> int",
+        "num_actions() -> int"
+      ]
+    },
+    {
+      "file": "q_learning_agent.py",
+      "purpose": "Implements a tabular Q-Learning agent with epsilon-greedy exploration, configurable alpha, gamma, and epsilon-decay, including save/load of the Q-table.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "QLearningAgent",
+        "QLearningAgent.__init__(alpha, gamma, epsilon, seed)",
+        "QLearningAgent.select_action(observation) -> int",
+        "QLearningAgent.update(state, action, reward, next_state, done)",
+        "QLearningAgent.decay_epsilon()",
+        "QLearningAgent.q_table -> dict"
+      ]
+    },
+    {
+      "file": "random_agent.py",
+      "purpose": "Implements a baseline agent that selects actions uniformly at random among legal moves, serving as the comparison baseline.",
+      "depends_on": [],
+      "provides": [
+        "RandomAgent",
+        "RandomAgent.select_action(observation) -> int",
+        "RandomAgent.reset(seed)"
+      ]
+    },
+    {
+      "file": "experiment_runner.py",
+      "purpose": "Orchestrates training and evaluation with explicit single-step game loops: manages turn alternation, uses env.get_legal_actions and random_legal_action for the random opponent, filters agent actions against legal moves, encodes boards with board_to_state, detects per-episode wins from env.last_reward, aggregates metrics across seeds, and writes results.csv.",
+      "depends_on": [
+        "parameters.py",
+        "tic_tac_toe_env.py",
+        "q_learning_agent.py",
+        "random_agent.py"
+      ],
+      "provides": [
+        "run_experiment() -> None",
+        "train_agent(env: TicTacToeEnv, agent: QLearningAgent, episodes: int, seed: int) -> int",
+        "evaluate_agent(env: TicTacToeEnv, agent: object, episodes: int, seed: int) -> float"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and generates plots: win-rate distributions by parameter configuration, convergence episode counts, box-plot comparisons, and seed sensitivity analysis.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
       ]
     }
   ],
-  "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:create_figures",
+  "entrypoint": "experiment_runner.py:run_experiment",
+  "plots": "figures.py:generate_figures",
   "academic_blueprint": {
     "thesis_title": "Tabelaryczna optymalizacja polityki Q-Learning w skończonych stanach gry w kółko i krzyżyk",
-    "thesis_statement": "Istnieje wyraźny przedział wartości hyperparametrów ε i α tabelarycznego Q-Learningu, w których agent osiąga średni odsetek wygranych lub remisów ≥95% przeciwko losowemu przeciwnikowi w grze w kółko i krzyżyk; konfiguracje z bardzo małym ε wolniej zbiegają lub utykają w suboptymalnej polityce, a konfiguracje z bardzo dużym ε nie przekraczają progu ~70% wygranych nawet przy dużym budżecie treningowym.",
-    "baseline_comparison": "Agent grający losowo (równomierny wybór legalnego ruchu) — porównywany z agentem Q-Learning na tym samym środowisku i tych samych metrykach.",
-    "baseline_source": "jamieson2022technique",
+    "thesis_statement": "Agent uczący się tabelarycznym Q-Learningem osiąga co najmniej 90% skuteczności przeciwko graczowi losowemu w fewer than 10 000 epizodów treningowych przy co najmniej jednej konfiguracji hiperparametrów (alpha, gamma, epsilon), a wyniki są porównywalne lub lepsze od baseline'u losowego.",
     "parameters": "parameters.py",
+    "baseline_comparison": "Agent losowy wybierający równomiernie jeden z dozwolonych ruchów; porównanie na tych samych environmentach i metrykach (skuteczność, liczba epizodów do zbieżności).",
+    "baseline_source": "patwa2026selfplay",
     "metrics": [
       "win_rate",
-      "draw_rate",
-      "loss_rate",
-      "avg_reward",
       "convergence_episodes"
     ],
     "hypothesis": {
       "method": "q_learning",
-      "baseline": "random_agent",
+      "baseline": "random",
       "metric": "win_rate",
       "better": "higher"
     },
@@ -120,132 +117,108 @@
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Uzasadnienie tematu, cel pracy, teza badawcza, zakres i metodologia, struktura pracy.",
+        "focus": "Cel pracy, teza badawcza, zakres i ograniczenia, uzasadnienie wyboru tematu.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Kontekst i motywacja badań",
-            "focus": "Znaczenie uczenia ze wzmocnieniem w grach, przykłady zastosowań RL w AI, rola gier skończonych jako pola badawczego."
+            "title": "Kontekst i motywacja",
+            "focus": "Uczenie ze wzmocnieniem w grach skończonych, znaczenie prostych środowisk do weryfikacji algorytmów RL, wybór gry w kółko i krzyżyk jako środowiska testowego."
           },
           {
-            "title": "Cel pracy i teza badawcza",
-            "focus": "Formułacja celu — badanie wpływu parametrów ε i α na jakość nauki Q-Learningu — oraz precyzyjne sformułowanie testu i kryterium sukcesu."
+            "title": "Cel i teza badawcza",
+            "focus": "Formułacja celu: sprawdzenie zdolności Q-Learningu do nauczenia się gry ≥90% skuteczności vs losowy przeciwnik, kryterium sukcesu i granice pracy."
           },
           {
-            "title": "Zakres i metodologia badań",
-            "focus": "Przegląd podejścia eksperymentalnego: grid search po hiperparametrach, wielokrotne powtórzenia z różnymi ziarnami losowymi, metryki oceny."
-          },
-          {
-            "title": "Struktura pracy",
-            "focus": "Krótki przegląd rozdziałów pracy i ich wzajemnych relacji."
+            "title": "Zakres i ograniczenia",
+            "focus": "Ograniczenie do tabelarycznego Q-Learningu, jednej gry, braku function approximation; zakres eksperymentu i powtarzalności."
           }
         ]
       },
       {
         "index": 2,
-        "title": "Podstawy uczenia ze wzmocnieniem",
-        "focus": "Fundamentalne pojęcia uczenia ze wzmocnieniem niezbędne do zrozumienia metodologii i wyników.",
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z literatury RL w grach, w tym artykuły z listy referencyjnej.",
         "role": "literature",
         "sections": [
           {
-            "title": "Paradygmat uczenia ze wzmocnieniem",
-            "focus": "Agent, środowisko, stan, akcja, nagroda; pętla interakcji agent–środowisko; formalizm Markowa."
+            "title": "Uczenie ze wzmocnieniem — podstawy i metodologia",
+            "focus": "Podstawy RL: MDP, funkcja nagrody, polityka, Q-Learning, SARSA; metodologia eksperymentalna w RL (budżet treningowy, ocena vs baseline)."
           },
           {
-            "title": "Proces decyzyjny Markowa (MDP)",
-            "focus": "Definicja MDP, funkcja nagrody, polityka, dyskontowanie przyszłych nagród, optymalna polityka."
+            "title": "Q-Learning w grach skończonych — przegląd istniejących badań",
+            "focus": "Analiza artykułów: patwa2026selfplay (Q-Learning vs PPO w Big 2), woo2024federated (federacyjny offline Q-Learning), milec2026local (tabularne metody w grach), wang2021sampleeffici (sample complexity). Wskazanie luki: brak empirycznej analizy hiperparametrów Q-Learningu w prostych grach o pełnej informacyjności."
           },
           {
-            "title": "Q-Learning — algorytm i fundamentalne własności",
-            "focus": "Równanie Bellmana dla akcji, aktualizacja Q(s,a), tabularna reprezentacja Q, warunek zbieżności (∀s,a: nieskończone odwiedziny), ε-greedy."
-          },
-          {
-            "title": "Strategie eksploracji i eksploatacji",
-            "focus": "Kompromis eksploracja–eksploatacja, ε-greedy, degradacja ε, wpływ strategii eksploracji na zbieżność."
-          },
-          {
-            "title": "Przegląd literatury — Q-Learning w grach",
-            "focus": "Konkluzje prac jamieson2022technique, wang2018monte, wang2018assessing, kalra2022generalised; luka badawcza — brak systematycznego badania wpływu hiperparametrów."
+            "title": "Porównanie istniejących podejść — wnioski dla pracy",
+            "focus": "Synteza: co z settings federated, imperfect-information i tree-based transfers do prostego skończonego stanu z pełną informacyjnością; implikacje dla wyboru metod i metryk w niniejszej pracy."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Metodyka badań",
-        "focus": "Szczegółowy opis zaprojektowanego eksperymentu: środowisko gry, architektura agentów, protokół treningu, protokół ewaluacji i definicje metryk.",
+        "title": "Metoda",
+        "focus": "Opis algorytmu Q-Learning, środowiska gry, agentów, procedury eksperymentalnej i narzędzi.",
         "role": "method",
         "sections": [
           {
-            "title": "Gra w kółko i krzyżyk jako środowisko Markowa",
-            "focus": "Reprezentacja planszy 3×3, przestrzeń stanów (19 684 unikalne pozycje), dozwolone akcje, warunki kończenia partii i schemat nagród."
+            "title": "Środowisko: gra w kółko i krzyżyk",
+            "focus": "Definicja stanu jako liczby całkowitej (kodowanie base-9 planszy), przestrzeni akcji (9 dozwolonych ruchów), helperów get_legal_actions i board_to_state, mechanizm resetu i kroków z jednym ruchem na step(), konwencja nagród z perspektywy agenta."
           },
           {
-            "title": "Architektura agenta Q-Learning",
-            "focus": "Tablica Q (słownik stan–akcje), funkcja aktualizacji z learning rate α i dyskontowaniem γ, selekcja akcji metodą ε-greedy."
+            "title": "Agent Q-Learning i strategia eksploracji",
+            "focus": "Aktualizacja Q-table, formuła Bellmana, epsilon-greedy z decay; dobór parametrów alpha, gamma, epsilon."
           },
           {
-            "title": "Agent losowy jako rozwiązanie bazowe",
-            "focus": "Implementacja przeciwnika losowego — równomierny wybór legalnego ruchu — uzasadnienie jako baseline oraz protokół jego bezpośredniej ewaluacji."
+            "title": "Agent losowy jako baseline",
+            "focus": "Implementacja baseline'u losowego (RandomAgent), uzasadnienie wyboru, sposób integracji z pętlą treningową i ewaluacyjną."
           },
           {
-            "title": "Protokół treningu",
-            "focus": "Pętla treningowa: epizody, inicjalizacja planszy, kolejność ruchów, aktualizacja Q po każdym kroku; liczba epizodów i ziaren losowych."
+            "title": "Protokół eksperymentu i narzędzia",
+            "focus": "Pętla treningowa z jawnym zarządzaniem turami i przeciwnikiem losowym, procedurę ewaluacji (greedy agent vs losowy przeciwnik), sweep parametrów, ziarna losowości, powtarzalność; Python, Gymnasium, NumPy, Pandas, Matplotlib."
           },
           {
-            "title": "Protokół ewaluacji i metryki",
-            "focus": "Ewaluacja po treningu: N gier vs losowy przeciwnik; metryki win_rate, draw_rate, loss_rate, avg_reward dla obu agentów; kryterium zbieżności (okno epizodów i próg nagrody)."
-          },
-          {
-            "title": "Projekt eksperymentu — grid search hiperparametrów",
-            "focus": "Przestrzeń hiperparametrów (wartości ε i α), liczba powtórzeń na konfigurację, uśrednianie wyników, powtarzalność z różnymi ziarnami."
+            "title": "Metryki i procedury statystyczne",
+            "focus": "Operacyjne definicje win_rate (odsetek wygranych epizodów) i convergence_episodes (pierwszy epizod przy którego rolowany współczynnik wygranych przekracza próg zbieżności); test Mann-Whitney U (alpha=0.05); uzasadnienie progów zbieżności i 90% skuteczności."
           }
         ]
       },
       {
         "index": 4,
         "title": "Wyniki eksperymentów",
-        "focus": "Prezentacja i analiza wyników eksperymentu — tabele, wykresy, interpretacja każdego wykresu w kontekście tezy.",
+        "focus": "Prezentacja i analiza wyników liczbowych z eksperymentu.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Wyniki podstawowe — wskaźniki wygranych dla wszystkich konfiguracji",
-            "focus": "Tabela i wykres win_rate dla każdej pary (ε, α); identyfikacja konfiguracji spełniających próg ≥95%."
-          },
-          {
-            "title": "Analiza wpływu współczynnika eksploracji ε",
-            "focus": "Jak ε wpływa na win_rate — porównanie małych (0.01–0.05) i dużych (0.2–0.5) wartości przy stałym α."
-          },
-          {
-            "title": "Analiza wpływu learning rate α",
-            "focus": "Jak α wpływa na win_rate i stabilność nauki — porównanie małych (0.01) i dużych (0.5) wartości przy stałym ε."
+            "title": "Wpływ hiperparametrów na skuteczność",
+            "focus": "Prezentacja win_rate dla różnych konfiguracji (alpha, gamma, epsilon); analiza które kombinacje osiągają próg 90%; wykresy rozkładów."
           },
           {
             "title": "Analiza zbieżności uczenia",
-            "focus": "Krzywe uczenia (średnia nagroda w oknach epizodów), liczba epizodów do zbieżności dla różnych konfiguracji, porównanie szybkości zbiegania."
+            "focus": "Liczba epizodów potrzebna do zbieżności; porównanie szybkości zbieżności między konfiguracjami; test Mann-Whitney U."
           },
           {
-            "title": "Porównanie z rozwiązaniem bazowym",
-            "focus": "Zestawienie Q-Learning vs agent losowy na wszystkich metrykach (win_rate, draw_rate, loss_rate, avg_reward); statystyczna istotność różnicy."
+            "title": "Porównanie z baseline'em losowym",
+            "focus": "Zestawienie win_rate agentów Q-Learning vs losowego; statystyczna istotność różnic."
+          },
+          {
+            "title": "Wrażliwość na ziarno losowości",
+            "focus": "Analiza wrażliwości wyników na seed; stabilność między ziarnami; rozrzut win_rate per konfiguracja; box-platy."
           }
         ]
       },
       {
         "index": 5,
-        "title": "Wnioski i ograniczenia",
-        "focus": "Odpowiedź na tezę badawczą, podsumowanie odkryć, ograniczenia badań i kierunki dalszych prac.",
+        "title": "Wnioski",
+        "focus": "Odpowiedź na tezę, ograniczenia, kierunki dalszych badań.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Odpowiedź na tezę badawczą",
-            "focus": "Konkretne wnioski: czy istnieje przedział (ε, α) dający ≥95%; czy małe ε spowalnia zbieżność; czy duże ε ogranicza maksymalną jakość."
+            "title": "Odpowiedź na postawioną tezę",
+            "focus": "Podsumowanie czy H0/H1 potwierdzone; najlepsza konfiguracja parametrów; wnioski z porównania z baseline."
           },
           {
-            "title": "Ograniczenia badań",
-            "focus": "Ograniczenia: jedna gra, przeciwnik losowy, brak porównania z optymalną polityką minimax, stały α vs adaptacyjny, stałe ε vs degradowane."
-          },
-          {
-            "title": "Kierunki dalszych badań",
-            "focus": "Propozycje rozszerzeń: większe plansze, adaptacyjne ε, porównanie z Sarsa i Deep Q-Network, agent minimax jako przeciwnik."
+            "title": "Ograniczenia i dalsze badania",
+            "focus": "Ograniczenia tabelarycznego podejścia; kierunki: function approximation, self-play, większe gry, sieci neuronowe."
           }
         ]
       }

@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { mdiFileOutline, mdiRobotOutline, mdiWrenchClock } from '@mdi/js'
+import { mdiAlertCircleOutline, mdiFileOutline, mdiRobotOutline, mdiWrenchClock } from '@mdi/js'
 import type { QueueTask } from '#shared/types/live'
 import type { RunEvent } from '#shared/types/run'
 import { queueStatusColor } from '#shared/utils/colors'
-import { activeTask, BOARD_COLUMNS, boardColumns } from '#shared/utils/live'
+import { activeTask, BOARD_COLUMNS, boardColumns, waitingReasons } from '#shared/utils/live'
+import { runEnd } from '#shared/utils/summary'
 import { labels } from '~/utils/labels'
 
 const props = defineProps<{ queue: QueueTask[], events: RunEvent[] }>()
 const active = computed(() => activeTask(props.events))
 const columns = computed(() => boardColumns(props.queue, active.value))
+const reasons = computed(() => waitingReasons(props.events))
+// After the end of the run a waiting task will never start: it is blocked, not waiting.
+const ended = computed(() => !!runEnd(props.events))
+const columnLabel = (column: string) => (column === 'WAITING' && ended.value ? labels.live.blocked : labels.live.columns[column])
 // The board's reading order, the order ← → follow in the task dialog.
 const ordered = computed(() => BOARD_COLUMNS.flatMap(column => columns.value[column]))
 const opened = ref<number | null>(null)
@@ -20,11 +25,12 @@ const opened = ref<number | null>(null)
     <v-card-text>
       <!-- Five columns side by side from md up: a wrapped row put "padło" under the others. -->
       <v-row density="compact" class="flex-md-nowrap">
-        <v-col v-for="column in BOARD_COLUMNS" :key="column" cols="12" sm="6" md>
+        <!-- overflow-hidden lets a column shrink below its widest chip (a flex item keeps its content's width otherwise). -->
+        <v-col v-for="column in BOARD_COLUMNS" :key="column" cols="12" sm="6" md class="overflow-hidden">
           <v-sheet color="surface-bright" class="pa-2 fill-height">
             <div class="d-flex align-center ga-2 mb-2 px-1">
               <v-badge dot inline :color="queueStatusColor(column)" />
-              <span class="text-overline">{{ labels.live.columns[column] }}</span>
+              <span class="text-overline" :title="column === 'WAITING' && ended ? labels.live.blockedHint : undefined">{{ columnLabel(column) }}</span>
               <v-spacer />
               <v-chip :color="queueStatusColor(column)">{{ columns[column].length }}</v-chip>
             </div>
@@ -42,6 +48,14 @@ const opened = ref<number | null>(null)
                   <v-badge dot inline :color="queueStatusColor(column)" />
                   <span class="text-subtitle-2 font-weight-bold">{{ task.task_id }}</span>
                   <v-spacer />
+                  <!-- What a waiting task waits for (results.csv for a results chapter, a failed module, ...), on hover. -->
+                  <v-icon
+                    v-if="column === 'WAITING' && reasons[task.task_id]?.length"
+                    :icon="mdiAlertCircleOutline"
+                    :title="reasons[task.task_id]!.join('\n')"
+                    color="warning"
+                    size="small"
+                  />
                   <v-chip
                     v-if="task.repair_attempts"
                     :prepend-icon="mdiWrenchClock"
@@ -55,8 +69,8 @@ const opened = ref<number | null>(null)
                 </div>
                 <!-- Who works on which file, as chips that shrink and cut their text rather than widen the column. -->
                 <div class="d-flex flex-wrap ga-1 mt-2">
-                  <v-chip size="x-small" :prepend-icon="mdiFileOutline" :title="task.target_node">
-                    <span class="text-truncate">{{ task.target_node }}</span>
+                  <v-chip size="x-small" :prepend-icon="mdiFileOutline" :title="task.vertex || task.target_node">
+                    <span class="text-truncate">{{ task.vertex || task.target_node }}</span>
                   </v-chip>
                   <v-chip size="x-small" color="secondary" :prepend-icon="mdiRobotOutline" :title="task.assigned_agent">
                     <span class="text-truncate">{{ task.assigned_agent }}</span>

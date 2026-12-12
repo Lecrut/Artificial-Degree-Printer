@@ -1,17 +1,18 @@
-"""Defines all research parameters as named module-level constants for the anomaly detection experiment, including data generation settings, detector hyperparameters, and evaluation configuration."""
+"""Hold every research parameter as named constants imported by all other modules."""
 
-N_CHANNELS: int = 4
-N_SAMPLES: int = 1000
-N_ANOMALIES: int = 5
-ANOMALY_TYPES: tuple[str, ...] = ('spike', 'drop', 'flatline', 'amplitude_shift')
-NOISE_LEVEL: float = 0.3
-SIGNAL_FREQ_RANGE: tuple[float, float] = (0.5, 5.0)
-RANDOM_SEED_BASE: int = 42
-N_REPETITIONS: int = 10
+N_CHANNELS: int = 5
+SIGNAL_LENGTH: int = 50
+N_REPETITIONS: int = 3
+N_SEEDS_PER_REPETITION: int = 2
+N_SUBSPACES: int = 5
+SUBSPACE_FRACTION: float = 0.6
+ISOLATION_N_ESTIMATORS: int = 10
+ANOMALY_PROPORTION: float = 0.1
+N_TEST_SAMPLES: int = 50
 Z_THRESHOLD: float = 3.0
-N_ESTIMATORS_SUBSPACE: int = 50
-SUBSPACE_DIM: int = 2
-FOREST_CONTAMINATION: float = 0.05
-N_SCORING_METRICS: int = 4
-EXPERIMENT_SETTINGS: dict[str, int | float] = {'n_channels': N_CHANNELS, 'n_samples': N_SAMPLES, 'n_anomalies': N_ANOMALIES, 'noise_level': NOISE_LEVEL}
-SUBSPACE_SCORE_PERCENTILE: float = 95.0
+CONTAMINATION_RATIOS: list = [0.05, 0.1, 0.2]
+RANDOM_SEED_BASE: int = 42
+CONFIDENCE_LEVEL: float = 0.95
+ANOMALY_TYPES: list = ['point', 'contextual']
+CHANNEL_NAMES: list = ['HR', 'SpO2', 'RR', 'Temperature', 'TAW']
+SIGNAL_FREQ_HZ: float = 250.0

@@ -1,47 +1,69 @@
-"""Implements a tabular Q-Learning agent with epsilon-greedy exploration for discrete finite-state environments such as tic-tac-toe."""
-import random
-INITIAL_Q_VALUE: float = 0.0
+"""Implements a tabular Q-Learning agent with epsilon-greedy exploration, configurable hyperparameters (alpha, gamma, epsilon), epsilon-decay scheduling via parameters.EPSILON_DECAY, and Q-table persistence."""
+import json
+import numpy as np
+import parameters
+DEFAULT_ALPHA: float = parameters.ALPHA
+DEFAULT_GAMMA: float = parameters.GAMMA
+DEFAULT_EPSILON: float = parameters.EPSILON
+DEFAULT_SEED: int = parameters.RANDOM_SEEDS[0]
+
+_N_ACTIONS: int = 3 * 3
 
 class QLearningAgent:
-    """Tabular Q-Learning agent that maintains a dictionary mapping (state, action) pairs to Q-values and selects actions via an epsilon-greedy policy."""
-    q_table: dict[tuple, float]
+    """Tabular Q-Learning agent that maintains a Q-value lookup table and selects actions via an epsilon-greedy policy with exponential epsilon-decay using parameters.EPSILON_DECAY."""
     alpha: float
-    epsilon: float
     gamma: float
-    rng: random.Random
+    epsilon: float
+    q_table: dict[int, dict[int, float]]
 
-    def __init__(self, alpha: float, epsilon: float, gamma: float, seed: int):
-        """Initializes the Q-Learning agent with the given hyperparameters and a deterministic RNG. alpha: float in (0, 1] is the learning rate for the Bellman update. epsilon: float in [0, 1] is the probability of selecting a random (exploratory) action instead of the greedy one. gamma: float in [0, 1] is the discount factor for future rewards. seed: int sets the seed of an internal random.Random instance so that two calls with the same seed produce identical action sequences given the same Q-table state. The Q-table is initialised empty: unseen (state, action) pairs are treated as having INITIAL_Q_VALUE. After construction the agent holds no experience."""
-        self.alpha = alpha
-        self.epsilon = epsilon
-        self.gamma = gamma
-        self.rng = random.Random(seed)
-        self.q_table = {}
+    def __init__(self, alpha: float=DEFAULT_ALPHA, gamma: float=DEFAULT_GAMMA, epsilon: float=DEFAULT_EPSILON, seed: int=DEFAULT_SEED) -> None:
+        """Initialises the agent with the given Q-Learning hyperparameters and epsilon-greedy exploration schedule."""
+        self.alpha: float = alpha
+        self.gamma: float = gamma
+        self.epsilon: float = epsilon
+        self._rng = np.random.default_rng(seed)
+        self.q_table: dict[int, dict[int, float]] = {}
 
-    def select_action(self, state: tuple, legal_actions: list[int]) -> int:
-        """Returns a single action chosen from the provided list of legal_actions using the epsilon-greedy policy.
+    def select_action(self, observation: int) -> int:
+        """Selects an action for the given observation using the epsilon-greedy policy."""
+        if observation not in self.q_table:
+            self.q_table[observation] = {a: 0.0 for a in range(_N_ACTIONS)}
+        if self._rng.random() < self.epsilon:
+            return int(self._rng.integers(0, _N_ACTIONS))
+        q_values = self.q_table[observation]
+        max_q = max(q_values.values())
+        best = [a for a, q in q_values.items() if q == max_q]
+        return int(self._rng.choice(best))
 
-    With probability epsilon a uniformly random action is chosen from legal_actions (exploration);
-    with probability 1-epsilon the action with the highest Q-value for the given state is chosen
-    among legal_actions (exploitation). Ties for the highest Q-value are broken randomly using the
-    agent's internal RNG, ensuring reproducibility when the same seed is used. Unseen
-    (state, action) pairs are treated as having INITIAL_Q_VALUE. The list legal_actions must be
-    non-empty. The method does not modify the Q-table and returns an int that is an element of
-    legal_actions.
-    """
-        if self.rng.random() < self.epsilon:
-            return self.rng.choice(legal_actions)
-        max_q = max((self.q_table.get((state, a), INITIAL_Q_VALUE) for a in legal_actions))
-        best_actions = [a for a in legal_actions if self.q_table.get((state, a), INITIAL_Q_VALUE) == max_q]
-        return self.rng.choice(best_actions)
-
-    def update_state_action(self, state: tuple, action: int, next_state: tuple, reward: float, legal_actions: list[int]) -> None:
-        """Performs one Q-Learning Bellman update for the transition (state, action, reward, next_state). The legal_actions parameter must provide the list of legal actions available in next_state (computed by the caller, e.g. from a live game instance). The target is computed as: reward + gamma * max(Q(next_state, a) for a in legal_actions) when next_state is non-terminal and legal_actions is non-empty; or simply reward when legal_actions is empty (indicating a terminal state). Updates Q(state, action) toward the target using learning rate alpha: Q_new = Q_old + alpha * (target - Q_old), where Q_old defaults to INITIAL_Q_VALUE if the (state, action) pair has not been seen. The state is a hashable tuple (e.g. a board representation); the action is an int. The method modifies the internal Q-table in place and returns None."""
-        old_q = self.q_table.get((state, action), INITIAL_Q_VALUE)
-        if legal_actions:
-            max_next_q = max((self.q_table.get((next_state, a), INITIAL_Q_VALUE) for a in legal_actions))
-            target = reward + self.gamma * max_next_q
-        else:
+    def update(self, state: int, action: int, reward: float, next_state: int, done: bool) -> None:
+        """Performs the Q-Learning update rule."""
+        if state not in self.q_table:
+            self.q_table[state] = {a: 0.0 for a in range(_N_ACTIONS)}
+        if next_state not in self.q_table and (not done):
+            self.q_table[next_state] = {a: 0.0 for a in range(_N_ACTIONS)}
+        current_q = self.q_table[state][action]
+        if done:
             target = reward
-        new_q = old_q + self.alpha * (target - old_q)
-        self.q_table[state, action] = new_q
+        else:
+            target = reward + self.gamma * max(self.q_table[next_state].values())
+        self.q_table[state][action] = current_q + self.alpha * (target - current_q)
+
+    def decay_epsilon(self) -> None:
+        """Applies one multiplicative decay step to epsilon using parameters.EPSILON_DECAY as the decay factor."""
+        self.epsilon = max(0.0, self.epsilon * parameters.EPSILON_DECAY)
+
+    def reset(self, seed: int=DEFAULT_SEED) -> None:
+        """Re-seeds the internal numpy random number generator with the given seed."""
+        self._rng = np.random.default_rng(seed)
+
+    def save_q_table(self, path: str) -> None:
+        """Serialises the q_table dict to the file at the given path using json."""
+        serialisable: dict[str, dict[str, float]] = {str(state): {str(action): float(q_val) for action, q_val in actions.items()} for state, actions in self.q_table.items()}
+        with open(path, 'w') as f:
+            json.dump(serialisable, f, indent=2)
+
+    def load_q_table(self, path: str) -> None:
+        """Deserialises a Q-table from the JSON file at the given path and replaces the current q_table."""
+        with open(path, 'r') as f:
+            raw = json.load(f)
+        self.q_table = {int(state): {int(action): float(q_val) for action, q_val in actions.items()} for state, actions in raw.items()}

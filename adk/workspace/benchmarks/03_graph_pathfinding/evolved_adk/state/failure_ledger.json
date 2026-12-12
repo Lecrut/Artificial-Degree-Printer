@@ -2,23 +2,13 @@
   "failures": [
     {
       "agent": "plan_outline",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:0\", \"outline:1\"], \"examples\": [\"PLAN_CRITIC [academic_blueprint.planned_chapters]: The outline plans only 10 sections total, well below the guidance range of 16–20. For an IEEE conference paper covering weighted A* with octile heuristic versus Dijkstra, several methodological and analytical dimensions are left without dedicated sections, making the paper too thin to be credible. Fix: Expand each chapter with sections that cover the missing subjects listed below. Add 6–10 sections across chapters so the total falls within 16–20. Change together: [academic_blueprint.planned_chapters[0] (Wprowadzenie)] No additional sections needed for an IEEE paper introduction; 2 sections is acceptable.; [academic_blueprint.planned_chapters[1] (Przegląd literatury)] Add a third section titled 'Ważony A* i kompromis optymalność–wydajność' (Weighted A* and the optimality–performance trade-off) covering the ε-weighted variant of A*, known suboptimality bounds (ε-bounded solution guarantee), and empirical studies that relate weighting to node expansions. This is the direct theoretical foundation of the proposed method and deserves its own section rather than being folded into a general A* overview.; [academic_blueprint.planned_chapters[2] (Metoda badawcza)] Add a third section titled 'Definicja metryk i kryterium sukcesu' (Metric definitions and success criteria) that formally defines node_expansions, suboptimality_ratio, how the optimal cost is established (via unweighted Dijkstra or ε=1 A*), and the quantitative threshold (rat\", \"PLAN_CRITIC [core.py]: The experiment needs to compute suboptimality_ratio (cost of A* path / cost of Dijkstra path), but core.py only provides search_grid(grid, start, goal) which returns (cost, nodes). The experiment module has no promised function that accepts a start node and returns all shortest-path distances or a distance map from a source — it would need to run Dijkstra separately for each start-goal pair, which is inefficient and not clearly supported by the current interface. Fix: Add a function to core.py that computes and returns the full distance map (or a specific shortest-path cost given start and goal independently of path reconstruction), e.g. shortest_path_cost(grid, start, goal) -> float, so the experiment can obtain optimal Dijkstra costs for suboptimality_ratio calculation without ambiguity. Change together: [core.py] Add 'shortest_path_cost(grid, start, goal) -> float' to provides list.; [experiment.py] Ensure the experiment uses the new shortest_path_cost function (or search_grid) from core.py to compute suboptimality_ratio..\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
-      "injected_rule": "When planning the sections of each chapter, count the total sections and verify the count falls within the range the document type prescribes, and when declaring a module's provides, trace every metric named in the academic blueprint back to a function signature that directly computes it from the inputs the experiment will hold, because an outline below the expected section count produces a document too thin to be credible and a metric without a matching signature forces the experiment module to improvise workarounds the critic will reject."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:0\", \"outline:1\"], \"examples\": [\"PLAN_CRITIC [dijkstra_agent.py]: dijkstra_agent.py wraps the existing search from core.py but declares no dependency on core.py (or config.py). The module needs access to the existing implementation to call it, yet its depends_on is empty and no other module provides the Dijkstra search. Fix: Add core.py to dijkstra_agent.py's depends_on (or, if core.py is not a project module that can be depended upon, add an explicit provides entry in core.py for the existing search function so that dijkstra_agent.py can declare a dependency on it, or adjust dijkstra_agent.py to re-implement the Dijkstra logic internally and list that in its purpose).\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: sections_in_all is 12, which is below the guidance range of 16–20. The thesis will come out thin. Multiple chapters have room for additional subjects that the paper needs. Fix: Add sections to bring the total to at least 16: Chapter 1 — add 'Scope and Limitations'; Chapter 2 — add 'Evaluation Metrics in Prior Work'; Chapter 3 — add 'Implementation Details and Reproducibility'; Chapter 4 — add 'Computational Overhead and Runtime Analysis' and 'Statistical Significance of Results'; Chapter 5 — add 'Practical Recommendations'.\", \"PLAN_CRITIC [dijkstra_agent.py]: Both `baseline_comparison` and the purpose text state the baseline comes from the existing `core.py` implementation, yet `dijkstra_agent.py` declares no dependency on `core.py` and its purpose says 'Re-implements the Dijkstra 8-connected search'. As written, no module guarantees it actually uses the pre-existing code, contradicting the user requirement 'porównywać się z nią samą, a nie z jej ponowną implementacją'. Fix: Add `\\\"core.py\\\"` to `dijkstra_agent.py`'s `depends_on` and rewrite its purpose to 'Wraps the existing Dijkstra 8-connected search from core.py, normalising its output to (path_cost, expanded_nodes)'. If `core.py`'s function does not return `expanded_nodes`, add a thin counting wrapper or patch inside `dijkstra_agent.py` — but the base search logic must come from `core.py`, not be re-implemented. Change together: [dijkstra_agent.py] Add `\\\"core.py\\\"` to `depends_on`; change purpose from 'Re-implements' to 'Wraps the existing search from core.py and normalises the output'..\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module's purpose describes building on, wrapping, or reusing an existing file or an external source, declare that file or source in its depends_on and write the purpose to say 'wraps' or 'uses the existing', because the declared dependencies and the purpose statement must agree on whether the module calls external code or re-implements it. When planning chapters for a thesis, count all sections across every chapter before finalising and add sections where the research requires deeper coverage, because a thesis below the minimum section count for its document type will be too thin to defend."
     },
     {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"T4\", \"T6\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [weighted_astar.py > weighted_astar_search]: The grid obstacle threshold is hardcoded as a literal `1` in multiple comparisons (`grid[start[0]][start[1]] == 1`, `grid[goal[0]][goal[1]] == 1`, `grid[nr][nc] == 1`, `grid[curr_r + dr][curr_c] == 1`, `grid[curr_r][curr_c + dc] == 1`) instead of being read from the parameters module or a named constant, making the \", \"CODE_AUDIT not_the_planned_method [figures.py > _generate_tradeoff_figure]: The Dijkstra baseline node count is computed as dijkstra_node['value'].mean() over all Dijkstra rows (regardless of setting), then the reduction formula uses this single scalar against every weighted-A* node_agg row. If Dijkstra results span multiple grid sizes or settings with different absolute values, the global mean is\"], \"roles\": {\"T4\": \"module\", \"T6\": \"figures\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 2, \"failed\": 0}, \"figures\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"figures.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [figures.py > _generate_tradeoff_figure]: The Dijkstra baseline node count is computed as dijkstra_node['value'].mean() over all Dijkstra rows (regardless of setting), then the reduction formula uses this single scalar against every weighted-A* node_agg row. If Dijkstra results span multiple grid sizes or settings with different absolute values, the global mean is an invalid baseline for all rows, producing meaningless or negative reduction ratios per epsilon. Fix: Match each weighted-A* row to the Dijkstra baseline from the same setting or grid size before computing the reduction, or restrict both sides to a single grid size at a time. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [figures.py > _generate_suboptimality_figure]: The success threshold value 1.1 is hardcoded as the module-level constant _SUCCESs_THRESHOLD (line 9) instead of being read from config.py, so if the thesis or parameters module defines a different success threshold the figure will draw the wrong reference line. Fix: Import the success threshold from config.py and use it instead of the local constant _SUCCESs_THRESHOLD. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [figures.py > _generate_node_expansions_figure]: The results filename is hardcoded as \\\"results.csv\\\" (line 13) instead of reading the RESULTS_FILE setting from config.py, so the figure generation will silently do nothing if the experiment writes results to a different path as declared in the parameters module. Fix: Read the results filename from config.RESULTS_FILE instead of using the local constant _RESULTS_CSV. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 3, \"cycle_index\": 7, \"task_id\": \"T6\", \"target_node\": \"figures.py\"}",
-      "injected_rule": "When writing a figure or plot function, read every experiment constant (file paths, thresholds, baselines, grid dimensions) from the parameters module at call time — never define a local constant or literal that shadows a value already declared in the plan's parameters interface, because a locally shadowed setting is invisible to the thesis and to the code auditor, and a global aggregate over a column that spans multiple settings produces an invalid baseline: match each row to its counterpart within the same setting before computing reductions."
-    },
-    {
-      "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"R1_3\", \"T5\"], \"examples\": [\"Pytest failure: ........F..............                                                                                                                                                                                                                                                                              [100%]\\n====================================================================================\", \"Pytest failure: ...........F...........                                                                                                                                                                                                                                                                              [100%]\\n====================================================================================\"], \"roles\": {\"T5\": \"test\", \"R1_3\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_weighted_astar.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ...........F...........                                                                                                                                                                                                                                                                              [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n____________________________________________________________________________________________________________________________ TestWeightedAStarSearch.test_obstacle_around_path ____________________________________________________________________________________________________________________________\\ntests\\\\test_weighted_astar.py:88: in test_obstacle_around_path\\n    assert math.isclose(cost, expected, rel_tol=1e-09)\\nE   assert False\\nE    +  where False = <built-in function isclose>(4.0, 4.82842712474619, rel_tol=1e-09)\\nE    +    where <built-in function isclose> = math.isclose\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_weighted_astar.py::TestWeightedAStarSearch::test_obstacle_around_path - assert False\\n1 failed, 22 passed in 0.12s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 5, \"cycle_index\": 19, \"task_id\": \"R1_3\", \"target_node\": \"tests/test_weighted_astar.py\"}",
-      "injected_rule": "When a test asserts a numeric value that results from a heuristic or path-search computation, derive the expected value by independently computing it within the test (e.g., summing the known path edges, applying the stated formula) rather than hard-coding a single number, because hand-traced or guessed values will diverge from what the implementation actually computes once real arithmetic is applied."
-    },
-    {
-      "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"R1_3\", \"T5\"], \"examples\": [\"CODE_AUDIT test_fits_code [tests/test_weighted_astar.py > TestWeightedAStarSearch.test_unreachable_goal_blocked]: The test's docstring claims 'If goal is completely surrounded by obstacles, returns (inf, ...)' but the grid [[0,0,0],[0,0,1],[0,1,1]] does not surround goal (0,2): it is reachable via diagonal moves through (1,1). The assertion `math.isfinite(cost)` passes, contradicting the docstring\", \"CODE_AUDIT test_fits_code [tests/test_weighted_astar.py > TestOctileHeuristic.test_admissible_bound]: The test asserts cost >= h - 1e-09 (path cost not below heuristic), which is guaranteed by admissibility (h <= true cost <= path cost). This assertion would pass for any heuristic whose value is less than the true shortest path cost, including a trivially weak heuristic returning 0.0 everywhere, s\"], \"roles\": {\"T5\": \"test\", \"R1_3\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_weighted_astar.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"CODE_AUDIT test_fits_code [tests/test_weighted_astar.py > TestOctileHeuristic.test_admissible_bound]: The test asserts cost >= h - 1e-09 (path cost not below heuristic), which is guaranteed by admissibility (h <= true cost <= path cost). This assertion would pass for any heuristic whose value is less than the true shortest path cost, including a trivially weak heuristic returning 0.0 everywhere, so it does not verify that the heuristic is tight or correctly computes octile distance. Fix: Assert that the heuristic equals the optimal path cost on an empty grid (math.isclose(h, cost)), confirming the heuristic is tight for obstacle-free grids and matches the true octile distance. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 6, \"cycle_index\": 20, \"task_id\": \"R1_3\", \"target_node\": \"tests/test_weighted_astar.py\"}",
-      "injected_rule": "When a test's docstring or description states a precondition or setup (e.g. 'goal is surrounded by obstacles', 'the heuristic is admissible'), construct the input so that the stated condition is fully satisfied and verified before any assertion runs, and design the assertion so that a trivial or degenerate implementation (one returning zeros, empty results, or a constant) would fail it, because a test whose scenario does not match its own description proves nothing and a one-directional inequality is satisfied by any value below the bound."
+      "agent": "plan_outline",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:2\", \"outline:3\"], \"examples\": [\"PLAN_CRITIC [experiment_runner.py]: experiment_runner.py is a hub (4 dependencies) and will hold all wiring for grid generation, baseline invocation, and proposed-method invocation. Its dependencies (dijkstra_agent, weighted_astar_agent, grid_env) do depend on each other (dijkstra_agent → core → parameters; weighted_astar_agent → heuristics → parameters; grid_env → parameters), so they are not independent — but the hub still orchestrates a sweep that interleaves environment generation, two algorithm calls, and metric aggregation, making it the de-facto monolith. Fix: Introduce a single intermediate module `sweep_evaluator.py` that depends on `grid_env.py`, `dijkstra_agent.py`, and `weighted_astar_agent.py`, and encapsulates the per-configuration experiment loop (generate grid for each config, run both agents, compute per-trial metrics, return aggregated results). `experiment_runner.py` then only depends on `parameters.py` and `sweep_evaluator.py`, iterating over the parameter sweep and writing results.csv, delegating all algorithm/grid interplay to the evaluator. Change together: [sweep_evaluator.py (new module)] Add module with depends_on=[\\\"grid_env.py\\\", \\\"dijkstra_agent.py\\\", \\\"weighted_astar_agent.py\\\", \\\"parameters.py\\\"], provides=[\\\"evaluate_config(grid_size, density, seed) -> dict\\\"] returning node_expansions and suboptimality_ratio for both algorithms on one grid.; [experiment_runner.py] Change depends_on from [\\\"grid_env.py\\\", \\\"dijkstra_agent.py\\\", \\\"weighted_astar_agent.py\\\", \\\"pa\", \"PLAN_CRITIC [parameters.py]: The experiment requires sweeping multiple ε (epsilon) values for weighted A* (the thesis statement references 'co najmniej jednej wartości ε' — at least one ε value), and the paper title itself says 'Weighted Octile A* vs. Dijkstra' implying multiple ε values are tested, yet parameters.py does not provide an EPSILON_WEIGHTS constant that weighted_astar_agent.py and sweep_evaluator.py can iterate over. Without a named constant for the list of epsilon values, the sweep has no source for the ε dimension and the entrypoint cannot enumerate ε configurations. Fix: Add 'EPSILON_WEIGHTS' to the provides list of parameters.py (e.g., a tuple like (1.0, 1.1, 1.2, 1.5, 2.0)) so that sweep_evaluator.py can iterate over it when calling weighted_astar_agent.search with each epsilon value. Change together: [sweep_evaluator.py] Ensure evaluate_config iterates over EPSILON_WEIGHTS from parameters.py and calls weighted_astar_agent.search once per ε, recording per-ε metrics.; [weighted_astar_agent.py] No change to depends_on or provides; the module already accepts an epsilon argument — just confirm the caller passes values from EPSILON_WEIGHTS..\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: sections_in_all is 18, which falls within the guidance range [16, 20]. However, upon re-reading the harness rule: 'when sections_in_all is below sections_guidance' — 18 is NOT below 16, so this is fine. Let me re-check all points more carefully before issuing blockers. Fix: N/A\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you design the experiment orchestration layer, place the named constants that define every swept dimension (algorithm parameters, sweep values, configuration ranges) in the parameters module before wiring the orchestrator's imports, because the orchestrator must depend only on the parameters module and the evaluation module — not directly on the algorithm modules it coordinates — and a missing sweep constant in the parameters module forces a redesign of every module that would have consumed it."
     }
   ],
   "category_log": [
@@ -35,240 +25,36 @@
       "task_id": "outline:1"
     },
     {
-      "cycle": 1,
-      "agent": "seed_coder",
-      "category": "contract",
-      "task_id": "T1"
-    },
-    {
-      "cycle": 2,
-      "agent": "seed_tester",
-      "category": "pytest:IndexError",
-      "task_id": "T3"
-    },
-    {
       "cycle": 3,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T4"
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:2"
     },
     {
       "cycle": 4,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T5"
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:3"
     },
     {
       "cycle": 5,
-      "agent": "seed_tester",
-      "category": "audit:test_fits_code",
-      "task_id": "T5"
-    },
-    {
-      "cycle": 6,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T5"
-    },
-    {
-      "cycle": 7,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T6"
-    },
-    {
-      "cycle": 8,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T6"
-    },
-    {
-      "cycle": 9,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T6"
-    },
-    {
-      "cycle": 10,
-      "agent": "seed_coder",
-      "category": "audit:test_data_leak",
-      "task_id": "T7"
-    },
-    {
-      "cycle": 11,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T9"
-    },
-    {
-      "cycle": 12,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T10"
-    },
-    {
-      "cycle": 13,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T10"
-    },
-    {
-      "cycle": 14,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T11"
-    },
-    {
-      "cycle": 15,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T12"
-    },
-    {
-      "cycle": 16,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 17,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 18,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 19,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_3"
-    },
-    {
-      "cycle": 20,
-      "agent": "seed_tester",
-      "category": "audit:test_fits_code",
-      "task_id": "R1_3"
-    },
-    {
-      "cycle": 21,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "R1_3"
-    },
-    {
-      "cycle": 22,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_2"
-    },
-    {
-      "cycle": 23,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_2"
-    },
-    {
-      "cycle": 24,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "D1_2"
-    },
-    {
-      "cycle": 25,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "D1_5"
-    },
-    {
-      "cycle": 26,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "D1_6"
-    },
-    {
-      "cycle": 27,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R2_1"
-    },
-    {
-      "cycle": 28,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R2_1"
-    },
-    {
-      "cycle": 29,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R2_1"
-    },
-    {
-      "cycle": 30,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R3_1"
-    },
-    {
-      "cycle": 31,
-      "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "R3_1"
-    },
-    {
-      "cycle": 32,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R3_1"
-    },
-    {
-      "cycle": 33,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R4_1"
-    },
-    {
-      "cycle": 34,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R4_1"
-    },
-    {
-      "cycle": 35,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V1_4"
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "sweep_evaluator.py"
     }
   ],
   "rules": [
     {
       "agent": "plan_outline",
-      "rule": "When planning the sections of each chapter, count the total sections and verify the count falls within the range the document type prescribes, and when declaring a module's provides, trace every metric named in the academic blueprint back to a function signature that directly computes it from the inputs the experiment will hold, because an outline below the expected section count produces a document too thin to be credible and a metric without a matching signature forces the experiment module to improvise workarounds the critic will reject.",
+      "rule": "When a module's purpose describes building on, wrapping, or reusing an existing file or an external source, declare that file or source in its depends_on and write the purpose to say 'wraps' or 'uses the existing', because the declared dependencies and the purpose statement must agree on whether the module calls external code or re-implements it. When planning chapters for a thesis, count all sections across every chapter before finalising and add sections where the research requires deeper coverage, because a thesis below the minimum section count for its document type will be too thin to defend.",
       "category": "critic",
       "cycle": 2
     },
     {
-      "agent": "seed_coder",
-      "rule": "When writing a figure or plot function, read every experiment constant (file paths, thresholds, baselines, grid dimensions) from the parameters module at call time — never define a local constant or literal that shadows a value already declared in the plan's parameters interface, because a locally shadowed setting is invisible to the thesis and to the code auditor, and a global aggregate over a column that spans multiple settings produces an invalid baseline: match each row to its counterpart within the same setting before computing reductions.",
-      "category": "audit:setting_outside_parameters",
-      "cycle": 7
-    },
-    {
-      "agent": "seed_tester",
-      "rule": "When a test asserts a numeric value that results from a heuristic or path-search computation, derive the expected value by independently computing it within the test (e.g., summing the known path edges, applying the stated formula) rather than hard-coding a single number, because hand-traced or guessed values will diverge from what the implementation actually computes once real arithmetic is applied.",
-      "category": "pytest:assert",
-      "cycle": 19
-    },
-    {
-      "agent": "seed_tester",
-      "rule": "When a test's docstring or description states a precondition or setup (e.g. 'goal is surrounded by obstacles', 'the heuristic is admissible'), construct the input so that the stated condition is fully satisfied and verified before any assertion runs, and design the assertion so that a trivial or degenerate implementation (one returning zeros, empty results, or a constant) would fail it, because a test whose scenario does not match its own description proves nothing and a one-directional inequality is satisfied by any value below the bound.",
-      "category": "audit:test_fits_code",
-      "cycle": 20
+      "agent": "plan_outline",
+      "rule": "When you design the experiment orchestration layer, place the named constants that define every swept dimension (algorithm parameters, sweep values, configuration ranges) in the parameters module before wiring the orchestrator's imports, because the orchestrator must depend only on the parameters module and the evaluation module — not directly on the algorithm modules it coordinates — and a missing sweep constant in the parameters module forces a redesign of every module that would have consumed it.",
+      "category": "critic",
+      "cycle": 4
     }
   ]
 }

@@ -160,8 +160,9 @@ def test_only_blocking_findings_send_the_thesis_back_and_minor_ones_are_reported
     minor = {"type": "edit_section", "where": "thesis.md#ch1", "problem": "Could be clearer.", "fix": "f", "severity": "minor"}
     unnamed = {"type": "edit_section", "where": "thesis.md#ch1", "problem": "p", "fix": "f", "severity": "blocking"}  # no kind
     method = {"type": "change_method", "where": "core.py", "problem": "p", "fix": "f"}  # blocking by its nature
-    _, findings = review_findings({"findings": [minor, unnamed, _edit("a"), method]}, {1}, {"core.py"})
-    assert [f["blocking"] for f in findings] == [False, False, True, True]
+    language = {**_edit("„jedną z paradygmatów, w której”"), "blocking_kind": "language_error"}  # 12.12: wrong Polish goes back
+    _, findings = review_findings({"findings": [minor, unnamed, _edit("a"), method, language]}, {1}, {"core.py"})
+    assert [f["blocking"] for f in findings] == [False, False, True, True, True]
 
     orch, state, _ = _reviewing(tmp_path, [[minor]])
     seen = len(orch.logger.events_path.read_text(encoding="utf-8").splitlines()) if orch.logger.events_path.exists() else 0

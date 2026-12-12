@@ -7,6 +7,8 @@ export interface QueueTask {
   task_id: string
   description: string
   target_node: string
+  /** The vertex of the hypergraph the task works on (`thesis.md#ch4` where `target_node` is only `thesis.md`). */
+  vertex?: string
   assigned_agent: string
   status: string
   /** Repairs of this task so far; the harness keeps the status FAILED while it repairs (`T7_FIX1`, `T7_FIX2`, …). */
@@ -61,6 +63,40 @@ export interface LaunchRequest {
 export interface AuthorFeedback {
   id: string | null
   notes: string
+  /** The comments made in the comment mode of the thesis tab (`comments.json` beside `notes.json`). */
+  comments?: ThesisComment[]
+}
+
+/** What a selection in the thesis does in reviewer mode: a comment on it, or the passage replaced with new text. */
+export type ReviewMode = 'comment' | 'replace'
+
+/** An item of the author's review: a comment on a passage of the thesis (`adk/orchestration/run/pause.py::read_comments`),
+ *  a general one (no section, no passage), sent as a note, or a change of the text — the passage replaced with the
+ *  author's words (`replacement`; `adk/orchestration/run/author_changes.py`), which the writer must take. */
+export interface ThesisComment {
+  id: string
+  /** `3.2`, or `3` for the opening of chapter 3, from the heading above the passage; '' for a general comment. */
+  section: string
+  passage: string
+  comment: string
+  /** A change of the text: what replaces the passage ('' deletes it). */
+  replacement?: string
+  /** A change read from the corrected LaTeX (`latex`), or one in its markup only (`markup`: LaTeX, not in the text);
+   *  none for one made by hand in the replace mode. */
+  source?: 'latex' | 'markup'
+}
+
+/** The author's corrected thesis (LaTeX or the zip) uploaded for the review (`POST /api/feedback` gave the id). */
+export interface ReviewFile {
+  id: string
+  name: string
+  size: number
+}
+
+/** The author's review of one run, kept as a draft until a resume or the pause card sends it. */
+export interface ThesisReview {
+  comments: ThesisComment[]
+  file: ReviewFile | null
 }
 
 export interface LaunchStatus {

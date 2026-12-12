@@ -1,19 +1,16 @@
 {
   "thesis_title": "Tabelaryczna optymalizacja polityki Q-Learning w skończonych stanach gry w kółko i krzyżyk",
-  "thesis_statement": "Istnieje wyraźny przedział wartości hyperparametrów ε i α tabelarycznego Q-Learningu, w których agent osiąga średni odsetek wygranych lub remisów ≥95% przeciwko losowemu przeciwnikowi w grze w kółko i krzyżyk; konfiguracje z bardzo małym ε wolniej zbiegają lub utykają w suboptymalnej polityce, a konfiguracje z bardzo dużym ε nie przekraczają progu ~70% wygranych nawet przy dużym budżecie treningowym.",
-  "baseline_comparison": "Agent grający losowo (równomierny wybór legalnego ruchu) — porównywany z agentem Q-Learning na tym samym środowisku i tych samych metrykach.",
-  "baseline_source": "jamieson2022technique",
+  "thesis_statement": "Agent uczący się tabelarycznym Q-Learningem osiąga co najmniej 90% skuteczności przeciwko graczowi losowemu w fewer than 10 000 epizodów treningowych przy co najmniej jednej konfiguracji hiperparametrów (alpha, gamma, epsilon), a wyniki są porównywalne lub lepsze od baseline'u losowego.",
   "parameters": "parameters.py",
+  "baseline_comparison": "Agent losowy wybierający równomiernie jeden z dozwolonych ruchów; porównanie na tych samych environmentach i metrykach (skuteczność, liczba epizodów do zbieżności).",
+  "baseline_source": "patwa2026selfplay",
   "metrics": [
     "win_rate",
-    "draw_rate",
-    "loss_rate",
-    "avg_reward",
     "convergence_episodes"
   ],
   "hypothesis": {
     "method": "q_learning",
-    "baseline": "random_agent",
+    "baseline": "random",
     "metric": "win_rate",
     "better": "higher"
   },
@@ -21,170 +18,138 @@
     {
       "index": 1,
       "title": "Wprowadzenie",
-      "focus": "Uzasadnienie tematu, cel pracy, teza badawcza, zakres i metodologia, struktura pracy.",
+      "focus": "Cel pracy, teza badawcza, zakres i ograniczenia, uzasadnienie wyboru tematu.",
       "role": "introduction",
       "sections": [
         {
-          "title": "Kontekst i motywacja badań",
-          "focus": "Znaczenie uczenia ze wzmocnieniem w grach, przykłady zastosowań RL w AI, rola gier skończonych jako pola badawczego."
+          "title": "Kontekst i motywacja",
+          "focus": "Uczenie ze wzmocnieniem w grach skończonych, znaczenie prostych środowisk do weryfikacji algorytmów RL, wybór gry w kółko i krzyżyk jako środowiska testowego."
         },
         {
-          "title": "Cel pracy i teza badawcza",
-          "focus": "Formułacja celu — badanie wpływu parametrów ε i α na jakość nauki Q-Learningu — oraz precyzyjne sformułowanie testu i kryterium sukcesu."
+          "title": "Cel i teza badawcza",
+          "focus": "Formułacja celu: sprawdzenie zdolności Q-Learningu do nauczenia się gry ≥90% skuteczności vs losowy przeciwnik, kryterium sukcesu i granice pracy."
         },
         {
-          "title": "Zakres i metodologia badań",
-          "focus": "Przegląd podejścia eksperymentalnego: grid search po hiperparametrach, wielokrotne powtórzenia z różnymi ziarnami losowymi, metryki oceny."
-        },
-        {
-          "title": "Struktura pracy",
-          "focus": "Krótki przegląd rozdziałów pracy i ich wzajemnych relacji."
+          "title": "Zakres i ograniczenia",
+          "focus": "Ograniczenie do tabelarycznego Q-Learningu, jednej gry, braku function approximation; zakres eksperymentu i powtarzalności."
         }
       ]
     },
     {
       "index": 2,
-      "title": "Podstawy uczenia ze wzmocnieniem",
-      "focus": "Fundamentalne pojęcia uczenia ze wzmocnieniem niezbędne do zrozumienia metodologii i wyników.",
+      "title": "Przegląd literatury",
+      "focus": "Stan wiedzy z literatury RL w grach, w tym artykuły z listy referencyjnej.",
       "role": "literature",
       "sections": [
         {
-          "title": "Paradygmat uczenia ze wzmocnieniem",
-          "focus": "Agent, środowisko, stan, akcja, nagroda; pętla interakcji agent–środowisko; formalizm Markowa."
+          "title": "Uczenie ze wzmocnieniem — podstawy i metodologia",
+          "focus": "Podstawy RL: MDP, funkcja nagrody, polityka, Q-Learning, SARSA; metodologia eksperymentalna w RL (budżet treningowy, ocena vs baseline)."
         },
         {
-          "title": "Proces decyzyjny Markowa (MDP)",
-          "focus": "Definicja MDP, funkcja nagrody, polityka, dyskontowanie przyszłych nagród, optymalna polityka."
+          "title": "Q-Learning w grach skończonych — przegląd istniejących badań",
+          "focus": "Analiza artykułów: patwa2026selfplay (Q-Learning vs PPO w Big 2), woo2024federated (federacyjny offline Q-Learning), milec2026local (tabularne metody w grach), wang2021sampleeffici (sample complexity). Wskazanie luki: brak empirycznej analizy hiperparametrów Q-Learningu w prostych grach o pełnej informacyjności."
         },
         {
-          "title": "Q-Learning — algorytm i fundamentalne własności",
-          "focus": "Równanie Bellmana dla akcji, aktualizacja Q(s,a), tabularna reprezentacja Q, warunek zbieżności (∀s,a: nieskończone odwiedziny), ε-greedy."
-        },
-        {
-          "title": "Strategie eksploracji i eksploatacji",
-          "focus": "Kompromis eksploracja–eksploatacja, ε-greedy, degradacja ε, wpływ strategii eksploracji na zbieżność."
-        },
-        {
-          "title": "Przegląd literatury — Q-Learning w grach",
-          "focus": "Konkluzje prac jamieson2022technique, wang2018monte, wang2018assessing, kalra2022generalised; luka badawcza — brak systematycznego badania wpływu hiperparametrów."
+          "title": "Porównanie istniejących podejść — wnioski dla pracy",
+          "focus": "Synteza: co z settings federated, imperfect-information i tree-based transfers do prostego skończonego stanu z pełną informacyjnością; implikacje dla wyboru metod i metryk w niniejszej pracy."
         }
       ]
     },
     {
       "index": 3,
-      "title": "Metodyka badań",
-      "focus": "Szczegółowy opis zaprojektowanego eksperymentu: środowisko gry, architektura agentów, protokół treningu, protokół ewaluacji i definicje metryk.",
+      "title": "Metoda",
+      "focus": "Opis algorytmu Q-Learning, środowiska gry, agentów, procedury eksperymentalnej i narzędzi.",
       "role": "method",
       "sections": [
         {
-          "title": "Gra w kółko i krzyżyk jako środowisko Markowa",
-          "focus": "Reprezentacja planszy 3×3, przestrzeń stanów (19 684 unikalne pozycje), dozwolone akcje, warunki kończenia partii i schemat nagród."
+          "title": "Środowisko: gra w kółko i krzyżyk",
+          "focus": "Definicja stanu jako liczby całkowitej (kodowanie base-9 planszy), przestrzeni akcji (9 dozwolonych ruchów), helperów get_legal_actions i board_to_state, mechanizm resetu i kroków z jednym ruchem na step(), konwencja nagród z perspektywy agenta."
         },
         {
-          "title": "Architektura agenta Q-Learning",
-          "focus": "Tablica Q (słownik stan–akcje), funkcja aktualizacji z learning rate α i dyskontowaniem γ, selekcja akcji metodą ε-greedy."
+          "title": "Agent Q-Learning i strategia eksploracji",
+          "focus": "Aktualizacja Q-table, formuła Bellmana, epsilon-greedy z decay; dobór parametrów alpha, gamma, epsilon."
         },
         {
-          "title": "Agent losowy jako rozwiązanie bazowe",
-          "focus": "Implementacja przeciwnika losowego — równomierny wybór legalnego ruchu — uzasadnienie jako baseline oraz protokół jego bezpośredniej ewaluacji."
+          "title": "Agent losowy jako baseline",
+          "focus": "Implementacja baseline'u losowego (RandomAgent), uzasadnienie wyboru, sposób integracji z pętlą treningową i ewaluacyjną."
         },
         {
-          "title": "Protokół treningu",
-          "focus": "Pętla treningowa: epizody, inicjalizacja planszy, kolejność ruchów, aktualizacja Q po każdym kroku; liczba epizodów i ziaren losowych."
+          "title": "Protokół eksperymentu i narzędzia",
+          "focus": "Pętla treningowa z jawnym zarządzaniem turami i przeciwnikiem losowym, procedurę ewaluacji (greedy agent vs losowy przeciwnik), sweep parametrów, ziarna losowości, powtarzalność; Python, Gymnasium, NumPy, Pandas, Matplotlib."
         },
         {
-          "title": "Protokół ewaluacji i metryki",
-          "focus": "Ewaluacja po treningu: N gier vs losowy przeciwnik; metryki win_rate, draw_rate, loss_rate, avg_reward dla obu agentów; kryterium zbieżności (okno epizodów i próg nagrody)."
-        },
-        {
-          "title": "Projekt eksperymentu — grid search hiperparametrów",
-          "focus": "Przestrzeń hiperparametrów (wartości ε i α), liczba powtórzeń na konfigurację, uśrednianie wyników, powtarzalność z różnymi ziarnami."
+          "title": "Metryki i procedury statystyczne",
+          "focus": "Operacyjne definicje win_rate (odsetek wygranych epizodów) i convergence_episodes (pierwszy epizod przy którego rolowany współczynnik wygranych przekracza próg zbieżności); test Mann-Whitney U (alpha=0.05); uzasadnienie progów zbieżności i 90% skuteczności."
         }
       ]
     },
     {
       "index": 4,
       "title": "Wyniki eksperymentów",
-      "focus": "Prezentacja i analiza wyników eksperymentu — tabele, wykresy, interpretacja każdego wykresu w kontekście tezy.",
+      "focus": "Prezentacja i analiza wyników liczbowych z eksperymentu.",
       "role": "experiments",
       "sections": [
         {
-          "title": "Wyniki podstawowe — wskaźniki wygranych dla wszystkich konfiguracji",
-          "focus": "Tabela i wykres win_rate dla każdej pary (ε, α); identyfikacja konfiguracji spełniających próg ≥95%."
-        },
-        {
-          "title": "Analiza wpływu współczynnika eksploracji ε",
-          "focus": "Jak ε wpływa na win_rate — porównanie małych (0.01–0.05) i dużych (0.2–0.5) wartości przy stałym α."
-        },
-        {
-          "title": "Analiza wpływu learning rate α",
-          "focus": "Jak α wpływa na win_rate i stabilność nauki — porównanie małych (0.01) i dużych (0.5) wartości przy stałym ε."
+          "title": "Wpływ hiperparametrów na skuteczność",
+          "focus": "Prezentacja win_rate dla różnych konfiguracji (alpha, gamma, epsilon); analiza które kombinacje osiągają próg 90%; wykresy rozkładów."
         },
         {
           "title": "Analiza zbieżności uczenia",
-          "focus": "Krzywe uczenia (średnia nagroda w oknach epizodów), liczba epizodów do zbieżności dla różnych konfiguracji, porównanie szybkości zbiegania."
+          "focus": "Liczba epizodów potrzebna do zbieżności; porównanie szybkości zbieżności między konfiguracjami; test Mann-Whitney U."
         },
         {
-          "title": "Porównanie z rozwiązaniem bazowym",
-          "focus": "Zestawienie Q-Learning vs agent losowy na wszystkich metrykach (win_rate, draw_rate, loss_rate, avg_reward); statystyczna istotność różnicy."
+          "title": "Porównanie z baseline'em losowym",
+          "focus": "Zestawienie win_rate agentów Q-Learning vs losowego; statystyczna istotność różnic."
+        },
+        {
+          "title": "Wrażliwość na ziarno losowości",
+          "focus": "Analiza wrażliwości wyników na seed; stabilność między ziarnami; rozrzut win_rate per konfiguracja; box-platy."
         }
       ]
     },
     {
       "index": 5,
-      "title": "Wnioski i ograniczenia",
-      "focus": "Odpowiedź na tezę badawczą, podsumowanie odkryć, ograniczenia badań i kierunki dalszych prac.",
+      "title": "Wnioski",
+      "focus": "Odpowiedź na tezę, ograniczenia, kierunki dalszych badań.",
       "role": "conclusions",
       "sections": [
         {
-          "title": "Odpowiedź na tezę badawczą",
-          "focus": "Konkretne wnioski: czy istnieje przedział (ε, α) dający ≥95%; czy małe ε spowalnia zbieżność; czy duże ε ogranicza maksymalną jakość."
+          "title": "Odpowiedź na postawioną tezę",
+          "focus": "Podsumowanie czy H0/H1 potwierdzone; najlepsza konfiguracja parametrów; wnioski z porównania z baseline."
         },
         {
-          "title": "Ograniczenia badań",
-          "focus": "Ograniczenia: jedna gra, przeciwnik losowy, brak porównania z optymalną polityką minimax, stały α vs adaptacyjny, stałe ε vs degradowane."
-        },
-        {
-          "title": "Kierunki dalszych badań",
-          "focus": "Propozycje rozszerzeń: większe plansze, adaptacyjne ε, porównanie z Sarsa i Deep Q-Network, agent minimax jako przeciwnik."
+          "title": "Ograniczenia i dalsze badania",
+          "focus": "Ograniczenia tabelarycznego podejścia; kierunki: function approximation, self-play, większe gry, sieci neuronowe."
         }
       ]
     }
   ],
-  "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:create_figures",
+  "entrypoint": "experiment_runner.py:run_experiment",
+  "plots": "figures.py:generate_figures",
   "interfaces": {
-    "parameters.py": "\"\"\"Central repository of all research parameters for the tabular Q-Learning tic-tac-toe experiment: hyperparameter grids, training budgets, evaluation counts, random seeds, reward values, and convergence/success thresholds.\"\"\"\n\n\nEPSILON_VALUES: list[float] = [0.01, 0.05, 0.1, 0.2, 0.3]\nALPHA_VALUES: list[float] = [0.01, 0.1, 0.3, 0.5]\nTRAINING_EPISODES: int = 5000\nN_SEEDS: int = 3\nN_EVAL_GAMES: int = 500\nSEEDS: list[int] = [42, 123, 2024]\nREWARD_WIN: float = 1.0\nREWARD_DRAW: float = 0.5\nREWARD_LOSS: float = -1.0\nDISCOUNT_FACTOR: float = 0.99\nCONVERGENCE_THRESHOLD: float = 0.8\nCONVERGENCE_WINDOW: int = 500\nHIGH_WIN_THRESHOLD: float = 0.95\nLOW_WIN_THRESHOLD: float = 0.70\n",
-    "game.py": "\"\"\"Encapsulates tic-tac-toe game rules, board representation, legal-move generation, and game-outcome detection as a self-contained game environment.\"\"\"\n\n\nfrom __future__ import annotations\nfrom random import Random\nfrom typing import List, Tuple, Optional, Dict\n\n\nBOARD_SIZE: int = 3\nEMPTY_CELL: str = '.'\nPLAYER_X: str = 'X'\nPLAYER_O: str = 'O'\nCELLS: int = 9\nWINNING_LINES: List[Tuple[int, int, int]] = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]\n\n\nclass TicTacToeGame:\n    \"\"\"A 3x3 tic-tac-toe environment that manages board state, turn alternation, legal-move generation, terminal detection, and reward computation from a single-agent perspective (PLAYER_X).\"\"\"\n    board: tuple[str, ...]\n    current_player: str\n    _rng: Random\n\n    def __init__(self, seed: int):\n        \"\"\"Initializes the game with the given random seed for reproducibility. The board is reset to all EMPTY_CELL and current_player is set to PLAYER_X. Two calls with the same seed produce identical sequences of random decisions during the game (used for random-agent opponent moves).\"\"\"\n        ...\n\n    def reset(self) -> dict[str, object]:\n        \"\"\"Resets the board to all EMPTY_CELL, sets current_player to PLAYER_X, and returns a dict with key 'observation' (value: tuple[str, ...] of 9 cells, row-major, each cell one of '.', 'X', 'O'). Calling reset on a fresh game is valid and idempotent.\"\"\"\n        ...\n\n    def legal_actions(self) -> list[int]:\n        \"\"\"Returns a sorted list of integer indices (0–8) of all cells currently equal to EMPTY_CELL. Returns an empty list if the board is full. The list is never empty on a non-terminal board.\"\"\"\n        ...\n\n    def step(self, action: int) -> dict[str, object]:\n        \"\"\"Places the current player's symbol at position `action` (0–8), then alternates current_player. If the opponent (PLAYER_O) is the new current player and the game is not terminal, the opponent automatically makes one random legal move using the internal Random instance. Returns a dict with keys: 'observation' (tuple[str, ...] — board snapshot after all moves), 'reward' (float — non-zero only if the game just ended from PLAYER_X's perspective: REWARD_WIN if X wins, REWARD_LOSS if O wins, REWARD_DRAW if draw; 0.0 otherwise), 'done' (bool — True if the game is terminal after all moves), 'info' (dict with key 'x_action' value int and 'o_action' value Optional[int], where o_action is None if the game ended before O moved). Raises ValueError if action is not in legal_actions().\"\"\"\n        ...\n\n    def is_terminal(self) -> bool:\n        \"\"\"Returns True if the current board represents a finished game: either a player has formed a winning line (three in a row/column/diagonal) or the board is completely full (draw). Returns False otherwise.\"\"\"\n        ...\n\n    def reward(self) -> float:\n        \"\"\"Returns the reward for the current terminal board state from PLAYER_X's perspective: REWARD_WIN if X has a winning line, REWARD_LOSS if O has a winning line, REWARD_DRAW if the board is full with no winner. Returns 0.0 if the game is not terminal. Must be called after step() when the returned 'done' is True to confirm the reward, or may be queried independently.\"\"\"\n        ...\n",
-    "random_agent.py": "\"\"\"Implements a baseline agent that selects actions uniformly at random from legal moves, serving as the comparison opponent in the tic-tac-toe experiment.\"\"\"\n\n\nimport random\n\n\nclass RandomAgent:\n    \"\"\"A baseline agent that chooses an action uniformly at random from the list of legal moves available in the current state.\"\"\"\n    rng: random.Random\n\n    def __init__(self, seed: int):\n        \"\"\"Initializes the random agent with a dedicated random-number generator seeded by *seed*. Two calls to select_action on the same instance with the same legal-actions list and generator state will return the same action, ensuring full reproducibility when the seed is fixed. The generator is stored as self.rng for potential external seeding or inspection.\"\"\"\n        ...\n\n    def select_action(self, legal_actions: list[int]) -> int:\n        \"\"\"Returns a single action chosen uniformly at random from *legal_actions*, using the instance's rng (self.rng). The input *legal_actions* is a non-empty list of integer action indices representing the cells that are currently unoccupied. The returned value is guaranteed to be an element of *legal_actions*. Raises IndexError if *legal_actions* is empty. The selection is deterministic given the current state of the rng; two separate RandomAgent instances initialized with the same seed will produce the same sequence of selected actions when called in the same order with the same inputs.\"\"\"\n        ...\n",
-    "q_learning_agent.py": "\"\"\"Implements a tabular Q-Learning agent with epsilon-greedy exploration for discrete finite-state environments such as tic-tac-toe.\"\"\"\n\n\nimport random\n\n\nINITIAL_Q_VALUE: float = 0.0\n\n\nclass QLearningAgent:\n    \"\"\"Tabular Q-Learning agent that maintains a dictionary mapping (state, action) pairs to Q-values and selects actions via an epsilon-greedy policy.\"\"\"\n    q_table: dict[tuple, float]\n    alpha: float\n    epsilon: float\n    gamma: float\n    rng: random.Random\n\n    def __init__(self, alpha: float, epsilon: float, gamma: float, seed: int):\n        \"\"\"Initializes the Q-Learning agent with the given hyperparameters and a deterministic RNG. alpha: float in (0, 1] is the learning rate for the Bellman update. epsilon: float in [0, 1] is the probability of selecting a random (exploratory) action instead of the greedy one. gamma: float in [0, 1] is the discount factor for future rewards. seed: int sets the seed of an internal random.Random instance so that two calls with the same seed produce identical action sequences given the same Q-table state. The Q-table is initialised empty: unseen (state, action) pairs are treated as having INITIAL_Q_VALUE. After construction the agent holds no experience.\"\"\"\n        ...\n\n    def select_action(self, state: tuple, legal_actions: list[int]) -> int:\n        \"\"\"Returns a single action chosen from the provided list of legal_actions using the epsilon-greedy policy. With probability epsilon a uniformly random action is chosen from legal_actions (exploration); with probability 1-epsilon the action with the highest Q-value for the given state is chosen among legal_actions (exploitation). Ties for the highest Q-value are broken randomly using the agent's internal RNG, ensuring reproducibility when the same seed is used. Unseen (state, action) pairs are treated as having INITIAL_Q_VALUE. The list legal_actions must be non-empty. The method does not modify the Q-table and returns an int that is an element of legal_actions.\"\"\"\n        ...\n\n    def update_state_action(self, state: tuple, action: int, next_state: tuple, reward: float, legal_actions: list[int]) -> None:\n        \"\"\"Performs one Q-Learning Bellman update for the transition (state, action, reward, next_state). The legal_actions parameter must provide the list of legal actions available in next_state (computed by the caller, e.g. from a live game instance). The target is computed as: reward + gamma * max(Q(next_state, a) for a in legal_actions) when next_state is non-terminal and legal_actions is non-empty; or simply reward when legal_actions is empty (indicating a terminal state). Updates Q(state, action) toward the target using learning rate alpha: Q_new = Q_old + alpha * (target - Q_old), where Q_old defaults to INITIAL_Q_VALUE if the (state, action) pair has not been seen. The state is a hashable tuple (e.g. a board representation); the action is an int. The method modifies the internal Q-table in place and returns None.\"\"\"\n        ...\n",
-    "trainer.py": "\"\"\"Orchestrates training and evaluation of the Q-Learning agent against the built-in random opponent in TicTacToeGame, and evaluates the random baseline, recording per-episode rewards and computing win/draw/loss/reward metrics.\"\"\"\nimport random\nfrom game import TicTacToeGame\nfrom random_agent import RandomAgent\nfrom q_learning_agent import QLearningAgent\nfrom parameters import TRAINING_EPISODES, N_EVAL_GAMES, SEEDS, DISCOUNT_FACTOR\n\ndef train_agent(epsilon: float, alpha: float, seed: int, episodes: int=TRAINING_EPISODES) -> dict[str, object]:\n    \"\"\"Trains a QLearningAgent (constructed with *alpha*, *epsilon*, DISCOUNT_FACTOR and *seed*) over *episodes* episodes against the random-opponent built into TicTacToeGame. Each episode: reset the game, then loop — PLAYER_X (the agent) selects and takes an action, the game auto-plays PLAYER_O's random reply, compute the Q-Learning Bellman update via update_state_action using the board after the agent's move as (state), the agent's action, the board after the opponent's move (or same board if terminal) as (next_state), the reward from step(), and legal_actions after the agent's move (empty if game ended) as the legal_actions argument. The opponent's random moves within each episode use a separate random.Random seeded by seed + episode_index for reproducibility. Returns a dict with keys: 'q_agent' (value: QLearningAgent — the trained agent ready for evaluation), 'episode_rewards' (value: list[float] — length *episodes*, one cumulative reward per episode from the agent's perspective, i.e. 0.0 for draws under the game's default unless reward() returns REWARD_DRAW), 'convergence_episode' (value: int — the index of the last episode in the first sliding window of length CONVERGENCE_WINDOW where the mean reward reaches or exceeds CONVERGENCE_THRESHOLD, or -1 if no such window exists). Two calls with the same (epsilon, alpha, seed, episodes) produce identical results. Does not write any files.\"\"\"\n    ...\ndef evaluate_agent(epsilon: float, alpha: float, seed: int, n_games: int=N_EVAL_GAMES, eval_seed: int=0) -> dict[str, object]:\n    \"\"\"Trains a fresh QLearningAgent using train_agent(epsilon, alpha, seed), then evaluates the returned agent by playing *n_games* games as PLAYER_X against the random opponent built into TicTacToeGame (PLAYER_O is played internally by the game environment using its own Random instance). Each game uses a deterministic seed derived from eval_seed and the game index so results are reproducible. Counts wins (reward == REWARD_WIN), draws (reward == REWARD_DRAW), losses (reward == REWARD_LOSS), and accumulates total reward. Returns a dict with keys: 'method' (value: str — always 'q_learning'), 'win_rate' (value: float — wins / n_games, in [0, 1]), 'draw_rate' (value: float — draws / n_games, in [0, 1]), 'loss_rate' (value: float — losses / n_games, in [0, 1]), 'avg_reward' (value: float — mean reward per game). The three rates sum to 1.0 (up to floating-point). Two calls with identical arguments return identical results. Does not write any files.\"\"\"\n    ...\ndef evaluate_random_agent(seed: int, n_games: int=N_EVAL_GAMES) -> dict[str, object]:\n    \"\"\"Evaluates a RandomAgent by playing *n_games* games as PLAYER_X against the random-opponent built into TicTacToeGame (PLAYER_O is played internally by the game). A RandomAgent (seeded by *seed*) plays as PLAYER_X; the game's internal opponent plays PLAYER_O. Each game resets the game with a seed derived from *seed* and the game index for full reproducibility. Counts wins (reward == REWARD_WIN from X's perspective), draws (reward == REWARD_DRAW), losses (reward == REWARD_LOSS), and accumulates total reward. Returns a dict with keys: 'method' (value: str — always 'random_agent'), 'win_rate' (value: float — wins / n_games, in [0, 1]), 'draw_rate' (value: float — draws / n_games, in [0, 1]), 'loss_rate' (value: float — losses / n_games, in [0, 1]), 'avg_reward' (value: float — mean reward per game). The three rates sum to 1.0 (up to floating-point). Two calls with identical arguments return identical results. Does not write any files.\"\"\"\n    ...",
-    "experiment.py": "\"\"\"Runs the full hyperparameter grid experiment across all epsilon-alpha configurations and seeds, evaluates the Q-Learning agent and the random baseline, writes results.csv.\"\"\"\nimport numpy as np\nimport pandas as pd\nfrom parameters import EPSILON_VALUES, ALPHA_VALUES, SEEDS, N_EVAL_GAMES, TRAINING_EPISODES\nfrom trainer import train_agent, evaluate_agent, evaluate_random_agent\nRESULTS_FILE: str = 'results.csv'\n_METRICS: list[str] = ['win_rate', 'draw_rate', 'loss_rate', 'avg_reward', 'convergence_episodes']\n_EVAL_METRICS: list[str] = ['win_rate', 'draw_rate', 'loss_rate', 'avg_reward']\n\ndef run_experiment() -> None:\n    \"\"\"Executes the complete experiment and writes results.csv. The CSV has columns: method, metric, value, std_dev, n_runs, setting. Writes EXACTLY one aggregate row per (method, metric) with setting set to empty string. For q_learning: iterates over every (epsilon, alpha) pair from EPSILON_VALUES x ALPHA_VALUES and every seed in SEEDS, calls train_agent to obtain convergence_episode and evaluate_agent to obtain win_rate, draw_rate, loss_rate, avg_reward, collects all values into lists, then writes one row per metric with value=mean of all collected values, std_dev=sample std (ddof=1, 0.0 if fewer than 2 values), n_runs=total count of collected values, setting=''. For random_agent: calls evaluate_random_agent(SEEDS[0], N_EVAL_GAMES) once and writes one row per eval metric (win_rate, draw_rate, loss_rate, avg_reward) with value as measured, std_dev empty, n_runs empty, setting=''. No per-seed rows and no per-config rows are written. Two calls with the same parameters produce identical results.csv content.\"\"\"\n    ...",
-    "figures.py": "\"\"\"Reads results.csv and generates publication-quality figures in figures/ showing win rates, convergence behaviour, and hyperparameter interaction effects for Q-Learning and random-agent methods.\"\"\"\nimport matplotlib\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\nimport seaborn as sns\nfrom parameters import EPSILON_VALUES, ALPHA_VALUES, HIGH_WIN_THRESHOLD, LOW_WIN_THRESHOLD, N_EVAL_GAMES, TRAINING_EPISODES\nFIGURES_DIR: str = 'figures'\nRESULTS_FILE: str = 'results.csv'\nFIG_DPI: int = 150\n\ndef create_figures() -> None:\n    \"\"\"Reads results.csv from the working directory, generates publication-quality PNG figures into the figures/ directory (created if absent), and returns None. Produces the following figures: (1) win_rate_comparison.png — grouped bar chart of win_rate by method (q_learning, random_agent), averaged across all configurations and seeds, with error bars showing standard deviation; (2) hyperparameter_heatmap.png — heatmap of mean win_rate across the full epsilon x alpha grid for q_learning, with cell values annotated and threshold lines drawn at HIGH_WIN_THRESHOLD and LOW_WIN_THRESHOLD; (3) epsilon_effect.png — line plot of mean win_rate vs epsilon for each alpha value (q_learning only), with error bars; (4) alpha_effect.png — line plot of mean win_rate vs alpha for each epsilon value (q_learning only), with error bars; (5) convergence_example.png — line plot of mean training reward per episode window for selected representative configurations, showing training convergence curves. The convergence plot uses only avg_reward data that represents per-episode or per-config training rewards; it must NOT plot convergence_episodes (a single scalar) as if it were a time series. If results.csv does not exist or contains no q_learning rows, the function logs a warning and returns without producing figures. Each figure is saved as a PNG at FIG_DPI resolution in the figures/ directory.\"\"\"\n    ..."
+    "parameters.py": "\"\"\"Holds every research parameter as a named module-level constant: hyperparameter sweep grids, epsilon-greedy exploration schedule, training and evaluation budget sizes, random seeds, convergence thresholds, default hyperparameter values, reward values, and game/board constants.\"\"\"\n\n\nALPHA_VALUES: list[float] = [0.01, 0.05, 0.1, 0.3, 0.5]\nGAMMA_VALUES: list[float] = [0.9, 0.95, 0.99]\nEPSILON_START: float = 1.0\nEPSILON_END: float = 0.01\nEPSILON_DECAY: float = 0.995\nTRAINING_EPISODES: int = 2000\nEVALUATION_EPISODES: int = 200\nNUM_SEEDS: int = 3\nRANDOM_SEEDS: list[int] = [42, 123, 456]\nCONVERGENCE_THRESHOLD: float = 0.9\nALPHA: float = 0.1\nGAMMA: float = 0.95\nEPSILON: float = 1.0\nCONVERGENCE_EPISODE_LIMIT: int = 10000\nREWARD_WIN: float = 1.0\nREWARD_LOSE: float = -1.0\nREWARD_DRAW: float = 0.5\nNUM_CELLS: int = 9\nBOARD_SIZE: int = 3\n",
+    "tic_tac_toe_env.py": "\"\"\"Provides a Gymnasium-compatible tic-tac-toe environment where each step() applies exactly one move for the current player, with get_legal_actions for enumerating empty cells, board_to_state for encoding boards as integer keys for Q-Learning, and random_legal_action for selecting a uniform random legal move; all reward and game constants are read from parameters.py.\"\"\"\n\n\nimport gymnasium as gym\nimport numpy as np\nfrom gymnasium import spaces\nfrom parameters import NUM_CELLS, BOARD_SIZE, REWARD_WIN, REWARD_LOSE, REWARD_DRAW\n\n\n_EMPTY: int = 0\n_PLAYER_X: int = 1\n_PLAYER_O: int = -1\n_MAX_STEPS: int = 9\n_DEFAULT_AGENT_PLAYER: int = 1\n_WIN_LINES: list[tuple[int, int, int]] = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]\n\n\nclass TicTacToeEnv(gym.Env):\n    \"\"\"Gymnasium-compatible 3x3 tic-tac-toe environment where each step() applies exactly one move for the current player, with automatic turn alternation, terminal detection, and a configurable agent-player designation so the learning agent can play as either side.\"\"\"\n    action_space: spaces.Discrete\n    observation_space: spaces.Box\n    agent_player: int\n    current_player: int\n    last_reward: float\n\n    def __init__(self) -> None:\n        \"\"\"Initialises the environment with an empty board (all NUM_CELLS cells equal to _EMPTY=0), sets observation_space to gymnasium.spaces.Box with shape (9,) and dtype np.int8, sets action_space to gymnasium.spaces.Discrete(NUM_CELLS), sets agent_player to _DEFAULT_AGENT_PLAYER (_PLAYER_X=1), sets current_player to _PLAYER_X (X moves first), sets last_reward to 0.0, and sets the internal step counter to 0. The board state is stored as a private 1-D numpy array of shape (9,) with int8 dtype. Does not accept a seed; determinism is controlled via reset(seed). Calling __init__ does not start any random opponent logic.\"\"\"\n        ...\n\n    def reset(self, *, seed: int | None=None, options: dict | None=None) -> tuple[np.ndarray, dict]:\n        \"\"\"Resets the environment to the initial empty-board state and returns a tuple (observation, info).\n\n        observation is a numpy array of shape (9,) with int8 dtype where every element is _EMPTY (0).\n        info is an empty dict {}.\n\n        If seed is not None, the environment's internal random state is seeded with it for reproducibility of any internally random decisions (though in single-step design the opponent is driven externally).\n\n        The internal step counter is reset to 0, current_player is set to _PLAYER_X (X always moves first), and last_reward is reset to 0.0.\n\n        Calling reset on a fresh or previously terminated environment always succeeds. Options is accepted for API compatibility but is unused.\"\"\"\n        ...\n\n    def step(self, action: int) -> tuple[np.ndarray, float, bool, bool, dict]:\n        \"\"\"Applies exactly one move for the current player and returns a 5-tuple (observation, reward, terminated, truncated, info).\n\n        The action (an integer in [0, NUM_CELLS-1] representing the board cell index) is applied on behalf of the player whose turn it is (current_player). After the move, current_player alternates to the other player. The step counter is incremented by 1.\n\n        If the action is not in [0, NUM_CELLS), a ValueError is raised. If the target cell is already occupied, a ValueError is raised (no silent fallback).\n\n        After applying the move, the terminal state is checked:\n        - If _PLAYER_X wins (any _WIN_LINES all == _PLAYER_X): the player who just moved has won.\n        - If _PLAYER_O wins (any _WIN_LINES all == _PLAYER_O): the opponent has won.\n        - If all cells are filled: the game is a draw.\n\n        The reward convention is from the perspective of agent_player (stored in self.last_reward):\n        - reward == REWARD_WIN (read from parameters, default 1.0) if the agent won.\n        - reward == REWARD_LOSE (read from parameters, default -1.0) if the agent lost.\n        - reward == REWARD_DRAW (read from parameters, default 0.0) if the game ended in a draw.\n        - reward == 0.0 if the game is still in progress.\n\n        observation is the resulting board as a numpy array of shape (9,) with int8 dtype.\n        truncated is always False.\n        terminated is True when a win or full board is detected, False otherwise.\n        info is an empty dict {}.\n\n        last_reward attribute is updated to the returned reward value.\n\n        After termination, further calls to step() should not be made (behaviour undefined). The caller (experiment_runner) is responsible for alternating between agent and opponent actions in an explicit loop, using get_legal_actions and random_legal_action for the opponent.\"\"\"\n        ...\n\n    def get_legal_actions(self) -> list[int]:\n        \"\"\"Returns a list of integer cell indices corresponding to all currently empty cells on the board.\n\n        Each element is an int in [0, NUM_CELLS-1]. The list is ordered by ascending cell index. The list length equals the number of unoccupied cells (between 0 and NUM_CELLS inclusive; empty when the board is full).\n\n        Returns an empty list [] if the board is completely filled (all cells occupied).\n        Does not modify any internal state.\"\"\"\n        ...\n\n    def is_terminal(self) -> bool:\n        \"\"\"Returns True if the game is over, False otherwise.\n\n        The game is considered terminal if any of the _WIN_LINES is fully occupied by one player (_PLAYER_X=1 or _PLAYER_O=-1), or if all NUM_CELLS cells are occupied (draw), or if the internal step counter has reached _MAX_STEPS.\n        Does not modify any internal state. Public wrapper around the internal terminal check so consumers can query termination without accessing private methods.\"\"\"\n        ...\n\n\ndef num_actions() -> int:\n    \"\"\"Returns the total number of discrete actions (cell indices 0 through NUM_CELLS-1) available in a tic-tac-toe game. Always returns NUM_CELLS (9). Takes no arguments and has no side effects.\"\"\"\n    ...\n\n\ndef random_legal_action(legal_actions: list[int], rng: np.random.Generator) -> int:\n    \"\"\"Selects one action uniformly at random from the supplied list of legal actions using the provided numpy random Generator.\n\n    legal_actions is a non-empty list[int] of valid cell indices (each in [0, NUM_CELLS-1]).\n    rng is a numpy.random.Generator instance whose state is controlled by the caller (e.g. seeded externally for reproducibility).\n\n    Returns a single int drawn uniformly from legal_actions (each element has equal probability 1/len(legal_actions)).\n    Raises ValueError if legal_actions is empty.\"\"\"\n    ...\n\n\ndef board_to_state(board: np.ndarray, agent_player: int) -> int:\n    \"\"\"Encodes a tic-tac-toe board into a unique integer key suitable for use as a Q-table dictionary key.\n\n    board is a 1-D numpy array of shape (9,) with int8 dtype where each element is _EMPTY (0), _PLAYER_X (1), or _PLAYER_O (-1).\n    agent_player is the player symbol (1 or -1) identifying the learning agent's side, used so that the encoding is perspective-aware and the same physical board produces a consistent key regardless of which player is the agent.\n\n    Returns a non-negative int that uniquely represents the board configuration. The encoding treats cells symmetrically: a cell occupied by the agent is encoded as 1 and a cell occupied by the opponent as 2, with empty cells as 0; the resulting base-3 integer is returned. Two different boards always produce different integers. Raises ValueError if board has wrong shape or contains invalid values, or if agent_player is not 1 or -1.\"\"\"\n    ...\n",
+    "q_learning_agent.py": "\"\"\"Implements a tabular Q-Learning agent with epsilon-greedy exploration, configurable hyperparameters (alpha, gamma, epsilon), epsilon-decay scheduling via parameters.EPSILON_DECAY, and Q-table persistence.\"\"\"\nimport json\nimport numpy as np\nimport parameters\nDEFAULT_ALPHA: float = parameters.ALPHA\nDEFAULT_GAMMA: float = parameters.GAMMA\nDEFAULT_EPSILON: float = parameters.EPSILON\nDEFAULT_SEED: int = parameters.RANDOM_SEEDS[0]\n_N_ACTIONS: int = 9\n\nclass QLearningAgent:\n    \"\"\"Tabular Q-Learning agent that maintains a Q-value lookup table and selects actions via an epsilon-greedy policy with exponential epsilon-decay using parameters.EPSILON_DECAY.\"\"\"\n    alpha: float\n    gamma: float\n    epsilon: float\n    q_table: dict[int, dict[int, float]]\n\n    def __init__(self, alpha: float=DEFAULT_ALPHA, gamma: float=DEFAULT_GAMMA, epsilon: float=DEFAULT_EPSILON, seed: int=DEFAULT_SEED) -> None:\n        \"\"\"Initialises the agent with the given Q-Learning hyperparameters and epsilon-greedy exploration schedule. Stores alpha (learning rate in (0, 1]), gamma (discount factor in [0, 1)), epsilon (initial exploration rate in [0, 1)), and seed (integer random seed for reproducible action selection). Seeds a private numpy random generator with the given seed for reproducibility. Creates an empty Q-table dict (outer key is a state integer, inner dict maps action integer to float Q-value). Two constructions with the same arguments produce agents that select identical actions for identical observations given the same seed state.\"\"\"\n        raise NotImplementedError\n\n    def select_action(self, observation: int) -> int:\n        \"\"\"Selects an action for the given observation using the epsilon-greedy policy.\"\"\"\n        raise NotImplementedError\n\n    def update(self, state: int, action: int, reward: float, next_state: int, done: bool) -> None:\n        \"\"\"Performs the Q-Learning update rule.\"\"\"\n        raise NotImplementedError\n\n    def decay_epsilon(self) -> None:\n        \"\"\"Applies one multiplicative decay step to epsilon using parameters.EPSILON_DECAY as the decay factor: self.epsilon = max(0.0, self.epsilon * parameters.EPSILON_DECAY). The epsilon value never goes below 0.0. Typically called once per training episode or step by the training loop. Returns None.\"\"\"\n        raise NotImplementedError\n\n    def reset(self, seed: int=DEFAULT_SEED) -> None:\n        \"\"\"Re-seeds the internal numpy random number generator with the given seed, restoring reproducibility for action selection. Does not clear the Q-table so learned knowledge persists across resets. Returns None.\"\"\"\n        raise NotImplementedError\n\n    def save_q_table(self, path: str) -> None:\n        \"\"\"Serialises the q_table dict to the file at the given path using Python's json module. Both outer (state) and inner (action) keys are converted to strings, Q-values remain as floats. Returns None. Raises TypeError if q_table contains non-serialisable values.\"\"\"\n        raise NotImplementedError\n\n    def load_q_table(self, path: str) -> None:\n        \"\"\"Deserialises a Q-table from the JSON file at the given path and replaces the current q_table. The loaded table is cast to dict[int, dict[int, float]]; both outer (state) and inner (action) keys are converted back to int. Returns None. Raises FileNotFoundError if path does not exist.\"\"\"\n        raise NotImplementedError\n",
+    "random_agent.py": "\"\"\"Implements a baseline agent that selects actions uniformly at random among legal moves, serving as the comparison baseline for Q-Learning evaluation.\"\"\"\n\n\nimport numpy as np\n\n\nclass RandomAgent:\n    \"\"\"Baseline agent that selects a legal action uniformly at random; used as the opponent baseline in Q-Learning evaluation.\"\"\"\n    _rng: np.random.Generator\n\n    def __init__(self, seed: int=0) -> None:\n        \"\"\"Creates a RandomAgent backed by a numpy random-number generator seeded with `seed`. Two agents constructed with the same seed and receiving the same sequence of observations produce identical action sequences. The default seed is 0.\"\"\"\n        ...\n\n    def select_action(self, observation: np.ndarray) -> int:\n        \"\"\"Selects and returns a single integer action chosen uniformly at random from the set of legal moves derivable from `observation`. The observation is a numpy array returned by `TicTacToeEnv.reset` or `TicTacToeEnv.step`, encoding the board state where each cell holds 0 (empty), 1 (player X), or -1 (player O). Legal actions are indices of cells whose value is 0. The method internally scans the observation to build the list of legal move indices and picks one uniformly at random using the internal RNG. The return value is an integer in the range [0, 9) corresponding to an empty cell on the 3x3 board. Each call advances the internal RNG state. If all cells are occupied (game over / no legal moves), the method raises a RuntimeError. Calling this method does not modify the observation.\"\"\"\n        ...\n\n    def reset(self, seed: int) -> None:\n        \"\"\"Resets the internal random-number generator to a known state by re-seeding it with `seed`. After a call to reset, subsequent calls to select_action (with the same sequence of observations) reproduce the same action sequence as after a fresh construction with that seed. This allows reproducibility within an experiment run.\"\"\"\n        ...\n",
+    "experiment_runner.py": "\"\"\"Orchestrates training and evaluation: sweeps Q-Learning hyperparameter configurations, trains agents over multiple seeds, evaluates trained and random agents against a random opponent, detects convergence, aggregates metrics, and writes results.csv.\"\"\"\n\n\nimport pandas as pd\nimport numpy as np\nfrom typing import Union\nfrom parameters import ALPHA_VALUES, GAMMA_VALUES, TRAINING_EPISODES, EVALUATION_EPISODES, RANDOM_SEEDS, CONVERGENCE_THRESHOLD, CONVERGENCE_EPISODE_LIMIT, EPSILON_START, REWARD_WIN\nfrom tic_tac_toe_env import TicTacToeEnv, board_to_state, random_legal_action\nfrom q_learning_agent import QLearningAgent\nfrom random_agent import RandomAgent\n\n\n_CONVERGENCE_WINDOW: int = 100\n_RESULTS_FILENAME: str = 'results.csv'\n\n\ndef run_experiment() -> None:\n    \"\"\"Entrypoint that runs the full experiment pipeline and writes results.csv in the workspace root. Sweeps over alpha from ALPHA_VALUES and gamma from GAMMA_VALUES; epsilon is fixed at EPSILON_START. For each (alpha, gamma) configuration, for each seed in RANDOM_SEEDS: trains a fresh QLearningAgent(alpha, gamma, EPSILON_START, seed) via train_agent, then evaluates the trained agent via evaluate_agent. After all q_learning seeds, evaluates a RandomAgent via evaluate_agent to obtain the random baseline win rate. Conditions varied: alpha and gamma — keys of the 'setting' column are formatted as 'alpha=<v>;gamma=<v>'; one row per unique configuration plus an aggregate row with empty setting. Method values written to the 'method' column are exactly 'q_learning' and 'random' (matching the hypothesis). Metrics: win_rate (mean across seeds, float in [0.0, 1.0]) measured for both q_learning and random; convergence_episodes (median across seeds, int >= 0) measured for q_learning only (random baseline has no convergence). Optional columns: std_dev (standard deviation of win_rate across seeds for q_learning), n_runs (number of seeds, len(RANDOM_SEEDS)), setting. Each row has columns method, metric, value and optionally std_dev, n_runs, setting. Returns None.\"\"\"\n    ...\n\n\ndef train_agent(env: TicTacToeEnv, agent: QLearningAgent, episodes: int, seed: int) -> int:\n    \"\"\"Runs a training loop for the given number of episodes on the provided environment with the QLearningAgent playing as env.agent_player against a random opponent. Creates a local numpy RNG via np.random.default_rng(seed) for the opponent's move selection; two calls with the same seed produce the same opponent behaviour. Each episode begins with env.reset() (no seed argument). The loop manages explicit turn alternation: while not env.is_terminal(), if env.current_player == env.agent_player, encodes the current board (observation from env.reset or previous env.step) to an integer state via board_to_state(board, env.agent_player), selects an action via agent.select_action(state_int), validates the action is in env.get_legal_actions() (if invalid, replaces with a random legal action from env.get_legal_actions()), calls env.step(action) which applies the agent's move and alternates current_player; then if not terminated and env.current_player != env.agent_player, obtains legal actions from env.get_legal_actions(), selects a random opponent action via random_legal_action(legal_actions, rng), calls env.step(opponent_action) which applies the opponent's move and alternates current_player back. Encodes the next board via board_to_state(next_board, env.agent_player) and calls agent.update(state_int, action, reward, next_state_int, terminated) after each step where reward is the float returned by env.step. At episode end, records a win if env.last_reward == REWARD_WIN (imported from parameters). After each episode, calls agent.decay_epsilon(). Tracks convergence: after each episode, computes the win fraction over the last min(_CONVERGENCE_WINDOW, episodes_completed) episodes; the first 1-based episode index where this fraction >= CONVERGENCE_THRESHOLD is the convergence point and training stops early. Returns the convergence episode (1-based int) if reached within the budget, or -1 if not converged within the given number of episodes. If episodes is 0, returns -1 without running any episodes.\"\"\"\n    ...\n\n\ndef evaluate_agent(env: TicTacToeEnv, agent: Union[QLearningAgent, RandomAgent], episodes: int, seed: int) -> float:\n    \"\"\"Evaluates the given agent over the specified number of episodes against a random opponent in explicit turn-alternating loops. The agent parameter accepts either a QLearningAgent or a RandomAgent. QLearningAgent.select_action expects an integer state encoded via board_to_state(board, env.agent_player). RandomAgent.select_action expects the board observation (numpy array of shape (9,), values in {-1, 0, 1}) directly. The function determines which interface to use via isinstance checks: if agent is a QLearningAgent, it encodes the board via board_to_state and calls agent.select_action(state_int); if agent is a RandomAgent, it calls agent.select_action(board) directly with the board observation. After obtaining the action, it validates the action is in env.get_legal_actions() (if invalid, replaces with a random legal action from env.get_legal_actions()), then calls env.step(action). Opponent moves are selected via env.get_legal_actions() and random_legal_action(legal_actions, rng). Creates a local numpy RNG via np.random.default_rng(seed) for the opponent. For each episode: calls env.reset(); enters a loop while not env.is_terminal() managing explicit turn alternation as described. No Q-table updates or epsilon decay occur during evaluation. After the episode ends, reads env.last_reward and records a win if it equals REWARD_WIN (imported from parameters), otherwise records 0.0 (covers loss and draw). Returns the mean win rate across all episodes, a float in [0.0, 1.0]. If episodes is 0, returns 0.0.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Reads results.csv from the workspace root and generates diagnostic figures into the figures/ directory: win-rate distributions by parameter configuration, convergence episode counts, box-plot comparisons between methods, and seed sensitivity analysis.\"\"\"\n\n\nimport os\nimport pandas as pd\nimport numpy as np\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\n\n\n_RESULTS_CSV: str = 'results.csv'\n_FIGURES_DIR: str = 'figures'\n_WIN_RATE: str = 'win_rate'\n_CONVERGENCE_EPISODES: str = 'convergence_episodes'\n_METHOD: str = 'method'\n_SETTING: str = 'setting'\n_VALUE: str = 'value'\n_STD_DEV: str = 'std_dev'\n_N_RUNS: str = 'n_runs'\n_FIG_DPI: int = 150\n_FIG_WIDTH: float = 10.0\n_FIG_HEIGHT: float = 6.0\n\n\ndef generate_figures() -> None:\n    \"\"\"Reads results.csv from the workspace root (path given by _RESULTS_CSV) and writes diagnostic figures into the figures/ directory (path given by _FIGURES_DIR), creating the directory if it does not exist. Uses pandas to load the CSV and seaborn/matplotlib for plotting. Produces the following figures, each saved as a PNG at _FIG_DPI resolution with dimensions _FIG_WIDTH x _FIG_HEIGHT inches:\n\n    1. figures/win_rate_comparison.png — Box-plot comparing win_rate across methods (e.g. q_learning vs random) using the aggregate rows (where setting is empty). The x-axis labels methods, the y-axis shows win_rate in [0, 1]. If std_dev is available it may be overlaid as error bars on a separate bar chart; otherwise a pure box-plot of per-seed win_rate values is drawn.\n\n    2. figures/win_rate_by_setting.png — For each method, a grouped bar chart or violin plot showing the distribution of win_rate across different settings (parameter configurations found in the setting column). Each setting is a distinct group on the x-axis; the y-axis shows win_rate in [0, 1]. A horizontal dashed line at 0.9 marks the 90% success threshold.\n\n    3. figures/convergence_episodes.png — Bar chart or violin plot showing convergence_episodes by method and setting. Lower is better. If convergence_episodes is not available for some methods (e.g. random baseline), those bars are omitted or shown at zero with a note.\n\n    4. figures/seed_sensitivity.png — For each method, a plot showing per-seed win_rate (or convergence_episodes) variability: e.g. a strip-plot or point-plot with mean marked by a horizontal line, grouped by setting. This visualises how sensitive results are to the random seed.\n\n    If results.csv is missing or empty, the function returns without error (no figures are produced). Column names match those written by experiment_runner.py: method, metric, value, std_dev, n_runs, setting. The function uses the constant metric names _WIN_RATE and _CONVERGENCE_EPISODES to filter rows. No return value; side effects are limited to creating the figures/ directory and writing PNG files into it. Calling the function multiple times overwrites previous figures.\"\"\"\n    ...\n"
   },
   "literature_recon": {
     "citation_source": "arxiv",
     "available_citation_keys": [
-      "wang2018monte",
-      "wang2018assessing",
-      "bharadwaj2026kantq",
-      "carissimo2025cycles",
-      "sayin2020fictitious",
-      "medhin2023partialinfor",
-      "zheng2024evolution",
-      "kalra2022generalised",
-      "karmanova2021swarmplay",
-      "jamieson2022technique",
-      "nagar2026reasoning"
+      "woo2024federated",
+      "wang2021sampleeffici",
+      "milec2026local",
+      "patwa2026selfplay"
     ]
   },
   "research_direction": {
-    "title": "Analiza wpływu strategii eksploracji ε-greedy i współczynnika learning rate α na zbieżność tabelarycznego Q-Learningu w grze w kółko i krzyżyk",
-    "builds_on": "jamieson2022technique",
-    "gap": "Wszystkie prace (jamieson2022technique, wang2018monte, wang2018assessing, kalra2022generalised) omijają systematyczne badanie wpływu parametrów Q-Learningu (ε, α, liczba epizodów) na jakość nauki w prostym skończonym grze. jamieson2022technique używa Q-Learningu do celów odmiennych (słabi agenci), w",
-    "proposal": "Reimplementacja klasycznego Q-Learningu w grze 3×3 (pełne 19 684 stany, 9 akcji) z konfigurowalną strategią ε-greedy (wicket: eksploracja vs eksploatacja) i stałym learning rate α. Eksperyment: siatkowa przeszukiwanie przestrzeni hiperparametrów — ε ∈ {0.01, 0.05, 0.1, 0.2, 0.5}, α ∈ {0.01, 0.1, 0.5",
-    "hypothesis": "Istnieje wyraźny przedział wartości (ε, α), w których agent osiąga ≥95% wygranych lub remisów; konfiguracje z bardzo małym ε wolniej zbiegają lub utykają w suboptymalnej polityce, a konfiguracje z bardzo dużym ε nie przekraczają progu ~70% wygranych nawet przy dużej liczbie epizodów.",
-    "metric": "Średni odsetek wygranych agenta vs przeciwnik losowy (po 10 000 evaluated games) per konfiguracja parametrów; zbieżność: liczba epizodów potrzebna do osiągnięcia średniej nagrody ≥0.9 w oknie 1000 epizodów."
+    "title": "Wpływ parametrów uczenia (α, γ, ε) i wielkości próby na zbieżność tabelarycznego Q-Learningu w grze w kółko i krzyżyk",
+    "builds_on": "patwa2026selfplay",
+    "gap": "Żaden z przeglądanych artykułów nie przeprowadza empirycznej analizy wpływu hiperparametrów Q-Learningu (stopień uczenia α, dyskontowanie γ, eksploracja ε-greedy) oraz liczby epizodów treningowych na jakość wyuczonej polityki w prostym, skończonym grze o pełnej informacyjności. patwa2026selfplay por",
+    "proposal": "Reimplementacja tabelarycznego Q-Learningu (bazowego agenta z patwa2026selfplay, ograniczonego do gry w kółko i krzyżyk) z systematycznym scanningiem parametrów: α ∈ {0.05, 0.1, 0.3, 0.5}, γ ∈ {0.9, 0.95, 0.99}, ε-decay z 1.0 do 0.01 (liniowo lub wykładniczo), przy stałych ziarnach losowości. Każdy ",
+    "hypothesis": "Istnieje co najmniej jedna kombinacja (α, γ, ε) przy której Q-Learning osiąga ≥90% skuteczności vs gracz losowy w <10000 epizodach, a konfiguracje z wyższym α (0.3-0.5) i wyższym γ (0.95-0.99) zbiegają szybciej niż te z niskimi wartościami. Część niepopularnych konfiguracji nie zbiegnie w założonym ",
+    "metric": "Średni odsetek zwycięstw agenta Q-Learning vs gracz losowy (po 30 runach dla każdej konfiguracji), liczba epizodów potrzebna do przekroczenia progu 80% skuteczności, oraz statystycznie istotne różnice (Mann-Whitney U, α=0.05) między najlepszą a najgorszą konfiguracją."
   },
   "thesis_type": "inzynierska",
   "template_name": "thesis_plodz",
@@ -194,152 +159,118 @@
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Uzasadnienie tematu, cel pracy, teza badawcza, zakres i metodologia, struktura pracy.",
+        "focus": "Cel pracy, teza badawcza, zakres i ograniczenia, uzasadnienie wyboru tematu.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Kontekst i motywacja badań",
-            "focus": "Znaczenie uczenia ze wzmocnieniem w grach, przykłady zastosowań RL w AI, rola gier skończonych jako pola badawczego."
+            "title": "Kontekst i motywacja",
+            "focus": "Uczenie ze wzmocnieniem w grach skończonych, znaczenie prostych środowisk do weryfikacji algorytmów RL, wybór gry w kółko i krzyżyk jako środowiska testowego."
           },
           {
-            "title": "Cel pracy i teza badawcza",
-            "focus": "Formułacja celu — badanie wpływu parametrów ε i α na jakość nauki Q-Learningu — oraz precyzyjne sformułowanie testu i kryterium sukcesu."
+            "title": "Cel i teza badawcza",
+            "focus": "Formułacja celu: sprawdzenie zdolności Q-Learningu do nauczenia się gry ≥90% skuteczności vs losowy przeciwnik, kryterium sukcesu i granice pracy."
           },
           {
-            "title": "Zakres i metodologia badań",
-            "focus": "Przegląd podejścia eksperymentalnego: grid search po hiperparametrach, wielokrotne powtórzenia z różnymi ziarnami losowymi, metryki oceny."
-          },
-          {
-            "title": "Struktura pracy",
-            "focus": "Krótki przegląd rozdziałów pracy i ich wzajemnych relacji."
+            "title": "Zakres i ograniczenia",
+            "focus": "Ograniczenie do tabelarycznego Q-Learningu, jednej gry, braku function approximation; zakres eksperymentu i powtarzalności."
           }
         ]
       },
       {
         "index": 2,
-        "title": "Podstawy uczenia ze wzmocnieniem",
-        "focus": "Fundamentalne pojęcia uczenia ze wzmocnieniem niezbędne do zrozumienia metodologii i wyników.",
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z literatury RL w grach, w tym artykuły z listy referencyjnej.",
         "role": "literature",
         "sections": [
           {
-            "title": "Paradygmat uczenia ze wzmocnieniem",
-            "focus": "Agent, środowisko, stan, akcja, nagroda; pętla interakcji agent–środowisko; formalizm Markowa."
+            "title": "Uczenie ze wzmocnieniem — podstawy i metodologia",
+            "focus": "Podstawy RL: MDP, funkcja nagrody, polityka, Q-Learning, SARSA; metodologia eksperymentalna w RL (budżet treningowy, ocena vs baseline)."
           },
           {
-            "title": "Proces decyzyjny Markowa (MDP)",
-            "focus": "Definicja MDP, funkcja nagrody, polityka, dyskontowanie przyszłych nagród, optymalna polityka."
+            "title": "Q-Learning w grach skończonych — przegląd istniejących badań",
+            "focus": "Analiza artykułów: patwa2026selfplay (Q-Learning vs PPO w Big 2), woo2024federated (federacyjny offline Q-Learning), milec2026local (tabularne metody w grach), wang2021sampleeffici (sample complexity). Wskazanie luki: brak empirycznej analizy hiperparametrów Q-Learningu w prostych grach o pełnej informacyjności."
           },
           {
-            "title": "Q-Learning — algorytm i fundamentalne własności",
-            "focus": "Równanie Bellmana dla akcji, aktualizacja Q(s,a), tabularna reprezentacja Q, warunek zbieżności (∀s,a: nieskończone odwiedziny), ε-greedy."
-          },
-          {
-            "title": "Strategie eksploracji i eksploatacji",
-            "focus": "Kompromis eksploracja–eksploatacja, ε-greedy, degradacja ε, wpływ strategii eksploracji na zbieżność."
-          },
-          {
-            "title": "Przegląd literatury — Q-Learning w grach",
-            "focus": "Konkluzje prac jamieson2022technique, wang2018monte, wang2018assessing, kalra2022generalised; luka badawcza — brak systematycznego badania wpływu hiperparametrów."
+            "title": "Porównanie istniejących podejść — wnioski dla pracy",
+            "focus": "Synteza: co z settings federated, imperfect-information i tree-based transfers do prostego skończonego stanu z pełną informacyjnością; implikacje dla wyboru metod i metryk w niniejszej pracy."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Metodyka badań",
-        "focus": "Szczegółowy opis zaprojektowanego eksperymentu: środowisko gry, architektura agentów, protokół treningu, protokół ewaluacji i definicje metryk.",
+        "title": "Metoda",
+        "focus": "Opis algorytmu Q-Learning, środowiska gry, agentów, procedury eksperymentalnej i narzędzi.",
         "role": "method",
         "sections": [
           {
-            "title": "Gra w kółko i krzyżyk jako środowisko Markowa",
-            "focus": "Reprezentacja planszy 3×3, przestrzeń stanów (19 684 unikalne pozycje), dozwolone akcje, warunki kończenia partii i schemat nagród."
+            "title": "Środowisko: gra w kółko i krzyżyk",
+            "focus": "Definicja stanu jako liczby całkowitej (kodowanie base-9 planszy), przestrzeni akcji (9 dozwolonych ruchów), helperów get_legal_actions i board_to_state, mechanizm resetu i kroków z jednym ruchem na step(), konwencja nagród z perspektywy agenta."
           },
           {
-            "title": "Architektura agenta Q-Learning",
-            "focus": "Tablica Q (słownik stan–akcje), funkcja aktualizacji z learning rate α i dyskontowaniem γ, selekcja akcji metodą ε-greedy."
+            "title": "Agent Q-Learning i strategia eksploracji",
+            "focus": "Aktualizacja Q-table, formuła Bellmana, epsilon-greedy z decay; dobór parametrów alpha, gamma, epsilon."
           },
           {
-            "title": "Agent losowy jako rozwiązanie bazowe",
-            "focus": "Implementacja przeciwnika losowego — równomierny wybór legalnego ruchu — uzasadnienie jako baseline oraz protokół jego bezpośredniej ewaluacji."
+            "title": "Agent losowy jako baseline",
+            "focus": "Implementacja baseline'u losowego (RandomAgent), uzasadnienie wyboru, sposób integracji z pętlą treningową i ewaluacyjną."
           },
           {
-            "title": "Protokół treningu",
-            "focus": "Pętla treningowa: epizody, inicjalizacja planszy, kolejność ruchów, aktualizacja Q po każdym kroku; liczba epizodów i ziaren losowych."
+            "title": "Protokół eksperymentu i narzędzia",
+            "focus": "Pętla treningowa z jawnym zarządzaniem turami i przeciwnikiem losowym, procedurę ewaluacji (greedy agent vs losowy przeciwnik), sweep parametrów, ziarna losowości, powtarzalność; Python, Gymnasium, NumPy, Pandas, Matplotlib."
           },
           {
-            "title": "Protokół ewaluacji i metryki",
-            "focus": "Ewaluacja po treningu: N gier vs losowy przeciwnik; metryki win_rate, draw_rate, loss_rate, avg_reward dla obu agentów; kryterium zbieżności (okno epizodów i próg nagrody)."
-          },
-          {
-            "title": "Projekt eksperymentu — grid search hiperparametrów",
-            "focus": "Przestrzeń hiperparametrów (wartości ε i α), liczba powtórzeń na konfigurację, uśrednianie wyników, powtarzalność z różnymi ziarnami."
+            "title": "Metryki i procedury statystyczne",
+            "focus": "Operacyjne definicje win_rate (odsetek wygranych epizodów) i convergence_episodes (pierwszy epizod przy którego rolowany współczynnik wygranych przekracza próg zbieżności); test Mann-Whitney U (alpha=0.05); uzasadnienie progów zbieżności i 90% skuteczności."
           }
         ]
       },
       {
         "index": 4,
         "title": "Wyniki eksperymentów",
-        "focus": "Prezentacja i analiza wyników eksperymentu — tabele, wykresy, interpretacja każdego wykresu w kontekście tezy.",
+        "focus": "Prezentacja i analiza wyników liczbowych z eksperymentu.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Wyniki podstawowe — wskaźniki wygranych dla wszystkich konfiguracji",
-            "focus": "Tabela i wykres win_rate dla każdej pary (ε, α); identyfikacja konfiguracji spełniających próg ≥95%."
-          },
-          {
-            "title": "Analiza wpływu współczynnika eksploracji ε",
-            "focus": "Jak ε wpływa na win_rate — porównanie małych (0.01–0.05) i dużych (0.2–0.5) wartości przy stałym α."
-          },
-          {
-            "title": "Analiza wpływu learning rate α",
-            "focus": "Jak α wpływa na win_rate i stabilność nauki — porównanie małych (0.01) i dużych (0.5) wartości przy stałym ε."
+            "title": "Wpływ hiperparametrów na skuteczność",
+            "focus": "Prezentacja win_rate dla różnych konfiguracji (alpha, gamma, epsilon); analiza które kombinacje osiągają próg 90%; wykresy rozkładów."
           },
           {
             "title": "Analiza zbieżności uczenia",
-            "focus": "Krzywe uczenia (średnia nagroda w oknach epizodów), liczba epizodów do zbieżności dla różnych konfiguracji, porównanie szybkości zbiegania."
+            "focus": "Liczba epizodów potrzebna do zbieżności; porównanie szybkości zbieżności między konfiguracjami; test Mann-Whitney U."
           },
           {
-            "title": "Porównanie z rozwiązaniem bazowym",
-            "focus": "Zestawienie Q-Learning vs agent losowy na wszystkich metrykach (win_rate, draw_rate, loss_rate, avg_reward); statystyczna istotność różnicy."
+            "title": "Porównanie z baseline'em losowym",
+            "focus": "Zestawienie win_rate agentów Q-Learning vs losowego; statystyczna istotność różnic."
+          },
+          {
+            "title": "Wrażliwość na ziarno losowości",
+            "focus": "Analiza wrażliwości wyników na seed; stabilność między ziarnami; rozrzut win_rate per konfiguracja; box-platy."
           }
         ]
       },
       {
         "index": 5,
-        "title": "Wnioski i ograniczenia",
-        "focus": "Odpowiedź na tezę badawczą, podsumowanie odkryć, ograniczenia badań i kierunki dalszych prac.",
+        "title": "Wnioski",
+        "focus": "Odpowiedź na tezę, ograniczenia, kierunki dalszych badań.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Odpowiedź na tezę badawczą",
-            "focus": "Konkretne wnioski: czy istnieje przedział (ε, α) dający ≥95%; czy małe ε spowalnia zbieżność; czy duże ε ogranicza maksymalną jakość."
+            "title": "Odpowiedź na postawioną tezę",
+            "focus": "Podsumowanie czy H0/H1 potwierdzone; najlepsza konfiguracja parametrów; wnioski z porównania z baseline."
           },
           {
-            "title": "Ograniczenia badań",
-            "focus": "Ograniczenia: jedna gra, przeciwnik losowy, brak porównania z optymalną polityką minimax, stały α vs adaptacyjny, stałe ε vs degradowane."
-          },
-          {
-            "title": "Kierunki dalszych badań",
-            "focus": "Propozycje rozszerzeń: większe plansze, adaptacyjne ε, porównanie z Sarsa i Deep Q-Network, agent minimax jako przeciwnik."
+            "title": "Ograniczenia i dalsze badania",
+            "focus": "Ograniczenia tabelarycznego podejścia; kierunki: function approximation, self-play, większe gry, sieci neuronowe."
           }
         ]
       }
     ]
   },
   "critic_warnings": {
-    "game.py": [
-      "PLAN_CRITIC [game.py:step]: The step() docstring references REWARD_WIN, REWARD_LOSS, REWARD_DRAW but game.py has no declared dependency on parameters.py and does not import them. The implementer of game.py must define these constants locally or hardcode them, while trainer.py (which does depend on parameters.py) will use the same named constants. The values must agree. Fix: Ensure the reward values hardcoded or locally defined in game.py are identical to REWARD_WIN, REWARD_DRAW, REWARD_LOSS in parameters.py. Consider adding parameters.py as a dependency of game.py to enforce a single source of truth.",
-      "PLAN_CRITIC [game.py:step]: The step() method both auto-plays PLAYER_O's move internally AND returns o_action in info. This means trainer.py's training loop cannot interleave an external agent's turn on O's side—it must accept that O is always handled internally. This is consistent with a single-agent-from-X's-perspective design but is an implicit coupling: trainer.py must not try to step for O as well. Fix: Document clearly (in the class-level or method-level docstring) that the environment is designed for a single learning agent (X) with a built-in random opponent (O), and that trainer.py should only call step() for X's actions."
-    ],
     "q_learning_agent.py": [
-      "PLAN_CRITIC [q_learning_agent.py]: `import numpy as np` is present but no numpy type or function is used anywhere in the interface (the Q-table is `dict`, not `np.ndarray`). Fix: Remove the unused `import numpy as np` to avoid a misleading dependency. Change together: [q_learning_agent.py] Remove the `import numpy as np` line."
-    ],
-    "trainer.py": [
-      "PLAN_CRITIC [trainer.py:train_agent]: The `provides` entry declares `train_agent(float, float, int, int)` with four positional params, but the source adds a default (`episodes: int = TRAINING_EPISODES`). The signature remains compatible—callers passing all four arguments work identically—but the declared signature does not surface the default value. Fix: No change required; the implementation signature is a strict superset of the declared one. If the outline is later updated to list defaults, align it with the source."
-    ],
-    "experiment.py": [
-      "PLAN_CRITIC [experiment.py:run_experiment]: The docstring mentions 'all ε–α configurations, repetitions, and seeds' (per the module purpose), but the detailed procedure only iterates over EPSILON_VALUES × ALPHA_VALUES × SEEDS without any additional repetition loop parameter (e.g. N_SEEDS repetitions beyond SEEDS). This is consistent with SEEDS serving as the repetition mechanism, but the purpose wording could be read as implying a separate repetition axis. Fix: Clarify in the docstring that SEEDS serves as the repetition axis and that each (epsilon, alpha, seed) triple constitutes one full run. No code change needed. Change together: [run_experiment] Docstring clarification only.",
-      "PLAN_CRITIC [experiment.py:run_experiment]: evaluate_agent is called re-training the agent internally (per its docstring: 'Trains a fresh QLearningAgent using train_agent(...)'), while train_agent is also called separately for convergence_episode. This means each (epsilon, alpha, seed) configuration results in two identical training runs — one for convergence metrics and one inside evaluate_agent. This is wasteful but not incorrect. Fix: Accept the redundant training as a design trade-off (trainer.py's interface is fixed). Alternatively, document this explicitly so it is clear the redundancy is intentional.",
-      "PLAN_CRITIC [experiment.py:run_experiment]: The docstring specifies std_dev and n_runs columns as 'empty' for per-seed rows but as computed values for aggregate rows. The mixing of empty and populated values in the same columns requires careful CSV handling (e.g. empty strings or NaN) to ensure figures.py can correctly filter aggregate vs per-seed rows. Fix: Consider using a consistent sentinel (e.g. NaN for numeric columns, or a boolean 'is_aggregate' column) to make downstream filtering in figures.py unambiguous."
+      "PLAN_CRITIC [q_learning_agent.py:DEFAULT_SEED]: `DEFAULT_SEED` is set to `parameters.RANDOM_SEEDS[0]` which is a positional dependency on the first element of the seeds list. If `RANDOM_SEEDS` were ever reordered, the default would silently change. Fix: Consider defining an explicit `DEFAULT_SEED` constant in `parameters.py` or using a well-known constant (e.g., 42) directly rather than indexing into the seeds list.",
+      "PLAN_CRITIC [q_learning_agent.py:QLearningAgent.update]: The `update` method creates entries for `next_state` actions only implicitly via `select_action`. If `next_state` is not terminal (`done=False`) but has never been visited, the Q-Learning formula `max_a' Q(next_state, a')` would operate on an empty dict unless `select_action` was previously called for that state. The docstring says unseen states get 0.0 Q-values on first access, but `update` does not guarantee `select_action` was called for `next_state`. Fix: In the implementation body of `update`, explicitly initialise `q_table[next_state]` with 0.0 Q-values for all actions if the state has not been visited, rather than relying on prior `select_action` calls.",
+      "PLAN_CRITIC [q_learning_agent.py]: The module purpose mentions 'save/load of the Q-table' and the implementation provides `save_q_table`/`load_q_table`, but these are not listed in the `provides` section of the module interface. This is not a blocking issue since extra methods are allowed, but it creates a documentation mismatch. Fix: Either add `save_q_table` and `load_q_table` to the module's `provides` list in the outline, or document that they are implementation helpers not part of the public contract."
     ]
   }
 }

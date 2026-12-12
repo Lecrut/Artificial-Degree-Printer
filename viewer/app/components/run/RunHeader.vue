@@ -4,6 +4,7 @@ import {
 } from '@mdi/js'
 import type { RunRef, TaskSummary } from '#shared/types/run'
 import { runKey } from '#shared/utils/compare'
+import { commentsKey } from '#shared/utils/thesisComments'
 import { formatDate, formatDuration } from '#shared/utils/format'
 import { runStatusColor } from '#shared/utils/states'
 import { labels } from '~/utils/labels'
@@ -34,20 +35,21 @@ const crumbs = computed(() => [
   <div class="d-flex flex-column ga-3">
     <v-breadcrumbs :items="crumbs" density="compact" class="pa-0 text-medium-emphasis" />
     <v-card class="pa-2">
-      <div class="d-flex flex-wrap align-center ga-4 pa-4">
+      <div class="d-flex align-start ga-4 pa-4">
         <v-avatar :color="runStatusColor(summary.status)" variant="tonal" rounded="xl" size="56">
           <span class="text-h6 font-weight-bold">{{ summary.task.slice(0, 2) }}</span>
         </v-avatar>
         <div class="flex-grow-1 text-break">
           <div class="text-h5 font-weight-bold">{{ summary.task }}</div>
           <div class="text-body-2 text-medium-emphasis">{{ summary.title ?? '' }}</div>
-        </div>
-        <div class="d-flex flex-column align-start align-sm-end ga-1">
-          <CommonStatusChip :status="summary.status" />
-          <span class="text-caption text-medium-emphasis">{{ formatDate(summary.started) }}</span>
-          <v-btn :to="{ path: '/compare', query: { runs: runKey(at) } }" :prepend-icon="mdiCompareHorizontal" color="primary" variant="tonal" size="small" class="mt-1" :text="labels.nav.compareThis" />
-          <v-btn v-if="latex" :href="latexApi(at)" download :prepend-icon="mdiDownload" variant="tonal" size="small" class="mt-1" :text="labels.launch.downloadLatex" />
-          <LaunchResumeButton :at="at" :latex="latex" />
+          <!-- Status, start and actions in one row under the title: as a column beside a long title it fell under it. -->
+          <div class="d-flex flex-wrap align-center ga-2 mt-3">
+            <CommonStatusChip :status="summary.status" />
+            <span class="text-caption text-medium-emphasis">{{ formatDate(summary.started) }}</span>
+            <v-btn :to="{ path: '/compare', query: { runs: runKey(at) } }" :prepend-icon="mdiCompareHorizontal" color="primary" variant="tonal" size="small" :text="labels.nav.compareThis" />
+            <v-btn v-if="latex" :href="latexApi(at)" download :prepend-icon="mdiDownload" variant="tonal" size="small" :text="labels.launch.downloadLatex" />
+            <LaunchResumeButton :at="at" :latex="latex" :comments-key="commentsKey(at.task, summary.started)" />
+          </div>
         </div>
       </div>
       <v-card-text>

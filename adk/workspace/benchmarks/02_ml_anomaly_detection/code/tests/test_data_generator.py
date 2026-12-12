@@ -1,333 +1,174 @@
+"""Tests for generate_signals and generate_with_anomalies from data_generator.py."""
 import numpy as np
 import pytest
+from data_generator import generate_signals, generate_with_anomalies
+from parameters import N_CHANNELS, N_TEST_SAMPLES, ANOMALY_TYPES, CONTAMINATION_RATIOS
 
-from data_generator import generate_multichannel_signal, inject_anomaly, generate_dataset
+def test_generate_signals_return_types():
+    """generate_signals must return a 2-tuple."""
+    result = generate_signals(42, 0.05)
+    assert isinstance(result, tuple)
+    assert len(result) == 2
 
+def test_generate_signals_shapes():
+    """signals shape == (N_TEST_SAMPLES, N_CHANNELS); y_true shape == (N_TEST_SAMPLES,)."""
+    signals, y_true = generate_signals(42, 0.05)
+    assert signals.shape == (N_TEST_SAMPLES, N_CHANNELS)
+    assert y_true.shape == (N_TEST_SAMPLES,)
 
-class TestGenerateMultichannelSignal:
-    def test_returns_correct_structure(self):
-        signals, freqs = generate_multichannel_signal(
-            n_channels=3, n_samples=100, noise_level=0.1,
-            freq_range=(1.0, 5.0), seed=42
-        )
-        assert isinstance(signals, list)
-        assert isinstance(freqs, list)
-        assert len(signals) == 3
-        assert len(freqs) == 3
-        for ch in signals:
-            assert isinstance(ch, np.ndarray)
-        for f in freqs:
-            assert isinstance(f, float)
+def test_generate_signals_dtypes():
+    """signals must be float64; y_true must be integer type."""
+    signals, y_true = generate_signals(42, 0.05)
+    assert signals.dtype == np.float64
+    assert np.issubdtype(y_true.dtype, np.integer)
 
-    def test_correct_shapes(self):
-        n_channels, n_samples = 4, 200
-        signals, freqs = generate_multichannel_signal(
-            n_channels=n_channels, n_samples=n_samples, noise_level=0.05,
-            freq_range=(0.5, 3.0), seed=1
-        )
-        assert len(signals) == n_channels
-        assert len(freqs) == n_channels
-        for ch in signals:
-            assert ch.shape == (n_samples,)
+def test_generate_signals_y_true_all_zeros():
+    """Without anomalies, all labels in y_true must be 0."""
+    _, y_true = generate_signals(42, 0.05)
+    assert np.all(y_true == 0)
 
-    def test_determinism_same_seed(self):
-        s1, f1 = generate_multichannel_signal(
-            n_channels=2, n_samples=50, noise_level=0.1,
-            freq_range=(1.0, 4.0), seed=99
-        )
-        s2, f2 = generate_multichannel_signal(
-            n_channels=2, n_samples=50, noise_level=0.1,
-            freq_range=(1.0, 4.0), seed=99
-        )
-        assert f1 == f2
-        for a, b in zip(s1, s2):
-            assert np.array_equal(a, b)
+def test_generate_signals_deterministic():
+    """Same seed and contamination_ratio must produce identical signals."""
+    sig1, y1 = generate_signals(123, 0.05)
+    sig2, y2 = generate_signals(123, 0.05)
+    assert np.array_equal(sig1, sig2)
+    assert np.array_equal(y1, y2)
 
-    def test_different_seeds_produce_different_signals(self):
-        s1, _ = generate_multichannel_signal(
-            n_channels=2, n_samples=100, noise_level=0.5,
-            freq_range=(1.0, 4.0), seed=10
-        )
-        s2, _ = generate_multichannel_signal(
-            n_channels=2, n_samples=100, noise_level=0.5,
-            freq_range=(1.0, 4.0), seed=20
-        )
-        any_diff = any(not np.array_equal(a, b) for a, b in zip(s1, s2))
-        assert any_diff
+def test_generate_signals_nonzero_contamination_same_result():
+    """generate_signals does not inject anomalies, so varying contamination_ratio yields same clean signals."""
+    sig1, y1 = generate_signals(42, 0.05)
+    sig2, y2 = generate_signals(42, 0.15)
+    assert np.array_equal(sig1, sig2)
+    assert np.all(y1 == 0)
+    assert np.all(y2 == 0)
 
-    def test_freqs_within_range(self):
-        lo, hi = 2.0, 8.0
-        _, freqs = generate_multichannel_signal(
-            n_channels=5, n_samples=64, noise_level=0.01,
-            freq_range=(lo, hi), seed=55
-        )
-        for f in freqs:
-            assert lo <= f <= hi
+def test_generate_signals_different_seeds_differ():
+    """Different seeds must produce different signals (non-degenerate)."""
+    sig1, _ = generate_signals(1, 0.05)
+    sig2, _ = generate_signals(2, 0.05)
+    assert not np.array_equal(sig1, sig2)
 
-    def test_single_channel_single_sample(self):
-        signals, freqs = generate_multichannel_signal(
-            n_channels=1, n_samples=1, noise_level=0.0,
-            freq_range=(1.0, 2.0), seed=7
-        )
-        assert len(signals) == 1
-        assert signals[0].shape == (1,)
+def test_generate_signals_no_nan_inf():
+    """Generated signals must not contain NaN or Inf values."""
+    signals, _ = generate_signals(42, 0.05)
+    assert not np.any(np.isnan(signals))
+    assert not np.any(np.isinf(signals))
 
-    def test_zero_noise_level(self):
-        signals, _ = generate_multichannel_signal(
-            n_channels=1, n_samples=50, noise_level=0.0,
-            freq_range=(1.0, 3.0), seed=3
-        )
-        assert np.all(np.isfinite(signals[0]))
+def test_generate_signals_finite_float64():
+    """Every element must be finite."""
+    signals, _ = generate_signals(42, 0.05)
+    assert np.all(np.isfinite(signals))
 
+def test_generate_signals_not_constant():
+    """Signals must have some variability (not a flat/constant array)."""
+    signals, _ = generate_signals(42, 0.05)
+    has_variation = any((np.std(signals[:, ch]) > 0 for ch in range(N_CHANNELS)))
+    assert has_variation
 
-class TestInjectAnomaly:
-    def _base_signal(self, n_channels=3, n_samples=100, seed=42):
-        signals, _ = generate_multichannel_signal(
-            n_channels=n_channels, n_samples=n_samples,
-            noise_level=0.05, freq_range=(1.0, 4.0), seed=seed
-        )
-        return signals
+def test_generate_with_anomalies_return_types():
+    """generate_with_anomalies must return a 2-tuple."""
+    result = generate_with_anomalies(42, 0.05)
+    assert isinstance(result, tuple)
+    assert len(result) == 2
 
-    def test_returns_correct_structure(self):
-        sig = self._base_signal()
-        modified, gt = inject_anomaly(
-            sig, "spike", start=10, duration=5, amplitude=1.0, seed=0
-        )
-        assert isinstance(modified, list)
-        assert isinstance(gt, dict)
-        assert len(modified) == len(sig)
+def test_generate_with_anomalies_shapes():
+    """signals shape == (N_TEST_SAMPLES, N_CHANNELS); y_true shape == (N_TEST_SAMPLES,)."""
+    signals, y_true = generate_with_anomalies(42, 0.05)
+    assert signals.shape == (N_TEST_SAMPLES, N_CHANNELS)
+    assert y_true.shape == (N_TEST_SAMPLES,)
 
-    def test_ground_truth_keys(self):
-        sig = self._base_signal()
-        _, gt = inject_anomaly(
-            sig, "drop", start=20, duration=8, amplitude=2.0, seed=1
-        )
-        expected_keys = {"channel", "type", "start", "duration", "amplitude", "end"}
-        assert set(gt.keys()) == expected_keys
+def test_generate_with_anomalies_dtypes():
+    """signals must be float64; y_true must be integer type."""
+    signals, y_true = generate_with_anomalies(42, 0.05)
+    assert signals.dtype == np.float64
+    assert np.issubdtype(y_true.dtype, np.integer)
 
-    def test_ground_truth_values(self):
-        sig = self._base_signal()
-        _, gt = inject_anomaly(
-            sig, "spike", start=15, duration=7, amplitude=3.0, seed=2
-        )
-        assert gt["type"] == "spike"
-        assert gt["start"] == 15
-        assert gt["duration"] == 7
-        assert gt["end"] == 22
-        assert gt["amplitude"] == 3.0
-        assert isinstance(gt["channel"], int)
-        assert 0 <= gt["channel"] < len(sig)
+def test_generate_with_anomalies_label_values_binary():
+    """y_true must only contain 0 and 1."""
+    _, y_true = generate_with_anomalies(42, 0.05)
+    unique_labels = set(np.unique(y_true))
+    assert unique_labels.issubset({0, 1})
 
-    def test_does_not_modify_original(self):
-        sig = self._base_signal()
-        originals = [ch.copy() for ch in sig]
-        inject_anomaly(sig, "spike", start=10, duration=5, amplitude=1.0, seed=3)
-        for orig, ch in zip(originals, sig):
-            assert np.array_equal(orig, ch)
+def test_generate_with_anomalies_deterministic():
+    """Same seed and contamination_ratio must produce identical output."""
+    sig1, y1 = generate_with_anomalies(123, 0.05)
+    sig2, y2 = generate_with_anomalies(123, 0.05)
+    assert np.array_equal(sig1, sig2)
+    assert np.array_equal(y1, y2)
 
-    def test_spike_injects_anomaly(self):
-        n_samples = 100
-        sig = self._base_signal(n_channels=3, n_samples=n_samples)
-        modified, gt = inject_anomaly(
-            sig, "spike", start=30, duration=5, amplitude=10.0, seed=4
-        )
-        ch = gt["channel"]
-        start = gt["start"]
-        end = gt["end"]
-        max_before = np.max(np.abs(modified[ch][:start]))
-        max_in_region = np.max(np.abs(modified[ch][start:end]))
-        assert max_in_region > max_before
+def test_generate_with_anomalies_count_matches_ratio():
+    """Number of anomalous samples is proportional to N_TEST_SAMPLES * contamination_ratio."""
+    cr = 0.1
+    _, y_true = generate_with_anomalies(42, cr)
+    expected_count = round(N_TEST_SAMPLES * cr)
+    actual_count = int(np.sum(y_true == 1))
+    assert actual_count > 0, 'No anomalies were injected'
+    assert actual_count >= expected_count, f'Actual count {actual_count} should be at least expected {expected_count}'
 
-    def test_drop_forces_near_zero(self):
-        sig = self._base_signal(n_channels=3, n_samples=100)
-        modified, gt = inject_anomaly(
-            sig, "drop", start=40, duration=10, amplitude=1.0, seed=5
-        )
-        ch = gt["channel"]
-        start = gt["start"]
-        end = gt["end"]
-        region = modified[ch][start:end]
-        before_mean = np.mean(np.abs(modified[ch][:start]))
-        assert np.mean(np.abs(region)) < before_mean
+def test_generate_with_anomalies_contamination_zero_no_anomalies():
+    """When contamination_ratio is 0.0, all y_true values must be 0."""
+    _, y_true = generate_with_anomalies(42, 0.0)
+    assert np.all(y_true == 0)
 
-    def test_flatline_constant(self):
-        sig = self._base_signal(n_channels=3, n_samples=100)
-        modified, gt = inject_anomaly(
-            sig, "flatline", start=50, duration=10, amplitude=1.0, seed=6
-        )
-        ch = gt["channel"]
-        start = gt["start"]
-        end = gt["end"]
-        region = modified[ch][start:end]
-        assert np.all(np.abs(region - region[0]) < 1e-10)
+def test_generate_with_anomalies_different_seeds_different_anomalies():
+    """Different seeds must produce different anomaly placements."""
+    _, y1 = generate_with_anomalies(1, 0.1)
+    _, y2 = generate_with_anomalies(2, 0.1)
+    assert not np.array_equal(y1, y2)
 
-    def test_amplitude_shift_changes_values(self):
-        sig = self._base_signal(n_channels=3, n_samples=100)
-        modified, gt = inject_anomaly(
-            sig, "amplitude_shift", start=60, duration=10, amplitude=5.0, seed=7
-        )
-        ch = gt["channel"]
-        start = gt["start"]
-        end = gt["end"]
-        region = modified[ch][start:end]
-        original_region = sig[ch][start:end]
-        assert not np.allclose(region, original_region)
+def test_generate_with_anomalies_same_baseline_as_generate_signals():
+    """With contamination_ratio=0.0, generate_with_anomalies must produce identical signals to generate_signals."""
+    sig_gen, _ = generate_signals(42, 0.0)
+    sig_anom, y_anom = generate_with_anomalies(42, 0.0)
+    assert np.array_equal(sig_gen, sig_anom)
+    assert np.all(y_anom == 0)
 
-    def test_determinism_with_seed(self):
-        sig = self._base_signal()
-        m1, gt1 = inject_anomaly(sig, "spike", start=10, duration=5, amplitude=1.0, seed=42)
-        m2, gt2 = inject_anomaly(sig, "spike", start=10, duration=5, amplitude=1.0, seed=42)
-        assert gt1 == gt2
-        for a, b in zip(m1, m2):
-            assert np.array_equal(a, b)
+def test_generate_with_anomalies_has_nonzero_anomaly_signal_diff():
+    """Anomalous samples must differ from clean baseline (non-trivial injection)."""
+    cr = 0.1
+    _, y_true = generate_with_anomalies(42, cr)
+    sig_with, _ = generate_with_anomalies(42, cr)
+    sig_clean, _ = generate_signals(42, cr)
+    anomaly_mask = y_true == 1
+    if np.sum(anomaly_mask) == 0:
+        pytest.fail('No anomalous samples were generated')
+    diff = np.abs(sig_with - sig_clean)
+    max_diff_anom = np.max(diff[anomaly_mask, :], axis=1)
+    max_diff_normal = np.max(diff[~anomaly_mask, :], axis=1)
+    assert np.mean(max_diff_anom) > np.mean(max_diff_normal) + 1.0, 'Anomaly region does not show significantly larger deviation than normal region'
 
-    def test_different_seeds_may_select_different_channels(self):
-        sig = self._base_signal(n_channels=5, n_samples=200)
-        channels = set()
-        for s in range(20):
-            _, gt = inject_anomaly(sig, "spike", start=50, duration=5, amplitude=1.0, seed=s)
-            channels.add(gt["channel"])
-        assert len(channels) > 1
+def test_generate_with_anomalies_no_nan_inf():
+    """Generated signals with anomalies must not contain NaN or Inf."""
+    signals, _ = generate_with_anomalies(42, 0.05)
+    assert np.all(np.isfinite(signals))
 
-    @pytest.mark.parametrize("anomaly_type", ["spike", "drop", "flatline", "amplitude_shift"])
-    def test_all_anomaly_types_supported(self, anomaly_type):
-        sig = self._base_signal()
-        modified, gt = inject_anomaly(
-            sig, anomaly_type, start=20, duration=5, amplitude=2.0, seed=8
-        )
-        assert gt["type"] == anomaly_type
-        assert len(modified) == len(sig)
+def test_generate_with_anomalies_signal_differs_from_clean():
+    """At least some samples must differ from clean signal (anomalies injected)."""
+    cr = 0.1
+    sig_clean, _ = generate_signals(42, cr)
+    sig_anom, _ = generate_with_anomalies(42, cr)
+    assert not np.array_equal(sig_clean, sig_anom)
 
+def test_generate_with_anomalies_contamination_ratio_effect():
+    """Higher contamination_ratio must produce more anomalous samples."""
+    _, y_low = generate_with_anomalies(42, 0.05)
+    _, y_high = generate_with_anomalies(42, 0.15)
+    count_low = int(np.sum(y_low == 1))
+    count_high = int(np.sum(y_high == 1))
+    assert count_high > count_low
 
-class TestGenerateDataset:
-    def test_returns_correct_structure(self):
-        signals, annotations = generate_dataset(
-            n_channels=3, n_samples=200, n_anomalies=2,
-            anomaly_types=("spike", "drop"), noise_level=0.1,
-            freq_range=(1.0, 5.0), seed=42
-        )
-        assert isinstance(signals, list)
-        assert isinstance(annotations, list)
-        assert len(signals) == 3
-        assert len(annotations) <= 2
-        for ch in signals:
-            assert isinstance(ch, np.ndarray)
-            assert ch.shape == (200,)
-        for ann in annotations:
-            assert isinstance(ann, dict)
+def test_generate_with_anomalies_anomaly_types_used():
+    """Both anomaly types from ANOMALY_TYPES should be injectable (contextual has wider effect)."""
+    for cr in CONTAMINATION_RATIOS:
+        _, y_true = generate_with_anomalies(42, cr)
+        if cr > 0:
+            assert int(np.sum(y_true == 1)) > 0
 
-    def test_annotation_schema(self):
-        _, annotations = generate_dataset(
-            n_channels=2, n_samples=200, n_anomalies=3,
-            anomaly_types=("spike", "drop", "flatline"), noise_level=0.05,
-            freq_range=(1.0, 4.0), seed=7
-        )
-        expected_keys = {"channel", "type", "start", "duration", "amplitude", "end"}
-        for ann in annotations:
-            assert set(ann.keys()) == expected_keys
-            assert isinstance(ann["channel"], int)
-            assert ann["channel"] >= 0
-            assert isinstance(ann["type"], str)
-            assert isinstance(ann["start"], int)
-            assert isinstance(ann["duration"], int)
-            assert isinstance(ann["amplitude"], float)
-            assert isinstance(ann["end"], int)
-            assert ann["end"] == ann["start"] + ann["duration"]
-
-    def test_annotations_sorted_by_start(self):
-        _, annotations = generate_dataset(
-            n_channels=3, n_samples=300, n_anomalies=5,
-            anomaly_types=("spike", "drop", "flatline", "amplitude_shift"),
-            noise_level=0.1, freq_range=(1.0, 5.0), seed=13
-        )
-        starts = [a["start"] for a in annotations]
-        assert starts == sorted(starts)
-
-    def test_anomalies_do_not_overlap(self):
-        _, annotations = generate_dataset(
-            n_channels=3, n_samples=300, n_anomalies=5,
-            anomaly_types=("spike", "drop", "flatline", "amplitude_shift"),
-            noise_level=0.1, freq_range=(1.0, 5.0), seed=21
-        )
-        for i in range(1, len(annotations)):
-            assert annotations[i]["start"] >= annotations[i - 1]["end"]
-
-    def test_determinism_same_seed(self):
-        s1, a1 = generate_dataset(
-            n_channels=2, n_samples=150, n_anomalies=3,
-            anomaly_types=("spike", "drop"), noise_level=0.1,
-            freq_range=(1.0, 4.0), seed=50
-        )
-        s2, a2 = generate_dataset(
-            n_channels=2, n_samples=150, n_anomalies=3,
-            anomaly_types=("spike", "drop"), noise_level=0.1,
-            freq_range=(1.0, 4.0), seed=50
-        )
-        for arr1, arr2 in zip(s1, s2):
-            assert np.array_equal(arr1, arr2)
-        assert a1 == a2
-
-    def test_different_seeds_differ(self):
-        s1, _ = generate_dataset(
-            n_channels=2, n_samples=150, n_anomalies=2,
-            anomaly_types=("spike",), noise_level=0.2,
-            freq_range=(1.0, 4.0), seed=60
-        )
-        s2, _ = generate_dataset(
-            n_channels=2, n_samples=150, n_anomalies=2,
-            anomaly_types=("spike",), noise_level=0.2,
-            freq_range=(1.0, 4.0), seed=70
-        )
-        any_diff = any(not np.array_equal(a, b) for a, b in zip(s1, s2))
-        assert any_diff
-
-    def test_anomaly_types_come_from_provided_tuple(self):
-        types = ("flatline", "amplitude_shift")
-        _, annotations = generate_dataset(
-            n_channels=3, n_samples=250, n_anomalies=4,
-            anomaly_types=types, noise_level=0.05,
-            freq_range=(1.0, 5.0), seed=33
-        )
-        for ann in annotations:
-            assert ann["type"] in types
-
-    def test_injected_anomalies_actually_affect_signal(self):
-        sig_clean, _ = generate_multichannel_signal(
-            n_channels=2, n_samples=200, noise_level=0.0,
-            freq_range=(1.0, 4.0), seed=42
-        )
-        sig_dirty, annotations = generate_dataset(
-            n_channels=2, n_samples=200, n_anomalies=3,
-            anomaly_types=("spike", "drop", "amplitude_shift"),
-            noise_level=0.0, freq_range=(1.0, 4.0), seed=42
-        )
-        any_changed = False
-        for ann in annotations:
-            ch = ann["channel"]
-            start = ann["start"]
-            end = ann["end"]
-            if not np.array_equal(sig_clean[ch][start:end], sig_dirty[ch][start:end]):
-                any_changed = True
-        assert any_changed
-
-    def test_zero_anomalies_returns_clean_signal(self):
-        signals, annotations = generate_dataset(
-            n_channels=2, n_samples=100, n_anomalies=0,
-            anomaly_types=("spike",), noise_level=0.1,
-            freq_range=(1.0, 4.0), seed=77
-        )
-        assert annotations == []
-        assert len(signals) == 2
-        for ch in signals:
-            assert ch.shape == (100,)
-
-    def test_single_anomaly(self):
-        _, annotations = generate_dataset(
-            n_channels=3, n_samples=200, n_anomalies=1,
-            anomaly_types=("spike",), noise_level=0.05,
-            freq_range=(1.0, 4.0), seed=88
-        )
-        assert len(annotations) >= 1
-        ann = annotations[0]
-        assert ann["end"] <= 200
-        assert ann["start"] >= 0
+def test_generate_with_anomalies_all_contamination_ratios():
+    """Function must work for all declared contamination ratios without error."""
+    for cr in CONTAMINATION_RATIOS:
+        signals, y_true = generate_with_anomalies(42, cr)
+        assert signals.shape == (N_TEST_SAMPLES, N_CHANNELS)
+        assert y_true.shape == (N_TEST_SAMPLES,)
+        assert np.all(np.isfinite(signals))
+        assert set(np.unique(y_true)).issubset({0, 1})

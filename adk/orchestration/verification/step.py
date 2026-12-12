@@ -192,16 +192,16 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
 
         # What the tests cannot see (§LIX.2 pt 3): a module that passed its tests and contracts is read by the code
         # auditor before it is verified; a finding it backs with a function of the file fails the task like a test
-        # until a later reading closes it (C).
+        # until a later reading closes it (C), for at most `code_audit.BLOCKING_READINGS` readings (11.12).
         if not is_doc_scope and not is_final_gate and not test_res.get("errors") and test_res.get("status") == "PASS":
             # A test is read with its module (the auditor reads both): a test fitted to the code is written after its
             # module is verified and was read only if the module came back (01 of 9.12, mocks of 10.12, §LXVI.7). A
             # test's task is failed only by findings on the test; the module's own wait for the module's next task.
             tested = h.tested_module(node_path) if h is not None and node_path in h.vertices and h.vertices[node_path].kind == "test" else None
-            blocking, withdrawn = self._code_audit(current_task, tested or node_path, h)
+            blocking, audit_warnings = self._code_audit(current_task, tested or node_path, h)  # withdrawn, past the cap, unbacked
             if tested:
                 blocking = [b for b in blocking if audited_file(b) == node_path]
-            contract_warnings += withdrawn
+            contract_warnings += audit_warnings
             if blocking:
                 test_res["errors"] = list(blocking)
                 test_res["status"] = "FAIL"
