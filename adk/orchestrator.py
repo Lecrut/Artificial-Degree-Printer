@@ -42,6 +42,7 @@ from adk.orchestration.evolution.critic_evolution import PlanEvolutionMixin
 from adk.orchestration.planning.stages import PlanStagesMixin
 from adk.orchestration.run.schedule import SchedulerMixin
 from adk.orchestration.run.author_edits import AuthorEditsMixin
+from adk.orchestration.run.author_requests import GUIDANCE_FILE, AuthorRequestsMixin
 from adk.orchestration.run.pause import PauseMixin, clear_pause
 from adk.orchestration.building.spec_gate import SpecGateMixin
 from adk.orchestration.recovery.generations import RecoveryMixin
@@ -84,6 +85,7 @@ class NeuroSymbolicOrchestrator(
     SpecGateMixin,
     SchedulerMixin,
     AuthorEditsMixin,
+    AuthorRequestsMixin,
     ResumeMixin,
     SnapshotMixin,
     ThesisReviewMixin,
@@ -166,6 +168,8 @@ class NeuroSymbolicOrchestrator(
         self.multi_cycle_waves = multi_cycle_waves
         clear_edits(self.state_dir)
         clear_pause(self.state_dir)
+        if resume is None:  # a new topic: the author's guidance of an earlier run is not its own
+            (self.state_dir / GUIDANCE_FILE).unlink(missing_ok=True)
         # Who runs this sandbox: the viewer tells a run killed without its RUN_END from one still thinking.
         self.state_dir.mkdir(parents=True, exist_ok=True)
         if resume is not None and (self.state_dir / PROMPT_FILE).is_file():
@@ -358,6 +362,7 @@ class NeuroSymbolicOrchestrator(
             return None
         if blamed is not None and blamed != self._task_vertex(task):
             task["blamed"] = blamed  # the task is run again once that vertex is verified (`_requeue_blamed`)
+        self._author_task_failed(state, task, report)  # an author's request runs once more before it is given up
         write_json_state(self.task_queue_path, state.tasks)
         self.logger.log_event(
             "TASK_FAILED", task_id=t_id, node=node_file, repair_attempts=task.get("repair_attempts", 0),

@@ -1,0 +1,30 @@
+import { describe, expect, test } from 'bun:test'
+import type { RunEvent } from '../types/run'
+import { summarizeRun, workSeconds } from './summary'
+
+const at = (event: string, minute: number): RunEvent => ({ event, ts: new Date(Date.UTC(2026, 11, 12, 17, minute)).toISOString() } as RunEvent)
+
+describe('workSeconds', () => {
+  test('counts from the first event to the last when nothing stops', () => {
+    expect(workSeconds([at('RUN_START', 0), at('TASK_START', 5), at('TASK_DONE', 30)])).toBe(1800)
+  })
+
+  test('leaves out the wait between the end of a run and its resume (01, 13.12)', () => {
+    const events = [at('RUN_START', 0), at('RUN_STOPPED', 100), at('RUN_END', 101), at('RUN_RESUMED', 1186), at('TASK_START', 1196)]
+    expect(workSeconds(events)).toBe(110 * 60)
+  })
+
+  test('leaves out an author pause, the export inside it included', () => {
+    const events = [at('RUN_START', 0), at('RUN_PAUSED', 10), at('HUMAN_ASKED', 11), at('RUN_RESUMED', 300), at('TASK_DONE', 320)]
+    expect(workSeconds(events)).toBe(30 * 60)
+  })
+
+  test('leaves out the gap before a resume after a killed process', () => {
+    expect(workSeconds([at('RUN_START', 0), at('TASK_START', 20), at('RUN_RESUMED', 900), at('TASK_DONE', 910)])).toBe(30 * 60)
+  })
+
+  test('is null without two events, and summarizeRun uses it', () => {
+    expect(workSeconds([at('RUN_START', 0)])).toBeNull()
+    expect(summarizeRun('01', [at('RUN_START', 0), at('RUN_PAUSED', 10), at('RUN_RESUMED', 600)]).durationSeconds).toBe(600)
+  })
+})

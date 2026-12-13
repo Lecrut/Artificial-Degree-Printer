@@ -8,8 +8,8 @@ import { type SelectedPassage, selectedPassage } from '~/utils/selectedPassage'
 
 // The thesis with the review on it, like a shared document: commented passages are marked, changed ones struck
 // through with the author's words after them; a click shows the comment or the change. In reviewer mode a selection
-// opens a box right at it: a comment, or (replace mode) the passage's new text.
-const props = defineProps<{ html: string, loading: boolean, hasCompiled: boolean, comments?: ThesisComment[], reviewing?: boolean, mode?: ReviewMode }>()
+// opens a box right at it: a comment, or (replace mode) the passage's new text; the box has the mode switch too.
+const props = defineProps<{ html: string, loading: boolean, hasCompiled: boolean, comments?: ThesisComment[], reviewing?: boolean }>()
 const emit = defineEmits<{
   add: [comment: Omit<ThesisComment, 'id'>]
   update: [id: string, patch: Partial<Pick<ThesisComment, 'comment' | 'replacement'>>]
@@ -18,10 +18,11 @@ const emit = defineEmits<{
   noSection: []
 }>()
 const compiled = defineModel<boolean>({ required: true })
+const mode = defineModel<ReviewMode>('mode', { default: 'comment' })
 const root = ref<HTMLElement | null>(null)
 
 const selection = ref<SelectedPassage | null>(null)
-const replacing = computed(() => props.mode === 'replace')
+const replacing = computed(() => mode.value === 'replace')
 const opened = ref<{ id: string, el: Element, editing: boolean } | null>(null)
 const openedComment = computed(() => props.comments?.find(c => c.id === opened.value?.id) ?? null)
 const selecting = computed({ get: () => !!selection.value, set: (v: boolean) => { if (!v) selection.value = null } })
@@ -93,6 +94,9 @@ defineExpose({ focus })
     <!-- A new comment or a new text, right at the selected passage. -->
     <v-menu v-model="selecting" :target="selection?.at" location="bottom" :close-on-content-click="false" width="480" max-width="92vw">
       <v-card v-if="selection" :prepend-icon="replacing ? mdiFindReplace : mdiCommentEditOutline" :subtitle="labels.thesis.comment.section(selection.section)">
+        <template #append>
+          <ThesisModeSwitch v-model="mode" />
+        </template>
         <v-card-text class="d-flex flex-column ga-3">
           <div class="text-caption text-medium-emphasis font-italic text-truncate" :class="{ 'text-decoration-line-through': replacing }" :title="selection.passage">„{{ selection.passage }}”</div>
           <ThesisCommentEditor

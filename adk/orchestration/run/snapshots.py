@@ -21,6 +21,7 @@ STATE_FILES = (
     "evolution_history.json",
     "plan_outline.json",
     "implementation_audit.json",
+    "author_guidance.json",  # the author's standing preferences (`run/author_requests.GUIDANCE_FILE`)
 )
 # Sources and data only: rendered documents, figures and class files are made again by the run.
 _KEEP = (".py", ".md", ".bib", ".csv", ".json", ".txt")

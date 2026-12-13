@@ -32,6 +32,15 @@ _REPLANNABLE = ("code", "entry", "test", "chapter")
 _MARKERS = ("PLAN", "REPLAN")  # history entries written by the planner, not by a verification
 
 
+def next_round(tasks: list[dict[str, Any]], prefix: str) -> int:
+    """The round in the ids of new `<prefix><round>_<n>` tasks: past every such round in the queue, which a resumed run
+    keeps. The process's own count starts again at 1 (2026-12-13, 02: the resume after the author's review named its
+    first re-plan R1, and a second R1_3 ran beside the tester's R1_3 of the day before)."""
+    pattern = re.compile(rf"{re.escape(prefix)}(\d+)_\d+")
+    rounds = [int(m.group(1)) for t in tasks if (m := pattern.match(str(t.get("task_id", ""))))]
+    return max(rounds, default=0) + 1
+
+
 def _latest_errors(history: list[dict[str, Any]]) -> list[str]:
     """What blocks the vertex now: the findings of the last verification, apart from the whole history (2026-11-23,
     01: in round 5 the planner answered the errors of round 2 and not the two missing metrics of the last attempt)."""
@@ -253,7 +262,7 @@ class FragmentReplanMixin:
         out = answer.get("output") if answer.get("status") == "ok" else None
         out = out if isinstance(out, dict) else {}
         changed = self._replan_interfaces(h, out, failed, interfaces, blueprint, dossier)
-        tasks, dropped, updated, reopened = self._replan_tasks(h, out, len(progress), state, self._reopenable(h, dossier))
+        tasks, dropped, updated, reopened = self._replan_tasks(h, out, next_round(state.tasks, "R"), state, self._reopenable(h, dossier))
         covered = {self._task_vertex(t) for t in state.tasks if t.get("status") in ("TODO", "WAITING")} | {self._task_vertex(t) for t in tasks}
         covered |= {str(g.get("vertex")) for g in out.get("gaps") or [] if isinstance(g, dict)}
         # A failed vertex whose own dependencies did not fail has no excuse to stay without a task or a gap

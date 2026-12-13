@@ -30,6 +30,7 @@ from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE, _RunState
 from adk.orchestration.run.author_changes import read_changes
 from adk.orchestration.run.author_import import changed_parts, read_import
+from adk.orchestration.run.author_requests import heading_rename, section_renames, source_passage
 from adk.tools.building.thesis_layout import SECTION_MARK
 from adk.orchestration.verification.thesis_checks import chapter_sections
 from adk.orchestration.verification.thesis_review import _SECTION_TYPES, review_findings
@@ -96,6 +97,9 @@ def comment_findings(
         if c is None:
             continue
         kind = str(item.get("type") or "")
+        if kind == "rename_section":
+            placed.add(c["id"])  # the harness renames it (`author_requests`); a further request is a finding of its own
+            continue
         where = f"{THESIS_FILE}#ch{c['section'].split('.')[0]}" if kind in _SECTION_TYPES else str(item.get("where") or "")
         for usable in review_findings({"findings": [{**item, "where": where}]}, chapters, modules)[1]:
             found.append(pinned(usable, c))
@@ -233,7 +237,16 @@ class PauseMixin:
         """The author's changes of the text as writer tasks on their sections (taken, never judged: `author_changes`);
         the notes and comments sorted into sections and modules."""
         thesis = self.workspace_dir / THESIS_FILE
-        chapters = set(chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))) if thesis.is_file() else set()
+        text = thesis.read_text(encoding="utf-8", errors="replace") if thesis.is_file() else ""
+        chapters = set(chapter_sections(text))
+        # A change of a heading alone renames the part: the plan's change, which no writer may make (`author_requests`).
+        renames = [(c["section"], title) for c in changes if (title := heading_rename(c, text))]
+        changes = [c for c in changes if not heading_rename(c, text)]
+        renamed = sum(self._rename_part(part, title) for part, title in renames)
+        text = thesis.read_text(encoding="utf-8", errors="replace") if thesis.is_file() else ""
+        # The viewer gives the rendered passage; the writer's `find` needs it as thesis.md has it (`source_passage`).
+        changes = [{**c, "passage": source_passage(text, c["section"], c["passage"], widen=False)} for c in changes]
+        comments = [{**c, "passage": source_passage(text, c["section"], c["passage"])} if c.get("passage") else c for c in comments or []]
         h = self._project_h()
         modules = {v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")}
         findings = [
@@ -244,9 +257,13 @@ class PauseMixin:
             for of_part in [[c for c in changes if c["section"] == part]]
         ]
         if notes or comments:
-            findings += self._triage_author_notes(notes, _parts(changes), chapters, modules, comments or [])
+            placed, by_triage = self._triage_author_notes(notes, _parts(changes), chapters, modules, comments or [])
+            findings += placed
+            renamed += by_triage
         if not findings:
-            return False
+            return renamed > 0
+        # Before the tasks are made: `last_writer` still names who wrote each place the author asked to change.
+        self._learn_from_author(state, findings)
         round_no = getattr(self, "_author_rounds", 0) + 1
         self._author_rounds = round_no
         self._send_back(state, findings, round_no, by_author=True)
@@ -256,7 +273,8 @@ class PauseMixin:
 
     def _triage_author_notes(
         self, notes: list[str], edited: list[str], chapters: set[int], modules: set[str], comments: list[dict[str, str]],
-    ) -> list[dict[str, Any]]:
+    ) -> tuple[list[dict[str, Any]], int]:
+        """(the findings the notes and comments give, how many parts the author asked to rename and the harness did)."""
         h = self._project_h()
         payload = {
             "author_notes": notes,
@@ -272,6 +290,8 @@ class PauseMixin:
         answer = self._call_agent(self.agents_dir / "verification" / "author_feedback_triage.md", payload, model_tier="LRM", provider=self.provider)
         output = answer.get("output") if answer.get("status") == "ok" and isinstance(answer.get("output"), dict) else {}
         raw = output.get("findings") if isinstance(output.get("findings"), list) else []
+        renamed = sum(self._rename_part(part, title) for part, title in section_renames(raw, comments))
+        guidance = self._keep_author_guidance(output.get("guidance") if isinstance(output.get("guidance"), list) else [])
         ids = {c["id"] for c in comments}
         on_notes = [f for f in raw if not (isinstance(f, dict) and str(f.get("comment") or "") in ids)]
         found = review_findings({"findings": on_notes}, chapters, modules)[1] if notes else []
@@ -279,9 +299,9 @@ class PauseMixin:
         if unplaced:
             self._author_notes = getattr(self, "_author_notes", []) + unplaced
             self.logger.log_event("AUTHOR_NOTES_UNPLACED", notes=unplaced)
-        if notes and not found:
+        if notes and not found and not renamed and not guidance:
             # A note nobody could place still reaches the work: the whole thesis's writer revision of chapter 1 would
             # be a guess, so it goes to the final review instead, which reads the whole.
             self._author_notes = getattr(self, "_author_notes", []) + notes
             self.logger.log_event("AUTHOR_NOTES_UNPLACED", notes=notes)
-        return [{**f, "blocking": True} for f in [*found, *on_comments]]
+        return [{**f, "blocking": True} for f in [*found, *on_comments]], renamed

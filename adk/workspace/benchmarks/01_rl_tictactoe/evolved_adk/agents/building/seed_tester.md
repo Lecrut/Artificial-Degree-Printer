@@ -49,7 +49,3 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a test calls a stochastic or randomly-seeded function, read the seed constant from the interface and explicitly set the random state before each call (or mock the random source), then assert the expected output, because without controlling the seed the function returns a different result on every run and the assertion on a fixed value will intermittently fail.
-- **RULE**: When a test exercises a function or method whose contract declares a size, count, or range of operations (e.g. number of discrete actions, vocabulary length, layer dimension), populate every setup fixture to match that declared size rather than a convenient subset, because a test that covers only a fraction of the declared domain can pass on an incorrect implementation and silently under-test the contract.

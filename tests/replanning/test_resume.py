@@ -122,3 +122,12 @@ def test_resume_without_state_stops_instead_of_planning(tmp_path: Path):
     root = _sandbox(tmp_path)
     orch = NeuroSymbolicOrchestrator(adk_root=root, provider="mock")
     assert orch._resume_phase()["stop"]["status"] == "RESUME_FAILED"
+
+
+def test_rounds_of_a_resumed_run_go_on_past_the_tasks_in_its_queue():
+    from adk.orchestration.recovery.replan import next_round
+
+    queue = [{"task_id": "T1"}, {"task_id": "R1_3"}, {"task_id": "R5_1"}, {"task_id": "D2_1"}, {"task_id": "R12_2_FIX1"}]
+    assert next_round(queue, "R") == 13  # not R1 again after the resume
+    assert next_round(queue, "D") == 3
+    assert next_round([{"task_id": "T1"}], "R") == 1

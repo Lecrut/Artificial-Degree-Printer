@@ -132,13 +132,18 @@ class PlanStagesMixin:
             code = code_violations(
                 interfaces, outline["entrypoint"], outline["plots"], outline["academic_blueprint"].get("metrics"),
                 hypothesis_methods(outline["academic_blueprint"].get("hypothesis")),
+                kept={r for r in existing if interfaces.get(r) == existing[r]},
             )[1]
+            # A setting no module reads sends its module back like a critic's finding, but never rejects a plan that can
+            # run: after FINAL_ROUNDS a code finding would (03 of 12.12 lost its whole run that way).
+            unread = [v for v in code if v.rule == "SETTING_UNREAD"]
+            code = [v for v in code if v.rule != "SETTING_UNREAD"]
             critic, warnings = ([], []) if code else self._plan_review(plan_out, interfaces, plan_payload, history)
             self.logger.log_event(
                 "PLAN_CHECKED", attempt=fusion, modules=sorted(interfaces),
-                blockers={"code": [str(v) for v in code], "critic": critic}, warnings=warnings,
+                blockers={"code": [str(v) for v in code], "critic": critic}, warnings=warnings, unread_settings=[str(v) for v in unread],
             )
-            if not code and not critic:
+            if not code and not critic and not unread:
                 print(f"  [PLAN 4/4: KRYTYK GŁÓWNY] plan przyjęty ({len(interfaces)} modułów, {len(plan_out['tasks'])} zadań)", flush=True)
                 return plan_out, interfaces, []
             if fusion >= FINAL_ROUNDS:
@@ -150,12 +155,12 @@ class PlanStagesMixin:
                 print(f"  [PLAN 4/4: KRYTYK GŁÓWNY] plan przyjęty mimo {len(critic)} zastrzeżeń (w logu)", flush=True)
                 return plan_out, interfaces, []
             fusion += 1
-            history.append({"round": fusion, "blockers": critic + [str(v) for v in code]})
+            history.append({"round": fusion, "blockers": critic + [str(v) for v in code + unread]})
             by_module, for_outline = _route(critic, module_files(outline))
             for rel, findings in by_module.items():
                 self._learn_from_critic("plan_module", rel, findings)
             self._learn_from_critic("plan_outline", f"outline:{len(self._critic_log)}", for_outline)
-            for v in code:
+            for v in code + unread:
                 if v.culprit in accepted:
                     by_module.setdefault(v.culprit, []).append(str(v))
                 else:
@@ -355,7 +360,8 @@ class PlanStagesMixin:
             subset, outline["entrypoint"], outline["plots"], outline["academic_blueprint"].get("metrics"),
             hypothesis_methods(outline["academic_blueprint"].get("hypothesis")),
         )
-        problems = [str(v) for v in found if (v.culprit or v.vertex) == rel]
+        # An unread setting is judged at fusion: its readers may not be designed yet.
+        problems = [str(v) for v in found if (v.culprit or v.vertex) == rel and v.rule != "SETTING_UNREAD"]
         symbols = specs.get(rel, {}).get("symbols", {})
         if rel in specs:
             missing = [n for p in module_entry(outline, rel)["provides"] if (n := provided_name(p)) and n not in symbols]

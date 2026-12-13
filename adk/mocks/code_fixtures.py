@@ -347,7 +347,7 @@ def _compute_classification_metrics(y_true: list[int], y_pred: list[int]) -> dic
 
 
 def train_and_evaluate(csv_out_path: str | Path | None = config.RESULTS_PATH, seed: int = config.SEED) -> dict[str, float]:
-    """Train the detectors on the biosignal data and evaluate them; write results.csv with the rows (method, precision), (method, recall), (method, f1_score) and (method, false_alarm_rate) for each method (`proposed` and `baseline`); return the metrics of the proposed detector."""
+    """Train the detectors on the biosignal data and evaluate them; write results.csv with the rows (method, precision), (method, recall), (method, f1_score) and (method, false_alarm_rate) for each method (`proposed` and `baseline`); return the metrics of the proposed detector. The baseline flags a z-score above `config.Z_THRESHOLD`; the proposed detector votes over `config.ENSEMBLE_TREES` random projections."""
     features, labels = generate_biosignal_dataset(
         n_samples=config.N_SAMPLES,
         anomaly_ratio=config.ANOMALY_RATIO,

@@ -17,6 +17,9 @@ from adk.tools.verification.contract_check import stub_source
 
 _CHAPTER = re.compile(r"(?:chapter|rozdzia[lł])\s*(\d+)", re.I)
 _NUMBERED_TITLE = re.compile(r"^\s*(?:(?:chapter|rozdzia[lł])\s*\d+|\d+[.:)]|[ivx]+[.:)]\s)", re.I)
+# A note or comment that holds for the whole thesis (the triage's `guidance`): „nigdzie nie pisz…”, „w całej pracy…”.
+_STANDING = re.compile(r"\b(?:nigdzie|nigdy|zawsze|wsz\u0119dzie|w ca\u0142ej pracy)\b", re.I)
+_RENAME_ASKED = re.compile(r"(?:powinno|powinien|ma)\s+si\u0119\s+nazywa\u0107\s+[\u201e\"]?([^,.;\"\u201d]+?)(?=\s+i\s|[,.;\"\u201d]|$)", re.I)
 _HELPER = 'FIGURE_DPI: int = 150\n"""Resolution of every saved figure."""\n'
 _PLOTS_DEF = re.compile(r"^def generate_plots(\(.*?\)(?: -> [^:\n]+)?):[ \t]*$", re.M)
 
@@ -210,15 +213,22 @@ class SimulatedAgents:
         if agent == "author_feedback_triage":
             # Each note to the first chapter written so far, as the author asked (§LXIII).
             first = min((int(n) for n in payload.get("chapters") or {}), default=0)
-            # A comment is about the text of its own section (the harness keeps its place).
-            return {"findings": [
+            # A comment is about the text of its own section (the harness keeps its place). One that names a new title
+            # (C2 of 02, 13.12: „to powinno się nazywać metodologia i też …”) is a rename and, for the rest, an edit.
+            findings = [
                 {"type": "edit_section", "where": f"thesis.md#ch{first}", "problem": f"Autor: „{note}”", "fix": "Zrobić, o co prosi autor."}
                 for note in payload.get("author_notes") or [] if first
-            ] + [
-                {"type": "edit_section", "where": f"thesis.md#ch{str(c.get('section')).split('.')[0]}", "problem": f"Autor: „{c.get('comment')}”",
-                 "fix": "Zmienić ten fragment.", "comment": c.get("id")}
-                for c in payload.get("author_comments") or []
-            ]}
+            ]
+            for c in payload.get("author_comments") or []:
+                text, edit = str(c.get("comment") or ""), True
+                if title := _RENAME_ASKED.search(text):
+                    findings.append({"type": "rename_section", "title": title.group(1).strip().capitalize(), "comment": c.get("id")})
+                    edit = bool(_RENAME_ASKED.sub("", text).strip(" ,.-—"))
+                if edit:
+                    findings.append({"type": "edit_section", "where": f"thesis.md#ch{str(c.get('section')).split('.')[0]}",
+                                     "problem": f"Autor: „{text}”", "fix": "Zmienić ten fragment.", "comment": c.get("id")})
+            asked = [*(payload.get("author_notes") or []), *(str(c.get("comment") or "") for c in payload.get("author_comments") or [])]
+            return {"findings": findings, "guidance": [str(a) for a in asked if _STANDING.search(str(a))]}
         if agent == "redteam_critic_guard":
             return {"verdict": "ACCEPT", "findings": [], "summary": "The code, the results and the text agree."}
         if agent == "thesis_reviewer":
@@ -368,6 +378,12 @@ class SimulatedAgents:
                 "action": "SPLIT_AGENT", "decision": "SPLIT_AGENT", "agent_id": payload.get("failed_agent"),
                 "sub_specializations": [{"name": f"{failing[0]}_specialist", "roles": failing}, {"name": "generalist", "roles": doing_well}],
                 "rationale": f"fails at {', '.join(failing)}, does {', '.join(doing_well)} at the first try",
+            }
+        if (payload.get("pattern") or {}).get("category") == "author":
+            # The author's requests at several places of one writer (`_learn_from_author`): a way of writing.
+            return {
+                "action": "MUTATE_AGENT", "decision": "MUTATE_AGENT", "agent_id": payload.get("failed_agent", "seed_writer"),
+                "rule": "When you describe the method, name each step in the terms the topic gives before its details, because the author reads the text for the method first.",
             }
         if payload.get("split_agent_id") or int(payload.get("agent_failure_count", 0)) >= 2:
             return {

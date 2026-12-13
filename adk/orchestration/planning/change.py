@@ -259,7 +259,12 @@ class PlanChangeMixin:
         blueprint. Returns the reasons it was refused."""
         h = self._project_h()
         candidate = {**interfaces, module: source}
-        violations = [str(v) for v in code_violations(candidate, str(blueprint.get("entrypoint") or ""), str(blueprint.get("plots") or ""), blueprint.get("metrics"), hypothesis_methods(blueprint.get("hypothesis")))[1]]
+        # The numbers of the amended module only: the others passed the plan or are given code it kept (13.12, 03 of
+        # 12.12: `math.sqrt(2.0)` in the benchmark's `core.py` would refuse every amendment of any module).
+        violations = [str(v) for v in code_violations(
+            candidate, str(blueprint.get("entrypoint") or ""), str(blueprint.get("plots") or ""), blueprint.get("metrics"),
+            hypothesis_methods(blueprint.get("hypothesis")), kept=set(candidate) - {module},
+        )[1] if v.rule != "SETTING_UNREAD"]  # a plan-wide finding: the fusion of the plan judges it
         modules = {module_import_path(e.id.removeprefix("I:")): e.id.removeprefix("I:") for e in h.edges.values() if e.type == "I"}
         try:
             new = spec_from_stub(module, source, modules)

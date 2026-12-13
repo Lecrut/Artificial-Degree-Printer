@@ -34,12 +34,12 @@ const documentView = ref<{ focus: (id: string) => void } | null>(null)
         <ThesisDocument
           ref="documentView"
           v-model="compiled"
+          v-model:mode="mode"
           :html="html"
           :loading="pending"
           :has-compiled="hasCompiled"
           :comments="marked"
           :reviewing="reviewing"
-          :mode="mode"
           @add="add"
           @update="update"
           @remove="remove"

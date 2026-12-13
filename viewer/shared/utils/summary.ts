@@ -9,6 +9,23 @@ export function runEnd(events: RunEvent[]): RunEvent | null {
   return last && END_EVENTS.has(last.event) ? last : null
 }
 
+const HALT_EVENTS = new Set([...END_EVENTS, 'RUN_PAUSED'])
+
+/** Seconds the run worked: a pause or an end until the next RUN_RESUMED, and any gap ending at RUN_RESUMED (a killed
+ * process), is waiting, not work. 13.12: 01 showed 20.8 h, 18.1 h of it the author's time between RUN_END and the resume. */
+export function workSeconds(events: RunEvent[]): number | null {
+  if (events.length < 2) return null
+  let ms = 0
+  let halted = false
+  events.slice(1).forEach((e, i) => {
+    const prev = events[i]!
+    halted ||= HALT_EVENTS.has(prev.event)
+    if (!halted && e.event !== 'RUN_RESUMED') ms += Date.parse(e.ts) - Date.parse(prev.ts)
+    if (e.event === 'RUN_RESUMED') halted = false
+  })
+  return ms / 1000
+}
+
 /** The headline numbers of one benchmark task, from its events. */
 export function summarizeRun(task: string, events: RunEvent[], title: string | null = null): TaskSummary {
   const end = runEnd(events)
@@ -20,7 +37,7 @@ export function summarizeRun(task: string, events: RunEvent[], title: string | n
     title,
     started: events[0]?.ts ?? null,
     ended: events.at(-1)?.ts ?? null,
-    durationSeconds: events.length > 1 ? (Date.parse(events.at(-1)!.ts) - Date.parse(events[0]!.ts)) / 1000 : null,
+    durationSeconds: workSeconds(events),
     tasksTotal: started.size,
     tasksDone: done.size,
     llmCalls: count(events, 'LLM_CALL_END'),

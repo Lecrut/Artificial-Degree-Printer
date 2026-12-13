@@ -339,3 +339,16 @@ def test_the_planner_gets_open_tasks_interfaces_of_the_others_and_each_error_onc
     sent_chapters = _answer(orch, [])
     orch._replan_failed(_state([]))
     assert sent_chapters[-1]["current_plan"]["interfaces"] == {}  # only a chapter failed
+
+
+def test_an_amendment_answers_for_its_own_numbers_not_for_the_given_code_beside_it(tmp_path: Path):
+    """13.12: the given `core.py` of 03 holds `math.sqrt(2.0)`; it must not refuse the amendment of another module."""
+    orch, _h = _planned(tmp_path)
+    from tests.support.planned_projects import SPEC
+
+    interfaces = {**SPEC["interfaces"], "core.py": SPEC["interfaces"]["core.py"] + "\n\ndef diagonal() -> float:\n    return math.sqrt(2.0)\n"}
+    blueprint = {"entrypoint": SPEC["entrypoint"]}
+    plots = interfaces["plot_results.py"]
+    assert not [v for v in orch._apply_amendment("plot_results.py", plots, interfaces, blueprint, {}) if "MAGIC_NUMBER" in v]
+    own = plots + "\n\ndef scale() -> float:\n    return 2.5\n"
+    assert [v for v in orch._apply_amendment("plot_results.py", own, interfaces, blueprint, {}) if "MAGIC_NUMBER" in v]

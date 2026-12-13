@@ -160,6 +160,19 @@ def test_a_result_pointer_prints_a_percentage_on_request(tmp_path: Path):
         assert comp["status"] == "PASS" and expected in comp["compiled_text"]
 
 
+def test_a_percentage_without_its_column_is_named_as_written_with_a_fix_that_keeps_it(tmp_path: Path):
+    """04 of 12.12: `…+mean_gradient_norm:pct` was reported as `…+mean_gradient_norm}`, which is not in the text; the
+    writer searched for it in six answers and the run stopped."""
+    from adk.tools.verification.ref_compiler import compile_symbolic_references
+
+    (tmp_path / "results.csv").write_text(_RESULTS, encoding="utf-8")
+    doc = tmp_path / "thesis.md"
+    doc.write_text("AUC \\ref_csv{results.csv:random_subspace+auc_roc:pct}.", encoding="utf-8")
+    [error] = compile_symbolic_references(doc, tmp_path, write_compiled=False)["errors"]
+    assert error.startswith("\\ref_csv{results.csv:random_subspace+auc_roc:pct}:")
+    assert "write 'results.csv:random_subspace+auc_roc:value:pct'" in error
+
+
 def test_only_the_research_parameters_are_values_of_the_project(tmp_path: Path):
     """§XLI.11: "150 punktów na cal" was reported because of `FIGURE_DPI = 150` in the figures module."""
     (tmp_path / "config.py").write_text("N_EPISODES = 500\n", encoding="utf-8")

@@ -250,14 +250,44 @@ def _opaque_signatures(source: str) -> list[str]:
     return found
 
 
+def _unread_settings(specs: dict[str, dict[str, Any]], interfaces: dict[str, str], kept: set[str] | frozenset[str]) -> list[Violation]:
+    """Constants of a settings module (one that declares only constants) that no planned module imports and that the
+    module itself does not use: a decision of the research that no code carries out, which the thesis then cites and
+    is told that no code reads it (01 of 12.12: `NUM_SEEDS`, `EPSILON_END`, `EPSILON_DECAY`, 36 refusals of the writer)."""
+    found: list[Violation] = []
+    for rel, spec in specs.items():
+        symbols = spec.get("symbols", {})
+        if rel in kept or is_test_file(rel) or not symbols or any(s.get("kind") != "const" for s in symbols.values()):
+            continue
+        uses = [other["uses"][rel] for other_rel, other in specs.items() if other_rel != rel and rel in other["uses"]]
+        if any("*" in names for names in uses):
+            continue
+        # A stub with `import parameters as p` shows no `p.NAME` yet, so a constant named anywhere in another interface
+        # (its docstring, a default) counts as read (7.12, 02 and 03 import the whole module).
+        others = "\n".join(source for other_rel, source in interfaces.items() if other_rel != rel)
+        read = {n for names in uses for n in names} | {n for n in symbols if re.search(rf"\b{re.escape(n)}\b", others)}
+        unread = [n for n in symbols if n not in read and len(re.findall(rf"\b{re.escape(n)}\b", interfaces[rel])) < 2]
+        if unread:
+            found.append(Violation(
+                "SETTING_UNREAD",
+                f"{', '.join(unread)}: no planned module imports or names them. In the interface of the module that uses each "
+                "(the experiment, the method), import it by name or name it in the docstring of the function that reads "
+                "it (`config.X` in a body the plan does not show); drop a setting the research does not need",
+                rel, rel,
+            ))
+    return found
+
+
 def code_violations(
     interfaces: dict[str, str], entrypoint: str | None, plots: str | None = None, metrics: list[str] | None = None,
-    methods: list[str] | None = None,
+    methods: list[str] | None = None, kept: set[str] | frozenset[str] = frozenset(),
 ) -> tuple[dict[str, dict[str, Any]], list[Violation]]:
     """σ of every planned module and every reason the code part of the plan cannot work as written
     (invariants 2–5, 7–9 of §VII.12.10). `plots` is the optional declared figures function (§XIII F2); `metrics`
     the declared metrics and `methods` the methods of the hypothesis, each of which the entrypoint's interface has to
-    name (the plan delivers the data it promises)."""
+    name (the plan delivers the data it promises). `kept`: existing files the plan leaves as they are — their numbers
+    are not decisions of this plan, and no planner can change that code (03 of 12.12: `math.sqrt(2.0)` in the given
+    `core.py` rejected the whole plan three times)."""
     found: list[Violation] = []
     modules = {module_import_path(rel): rel for rel in interfaces}
     stems: dict[str, list[str]] = {}
@@ -275,7 +305,7 @@ def code_violations(
             continue
         # §XLI.5 B2: a default value of a parameter is a decision too; it gets a constant in the interface.
         # The figures module is checked at the end of the run, not in its plan (§XLII.3.5).
-        if not is_test_file(rel) and rel != (plots or "").partition(":")[0] and (magic := magic_numbers(source)):
+        if not is_test_file(rel) and rel not in kept and rel != (plots or "").partition(":")[0] and (magic := magic_numbers(source)):
             found.append(Violation("MAGIC_NUMBER", magic_number_detail(magic), rel, rel))
         if unbound := _methods_without_self(source):
             found.append(Violation(
@@ -310,6 +340,7 @@ def code_violations(
         for top in spec["packages"]:
             if top not in planned_tops and not _package_available(top):
                 found.append(Violation("PACKAGE_UNAVAILABLE", f"imports `{top}`, which is neither a planned module nor installed", rel, rel))
+    found += _unread_settings(specs, interfaces, kept)
     entry_file, _, entry_func = (entrypoint or "").partition(":")
     if specs and not entry_file:
         found.append(Violation("NO_ENTRYPOINT", "the plan declares no experiment entrypoint (path.py:function)"))

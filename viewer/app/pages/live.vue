@@ -34,9 +34,10 @@ const sides = [
   { value: 'console', icon: mdiConsoleLine, text: labels.launch.console },
 ] as const
 
-// A pause the author asked for opens where it is answered.
+// A pause the author asked for opens where it is answered — unless the review bar's „Wstrzymaj i nanieś poprawki” answers it itself.
 const paused = computed(() => question.value?.kind === 'pause')
-watch(paused, (now) => { if (now) tab.value = 'questions' })
+const { onPaused } = provideReviewPause({ task, question, questionTask, commentsKey: comments, answer, answerError })
+watch(paused, async (now) => { if (now && !(await onPaused())) tab.value = 'questions' })
 
 function showCalls(next: CallsFocus) {
   focusCalls.value = { ...next }

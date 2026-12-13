@@ -8,6 +8,13 @@ export default defineNuxtConfig({
     vuetifyOptions: './vuetify.config.ts',
   },
   devServer: { host: '127.0.0.1', port: 3100 },
+  // Pages load lazily, so Vite's startup scan misses their deps and finds them on the first visit,
+  // re-optimizes and reloads the whole app. Listing them here pre-bundles them at startup.
+  vite: {
+    optimizeDeps: {
+      include: ['@mdi/js', 'cytoscape', 'echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers', 'vue-echarts', 'markdown-it'],
+    },
+  },
   typescript: { strict: true },
   // NUXT_PUBLIC_DEPLOYED=true at `nuxt generate` builds the deployed viewer (§13): history from the snapshot, no live view.
   runtimeConfig: { public: { deployed: false } },

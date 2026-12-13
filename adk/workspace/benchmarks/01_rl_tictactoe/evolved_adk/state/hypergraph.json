@@ -148,17 +148,8 @@
       "owner": "coder",
       "state": "verified",
       "description": "Implement figures.py: Reads results.csv and generates plots: win-rate distributions by parameter configuration, convergence episode counts, box-plot comparisons, and seed sensitivity analysis.. Implement every name its interface declares: generate_figures.",
-      "attempts": 3,
+      "attempts": 4,
       "history": [
-        {
-          "task_id": "T8",
-          "issues": [
-            "CODE_AUDIT setting_outside_parameters [figures.py > generate_figures]: The success threshold 0.9 is hardcoded locally as `_SUCCESS_THRESHOLD = 0.9` (line ~33) rather than read from `parameters_module`, so the figure cannot reflect whatever threshold the experiment plan actually specifies. Fix: Import the success threshold from `parameters.py` and use that value for the horizontal reference line instead of a local constant. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
-            "CODE_AUDIT setting_outside_parameters [figures.py > generate_figures]: The figure output dimensions (`_FIG_WIDTH = 10.0`, `_FIG_HEIGHT = 6.0`, `_FIG_DPI = 150`) are hardcoded as module-level constants rather than read from `parameters_module`, preventing the experiment configuration from controlling figure output settings in one place. Fix: Define these figure settings in `parameters.py` and read them from there so all experiment settings are centrally managed. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
-            "CODE_AUDIT not_the_planned_method [figures.py > generate_figures]: Figure 1 (win_rate_comparison.png) is documented to use 'aggregate rows (where setting is empty)' but the code plots all win_rate rows including those with non-empty settings, mixing aggregate and per-setting data in a single box-plot. Similarly, Figure 4 (seed_sensitivity.png) is documented to be 'grouped by setting' but the strip-plot only groups by method without setting differentiation. Fix: For Figure 1, filter to rows where `setting` is empty/null before plotting. For Figure 4, add `hue=_SETTING` or otherwise group the strip-plot by setting as the docstring promises. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
-          ],
-          "version": "984affacfb67"
-        },
         {
           "task_id": "T8",
           "issues": [
@@ -181,6 +172,13 @@
             "Traceback (most recent call last):\nFile \"<string>\", line 48, in <module>\nfn()\n~~^^\nFile \"experiment_runner.py\", line 30, in run_experiment\nconvergence_ep = train_agent(env, agent, TRAINING_EPISODES)\nFile \"experiment_runner.py\", line 91, in train_agent\nnext_obs, reward, terminated, truncated, info = env.step(action)\n~~~~~~~~^^^^^^^^\nFile \"tic_tac_toe_env.py\", line 67, in step\nraise ValueError(f'Cell {action} is already occupied by {self.board[action]}.')\nValueError: Cell 3 is already occupied by 1."
           ],
           "version": "283dd1a109ff"
+        },
+        {
+          "task_id": "P1_M1",
+          "issues": [
+            "FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): Author: \"te rysunki co są wyglądają strasznie nie dziwnie, jakieś poziome linie\" — generowane wykresy mają artefakty w postaci poziomych linii. What is needed: Zdebugować figures.py: sprawdzić ustawienia osi (limity, siatki), stylplt, antialiasing i sposób zapisu plików; wygenerować poprawione wizualizacje bez artefaktów."
+          ],
+          "version": "0c39956f39be"
         }
       ],
       "last_writer": {
@@ -188,7 +186,7 @@
         "task_id": "D1_5"
       },
       "files": [],
-      "failures": 4
+      "failures": 5
     },
     "tests/test_tic_tac_toe_env.py": {
       "kind": "test",
@@ -328,10 +326,18 @@
       "state": "verified",
       "description": "Kontekst i motywacja — Uczenie ze wzmocnieniem w grach skończonych, znaczenie prostych środowisk do weryfikacji algorytmów RL, wybór gry w kółko i krzyżyk jako środowiska testowego.",
       "attempts": 0,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P1_2",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 1 (i sekcjach 1.1–1.3) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 1, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "D1_8"
+        "task_id": "P1_2",
+        "author_edited": true
       },
       "files": [],
       "failures": 0
@@ -356,10 +362,36 @@
       "state": "verified",
       "description": "Zakres i ograniczenia — Ograniczenie do tabelarycznego Q-Learningu, jednej gry, braku function approximation; zakres eksperymentu i powtarzalności.",
       "attempts": 0,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P1_2",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 1 (i sekcjach 1.1–1.3) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 1, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        },
+        {
+          "task_id": "P1_3",
+          "issues": [
+            "Author comment C1 (sekcja 1.3): \"nie pisz samej nazwy parametru tylko dopisz co to jest np. parametr gamma, zastosuj to wszędzie\" — gołe nazwy parametrów bez opisu. — Zamienić wszystkie gołe nazwy parametrów (\\(\\alpha\\), \\(\\gamma\\), \\(\\epsilon\\) itd.) na postać z opisem: \"parametr uczenia \\(\\alpha\\)\", \"czynnik dyskontowania \\(\\gamma\\)\", \"parametr eksploracji \\(\\epsilon\\)-greedy\" itd. Zastosować we wszystkich wystąpieniach w rozdziale 1."
+          ]
+        },
+        {
+          "task_id": "P1_4",
+          "issues": [
+            "Author comment C1 w sekcji 1.3, passage: \"stopnia uczenia α, czynnika dyskontowania γ oraz parametrów strategii eksploracji ε-greedy\" — przykład do naśladowania; w tym samym ustępie i dalej gołe nazwy jak \\(\\epsilon\\)-greedy bez pełnego opisu. — Upewnić się, że każdy parametr w tym akapicie ma pełny opis: \"parametr strategii eksploracji \\(\\epsilon\\)-greedy\", \"współczynnik Learning Rate \\(\\alpha\\)\" — usunąć pozostające gołe symboli."
+          ]
+        },
+        {
+          "task_id": "P1_5",
+          "issues": [
+            "The author commented on section 1.3 on the passage “Wynika z tego jednak także korzyść metodologiczna: eliminując warstwę aproksymacji, eksperyment odizolowuje wpływ samych hiperparametrów uczenia — stopnia uczenia \\(\\alpha\\), czynnika dyskontowania \\(\\gamma\\) oraz parametrów strategii eksploracji \\(\\epsilon\\)-greedy — na jakość wyuczonej polityki, bez zakłóceń wprowadzanych przez dobór architektury modelu aproksymującego.”: “nie pisz samej nazwy parametru tylko dopisz co to jest \nnp. parametr gamma, zastosuj to wszędzie”"
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "D1_8"
+        "task_id": "P1_5_FIX2",
+        "author_edited": true
       },
       "files": [],
       "failures": 0
@@ -381,10 +413,18 @@
       "state": "verified",
       "description": "Uczenie ze wzmocnieniem — podstawy i metodologia — Podstawy RL: MDP, funkcja nagrody, polityka, Q-Learning, SARSA; metodologia eksperymentalna w RL (budżet treningowy, ocena vs baseline).",
       "attempts": 0,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P1_7",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 2 (i sekcjach 2.1–2.3) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 2, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "R1_5"
+        "task_id": "P1_7",
+        "author_edited": true
       },
       "files": [],
       "failures": 0
@@ -409,7 +449,20 @@
       "state": "verified",
       "description": "Porównanie istniejących podejść — wnioski dla pracy — Synteza: co z settings federated, imperfect-information i tree-based transfers do prostego skończonego stanu z pełną informacyjnością; implikacje dla wyboru metod i metryk w niniejszej pracy.",
       "attempts": 0,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P1_7",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 2 (i sekcjach 2.1–2.3) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 2, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        },
+        {
+          "task_id": "P2_1",
+          "issues": [
+            "The author commented on section 2.3 on the passage “Woo i in. \\cite{woo2024federated} formułują algorytm FedLCB-Q jako”: “nie może być w pracy że ktoś coś formułuje tylko bez osobowo: praca opisuje”"
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
         "task_id": "R1_5"
@@ -422,7 +475,7 @@
       "owner": "writer",
       "state": "failed",
       "description": "Metoda — Opis algorytmu Q-Learning, środowiska gry, agentów, procedury eksperymentalnej i narzędzi.",
-      "attempts": 4,
+      "attempts": 2,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -431,10 +484,17 @@
     "thesis.md#ch3.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "failed",
+      "state": "drafted",
       "description": "Środowisko: gra w kółko i krzyżyk — Definicja stanu jako liczby całkowitej (kodowanie base-9 planszy), przestrzeni akcji (9 dozwolonych ruchów), helperów get_legal_actions i board_to_state, mechanizm resetu i kroków z jednym ruchem na step(), konwencja nagród z perspektywy agenta.",
       "attempts": 2,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P1_10",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 3 (i sekcjach 3.1–3.5) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 3, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
         "task_id": "R7_1"
@@ -447,7 +507,7 @@
       "owner": "writer",
       "state": "failed",
       "description": "Agent Q-Learning i strategia eksploracji — Aktualizacja Q-table, formuła Bellmana, epsilon-greedy z decay; dobór parametrów alpha, gamma, epsilon.",
-      "attempts": 2,
+      "attempts": 1,
       "history": [],
       "last_writer": {
         "agent": "seed_writer",
@@ -459,10 +519,23 @@
     "thesis.md#ch3.3": {
       "kind": "section",
       "owner": "writer",
-      "state": "failed",
+      "state": "drafted",
       "description": "Agent losowy jako baseline — Implementacja baseline'u losowego (RandomAgent), uzasadnienie wyboru, sposób integracji z pętlą treningową i ewaluacyjną.",
       "attempts": 2,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P3_1",
+          "issues": [
+            "The author commented on section 3.3 on the passage “(\\alpha), (\\gamma), (\\varepsilon)”: “słowami należy wyjaśnić co to jest”"
+          ]
+        },
+        {
+          "task_id": "P3_2",
+          "issues": [
+            "The author commented on section 3.3 on the passage “j pracy i zostanie omówione w rozdziale 4.”: “nie należy pisać że w rozdziale tylko w dalszej części albo się pozbyć tego zdania”"
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
         "task_id": "R7_1_FIX1"
@@ -473,10 +546,23 @@
     "thesis.md#ch3.4": {
       "kind": "section",
       "owner": "writer",
-      "state": "failed",
+      "state": "drafted",
       "description": "Protokół eksperymentu i narzędzia — Pętla treningowa z jawnym zarządzaniem turami i przeciwnikiem losowym, procedurę ewaluacji (greedy agent vs losowy przeciwnik), sweep parametrów, ziarna losowości, powtarzalność; Python, Gymnasium, NumPy, Pandas, Matplotlib.",
       "attempts": 2,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P1_12",
+          "issues": [
+            "Author comment C2 (sekcja 3.4, passage: \"(plik CSV\"): \"w formacie? nie podoba mi się odnoszenie do samych plików w pracy\" — odniesienie do \"plik CSV\" zamiast do formatu. — W sekcji 3.4 zastąpić odniesienie \"(plik CSV)\" opisem formatu: \"(format CSV)\". Przejrzeć cały rozdział 3 i zastąpić inne odniesienia do konkretnych plików opisami formatów lub narzędzi."
+          ]
+        },
+        {
+          "task_id": "P1_13",
+          "issues": [
+            "The author commented on section 3.4 on the passage “(plik CSV”: “w formacie? nie podoba mi się odnoszenie do samych plików w pracy”"
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
         "task_id": "R7_1_FIX1"
@@ -487,10 +573,17 @@
     "thesis.md#ch3.5": {
       "kind": "section",
       "owner": "writer",
-      "state": "failed",
+      "state": "drafted",
       "description": "Metryki i procedury statystyczne — Operacyjne definicje win_rate (odsetek wygranych epizodów) i convergence_episodes (pierwszy epizod przy którego rolowany współczynnik wygranych przekracza próg zbieżności); test Mann-Whitney U (alpha=0.05); uzasadnienie progów zbieżności i 90% skuteczności.",
       "attempts": 2,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P1_10",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 3 (i sekcjach 3.1–3.5) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 3, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
         "task_id": "R7_1_FIX1"
@@ -501,9 +594,9 @@
     "thesis.md#ch4": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "failed",
+      "state": "verified",
       "description": "Wyniki eksperymentów — Prezentacja i analiza wyników liczbowych z eksperymentu.",
-      "attempts": 5,
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -512,13 +605,33 @@
     "thesis.md#ch4.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "failed",
+      "state": "verified",
       "description": "Wpływ hiperparametrów na skuteczność — Prezentacja win_rate dla różnych konfiguracji (alpha, gamma, epsilon); analiza które kombinacje osiągają próg 90%; wykresy rozkładów.",
-      "attempts": 2,
-      "history": [],
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "P1_14",
+          "issues": [
+            "Author: \"za mało schematów i rysunków\" — brakuje ilustracji w rozdziale 4. — Dodać w rozdziale 4 brakujące rysunki/schematy; zweryfikować czy istniejące wykresy (rozdziały 4.1–4.4) generowane są przez figures.py poprawnie."
+          ]
+        },
+        {
+          "task_id": "P1_15",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 4 (i sekcjach 4.1–4.4) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 4, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        },
+        {
+          "task_id": "P1_16",
+          "issues": [
+            "Author: \"te rysunki co są wyglądają strasznie nie dziwnie, jakieś poziome linie\" — wykresy w rozdziale 4 (sekcje 4.1–4.4) wyglądają nieprawidłowo: widoczne poziome linie/artefakty. — Poprawić generowanie wykresów w figures.py: sprawdzić styl, osie, siatkę i renderowanie; wygenerować nowe wykresy i zaktualizować rysunek w rozdziale 4."
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "R7_2"
+        "task_id": "P1_14",
+        "author_edited": true
       },
       "files": [],
       "failures": 0
@@ -526,9 +639,9 @@
     "thesis.md#ch4.2": {
       "kind": "section",
       "owner": "writer",
-      "state": "failed",
+      "state": "verified",
       "description": "Analiza zbieżności uczenia — Liczba epizodów potrzebna do zbieżności; porównanie szybkości zbieżności między konfiguracjami; test Mann-Whitney U.",
-      "attempts": 2,
+      "attempts": 0,
       "history": [],
       "last_writer": {
         "agent": "seed_writer",
@@ -540,9 +653,9 @@
     "thesis.md#ch4.3": {
       "kind": "section",
       "owner": "writer",
-      "state": "failed",
+      "state": "verified",
       "description": "Porównanie z baseline'em losowym — Zestawienie win_rate agentów Q-Learning vs losowego; statystyczna istotność różnic.",
-      "attempts": 2,
+      "attempts": 0,
       "history": [],
       "last_writer": {
         "agent": "seed_writer",
@@ -554,13 +667,33 @@
     "thesis.md#ch4.4": {
       "kind": "section",
       "owner": "writer",
-      "state": "failed",
+      "state": "verified",
       "description": "Wrażliwość na ziarno losowości — Analiza wrażliwości wyników na seed; stabilność między ziarnami; rozrzut win_rate per konfiguracja; box-platy.",
-      "attempts": 2,
-      "history": [],
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "P1_14",
+          "issues": [
+            "Author: \"za mało schematów i rysunków\" — brakuje ilustracji w rozdziale 4. — Dodać w rozdziale 4 brakujące rysunki/schematy; zweryfikować czy istniejące wykresy (rozdziały 4.1–4.4) generowane są przez figures.py poprawnie."
+          ]
+        },
+        {
+          "task_id": "P1_15",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 4 (i sekcjach 4.1–4.4) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 4, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        },
+        {
+          "task_id": "P1_16",
+          "issues": [
+            "Author: \"te rysunki co są wyglądają strasznie nie dziwnie, jakieś poziome linie\" — wykresy w rozdziale 4 (sekcje 4.1–4.4) wyglądają nieprawidłowo: widoczne poziome linie/artefakty. — Poprawić generowanie wykresów w figures.py: sprawdzić styl, osie, siatkę i renderowanie; wygenerować nowe wykresy i zaktualizować rysunek w rozdziale 4."
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
-        "task_id": "R7_2"
+        "task_id": "P1_14",
+        "author_edited": true
       },
       "files": [],
       "failures": 0
@@ -582,7 +715,20 @@
       "state": "verified",
       "description": "Odpowiedź na postawioną tezę — Podsumowanie czy H0/H1 potwierdzone; najlepsza konfiguracja parametrów; wnioski z porównania z baseline.",
       "attempts": 0,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P1_19",
+          "issues": [
+            "The author replaced passages of section 5.1 with their own words"
+          ]
+        },
+        {
+          "task_id": "P1_21",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 5 (i sekcjach 5.1–5.2) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 5, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
         "task_id": "D1_11_FIX1"
@@ -596,7 +742,14 @@
       "state": "verified",
       "description": "Ograniczenia i dalsze badania — Ograniczenia tabelarycznego podejścia; kierunki: function approximation, self-play, większe gry, sieci neuronowe.",
       "attempts": 0,
-      "history": [],
+      "history": [
+        {
+          "task_id": "P1_21",
+          "issues": [
+            "Author: \"dokończ swoje przemyślenia to do czegoś dojdziemy\" — w rozdziale 5 (i sekcjach 5.1–5.2) są niedokończone myśli / markery TODO. — Przejrzeć treść rozdziału 5, znaleźć wszystkie niedokończone myśli i rozwikłać je w pełne akapity; usunąć markery TODO."
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_writer",
         "task_id": "D1_11"
@@ -1208,9 +1361,7 @@
         "experiment_runner.py": "C",
         "q_learning_agent.py": "C",
         "parameters.py": "C",
-        "tic_tac_toe_env.py": "C",
-        "results.csv": "C",
-        "figures.py": "C"
+        "tic_tac_toe_env.py": "C"
       },
       "spec": {
         "title": "Metoda",
@@ -1243,10 +1394,8 @@
       "fingerprint": null,
       "observed": [
         "experiment_runner.py",
-        "figures.py",
         "parameters.py",
         "q_learning_agent.py",
-        "results.csv",
         "tic_tac_toe_env.py"
       ]
     },
@@ -1260,8 +1409,7 @@
         "thesis.md#ch4.2": "S",
         "thesis.md#ch4.3": "S",
         "thesis.md#ch4.4": "S",
-        "parameters.py": "C",
-        "tic_tac_toe_env.py": "C"
+        "parameters.py": "C"
       },
       "spec": {
         "title": "Wyniki eksperymentów",
@@ -1287,10 +1435,9 @@
           }
         ]
       },
-      "fingerprint": null,
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ALPHA_VALUES}\": \"[0.01, 0.05, 0.1, 0.3, 0.5]\", \"\\\\ref_ast{parameters.py:CONVERGENCE_EPISODE_LIMIT}\": \"10000\", \"\\\\ref_ast{parameters.py:CONVERGENCE_THRESHOLD}\": \"0.9\", \"\\\\ref_ast{parameters.py:EPSILON_DECAY}\": \"0.995\", \"\\\\ref_ast{parameters.py:EPSILON_START}\": \"1.0\", \"\\\\ref_ast{parameters.py:EVALUATION_EPISODES}\": \"200\", \"\\\\ref_ast{parameters.py:GAMMA_VALUES}\": \"[0.9, 0.95, 0.99]\", \"\\\\ref_ast{parameters.py:RANDOM_SEEDS}\": \"[42, 123, 456]\", \"\\\\ref_ast{parameters.py:TRAINING_EPISODES}\": \"2000\", \"\\\\ref_csv{results.csv:q_learning+convergence_episodes:n_runs}\": \"45\", \"\\\\ref_csv{results.csv:q_learning+convergence_episodes:value}\": \"-1.0\", \"\\\\ref_csv{results.csv:q_learning+win_rate:n_runs}\": \"45\", \"\\\\ref_csv{results.csv:q_learning+win_rate:std_dev}\": \"0.0524933858267454\", \"\\\\ref_csv{results.csv:q_learning+win_rate:value}\": \"0.6883333333333331\", \"\\\\ref_csv{results.csv:q_learning+win_rate@alpha=0.01;gamma=0.95:value}\": \"0.6883333333333334\", \"\\\\ref_csv{results.csv:q_learning+win_rate@alpha=0.01;gamma=0.99:value}\": \"0.6883333333333334\", \"\\\\ref_csv{results.csv:q_learning+win_rate@alpha=0.01;gamma=0.9:value}\": \"0.6883333333333334\", \"\\\\ref_csv{results.csv:q_learning+win_rate@alpha=0.05;gamma=0.9:value}\": \"0.6883333333333334\", \"\\\\ref_csv{results.csv:q_learning+win_rate@alpha=0.5;gamma=0.99:value}\": \"0.6883333333333334\", \"\\\\ref_csv{results.csv:random+win_rate:value}\": \"0.6016666666666666\", \"\\\\ref_csv{results.csv:random+win_rate@alpha=0.01;gamma=0.95:value}\": \"0.6016666666666666\", \"\\\\ref_csv{results.csv:random+win_rate@alpha=0.01;gamma=0.99:value}\": \"0.6016666666666666\", \"\\\\ref_csv{results.csv:random+win_rate@alpha=0.01;gamma=0.9:value}\": \"0.6016666666666666\", \"\\\\ref_csv{results.csv:random+win_rate@alpha=0.05;gamma=0.9:value}\": \"0.6016666666666666\", \"\\\\ref_csv{results.csv:random+win_rate@alpha=0.5;gamma=0.99:value}\": \"0.6016666666666666\"}",
       "observed": [
-        "parameters.py",
-        "tic_tac_toe_env.py"
+        "parameters.py"
       ]
     },
     "N:thesis.md#ch5": {

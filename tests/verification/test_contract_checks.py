@@ -269,6 +269,7 @@ def test_a_setting_only_a_test_reads_is_unused_and_the_thesis_cannot_cite_it(tmp
     result = compile_symbolic_references(tmp_path / "thesis.md", tmp_path, write_compiled=False)
     [error] = [e for e in result["errors"] if "ref_ast" in e]
     assert "F1_THRESHOLD" in error and "no code of the experiment reads" in error
+    assert "reads: \\ref_ast{parameters.py:SEED}." in error  # 12.12: the settings it can cite instead
     assert result["resolved_references"] == {"\\ref_ast{parameters.py:SEED}": 1}
 
 

@@ -6,9 +6,10 @@ _Z_THRESHOLD_DEFAULT: float = Z_THRESHOLD
 class ZScoreDetector:
     """Baseline anomaly detector computing per-channel Z-scores and flagging time points where any channel exceeds a configured threshold."""
 
-    def __init__(self, threshold: float=_Z_THRESHOLD_DEFAULT) -> None:
-        """Initialize the detector with a Z-score threshold. The threshold is stored internally as the default for subsequent detect/score calls. Stores `threshold` as a private attribute `_threshold`."""
+    def __init__(self, threshold: float=_Z_THRESHOLD_DEFAULT, seed: int=0) -> None:
+        """Initialize the detector with a Z-score threshold and a random seed. The threshold is stored internally as the default for subsequent detect/score calls. Stores `threshold` as `self._threshold` and `seed` as `self._seed` for reproducible per-run initialization."""
         self._threshold: float = threshold
+        self._seed: int = seed
 
     def detect(self, data: np.ndarray, threshold: float | None=None) -> list[int]:
         """Detect anomalous time points in multi-channel data.

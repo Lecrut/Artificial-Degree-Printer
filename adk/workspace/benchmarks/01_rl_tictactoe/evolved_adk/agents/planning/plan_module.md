@@ -63,8 +63,3 @@ Return strictly one JSON object, no text outside it:
   "needs": {}
 }
 ```
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When designing a method that some consumers call in a uniform loop (e.g. stepping an environment with both agent and opponent), read the consumer entries in `consumers` to understand how they call the method, and design the public interface so that every consumer can call it without branching on internal roles — the method encapsulates role-specific logic internally and presents one uniform calling convention, because a signature that forces the caller to understand internals breaks every consumer that assumes a simple contract.
-- **RULE**: When a docstring references a function call from a dependency, write the call with every argument the dependency's signature declares and reconcile the value ranges each function produces and expects before referencing them, because a docstring that omits arguments or mixes encodings becomes the contract the coder follows and produces a runtime error.
-- **RULE**: When a method's implementation adds any parameter (keyword-only or positional) beyond what the provided interface declares for `__init__` or any method, remove that parameter from the public signature and read the value from a module-level constant or the parameters module internally, because every extra parameter breaks positional argument ordering for callers that rely on the declared signature and hides a configuration value that belongs in the parameters module.

@@ -197,6 +197,9 @@ def done_when_document(has_results: bool, role: str | None = None) -> list[str]:
         "No value of the project is typed into the text: a number equal to a constant of the code or a cell of the "
         "results is written as its pointer (checked against every constant and result).",
         "A number from a paper is \\ref_lit{<key>:<claim id>} of a claim in 'papers'; a sentence with \\cite types no number.",
+        "Correct Polish (English for a paper) in every sentence, about the subject, not about the text: the final review "
+        "sends back each error of agreement, inflection or spelling, each calque and each passage narrating the thesis "
+        "itself (`language_error`).",
     ]
     if not has_results:
         done.append("There are no results yet ('may_cite.available_csv_rows' is empty): no \\ref_csv; describe the planned measurement without numbers.")
@@ -956,6 +959,26 @@ def author_changes_dropped(missing: list[dict[str, str]]) -> str:
 AUTHOR_COMMENT_FIX = (
     "change that passage as the comment asks, and only what it asks; the rest of the section stays as it is"
 )
+
+
+def author_task_retry(issues: list[str]) -> str:
+    """The second run of an author task that failed: why the first was not saved."""
+    why = " | ".join(issues) or "the change was not verified"
+    return (
+        f"This request failed once: {why}. Do only what the author asks, as small edits of the passages it names, "
+        "each 'find' copied exactly from 'existing_content'; never send the whole chapter."
+    )
+
+
+def author_guidance(items: list[str]) -> str:
+    """The author's preferences for the whole thesis, appended to the topic every agent reads."""
+    return "\n\nThe thesis author's guidance for the whole thesis (follow it in every chapter, also those written later):\n" + "\n".join(f"- {g}" for g in items)
+
+
+def author_request_not_applied(description: str) -> str:
+    """A request of the author that two runs of its task did not carry out: for the final review."""
+    request = description.partition("The author outranks every critic: ")[2] or description
+    return f"Prośba autora nie została naniesiona przez pisarza (dwie próby): {request[:1500]}"
 
 
 def author_section_task(target: str, findings: list[str]) -> str:

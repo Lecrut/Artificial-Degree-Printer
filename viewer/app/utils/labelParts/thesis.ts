@@ -33,6 +33,9 @@ export const thesisLabels = {
     generalEmpty: 'Włącz „Tryb recenzenta” — pole na uwagę ogólną będzie na dole ekranu.',
     going: 'Przebieg trwa: wstrzymaj go („Eksportuj i wstrzymaj” na Przeglądzie), a recenzja pójdzie z kartą pauzy w zakładce Pytania.',
     apply: 'Nanieś poprawki',
+    pauseApply: 'Wstrzymaj i nanieś poprawki',
+    pausePending: 'naniosę po bieżącym zadaniu',
+    goingPause: 'Przebieg trwa: „Wstrzymaj i nanieś poprawki” poczeka, aż skończy bieżące zadanie, wstrzyma go i od razu wyśle recenzję — zostajesz tutaj.',
     applyHint: 'Harness wznowi przebieg od jego stanu końcowego i naniesie recenzję: Twoje zmiany tekstu (ręczne i z LaTeX-a) pisarze muszą przyjąć, komentarze w tekście poprawi w ich podrozdziałach, a uwagi o metodzie lub kodzie odda do przeprojektowania. Zweryfikowane części zostają.',
   },
   change: {

@@ -21,7 +21,7 @@ def test_a_wrong_dependency_is_amended_and_its_author_goes_next(tmp_path: Path, 
     """01 of 10.12: `N_STATES = 5478` in the parameters module made a correct base-3 coder fail six times."""
     from adk.orchestration.planning import change
 
-    monkeypatch.setattr(change, "code_violations", lambda *_a: ([], []))  # the fixture's plan as a whole is not the subject
+    monkeypatch.setattr(change, "code_violations", lambda *_a, **_k: ([], []))  # the fixture's plan as a whole is not the subject
     orch, _h = _planned(tmp_path)
     blueprint = json.loads(orch.blueprint_path.read_text(encoding="utf-8"))
     blueprint["critic_warnings"] = {"config.py": ["N_STATES contradicts the base-3 code"]}

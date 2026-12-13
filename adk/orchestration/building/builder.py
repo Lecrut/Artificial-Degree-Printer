@@ -54,6 +54,32 @@ _POINTER = re.compile(r"\\ref_(?:ast|csv|fig)\{[^}]*\}")
 _REPAIR_TASK = re.compile(r"_FIX|^Q\d+_|^GATE_3")
 
 
+REJECTED_TEXT_CHARS = 3000  # one text of a writer's rejected answer given back to it
+
+
+def _rejected_output(output: Any, document: bool) -> Any:
+    """What of a rejected answer goes back to its agent. An unparsable one only as the start of its raw text, which
+    `content` and `section_content` repeat; for the writer every text is cut, since the error names what to change and
+    the text is in `existing_content` (§LXVII.4 N6, 12.12: 01 got its 25k-character answer back three times, 77k)."""
+    if not isinstance(output, dict):
+        return output
+    if "raw_response" in output:
+        output = {k: v for k, v in output.items() if k not in ("content", "section_content")}
+    if not document and "raw_response" not in output:
+        return output
+
+    def cut(value: Any) -> Any:
+        if isinstance(value, str) and len(value) > REJECTED_TEXT_CHARS:
+            return value[:REJECTED_TEXT_CHARS] + f"… [{len(value) - REJECTED_TEXT_CHARS} more characters left out]"
+        if isinstance(value, list):
+            return [cut(v) for v in value]
+        if isinstance(value, dict):
+            return {k: cut(v) for k, v in value.items()}
+        return value
+
+    return cut(output) if document else {**output, "raw_response": cut(output["raw_response"])}
+
+
 def _stubs(source: str) -> list[str]:
     """The functions and methods of a module still without an implementation (none for code that does not parse)."""
     try:
@@ -341,7 +367,7 @@ class BuildingMixin:
                 **{k: v for k, v in builder_payload.items() if k != "previous_rejected_answer"},  # the newer rejection replaces the older
                 "rejected_answer": {
                     "error": str(exc),
-                    "output": llm_res.get("output", {}),
+                    "output": _rejected_output(llm_res.get("output", {}), _is_document(node_path)),
                     "instruction": texts.RETRY_INSTRUCTION,
                 },
             }
@@ -357,7 +383,7 @@ class BuildingMixin:
                 self._count_rejected_write(node_path, str(exc2))
                 rejected_outputs[node_path] = {
                     "error": str(exc2),
-                    "output": llm_res.get("output", {}),
+                    "output": _rejected_output(llm_res.get("output", {}), _is_document(node_path)),
                 }
                 raise
             rejected_outputs.pop(node_path, None)

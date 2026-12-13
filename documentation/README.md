@@ -27,6 +27,7 @@ This directory contains all technical, architectural, and scientific documentati
 | 10 | [**Security & Safety**](security_and_safety.md) | Threat model, sandbox protection layers, InjecAgent security compliance |
 | 11 | [**Decision Records (ADR)**](decision_records.md) | Architecture Decision Records: Neuro-Symbolic Harness, Event Sourcing, subprocess sandbox, Pydantic v2, Dynamic Researcher |
 | 12 | [**Build Log & Changelog**](build_log_and_changelog.md) | Consolidated build history, evolution stages, and documentation hygiene rules |
+| 13 | [**Idea: evolution fitness on replay (2026-12-12)**](idea_evolution_fitness_on_replay.md) | Not implemented: scoring evolution rules on frozen cases, measured rule effectiveness, staged plan, risks |
 
 ---
 

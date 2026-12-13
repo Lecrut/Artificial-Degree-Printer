@@ -3,7 +3,6 @@ import { mdiDownload, mdiPauseCircleOutline, mdiPlay, mdiSend } from '@mdi/js'
 import type { HumanQuestion } from '#shared/types/experiment'
 import { IMPORT_EXTENSIONS } from '#shared/utils/authorImport'
 import { renderMarkdown } from '#shared/utils/markdown'
-import { pinned, reviewNotes } from '#shared/utils/thesisComments'
 import { labels } from '~/utils/labels'
 
 // The run paused by „Eksportuj i wstrzymaj” (`adk/orchestration/run/pause.py`): download the thesis as LaTeX, drop it
@@ -13,28 +12,18 @@ const props = defineProps<{ question: HumanQuestion, task: string, sending: bool
 const emit = defineEmits<{ answer: [choice: string] }>()
 
 const notes = ref('')
-const { comments, file, uploading, problem, error: uploadError, upload, removeFile: remove, clear } = useThesisReview(() => props.commentsKey ?? null, () => ({ source: 'live', ref: 'current', task: props.task }))
+const { comments, file, uploading, problem, error: uploadError, upload, removeFile: remove, send: sendReview, sendError: commentError } = usePauseReview(() => props.commentsKey ?? null, () => props.task)
 const details = computed(() => (props.question.details ? renderMarkdown(props.question.details) : ''))
 const exportUrl = computed(() => `/api/live/export?task=${encodeURIComponent(props.task)}`)
 const continueOption = computed(() => props.question.options[0] ?? '')
 const sendOption = computed(() => props.question.options[1] ?? '')
-const commentError = ref<string | null>(null)
 const canSend = computed(() => !props.sending && !uploading.value && (Boolean(file.value) || Boolean(notes.value.trim()) || comments.value.length > 0))
 const dropError = computed(() => (problem.value ? labels.experiment.pause.problems[problem.value] : uploadError.value))
 
 async function send() {
   if (!canSend.value) return
-  commentError.value = null
-  const answer = reviewNotes(comments.value, notes.value) || sendOption.value
-  try {
-    await $fetch('/api/live/review', { method: 'POST', body: { task: props.task, comments: pinned(comments.value), fileId: file.value?.id ?? null } })
-  }
-  catch (e) {
-    commentError.value = (e as { statusMessage?: string }).statusMessage ?? String(e)
-    return
-  }
-  await clear()
-  emit('answer', answer)
+  const answer = await sendReview(notes.value, sendOption.value)
+  if (answer !== null) emit('answer', answer)
 }
 </script>
 

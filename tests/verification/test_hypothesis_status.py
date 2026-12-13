@@ -37,3 +37,16 @@ def test_a_planned_hypothesis_names_a_declared_metric_and_a_direction() -> None:
     assert hypothesis_problems(None, ["f1"]) == [] and hypothesis_problems(_H, ["f1"]) == []
     found = hypothesis_problems({**_H, "metric": "auc", "better": "more"}, ["f1"])
     assert any("not one of `metrics`" in p for p in found) and any("`better`" in p for p in found)
+
+
+def test_nan_and_infinite_results_are_listed_for_the_red_team(tmp_path):
+    from adk.tools.verification.hypothesis import non_finite_rows
+
+    results = tmp_path / "results.csv"
+    results.write_text(
+        "method,metric,value,std_dev,n_runs,setting\n"
+        "fedavg,final_loss,inf,,9,alpha=0.1\nfedprox,final_loss,0.72,0.06,9,alpha=0.1\nfedavg,recall,nan,,9,\n",
+        encoding="utf-8",
+    )
+    assert [(r["method"], r["value"]) for r in non_finite_rows(results)] == [("fedavg", "inf"), ("fedavg", "nan")]
+    assert non_finite_rows(tmp_path / "missing.csv") == []

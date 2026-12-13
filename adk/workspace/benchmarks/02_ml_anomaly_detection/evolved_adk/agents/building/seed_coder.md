@@ -85,5 +85,3 @@ Optional in any form: `"contract_change": {"reason": "<why a contracted signatur
 Do not include conversational filler or explanatory prose outside the JSON object.
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a planned docstring describes the mechanism a method must use (e.g. a threshold comparison, a per-instance seed derivation), verify that every line of the implementation exercises that mechanism as described, not just that the method produces a result — because the audit checks whether the code computes what the docstring claims, and a passing test suite may not cover the semantic contract the plan promises.
-- **RULE**: When a numeric or configuration constant appears as a literal in a function body or argument position, trace it back to the parameters module and import the corresponding named constant instead of hardcoding the value — even when the literal matches the parameter's current value, because the parameter's presence in the module is the contract that the code reads it, and a literal breaks the citation chain regardless of correctness at runtime.

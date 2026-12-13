@@ -147,3 +147,16 @@ def test_a_sandbox_path_copied_from_a_tool_message_means_the_workspace_file():
     assert _canonical_path("adk/workspace/benchmarks/_evolved_adk_state/01_rl_tictactoe/workspace/experiment.py") == "experiment.py"
     assert _canonical_path("D:\\x\\workspace\\tests\\test_env.py") == "tests/test_env.py"
     assert _canonical_path("./workspace/core.py") == "core.py"
+
+
+def test_a_rejected_answer_goes_back_trimmed() -> None:
+    from adk.orchestration.building.builder import REJECTED_TEXT_CHARS, _rejected_output
+
+    long = "x" * (REJECTED_TEXT_CHARS * 3)
+    unparsable = _rejected_output({"raw_response": long, "content": long, "section_content": long, "error": "cut"}, document=True)
+    assert set(unparsable) == {"raw_response", "error"}  # the copies of the raw text are gone
+    assert len(unparsable["raw_response"]) < REJECTED_TEXT_CHARS + 100
+    edits = _rejected_output({"edits": [{"find": long, "replace": "y"}]}, document=True)
+    assert len(edits["edits"][0]["find"]) < REJECTED_TEXT_CHARS + 100 and edits["edits"][0]["replace"] == "y"
+    code = {"source_code": long}
+    assert _rejected_output(code, document=False) == code  # a coder still sees the code it is to correct

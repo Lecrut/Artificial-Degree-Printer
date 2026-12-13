@@ -20,9 +20,10 @@ from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE, _declared_vs_measured_metrics, _RunState
 from adk.orchestration.verification.thesis_checks import SECTION_WORDS, THESIS_SECTION_WORDS, chapter_sections, section_words
 from adk.tools.building.literature_engine import current_year, load_papers, planner_view
+from adk.orchestration.run.author_requests import GUIDANCE_FILE
 from adk.orchestration.run.gate_summary import thesis_summary
 from adk.tools.building.thesis_layout import ABSTRACT_FILE
-from adk.tools.verification.hypothesis import hypothesis_status
+from adk.tools.verification.hypothesis import hypothesis_status, non_finite_rows
 from adk.tools.verification.ref_compiler import compile_symbolic_references
 
 MAX_REVIEW_ROUNDS = 5
@@ -68,7 +69,10 @@ def review_findings(output: Any, chapters: set[int], modules: set[str]) -> tuple
         blocking = kind not in _SECTION_TYPES or (
             str(raw.get("severity") or "").lower() == "blocking" and str(raw.get("blocking_kind") or "") in BLOCKING_KINDS
         )
-        usable.append({"type": kind, "where": where, "problem": problem, "fix": fix, "blocking": blocking})
+        # Its kind is kept for the log: how many findings of each kind a round gives (`scripts/review_findings.py`).
+        named = str(raw.get("blocking_kind") or "")
+        usable.append({"type": kind, "where": where, "problem": problem, "fix": fix, "blocking": blocking,
+                       **({"blocking_kind": named} if named in BLOCKING_KINDS else {})})
     return accepted, usable
 
 
@@ -116,12 +120,15 @@ class ThesisReviewMixin:
         still = [f for f in getattr(self, "_review_open", []) if isinstance(f, dict) and f.get("id")]
         verdicts: dict[str, str] = {}
         accepted, findings = self._read_thesis(sections, modules, method_allowed, unanswered, notes, still, verdicts)
+        # Who gave each finding, for the log (`scripts/review_findings.py`): 02 of 12.12 had 74 and nobody could tell.
+        findings = [{**f, "source": "thesis_reviewer"} for f in findings]
         closed = [f["id"] for f in still if verdicts.get(f["id"]) in _CLOSED]
         still = [f for f in still if f["id"] not in closed]
         # The red team reads in the same round (§LX.2 pt 5), its findings take the same routes, rounds and stop
         # (§XLII.3.7: in 02 of 28.11 it said five times "the proposed method scores 0, the thesis calls it better" at the
         # defense, and nobody acted).
-        if redteam := [f for f in self._redteam_reading(sections, modules, unanswered, still) if f not in findings]:
+        heard = [{**f, "source": "thesis_reviewer"} for f in self._redteam_reading(sections, modules, unanswered, still)]
+        if redteam := [{**f, "source": "redteam_critic_guard"} for f in heard if f not in findings]:
             self.logger.log_event("REDTEAM_FINDINGS_HEARD", round=rounds + 1, findings=redteam)
             findings += redteam
         if unanswered:
@@ -202,6 +209,7 @@ class ThesisReviewMixin:
             "declared_metrics": declared,
             "metric_registration_findings": _declared_vs_measured_metrics(declared, self.workspace_dir),
             **({"hypothesis_status": status} if status else {}),
+            **({"non_finite_results": odd} if (odd := non_finite_rows(self.workspace_dir / RESULTS_FILE)) else {}),
             **({"settled": settled} if (settled := getattr(self, "_review_settled", [])) else {}),
             **({"already_raised": [f["problem"] for f in still_open]} if still_open else {}),
         }
@@ -237,6 +245,8 @@ class ThesisReviewMixin:
             payload["settled"] = settled
         if author_notes:
             payload["author_notes"] = author_notes
+        if (guidance := self.state_dir / GUIDANCE_FILE).is_file():
+            payload["author_guidance"] = read_json_state(guidance)
         prompt = self.agents_dir / "verification" / "thesis_reviewer.md"
         still_open = still_open or []
         if len(json.dumps(payload, ensure_ascii=False)) <= REVIEW_PAYLOAD_CHARS:
@@ -317,12 +327,16 @@ class ThesisReviewMixin:
         for f in findings:
             if f["type"] in _SECTION_TYPES:
                 by_chapter.setdefault(f["where"], []).append(f)
+        # One request of the author, one task: 02 of 13.12 put three comments, a change and a note on the whole chapter
+        # into P1_1; the writer rewrote half the chapter, was cut off at the answer limit, and all of them were lost.
+        groups = [(target, [f]) for target, items in sorted(by_chapter.items()) for f in items] if by_author else sorted(by_chapter.items())
         h = self._project_h()
-        for i, (target, items) in enumerate(sorted(by_chapter.items()), 1):
+        new_tasks: list[dict[str, Any]] = []
+        for i, (target, items) in enumerate(groups, 1):
             notes = [f"{f['problem']} — {f['fix']}" for f in items]
             # The author's edits name their sections exactly; the TeX diff they carry is no place to read numbers from.
             exact = sorted({int(k) for f in items for k in f.get("sections") or []}) if all(f.get("sections") for f in items) else None
-            state.tasks.append({
+            new_tasks.append({
                 "task_id": f"{prefix}_{i}", "target_node": target, "assigned_agent": "seed_writer", "status": "TODO",
                 "description": (texts.author_section_task if by_author else texts.review_section_task)(target, notes),
                 **({"by_author": True} if by_author else {"review_round": round_no}),
@@ -331,6 +345,10 @@ class ThesisReviewMixin:
             })
             if h is not None and target in h.vertices:  # the sections it names are open again (§LVIII.4)
                 self._remember_in_sections(h, target, f"{prefix}_{i}", [f["problem"] for f in items] if exact else notes)
+        if by_author:
+            self._queue_first(state, new_tasks)  # before the run's own work: the author asked for it now
+        else:
+            state.tasks.extend(new_tasks)
         if h is not None:
             save(h, self.hypergraph_path)
         for i, f in enumerate((f for f in findings if f["type"] not in _SECTION_TYPES), 1):

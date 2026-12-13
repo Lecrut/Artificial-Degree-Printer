@@ -60,6 +60,27 @@ def _number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+NON_FINITE_LISTED = 20
+
+
+def non_finite_rows(results: Path) -> list[dict[str, str]]:
+    """The rows of `results` whose value is NaN or infinite: a divergence the thesis has to explain, or a defect of the
+    code; the red team judges which (04 of 12.12: FedAvg's `final_loss` was `inf` and nobody was asked)."""
+    if not results.is_file():
+        return []
+    with results.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    found = []
+    for r in rows:
+        try:
+            finite = math.isfinite(float(str(r.get("value")).strip()))
+        except ValueError:
+            continue  # not a number at all: the results format check reports it
+        if not finite:
+            found.append({k: str(r.get(k) or "") for k in ("method", "metric", "setting", "value")})
+    return found[:NON_FINITE_LISTED]
+
+
 def hypothesis_status(hypothesis: Any, results: Path) -> dict[str, Any] | None:
     """The status of the hypothesis on `results` (aggregate rows), or None without a hypothesis or results."""
     if not isinstance(hypothesis, dict) or hypothesis_problems(hypothesis, [str(hypothesis.get("metric"))]) or not results.is_file():

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiDownload, mdiMessageDraw } from '@mdi/js'
+import { mdiDownload, mdiMessageDraw, mdiPauseCircleOutline } from '@mdi/js'
 import type { ReviewMode } from '#shared/types/live'
 import type { RunRef } from '#shared/types/run'
 import { IMPORT_EXTENSIONS } from '#shared/utils/authorImport'
@@ -13,6 +13,8 @@ const props = defineProps<{ at: RunRef, commentsKey: string, latex: boolean }>()
 const reviewing = defineModel<boolean>('reviewing', { required: true })
 const mode = defineModel<ReviewMode>('mode', { required: true })
 const going = useRunGoing()
+// While a live run goes: „Wstrzymaj i nanieś poprawki” pauses it and sends the review once it pauses.
+const pause = useReviewPause()
 const { comments, file, error, uploading, problem, upload, removeFile } = useThesisReview(() => props.commentsKey, () => props.at)
 const dropError = computed(() => (problem.value ? labels.experiment.pause.problems[problem.value] : error.value))
 </script>
@@ -42,38 +44,26 @@ const dropError = computed(() => (problem.value ? labels.experiment.pause.proble
             @pick="upload"
             @remove="removeFile"
           />
-          <v-alert v-if="going" type="info" variant="tonal" density="compact" :class="latex ? 'mt-4' : ''" :text="labels.thesis.review.going" />
+          <v-alert v-if="going" type="info" variant="tonal" density="compact" :class="latex ? 'mt-4' : ''" :text="pause ? labels.thesis.review.goingPause : labels.thesis.review.going" />
+          <v-alert v-if="pause?.error" type="error" variant="tonal" density="compact" class="mt-4" :text="pause.error" />
         </v-card-text>
       </div>
     </v-expand-transition>
     <v-card-actions v-if="reviewing" class="px-4 pb-4">
-      <!-- Two-sided: a comment on the left in orange, a change on the right in red; either word switches too. -->
-      <div class="d-flex align-center ga-2">
-        <span
-          class="text-body-2 cursor-pointer"
-          :class="mode === 'comment' ? 'text-warning font-weight-bold' : 'text-medium-emphasis'"
-          @click="mode = 'comment'"
-        >{{ labels.thesis.review.modes.comment }}</span>
-        <v-switch
-          v-model="mode"
-          true-value="replace"
-          false-value="comment"
-          color="error"
-          base-color="warning"
-          :aria-label="labels.thesis.review.modes.replace"
-          class="flex-grow-0"
-          hide-details
-          inset
-          density="compact"
-        />
-        <span
-          class="text-body-2 cursor-pointer"
-          :class="mode === 'replace' ? 'text-error font-weight-bold' : 'text-medium-emphasis'"
-          @click="mode = 'replace'"
-        >{{ labels.thesis.review.modes.replace }}</span>
-      </div>
+      <ThesisModeSwitch v-model="mode" />
       <v-spacer />
       <LaunchResumeButton v-if="!going" :at="at" :latex="latex" :comments-key="commentsKey" apply />
+      <div v-else-if="pause" class="d-flex align-center ga-2">
+        <v-chip v-if="pause.pending" color="warning" variant="tonal" :text="labels.thesis.review.pausePending" />
+        <v-btn
+          color="primary"
+          variant="flat"
+          :prepend-icon="mdiPauseCircleOutline"
+          :disabled="pause.pending || (!comments.length && !file)"
+          :text="labels.thesis.review.pauseApply"
+          @click="pause.request()"
+        />
+      </div>
     </v-card-actions>
   </v-card>
 </template>

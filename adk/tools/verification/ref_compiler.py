@@ -83,10 +83,13 @@ _NO_RESULTS_YET = (
 )
 
 
-def _unread_setting(symbol: str) -> str:
+def _unread_setting(symbol: str, read: list[str]) -> str:
+    """`read`: the settings of the same file the code does read, the pointers the writer can use instead (12.12)."""
+    usable = f" Settings of this file the experiment reads: {', '.join(read)}." if read else ""
     return (
         f"no code of the experiment reads {symbol}, so it is not a setting the results depend on. Cite only the "
         "settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis."
+        + usable
     )
 
 
@@ -378,7 +381,9 @@ def compile_symbolic_references(
         if sym.isupper() and sym not in read_by_code():
             # B2 (7.12): a setting is a fact of the experiment only when its code reads it; 02 of 6.12 cited
             # `F1_THRESHOLD`, `N_ESTIMATORS`, `ANOMALY_RATIO`, which no code read.
-            errors.append(f"{key}: {_unread_setting(sym)}")
+            source = target_py.read_text(encoding="utf-8", errors="replace")
+            read = sorted({c for c in re.findall(r"^([A-Z][A-Z0-9_]*)\s*[:=]", source, re.M) if c in read_by_code()})[:15]
+            errors.append(f"{key}: " + _unread_setting(sym, ["\\ref_ast{" + f"{rel_file}:{c}" + "}" for c in read]))
             return key
         resolved[key] = val
         if d_path.suffix == ".tex":
@@ -389,9 +394,18 @@ def compile_symbolic_references(
         # `:pct` prints a fraction as a percentage (0.837 -> 83.7%): the writer cannot type it, the pointer formats it.
         target = match.group(2).strip()
         percent = target.endswith(":pct")
+        before = len(errors)
         if percent:
             match = re.match(_CSV_POINTER, f"\\ref_csv{{{match.group(1)}:{target.removesuffix(':pct')}}}") or match
         value = _replace_csv(match)
+        if percent and len(errors) > before:
+            # An error names the pointer as it is written, `:pct` included, and a fix that keeps it: 04 of 12.12 was
+            # told of `…+mean_gradient_norm}`, which is not in the text, and searched for it in six answers.
+            bare = target.removesuffix(":pct")
+            errors[before:] = [
+                e.replace(f"{bare}:value'", f"{bare}:value:pct'").replace(f"{match.group(1).strip()}:{bare}}}", f"{match.group(1).strip()}:{target}}}")
+                for e in errors[before:]
+            ]
         if value.startswith("\\ref_csv"):
             return value
         if not percent:

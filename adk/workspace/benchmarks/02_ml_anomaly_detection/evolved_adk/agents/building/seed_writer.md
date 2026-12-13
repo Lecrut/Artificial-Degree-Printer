@@ -127,4 +127,3 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a constant or setting appears in a chapter, cite it only if the experiment's code actually reads and uses that constant — a constant defined but never referenced by any executed code is not a factor the results depend on and should not be described as a setting that influenced the outcome; cite only settings the experiment exercises, because a planned-but-unused setting is a finding about the code, not a fact the thesis reports.

@@ -127,4 +127,3 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When listing experimental settings or hyperparameters in a chapter, include only constants that the experiment code actually reads and uses, because a planned constant the code ignores is a finding for the code, not a setting the results depend on and should not be cited as one.

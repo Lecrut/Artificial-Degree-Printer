@@ -25,7 +25,7 @@ from adk.hypergraph.build import RESULTS_FILE
 from adk.hypergraph.schedule import vertex_of
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import _RunState, available_package_imports
-from adk.orchestration.recovery.replan import _latest_errors
+from adk.orchestration.recovery.replan import _latest_errors, next_round
 from adk.orchestration.recovery.implementation_audit import compact_audit
 from adk.orchestration.planning.outline import module_files, outline_of, outline_view, outline_violations
 from adk.orchestration.planning.phase import _existing_code
@@ -149,7 +149,7 @@ class RedesignMixin:
             self.logger.log_event("REDESIGN_FALLBACK", reason="the redesigned plan cannot be built", problems=problems[:5])
             return None
         earlier["outcome"] = "applied; the modules it changed were built and the failures came back"
-        tasks = self._apply_redesign(state, h, old, new, decisions, plan_out, planned, blueprint, set(failed), done + 1)
+        tasks = self._apply_redesign(state, h, old, new, decisions, plan_out, planned, blueprint, set(failed), next_round(state.tasks, "D"))
         self.__dict__["_redesigns"] = done + 1
         print(f"  [PRZEPROJEKTOWANIE {done + 1}] {len(tasks)} zadań w nowej kolejce", flush=True)
         return {"tasks": tasks}

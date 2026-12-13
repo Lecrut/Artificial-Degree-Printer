@@ -1,5 +1,6 @@
 import type { RunEvent } from '../../types/run'
 import type { EntryStatus, PhaseId, PhaseSummary, RunTimeline, TimelineEntry } from '../../types/timeline'
+import { authorHandlers } from './author'
 import { newBuilder, type Handler } from './builder'
 import { evolutionCall, evolutionHandlers } from './evolution'
 import { miscHandlers } from './misc'
@@ -21,6 +22,7 @@ const HANDLERS: Record<string, Handler> = {
   ...redesignHandlers,
   ...reviewHandlers,
   ...evolutionHandlers,
+  ...authorHandlers,
 }
 
 function phaseStatus(entries: TimelineEntry[]): EntryStatus {

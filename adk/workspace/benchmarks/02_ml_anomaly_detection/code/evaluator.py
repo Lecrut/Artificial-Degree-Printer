@@ -14,7 +14,6 @@ _AGGREGATE_METRICS: list = ['f1_score', 'precision', 'recall']
 
 def evaluate_all(n_repetitions: int | None=None, n_seeds: int | None=None) -> list[dict]:
     """Run the full comparison pipeline across detectors, contamination ratios, repetitions and seeds, returning raw per-run metric records."""
-    from parameters import N_SUBSPACES, SUBSPACE_FRACTION
     if n_repetitions is None:
         n_repetitions = _DEFAULT_N_REPETITIONS
     if n_seeds is None:
@@ -30,7 +29,7 @@ def evaluate_all(n_repetitions: int | None=None, n_seeds: int | None=None) -> li
                     if method_name == 'zscore':
                         detector = ZScoreDetector(threshold=Z_THRESHOLD)
                     else:
-                        detector = RandomSubspaceDetector(n_subspaces=N_SUBSPACES, subspace_fraction=SUBSPACE_FRACTION, aggregation='majority')
+                        detector = RandomSubspaceDetector()
                     y_pred = detector.detect(data, threshold=Z_THRESHOLD)
                     metrics = compute_metrics([int(v) for v in y_true], [int(v) for v in y_pred])
                     record: dict[str, object] = {'run_id': run_id_counter, 'method': method_name, 'contamination_ratio': contamination_ratio, 'repetition': repetition, 'seed_index': seed_index, 'f1_score': metrics['f1_score'], 'precision': metrics['precision'], 'recall': metrics['recall'], 'y_true': y_true, 'y_pred': y_pred}

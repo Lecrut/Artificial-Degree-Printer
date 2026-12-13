@@ -58,6 +58,15 @@ def test_the_plans_of_01_and_02_are_rejected_before_any_code():
     assert "ENTRYPOINT_HAS_ARGUMENTS" in by_rule
 
 
+def test_a_number_in_given_code_the_plan_keeps_is_not_its_decision():
+    """03 of 12.12: `math.sqrt(2.0)` in the benchmark's own `core.py` rejected the whole plan three times; the outline
+    got the finding and could not change that code. A module the plan designs or changes is still checked."""
+    given = "import math\n\n\ndef diagonal() -> float:\n    return math.sqrt(2.0)\n"
+    plan = {**_GOOD, "src/core.py": given}
+    assert "MAGIC_NUMBER" in _rules(code_violations(plan, _ENTRY)[1])
+    assert "MAGIC_NUMBER" not in _rules(code_violations(plan, _ENTRY, kept={"src/core.py"})[1])
+
+
 def test_undeclared_uses_duplicate_modules_and_missing_packages_are_violations():
     uses_missing = {**_GOOD, "src/experiment.py": _EXPERIMENT_IFACE.replace("SEEDS", "SEED_VALUE")}
     assert "USES_UNDECLARED" in _rules(code_violations(uses_missing, _ENTRY)[1])
@@ -233,3 +242,15 @@ def test_a_docstring_may_spell_out_only_what_the_interfaces_declare() -> None:
     assert "`parameters.N_SAMPLES`" in found[0].detail and "channels" in found[1].detail and "n_channels" in found[1].detail
     fixed = entry.replace("parameters.N_SAMPLES", "parameters.N_CHANNELS").replace("channels=", "n_channels=")
     assert not [v for v in code_violations({**interfaces, "experiment.py": fixed}, "experiment.py:run_experiment", None, ["f1"])[1] if v.rule == "DOCSTRING_UNDECLARED"]
+
+
+def test_a_setting_no_planned_module_reads_is_a_violation():
+    params = 'NUM_SEEDS: int = 5\nEPISODES: int = 100\nSEEDS: list[int] = list(range(NUM_SEEDS))\nALPHA: float = 0.1\n'
+    reader = (
+        'from parameters import SEEDS\nimport parameters as p\n\n'
+        'def run() -> None:\n    """Trains for p.EPISODES episodes."""\n    raise NotImplementedError\n'
+    )
+    _, found = code_violations({"parameters.py": params, "experiment.py": reader}, "experiment.py:run")
+    unread = [str(v) for v in found if v.rule == "SETTING_UNREAD"]
+    # NUM_SEEDS is read by SEEDS, SEEDS imported, EPISODES named in a docstring; only ALPHA has no reader.
+    assert len(unread) == 1 and "ALPHA" in unread[0] and "EPISODES" not in unread[0] and "NUM_SEEDS" not in unread[0]
