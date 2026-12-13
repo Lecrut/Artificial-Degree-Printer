@@ -2,28 +2,43 @@
   "failures": [
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"local_trainer.py\", \"server.py\"], \"examples\": [\"PLAN_CRITIC [local_trainer.py:train_local]: The interface declares X and y as `npt.NDArray` (2-D), but `data_generator.py` returns client data as `list of dicts with keys 'X' and 'y' (numpy arrays)`. Consumers (fedavg.py, fedprox.py) pass values from client_data — a list of dicts — to train_local. The only consistent interpretation is that each dict holds one sample with X shape (N_FEATURES,) and y a scalar, making each client's X stack to (n_i, N_FEATURES) and y to (n_i,). This 1-D-per-sample convention is undocumented and contradicts the multi-column weight matrix shape (N_FEATURES, N_CLASSES) implied by the 2-D signature. Fix: Change X and y type annotations to `npt.NDArray` but document (in the docstring) the expected shapes: X is (n_i, N_FEATURES) where n_i is the number of local samples, y is (n_i,) with integer class labels. Consumers extract X and y from the client dict (e.g. `np.stack([s['X'] for s in client])`, `np.array([s['y'] for s in client])`) and pass the stacked arrays. Also add a brief note that y contains class indices, not one-hot vectors. Change together: [train_local docstring] Add: 'X is a numpy array of shape (n_i, N_FEATURES) where n_i is the number of local samples; y is a numpy array of shape (n_i,) containing integer class indices in [0, N_CLASSES-1].'.\", \"PLAN_CRITIC [server.py:compute_weight_variance]: `compute_weight_variance` declares each element of `weights` as \\\"a 1-D numpy array of length N_FEATURES * N_CLASSES (the flattened model weights)\\\", but `aggregate` returns a single 2-D array of shape (N_FEATURES, N_CLASSES), and consumers `fedavg.py` and `fedprox.py` report `weight_variances` as a list of per-round floats — meaning they call this function once per round with the current and previous *global* weight. No consumer produces a list of per-client flattened weight arrays, so the list-based signature cannot serve either consumer's per-round variance tracking. Fix: Change `compute_weight_variance` to accept two single numpy arrays (current and previous global weight vectors) and return a single float — the mean squared L2 distance (or Frobenius norm) between them. Update the docstring accordingly: each argument is a single 2-D numpy array of shape (N_FEATURES, N_CLASSES); return is a non-negative float. Remove the list semantics and the ValueError-on-different-lengths guard. Change together: [server.py:compute_weight_variance] Change signature from `compute_weight_variance(weights: list, prev_weights: list) -> float` to `compute_weight_variance(weights: np.ndarray, prev_weights: np.ndarray) -> float`. Update docstring: 'Computes the mean squared L2 (Frobenius) distance between the current and previous global weight arrays, each a 2-D numpy array of shape (N_FEATURES, N_CLASSES). Returns a non-negative float. Returns 0.0\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a function's parameters receive data that upstream modules produce and downstream modules consume, trace the full data flow — from the producer's actual return type through any intermediate collection or iteration to the consumer's call-site — and design the signature and docstring to match the shape that consumers will actually pass, because the annotation on a parameter is a contract the caller must satisfy and a mismatch between the declared shape and the shape produced upstream forces every consumer to guess or transform."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"adaptive_fedprox.py\", \"fedavg.py\"], \"examples\": [\"PLAN_CRITIC [fedavg.py:fedavg_local_train]: The function signature `fedavg_local_train(client_weights: dict, global_weights: dict, lr: float, epochs: int, seed: int) -> dict` omits the client training data (X, y), yet the docstring instructs the body to call `LogisticRegressionModel.train_local(X, y, epochs, lr, seed)` which requires `X: torch.Tensor` and `y: torch.Tensor`. Neither `client_weights` nor `global_weights` (parameter dicts with keys 'weight'/'bias') can supply the training data. Fix: Add `X: torch.Tensor` and `y: torch.Tensor` parameters to the `fedavg_local_train` signature, and update the docstring accordingly. This change must also be reflected in `module.provides` and in the consumer `federated_engine.py`'s call site. Change together: [fedavg.py:fedavg_local_train] Change signature from `fedavg_local_train(client_weights: dict, global_weights: dict, lr: float, epochs: int, seed: int) -> dict` to `fedavg_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, lr: float, epochs: int, seed: int) -> dict`. Update the module's `provides` list in the outline to match. Ensure `federated_engine.py` passes X, y when calling this function..\", \"PLAN_CRITIC [adaptive_fedprox.py:adaptive_fedprox_local_train]: The docstring states the function 'First computes gradient-like deviations (difference between client_weights and global_weights per parameter) to estimate dispersion, then calls compute_adaptive_mu to derive mu' and 'Internally reconstructs weight-difference as a proxy for gradient dispersion before computing mu.' This is a chicken-and-egg problem: client_weights is the pre-training local state, so before any local training the deviation client_weights − global_weights merely measures how non-IID that client's local model already is, not the dispersion of gradient updates produced during training. Yet compute_adaptive_mu must receive the client deviation to produce the mu that fedprox_local_train then needs — mu cannot depend on the result of training that mu itself gates. Fix: Revise adaptive_fedprox_local_train to compute mu from a quantity available before the proximal training step. The most natural approach: run a short single gradient step with mu=0 on the client data to obtain the actual gradient, compute client_gradients = [gradient_tensor], then call compute_adaptive_mu([gradient_tensor], global_weights, beta) to get mu, and finally delegate to fedprox_local_train with that mu. Alternatively, document explicitly that the function uses the pre-existing deviation (client_weights − global_weights) as the dispersion proxy and justify this as a zero-cost heuristic. The outline must be checked for consistency\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function's docstring describes a computation that the caller must supply data for (e.g. training on local data), trace every input that computation requires back to the function's own parameters before finalising the signature: if the docstring says the function trains, fits, or evaluates on data, verify that data arrives as an explicit parameter, because a docstring that names a dependency the signature does not carry is an incomplete contract the consumer will trip over. Similarly, when a function's purpose depends on a quantity produced by a later step that same function gates, resolve the ordering before writing the docstring: the docstring must describe a feasible sequence of operations given only the declared parameters and what they provide."
     },
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"fedavg.py\", \"server.py\"], \"examples\": [\"PLAN_CRITIC [server.py:aggregate]: `aggregate` is typed as `models: list[np.ndarray], sample_counts: list[int]` — this is invalid Python syntax. `list` does not support subscript at runtime, so every import of `server.py` (from `fedavg.py` and `fedprox.py`) will raise `TypeError: 'type' object is not subscriptable`. Fix: Change the signature to `models: list, sample_counts: list` (plain `list` without subscript), or equivalently `models: List[np.ndarray], sample_counts: List[int]` using `typing.List`. Keep the body unchanged.\", \"PLAN_CRITIC [fedavg.py:run_fedavg]: `client_data` is typed as `list[dict[str, npt.NDArray]]` which is invalid Python syntax at runtime (`list` is not subscriptable). Since `fedavg.py` is imported by `orchestrator.py`, this will cause an immediate import error. Fix: Change the parameter annotation from `list[dict[str, npt.NDArray]]` to `list` (plain `list`), keeping the docstring explanation of the expected structure intact.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
-      "injected_rule": "When you annotate a parameter or return type, verify that the annotation syntax is valid at runtime in plain Python (e.g. lowercase built-in generics like `list[...]` are not subscriptable before Python 3.9 without `from __future__ import annotations`), and either add the required future-import or use an unadorned container type such as plain `list` or `dict`, because an annotation that raises `TypeError` at definition time breaks every module that imports it, regardless of correctness of the design."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"federated_engine.py\"], \"examples\": [\"PLAN_CRITIC [federated_engine.py:run_federated_experiment]: The procedure described in the docstring calls `fedavg_local_train(client_weights, global_weights, lr, epochs, seed)` and `adaptive_fedprox_local_train(client_weights, global_weights, beta, lr, epochs, seed)` as standalone functions, but both declared signatures only accept `(client_weights, global_weights, …)` — there is no parameter slot for per-client training data X and y. The per-client numpy arrays produced by `partition_dirichlet` cannot be passed into the local-training calls. Fix: Replace the standalone local-training function calls with `LogisticRegressionModel` instances per client: construct a model with `n_features`/`n_classes`, load `global_weights` into it, and call `model.train_local(X_tensor, y_tensor, LOCAL_EPOCHS, LEARNING_RATE, seed)`. This returns a dict with keys `'weights'` and `'n_samples'` matching the format expected by `fedavg_aggregate` / `fedprox_aggregate`. For FedProx, build the custom proximal loss in-engine using the model's parameters. For AdaptiveFedProx, use `compute_adaptive_mu` with the deviation between client and global weights and apply the returned mu as a proximal penalty manually during training. Change together: [federated_engine.py:run_federated_experiment] Update docstring procedure steps 4 to use LogisticRegressionModel.train_local for data-bearing local training (all three methods), extracting weights for aggregation and computing adaptive mu via compute_adaptive_mu wh\", \"PLAN_CRITIC [experiment.py]: The docstring says \\\"For method 'fedprox', MU_VALUES[0] is used … for 'fedprox_fixed' alias used in results,\\\" but `run_federated_experiment` dispatches on method via an unknown-method check that raises ValueError for anything not in {'fedavg', 'fedprox', 'adaptive_fedprox'}. Passing 'fedprox_fixed' as the method argument would raise ValueError at runtime. Fix: Clarify in the docstring that the string 'fedprox' is passed as the `method` argument to `run_federated_experiment` and only the CSV output uses the label 'fedprox_fixed'; i.e. add a mapping step in the docstring description (e.g. \\\"maps CSV label 'fedprox_fixed' to method='fedprox' when calling run_federated_experiment\\\"). Alternatively, import MU_VALUES and iterate over all MU_VALUES, passing method='fedprox' and including the current mu in the setting column. Change together: [experiment.py:main (docstring)] Add explicit mention that the method string passed to run_federated_experiment is 'fedprox' (not 'fedprox_fixed'), and that 'fedprox_fixed' is only the CSV output label..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a docstring enumerates string values that a function accepts or dispatches on (method names, mode flags, variant labels), cross-check every such value against the set the signature or the dispatch logic actually permits, and distinguish clearly between internal argument values and external or output labels, because a value named in a docstring that the function's own dispatch would reject at runtime is a contract contradiction the consumer discovers only after implementing."
     },
     {
-      "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"T7\", \"T9\"], \"examples\": [\"CODE_AUDIT test_fits_code [tests/test_server.py > test_aggregate_raises_on_empty_input]: The test calls `aggregate([], [])` which triggers the first guard (`len(models) == 0`), so it passes regardless of whether the length-mismatch check exists. It does not actually verify the documented precondition that lists must have the same length. Fix: Add a separate test that provides two non-empty lists o\", \"CODE_AUDIT test_fits_code [tests/test_fedavg.py > TestRunFedavgEdgeCases.test_straggler_prob_1_returns_degenerate_result]: The test asserts that weight_variances equals [0.0]*ROUNDS, but this only passes because of a code quirk: weight_updates is never appended when no round has participants (the continue block skips the append), so weight_updates stays empty and mean_gradient_norm becomes 0.0. If\"], \"roles\": {\"T7\": \"test\", \"T9\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_fedavg.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"CODE_AUDIT test_fits_code [tests/test_fedavg.py > TestRunFedavgEdgeCases.test_straggler_prob_1_returns_degenerate_result]: The test asserts that weight_variances equals [0.0]*ROUNDS, but this only passes because of a code quirk: weight_updates is never appended when no round has participants (the continue block skips the append), so weight_updates stays empty and mean_gradient_norm becomes 0.0. If weight_updates were correctly populated with zero deltas, weight_variances would contain 0.0 values (not necessarily in the asserted pattern), and mean_gradient_norm might differ. The test does not verify the docstring's claim about behavior under straggler_prob=1.0. Fix: Assert that the degenerate result has specific meaningful properties: rounds are all inf, weight_updates should contain zero deltas for each skipped round (if the code is fixed to track them), and verify that weight_variances reflects the actual skip behavior correctly. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 2, \"cycle_index\": 6, \"task_id\": \"T9\", \"target_node\": \"tests/test_fedavg.py\"}",
-      "injected_rule": "When a documented precondition or behavioural claim can be satisfied by more than one code path (e.g. an early-return guard, a skipped iteration, or a secondary side effect), write a test that isolates the specific condition under test by providing inputs that bypass unrelated guards and ensure the targeted logic is actually exercised, because a test that passes for the wrong reason does not verify the contract."
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"adaptive_fedprox.py\", \"fedprox.py\"], \"examples\": [\"PLAN_CRITIC [fedprox.py:fedprox_local_train]: The signature `fedprox_local_train(client_weights, global_weights, mu, lr, epochs, seed)` lacks `X` and `y` parameters, yet the docstring acknowledges 'the caller supplies data via the model or engine' and 'Internally reconstructs a LogisticRegressionModel-like computation graph by operating directly on the provided weight tensors (no data is generated here)'. Without client data there is no way to compute the cross-entropy gradient needed for local training. `federated_engine.py` works around this by defining a private `_train_client_with_prox`, duplicating proximal-training logic rather than calling this function. `adaptive_fedprox_local_train` also delegates to `fedprox_local_train` and would inherit the same inability. Fix: Add `X: torch.Tensor, y: torch.Tensor` as the first two parameters to `fedprox_local_train` (before `client_weights`), update its docstring accordingly, and remove the contradictory sentences about 'no data is generated here' and 'caller supplies data via the model or engine'. In `adaptive_fedprox_local_train`, apply the same addition and update its delegation call to `fedprox_local_train(X, y, client_weights, global_weights, mu, lr, epochs, seed)`. Change together: [adaptive_fedprox.py:adaptive_fedprox_local_train] Add `X: torch.Tensor, y: torch.Tensor` as the first two parameters; update the delegation call to pass X and y to fedprox_local_train.; [federated_engine.py:run_federated_experiment] Remove the \", \"PLAN_CRITIC [adaptive_fedprox.py:adaptive_fedprox_local_train]: The method uses a 'zero-cost dispersion heuristic' computed as `global_weights − client_weights`, but `client_weights` is the client's pre-training local state (identical to `global_weights` at round start after loading), so the deviation vector is identically zero on every round. `compute_adaptive_mu` then returns 0.0, collapsing AdaptiveFedProx to FedAvg (mu=0) rather than exhibiting distinct adaptive behavior. Fix: Replace the pre-training deviation heuristic with a post-training approach: after local training produces `trained_weights`, compute the deviation `d_k = trained_weights[k] − global_weights[k]`, collect deviations from all participating clients in a round, and call `compute_adaptive_mu(list_of_deviations, global_weights, beta)` to obtain a single round-level mu. Re-run local training with that mu. Pass this mu into `fedprox_local_train(X, y, trained_weights_as_client_weights, global_weights, mu, lr, epochs, seed)` for the actual proximal training. Alternatively, restructure to a two-phase approach where phase 1 runs without proximal term to measure dispersion and phase 2 re-trains with the adaptive mu. Change together: [federated_engine.py:run_federated_experiment] For the 'adaptive_fedprox' branch, call `adaptive_fedprox_local_train` with the corrected signature that accepts X, y; ensure the engine does not need its own _train_client_with_prox helper..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 6, \"cycle_index\": 7, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function's core algorithm depends on a quantity derived from the difference between two states (e.g. a dispersion or deviation measure), verify that both states are available and distinct at the point the computation occurs in the declared parameter set and execution order, because a difference between two identical values is always zero and silently collapses the algorithm into a simpler one, making the advertised behaviour unreachable."
     },
     {
       "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T10\", \"T2\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [data_generator.py > generate_clients]: The docstring promises 'The total number of samples across all returned dicts equals *n_samples*', but the empty-client fallback (lines ~60-62) appends a random index to a client's index list without removing that sample from another client's list, so the same global sample can appear in two clients and the total count excee\", \"CODE_AUDIT not_the_planned_method [fedprox.py > run_fedprox]: The docstring states 'the round is skipped: global weights remain unchanged and the previous round's loss is carried forward', but the code appends current_loss (initialized to inf, or the last computed loss which may already be from an earlier round) without any explicit carry-forward logic; on the very first round with zero active par\"], \"roles\": {\"T2\": \"module\", \"T10\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 1, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"fedprox.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [fedprox.py > run_fedprox]: The docstring states 'the round is skipped: global weights remain unchanged and the previous round's loss is carried forward', but the code appends current_loss (initialized to inf, or the last computed loss which may already be from an earlier round) without any explicit carry-forward logic; on the very first round with zero active participants the loss appended is float('inf') rather than a meaningful carried-forward value. Fix: When no clients participate, explicitly skip recording or carry forward the last valid loss; do not append float('inf') into the rounds_list as if it were a genuine round result. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 6, \"cycle_index\": 8, \"task_id\": \"T10\", \"target_node\": \"fedprox.py\"}",
-      "injected_rule": "When a docstring or stub comment describes a specific edge-case behaviour (e.g. 'when no participants are active, carry forward the previous loss'), implement that exact logic in the code body rather than letting a natural variable value or fallback silently produce a different result, because the planned interface's docstring is the authoritative contract the tests and downstream code rely on."
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T10\", \"T2\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [data_generation.py > generate_dataset]: The docstring promises samples are drawn from 'multivariate Gaussian class-conditional distributions', implying a shared or structured covariance, but the code calls `rng.standard_normal((...))` which always produces the identity covariance matrix, making the covariance univariate (independent equal-variance dimensions) reg\", \"CODE_AUDIT not_the_planned_method [adaptive_fedprox.py > adaptive_fedprox_local_train]: Phase 2 passes a clone of the pre-training client_weights to fedprox_local_train, whereas the planned interface specifies it should pass client_weights 'as set by the caller' (i.e. the original dict). Since phase 1 only loaded weights into a separate model without mutating client_weights, the clone is redundant\"], \"roles\": {\"T2\": \"module\", \"T10\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 5, \"after_repair\": 0, \"failed\": 4}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"adaptive_fedprox.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [adaptive_fedprox.py > adaptive_fedprox_local_train]: Phase 2 passes a clone of the pre-training client_weights to fedprox_local_train, whereas the planned interface specifies it should pass client_weights 'as set by the caller' (i.e. the original dict). Since phase 1 only loaded weights into a separate model without mutating client_weights, the clone is redundant; if fedprox_local_train were to modify the dict in-place, the original client_weights would be corrupted for the caller, unlike the planned behavior of passing it directly. Fix: Pass client_weights directly to fedprox_local_train (after inserting X and y keys) rather than creating an unnecessary clone, matching the planned interface which says 'delegates to fedprox_local_train with client_weights (which must contain reserved keys X and y as set by the caller)'. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 13, \"cycle_index\": 19, \"task_id\": \"T10\", \"target_node\": \"adaptive_fedprox.py\"}",
+      "injected_rule": "When a planned interface specifies what value or object to pass to a function, pass exactly that value as the contract describes, because the plan is the specification and a clone, wrapper or transformation the plan did not ask for is a deviation that tests may not catch."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"fedprox.py\"], \"examples\": [\"PLAN_CRITIC [fedprox.py:fedprox_local_train]: The implementation signature `fedprox_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, mu: float, lr: float, epochs: int, seed: int)` adds two parameters (X, y) beyond the 6 declared in `module.provides`. Consumer `federated_engine.py` dispatches all methods through a uniform call site (selecting by `method: str`); it would call FedAvg's `fedavg_local_train(client_weights, global_weights, lr, epochs, seed)` with 5 args but FedProx with 8 args, breaking the polymorphic dispatch pattern. Fix: Remove X and y from the implementation signature so it matches the declared provides signature exactly: `def fedprox_local_train(client_weights: dict, global_weights: dict, mu: float, lr: float, epochs: int, seed: int) -> dict:`. The FedProx-specific proximal penalty only needs `client_weights`, `global_weights`, and `mu` in addition to the shared arguments. Client data can be made accessible by having the orchestrator set client data on the LogisticRegressionModel instance or by storing it in the client_weights dict under a reserved key. Change together: [fedprox.py:fedprox_local_train] Change signature from `fedprox_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, mu: float, lr: float, epochs: int, seed: int)` to `fedprox_local_train(client_weights: dict, global_weights: dict, mu: float, lr: float, epochs: int, seed: int)` to match the declared provides. Update \", \"PLAN_CRITIC [fedprox.py:fedprox_local_train]: fedprox_local_train declares `client_weights: dict` as \\\"a dict mapping parameter names … to torch.Tensor values\\\" — a flat weight dict — but the FedProx proximal penalty (mu/2)*||w - w_global||^2 requires computing the gradient of this penalty w.r.t. the trainable parameters with respect to global_weights. The module depends only on logistic_model.py, whose LogisticRegressionModel has no attribute or method that enables computing gradients of an arbitrary external loss; the model wraps parameters inside torch.nn.Module, and the flat weight dict cannot be directly tied to the module's autograd graph for backpropagation of the proximal term. There is no way, as designed, to implement the FedProx proximal regularization within the existing interfaces. Fix: Add a `proximal_loss_weight(global_weights: dict) -> torch.Tensor` method (or a module-level `proximal_loss_fn(global_weights: dict) -> callable` function) to logistic_model.py so that LogisticRegressionModel exposes enough surface (e.g., a method that adds (mu/2)*||theta - w_global||^2 to any backward pass) for fedprox_local_train to implement the proximal penalty. Alternatively, if the coder is expected to replicate the logistic regression layer directly inside fedprox_local_train using raw torch tensors (without depending on LogisticRegressionModel for training), remove logistic_model.py from depends_on — but the cleaner design is to expose a proximal-loss hook on the dependency \", \"PLAN_CRITIC [experiment.py:main]: The docstring states mu is included only for 'fedprox_fixed' rows and taken from MU_VALUES[0], but parameters.py defines MU_VALUES as (0.01, 0.1) and the academic_blueprint.baseline_comparison declares 'FedProx ze stałym µ ∈ {0.01, 0.1}' — both mu values should be tested. Using only MU_VALUES[0] means the second baseline mu=0.1 is never run, so the declared comparison is incomplete. Fix: Change experiment.py:main to iterate over all values in MU_VALUES for the 'fedprox' method, producing rows with setting keys like 'alpha=0.1;straggler_rate=0.25;mu=0.01' and 'alpha=0.1;straggler_rate=0.25;mu=0.1', mapping both to method label 'fedprox_fixed' in the CSV (or use distinct labels 'fedprox_fixed_mu0.01' and 'fedprox_fixed_mu0.1'). Update the docstring accordingly. Change together: [figures.py:create_figures] The figures docstring already references 'FedProx mu=0.01, FedProx mu=0.1' as separate methods; ensure the parsing of the method/setting columns distinguishes the two FedProx variants correctly..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 11, \"cycle_index\": 12, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you design a function signature for a module whose consumers share a common polymorphic dispatch or uniform call site, check that every variant's signature matches the parameter set declared in `provides` (plus any variant-specific additions documented as such), and that no variant introduces parameters the shared dispatch mechanism would not know how to supply, because a signature that diverges from the declared contract or from the call pattern breaks polymorphism at the consumer boundary."
+    },
+    {
+      "agent": "plan_outline",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:0\", \"outline:13\"], \"examples\": [\"PLAN_CRITIC [adaptive_fedprox.py]: The thesis statement and hypothesis center on AdaptiveFedProx adapting mu per client based on gradient dispersion, yet the module only provides `adaptive_fedprox_local_train` and `adaptive_fedprox_aggregate` — no function is promised for computing or adapting mu from gradient information. The experiment cannot call the core mechanism. Fix: Add a promise such as `compute_adaptive_mu(client_gradients: list, global_weights: dict, beta: float) -> float` (or similar) to `adaptive_fedprox.py`'s provides list, so that the mu-adaptation logic is a callable unit that `federated_engine.py` can invoke. Change together: [federated_engine.py] If the engine calls the mu-adaptation function directly rather than through `adaptive_fedprox_local_train`, add `adaptive_fedprox.py` to its provides consumption (already a dependency, no new depends_on needed)..\", \"PLAN_CRITIC [federated_engine.py]: `run_federated_experiment` returns only `-> dict` with no documented structure for the metrics listed in `academic_blueprint.metrics` (test_accuracy, accuracy_std, rounds_to_target). The entrypoint in `experiment.py` cannot know what keys to extract and write into `results.csv` without a guaranteed schema. Fix: Expand the return-type hint or add a named promise documenting the expected keys, e.g. `run_federated_experiment(method: str, alpha: float, straggler_rate: float, seed: int) -> dict` where the dict is documented (via a module-level constant or docstring promise) to contain at minimum `{'test_accuracy': float, 'accuracy_std': float, 'rounds_to_target': int|None, 'round_accuracies': list[float]}`. Change together: [experiment.py] Ensure `main()` reads the documented keys and writes them into `results.csv` columns `method,metric,value`..\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: The outline has 11 sections total across 5 chapters; `sections_guidance` for the IEEE conference paper format indicates 16–20 sections. The thesis will be significantly thin with only 11 sections — several chapters have substantive content that is collapsed into overly broad sections. Fix: Expand the chapter plans to reach at least 16 sections. Specifically: (1) Introduction — add a third section 'Related Work Context and Paper Structure' covering the roadmap and positioning. (2) Related Work — add sections 'FedProx and Proximal Regularization', 'Straggler Resilience Techniques', 'Client Selection and Aggregation Robustness'. (3) Methodology — add 'Baseline Methods: FedAvg and FedProx' as a standalone section, and 'Statistical Evaluation Protocol'. (4) Results — add 'Comparison with Fixed-µ FedProx', 'Statistical Significance Analysis', and 'Summary of Key Findings'. (5) Conclusions — add a 'Summary of Contributions' section.\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 14, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you declare a module's `provides` or a chapter plan, verify that every mechanism the thesis statement and hypothesis rely on appears as a named entry in `provides` with its full signature and that every metric named in `academic_blueprint.metrics` is documented in the return structure of the module the entrypoint depends on, and that the total number of sections across all chapters matches the lower bound for the document format, because the critic blocks the outline when a core mechanism has no callable promise, a return type lacks a documented schema for its consumers, or the section count falls below the format's minimum."
     },
     {
       "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"pytest:AssertionError\", \"occurrences\": 2, \"tasks\": [\"T11\", \"T3\"], \"examples\": [\"Pytest failure: .....F......                                                                                                                                                                                                                                                                                         [100%]\\n====================================================================================\", \"Pytest failure: ..........F...                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\"], \"roles\": {\"T3\": \"test\", \"T11\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 1, \"after_repair\": 3, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_data_generator.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ..........F...                                                                                                                                                                                                                                                                                       [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n______________________________________________________________________________________________________________ TestGenerateClients.test_every_client_gets_at_least_one_sample_with_low_alpha ______________________________________________________________________________________________________________\\ntests\\\\test_data_generator.py:96: in test_every_client_gets_at_least_one_sample_with_low_alpha\\n    assert n_samples_client >= 1, f'Client {i} received 0 samples with very low alpha'\\nE   AssertionError: Client 0 received 0 samples with very low alpha\\nE   assert 0 >= 1\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_data_generator.py::TestGenerateClients::test_every_client_gets_at_least_one_sample_with_low_alpha - AssertionError: Client 0 received 0 samples with very low alpha\\n1 failed, 13 passed in 0.12s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 5, \"cycle_index\": 17, \"task_id\": \"T3\", \"target_node\": \"tests/test_data_generator.py\"}",
-      "injected_rule": "When a test asserts that every element of a group (client, class, bucket) meets a condition, verify that the generated data actually guarantees per-element coverage of that condition under the seed constant, because random or stochastic generation may not produce the required samples for every element and the assertion will fail intermittently or permanently unless the test constrains the generation parameters or relaxes the per-element guarantee to an aggregate one."
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D1_2\", \"T7\"], \"examples\": [\"Pytest failure: ...F.........                                                                                                                                                                                                                                                                                        [100%]\\n====================================================================================\", \"Pytest failure: ....F...........                                                                                                                                                                                                                                                                                     [100%]\\n====================================================================================\"], \"roles\": {\"T7\": \"test\", \"D1_2\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 4, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_fedavg.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ....F...........                                                                                                                                                                                                                                                                                     [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n____________________________________________________________________________________________________________________ TestFedavgLocalTrain.test_different_seed_gives_different_weights _____________________________________________________________________________________________________________________\\ntests\\\\test_fedavg.py:89: in test_different_seed_gives_different_weights\\n    assert not torch.allclose(\\nE   assert not True\\nE    +  where True = <built-in method allclose of type object at 0x00007FF98AED97C0>(tensor([[-0.3048, -0.1762,  0.3120,  0.0246, -0.0318],\\\\n        [ 0.2268,  0.1768, -0.1751, -0.1809, -0.1134],\\\\n        [ 0.0779, -0.0007, -0.1370,  0.1563,  0.1452]]), tensor([[-0.3048, -0.1762,  0.3120,  0.0246, -0.0318],\\\\n        [ 0.2268,  0.1768, -0.1751, -0.1809, -0.1134],\\\\n        [ 0.0779, -0.0007, -0.1370,  0.1563,  0.1452]]))\\nE    +    where <built-in method allclose of type object at 0x00007FF98AED97C0> = torch.allclose\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_fedavg.py::TestFedavgLocalTrain::test_different_seed_gives_different_weights - assert not True\\n1 failed, 15 passed in 3.34s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 6, \"cycle_index\": 32, \"task_id\": \"D1_2\", \"target_node\": \"tests/test_fedavg.py\"}",
+      "injected_rule": "When asserting that two runs or initialisations produce different results, set the random seed explicitly before each run so the outputs are independently reproducible, then assert the difference; never assume that changing a seed argument will alter an output without confirming that the seed is actually applied before the code that consumes randomness executes, because a seed change that is never consumed leaves the output identical and the difference assertion fails."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:RuntimeError\", \"occurrences\": 2, \"tasks\": [\"D1_4\", \"T9\"], \"examples\": [\"Pytest failure: FF..FF.......                                                                                                                                                                                                                                                                                        [100%]\\n====================================================================================\", \"Pytest failure: FF.FFF.......                                                                                                                                                                                                                                                                                        [100%]\\n====================================================================================\"], \"roles\": {\"T9\": \"test\", \"D1_4\": \"test\"}, \"role_record\": {\"module\": {\"first_try\": 8, \"after_repair\": 1, \"failed\": 7}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"fedprox.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: FF.FFF.......                                                                                                                                                                                                                                                                                        [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_______________________________________________________________________________________________________________________ TestFedproxLocalTrain.test_returns_dict_with_required_keys ________________________________________________________________________________________________________________________\\ntests\\\\test_fedprox.py:29: in test_returns_dict_with_required_keys\\n    result = fedprox_local_train(X, y, cw, gw, mu=0.1, lr=0.01, epochs=2, seed=42)\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nfedprox.py:17: in fedprox_local_train\\n    param.copy_(client_weights[name])\\nE   RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\n________________________________________________________________________________________________________________________ TestFedproxLocalTrain.test_n_samples_matches_input_shape _________________________________________________________________________________________________________________________\\ntests\\\\test_fedprox.py:38: in test_n_samples_matches_input_shape\\n    result = fedprox_local_train(X, y, cw, gw, mu=0.1, lr=0.01, epochs=1, seed=7)\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nfedprox.py:17: in fedprox_local_train\\n    param.copy_(client_weights[name])\\nE   RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\n____________________________________________________________________________________________________________________________ TestFedproxLocalTrain.test_determinism_same_seed _____________________________________________________________________________________________________________________________\\ntests\\\\test_fedprox.py:55: in test_determinism_same_seed\\n    r1 = fedprox_local_train(X, y, cw, gw, mu=0.1, lr=0.01, epochs=3, seed=99)\\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nfedprox.py:17: in fedprox_local_train\\n    param.copy_(client_weights[name])\\nE   RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\n______________________________________________________________________________________________________________________ TestFedproxLocalTrain.test_proximal_term_pulls_toward_global _______________________________________________________________________________________________________________________\\ntests\\\\test_fedprox.py:71: in test_proximal_term_pulls_toward_global\\n    result_low = fedprox_local_train(X, y, cw, gw, mu=0.001, lr=0.1, epochs=5, seed=1)\\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nfedprox.py:17: in fedprox_local_train\\n    param.copy_(client_weights[name])\\nE   RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\n______________________________________________________________________________________________________________________ TestFedproxLocalTrain.test_weights_are_changed_after_training ______________________________________________________________________________________________________________________\\ntests\\\\test_fedprox.py:85: in test_weights_are_changed_after_training\\n    result = fedprox_local_train(X, y, cw, gw, mu=0.01, lr=0.1, epochs=5, seed=10)\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nfedprox.py:17: in fedprox_local_train\\n    param.copy_(client_weights[name])\\nE   RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\n============================================================================================================================================ warnings summary =============================================================================================================================================\\nadk/workspace/benchmarks/_evolved_adk_state/04_federated_learning/workspace/tests/test_fedprox.py::TestFedproxLocalTrain::test_returns_dict_with_required_keys\\nadk/workspace/benchmarks/_evolved_adk_state/04_federated_learning/workspace/tests/test_fedprox.py::TestFedproxLocalTrain::test_n_samples_matches_input_shape\\nadk/workspace/benchmarks/_evolved_adk_state/04_federated_learning/workspace/tests/test_fedprox.py::TestFedproxLocalTrain::test_determinism_same_seed\\nadk/workspace/benchmarks/_evolved_adk_state/04_federated_learning/workspace/tests/test_fedprox.py::TestFedproxLocalTrain::test_proximal_term_pulls_toward_global\\nadk/workspace/benchmarks/_evolved_adk_state/04_federated_learning/workspace/tests/test_fedprox.py::TestFedproxLocalTrain::test_weights_are_changed_after_training\\n  D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\.venv\\\\Lib\\\\site-packages\\\\torch\\\\nn\\\\modules\\\\linear.py:124: UserWarning: Initializing zero-element tensors is a no-op\\n    init.kaiming_uniform_(self.weight, a=math.sqrt(5))\\n\\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_fedprox.py::TestFedproxLocalTrain::test_returns_dict_with_required_keys - RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\nFAILED tests\\\\test_fedprox.py::TestFedproxLocalTrain::test_n_samples_matches_input_shape - RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\nFAILED tests\\\\test_fedprox.py::TestFedproxLocalTrain::test_determinism_same_seed - RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\nFAILED tests\\\\test_fedprox.py::TestFedproxLocalTrain::test_proximal_term_pulls_toward_global - RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\nFAILED tests\\\\test_fedprox.py::TestFedproxLocalTrain::test_weights_are_changed_after_training - RuntimeError: The size of tensor a (0) must match the size of tensor b (3) at non-singleton dimension 1\\n5 failed, 8 passed, 5 warnings in 2.12s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 26, \"cycle_index\": 33, \"task_id\": \"D1_4\", \"target_node\": \"tests/test_fedprox.py\"}",
+      "injected_rule": "When loading a state dict into a freshly constructed model, instantiate the model with the exact tensor shapes the state dict keys expect (inspect the state dict's shapes or the original model's definition), because a model whose layers default to zero-element dimensions (e.g. passing only one argument to nn.Linear) will produce parameters that cannot be matched against the incoming weights."
     }
   ],
   "category_log": [
@@ -37,25 +52,55 @@
       "cycle": 2,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "local_trainer.py"
+      "task_id": "fedavg.py"
     },
     {
       "cycle": 3,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "server.py"
+      "task_id": "adaptive_fedprox.py"
     },
     {
       "cycle": 4,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "server.py"
+      "task_id": "federated_engine.py"
     },
     {
       "cycle": 5,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "fedavg.py"
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 6,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "fedprox.py"
+    },
+    {
+      "cycle": 7,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "adaptive_fedprox.py"
+    },
+    {
+      "cycle": 8,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "federated_engine.py"
+    },
+    {
+      "cycle": 9,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "figures.py"
+    },
+    {
+      "cycle": 10,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "fedprox.py"
     },
     {
       "cycle": 1,
@@ -77,299 +122,392 @@
     },
     {
       "cycle": 4,
-      "agent": "seed_tester",
-      "category": "audit:test_fits_code",
-      "task_id": "T7"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T6"
     },
     {
       "cycle": 5,
       "agent": "seed_coder",
-      "category": "audit:test_data_leak",
-      "task_id": "T8"
+      "category": "spec",
+      "task_id": "T6"
     },
     {
       "cycle": 6,
-      "agent": "seed_tester",
-      "category": "audit:test_fits_code",
-      "task_id": "T9"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T6"
     },
     {
       "cycle": 7,
       "agent": "seed_coder",
-      "category": "audit:metric_mismatch",
-      "task_id": "T10"
+      "category": "pytest:RuntimeError",
+      "task_id": "T9"
     },
     {
       "cycle": 8,
       "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T10"
+      "category": "pytest:RuntimeError",
+      "task_id": "T9"
     },
     {
       "cycle": 9,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "T11"
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T9"
     },
     {
       "cycle": 10,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T12"
+      "category": "pytest:RuntimeError",
+      "task_id": "T9"
     },
     {
       "cycle": 11,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T12"
+      "category": "audit:metric_mismatch",
+      "task_id": "T14"
     },
     {
       "cycle": 12,
       "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T12"
+      "category": "audit:metric_mismatch",
+      "task_id": "T14"
     },
     {
       "cycle": 13,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T16"
-    },
-    {
-      "cycle": 14,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T16"
-    },
-    {
-      "cycle": 15,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T16"
-    },
-    {
-      "cycle": 16,
-      "agent": "seed_tester",
-      "category": "spec",
-      "task_id": "T3"
-    },
-    {
-      "cycle": 17,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "T3"
-    },
-    {
-      "cycle": 18,
-      "agent": "seed_coder",
-      "category": "run:ValueError",
-      "task_id": "T13"
-    },
-    {
-      "cycle": 19,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T13"
-    },
-    {
-      "cycle": 20,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T17"
-    },
-    {
-      "cycle": 21,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T17"
-    },
-    {
-      "cycle": 22,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T17"
-    },
-    {
-      "cycle": 23,
       "agent": "seed_writer",
       "category": "generic",
       "task_id": "T18"
     },
     {
+      "cycle": 14,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R2_1"
+    },
+    {
       "cycle": 24,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R1_2"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R2_1"
     },
     {
       "cycle": 25,
-      "agent": "seed_writer",
-      "category": "generic",
+      "agent": "seed_coder",
+      "category": "spec",
       "task_id": "R2_1"
     },
     {
       "cycle": 26,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "R2_1"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R3_1"
     },
     {
       "cycle": 27,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "R2_1"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R3_1"
     },
     {
       "cycle": 28,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "R2_2"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R3_1"
     },
     {
       "cycle": 29,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "R2_2"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R4_1"
     },
     {
       "cycle": 30,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "R2_2"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R4_1"
     },
     {
       "cycle": 31,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "R2_3"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 11,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "fedprox.py"
+    },
+    {
+      "cycle": 12,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 13,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "figures.py"
+    },
+    {
+      "cycle": 14,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:13"
     },
     {
       "cycle": 32,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "V1_3"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_2"
     },
     {
       "cycle": 33,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "V1_4"
+      "agent": "seed_coder",
+      "category": "pytest:RuntimeError",
+      "task_id": "D1_4"
     },
     {
       "cycle": 34,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "V1_4"
+      "agent": "seed_coder",
+      "category": "pytest:RuntimeError",
+      "task_id": "D1_4"
     },
     {
       "cycle": 35,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "V1_4"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_5"
     },
     {
       "cycle": 36,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R4_3"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_5"
     },
     {
       "cycle": 37,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R4_3"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_5"
     },
     {
       "cycle": 38,
-      "agent": "seed_writer_technical_writer",
-      "category": "harness",
-      "task_id": "R5_1"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_9"
     },
     {
       "cycle": 39,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R5_2"
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "D1_10"
     },
     {
       "cycle": 40,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R5_2"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_10"
     },
     {
       "cycle": 41,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R5_3"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_10"
     },
     {
       "cycle": 42,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "R5_3"
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R5_1"
     },
     {
       "cycle": 43,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "Q2_THESIS"
+      "agent": "seed_coder",
+      "category": "pytest:RuntimeError",
+      "task_id": "D1_6"
     },
     {
       "cycle": 44,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "Q2_THESIS"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_6"
     },
     {
       "cycle": 45,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "Q2_THESIS"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_6"
     },
     {
       "cycle": 46,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "Q3_THESIS"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_6"
     },
     {
       "cycle": 47,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "Q3_THESIS"
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_7"
     }
   ],
   "rules": [
     {
       "agent": "plan_module",
-      "rule": "When a function's parameters receive data that upstream modules produce and downstream modules consume, trace the full data flow — from the producer's actual return type through any intermediate collection or iteration to the consumer's call-site — and design the signature and docstring to match the shape that consumers will actually pass, because the annotation on a parameter is a contract the caller must satisfy and a mismatch between the declared shape and the shape produced upstream forces every consumer to guess or transform.",
+      "rule": "When a function's docstring describes a computation that the caller must supply data for (e.g. training on local data), trace every input that computation requires back to the function's own parameters before finalising the signature: if the docstring says the function trains, fits, or evaluates on data, verify that data arrives as an explicit parameter, because a docstring that names a dependency the signature does not carry is an incomplete contract the consumer will trip over. Similarly, when a function's purpose depends on a quantity produced by a later step that same function gates, resolve the ordering before writing the docstring: the docstring must describe a feasible sequence of operations given only the declared parameters and what they provide.",
       "category": "critic",
       "cycle": 3
     },
     {
       "agent": "plan_module",
-      "rule": "When you annotate a parameter or return type, verify that the annotation syntax is valid at runtime in plain Python (e.g. lowercase built-in generics like `list[...]` are not subscriptable before Python 3.9 without `from __future__ import annotations`), and either add the required future-import or use an unadorned container type such as plain `list` or `dict`, because an annotation that raises `TypeError` at definition time breaks every module that imports it, regardless of correctness of the design.",
+      "rule": "When a docstring enumerates string values that a function accepts or dispatches on (method names, mode flags, variant labels), cross-check every such value against the set the signature or the dispatch logic actually permits, and distinguish clearly between internal argument values and external or output labels, because a value named in a docstring that the function's own dispatch would reject at runtime is a contract contradiction the consumer discovers only after implementing.",
       "category": "critic",
       "cycle": 5
     },
     {
-      "agent": "seed_tester",
-      "rule": "When a documented precondition or behavioural claim can be satisfied by more than one code path (e.g. an early-return guard, a skipped iteration, or a secondary side effect), write a test that isolates the specific condition under test by providing inputs that bypass unrelated guards and ensure the targeted logic is actually exercised, because a test that passes for the wrong reason does not verify the contract.",
-      "category": "audit:test_fits_code",
-      "cycle": 6
+      "agent": "plan_module",
+      "rule": "When a function's core algorithm depends on a quantity derived from the difference between two states (e.g. a dispersion or deviation measure), verify that both states are available and distinct at the point the computation occurs in the declared parameter set and execution order, because a difference between two identical values is always zero and silently collapses the algorithm into a simpler one, making the advertised behaviour unreachable.",
+      "category": "critic",
+      "cycle": 7
     },
     {
       "agent": "seed_coder",
-      "rule": "When a docstring or stub comment describes a specific edge-case behaviour (e.g. 'when no participants are active, carry forward the previous loss'), implement that exact logic in the code body rather than letting a natural variable value or fallback silently produce a different result, because the planned interface's docstring is the authoritative contract the tests and downstream code rely on.",
+      "rule": "When a planned interface specifies what value or object to pass to a function, pass exactly that value as the contract describes, because the plan is the specification and a clone, wrapper or transformation the plan did not ask for is a deviation that tests may not catch.",
       "category": "audit:not_the_planned_method",
-      "cycle": 8
+      "cycle": 19
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When you design a function signature for a module whose consumers share a common polymorphic dispatch or uniform call site, check that every variant's signature matches the parameter set declared in `provides` (plus any variant-specific additions documented as such), and that no variant introduces parameters the shared dispatch mechanism would not know how to supply, because a signature that diverges from the declared contract or from the call pattern breaks polymorphism at the consumer boundary.",
+      "category": "critic",
+      "cycle": 12
+    },
+    {
+      "agent": "plan_outline",
+      "rule": "When you declare a module's `provides` or a chapter plan, verify that every mechanism the thesis statement and hypothesis rely on appears as a named entry in `provides` with its full signature and that every metric named in `academic_blueprint.metrics` is documented in the return structure of the module the entrypoint depends on, and that the total number of sections across all chapters matches the lower bound for the document format, because the critic blocks the outline when a core mechanism has no callable promise, a return type lacks a documented schema for its consumers, or the section count falls below the format's minimum.",
+      "category": "critic",
+      "cycle": 14
     },
     {
       "agent": "seed_tester",
-      "rule": "When a test asserts that every element of a group (client, class, bucket) meets a condition, verify that the generated data actually guarantees per-element coverage of that condition under the seed constant, because random or stochastic generation may not produce the required samples for every element and the assertion will fail intermittently or permanently unless the test constrains the generation parameters or relaxes the per-element guarantee to an aggregate one.",
-      "category": "pytest:AssertionError",
-      "cycle": 17
+      "rule": "When asserting that two runs or initialisations produce different results, set the random seed explicitly before each run so the outputs are independently reproducible, then assert the difference; never assume that changing a seed argument will alter an output without confirming that the seed is actually applied before the code that consumes randomness executes, because a seed change that is never consumed leaves the output identical and the difference assertion fails.",
+      "category": "pytest:assert",
+      "cycle": 32
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When loading a state dict into a freshly constructed model, instantiate the model with the exact tensor shapes the state dict keys expect (inspect the state dict's shapes or the original model's definition), because a model whose layers default to zero-element dimensions (e.g. passing only one argument to nn.Linear) will produce parameters that cannot be matched against the incoming weights.",
+      "category": "pytest:RuntimeError",
+      "cycle": 33
+    }
+  ],
+  "compactions": [
+    {
+      "agent": "plan_module",
+      "cycle": 1,
+      "rules_consolidated_count": 4,
+      "consolidated_rules": [
+        "When a function's docstring describes a computation that the caller must supply data for (e.g. training on local data), trace every input that computation requires back to the function's own parameters before finalising the signature: if the docstring says the function trains, fits, or evaluates on data, verify that data arrives as an explicit parameter, because a docstring that names a dependency the signature does not carry is an incomplete contract the consumer will trip over. Similarly, when a function's purpose depends on a quantity produced by a later step that same function gates, resolve the ordering before writing the docstring: the docstring must describe a feasible sequence of operations given only the declared parameters and what they provide.",
+        "When a docstring enumerates string values that a function accepts or dispatches on (method names, mode flags, variant labels), cross-check every such value against the set the signature or the dispatch logic actually permits, and distinguish clearly between internal argument values and external or output labels, because a value named in a docstring that the function's own dispatch would reject at runtime is a contract contradiction the consumer discovers only after implementing.",
+        "When a function's core algorithm depends on a quantity derived from the difference between two states (e.g. a dispersion or deviation measure), verify that both states are available and distinct at the point the computation occurs in the declared parameter set and execution order, because a difference between two identical values is always zero and silently collapses the algorithm into a simpler one, making the advertised behaviour unreachable.",
+        "When you design a function signature for a module whose consumers share a common polymorphic dispatch or uniform call site, check that every variant's signature matches the parameter set declared in `provides` (plus any variant-specific additions documented as such), and that no variant introduces parameters the shared dispatch mechanism would not know how to supply, because a signature that diverges from the declared contract or from the call pattern breaks polymorphism at the consumer boundary."
+      ],
+      "dropped_ineffective": [
+        {
+          "rule": "When a function's docstring describes a computation that the caller must supply data for (e.g. training on local data), trace every input that computation requires back to the function's own parameters before finalising the signature: if the docstring says the function trains, fits, or evaluates on data, verify that data arrives as an explicit parameter, because a docstring that names a dependency the signature does not carry is an incomplete contract the consumer will trip over. Similarly, when a function's purpose depends on a quantity produced by a later step that same function gates, resolve the ordering before writing the docstring: the docstring must describe a feasible sequence of operations given only the declared parameters and what they provide.",
+          "category": "critic",
+          "before": 2,
+          "after": 9,
+          "cycles_after": 9
+        },
+        {
+          "rule": "When a docstring enumerates string values that a function accepts or dispatches on (method names, mode flags, variant labels), cross-check every such value against the set the signature or the dispatch logic actually permits, and distinguish clearly between internal argument values and external or output labels, because a value named in a docstring that the function's own dispatch would reject at runtime is a contract contradiction the consumer discovers only after implementing.",
+          "category": "critic",
+          "before": 4,
+          "after": 7,
+          "cycles_after": 7
+        },
+        {
+          "rule": "When a function's core algorithm depends on a quantity derived from the difference between two states (e.g. a dispersion or deviation measure), verify that both states are available and distinct at the point the computation occurs in the declared parameter set and execution order, because a difference between two identical values is always zero and silently collapses the algorithm into a simpler one, making the advertised behaviour unreachable.",
+          "category": "critic",
+          "before": 6,
+          "after": 5,
+          "cycles_after": 5
+        }
+      ],
+      "invariants": [
+        "When a module declares a polymorphic or uniform dispatch interface, every variant's signature must match the parameter set declared in the provides hint (plus any variant-specific additions documented as such), and no variant may introduce parameters the shared dispatch mechanism would not know how to supply, because a signature that diverges from the declared contract or from the call pattern breaks polymorphism at the consumer boundary."
+      ]
     }
   ]
 }

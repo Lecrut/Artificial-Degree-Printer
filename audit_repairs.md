@@ -7097,3 +7097,45 @@ Najczęstsze odrzucenia: 01 — `\ref_ast{game/constants.py:BOARD_SIZE}` (plik n
 ## §LXIX.3. Otwarte
 - **`find` pisarza nie trafia w źródło** (wznowienie 02, 13.12): cytaty z uwag recenzenta końcowego pochodzą z pracy skompilowanej (`6 [masakuna2024impact]` zamiast `\ref_lit{masakuna2024impact:1}`), a pisarz gubi `*…*`. Dla próśb autora naprawione (`source_passage`, wyżej); uwagi recenzenta końcowego — nadal otwarte.
 - 01: pisarz powtarza ten sam nieistniejący cel `\ref_ast` mimo podpowiedzi najbliższych celów.
+
+# §LXX. Wznowienia 01 i 02 z recenzją autora (13.12) (2026-12-13)
+
+## §LXX.1. Diagnoza (`scripts/review_findings.py`, `events.jsonl`)
+- **01** (13:22–15:02, już z `author_requests.py`): 22 zadania P, 9 zrobionych (wszystkie w rozdz. 1, 2, 5 — zweryfikowanych przed wznowieniem), 13 nieudanych, 12× `AUTHOR_REQUEST_NOT_APPLIED` — wszystkie w rozdz. 3 i 4; koniec `RUN_STOPPED` (`ch3`, `ch3.2`) po rundach R9–R11 bez powodzenia.
+- **Przyczyna: edytor dublował podrozdziały.** Rozdział 3 w 01: 51 nagłówków, 12,6k słów (w `320e909`: 7 nagłówków, 7k), każdy podrozdział 2–3 razy. `doc_editor`: podrozdział `### 3.1` kończył się na dowolnym `###`, więc nienumerowany `### Przestrzeń akcji` w treści ucinał go tam i każde przepisanie zostawiało stary ogon pod nowym tekstem. Skutki w 01: 76 odrzuceń „occurs 2 times”, `existing_content` ~35k znaków, 16 odpowiedzi uciętych przy 25k, 26 „drops the heading” (zdublowany nagłówek). W 04 też są nienumerowane `###`.
+- `find` nietrafiony: ze 164 różnych w 01 aż 128 to parafrazy / chińskie tokeny; normalizacja `\\` i spacji uratowałaby 10 — dopasowanie przybliżone się nie opłaca. `find` liczony w całym `thesis.md`, nie w podrozdziale wywołania.
+- Triage: „za mało schematów i rysunków” → 5 zadań pisarza (po jednym na rozdział, reguła „styl całej pracy”); „rysunki… poziome linie” → pisarz rozdz. 4, choć to `figures.py` — triage dostawał same nazwy modułów. Pisarz dorabia TikZ (12 → 22 `tikzpicture`); 01 bez PDF 12.12 i 13.12, bez zdarzenia o porażce kompilacji.
+- Preferencje autora powtarzają się w 01 i 02 (forma bezosobowa, bez „w rozdziale N”, bez plików/CSV, parametr słowami, „(ang. …)”); „w rozdziale N”: 7 → 9 (01), 9 → 10 (02). `AUTHOR_GUIDANCE_KEPT` = 0 i brak ewolucji z uwag — oba wznowienia sprzed tych zmian.
+- 02, recenzja końcowa: rundy 4–5 72 → 91 uwag, `language_error` 21 → 36, `contradicts_results` 5 → 19, `THESIS_ACCEPTED_OVER_REVIEW`.
+
+## §LXX.2. Wdrożone 13.12
+- **Granice podrozdziału** (`doc_editor._SECTION_END`): `### N.k` kończy się na następnym `### N.k` albo `## `; nienumerowany `###` w treści podrozdziału → `####` (`_demote_unnumbered_h3`). Przepisanie podrozdziału usuwa ogony zostawione wcześniej (sprawdzone na kopii rozdz. 3 z 01: 7 nagłówków w 3.1 → 1).
+- **`find` w podrozdziale wywołania** (`apply_text_edits(…, part)`, `doc_editor.section_span`): w wywołaniu „revises ONLY section N.k” edycje szukane i liczone tylko w nim; komunikat „is not in section N.k”. Zadania bez podrozdziału (krytyk poprawiający wskaźniki w innym rozdziale) bez zmian.
+- **Druga próba prośby autora przepisuje podrozdział w całości** (`texts.author_task_retry`: bez `edits`, Form B; `AUTHOR_EDITED_SECTION` pomijane przy `author_retry`). `author_edited` tylko dla podrozdziałów ze zmianami autora (Z), nie każdego dotkniętego zadaniem P — dotąd taki podrozdział był na zawsze „tylko edycje”.
+- **Triage zna role modułów z H** (`pause.module_roles`): moduł `plots` — „Draws every figure… (figures/*.png)”, wejście — „Runs the experiment and writes results.csv”, reszta — opis wierzchołka. Prompt: defekt rysunku → `code_bug` na module rysującym, nowy wykres → `change_method` tam; schemat metody → jeden rozdział, który ją opisuje; uwaga o całej pracy, która nie jest stylem → tylko tam, gdzie dotyczy.
+- Testy: `test_ast_and_document_editing` (dwa: nienumerowany nagłówek, stare ogony), `test_revision_by_section` (zakres `find`, ponowienie w całości), `test_author_requests` (role modułów).
+
+## §LXX.3. Otwarte
+- Podrozdziały 3.x w 01 mają 15–25k znaków; przepisanie w całości może dobić do limitu odpowiedzi 25k, jeśli pisarz nie usunie powtórzeń.
+- Do decyzji: kto rysuje schematy metody (pisarz w TikZ / rysunki z kodu / osobny agent); czy `author_guidance.json` przechodzi między przebiegami.
+- Zdarzenie o nieudanej kompilacji PDF i metryki w `scorecard.py` (prośby autora zastosowane/nieudane na rozdział, zdublowane nagłówki).
+- Styl autora sprawdzany kodem („w rozdziale \d”, pliki w tekście).
+
+# §LXXI. Akapity, dług rozdziału, rysunki w H, krytyk prośby, filtr recenzji, PDF z błędnym rozdziałem (2026-12-13)
+
+Na podstawie §LXX. Pominięte świadomie: podrozdziały jako osobne pliki (duża zmiana całego toru tekstu; wracamy, jeśli akapity nie wystarczą).
+
+## §LXXI.1. Wdrożone
+- **Poprawki po numerach akapitów** (`tools/building/paragraphs.py`): w wywołaniu rewizji podrozdziału pisarz widzi `[¶n] …` (`builder.with_numbered_section`, tylko przy `revision`) i oddaje `{"paragraph": n, "text"}` (zamiana; pusty tekst usuwa) albo `{"after": n, "text"}` (wstawienie, `after: 0` na początek). Środowisko LaTeX, blok ``` i `$$` to jeden akapit; nagłówek to osobny akapit i nie może zniknąć. `apply_text_edits` stosuje je w podrozdziale wywołania (bez podrozdziału — odrzucone, `texts.paragraph_edit_without_section`); `find`/`replace` dalej działa, znaczniki `[¶n]` skopiowane przez pisarza są usuwane (`unmarked`). Prompt `seed_writer.md` (Form C), mock pisarza (naprawa F2 po numerze).
+- **Dług rozdziału** (`Vertex.debt`, `document_audit._settle_chapter_debt`): zadanie rozdziału zapisuje jego uwagi w H; prośba autora jest oceniana tylko po tym, co dodała — odziedziczone uwagi idą do ostrzeżeń (`AUTHOR_TASK_INHERITED`), a rozdział nie jest `verified`, dopóki dług stoi (`schedule._on_task_result`). Dług maleje o to, co prośba poprawiła po drodze.
+- **Rysunki jako wierzchołki H** (`Hypergraph.set_figures`, `figures()`, `output_producer` przez I): po danych (`spec_gate._record_data_produced`, `observe.drawn_figures`) każdy `figures/*.png` jest wierzchołkiem `figure`, członkiem O w `I:<moduł plots>`. Triage dostaje `figures` (rysunek → moduł), może wskazać `where: figures/<plik>`; `pause.on_drawing_module` przenosi to na moduł rysujący (`texts.on_figure`). Lista rysunków pisarza też z `drawn_figures`.
+- **Krytyk prośby autora** (`agents/verification/author_request_critic.md`, `author_requests._author_request_unmet`): po przejściu wszystkich kontroli zadanie `by_author` bez `author_changes` (komentarz, uwaga) — LRM czyta prośbę i podrozdziały (≤ 20k znaków) i mówi `applied`/`missing`; niespełniona → `AUTHOR_REQUEST_UNMET: …` jako uwaga weryfikacji. Zdarzenia `AUTHOR_REQUEST_CHECKED` / `AUTHOR_REQUEST_UNCHECKED` (brak odpowiedzi nie blokuje). Mock: `applied: true`, flaw `author_request_unmet` raz `false`.
+- **Filtr uwag językowych recenzji** (`verification/review_filter.py`): uwaga `language_error` odpada, gdy żaden cytowany fragment nie jest w tekście (`not_in_thesis`) albo poprawka = cytat (`fix_changes_nothing`); bez cytatu — zostaje. `thesis_review._read_thesis`, zdarzenie `LANGUAGE_FINDINGS_DROPPED`, `scripts/review_findings.py` pokazuje odrzucone. Na 02 (13.12) wstecz: 54 zostaje, 3 odpada.
+- **PDF mimo błędnego rozdziału** (`tools/building/pdf_rescue.py`, `output_bundle`): zamiast cichego przejścia na IEEE (który w 01 też padał: `Counter too large`) — pierwszy błąd z `logs/tectonic.log`, rozdział z tą linią (po `%% adk:N`) dostaje nagłówek i notkę „nie został złożony… wiersz N”, kompilacja od nowa, aż się uda albo błąd jest poza rozdziałami. Szablon zostaje. Wynik w `pub_res["pdf"]` (`ok` / `partial` / `failed`, `first_error`, `excluded_chapters`) i zdarzenie `PDF_FAILED`.
+- **Matematyka w nagłówkach** (`thesis_layout.math_in_heading`): goła komenda matematyczna (`\varepsilon`, `\alpha_t`, …) w tytule rozdziału/podrozdziału → `$…$`; tytuł z `$` bez zmian. To był pierwszy błąd PDF 01.
+- Testy: `building/test_numbered_paragraphs`, `verification/test_language_findings_filter`, `hypergraph/test_figures_in_h`, `documents/test_pdf_rescue` (z prawdziwą kompilacją PŁ), `orchestration/test_author_requests` (dług, krytyk prośby).
+
+## §LXXI.2. Otwarte
+- Na żywo do sprawdzenia: czy qwen trzyma się numerów akapitów (odsetek `paragraph` vs `find` w odpowiedziach), ile prośb ratuje dług, ile `AUTHOR_REQUEST_UNMET` i czy krytyk nie jest zbyt surowy.
+- Drugi błąd PDF 01 (`\(` bez `\)` w rozdz. 4) zostaje jako notka w PDF — sam tekst naprawia pisarz, gdy rozdział wraca (`factual_audit.pdf_error_section`).
+- `scorecard.py`: metryki `PDF_FAILED`, `AUTHOR_TASK_INHERITED`, `AUTHOR_REQUEST_UNMET`, `LANGUAGE_FINDINGS_DROPPED`.

@@ -618,16 +618,17 @@ def write_function_task(description: str, symbol: str, k: int, n: int) -> str:
 def revise_section_task(description: str, number: str, title: str, author_edited: bool = False) -> str:
     """One call of a repair or a review round, for one section its findings name (§LVI P1/P7)."""
     return (
-        f"{description}\nThis call revises ONLY section {number} ({title}). Its current text is in `existing_content`: "
-        "change in it what the findings above say about this section and keep the rest of it word for word. Return "
-        "the edits of the passages you change ('edits': [{find, replace}], Form C), or the whole revised section under "
+        f"{description}\nThis call revises ONLY section {number} ({title}). Its current text is in `existing_content`, "
+        "each paragraph numbered `[¶n]`: change in it what the findings above say about this section and keep the rest "
+        "of it word for word. Return the edits of the paragraphs you change ('edits': [{paragraph: n, text}] to replace "
+        "one, text '' to delete it, [{after: n, text}] to insert one; Form C), or the whole revised section under "
         f"the title \"{number} {title}\" when it needs content it does not have. The other sections are not yours in this call."
         + (AUTHOR_EDITED_SECTION if author_edited else "")
     )
 
 
 AUTHOR_EDITED_SECTION = (
-    "\nThe author edited this section by hand: keep the author's wording; change only the passages the findings name, "
+    "\nThe author edited this section by hand: keep the author's wording; change only the paragraphs the findings name, "
     "with edits (Form C), never the whole section."
 )
 
@@ -654,11 +655,16 @@ def text_edit_malformed(i: int) -> str:
     return f"edit {i}: needs 'find' (a passage of thesis.md, copied exactly) and 'replace' (its new text, may be empty)"
 
 
-def text_edit_not_unique(i: int, find: str, count: int) -> str:
+def text_edit_not_unique(i: int, find: str, count: int, numbered: bool = False) -> str:
     quoted = find if len(find) <= 80 else find[:77] + "..."
+    instead = "edit its paragraph by number instead ({'paragraph': n, 'text': ...} with n from the [¶n] marks)"
     if count == 0:
-        return f"edit {i}: 'find' {quoted!r} is not in thesis.md; copy the passage exactly as it stands in 'existing_content'"
-    return f"edit {i}: 'find' {quoted!r} occurs {count} times in thesis.md; quote more of the passage around it so it occurs once"
+        return f"edit {i}: 'find' {quoted!r} is not in thesis.md; " + (instead if numbered else "copy the passage exactly as it stands in 'existing_content'")
+    return f"edit {i}: 'find' {quoted!r} occurs {count} times in thesis.md; " + (instead if numbered else "quote more of the passage around it so it occurs once")
+
+
+def paragraph_edit_without_section(i: int) -> str:
+    return f"edit {i}: a paragraph edit needs the section of this call, which has no heading in thesis.md yet; return the section whole"
 
 
 def text_edit_drops_heading(i: int, heading: str) -> str:
@@ -965,9 +971,25 @@ def author_task_retry(issues: list[str]) -> str:
     """The second run of an author task that failed: why the first was not saved."""
     why = " | ".join(issues) or "the change was not verified"
     return (
-        f"This request failed once: {why}. Do only what the author asks, as small edits of the passages it names, "
-        "each 'find' copied exactly from 'existing_content'; never send the whole chapter."
+        f"This request failed once: {why}. Its edits did not apply, so this time send no 'edits': return the section "
+        "whole, rewritten under its title (Form B), with what the author asks carried out in it. Keep its content, its "
+        "pointers and every word the author wrote; drop what the section repeats of itself."
     )
+
+
+def draws_figures(files: list[str]) -> str:
+    """The figures module's role, for the author feedback triage."""
+    return f"Draws every figure of the results ({', '.join(files) or 'figures/*.png'}): how a figure looks and what it shows is changed here."
+
+
+def on_figure(figure: str, problem: str) -> str:
+    """An author's note on a figure, sent to the module that draws it."""
+    return f"The author's note on the figure {figure}: {problem}"
+
+
+def runs_experiment(outputs: list[str]) -> str:
+    """The entrypoint's role, for the author feedback triage."""
+    return f"Runs the experiment and writes {', '.join(outputs) or 'its results'}."
 
 
 def author_guidance(items: list[str]) -> str:
@@ -979,6 +1001,20 @@ def author_request_not_applied(description: str) -> str:
     """A request of the author that two runs of its task did not carry out: for the final review."""
     request = description.partition("The author outranks every critic: ")[2] or description
     return f"Prośba autora nie została naniesiona przez pisarza (dwie próby): {request[:1500]}"
+
+
+AUTHOR_REQUEST_LEAD = "The author outranks every critic: "
+AUTHOR_REQUEST_END = ". Keep every rule of your prompt: "
+
+
+def author_request_words(description: str) -> str:
+    """The author's request inside the description of their task (`author_section_task`)."""
+    return description.partition(AUTHOR_REQUEST_LEAD)[2].partition(AUTHOR_REQUEST_END)[0] or description
+
+
+def author_request_unmet(missing: str) -> str:
+    """The author request critic's answer: the revision did not do what the author asked."""
+    return f"AUTHOR_REQUEST_UNMET: the text does not yet do what the thesis author asked: {missing or 'the request is not carried out'}"
 
 
 def author_section_task(target: str, findings: list[str]) -> str:

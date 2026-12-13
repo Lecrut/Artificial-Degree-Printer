@@ -44,6 +44,15 @@ def later_section(payload: dict[str, Any]) -> dict[str, Any] | None:
     return {"section_title": title, "section_content": body, "summary": f"Wrote {title}."}
 
 
+_NUMBERED = re.compile(r"\[¶(\d+)\] (.*?)(?=\n\n|\Z)", re.DOTALL)
+_ON_FIGURES = re.compile(r"rysun|wykres|figure|plot", re.IGNORECASE)
+
+
+def _numbered_paragraph(existing: str, passage: str) -> tuple[int, str] | None:
+    """(number, text) of the numbered paragraph `[¶n]` of `existing` that holds `passage`, as a writer reads it."""
+    return next(((int(m.group(1)), m.group(2)) for m in _NUMBERED.finditer(existing) if passage in m.group(2)), None)
+
+
 def with_author_changes(payload: dict[str, Any]) -> dict[str, Any] | None:
     """A writer's answer to a revision carrying the author's changes (`author_changes`, 12.12): the section written
     anew with the author's words in it, so the old passages are gone and each replacement stands, as the write
@@ -210,12 +219,21 @@ class SimulatedAgents:
             }
         if agent == "code_auditor":
             return {"findings": []}
+        if agent == "author_request_critic":
+            # The revision did what the author asked unless the flaw says otherwise once (§LXX).
+            if self._flaw("author_request_unmet"):
+                return {"applied": False, "missing": "Fragment wskazany przez autora jest nadal bez zmian."}
+            return {"applied": True, "missing": ""}
         if agent == "author_feedback_triage":
             # Each note to the first chapter written so far, as the author asked (§LXIII).
             first = min((int(n) for n in payload.get("chapters") or {}), default=0)
             # A comment is about the text of its own section (the harness keeps its place). One that names a new title
             # (C2 of 02, 13.12: „to powinno się nazywać metodologia i też …”) is a rename and, for the rest, an edit.
+            # A note on the figures goes to a figure of `figures` (H), whose module draws it (§LXX).
+            figures = sorted(payload.get("figures") or {})
             findings = [
+                {"type": "code_bug", "where": figures[0], "problem": f"Autor: „{note}”", "fix": "Poprawić rysunek."}
+                if figures and _ON_FIGURES.search(note) else
                 {"type": "edit_section", "where": f"thesis.md#ch{first}", "problem": f"Autor: „{note}”", "fix": "Zrobić, o co prosi autor."}
                 for note in payload.get("author_notes") or [] if first
             ]
@@ -478,8 +496,12 @@ class SimulatedAgents:
             if chapter != "1" and "writes ONLY" in str(payload["task"]["description"]) and self._flaw("writer_bare_math_in_section"):
                 section = {**section, "section_content": section["section_content"] + _BARE_MATH}
             if "revises ONLY" in str(payload["task"]["description"]) and _BARE_MATH in str(payload.get("existing_content") or ""):
-                # F2: the repair edits the one passage the finding names instead of writing the section again
-                return {"edits": [{"find": _BARE_MATH, "replace": " Łącznie daje to $5 \\times 3$ pomiarów."}], "summary": "Math in $...$."}
+                # F2: the repair edits the one passage the finding names instead of writing the section again; by the
+                # number of its paragraph when the section is numbered (§LXX)
+                fixed = " Łącznie daje to $5 \\times 3$ pomiarów."
+                if hit := _numbered_paragraph(str(payload.get("existing_content") or ""), _BARE_MATH):
+                    return {"edits": [{"paragraph": hit[0], "text": hit[1].replace(_BARE_MATH, fixed)}], "summary": "Math in $...$."}
+                return {"edits": [{"find": _BARE_MATH, "replace": fixed}], "summary": "Math in $...$."}
             return section
         return with_method_diagram(self._writer_answer(payload, first), payload)
 

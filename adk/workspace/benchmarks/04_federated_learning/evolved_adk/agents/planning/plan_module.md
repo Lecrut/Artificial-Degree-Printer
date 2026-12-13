@@ -64,6 +64,9 @@ Return strictly one JSON object, no text outside it:
 }
 ```
 
+---
+
+## CONSOLIDATED EVOLUTIONARY INVARIANTS
+- **INVARIANT**: When a module declares a polymorphic or uniform dispatch interface, every variant's signature must match the parameter set declared in the provides hint (plus any variant-specific additions documented as such), and no variant may introduce parameters the shared dispatch mechanism would not know how to supply, because a signature that diverges from the declared contract or from the call pattern breaks polymorphism at the consumer boundary.
+
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a function's parameters receive data that upstream modules produce and downstream modules consume, trace the full data flow — from the producer's actual return type through any intermediate collection or iteration to the consumer's call-site — and design the signature and docstring to match the shape that consumers will actually pass, because the annotation on a parameter is a contract the caller must satisfy and a mismatch between the declared shape and the shape produced upstream forces every consumer to guess or transform.
-- **RULE**: When you annotate a parameter or return type, verify that the annotation syntax is valid at runtime in plain Python (e.g. lowercase built-in generics like `list[...]` are not subscriptable before Python 3.9 without `from __future__ import annotations`), and either add the required future-import or use an unadorned container type such as plain `list` or `dict`, because an annotation that raises `TypeError` at definition time breaks every module that imports it, regardless of correctness of the design.

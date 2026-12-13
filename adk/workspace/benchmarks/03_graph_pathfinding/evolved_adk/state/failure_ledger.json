@@ -1,60 +1,373 @@
 {
   "failures": [
     {
-      "agent": "plan_outline",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:0\", \"outline:1\"], \"examples\": [\"PLAN_CRITIC [dijkstra_agent.py]: dijkstra_agent.py wraps the existing search from core.py but declares no dependency on core.py (or config.py). The module needs access to the existing implementation to call it, yet its depends_on is empty and no other module provides the Dijkstra search. Fix: Add core.py to dijkstra_agent.py's depends_on (or, if core.py is not a project module that can be depended upon, add an explicit provides entry in core.py for the existing search function so that dijkstra_agent.py can declare a dependency on it, or adjust dijkstra_agent.py to re-implement the Dijkstra logic internally and list that in its purpose).\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: sections_in_all is 12, which is below the guidance range of 16–20. The thesis will come out thin. Multiple chapters have room for additional subjects that the paper needs. Fix: Add sections to bring the total to at least 16: Chapter 1 — add 'Scope and Limitations'; Chapter 2 — add 'Evaluation Metrics in Prior Work'; Chapter 3 — add 'Implementation Details and Reproducibility'; Chapter 4 — add 'Computational Overhead and Runtime Analysis' and 'Statistical Significance of Results'; Chapter 5 — add 'Practical Recommendations'.\", \"PLAN_CRITIC [dijkstra_agent.py]: Both `baseline_comparison` and the purpose text state the baseline comes from the existing `core.py` implementation, yet `dijkstra_agent.py` declares no dependency on `core.py` and its purpose says 'Re-implements the Dijkstra 8-connected search'. As written, no module guarantees it actually uses the pre-existing code, contradicting the user requirement 'porównywać się z nią samą, a nie z jej ponowną implementacją'. Fix: Add `\\\"core.py\\\"` to `dijkstra_agent.py`'s `depends_on` and rewrite its purpose to 'Wraps the existing Dijkstra 8-connected search from core.py, normalising its output to (path_cost, expanded_nodes)'. If `core.py`'s function does not return `expanded_nodes`, add a thin counting wrapper or patch inside `dijkstra_agent.py` — but the base search logic must come from `core.py`, not be re-implemented. Change together: [dijkstra_agent.py] Add `\\\"core.py\\\"` to `depends_on`; change purpose from 'Re-implements' to 'Wraps the existing search from core.py and normalises the output'..\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a module's purpose describes building on, wrapping, or reusing an existing file or an external source, declare that file or source in its depends_on and write the purpose to say 'wraps' or 'uses the existing', because the declared dependencies and the purpose statement must agree on whether the module calls external code or re-implements it. When planning chapters for a thesis, count all sections across every chapter before finalising and add sections where the research requires deeper coverage, because a thesis below the minimum section count for its document type will be too thin to defend."
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T8\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [figures.py > _plot_expansions_vs_density]: The function aggregates across grid sizes as the docstring promises, but does not filter weighted_astar rows to weight=1.0 (as _plot_expansions_vs_gridsize does). If the experiment ran weighted_astar with multiple weights, their varied results are mixed together into a single line, producing a misleading mean that does n\", \"CODE_AUDIT not_the_planned_method [grid.py > generate_grid]: _MAX_RETRIES (line 19) is set to the local constant 200 and used as the loop bound in the connectivity-repair while-loop, acting as a hard cap on how many obstacles may be removed. This is an experiment setting (maximum repair attempts) written as a module-local constant instead of being read from the parameters module, so the thesis can\"], \"roles\": {\"T8\": \"figures\", \"R1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 2}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"grid.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [grid.py > generate_grid]: _MAX_RETRIES (line 19) is set to the local constant 200 and used as the loop bound in the connectivity-repair while-loop, acting as a hard cap on how many obstacles may be removed. This is an experiment setting (maximum repair attempts) written as a module-local constant instead of being read from the parameters module, so the thesis cannot cite the value the experiment actually used. Fix: Add a parameter such as MAX_CONNECTIVITY_RETRIES to parameters.py and read its value from there inside generate_grid instead of defining _MAX_RETRIES as a local constant. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 5, \"cycle_index\": 8, \"task_id\": \"R1_1\", \"target_node\": \"grid.py\"}",
+      "injected_rule": "When a condition or filter appears in a sibling function that handles the same kind of data, apply the identical condition in the function you are writing, because the data shape is shared across all functions that consume it and omitting a filter that a neighbour uses silently corrupts results."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"weighted_astar.py\"], \"examples\": [\"PLAN_CRITIC [experiment.py:run_experiment]: The module imports `dijkstra_search` (which returns a 3-tuple `(path_cost, expanded_nodes, path)`) but `weighted_astar_search` returns a 2-tuple `(expanded_nodes, path_cost)`. The element order of the two tuples is swapped. Without explicitly documenting which index maps to which metric, the coder will likely unpack them with the same positional convention and swap the values. For example, unpacking both as `(path_cost, expanded_nodes, ...)` would assign Dijkstra's `path_cost` to `expanded_nodes` and vice versa. Fix: Add a comment or docstring note in `run_experiment` explicitly documenting the different return-tuple layouts: Dijkstra → `(path_cost, expanded_nodes, path)`, weighted_astar → `(expanded_nodes, path_cost)`. Alternatively, unpack by named local variables immediately after each call (e.g. `d_cost, d_expanded, d_path = dijkstra_search(...)`) so the coder cannot accidentally swap them. Change together: [experiment.py:run_experiment] Document the two different return-tuple conventions and/or add unpacking comments so that `path_cost` and `expanded_nodes` are assigned to the correct variables for each algorithm..\", \"PLAN_CRITIC [weighted_astar.py]: There is no `core.py` module in the plan or `existing_files`, yet the outline's `baseline_source` states: \\\"implementacja Dijkstry jest istniejaca baza projektu w pliku core.py (search_grid), zachowana bez zmian i importowana bezposrednio\\\". The user prompt explicitly asks to extend an existing project and compare against the existing Dijkstra implementation rather than reimplementing it. Fix: Add `core.py` to `existing_files` with a `search_grid` function providing the existing Dijkstra implementation (8-directional, cost 1 for straight steps, sqrt(2) for diagonal), or update `baseline_source` to reflect that Dijkstra is newly implemented in `dijkstra.py` as the project's baseline. Change together: [dijkstra.py] If core.py is provided as an existing file, dijkstra.py should import and delegate to core.search_grid rather than implementing Dijkstra from scratch; otherwise update the baseline_source outline field to acknowledge dijkstra.py is the new baseline..\", \"PLAN_CRITIC [weighted_astar.py:weighted_astar_search]: `weighted_astar_search` returns a 2-tuple `(expanded_nodes, path_cost)` while `dijkstra_search` returns a 3-tuple `(path_cost, expanded_nodes, path)`. The element ordering is inconsistent between the two algorithms. Although `experiment.py`'s docstring warns about this, it is a design smell that invites bugs and makes the interfaces harder to use interchangeably. Fix: Change `weighted_astar_search` to return a 3-tuple `(path_cost, expanded_nodes, path)` matching the convention of `dijkstra_search`. Include the found path as a list of (row, col) tuples (empty list if unreachable). Change together: [experiment.py:run_experiment] Remove the special-case unpacking warning from the docstring; unpack both results as `cost, expanded, path = ...` using the same positional convention..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a project has two or more algorithms or implementations of the same category (baseline vs. new, variant A vs. variant B), declare all of them with the same return-tuple convention — same length, same element order, same types — because consumers that call them interchangeably unpack by position and any deviation silently assigns values to the wrong variables. Additionally, when a design references an existing module by name, verify that the module is declared in the plan's existing_files or provides list; if it is not, either add it or restructure the design so the reference resolves to a module that the plan actually contains, because a dangling reference breaks the dependency chain the coder and tester follow."
     },
     {
       "agent": "plan_outline",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:2\", \"outline:3\"], \"examples\": [\"PLAN_CRITIC [experiment_runner.py]: experiment_runner.py is a hub (4 dependencies) and will hold all wiring for grid generation, baseline invocation, and proposed-method invocation. Its dependencies (dijkstra_agent, weighted_astar_agent, grid_env) do depend on each other (dijkstra_agent → core → parameters; weighted_astar_agent → heuristics → parameters; grid_env → parameters), so they are not independent — but the hub still orchestrates a sweep that interleaves environment generation, two algorithm calls, and metric aggregation, making it the de-facto monolith. Fix: Introduce a single intermediate module `sweep_evaluator.py` that depends on `grid_env.py`, `dijkstra_agent.py`, and `weighted_astar_agent.py`, and encapsulates the per-configuration experiment loop (generate grid for each config, run both agents, compute per-trial metrics, return aggregated results). `experiment_runner.py` then only depends on `parameters.py` and `sweep_evaluator.py`, iterating over the parameter sweep and writing results.csv, delegating all algorithm/grid interplay to the evaluator. Change together: [sweep_evaluator.py (new module)] Add module with depends_on=[\\\"grid_env.py\\\", \\\"dijkstra_agent.py\\\", \\\"weighted_astar_agent.py\\\", \\\"parameters.py\\\"], provides=[\\\"evaluate_config(grid_size, density, seed) -> dict\\\"] returning node_expansions and suboptimality_ratio for both algorithms on one grid.; [experiment_runner.py] Change depends_on from [\\\"grid_env.py\\\", \\\"dijkstra_agent.py\\\", \\\"weighted_astar_agent.py\\\", \\\"pa\", \"PLAN_CRITIC [parameters.py]: The experiment requires sweeping multiple ε (epsilon) values for weighted A* (the thesis statement references 'co najmniej jednej wartości ε' — at least one ε value), and the paper title itself says 'Weighted Octile A* vs. Dijkstra' implying multiple ε values are tested, yet parameters.py does not provide an EPSILON_WEIGHTS constant that weighted_astar_agent.py and sweep_evaluator.py can iterate over. Without a named constant for the list of epsilon values, the sweep has no source for the ε dimension and the entrypoint cannot enumerate ε configurations. Fix: Add 'EPSILON_WEIGHTS' to the provides list of parameters.py (e.g., a tuple like (1.0, 1.1, 1.2, 1.5, 2.0)) so that sweep_evaluator.py can iterate over it when calling weighted_astar_agent.search with each epsilon value. Change together: [sweep_evaluator.py] Ensure evaluate_config iterates over EPSILON_WEIGHTS from parameters.py and calls weighted_astar_agent.search once per ε, recording per-ε metrics.; [weighted_astar_agent.py] No change to depends_on or provides; the module already accepts an epsilon argument — just confirm the caller passes values from EPSILON_WEIGHTS..\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: sections_in_all is 18, which falls within the guidance range [16, 20]. However, upon re-reading the harness rule: 'when sections_in_all is below sections_guidance' — 18 is NOT below 16, so this is fine. Let me re-check all points more carefully before issuing blockers. Fix: N/A\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
-      "injected_rule": "When you design the experiment orchestration layer, place the named constants that define every swept dimension (algorithm parameters, sweep values, configuration ranges) in the parameters module before wiring the orchestrator's imports, because the orchestrator must depend only on the parameters module and the evaluation module — not directly on the algorithm modules it coordinates — and a missing sweep constant in the parameters module forces a redesign of every module that would have consumed it."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:4\", \"outline:5\"], \"examples\": [\"PLAN_CRITIC [academic_blueprint.baseline_source]: `baseline_source` still states 'implementacja Dijkstry jest istniejaca baza projektu w pliku core.py (search_grid), zachowana bez zmian i importowana bezposrednio' but `existing_files` is empty (no `core.py` exists) and `dijkstra.py` implements Dijkstra from scratch. The user prompt explicitly says the project should be extended and compared against the existing implementation rather than re-implemented. This was flagged in round 1 but not fixed. Fix: Change `baseline_source` to: 'none: brak literatury; implementacja Dijkstry w pliku dijkstra.py stanowi bazowa referencje algorytmu, nowe moduly sa porownywane wzgledem tej implementacji'.\", \"PLAN_CRITIC [academic_blueprint.planned_chapters]: sections_in_all is 10 but sections_guidance requires 16–20; the paper will come out thin with only 2 sections per chapter. Fix: Add subjects as sections in each chapter: (1) Introduction – add a section on research questions and the specific success criterion; (2) Literature review – add a section on existing pathfinding extensions (JPS, bidirectional search, adaptive weights) and a section on computational complexity analysis of heuristic search; (3) Methodology – add a section on the grid-generation protocol (seed control, obstacle-density placement, path-existence guarantee) and a section on metric definitions (expanded_nodes counting, path_cost, suboptimality formula); (4) Results – add a section on statistical analysis across seeds (variance, confidence intervals, number of repetitions) and a section on per-weight detailed comparison tables; (5) Conclusions – add a section on practical implications for real-time pathfinding systems and a section on threat-to-validity and parameter sensitivity. Change together: [academic_blueprint.planned_chapters] Expand each chapter from 2 to 3–5 sections with the subjects listed in the fix above, bringing sections_in_all to 16–20..\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 6, \"source\": \"planning_critic\"}",
+      "injected_rule": "When stating the source of a baseline, check whether the file or module you reference actually exists in the workspace; if the workspace is empty or the referenced file is absent, write `none:` with an explanation rather than naming a nonexistent source. When planning chapter sections, count them against the target range for the document type before submitting, and add distinct subjects to each chapter until the total falls within that range, because a plan with too few sections produces a document too thin for its degree."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D1_3\", \"D1_5\"], \"examples\": [\"Pytest failure: .................F.....                                                                                                                                                                                                                                                                              [100%]\\n====================================================================================\", \"Pytest failure: ............F.....                                                                                                                                                                                                                                                                                   [100%]\\n====================================================================================\"], \"roles\": {\"D1_3\": \"test\", \"D1_5\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_dijkstra.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ............F.....                                                                                                                                                                                                                                                                                   [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_________________________________________________________________________________________________________________________________________ test_no_corner_cutting __________________________________________________________________________________________________________________________________________\\ntests\\\\test_dijkstra.py:217: in test_no_corner_cutting\\n    assert not math.isinf(cost)\\nE   assert not True\\nE    +  where True = <built-in function isinf>(inf)\\nE    +    where <built-in function isinf> = math.isinf\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_dijkstra.py::test_no_corner_cutting - assert not True\\n1 failed, 17 passed in 0.25s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 2, \"cycle_index\": 14, \"task_id\": \"D1_5\", \"target_node\": \"tests/test_dijkstra.py\"}",
+      "injected_rule": "When asserting a numeric invariant (a cost is finite, a distance is non-negative, a value lies in a range), trace the algorithm's behaviour on the specific input the test constructs and confirm the invariant can hold, because a test of unreachable or non-trivial scenarios can fail when the implementation correctly reports that the property does not hold on every graph the test builds."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D1_5\", \"R2_1\"], \"examples\": [\"Pytest failure: ............F.....                                                                                                                                                                                                                                                                                   [100%]\\n====================================================================================\", \"Pytest failure: ............F.....                                                                                                                                                                                                                                                                                   [100%]\\n====================================================================================\"], \"roles\": {\"D1_5\": \"test\", \"R2_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 2, \"failed\": 3}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"dijkstra.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ............F.....                                                                                                                                                                                                                                                                                   [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_________________________________________________________________________________________________________________________________________ test_no_corner_cutting __________________________________________________________________________________________________________________________________________\\ntests\\\\test_dijkstra.py:158: in test_no_corner_cutting\\n    assert not math.isinf(cost)\\nE   assert not True\\nE    +  where True = <built-in function isinf>(inf)\\nE    +    where <built-in function isinf> = math.isinf\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_dijkstra.py::test_no_corner_cutting - assert not True\\n1 failed, 17 passed in 0.20s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 15, \"cycle_index\": 23, \"task_id\": \"R2_1\", \"target_node\": \"dijkstra.py\"}",
+      "injected_rule": "When you implement a shortest-path or optimisation algorithm, trace the test's edge-case scenario (e.g. corner-cutting, unreachable targets, empty inputs) through your own code by hand before finalising, because the test exercises a specific boundary condition the algorithm must handle explicitly (e.g. checking for unreachable nodes before comparing costs), and skipping that trace lets a failing assertion through that was predictable from the test name or setup."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"weighted_astar.py\"], \"examples\": [\"PLAN_CRITIC [experiment.py]: `experiment.py` defines a `plot_figures()` function AND imports nothing from `figures.py`, while `figures.py` also defines `plot_figures()`. The `experiment.py` docstring says it \\\"calls `plot_figures()` from `figures.py`\\\" but no import of `figures` is declared. Meanwhile the outline sets `plots` to `figures.py:plot_figures`. The duplicate declaration in experiment.py is confusing. Fix: Remove the `plot_figures()` function declaration from `experiment.py`. The harness calls `figures.py:plot_figures` after the experiment completes. The `run_experiment()` function should only write `results.csv`. Change together: [experiment.py:run_experiment] Remove any reference to calling plot_figures or creating a figures/ directory from run_experiment's docstring; it should only produce results.csv..\", \"PLAN_CRITIC [experiment.py:run_experiment]: `run_experiment` imports `NUM_SEEDS` and `SEEDS` from parameters.py but never imports `NUM_REPETITIONS` or `REPEATED_SEEDS`, yet the docstring prescribes running each seed `NUM_REPETITIONS` times and aggregating. Without importing `NUM_REPETITIONS`/`REPEATED_SEEDS`, the experiment either runs each seed once (contradicting the docstring and the planned protocol) or references undefined names. Meanwhile, the total experiment volume with 4 sizes × 4 densities × 4 weights × 5 seeds × 3 repetitions × 2 algorithms = 1,920 runs (including size-64 grids) is likely to exceed the 180-second time limit. Fix: Remove `NUM_REPETITIONS` and `REPEATED_SEEDS` from the experiment protocol: run each (size, density, weight, seed) combination exactly once with one seed per configuration (use `NUM_SEEDS=5` seeds, `NUM_REPETITIONS=1`). Remove `std_dev` and `n_runs` from results.csv rows (or set them to 0.0 and 1 respectively). Remove `NUM_REPETITIONS` and `REPEATED_SEEDS` from parameters.py since they are unused. Update the `run_experiment` docstring to describe single-run-per-seed execution. Update `figures.py` to skip error bars and `std_dev` references. Change together: [parameters.py] Remove `NUM_REPETITIONS` and `REPEATED_SEEDS` declarations since no module imports or uses them.; [figures.py] Remove references to `std_dev` error bars from the plot docstrings since repetitions are reduced to one; keep bar/line charts using the single-run `value` colum\", \"PLAN_CRITIC [weighted_astar.py:weighted_astar_search]: The function returns a 3-tuple (path_cost, expanded_nodes, path), but dijkstra.py provides `dijkstra_search(grid, start, goal) -> tuple` whose contents are unspecified. The consumer experiment.py calls both algorithms on the same grid/start/goal and compares them; if dijkstra_search returns a 2-tuple (path_cost, expanded_nodes) while weighted_astar_search returns a 3-tuple, unpacking is asymmetric and will break the comparison loop. Fix: Keep the return type as a 3-tuple for weighted_astar_search, but ensure dijkstra.py's outline docstring or provides signature explicitly documents the same 3-tuple convention (path_cost, expanded_nodes, path) so the consumer can unpack both uniformly. If dijkstra.py already returns only a 2-tuple, add `path` to its return signature in the outline and mark provides for dijkstra.py as `dijkstra_search(...) -> tuple` with matching 3-tuple contents.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 5, \"cycle_index\": 7, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you declare or use a constant, parameter, or any symbol that belongs to a shared module (such as a parameters module), verify that every symbol you reference is explicitly imported in your module's interface; never mention a symbol in a docstring or design rationale without ensuring it appears in `imports` and is actually declared by the dependency. Additionally, when the experiment protocol involves a combinatorial sweep across multiple conditions (sizes, densities, weights, seeds, repetitions, algorithms), compute the total number of runs and estimate whether it fits within `experiment_time_limit_s`; if it does not, reduce the protocol at the design stage (fewer repetitions, fewer conditions) rather than leaving the time constraint to the coder to resolve."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:RuntimeError\", \"occurrences\": 2, \"tasks\": [\"D1_3\", \"R5_1\"], \"examples\": [\"Pytest failure: .................F.....                                                                                                                                                                                                                                                                              [100%]\\n====================================================================================\", \"Pytest failure: ..........F..F...F...F.                                                                                                                                                                                                                                                                              [100%]\\n====================================================================================\"], \"roles\": {\"D1_3\": \"test\", \"R5_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 6, \"after_repair\": 2, \"failed\": 6}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"grid.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ..........F..F...F...F.                                                                                                                                                                                                                                                                              [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n________________________________________________________________________________________________________________________________ test_generate_grid_returns_list_of_lists _________________________________________________________________________________________________________________________________\\ntests\\\\test_grid.py:40: in test_generate_grid_returns_list_of_lists\\n    grid = generate_grid(5, 0.2, seed=42)\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ngrid.py:44: in generate_grid\\n    raise RuntimeError(f'Could not establish a free path between start (0,0) and goal ({size - 1},{size - 1}) within {MAX_PATH_RETRIES} retries.')\\nE   RuntimeError: Could not establish a free path between start (0,0) and goal (4,4) within 50 retries.\\n_______________________________________________________________________________________________________________________________ test_generate_grid_start_and_goal_are_free ________________________________________________________________________________________________________________________________\\ntests\\\\test_grid.py:58: in test_generate_grid_start_and_goal_are_free\\n    grid = generate_grid(size, 0.5, seed=99)\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ngrid.py:44: in generate_grid\\n    raise RuntimeError(f'Could not establish a free path between start (0,0) and goal ({size - 1},{size - 1}) within {MAX_PATH_RETRIES} retries.')\\nE   RuntimeError: Could not establish a free path between start (0,0) and goal (11,11) within 50 retries.\\n____________________________________________________________________________________________________________________________ test_generate_grid_high_density_mostly_obstacles _____________________________________________________________________________________________________________________________\\ntests\\\\test_grid.py:81: in test_generate_grid_high_density_mostly_obstacles\\n    grid = generate_grid(size, 0.9, seed=10)\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ngrid.py:44: in generate_grid\\n    raise RuntimeError(f'Could not establish a free path between start (0,0) and goal ({size - 1},{size - 1}) within {MAX_PATH_RETRIES} retries.')\\nE   RuntimeError: Could not establish a free path between start (0,0) and goal (9,9) within 50 retries.\\n__________________________________________________________________________________________________________________________ test_generate_grid_obstacle_count_scales_with_density __________________________________________________________________________________________________________________________\\ntests\\\\test_grid.py:109: in test_generate_grid_obstacle_count_scales_with_density\\n    high = generate_grid(size, 0.6, seed=55)\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ngrid.py:44: in generate_grid\\n    raise RuntimeError(f'Could not establish a free path between start (0,0) and goal ({size - 1},{size - 1}) within {MAX_PATH_RETRIES} retries.')\\nE   RuntimeError: Could not establish a free path between start (0,0) and goal (19,19) within 50 retries.\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_grid.py::test_generate_grid_returns_list_of_lists - RuntimeError: Could not establish a free path between start (0,0) and goal (4,4) within 50 retries.\\nFAILED tests\\\\test_grid.py::test_generate_grid_start_and_goal_are_free - RuntimeError: Could not establish a free path between start (0,0) and goal (11,11) within 50 retries.\\nFAILED tests\\\\test_grid.py::test_generate_grid_high_density_mostly_obstacles - RuntimeError: Could not establish a free path between start (0,0) and goal (9,9) within 50 retries.\\nFAILED tests\\\\test_grid.py::test_generate_grid_obstacle_count_scales_with_density - RuntimeError: Could not establish a free path between start (0,0) and goal (19,19) within 50 retries.\\n4 failed, 19 passed in 0.23s\", \"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 48, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\03_graph_pathfinding\\\\workspace\\\\experiment.py\\\", line 24, in run_experiment\\n    grid = generate_grid(size, density, seed)\\n  File \\\"D:\\\\studia-local\\\\Artificial-Degree-Printer\\\\adk\\\\workspace\\\\benchmarks\\\\_evolved_adk_state\\\\03_graph_pathfinding\\\\workspace\\\\grid.py\\\", line 44, in generate_grid\\n    raise RuntimeError(f'Could not establish a free path between start (0,0) and goal ({size - 1},{size - 1}) within {MAX_PATH_RETRIES} retries.')\\nRuntimeError: Could not establish a free path between start (0,0) and goal (7,7) within 50 retries.\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 26, \"cycle_index\": 37, \"task_id\": \"R5_1\", \"target_node\": \"grid.py\"}",
+      "injected_rule": "When a constrained random generator (e.g. grid, maze, map) must guarantee the existence of a valid property (such as a connected path between two fixed points) despite high obstacle density, carve a guaranteed route first before placing random obstacles, because a pure-retry loop on random placement will almost always exhaust its retry budget at moderate-to-high densities and larger sizes, turning a probabilistic approach into a near-certain failure rather than a graceful degradation."
     }
   ],
   "category_log": [
     {
       "cycle": 1,
-      "agent": "plan_outline",
+      "agent": "plan_module",
       "category": "critic",
-      "task_id": "outline:0"
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T2"
     },
     {
       "cycle": 2,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:1"
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "T2"
     },
     {
       "cycle": 3,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:2"
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T2"
     },
     {
       "cycle": 4,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:3"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T8"
     },
     {
       "cycle": 5,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 2,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "sweep_evaluator.py"
+      "task_id": "weighted_astar.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:4"
+    },
+    {
+      "cycle": 6,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:5"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "pytest:RuntimeError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_9"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "pytest:Failed",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 7,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "weighted_astar.py"
+    },
+    {
+      "cycle": 8,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:7"
+    },
+    {
+      "cycle": 9,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_coder",
+      "category": "run:RuntimeError",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_coder",
+      "category": "pytest:RuntimeError",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_coder",
+      "category": "pytest:RuntimeError",
+      "task_id": "R5_1"
     }
   ],
   "rules": [
     {
-      "agent": "plan_outline",
-      "rule": "When a module's purpose describes building on, wrapping, or reusing an existing file or an external source, declare that file or source in its depends_on and write the purpose to say 'wraps' or 'uses the existing', because the declared dependencies and the purpose statement must agree on whether the module calls external code or re-implements it. When planning chapters for a thesis, count all sections across every chapter before finalising and add sections where the research requires deeper coverage, because a thesis below the minimum section count for its document type will be too thin to defend.",
+      "agent": "seed_coder",
+      "rule": "When a condition or filter appears in a sibling function that handles the same kind of data, apply the identical condition in the function you are writing, because the data shape is shared across all functions that consume it and omitting a filter that a neighbour uses silently corrupts results.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 8
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a project has two or more algorithms or implementations of the same category (baseline vs. new, variant A vs. variant B), declare all of them with the same return-tuple convention — same length, same element order, same types — because consumers that call them interchangeably unpack by position and any deviation silently assigns values to the wrong variables. Additionally, when a design references an existing module by name, verify that the module is declared in the plan's existing_files or provides list; if it is not, either add it or restructure the design so the reference resolves to a module that the plan actually contains, because a dangling reference breaks the dependency chain the coder and tester follow.",
       "category": "critic",
       "cycle": 2
     },
     {
       "agent": "plan_outline",
-      "rule": "When you design the experiment orchestration layer, place the named constants that define every swept dimension (algorithm parameters, sweep values, configuration ranges) in the parameters module before wiring the orchestrator's imports, because the orchestrator must depend only on the parameters module and the evaluation module — not directly on the algorithm modules it coordinates — and a missing sweep constant in the parameters module forces a redesign of every module that would have consumed it.",
+      "rule": "When stating the source of a baseline, check whether the file or module you reference actually exists in the workspace; if the workspace is empty or the referenced file is absent, write `none:` with an explanation rather than naming a nonexistent source. When planning chapter sections, count them against the target range for the document type before submitting, and add distinct subjects to each chapter until the total falls within that range, because a plan with too few sections produces a document too thin for its degree.",
       "category": "critic",
-      "cycle": 4
+      "cycle": 6
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When asserting a numeric invariant (a cost is finite, a distance is non-negative, a value lies in a range), trace the algorithm's behaviour on the specific input the test constructs and confirm the invariant can hold, because a test of unreachable or non-trivial scenarios can fail when the implementation correctly reports that the property does not hold on every graph the test builds.",
+      "category": "pytest:assert",
+      "cycle": 14
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When you implement a shortest-path or optimisation algorithm, trace the test's edge-case scenario (e.g. corner-cutting, unreachable targets, empty inputs) through your own code by hand before finalising, because the test exercises a specific boundary condition the algorithm must handle explicitly (e.g. checking for unreachable nodes before comparing costs), and skipping that trace lets a failing assertion through that was predictable from the test name or setup.",
+      "category": "pytest:assert",
+      "cycle": 23
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When you declare or use a constant, parameter, or any symbol that belongs to a shared module (such as a parameters module), verify that every symbol you reference is explicitly imported in your module's interface; never mention a symbol in a docstring or design rationale without ensuring it appears in `imports` and is actually declared by the dependency. Additionally, when the experiment protocol involves a combinatorial sweep across multiple conditions (sizes, densities, weights, seeds, repetitions, algorithms), compute the total number of runs and estimate whether it fits within `experiment_time_limit_s`; if it does not, reduce the protocol at the design stage (fewer repetitions, fewer conditions) rather than leaving the time constraint to the coder to resolve.",
+      "category": "critic",
+      "cycle": 7
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a constrained random generator (e.g. grid, maze, map) must guarantee the existence of a valid property (such as a connected path between two fixed points) despite high obstacle density, carve a guaranteed route first before placing random obstacles, because a pure-retry loop on random placement will almost always exhaust its retry budget at moderate-to-high densities and larger sizes, turning a probabilistic approach into a near-certain failure rather than a graceful degradation.",
+      "category": "pytest:RuntimeError",
+      "cycle": 37
     }
   ]
 }

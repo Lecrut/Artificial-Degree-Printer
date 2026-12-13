@@ -106,3 +106,22 @@ def test_edits_that_do_not_apply_leave_the_text_as_it_was_and_say_why(tmp_path: 
         with pytest.raises(MaterializationError, match=reason):
             orch._materialize_workspace_artifact("thesis.md", {"edits": [{"find": "Stary cel.", "replace": "Nowy cel."}, *edits]})
         assert (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8") == before
+
+
+def test_the_edits_of_a_section_call_apply_in_that_section_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """01 of 13.12: a pointer quoted alone occurred twice in thesis.md, once in the section the call revised; 76
+    answers were rejected for it."""
+    from adk.orchestration.common import MaterializationError
+
+    orch, _calls = _writer_orch(tmp_path, monkeypatch)
+    _written(orch)
+    orch._materialize_workspace_artifact("thesis.md", {"edits": [{"find": "Stary", "replace": "Nowy"}]}, part="1.3")
+    text = (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8")
+    assert "### 1.3 Układ\nNowy układ." in text and "Stary problem." in text and "Stary cel." in text
+    with pytest.raises(MaterializationError, match="is not in section 1.1"):
+        orch._materialize_workspace_artifact("thesis.md", {"edits": [{"find": "Stary cel.", "replace": "x"}]}, part="1.1")
+
+
+def test_an_authors_request_that_failed_is_rewritten_whole_the_second_time():
+    retry = texts.author_task_retry(["edit 1: 'find' 'x' is not in section 3.1"])
+    assert "send no 'edits'" in retry and "whole" in retry

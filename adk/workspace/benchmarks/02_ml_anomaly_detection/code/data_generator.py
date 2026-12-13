@@ -1,70 +1,100 @@
-"""Generate synthetic multi-channel physiological telemetry with injected point and contextual anomalies whose positions are known as ground-truth labels."""
+"""Generates synthetic multi-channel physiological telemetry signals with injected anomalies of known positions."""
 import numpy as np
-from parameters import N_CHANNELS, N_TEST_SAMPLES, CHANNEL_NAMES, SIGNAL_FREQ_HZ, ANOMALY_TYPES, ANOMALY_PROPORTION
-_ANOMALY_BASELINES: dict = {'HR': 75.0, 'SpO2': 97.0, 'RR': 16.0, 'Temperature': 36.8, 'TAW': 12.0}
-_ANOMALY_STD_FACTORS: dict = {'HR': 12.0, 'SpO2': 2.0, 'RR': 4.0, 'Temperature': 0.4, 'TAW': 5.0}
-_POINT_ANOMALY_MAGNITUDE: float = 4.0
-_CONTEXTUAL_ANOMALY_WIDTH: int = 20
-_BASE_NOISE_STD: float = 0.5
-_DRIFT_AMPLITUDE: float = 2.0
-_N_HARMONICS: int = 3
+import numpy.random
+import parameters
+BASELINE_DRIFT_RATE: float = 0.001
+BASELINE_AMPLITUDE_RANGE: tuple[float, float] = (0.5, 2.0)
+BASELINE_FREQUENCY_RANGE: tuple[float, float] = (0.01, 0.1)
+BASELINE_PHASE_RANGE: tuple[float, float] = (0.0, 6.283185307179586)
+CHANNEL_CORRELATION_RANGE: tuple[float, float] = (0.3, 0.8)
+NOISE_STD_FRACTION: float = 0.1
 
-def generate_signals(seed: int, contamination_ratio: float) -> tuple[np.ndarray, np.ndarray]:
-    """Generate synthetic multi-channel physiological telemetry without anomalies and return a tuple of two numpy arrays. The first array (signals) has shape (N_TEST_SAMPLES, N_CHANNELS) with dtype float64, representing time-aligned channel samples ordered by CHANNEL_NAMES. The second array (y_true) has shape (N_TEST_SAMPLES,) with dtype int, all zeros (no anomaly labels when no anomalies are injected). Each channel is constructed from deterministic periodic components (a sum of _N_HARMONICS sinusoids at channel-specific frequencies derived from SIGNAL_FREQ_HZ and CHANNEL_NAMES), linear drift, and additive Gaussian noise scaled by _BASE_NOISE_STD. The same seed and contamination_ratio always produce identical signals (deterministic). An empty or degenerate contamination_ratio (e.g. 0.0) still produces the full N_TEST_SAMPLES-length baseline signal without anomalies. Channel-specific baseline levels and noise scales are derived internally from the channel name so that each channel has physiologically plausible amplitude and variance."""
-    n_samples: int = N_TEST_SAMPLES
-    n_channels: int = N_CHANNELS
-    n_harmonics: int = _N_HARMONICS
+def generate_dataset(seed: int) -> tuple:
+    """Generates one synthetic multi-channel physiological telemetry dataset with injected anomalies at known positions.
+
+    Returns a 2-tuple (signals, ground_truth) where signals is a numpy
+    float64 array of shape (N_SIGNALS_PER_DATASET, N_CHANNELS, N_SIGNAL_LENGTH)
+    and ground_truth is a numpy int32 array of shape
+    (N_SIGNALS_PER_DATASET, N_SIGNAL_LENGTH) with 1 at anomalous positions.
+    """
+    from parameters import N_SIGNALS_PER_DATASET, N_CHANNELS, N_SIGNAL_LENGTH, ANOMALY_PROPORTION, ANOMALY_TYPES, NOISE_STD_FLOOR, BASELINE_DRIFT_RATE, NOISE_STD_FRACTION
     rng = np.random.default_rng(seed)
-    t = np.arange(n_samples, dtype=np.float64) / SIGNAL_FREQ_HZ
-    signals = np.empty((n_samples, n_channels), dtype=np.float64)
-    phase_offsets = _channel_phase_offsets(n_channels)
-    drift_rates = _channel_drift_rates(n_channels)
-    for ch_idx, ch_name in enumerate(CHANNEL_NAMES):
-        baseline = _ANOMALY_BASELINES[ch_name]
-        noise_std = _ANOMALY_STD_FACTORS[ch_name] * _BASE_NOISE_STD
-        channel = np.full(n_samples, baseline, dtype=np.float64)
-        for k in range(1, n_harmonics + 1):
-            freq_k = k * SIGNAL_FREQ_HZ / (n_channels + 1)
-            amplitude = noise_std * 0.5 / k
-            channel += amplitude * np.sin(2.0 * np.pi * freq_k * t + phase_offsets[ch_idx] + k * 0.1)
-        channel += drift_rates[ch_idx] * t / float(n_samples)
-        channel += rng.normal(0.0, noise_std, size=n_samples)
-        signals[:, ch_idx] = channel
-    y_true = np.zeros(n_samples, dtype=int)
-    return (signals, y_true)
+    n_signals = N_SIGNALS_PER_DATASET
+    n_channels = N_CHANNELS
+    n_steps = N_SIGNAL_LENGTH
+    amplitudes = rng.uniform(BASELINE_AMPLITUDE_RANGE[0], BASELINE_AMPLITUDE_RANGE[1], size=(n_signals, n_channels))
+    frequencies = rng.uniform(BASELINE_FREQUENCY_RANGE[0], BASELINE_FREQUENCY_RANGE[1], size=(n_signals, n_channels))
+    phases = rng.uniform(BASELINE_PHASE_RANGE[0], BASELINE_PHASE_RANGE[1], size=(n_signals, n_channels))
+    correlations = rng.uniform(CHANNEL_CORRELATION_RANGE[0], CHANNEL_CORRELATION_RANGE[1], size=n_signals)
+    drifts = rng.uniform(-BASELINE_DRIFT_RATE, BASELINE_DRIFT_RATE, size=(n_signals, n_channels))
+    signals = np.zeros((n_signals, n_channels, n_steps), dtype=np.float64)
+    ground_truth = np.zeros((n_signals, n_steps), dtype=np.int32)
+    t = np.arange(n_steps, dtype=np.float64)
+    for i in range(n_signals):
+        latent_freq = float(np.mean(frequencies[i]))
+        latent_phase = float(np.mean(phases[i]))
+        shared_component = np.sin(latent_freq * t + latent_phase)
+        for ch in range(n_channels):
+            channel_component = amplitudes[i, ch] * np.sin(frequencies[i, ch] * t + phases[i, ch])
+            signals[i, ch, :] = correlations[i] * shared_component + (1.0 - correlations[i]) * channel_component
+            signals[i, ch, :] += drifts[i, ch] * t
+        signal_std = float(np.std(signals[i]))
+        noise_std = max(NOISE_STD_FRACTION * signal_std, NOISE_STD_FLOOR)
+        signals[i] += rng.normal(0.0, noise_std, size=(n_channels, n_steps))
+        clean_signal = signals[i].copy()
+        n_anomaly_steps = int(round(ANOMALY_PROPORTION * n_steps))
+        anomaly_types = [ANOMALY_TYPES[int(rng.integers(len(ANOMALY_TYPES)))] for _ in range(n_anomaly_steps)]
+        merged_mask = np.zeros(n_steps, dtype=np.int32)
+        combined_signal = clean_signal.copy()
+        for anomaly_type in anomaly_types:
+            single_modified, single_mask = inject_anomaly(clean_signal, anomaly_type, rng)
+            merged_mask = np.maximum(merged_mask, single_mask)
+            combined_signal += single_modified - clean_signal
+        signals[i] = combined_signal
+        ground_truth[i] = merged_mask
+    return (signals, ground_truth)
 
-def generate_with_anomalies(seed: int, contamination_ratio: float) -> tuple[np.ndarray, np.ndarray]:
-    """Generate synthetic multi-channel physiological telemetry with injected anomalies at known positions and return a tuple of two numpy arrays. The first array (signals) has shape (N_TEST_SAMPLES, N_CHANNELS) with dtype float64. The second array (y_true) has shape (N_TEST_SAMPLES,) with dtype int: 0 for normal samples, 1 for samples containing an injected anomaly. Exactly int(round(N_TEST_SAMPLES * contamination_ratio)) anomaly injections are performed; point anomalies flag a single sample while contextual anomalies flag every sample in the _CONTEXTUAL_ANOMALY_WIDTH-wide window, so the total number of flagged samples may exceed the injection count. Two anomaly types from ANOMALY_TYPES are injected: 'point' anomalies add a single large spike at one random time index on one random channel; 'contextual' anomalies create a sustained segment of _CONTEXTUAL_ANOMALY_WIDTH samples centred on the selected time index where the signal deviates from its local baseline. Anomaly positions are chosen uniformly at random using a seeded RNG. The same seed and contamination_ratio always produce identical output (deterministic). When contamination_ratio is 0.0, all y_true values are 0 and no anomalies are injected."""
-    signals, y_true = generate_signals(seed, contamination_ratio)
-    n_samples: int = signals.shape[0]
-    n_channels: int = signals.shape[1]
-    n_anomalous: int = int(round(n_samples * contamination_ratio))
-    if n_anomalous == 0:
-        return (signals, y_true)
-    rng = np.random.default_rng(seed)
-    selected_indices: np.ndarray = rng.choice(n_samples, size=n_anomalous, replace=False)
-    for i, t_idx in enumerate(selected_indices):
-        t_idx = int(t_idx)
-        anomaly_type: str = ANOMALY_TYPES[i % len(ANOMALY_TYPES)]
-        ch_idx: int = int(rng.integers(0, n_channels))
-        ch_name: str = CHANNEL_NAMES[ch_idx]
-        noise_std: float = _ANOMALY_STD_FACTORS[ch_name] * _BASE_NOISE_STD
-        if anomaly_type == 'point':
-            signals[t_idx, ch_idx] += _POINT_ANOMALY_MAGNITUDE * noise_std
-            y_true[t_idx] = 1
-        elif anomaly_type == 'contextual':
-            half_w: int = _CONTEXTUAL_ANOMALY_WIDTH // 2
-            start: int = max(0, t_idx - half_w)
-            end: int = min(n_samples, t_idx + half_w + 1)
-            offset: float = _POINT_ANOMALY_MAGNITUDE * noise_std
-            signals[start:end, ch_idx] += offset
-            y_true[start:end] = 1
-    return (signals, y_true)
+def inject_anomaly(signal: np.ndarray, anomaly_type: str, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """Injects a single anomaly of the specified type into a multi-channel signal.
 
-def _channel_phase_offsets(n_channels: int) -> np.ndarray:
-    """Compute channel-specific phase offsets distributed uniformly in [0, 2*pi)."""
-    return np.linspace(0.0, 2.0 * np.pi, n_channels, endpoint=False, dtype=np.float64)
+    Args:
+        signal: float64 array of shape (N_CHANNELS, N_SIGNAL_LENGTH).
+        anomaly_type: one of 'point', 'contextual', 'collective'.
+        rng: Generator for all random choices (start position, duration, magnitudes).
 
-def _channel_drift_rates(n_channels: int) -> np.ndarray:
-    """Compute channel-specific linear drift rates scaled from _DRIFT_AMPLITUDE."""
-    return np.linspace(-_DRIFT_AMPLITUDE, _DRIFT_AMPLITUDE, n_channels, dtype=np.float64)
+    Returns:
+        (modified_signal, anomaly_mask) where modified_signal is a new float64
+        array and anomaly_mask is int32 of shape (N_SIGNAL_LENGTH,).
+    """
+    from parameters import ANOMALY_TYPES, POINT_ANOMALY_MAGNITUDE_RANGE, CONTEXTUAL_ANOMALY_SCALE_RANGE, CONTEXTUAL_ANOMALY_LENGTH_RANGE, COLLECTIVE_ANOMALY_MAGNITUDE_RANGE, COLLECTIVE_ANOMALY_LENGTH_RANGE
+    if anomaly_type not in ANOMALY_TYPES:
+        raise ValueError(f'Unknown anomaly_type {anomaly_type!r}; expected one of {ANOMALY_TYPES}')
+    modified = signal.copy()
+    _, n_length = signal.shape
+    mask = np.zeros(n_length, dtype=np.int32)
+    if anomaly_type == 'point':
+        position = int(rng.integers(0, n_length))
+        magnitude = float(rng.uniform(POINT_ANOMALY_MAGNITUDE_RANGE[0], POINT_ANOMALY_MAGNITUDE_RANGE[1]))
+        modified[:, position] += magnitude
+        mask[position] = 1
+    elif anomaly_type == 'contextual':
+        lo, hi = CONTEXTUAL_ANOMALY_LENGTH_RANGE
+        duration = int(rng.integers(lo, hi + 1))
+        duration = min(duration, n_length)
+        start = int(rng.integers(0, max(1, n_length - duration + 1)))
+        end = min(start + duration, n_length)
+        scale_factor = float(rng.uniform(CONTEXTUAL_ANOMALY_SCALE_RANGE[0], CONTEXTUAL_ANOMALY_SCALE_RANGE[1]))
+        segment = modified[:, start:end]
+        seg_mean = float(np.mean(segment))
+        modified[:, start:end] = seg_mean + (segment - seg_mean) * scale_factor
+        mask[start:end] = 1
+    elif anomaly_type == 'collective':
+        lo, hi = COLLECTIVE_ANOMALY_LENGTH_RANGE
+        duration = int(rng.integers(lo, hi + 1))
+        duration = min(duration, n_length)
+        start = int(rng.integers(0, max(1, n_length - duration + 1)))
+        end = min(start + duration, n_length)
+        magnitude = float(rng.uniform(COLLECTIVE_ANOMALY_MAGNITUDE_RANGE[0], COLLECTIVE_ANOMALY_MAGNITUDE_RANGE[1]))
+        modified[:, start:end] += magnitude
+        mask[start:end] = 1
+    return (modified, mask)

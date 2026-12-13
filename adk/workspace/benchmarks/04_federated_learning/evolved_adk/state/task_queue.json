@@ -1,82 +1,63 @@
 [
   {
     "task_id": "T1",
-    "description": "Implement academic_blueprint.py: Holds every research parameter as a named constant: client count, rounds, repetitions, seeds, Dirichlet alpha values, straggler probabilities, proximal coefficient mu (fixed and adaptive), learning rate, local epochs, batch size, sample sizes, and thresholds.. Implement every name its interface declares: its constants.",
-    "target_node": "academic_blueprint.py",
+    "description": "Implement parameters.py: Holds every research parameter as a named constant for the federated learning experiment.. Implement every name its interface declares: its constants.",
+    "target_node": "parameters.py",
     "assigned_agent": "seed_coder",
-    "vertex": "academic_blueprint.py",
+    "vertex": "parameters.py",
     "status": "DONE",
     "repair_attempts": 0
   },
   {
     "task_id": "T2",
-    "description": "Implement data_generator.py: Generates synthetic multiclass classification data partitioned across clients according to a Dirichlet distribution, controlling the degree of statistical heterogeneity.. Implement every name its interface declares: generate_clients.",
-    "target_node": "data_generator.py",
+    "description": "Implement data_generation.py: Generates synthetic multi-class classification data and partitions it among clients using Dirichlet-distributed label skew.. Implement every name its interface declares: generate_dataset, partition_dirichlet.",
+    "target_node": "data_generation.py",
     "assigned_agent": "seed_coder",
-    "vertex": "data_generator.py",
+    "vertex": "data_generation.py",
     "status": "FAILED",
     "repair_attempts": 3
   },
   {
     "task_id": "T3",
-    "description": "Unit tests of generate_clients from data_generator.py in tests/test_data_generator.py, through the declared interface only.",
-    "target_node": "tests/test_data_generator.py",
+    "description": "Unit tests of generate_dataset, partition_dirichlet from data_generation.py in tests/test_data_generation.py, through the declared interface only.",
+    "target_node": "tests/test_data_generation.py",
     "assigned_agent": "seed_tester",
-    "tests_module": "data_generator.py",
-    "vertex": "tests/test_data_generator.py",
+    "tests_module": "data_generation.py",
+    "vertex": "tests/test_data_generation.py",
     "status": "DONE",
-    "repair_attempts": 2
+    "repair_attempts": 0
   },
   {
     "task_id": "T4",
-    "description": "Implement local_trainer.py: Implements local SGD training on a client's data for a multiclass logistic regression model, with optional proximal regularization term.. Implement every name its interface declares: train_local.",
-    "target_node": "local_trainer.py",
+    "description": "Implement logistic_model.py: Provides a pure-PyTorch multi-class logistic regression model with train and evaluation utilities.. Implement every name its interface declares: LogisticRegressionModel, LogisticRegressionModel.__init__, LogisticRegressionModel.train_local, LogisticRegressionModel.evaluate.",
+    "target_node": "logistic_model.py",
     "assigned_agent": "seed_coder",
-    "vertex": "local_trainer.py",
+    "vertex": "logistic_model.py",
     "status": "DONE",
     "repair_attempts": 0
   },
   {
     "task_id": "T5",
-    "description": "Unit tests of train_local from local_trainer.py in tests/test_local_trainer.py, through the declared interface only.",
-    "target_node": "tests/test_local_trainer.py",
+    "description": "Unit tests of LogisticRegressionModel from logistic_model.py in tests/test_logistic_model.py, through the declared interface only.",
+    "target_node": "tests/test_logistic_model.py",
     "assigned_agent": "seed_tester",
-    "tests_module": "local_trainer.py",
-    "vertex": "tests/test_local_trainer.py",
+    "tests_module": "logistic_model.py",
+    "vertex": "tests/test_logistic_model.py",
     "status": "DONE",
     "repair_attempts": 0
   },
   {
     "task_id": "T6",
-    "description": "Implement server.py: Implements the federated server: weighted aggregation of client models, simulation of straggler client dropout each round, and computation of mean gradient norm (inter-round global weight delta norms) for stability metrics.. Implement every name its interface declares: aggregate, select_participants, compute_mean_gradient_norm, compute_weight_variance.",
-    "target_node": "server.py",
-    "assigned_agent": "seed_coder",
-    "vertex": "server.py",
-    "status": "DONE",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "T7",
-    "description": "Unit tests of aggregate, select_participants, compute_mean_gradient_norm, compute_weight_variance from server.py in tests/test_server.py, through the declared interface only.",
-    "target_node": "tests/test_server.py",
-    "assigned_agent": "seed_tester",
-    "tests_module": "server.py",
-    "vertex": "tests/test_server.py",
-    "status": "DONE",
-    "repair_attempts": 1
-  },
-  {
-    "task_id": "T8",
-    "description": "Implement fedavg.py: Implements the FedAvg algorithm: server broadcasts weights, selected clients train locally with no proximal term (mu=0), server averages results, simulating stragglers.. Implement every name its interface declares: run_fedavg.",
+    "description": "Implement fedavg.py: Implements the FedAvg algorithm: local training followed by weighted averaging of client parameters.. Implement every name its interface declares: fedavg_local_train, fedavg_aggregate.",
     "target_node": "fedavg.py",
     "assigned_agent": "seed_coder",
     "vertex": "fedavg.py",
-    "status": "DONE",
-    "repair_attempts": 1
+    "status": "FAILED",
+    "repair_attempts": 3
   },
   {
-    "task_id": "T9",
-    "description": "Unit tests of run_fedavg from fedavg.py in tests/test_fedavg.py, through the declared interface only.",
+    "task_id": "T7",
+    "description": "Unit tests of fedavg_local_train, fedavg_aggregate from fedavg.py in tests/test_fedavg.py, through the declared interface only.",
     "target_node": "tests/test_fedavg.py",
     "assigned_agent": "seed_tester",
     "tests_module": "fedavg.py",
@@ -85,17 +66,191 @@
     "repair_attempts": 1
   },
   {
-    "task_id": "T10",
-    "description": "Implement fedprox.py: Implements the FedProx algorithm with a configurable proximal regularization coefficient (fixed or adaptive based on gradient norm dynamics).. Implement every name its interface declares: run_fedprox.",
+    "task_id": "T8",
+    "description": "Implement fedprox.py: Implements the FedProx algorithm: local training with a proximal regularization term penalizing deviation from global weights.. Implement every name its interface declares: fedprox_local_train, fedprox_aggregate.",
     "target_node": "fedprox.py",
     "assigned_agent": "seed_coder",
     "vertex": "fedprox.py",
     "status": "DONE",
-    "repair_attempts": 2
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "T9",
+    "description": "Regenerate all tests after fedprox_local_train is rewritten to use mini-batch SGD. The previous tests passed with full-batch training and will likely break. In particular: (1) test_proximal_term_reduces_drift — with mini-batch SGD and a large mu, the proximal term penalizes deviation per mini-batch step; verify the test still holds or adjust mu/lr values. (2) test_weights_changed_after_training — ensure enough epochs/lr for weights to move. (3) test_determinism_with_same_seed — now truly validates seed (controls shuffle order); keep as-is. (4) All aggregate tests should be unaffected. Test ONLY the public interface: fedprox_local_train and fedprox_aggregate. Use only reserved keys X, y plus parameter keys weight, bias in client_weights.\n\nThe last verification of this file reported (all of it must be fixed):\n- The arbiter judged the plan and the test right and fedprox.py wrong: The implementation performs full-batch gradient descent (single gradient step per epoch over the entire dataset), but the interface specifies standard FedProx where each epoch consists of multiple gradient steps over mini-batches partitioned from the local data. The coder must partition X and y into mini-batches within each epoch and iterate over them, performing a gradient step on each mini-batch, so that `epochs` truly represents multiple gradient updates per pass. This also introduces the stochasticity (via mini-batch ordering controlled by `seed`) that makes the determinism test meaningful. The proximal penalty term and the return structure are correct; only the inner training loop needs to change from one full-batch step per epoch to iterating over mini-batches.",
+    "target_node": "tests/test_fedprox.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "fedprox.py",
+    "vertex": "tests/test_fedprox.py",
+    "status": "DONE",
+    "repair_attempts": 0,
+    "planned_description": "Regenerate all tests after fedprox_local_train is rewritten to use mini-batch SGD. The previous tests passed with full-batch training and will likely break. In particular: (1) test_proximal_term_reduces_drift — with mini-batch SGD and a large mu, the proximal term penalizes deviation per mini-batch step; verify the test still holds or adjust mu/lr values. (2) test_weights_changed_after_training — ensure enough epochs/lr for weights to move. (3) test_determinism_with_same_seed — now truly validates seed (controls shuffle order); keep as-is. (4) All aggregate tests should be unaffected. Test ONLY the public interface: fedprox_local_train and fedprox_aggregate. Use only reserved keys X, y plus parameter keys weight, bias in client_weights."
+  },
+  {
+    "task_id": "T10",
+    "description": "Implement adaptive_fedprox.py: Implements AdaptiveFedProx: adapts the proximal parameter mu per client based on the dispersion of client gradient updates relative to the global model.. Implement every name its interface declares: compute_adaptive_mu, adaptive_fedprox_local_train, adaptive_fedprox_aggregate.",
+    "target_node": "adaptive_fedprox.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "adaptive_fedprox.py",
+    "status": "DONE",
+    "repair_attempts": 1
   },
   {
     "task_id": "T11",
-    "description": "Unit tests of run_fedprox from fedprox.py in tests/test_fedprox.py, through the declared interface only.",
+    "description": "Unit tests of compute_adaptive_mu, adaptive_fedprox_local_train, adaptive_fedprox_aggregate from adaptive_fedprox.py in tests/test_adaptive_fedprox.py, through the declared interface only.",
+    "target_node": "tests/test_adaptive_fedprox.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "adaptive_fedprox.py",
+    "vertex": "tests/test_adaptive_fedprox.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "T12",
+    "description": "Implement federated_engine.py: Orchestrates the full federated learning simulation: data partitioning, client dropout, method-specific local training, server aggregation, and per-round metric logging. Returns a dict with keys 'test_accuracy' (float), 'accuracy_std' (float), 'rounds_to_target' (int or None), and 'round_accuracies' (list of float).. Implement every name its interface declares: run_federated_experiment.",
+    "target_node": "federated_engine.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "federated_engine.py",
+    "status": "FAILED",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "T14",
+    "description": "Implement figures.py: Reads results.csv and produces convergence plots comparing FedAvg, FedProx (fixed mu) and AdaptiveFedProx under varying heterogeneity and straggler conditions.. Implement every name its interface declares: create_figures.",
+    "target_node": "figures.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "figures.py",
+    "status": "DONE",
+    "repair_attempts": 2
+  },
+  {
+    "task_id": "T16",
+    "description": "Chapter 1 (Introduction) in thesis.md: Problem of statistical heterogeneity and straggler resilience in federated learning; thesis statement and paper goals; scope and contributions.",
+    "target_node": "thesis.md#ch1",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch1",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "T17",
+    "description": "Chapter 2 (Related Work) in thesis.md: Survey of recent federated optimization methods (2023–2026), identification of the gap in systematic FedAvg vs FedProx comparison under controlled heterogeneity.",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch2",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "T18",
+    "description": "Chapter 3 (Methodology) in thesis.md: Description of the methods (FedAvg, FedProx, AdaptiveFedProx), synthetic data generation, Dirichlet partitioning, straggler simulation, and experimental protocol.",
+    "target_node": "thesis.md#ch3",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch3",
+    "status": "DONE",
+    "repair_attempts": 1
+  },
+  {
+    "task_id": "R1_1",
+    "description": "Fix partition_dirichlet: the arbiter says the implementation assigns contiguous blocks of per-class indices to clients instead of random scattered subsets proportional to Dirichlet draws. Fix: before distributing per-class indices to clients, shuffle each class's index list with the seeded RNG (rng.permutation(indices)), then slice by the allocated counts. Each client must receive a random spread, not a contiguous prefix. Keep generate_dataset as-is; it passed audit. Keep the same function signatures and return types.\n\nThe last verification of this file reported (all of it must be fixed):\n- The arbiter judged the plan and the test right and data_generation.py wrong: The interface is coherent and the implementation simply does not do what it promises. The `partition_dirichlet` implementation uses a running offset (`indices[offset:offset + count]`) to assign contiguous blocks of per-class indices to clients, but the docstring states samples are 'allocated proportionally' via Dirichlet proportions—implying each client should receive a random (scattered) subset proportional to its Dirichlet draw, not a contiguous prefix. The fix is to randomly distribute the per-class indices across clients (e.g., shuffle the per-class index list before slicing, or interleave them) so each client gets a random spread rather than a contiguous block. No interface change is needed.",
+    "planned_description": "Fix partition_dirichlet: the arbiter says the implementation assigns contiguous blocks of per-class indices to clients instead of random scattered subsets proportional to Dirichlet draws. Fix: before distributing per-class indices to clients, shuffle each class's index list with the seeded RNG (rng.permutation(indices)), then slice by the allocated counts. Each client must receive a random spread, not a contiguous prefix. Keep generate_dataset as-is; it passed audit. Keep the same function signatures and return types.",
+    "target_node": "data_generation.py",
+    "assigned_agent": "seed_coder",
+    "status": "DONE",
+    "vertex": "data_generation.py",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R1_2",
+    "description": "Fix type-checker error on lines 12-13: 'Tensor not callable'. The mypy/pyright checker is flagging model.model.weight.data.copy_(...) because .weight is a Parameter attribute, not a callable, and .data returns a Tensor whose copy_ is fine at runtime but the checker sees a call on a Tensor attribute. Replace the manual .copy_ with torch.no_grad() context + in-place assignment using torch.utils or simply: set parameters via a state_dict approach. Easiest fix: create the model, then assign via: with torch.no_grad(): model.model.weight = torch.nn.Parameter(global_weights['weight'].clone()); model.model.bias = torch.nn.Parameter(global_weights['bias'].clone()). This avoids the .data.copy_ pattern entirely. Keep all other logic unchanged.\n\nThe last verification of this file reported (all of it must be fixed):\n- TYPE_ERROR [fedavg.py]: line 12: \"Tensor\" not callable (operator)\n- TYPE_ERROR [fedavg.py]: line 13: \"Tensor\" not callable (operator)",
+    "planned_description": "Fix type-checker error on lines 12-13: 'Tensor not callable'. The mypy/pyright checker is flagging model.model.weight.data.copy_(...) because .weight is a Parameter attribute, not a callable, and .data returns a Tensor whose copy_ is fine at runtime but the checker sees a call on a Tensor attribute. Replace the manual .copy_ with torch.no_grad() context + in-place assignment using torch.utils or simply: set parameters via a state_dict approach. Easiest fix: create the model, then assign via: with torch.no_grad(): model.model.weight = torch.nn.Parameter(global_weights['weight'].clone()); model.model.bias = torch.nn.Parameter(global_weights['bias'].clone()). This avoids the .data.copy_ pattern entirely. Keep all other logic unchanged.",
+    "target_node": "fedavg.py",
+    "assigned_agent": "seed_coder",
+    "status": "DONE",
+    "vertex": "fedavg.py",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R1_3",
+    "description": "Fix tensor shape mismatch in fedprox_local_train. The code creates W with shape (n_features, n_classes) but PyTorch nn.Linear stores weight as (n_classes, n_features). The error 'tensor a (3) must match tensor b (4)' occurs because global_W has shape (3,4) [n_classes,n_features] while W has shape (4,4) [n_features,n_classes]. Fix: use W with shape (n_classes, n_features) and compute logits = X @ W.T + b (matching nn.Linear convention). Alternatively, keep (n_features, n_classes) for W but transpose global_W before the proximal penalty: global_W_T = global_W.T if global_W.shape[0] != n_features else global_W. The simplest approach: detect the shape of incoming weight tensors and use that shape consistently for W, and adapt the forward pass accordingly. Ensure X @ W + b works (if W is (n_classes, n_features), use F.linear or X @ W.T + b). Keep fedprox_aggregate unchanged.\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure:\n________________________________________________________________________________________________________________________ TestFedproxLocalTrain.test_return_structure_and_n_samples ________________________________________________________________________________________________________________________\ntests\\test_fedprox.py:15: in test_return_structure_and_n_samples\nres = fedprox_local_train(cw, gw, mu=0.1, lr=0.01, epochs=3, seed=42)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nfedprox.py:67: in fedprox_local_train\nprox_penalty = mu / 2.0 * ((W - global_W).pow(2).sum() + (b - global_b).pow(2).sum())\n^^^^^^^^^^^^\nE RuntimeError: The size of tensor a (3) must match the size of tensor b (4) at non-singleton dimension 1\n________________________________________________________________________________________________________________________ TestFedproxLocalTrain",
+    "planned_description": "Fix tensor shape mismatch in fedprox_local_train. The code creates W with shape (n_features, n_classes) but PyTorch nn.Linear stores weight as (n_classes, n_features). The error 'tensor a (3) must match tensor b (4)' occurs because global_W has shape (3,4) [n_classes,n_features] while W has shape (4,4) [n_features,n_classes]. Fix: use W with shape (n_classes, n_features) and compute logits = X @ W.T + b (matching nn.Linear convention). Alternatively, keep (n_features, n_classes) for W but transpose global_W before the proximal penalty: global_W_T = global_W.T if global_W.shape[0] != n_features else global_W. The simplest approach: detect the shape of incoming weight tensors and use that shape consistently for W, and adapt the forward pass accordingly. Ensure X @ W + b works (if W is (n_classes, n_features), use F.linear or X @ W.T + b). Keep fedprox_aggregate unchanged.",
+    "target_node": "fedprox.py",
+    "assigned_agent": "seed_coder",
+    "status": "FAILED",
+    "vertex": "fedprox.py",
+    "repair_attempts": 3,
+    "blamed": "tests/test_fedprox.py"
+  },
+  {
+    "task_id": "R2_1",
+    "description": "Fix persistent mypy error on every line calling torch.tensor(): mypy resolves torch.Tensor as the CLASS, not the callable factory. Define at module level: _tensor32 = torch.tensor. Replace ALL occurrences of torch.tensor(...) with _tensor32(...). Example: change `torch.tensor(X_test, dtype=torch.float32)` to `_tensor32(X_test, dtype=torch.float32)`. Apply to every call site (~5 locations). Do NOT change any other logic, algorithm, or imports. This has failed 3 times with the same error.\n\nThe last verification of this file reported (all of it must be fixed):\n- TYPE_ERROR [federated_engine.py]: line 22: \"Tensor\" not callable (operator)",
+    "planned_description": "Fix persistent mypy error on every line calling torch.tensor(): mypy resolves torch.Tensor as the CLASS, not the callable factory. Define at module level: _tensor32 = torch.tensor. Replace ALL occurrences of torch.tensor(...) with _tensor32(...). Example: change `torch.tensor(X_test, dtype=torch.float32)` to `_tensor32(X_test, dtype=torch.float32)`. Apply to every call site (~5 locations). Do NOT change any other logic, algorithm, or imports. This has failed 3 times with the same error.",
+    "target_node": "federated_engine.py",
+    "assigned_agent": "seed_coder",
+    "status": "FAILED",
+    "vertex": "federated_engine.py",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "R2_2",
+    "description": "Convert fedprox_local_train from full-batch SGD to mini-batch SGD within each epoch. The current code takes one gradient step per epoch on the entire dataset. Change the inner loop: inside each epoch, use torch.randperm to shuffle indices (seeded by torch.manual_seed(seed) at the top), partition into mini-batches of size min(32, n_samples), and perform one gradient step per mini-batch. Use the convention X[batch_indices] @ W.T + b for logits (PyTorch Linear convention: input @ weight.T + bias). The proximal penalty mu/2 * ||W - global_W||^2 + mu/2 * ||b - global_b||^2 is added per mini-batch step. This makes each epoch contain multiple gradient updates (as in standard FedProx) and makes the seed parameter meaningful (controls shuffle order). Keep fedprox_aggregate unchanged.\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure:\n________________________________________________________________________________________________________________________ TestFedproxLocalTrain.test_return_structure_and_n_samples ________________________________________________________________________________________________________________________\ntests\\test_fedprox.py:15: in test_return_structure_and_n_samples\nres = fedprox_local_train(cw, gw, mu=0.1, lr=0.01, epochs=3, seed=42)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nfedprox.py:67: in fedprox_local_train\nprox_penalty = mu / 2.0 * ((W - global_W).pow(2).sum() + (b - global_b).pow(2).sum())\n^^^^^^^^^^^^\nE RuntimeError: The size of tensor a (3) must match the size of tensor b (4) at non-singleton dimension 1\n________________________________________________________________________________________________________________________ TestFedproxLocalTrain",
+    "planned_description": "Convert fedprox_local_train from full-batch SGD to mini-batch SGD within each epoch. The current code takes one gradient step per epoch on the entire dataset. Change the inner loop: inside each epoch, use torch.randperm to shuffle indices (seeded by torch.manual_seed(seed) at the top), partition into mini-batches of size min(32, n_samples), and perform one gradient step per mini-batch. Use the convention X[batch_indices] @ W.T + b for logits (PyTorch Linear convention: input @ weight.T + bias). The proximal penalty mu/2 * ||W - global_W||^2 + mu/2 * ||b - global_b||^2 is added per mini-batch step. This makes each epoch contain multiple gradient updates (as in standard FedProx) and makes the seed parameter meaningful (controls shuffle order). Keep fedprox_aggregate unchanged.",
+    "target_node": "fedprox.py",
+    "assigned_agent": "seed_coder",
+    "status": "DONE",
+    "vertex": "fedprox.py",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R3_1",
+    "description": "Implement run_federated_experiment and helper _train_client_with_prox per the planned interface. ALL previous attempts (3 rounds, 6 failures) died on the same TYPE_ERROR: line 22-25: \"Tensor\" not callable. This means somewhere a variable named `Tensor` or a pattern like `torch.Tensor(...)` was used as if callable, or an annotation `torch.Tensor` was misinterpreted. ROOT CAUSE: do NOT alias or re-use `torch.Tensor` in any expression. Use ONLY these patterns for numpy-to-tensor conversion: `torch.from_numpy(arr).float()` and `torch.from_numpy(arr).long()`. For all other tensor operations use `torch.zeros`, `torch.zeros_like`, `torch.norm`, `torch.cat`, `torch.randperm`. NEVER write `torch.Tensor(...)` as a constructor call. Keep the same imports and function signatures. The _train_client_with_prox helper should use SGD (not Adam) for consistency with LogisticRegressionModel.train_local. For adaptive_fedprox method, use adaptive_fedprox_local_train from adaptive_fedprox module (passing client data via reserved keys 'X','y' in client_weights dict). For fedavg use fedavg_local_train from fedavg module. For fedprox use fedprox_local_train from fedprox module. Aggregation: fedavg->fedavg_aggregate, fedprox->fedprox_aggregate, adaptive_fedprox->adaptive_fedprox_aggregate. The function must return dict with keys test_accuracy, accuracy_std, rounds_to_target, round_accuracies as described.\n\nThe last verification of this file reported (all of it must be fixed):\n- TYPE_ERROR [federated_engine.py]: line 22: \"Tensor\" not callable (operator)",
+    "planned_description": "Implement run_federated_experiment and helper _train_client_with_prox per the planned interface. ALL previous attempts (3 rounds, 6 failures) died on the same TYPE_ERROR: line 22-25: \"Tensor\" not callable. This means somewhere a variable named `Tensor` or a pattern like `torch.Tensor(...)` was used as if callable, or an annotation `torch.Tensor` was misinterpreted. ROOT CAUSE: do NOT alias or re-use `torch.Tensor` in any expression. Use ONLY these patterns for numpy-to-tensor conversion: `torch.from_numpy(arr).float()` and `torch.from_numpy(arr).long()`. For all other tensor operations use `torch.zeros`, `torch.zeros_like`, `torch.norm`, `torch.cat`, `torch.randperm`. NEVER write `torch.Tensor(...)` as a constructor call. Keep the same imports and function signatures. The _train_client_with_prox helper should use SGD (not Adam) for consistency with LogisticRegressionModel.train_local. For adaptive_fedprox method, use adaptive_fedprox_local_train from adaptive_fedprox module (passing client data via reserved keys 'X','y' in client_weights dict). For fedavg use fedavg_local_train from fedavg module. For fedprox use fedprox_local_train from fedprox module. Aggregation: fedavg->fedavg_aggregate, fedprox->fedprox_aggregate, adaptive_fedprox->adaptive_fedprox_aggregate. The function must return dict with keys test_accuracy, accuracy_std, rounds_to_target, round_accuracies as described.",
+    "target_node": "federated_engine.py",
+    "assigned_agent": "seed_coder",
+    "status": "FAILED",
+    "vertex": "federated_engine.py",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "R4_1",
+    "description": "Three attempts failed with TYPE_ERROR line 22: '\"Tensor\" not callable (operator)'. Avoid using `torch.Tensor` as a type annotation or callable anywhere in the file — do NOT write `isinstance(x, torch.Tensor)` or use it in unions like `float | torch.Tensor`; use plain dict/list types instead. Additionally, in the 'fedprox' and 'adaptive_fedprox' branches, convert client_X and client_y from numpy to torch tensors (torch.from_numpy(...).float() / .long()) BEFORE passing them in the client_data_dict under keys 'X' and 'y', because fedprox_local_train and adaptive_fedprox_local_train expect tensors not numpy arrays. The fedavg branch correctly passes tensors already. Keep all imports, function signature, return structure, and aggregation logic from the current version unchanged. Remove the unused _train_client_with_prox helper entirely.\n\nThe last verification of this file reported (all of it must be fixed):\n- TYPE_ERROR [federated_engine.py]: line 22: \"Tensor\" not callable (operator)",
+    "planned_description": "Three attempts failed with TYPE_ERROR line 22: '\"Tensor\" not callable (operator)'. Avoid using `torch.Tensor` as a type annotation or callable anywhere in the file — do NOT write `isinstance(x, torch.Tensor)` or use it in unions like `float | torch.Tensor`; use plain dict/list types instead. Additionally, in the 'fedprox' and 'adaptive_fedprox' branches, convert client_X and client_y from numpy to torch tensors (torch.from_numpy(...).float() / .long()) BEFORE passing them in the client_data_dict under keys 'X' and 'y', because fedprox_local_train and adaptive_fedprox_local_train expect tensors not numpy arrays. The fedavg branch correctly passes tensors already. Keep all imports, function signature, return structure, and aggregation logic from the current version unchanged. Remove the unused _train_client_with_prox helper entirely.",
+    "target_node": "federated_engine.py",
+    "assigned_agent": "seed_coder",
+    "status": "FAILED",
+    "vertex": "federated_engine.py",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "D1_1",
+    "description": "Implement fedavg.py: Implements the FedAvg algorithm: local training followed by weighted averaging of client parameters.. Implement every name its interface declares: fedavg_local_train, fedavg_aggregate.",
+    "target_node": "fedavg.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "fedavg.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "D1_2",
+    "description": "Unit tests of fedavg_local_train, fedavg_aggregate from fedavg.py in tests/test_fedavg.py, through the declared interface only.",
+    "target_node": "tests/test_fedavg.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "fedavg.py",
+    "vertex": "tests/test_fedavg.py",
+    "status": "DONE",
+    "repair_attempts": 1
+  },
+  {
+    "task_id": "D1_3",
+    "description": "Implement fedprox.py: Implements the FedProx algorithm: local training with a proximal regularization term penalizing deviation from global weights.. Implement every name its interface declares: fedprox_local_train, fedprox_aggregate.",
+    "target_node": "fedprox.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "fedprox.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "D1_4",
+    "description": "Unit tests of fedprox_local_train, fedprox_aggregate from fedprox.py in tests/test_fedprox.py, through the declared interface only.",
     "target_node": "tests/test_fedprox.py",
     "assigned_agent": "seed_tester",
     "tests_module": "fedprox.py",
@@ -104,302 +259,85 @@
     "repair_attempts": 1
   },
   {
-    "task_id": "T12",
-    "description": "Implement figures.py: Reads results.csv and produces convergence plots and comparison charts saved into figures/.. Implement every name its interface declares: plot_results.",
+    "task_id": "D1_5",
+    "description": "Implement adaptive_fedprox.py: Implements AdaptiveFedProx: adapts the proximal parameter mu per client based on the dispersion of client gradient updates relative to the global model.. Implement every name its interface declares: compute_adaptive_mu, adaptive_fedprox_local_train, adaptive_fedprox_aggregate.",
+    "target_node": "adaptive_fedprox.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "adaptive_fedprox.py",
+    "status": "FAILED",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "D1_6",
+    "description": "Unit tests of compute_adaptive_mu, adaptive_fedprox_local_train, adaptive_fedprox_aggregate from adaptive_fedprox.py in tests/test_adaptive_fedprox.py, through the declared interface only.",
+    "target_node": "tests/test_adaptive_fedprox.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "adaptive_fedprox.py",
+    "vertex": "tests/test_adaptive_fedprox.py",
+    "status": "FAILED",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "D1_7",
+    "description": "Fix two errors: (1) Line 22 TYPE_ERROR torch.Tensor not callable — likely from importing or using torch.Tensor as a constructor; ensure no such usage exists. (2) Runtime shape mismatch [1,5] vs [3,5] in fedprox_local_train: fedavg_aggregate returns {'weight': None, 'bias': None} when empty, but fedprox_aggregate returns {} when empty. When all clients are dropped, the global_weights dict may contain None values. Add a guard: after aggregation, check if new_global_weights is empty or contains None values for 'weight'/'bias' — if so, skip updating global_weights (keep previous). Also note: LogisticRegressionModel has no load_state_dict — use named_parameters() copy pattern: iterate eval_model.model.named_parameters(), copy from global_weights. The critic_warnings already identified both issues. Keep all existing logic structure but fix these two specific bugs.\n\nThe last verification of this file reported (all of it must be fixed):\n- TYPE_ERROR [federated_engine.py]: line 22: \"Tensor\" not callable (operator)\n- Traceback (most recent call last):\nFile \"<string>\", line 48, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 71, in main\nresult = run_federated_experiment(**kwargs)\nFile \"federated_engine.py\", line 44, in run_federated_experiment\nresult = fedprox_local_train(X=client_X_tensor, y=client_y_tensor, client_weights=global_weights, global_weights=global_weights, mu=current_mu, lr=LEARNING_RATE, epochs=LOCAL_EPOCHS, seed=seed * 1000 + round_idx * 100 + i)\nFile \"fedprox.py\", line 17, in fedprox_local_train\nparam.copy_(client_weights[name])\n~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: output with shape [1, 5] doesn't match the broadcast shape [3, 5]",
+    "target_node": "federated_engine.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "federated_engine.py",
+    "status": "FAILED",
+    "planned_description": "Fix two errors: (1) Line 22 TYPE_ERROR torch.Tensor not callable — likely from importing or using torch.Tensor as a constructor; ensure no such usage exists. (2) Runtime shape mismatch [1,5] vs [3,5] in fedprox_local_train: fedavg_aggregate returns {'weight': None, 'bias': None} when empty, but fedprox_aggregate returns {} when empty. When all clients are dropped, the global_weights dict may contain None values. Add a guard: after aggregation, check if new_global_weights is empty or contains None values for 'weight'/'bias' — if so, skip updating global_weights (keep previous). Also note: LogisticRegressionModel has no load_state_dict — use named_parameters() copy pattern: iterate eval_model.model.named_parameters(), copy from global_weights. The critic_warnings already identified both issues. Keep all existing logic structure but fix these two specific bugs.",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "D1_8",
+    "description": "Unit tests of run_federated_experiment from federated_engine.py in tests/test_federated_engine.py, through the declared interface only.",
+    "target_node": "tests/test_federated_engine.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "federated_engine.py",
+    "vertex": "tests/test_federated_engine.py",
+    "status": "WAITING"
+  },
+  {
+    "task_id": "D1_9",
+    "description": "Implement figures.py: Reads results.csv and produces convergence plots comparing FedAvg, FedProx (fixed mu) and AdaptiveFedProx under varying heterogeneity and straggler conditions.. Implement every name its interface declares: create_figures.",
     "target_node": "figures.py",
     "assigned_agent": "seed_coder",
     "vertex": "figures.py",
     "status": "DONE",
-    "repair_attempts": 2
+    "repair_attempts": 1
   },
   {
-    "task_id": "T13",
-    "description": "Implement orchestrator.py: Runs the full experiment across all heterogeneity levels, straggler probabilities, methods, seeds, and repetitions, aggregating metrics and writing results.csv.. Implement every name its interface declares: run_experiment.",
-    "target_node": "orchestrator.py",
+    "task_id": "D1_10",
+    "description": "Implement experiment.py: Entrypoint that runs the full experiment across all methods, Dirichlet settings, straggler rates, repetitions and seeds, and writes results.csv.. Implement every name its interface declares: main.",
+    "target_node": "experiment.py",
     "assigned_agent": "seed_coder",
-    "vertex": "orchestrator.py",
-    "status": "DONE",
-    "repair_attempts": 2
+    "vertex": "experiment.py",
+    "status": "WAITING",
+    "repair_attempts": 3
   },
   {
-    "task_id": "T14",
-    "description": "Chapter 1 (Introduction) in thesis.md: Problem heterogeneity in federated learning, motivation for proximal methods, thesis statement, and paper structure.",
-    "target_node": "thesis.md#ch1",
+    "task_id": "D1_11",
+    "description": "Chapter 4 (Results) in thesis.md: Quantitative comparison of methods: convergence curves, final accuracy, inter-round standard deviation, and rounds-to-target across settings.",
+    "target_node": "thesis.md",
     "assigned_agent": "seed_writer",
-    "vertex": "thesis.md#ch1",
-    "status": "DONE",
-    "repair_attempts": 0
+    "vertex": "thesis.md#ch4",
+    "status": "WAITING"
   },
   {
-    "task_id": "T15",
-    "description": "Chapter 2 (Related Work) in thesis.md: State of the art in federated optimization under statistical and system heterogeneity from 2018–2026, positioning adaptive FedProx relative to existing approaches.",
-    "target_node": "thesis.md#ch2",
+    "task_id": "D1_12",
+    "description": "Chapter 5 (Conclusions) in thesis.md: Summary of findings, hypothesis evaluation, limitations of the study, and directions for future work.",
+    "target_node": "thesis.md",
     "assigned_agent": "seed_writer",
-    "vertex": "thesis.md#ch2",
-    "status": "DONE",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "T16",
-    "description": "Chapter 3 (Methodology) in thesis.md: Description of the experimental setup: synthetic data generation, FedAvg, FedProx (fixed and adaptive), straggler simulation, metrics, and the full evaluation protocol.",
-    "target_node": "thesis.md#ch3",
-    "assigned_agent": "seed_writer_technical_writer",
-    "vertex": "thesis.md#ch3",
-    "status": "FAILED",
-    "repair_attempts": 3
-  },
-  {
-    "task_id": "T17",
-    "description": "Chapter 4 (Results and Discussion) in thesis.md: Quantitative results: convergence curves, metric comparisons across heterogeneity levels and straggler probabilities, statistical testing, and interpretation of why adaptive FedProx behaves as it does.",
-    "target_node": "thesis.md#ch4",
-    "assigned_agent": "seed_writer_technical_writer",
-    "vertex": "thesis.md#ch4",
-    "status": "FAILED",
-    "repair_attempts": 3
-  },
-  {
-    "task_id": "T18",
-    "description": "Chapter 5 (Conclusions) in thesis.md: Summary of findings, hypothesis verification status, limitations of the synthetic setup, and directions for future research.",
-    "target_node": "thesis.md#ch5",
-    "assigned_agent": "seed_writer_framing_writer",
     "vertex": "thesis.md#ch5",
-    "status": "DONE",
-    "repair_attempts": 1
-  },
-  {
-    "task_id": "R1_1",
-    "description": "Fix two issues from prior attempts. (1) Remove ALL unused imports (N_CLIENTS, N_FEATURES, N_CLASSES, N_SAMPLES, DIRICHLET_ALPHAS, SEEDS) — keep only 'import numpy as np'. (2) Fix the empty-client fallback so no sample is duplicated: track which global indices are already assigned (e.g. a boolean set or used-flag array). After the per-class Dirichlet loop, collect all unassigned indices and distribute them to empty clients (pop from the unassigned pool, do NOT pop from another client's list). This guarantees total == n_samples and no duplicates. The prior round-3 fix (pop from donor) fixed the count but the arbiter flagged possible index duplication — verify with a used-flag that every global index appears in exactly one client.\n\nThe last verification of this file reported (all of it must be fixed):\n- The arbiter judged the plan and the test right and data_generator.py wrong: Two issues remain in the implementation. (1) Empty-client fallback: the docstring promises the total sample count equals n_samples, but the current code does pop from the donor (so the total is preserved). However, the code audit flags that the same index can end up duplicated — verify that after the Dirichlet-based partitioning, every global index appears in exactly one client's list and the union has exactly n_samples entries. (2) Unused imports: N_CLIENTS, N_FEATURES, N_CLASSES, N_SAMPLES, DIRICHLET_ALPHAS, and SEEDS are imported from academic_blueprint but never used. Either remove these imports from this module (the orchestrator should import them directly from academic_blueprint and pass them as arguments) or add default-parameter usage so the constants serve as defaults. The function signature, parameter order, and public name generate_clients must remain unchanged.",
-    "planned_description": "Fix two issues from prior attempts. (1) Remove ALL unused imports (N_CLIENTS, N_FEATURES, N_CLASSES, N_SAMPLES, DIRICHLET_ALPHAS, SEEDS) — keep only 'import numpy as np'. (2) Fix the empty-client fallback so no sample is duplicated: track which global indices are already assigned (e.g. a boolean set or used-flag array). After the per-class Dirichlet loop, collect all unassigned indices and distribute them to empty clients (pop from the unassigned pool, do NOT pop from another client's list). This guarantees total == n_samples and no duplicates. The prior round-3 fix (pop from donor) fixed the count but the arbiter flagged possible index duplication — verify with a used-flag that every global index appears in exactly one client.",
-    "target_node": "data_generator.py",
-    "assigned_agent": "seed_coder",
-    "status": "DONE",
-    "vertex": "data_generator.py",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "R1_2",
-    "description": "Chapter 3 (Methodology) in thesis.md with six sections: 3.1 Synthetic Data Generation and Dirichlet Partitioning — how data is generated with controlled feature dimensions, split across 10 clients via Dirichlet at alpha in {0.1, 0.5, 1.0}. 3.2 Federated Optimization Algorithms: FedAvg and FedProx — local SGD on logistic regression, proximal term (mu/2)||w-w_global||^2, weighted aggregation. 3.3 Adaptive Proximal Coefficient Adjustment Procedure — dynamic mu tuning from gradient norm vs GRADIENT_NORM_THRESHOLD, step bounded by MU_ADAPTIVE_STEP. 3.4 Straggler Simulation and Client Dropout — per-round Bernoulli sampling, reproducible via seeded RNG. 3.5 Evaluation Metrics: Final Loss and Mean Gradient Norm — cross-entropy loss and mean Frobenius norm of inter-round weight deltas. 3.6 Experimental Design and Reproducibility — parameter rationale, seed management, full grid (3 alphas x 3 straggler probs x 3 methods). All numbers must reference academic_blueprint.py constants.\n\nA check of the whole thesis found these in this chapter (a pointer that does not resolve, or text LaTeX cannot compile). Fix these and keep the rest of the text:\n- PDF compilation failed. The LaTeX error 'Package pgfkeys Error: I do not know the key '/tikz/Stealth' and I am going to ignore it. Perhaps you misspelled it.' is in thesis.md#ch3 (Chapter 3), at the text that compiles to: «\\draw[Stealth] (data) -- (select);». Fix that passage of the chapter: write Markdown and math only; no preamble or front-matter commands (abstract, language switches, \\documentclass, \\usepackage, \\title).\n! Package pgfkeys Error: I do not know the key '/tikz/Stealth' and I am going t\no ignore it. Perhaps you misspelled it.\n\nSee the pgfkeys package documentation for explanation.\nType  H <return>  for immediate help.\n ...\n\nThe last verification of this file reported (all of it must be fixed):\n- PDF compilation failed. The LaTeX error 'Package pgfkeys Error: I do not know the key '/tikz/Stealth' and I am going to ignore it. Perhaps you misspelled it.' is in thesis.md#ch3 (Chapter 3), at the text that compiles to: «\\draw[Stealth] (data) -- (select);». Fix that passage of the chapter: write Markdown and math only; no preamble or front-matter commands (abstract, language switches, \\documentclass, \\usepackage, \\title).\n! Package pgfkeys Error: I do not know the key '/tikz/Stealth' and I am going t\no ignore it. Perhaps you misspelled it.\n\nSee the pgfkeys package documentation for explanation.\nType  H <return>  for immediate help.\n ...",
-    "planned_description": "Chapter 3 (Methodology) in thesis.md with six sections: 3.1 Synthetic Data Generation and Dirichlet Partitioning — how data is generated with controlled feature dimensions, split across 10 clients via Dirichlet at alpha in {0.1, 0.5, 1.0}. 3.2 Federated Optimization Algorithms: FedAvg and FedProx — local SGD on logistic regression, proximal term (mu/2)||w-w_global||^2, weighted aggregation. 3.3 Adaptive Proximal Coefficient Adjustment Procedure — dynamic mu tuning from gradient norm vs GRADIENT_NORM_THRESHOLD, step bounded by MU_ADAPTIVE_STEP. 3.4 Straggler Simulation and Client Dropout — per-round Bernoulli sampling, reproducible via seeded RNG. 3.5 Evaluation Metrics: Final Loss and Mean Gradient Norm — cross-entropy loss and mean Frobenius norm of inter-round weight deltas. 3.6 Experimental Design and Reproducibility — parameter rationale, seed management, full grid (3 alphas x 3 straggler probs x 3 methods). All numbers must reference academic_blueprint.py constants.\n\nA check of the whole thesis found these in this chapter (a pointer that does not resolve, or text LaTeX cannot compile). Fix these and keep the rest of the text:\n- PDF compilation failed. The LaTeX error 'Package pgfkeys Error: I do not know the key '/tikz/Stealth' and I am going to ignore it. Perhaps you misspelled it.' is in thesis.md#ch3 (Chapter 3), at the text that compiles to: «\\draw[Stealth] (data) -- (select);». Fix that passage of the chapter: write Markdown and math only; no preamble or front-matter commands (abstract, language switches, \\documentclass, \\usepackage, \\title).\n! Package pgfkeys Error: I do not know the key '/tikz/Stealth' and I am going t\no ignore it. Perhaps you misspelled it.\n\nSee the pgfkeys package documentation for explanation.\nType  H <return>  for immediate help.\n ...",
-    "target_node": "thesis.md#ch3",
-    "assigned_agent": "seed_writer_technical_writer",
-    "status": "DONE",
-    "vertex": "thesis.md#ch3",
-    "repair_attempts": 0,
-    "results_base_description": "Chapter 3 (Methodology) in thesis.md with six sections: 3.1 Synthetic Data Generation and Dirichlet Partitioning — how data is generated with controlled feature dimensions, split across 10 clients via Dirichlet at alpha in {0.1, 0.5, 1.0}. 3.2 Federated Optimization Algorithms: FedAvg and FedProx — local SGD on logistic regression, proximal term (mu/2)||w-w_global||^2, weighted aggregation. 3.3 Adaptive Proximal Coefficient Adjustment Procedure — dynamic mu tuning from gradient norm vs GRADIENT_NORM_THRESHOLD, step bounded by MU_ADAPTIVE_STEP. 3.4 Straggler Simulation and Client Dropout — per-round Bernoulli sampling, reproducible via seeded RNG. 3.5 Evaluation Metrics: Final Loss and Mean Gradient Norm — cross-entropy loss and mean Frobenius norm of inter-round weight deltas. 3.6 Experimental Design and Reproducibility — parameter rationale, seed management, full grid (3 alphas x 3 straggler probs x 3 methods). All numbers must reference academic_blueprint.py constants.",
-    "revise_sections": []
-  },
-  {
-    "task_id": "R2_1",
-    "description": "Chapter 4 — Results and Discussion. Write the chapter heading and introductory paragraph for the IEEE conference paper. This chapter presents quantitative experimental results comparing Adaptive FedProx, Fixed FedProx, and FedAvg across 3 Dirichlet alpha levels (0.1, 0.5, 1.0), 3 straggler probabilities (0.0, 0.3, 0.5), and 3 methods. All numbers must come from results.csv and the generated figures. No content was produced in the previous attempt. Write the chapter opener only; sections ch4.1–ch4.4 are written separately.",
-    "planned_description": "Chapter 4 — Results and Discussion. Write the chapter heading and introductory paragraph for the IEEE conference paper. This chapter presents quantitative experimental results comparing Adaptive FedProx, Fixed FedProx, and FedAvg across 3 Dirichlet alpha levels (0.1, 0.5, 1.0), 3 straggler probabilities (0.0, 0.3, 0.5), and 3 methods. All numbers must come from results.csv and the generated figures. No content was produced in the previous attempt. Write the chapter opener only; sections ch4.1–ch4.4 are written separately.",
-    "target_node": "thesis.md#ch4",
-    "assigned_agent": "seed_writer_technical_writer",
-    "status": "FAILED",
-    "vertex": "thesis.md#ch4",
-    "repair_attempts": 3
-  },
-  {
-    "task_id": "R2_2",
-    "description": "Chapter 4, Section 1 — Convergence Behavior and Final Loss Comparison. Present final cross-entropy loss and per-round loss curves across methods, heterogeneity levels, and straggler scenarios. Use data from results.csv (columns: method, metric, value, std_dev, n_runs, setting) and reference figures from plot_results(). Report mean ± std over repetitions. Discuss which method achieves lowest final loss under each condition. All numbers must be sourced from results.csv or figures. Previous attempt produced no content — write it now.",
-    "planned_description": "Chapter 4, Section 1 — Convergence Behavior and Final Loss Comparison. Present final cross-entropy loss and per-round loss curves across methods, heterogeneity levels, and straggler scenarios. Use data from results.csv (columns: method, metric, value, std_dev, n_runs, setting) and reference figures from plot_results(). Report mean ± std over repetitions. Discuss which method achieves lowest final loss under each condition. All numbers must be sourced from results.csv or figures. Previous attempt produced no content — write it now.",
-    "target_node": "thesis.md#ch4.1",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "FAILED",
-    "vertex": "thesis.md#ch4.1",
-    "repair_attempts": 3
-  },
-  {
-    "task_id": "R2_3",
-    "description": "Chapter 4, Section 2 — Weight Variance and Stability Analysis. Compare mean_gradient_norm across methods and configurations, demonstrating whether Adaptive FedProx achieves lower inter-round weight oscillation. Reference figures from plot_results() (comparison_mean_gradient_norm, metric_comparison_all). Cite exact mean_gradient_norm values from results.csv for each method×alpha×straggler combination. Discuss stability implications. Previous attempt produced no content — write it now.",
-    "planned_description": "Chapter 4, Section 2 — Weight Variance and Stability Analysis. Compare mean_gradient_norm across methods and configurations, demonstrating whether Adaptive FedProx achieves lower inter-round weight oscillation. Reference figures from plot_results() (comparison_mean_gradient_norm, metric_comparison_all). Cite exact mean_gradient_norm values from results.csv for each method×alpha×straggler combination. Discuss stability implications. Previous attempt produced no content — write it now.",
-    "target_node": "thesis.md#ch4.2",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "DONE",
-    "vertex": "thesis.md#ch4.2",
-    "repair_attempts": 1
-  },
-  {
-    "task_id": "R2_4",
-    "description": "Chapter 4, Section 3 — Statistical Significance Testing. Perform paired t-test or Wilcoxon signed-rank tests across seeds and repetitions comparing Adaptive FedProx vs FedAvg and vs Fixed FedProx on mean_gradient_norm and final_loss. Report p-values and effect sizes. Use scipy.stats. State whether differences are significant at p < 0.05. Reference the number of repetitions (n_runs) and setting columns from results.csv. Previous attempt produced no content — write it now.",
-    "planned_description": "Chapter 4, Section 3 — Statistical Significance Testing. Perform paired t-test or Wilcoxon signed-rank tests across seeds and repetitions comparing Adaptive FedProx vs FedAvg and vs Fixed FedProx on mean_gradient_norm and final_loss. Report p-values and effect sizes. Use scipy.stats. State whether differences are significant at p < 0.05. Reference the number of repetitions (n_runs) and setting columns from results.csv. Previous attempt produced no content — write it now.",
-    "target_node": "thesis.md#ch4.3",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "DONE",
-    "vertex": "thesis.md#ch4.3",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "R2_5",
-    "description": "Chapter 4, Section 4 — Impact of Heterogeneity Level and Straggler Probability. Analyze how performance changes as Dirichlet alpha decreases (more heterogeneity) and straggler probability increases. Identify conditions under which Adaptive FedProx provides the greatest benefit. Reference summary_heatmap figure and cross-reference specific results.csv rows for alpha=0.1 vs alpha=1.0 comparisons. Previous attempt produced no content — write it now.",
-    "planned_description": "Chapter 4, Section 4 — Impact of Heterogeneity Level and Straggler Probability. Analyze how performance changes as Dirichlet alpha decreases (more heterogeneity) and straggler probability increases. Identify conditions under which Adaptive FedProx provides the greatest benefit. Reference summary_heatmap figure and cross-reference specific results.csv rows for alpha=0.1 vs alpha=1.0 comparisons. Previous attempt produced no content — write it now.",
-    "target_node": "thesis.md#ch4.4",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "DONE",
-    "vertex": "thesis.md#ch4.4",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "R3_1",
-    "description": "Chapter 4: Write Chapter 4 (Results and Discussion). Read results.csv (columns: method, metric, value, std_dev, n_runs, setting) to extract final_loss and mean_gradient_norm for three methods (fedavg, fixed_fedprox, adaptive_fedprox) across settings (varying Dirichlet alpha and straggler probability). Read figures produced by figures.py. Four sections per the plan: (1) Convergence Behavior and Final Loss Comparison — report final loss per method/setting with mean±std; (2) Weight Variance and Stability Analysis — compare mean_gradient_norm, highlighting adaptive FedProx stability; (3) Statistical Significance Testing — use scipy.stats paired tests across seeds (p<0.05, effect sizes); (4) Impact of Heterogeneity Level and Straggler Probability — analyze how performance varies with alpha and straggler probability. Every number must come from results.csv or figures. Previous two attempts produced no content (empty); write substantive LaTeX content with IEEE-formatted subsections.",
-    "planned_description": "Chapter 4: Write Chapter 4 (Results and Discussion). Read results.csv (columns: method, metric, value, std_dev, n_runs, setting) to extract final_loss and mean_gradient_norm for three methods (fedavg, fixed_fedprox, adaptive_fedprox) across settings (varying Dirichlet alpha and straggler probability). Read figures produced by figures.py. Four sections per the plan: (1) Convergence Behavior and Final Loss Comparison — report final loss per method/setting with mean±std; (2) Weight Variance and Stability Analysis — compare mean_gradient_norm, highlighting adaptive FedProx stability; (3) Statistical Significance Testing — use scipy.stats paired tests across seeds (p<0.05, effect sizes); (4) Impact of Heterogeneity Level and Straggler Probability — analyze how performance varies with alpha and straggler probability. Every number must come from results.csv or figures. Previous two attempts produced no content (empty); write substantive LaTeX content with IEEE-formatted subsections.",
-    "target_node": "thesis.md#ch4",
-    "assigned_agent": "seed_writer_technical_writer",
-    "status": "DONE",
-    "vertex": "thesis.md#ch4",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "V1_1",
-    "target_node": "thesis.md#ch1",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "DONE",
-    "description": "Revise thesis.md#ch1 after the final review of the whole thesis. The reviewer read the compiled thesis with its values and found: Section 1.1 states: \"Li et al.\\\\ \\cite{li2018federated} introduced FedProx, which augments each client's local objective...\" — but FedProx was introduced by Li et al. (2018/2020) in the very same paper that introduced FedAvg. The preceding paragraph already cites FedAvg as \\cite{li2018federated}; the following sentence then cites FedProx also as \\cite{li2018federated}, making it appear that a different group of authors introduced a different algorithm. Additionally, \"improves absolute test accuracy by 22%\" is ambiguous — the reported_metrics of \\cite{li2018federated} do not state this figure explicitly; the claim is unsupported by the literature entry. — Rewrite the passage to clarify that FedProx is introduced in the same paper as FedAvg (\\cite{li2018federated}), e.g.: \"The same work \\cite{li2018federated} that introduced FedAvg also proposed FedProx, which augments each client's local objective...\" Replace \"improves absolute test accuracy by 22%\" with a claim supported by the paper's reported metrics (e.g., improved convergence stability or accuracy gains under heterogeneity), or remove the specific number if unverifiable from the provided literature entry. | Sections 1.2 and 1.3 substantially duplicate the research-gap statement and the contribution list. Section 1.2 closes with a threefold gap (controlled comparison, online adaptation of μ, convergence-stability metrics) and a paragraph describing the present work; Section 1.3 restates the same three gaps verbatim in a different format, then lists Contributions 1–3, then restates the thesis statement and success criterion, then gives a second roadmap of the paper — both already given at the end of the unnumbered introduction. A reader encounters the thesis statement twice and the paper structure twice. — Consolidate: keep the gap identification in Section 1.2 (ending it with a transition to contributions) and keep the structured contribution list and thesis statement in Section 1.3. Remove from Section 1.3: (1) the restatement of the three gaps, (2) the duplicate thesis-statement paragraph, (3) the duplicate paper roadmap. Also remove the paper-roadmap paragraph from the unnumbered introduction to avoid a third copy. Ensure the roadmap appears exactly once, at the end of Section 1.3. | The thesis statement declares success as: 'The success criterion requires that adaptive FedProx demonstrates statistically distinguishably lower weight-update variance or lower final loss in at least a majority of the tested heterogeneity levels in the presence of client dropout.' The conclusion reports the hypothesis as undecided, yet never explicitly states whether the success criterion was met or not, nor names the criterion verbatim for the reader to check against the findings. — In Section 5.1, after reporting the hypothesis status, add an explicit statement: quote the success criterion as stated in Chapter 1, then state plainly whether adaptive FedProx met it (it did not: neither criterion was satisfied at any heterogeneity level). This makes the thesis's logical structure airtight for the reader. | The success criterion uses the phrase 'statistically distinguishably lower' which is not standard statistical English. It should read 'statistically distinguishably lower' → 'statistically significantly lower' or 'distinguishably lower'. The current phrasing is ungrammatical. — Replace 'statistically distinguishably lower weight-update variance or lower final loss' with 'a statistically significantly lower weight-update variance or a lower final loss'. | Contribution 3 defines the convergence-stability metric as 'inter-round weight-update variance (computed as the mean gradient norm of the aggregated update)'. These are two different quantities in the code: server.compute_weight_variance returns the mean of squared element-wise differences (MSE) between consecutive global weight snapshots, while server.compute_mean_gradient_norm returns the mean Frobenius norm of the weight deltas. The results CSV stores only mean_gradient_norm (not weight_variance) as its metric. The thesis equates these two distinct measures in a parenthetical gloss, conflating a scalar MSE with a vector-norm mean. — Remove the parenthetical equating weight-update variance with mean gradient norm. Describe both quantities separately (or report whichever single metric is actually measured). If the thesis intends to report only the mean Frobenius norm of weight deltas, remove all references to 'inter-round weight-update variance' as a separately computed metric; if both are intended, add weight_variance to the code, the results file, and the metrics list. | The thesis statement and Contribution 1 assert that adaptive FedProx achieves 'smaller inter-round weight variance' than both baselines. The results CSV shows adaptive_fedprox mean_gradient_norm (0.101006) is numerically higher than fedavg (0.098274) in aggregate—adaptive FedProx is worse on this metric, not better. Chapter 1 does not acknowledge this outcome; the thesis statement is presented as if it is expected to be confirmed. The abstract acknowledges the result is inconclusive, but Chapter 1 does not. — Either temper the claim in the thesis statement to acknowledge the outcome may be inconclusive (matching the abstract), or soften the language from an assertion of superiority to a testable hypothesis with a clearly stated success criterion that the results may or may not satisfy. | Contribution 1 states the adaptation rule uses 'the observed Euclidean distance between the global model before and after local client updates'. The code (fedprox.py lines in the adaptive block) actually uses compute_mean_gradient_norm(weight_updates), which is the arithmetic mean of the Frobenius norms of all weight-delta arrays accumulated since training began—not the Euclidean distance of a single round's update. Additionally, the threshold is compared against this cumulative mean, not a single-round displacement. The text mischaracterises the signal the adaptation rule actually monitors. — Describe the adaptation trigger accurately: state that the adjustment signal is the mean Frobenius norm across all recorded weight-update deltas (a running aggregate), and that the threshold GRADIENT_NORM_THRESHOLD = 1.0 is compared against this running mean, not a per-round quantity. Alternatively, change the code to use only the latest round's weight-delta norm and update the text accordingly.. Rewrite the sections these findings are about, keep what is right (including existing subsections of the chapter), and keep every rule of your prompt: numbers quoted in the reviewer's findings come from the compiled preview, so in `thesis.md` never type project or paper numbers literally — write `\\ref_ast`, `\\ref_csv` and `\\ref_lit` pointers (or words when no pointer exists), cite only `available_citation_keys`, and name no code files or identifiers.",
-    "review_round": 1,
-    "vertex": "thesis.md#ch1",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "V1_2",
-    "target_node": "thesis.md#ch2",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "DONE",
-    "description": "Revise thesis.md#ch2 after the final review of the whole thesis. The reviewer read the compiled thesis with its values and found: Section 2.1: 'estimation errors decay with a rate of 1 [su2021nonparametri] in general' and '3 [pillutla2021federated] in the strongly convex case' — bare integers after 'a rate of' are uninterpretable; the original papers report asymptotic rates such as O(n^{-s/(s+d)}) and O(1/√T). The \\cite pointer resolved to a bare number instead of the formula. — Restore the asymptotic rate expressions using \\ref_lit pointers to the source papers so that the rendered text shows, e.g., the correct big-O decay rates, rather than a bare numeral preceded by 'a rate of'. | Section 2.2: 'prove finite-time convergence guarantees: 1 [pillutla2021federated] in the nonconvex case over T communication rounds and 3 [pillutla2021federated] in the strongly convex case' — same problem as above: '1' and '3' are not convergence rates; the source paper reports O(1/√T) and a κ-dependent bound. — Rewrite as: 'prove finite-time convergence guarantees: O(1/√T) in the nonconvex case over T rounds and O(exp(−T/κ^{3/2}) + κ/T) in the strongly convex case' (or similar), citing the source properly. | Section 2.1: 'demonstrating estimation-error improvements of at least 53 [ghosh2019robust] and 33 [ghosh2019robust] on synthetic and real data, respectively' — bare integers with no unit or metric context; the source reports percentage-point reductions or ratios, and the sentence is ambiguous about what 53 and 33 measure. — Specify the metric (e.g., 'reduction in estimation error by at least 53%') or rephrase to convey what the numbers represent, using \\ref_lit for the citation pointer. | Section 2.4: 'Their primary transferability metric—the count of client pairs whose transferred-model accuracy exceeds 70% [salvi2026adaptive]' and 'yields 48 [salvi2026adaptive] transferable pairs … versus 42 [salvi2026adaptive] … 46 [salvi2026adaptive]' — each inline citation is duplicated as a bare number followed by a second bracketed reference, producing cluttered and ambiguous text. — Remove all duplicate bracketed citations after the numerals; the sentence should state the counts once with a single \\cite, e.g., 'yields 48 transferable pairs for the proximal optimizer versus 42 for FedAvg~\\cite{salvi2026adaptive}'. | Throughout the chapter, a systematic pattern of pointer-resolution artefacts places bare numerals or bracketed citation keys immediately after quantitative claims (e.g., 'by 22% [li2018federated]', 'rate of 1 [su2021nonparametri]', '73% [luo2021tackling]', '48 [salvi2026adaptive]'). The rendered text reads as if a citation manager inserted raw reference keys between numbers and units, producing ungrammatical and ambiguous prose. — Audit every quantitative claim in the chapter: (1) ensure each number carries its unit or metric name unambiguously, (2) remove all duplicate bracketed citation keys that follow numbers — use a single ~\\cite at the natural grammatical position, and (3) restore any truncated mathematical expressions (rates, bounds) so the reader sees the full formula. | Section 2.4, paragraph on Phan-Nguyen et al.: the text describes the paper as benchmarking seven FL optimizers 'FedAvg, FedProx, SCAFFOLD, FedAvgM, FedOpt, FedAdam, and FjORD' across three datasets. However, the source paper's reported_metrics describe a framework called FedSAP for multi-tasking federated learning, not a straightforward seven-optimizer benchmark. The characterisation may misrepresent the paper's contribution. — Re-read the source paper and verify that the seven optimizers and three datasets are indeed what the paper reports; if the paper's primary contribution is FedSAP rather than a benchmark suite, adjust the description to accurately reflect the paper's contribution while still noting its comparative experiments.. Rewrite the sections these findings are about, keep what is right (including existing subsections of the chapter), and keep every rule of your prompt: numbers quoted in the reviewer's findings come from the compiled preview, so in `thesis.md` never type project or paper numbers literally — write `\\ref_ast`, `\\ref_csv` and `\\ref_lit` pointers (or words when no pointer exists), cite only `available_citation_keys`, and name no code files or identifiers.",
-    "review_round": 1,
-    "vertex": "thesis.md#ch2",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "V1_3",
-    "target_node": "thesis.md#ch3",
-    "assigned_agent": "seed_writer_technical_writer",
-    "status": "DONE",
-    "description": "Revise thesis.md#ch3 after the final review of the whole thesis. The reviewer read the compiled thesis with its values and found: Section 3.5 promises per-round convergence dynamics: \"two methods may reach the same loss while one oscillates through wide weight swings and the other descends monotonically\" and defines the mean gradient norm as a summary of inter-round weight changes. Yet no per-round loss or gradient-norm data is defined in the metrics or collected in results.csv. The thesis cannot demonstrate oscillation or monotone descent with only endpoint aggregates. — Extend the metrics (Section 3.5) to record the per-round cross-entropy loss and per-round gradient norm during training, store them in the results, and report convergence curves (e.g., per-round loss trajectories) in Chapter 4. If the existing code already logs these values, document the logging in Section 3.6 and add the figures. | Section 3.1 claims: 'if a client obtains zero samples after partitioning, exactly one sample is reassigned from the largest client to that client.' The code in data_generator.py does not reassign from the largest client. Instead, it collects all unassigned indices (samples not allocated to any client during the per-class Dirichlet partitioning loop) into an unassigned_pool, then assigns one sample from that pool to any client whose client_indices list is empty. The source of the reassigned sample is the pool of unassigned samples, not the largest client. — Rewrite the safeguard description to match the code: state that samples remaining unassigned after the per-class Dirichlet partitioning are collected into a pool, and any client left with zero samples receives one sample from this unassigned pool. Remove the claim about reassignment from the largest client.. Rewrite the sections these findings are about, keep what is right (including existing subsections of the chapter), and keep every rule of your prompt: numbers quoted in the reviewer's findings come from the compiled preview, so in `thesis.md` never type project or paper numbers literally — write `\\ref_ast`, `\\ref_csv` and `\\ref_lit` pointers (or words when no pointer exists), cite only `available_citation_keys`, and name no code files or identifiers.",
-    "review_round": 1,
-    "vertex": "thesis.md#ch3",
-    "repair_attempts": 1
-  },
-  {
-    "task_id": "V1_4",
-    "target_node": "thesis.md#ch4",
-    "assigned_agent": "seed_writer_technical_writer",
-    "status": "FAILED",
-    "description": "Revise thesis.md#ch4 after the final review of the whole thesis. The reviewer read the compiled thesis with its values and found: Section 4.4 is an almost verbatim duplicate of the opening content of the chapter (the paragraph beginning 'Section~4.4 synthesises...', the heatmap figure reference and caption, and the subsections 'Joint Degradation Gradient', 'Conditions Favouring the Adaptive Mechanism', and 'Summary of the Parameter-Space Landscape' all appear twice—once before the 4.1 heading and once under the 4.4 heading—with only minor differences (e.g., addition of '≈ 0.0027' and '0.113 − 0.083'). The reader encounters the same analysis, figures, and conclusions in succession. — Remove the duplicated content that appears before Section 4.1. Section 4.4 should appear exactly once, under its own heading, and the chapter should begin directly with Section 4.1. If the pre-4.1 block was meant as a chapter preamble or roadmap, condense it to two or three sentences that do not repeat the analytical content found in 4.4. | Section 4.1, subsection 'Effect of Straggler Probability': the text states 'The standard deviation of the loss nearly triples under dropout (from 0.067 to 0.088)'. The ratio 0.088 / 0.067 ≈ 1.31, which is not 'nearly triple' (that would be ≈ 0.201). — Replace 'nearly triples' with a correct description, e.g. 'increases by approximately 31% (from 0.067 to 0.088)'. | The heatmap caption is a markdown alt-text description ('![Heatmap for each metric where rows are settings, columns are methods, and cell values are the aggregated metric values.]') rather than a proper LaTeX figure caption. The text following it uses a malformed reference: 'Rysunek~[Ryc. figures/summary_heatmap.png]' which is neither a valid \\ref pointer nor proper LaTeX. Additionally, 'Rysunek' is Polish while the thesis is in English. — Replace the markdown image inclusion and malformed reference with a proper LaTeX figure environment including \\caption{Heatmap of aggregated metrics across all experimental configurations. Rows represent settings (Dirichlet α × straggler probability); columns represent methods.} and \\label{fig:summary_heatmap}, referenced via Figure~\\ref{fig:summary_heatmap}. | The results discussion does not contextualise the observed effect sizes against any reported numbers from the literature. For instance, suleiman2024optimisation reports empirical convergence metrics under heterogeneity, and sun2023understandin links stability to generalisation — yet Chapter 4 does not compare the magnitude of gradient-norm differences (e.g., ~3% between methods) with what these papers found. — Add a paragraph in Section 4.4 (or a dedicated comparison subsection) that compares the observed effect sizes with those reported in suleiman2024optimisation and sun2023understandin, noting where settings differ (model complexity, dataset, scale) and why direct numerical comparison is limited.. Rewrite the sections these findings are about, keep what is right (including existing subsections of the chapter), and keep every rule of your prompt: numbers quoted in the reviewer's findings come from the compiled preview, so in `thesis.md` never type project or paper numbers literally — write `\\ref_ast`, `\\ref_csv` and `\\ref_lit` pointers (or words when no pointer exists), cite only `available_citation_keys`, and name no code files or identifiers.",
-    "review_round": 1,
-    "vertex": "thesis.md#ch4",
-    "repair_attempts": 3
-  },
-  {
-    "task_id": "V1_5",
-    "target_node": "thesis.md#ch5",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "DONE",
-    "description": "Revise thesis.md#ch5 after the final review of the whole thesis. The reviewer read the compiled thesis with its values and found: Section 5.1 reports aggregate mean gradient norms (adaptive FedProx 0.101, FedAvg 0.098) and aggregate final losses (0.822 for proximal methods) as if they summarise the comparison, but the per-setting breakdown reveals the opposite: FedAvg never diverges at α=0.5 or α=1.0 (finite losses 0.849–0.886) and actually achieves lower mean gradient norms than both proximal methods in every one of those six settings (e.g. α=0.5, p=0.0: FedAvg 0.0869 vs. adaptive FedProx 0.0890). The aggregate numbers are dominated by the three α=0.1 settings where FedAvg produces inf loss and higher norms, masking the fact that the two proximal methods are never superior on mean gradient norm in any setting. — Rewrite the assessment in 5.1 to report per-setting findings: (1) FedAvg diverges (inf loss) at α=0.1 but not at α=0.5 or α=1.0; (2) at α≥0.5 FedAvg achieves consistently lower mean gradient norms than both proximal methods; (3) the proximal methods' stabilisation benefit is confined to extreme heterogeneity (α=0.1); (4) adaptive vs. fixed FedProx are indistinguishable in all settings. Explain that the aggregate average is misleading because it pools divergent and non-divergent regimes. The hypothesis assessment should state that adaptive FedProx did not outperform FedAvg on mean gradient norm in the majority of individual settings, and that the overall 'undecided' verdict rests on the narrow aggregate margin rather than a genuine signal. | Section 5.1 states 'adaptive FedProx (0.101) does not differ reliably from that of FedAvg (0.098), the observed difference falling within the larger standard deviation.' The actual standard deviations are 0.0185 and 0.0176 respectively—nearly equal—and the difference (0.0027) is smaller than either SD but the text implies the SDs differ meaningfully. More importantly, the text does not report that FedAvg's mean gradient norm is lower (numerically better for 'lower is better') than both proximal methods, which runs counter to the hypothesis direction. — State precisely: adaptive FedProx aggregate mean gradient norm is 0.101 (SD 0.019) and FedAvg is 0.098 (SD 0.018); the difference of 0.003 is well within one standard deviation, but note that FedAvg is nominally lower (better), making the hypothesis direction not merely undecided but weakly reversed. Clarify that this is driven by the α=0.1 divergence cases inflating the proximal methods' pooled loss but not the gradient-norm comparison in the non-divergent settings. | Section 5.1 discusses figures ('Rysunek~[Ryc. figures/summary_heatmap.png] and Rysunek~[Ryc. figures/metric_comparison_all.png] corroborate these observations visually') but these references appear to be broken or informal (bracket notation rather than a proper cross-reference). Additionally the claim that figures show 'uniform colour intensity across proximal methods while FedAvg exhibits distinct divergence patterns' is unsupported for α=0.5 and α=1.0 settings where FedAvg does not diverge and shows lower norms. — Use proper \\ref pointers to the figures. Describe what the figures actually show in each panel: the proximal methods are nearly identical to each other (as the data confirms), FedAvg diverges at α=0.1 but produces lower norms at α=0.5 and α=1.0. Correct the blanket claim of 'distinct divergence patterns at extreme heterogeneity' to reflect the actual per-setting picture visible in the figures. | Section 5.1 is only 387 words and section 5.2 is only 381 words (both well below the 400–600 guidance), yet the chapter is the conclusions of the thesis and must reconcile the hypothesis verdict, the per-setting data, the stabilisation benefit, and practical implications. The thin coverage means several important points are either missing or superficially handled: (a) the practical benefit of the proximal term at α=0.1 is not quantified in terms of what an engineer would care about (e.g., usable model vs. unusable); (b) the limitations in 5.2 list four constraints but never connect them back to which conclusions they bound; (c) no explicit statement ties the abstract's conclusions ('Conclusions are limited to…') to the chapter's text. — Expand 5.1 to clearly delineate: (1) where FedAvg fails (α=0.1, all straggler levels) and what the proximal methods gain (finite loss, stable training); (2) where FedAvg is actually competitive or better (α≥0.5); (3) why adaptive vs. fixed are indistinguishable (the adaptive threshold was never triggered in the tested conditions). Expand 5.2 to explicitly link each limitation to a specific conclusion it qualifies. Aim for ~500 words per section to cover the necessary depth. | The thesis statement's success criterion requires 'statystycznie istotnie niższa wariancję zmian wag (mean gradient norm) lub niższe finalne ostrze w co najmniej dwóch z trzech poziomów niejednorodności przy obecności straggerów.' Section 5.1 should explicitly evaluate this criterion: adaptive FedProx does not have lower mean_gradient_norm than FedAvg in any of the three heterogeneity levels at straggler probabilities 0.3 or 0.5, nor lower final_loss than FedAvg in any setting where FedAvg's loss is finite. The criterion is not met, making the hypothesis not merely 'undecided' but arguably refuted on the gradient-norm sub-criterion. — Explicitly quote the success criterion from the thesis statement in 5.1 and evaluate it clause by clause. State whether it is met or not, and reconcile with the 'undecided' verdict from the hypothesis_status computation. If the verdict is 'nierozstrzygnięta' (undecided), explain precisely why (e.g., the criterion is evaluated on the aggregate, and the aggregate difference is within noise), while noting the per-setting picture. | Chapter 5 is only 782 words total (Sections 5.1: 387 words, 5.2: 381 words), which is thin for a conclusions chapter. Section 5.2 (limitations and future work) lacks a clear enumeration of the specific limitations of the experimental setup that constrain the generalisability of findings — it mentions 'synthetic data' and 'linear model' but does not discuss the narrow model class (10×5 weight matrix), the absence of communication-compression effects, the fact that only 20 training rounds were used, or the single-seed-per-configuration nature of the synthetic partitioning. — Expand Section 5.2 to enumerate at least: (1) the extremely small model scale (50 parameters) limits conclusions about deep-network behaviour; (2) 20 rounds may not reflect convergence trends visible at 100+ rounds; (3) synthetic data lacks feature-level correlation structure present in real data; (4) the straggler simulation models only random dropout, not compute-time heterogeneity. Keep the future-work directions but make the limitations concrete enough that a reader understands exactly where the findings stop applying.. Rewrite the sections these findings are about, keep what is right (including existing subsections of the chapter), and keep every rule of your prompt: numbers quoted in the reviewer's findings come from the compiled preview, so in `thesis.md` never type project or paper numbers literally — write `\\ref_ast`, `\\ref_csv` and `\\ref_lit` pointers (or words when no pointer exists), cite only `available_citation_keys`, and name no code files or identifiers.",
-    "review_round": 1,
-    "vertex": "thesis.md#ch5",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "R4_1",
-    "description": "Fix final_loss reporting. Current code sets final_loss = rounds[-1], which is inf whenever the last round has no participants. Adopt the same strategy as fedprox.py (a verified dependent): after the loop, compute final_loss via next((x for x in reversed(rounds) if x < float('inf')), float('inf')). This finds the last finite loss across all rounds. The interface docstring is unchanged; only the computation of the return value needs to change. Keep all other behaviour (rounds list, weight_variances, mean_gradient_norm) exactly as-is. The test test_final_loss_equals_last_round currently passes because with straggler_prob=0 all rounds are finite, so rounds[-1] is finite; this test must continue to pass.\n\nThe last verification of this file reported (all of it must be fixed):\n- FINAL_REVIEW [code_bug]: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): FedAvg reports final_loss = inf in every setting. In run_fedavg, when select_participants returns an empty list (all clients dropped out), the code appends float('inf') to the rounds list and continues. After the loop, final_loss is set to rounds[-1]. If the last round happens to have no participants—which occurs for seeds where the Bernoulli draw excludes all 10 clients at the final round—the final_loss becomes inf. In contrast, fedprox.py handles this case by recording the last finite loss via next((x for x in reversed(rounds_list) if x < float('inf')), float('inf')). This inconsistency causes the aggregated FedAvg final_loss in results.csv",
-    "planned_description": "Fix final_loss reporting. Current code sets final_loss = rounds[-1], which is inf whenever the last round has no participants. Adopt the same strategy as fedprox.py (a verified dependent): after the loop, compute final_loss via next((x for x in reversed(rounds) if x < float('inf')), float('inf')). This finds the last finite loss across all rounds. The interface docstring is unchanged; only the computation of the return value needs to change. Keep all other behaviour (rounds list, weight_variances, mean_gradient_norm) exactly as-is. The test test_final_loss_equals_last_round currently passes because with straggler_prob=0 all rounds are finite, so rounds[-1] is finite; this test must continue to pass.",
-    "target_node": "fedavg.py",
-    "assigned_agent": "seed_coder",
-    "status": "DONE",
-    "vertex": "fedavg.py",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "R4_2",
-    "description": "Chapter 4, Section 4.1. Fix a factual error: the text claims the standard deviation of the loss 'nearly triples under dropout (from 0.067 to 0.088)', but 0.088/0.067 ≈ 1.31, which is a ~31% increase, not a tripling. Replace with the correct description, e.g. 'increases by approximately 31% (from 0.067 to 0.088)'. Keep all other content in this section as-is.\n\nThe last verification of this file reported (all of it must be fixed):\n- Section 4.1, subsection 'Effect of Straggler Probability': the text states 'The standard deviation of the loss nearly triples under dropout (from 0.067 to 0.088)'. The ratio 0.088 / 0.067 ≈ 1.31, which is not 'nearly triple' (that would be ≈ 0.201). — Replace 'nearly triples' with a correct description, e.g. 'increases by approximately 31% (from 0.067 to 0.088)'.",
-    "planned_description": "Chapter 4, Section 4.1. Fix a factual error: the text claims the standard deviation of the loss 'nearly triples under dropout (from 0.067 to 0.088)', but 0.088/0.067 ≈ 1.31, which is a ~31% increase, not a tripling. Replace with the correct description, e.g. 'increases by approximately 31% (from 0.067 to 0.088)'. Keep all other content in this section as-is.",
-    "target_node": "thesis.md#ch4.1",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "DONE",
-    "vertex": "thesis.md#ch4.1",
-    "repair_attempts": 0
-  },
-  {
-    "task_id": "R4_3",
-    "description": "Chapter 4, Section 4.4. Add a paragraph contextualising the observed effect sizes against literature numbers. For example, compare the ~3% gradient-norm differences between methods with those reported in suleiman2024optimisation (empirical convergence under heterogeneity) and sun2023understandin (stability-generalisation link), noting where settings differ (logistic regression vs. deeper models, synthetic vs. real data) and why direct numerical comparison is limited. All numbers must come from results.csv or earlier chapters.\n\nThe last verification of this file reported (all of it must be fixed):\n- The results discussion does not contextualise the observed effect sizes against any reported numbers from the literature. For instance, suleiman2024optimisation reports empirical convergence metrics under heterogeneity, and sun2023understandin links stability to generalisation — yet Chapter 4 does not compare the magnitude of gradient-norm differences (e.g., ~3% between methods) with what these papers found. — Add a paragraph in Section 4.4 (or a dedicated comparison subsection) that compares the observed effect sizes with those reported in suleiman2024optimisation and sun2023understandin, noting where settings differ (model complexity, dataset, scale) and why direct numerical comparison is limited.",
-    "planned_description": "Chapter 4, Section 4.4. Add a paragraph contextualising the observed effect sizes against literature numbers. For example, compare the ~3% gradient-norm differences between methods with those reported in suleiman2024optimisation (empirical convergence under heterogeneity) and sun2023understandin (stability-generalisation link), noting where settings differ (logistic regression vs. deeper models, synthetic vs. real data) and why direct numerical comparison is limited. All numbers must come from results.csv or earlier chapters.",
-    "target_node": "thesis.md#ch4.4",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "FAILED",
-    "vertex": "thesis.md#ch4.4",
-    "repair_attempts": 3
+    "status": "WAITING"
   },
   {
     "task_id": "R5_1",
-    "description": "Chapter 4 (Results and Discussion). Write the chapter as a coherent whole integrating three verified sections (4.1 Convergence Behavior, 4.2 Weight Variance and Stability Analysis, 4.3 Statistical Significance Testing) plus a fourth section on heterogeneity/straggler impact. Pull all numbers from results.csv (columns: method, metric, value, std_dev, n_runs, setting). Compare adaptive_fedprox vs fedavg vs fedprox across Dirichlet alphas and straggler probabilities. Discuss convergence curves, stability, and statistical significance. Every number must come from results.csv or figures.py output. Previous 3 attempts produced no content; ensure the chapter is substantive and references specific values from the experiment.",
-    "planned_description": "Chapter 4 (Results and Discussion). Write the chapter as a coherent whole integrating three verified sections (4.1 Convergence Behavior, 4.2 Weight Variance and Stability Analysis, 4.3 Statistical Significance Testing) plus a fourth section on heterogeneity/straggler impact. Pull all numbers from results.csv (columns: method, metric, value, std_dev, n_runs, setting). Compare adaptive_fedprox vs fedavg vs fedprox across Dirichlet alphas and straggler probabilities. Discuss convergence curves, stability, and statistical significance. Every number must come from results.csv or figures.py output. Previous 3 attempts produced no content; ensure the chapter is substantive and references specific values from the experiment.",
-    "target_node": "thesis.md#ch4",
-    "assigned_agent": "seed_writer_technical_writer",
+    "description": "Fix persistent error on line 38: torch.Tensor not callable. The issue is in adaptive_fedprox_local_train where temp_model.model.load_state_dict is called — the LogisticRegressionModel interface does not declare load_state_dict. Instead of load_state_dict, copy client_weights into the temp model parameters the same way fedprox.py does: use a 'with torch.no_grad()' block iterating over model.model.named_parameters() and calling param.copy_(client_weights[name]) for each matching name. Also for extracting trained_params after training, use named_parameters() iteration with param.detach().clone() instead of accessing temp_model.model.weight/bias directly. Keep the rest of the two-phase logic identical: phase 1 trains without proximal term to measure deviation, compute mu via compute_adaptive_mu, then phase 2 delegates to fedprox_local_train.\n\nThe last verification of this file reported (all of it must be fixed):\n- TYPE_ERROR [adaptive_fedprox.py]: line 38: \"Tensor\" not callable (operator)",
+    "planned_description": "Fix persistent error on line 38: torch.Tensor not callable. The issue is in adaptive_fedprox_local_train where temp_model.model.load_state_dict is called — the LogisticRegressionModel interface does not declare load_state_dict. Instead of load_state_dict, copy client_weights into the temp model parameters the same way fedprox.py does: use a 'with torch.no_grad()' block iterating over model.model.named_parameters() and calling param.copy_(client_weights[name]) for each matching name. Also for extracting trained_params after training, use named_parameters() iteration with param.detach().clone() instead of accessing temp_model.model.weight/bias directly. Keep the rest of the two-phase logic identical: phase 1 trains without proximal term to measure deviation, compute mu via compute_adaptive_mu, then phase 2 delegates to fedprox_local_train.",
+    "target_node": "adaptive_fedprox.py",
+    "assigned_agent": "seed_coder",
     "status": "DONE",
-    "vertex": "thesis.md#ch4",
+    "vertex": "adaptive_fedprox.py",
     "repair_attempts": 1
-  },
-  {
-    "task_id": "R5_2",
-    "description": "Section 4.2 'Weight Variance and Stability Analysis'. Compare mean_gradient_norm across all three methods (adaptive_fedprox, fedprox, fedavg) and all configurations from results.csv. Show that adaptive FedProx achieves lower inter-round weight oscillation. Reference figure outputs from figures.py (comparison_mean_gradient_norm, metric_comparison_all). Discuss per-round weight trajectories and why lower gradient norm indicates better stability. Pull exact numeric values from results.csv rows where metric=mean_gradient_norm. Previous attempt produced no content.",
-    "planned_description": "Section 4.2 'Weight Variance and Stability Analysis'. Compare mean_gradient_norm across all three methods (adaptive_fedprox, fedprox, fedavg) and all configurations from results.csv. Show that adaptive FedProx achieves lower inter-round weight oscillation. Reference figure outputs from figures.py (comparison_mean_gradient_norm, metric_comparison_all). Discuss per-round weight trajectories and why lower gradient norm indicates better stability. Pull exact numeric values from results.csv rows where metric=mean_gradient_norm. Previous attempt produced no content.",
-    "target_node": "thesis.md#ch4.2",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "FAILED",
-    "vertex": "thesis.md#ch4.2",
-    "repair_attempts": 3,
-    "harness_bug": {
-      "files_in_error": [],
-      "signature": "\\ref_csv{results.csv:adaptive_fedprox+mean_gradient_norm}: Pointer <id> selects a row but names no column: write <id>.",
-      "task_id": "R5_2",
-      "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-      "source": "harness"
-    }
-  },
-  {
-    "task_id": "R5_3",
-    "description": "Section 4.3 'Statistical Significance Testing'. Report paired t-test or Wilcoxon signed-rank test results across seeds comparing adaptive_fedprox against each baseline (fedavg, fedprox) for both metrics (final_loss, mean_gradient_norm). Use n_runs from results.csv to confirm sufficient repetitions. Report p-values and effect sizes. State whether differences are significant at p < 0.05. Use scipy.stats for reference. All numbers must derive from results.csv data. Previous attempt produced no content.",
-    "planned_description": "Section 4.3 'Statistical Significance Testing'. Report paired t-test or Wilcoxon signed-rank test results across seeds comparing adaptive_fedprox against each baseline (fedavg, fedprox) for both metrics (final_loss, mean_gradient_norm). Use n_runs from results.csv to confirm sufficient repetitions. Report p-values and effect sizes. State whether differences are significant at p < 0.05. Use scipy.stats for reference. All numbers must derive from results.csv data. Previous attempt produced no content.",
-    "target_node": "thesis.md#ch4.3",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "FAILED",
-    "vertex": "thesis.md#ch4.3",
-    "repair_attempts": 3,
-    "harness_bug": {
-      "files_in_error": [],
-      "signature": "\\ref_csv{results.csv:adaptive_fedprox+mean_gradient_norm}: Pointer <id> selects a row but names no column: write <id>.",
-      "task_id": "R5_3",
-      "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-      "source": "harness"
-    }
-  },
-  {
-    "task_id": "Q2_THESIS",
-    "target_node": "thesis.md",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "FAILED",
-    "description": "Fix thesis.md so that every finding of the critic and of the pointer audit is removed (only pointers to targets in 'may_cite' stay). Address every identifier; if a finding cannot be removed, describe it plainly as a limitation of the work.\n[K1] \\ref_csv{results.csv:adaptive_fedprox+mean_gradient_norm}: Pointer 'results.csv:adaptive_fedprox+mean_gradient_norm' selects a row but names no column: write 'results.csv:adaptive_fedprox+mean_gradient_norm:value'.",
-    "repair_attempts": 3,
-    "harness_bug": {
-      "files_in_error": [],
-      "signature": "\\ref_csv{results.csv:adaptive_fedprox+mean_gradient_norm}: Pointer <id> selects a row but names no column: write <id>.",
-      "task_id": "Q2_THESIS",
-      "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-      "source": "harness"
-    }
-  },
-  {
-    "task_id": "Q3_THESIS",
-    "target_node": "thesis.md",
-    "assigned_agent": "seed_writer_framing_writer",
-    "status": "FAILED",
-    "description": "Fix thesis.md so that every finding of the critic and of the pointer audit is removed (only pointers to targets in 'may_cite' stay). Address every identifier; if a finding cannot be removed, describe it plainly as a limitation of the work.\n[K1] \\ref_csv{results.csv:adaptive_fedprox+mean_gradient_norm}: Pointer 'results.csv:adaptive_fedprox+mean_gradient_norm' selects a row but names no column: write 'results.csv:adaptive_fedprox+mean_gradient_norm:value'.",
-    "repair_attempts": 3,
-    "harness_bug": {
-      "files_in_error": [],
-      "signature": "\\ref_csv{results.csv:adaptive_fedprox+mean_gradient_norm}: Pointer <id> selects a row but names no column: write <id>.",
-      "task_id": "Q3_THESIS",
-      "reason": "Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie).",
-      "source": "harness"
-    }
   }
 ]

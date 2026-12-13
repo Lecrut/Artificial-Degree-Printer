@@ -164,3 +164,23 @@ def test_document_context_uses_target_anchor_and_editor_protects_existing_subsec
     after = doc.read_text(encoding="utf-8")
     assert "Krótki akapit wprowadzający" in after
     assert "### 3.1 Architektura" in after and "### 3.2 Algorytm" in after
+
+
+def test_an_unnumbered_heading_inside_a_section_does_not_end_it(tmp_path: Path):
+    """01 of 12.12: an unnumbered `### Przestrzeń akcji` in 3.1 ended the section there, so each rewrite of 3.1 left
+    the old tail below the new text; chapter 3 grew to 51 headings."""
+    target = tmp_path / "thesis.md"
+    target.write_text("## Rozdział 3: Metoda\n\n### 3.1 Środowisko\nstary\n\n### 3.2 Agent\nb\n", encoding="utf-8")
+    edit_document_section(target, "3.1 Środowisko", "wersja A\n\n### Przestrzeń akcji\nA-akcje")
+    edit_document_section(target, "3.1 Środowisko", "wersja B\n\n### Przestrzeń akcji\nB-akcje")
+    text = target.read_text(encoding="utf-8")
+    assert "A-akcje" not in text and "stary" not in text and text.count("Przestrzeń akcji") == 1
+    assert "#### Przestrzeń akcji\nB-akcje" in text and "### 3.2 Agent\nb" in text
+
+
+def test_a_rewrite_of_a_section_drops_the_tails_an_older_editor_left(tmp_path: Path):
+    target = tmp_path / "thesis.md"
+    broken = "## Rozdział 3: Metoda\n\n### 3.1 Środowisko\nnowy\n\n### Przestrzeń akcji\nstary ogon\n\n### 3.2 Agent\nb\n"
+    target.write_text(broken, encoding="utf-8")
+    edit_document_section(target, "3.1 Środowisko", "całość od nowa")
+    assert target.read_text(encoding="utf-8") == "## Rozdział 3: Metoda\n\n### 3.1 Środowisko\ncałość od nowa\n\n### 3.2 Agent\nb\n"

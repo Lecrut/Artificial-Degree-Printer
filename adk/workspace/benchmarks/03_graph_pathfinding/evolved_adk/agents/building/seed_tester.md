@@ -49,3 +49,6 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When asserting a numeric invariant (a cost is finite, a distance is non-negative, a value lies in a range), trace the algorithm's behaviour on the specific input the test constructs and confirm the invariant can hold, because a test of unreachable or non-trivial scenarios can fail when the implementation correctly reports that the property does not hold on every graph the test builds.

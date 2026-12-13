@@ -115,6 +115,32 @@ def _demote_embedded_h2(body: str) -> str:
     return re.sub(r"^##(?=\s)", "###", body, flags=re.MULTILINE)
 
 
+# A numbered section `### N.k` ends at the next numbered section or chapter, not at any `###`: an unnumbered
+# `### Przestrzeń akcji` inside 3.1 ended it there, so each rewrite of 3.1 left the old tail below the new text
+# (01 of 12.12: chapter 3 grew to 51 headings, every section two or three times, and its writers' `find` failed).
+_SECTION_END = r"(?=^##\s|^###\s+\d+\.\d+\b|\Z)"
+
+
+def _demote_unnumbered_h3(body: str) -> str:
+    """An unnumbered `###` inside a section is its sub-heading: `####`."""
+    return re.sub(r"^###(?=\s+(?!\d+\.\d+\b))", "####", body, flags=re.MULTILINE)
+
+
+def section_span(text: str, part: str) -> tuple[int, int] | None:
+    """Where chapter `N` or section `N.k` stands in a thesis.md (its heading included); None when it has no heading."""
+    chapter, _, k = part.partition(".")
+    for i, cm in enumerate(heads := list(re.finditer(r"^##\s+([^\n]+)$", text, flags=re.MULTILINE))):
+        if str(_extract_canonical_chapter_num(cm.group(1))) != chapter:
+            continue
+        end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
+        if not k:
+            return cm.start(), end
+        sub = re.compile(rf"^###\s+[^\n]*\b{re.escape(part)}\b[^\n]*$(.*?){_SECTION_END}", re.MULTILINE | re.DOTALL)
+        m = sub.search(text, cm.start(), end)
+        return (m.start(), m.end()) if m else None
+    return None
+
+
 def _single_backslash_commands(body: str) -> str:
     """A JSON escape that survived (two backslashes before `pi` or `mathbb`) is not LaTeX. Two backslashes followed
     by a space or a newline (a line break) stay."""
@@ -150,7 +176,7 @@ def _merge_or_replace_chapter_body(existing_body: str, new_body: str) -> str:
             merged = f"{lead}\n\n{merged[first_ex.start():]}" if first_ex else lead
         for sub_id, block in new_blocks:
             sub_pat = re.compile(
-                rf"(^###\s+[^\n]*\b{re.escape(sub_id)}\b[^\n]*$)(.*?)(?=^###?\s+|\Z)",
+                rf"(^###\s+[^\n]*\b{re.escape(sub_id)}\b[^\n]*$)(.*?){_SECTION_END}",
                 re.MULTILINE | re.DOTALL,
             )
             if sub_pat.search(merged):
@@ -205,7 +231,7 @@ def edit_document_section(
         if sub_info is not None:
             ch_num, sub_id = sub_info
             clean_sub_title = re.sub(r"^###+\s*", "", section_title.strip())
-            sub_block = f"### {clean_sub_title}\n{normalized_body}"
+            sub_block = f"### {clean_sub_title}\n{_demote_unnumbered_h3(normalized_body)}"
             # Find parent chapter ## Rozdział ch_num
             ch_matches = list(re.finditer(r"^##\s+([^\n]+)$", existing, flags=re.MULTILINE))
             target_ch_span: tuple[int, int, str] | None = None
@@ -218,7 +244,7 @@ def edit_document_section(
             if target_ch_span is not None:
                 c_start, c_end, ch_text = target_ch_span
                 sub_pat = re.compile(
-                    rf"(^###\s+[^\n]*\b{re.escape(sub_id)}\b[^\n]*$)(.*?)(?=^###?\s+|\Z)",
+                    rf"(^###\s+[^\n]*\b{re.escape(sub_id)}\b[^\n]*$)(.*?){_SECTION_END}",
                     re.MULTILINE | re.DOTALL,
                 )
                 if sub_pat.search(ch_text):

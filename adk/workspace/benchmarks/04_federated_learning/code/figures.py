@@ -1,228 +1,191 @@
-"""Reads results.csv from the workspace root and produces convergence plots and comparison charts saved into the figures/ directory."""
+"""Reads results.csv and round_accuracies.csv from the workspace root and produces convergence and summary comparison plots for the federated learning experiment."""
 import os
-import pandas as pd
-import numpy as np
+import warnings
 import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-import seaborn as sns
-from academic_blueprint import BATCH_SIZE, DIRICHLET_ALPHAS, GRADIENT_NORM_THRESHOLD, LEARNING_RATE, LOCAL_EPOCHS, METHOD_ADAPTIVE_FEDPROX, METHOD_FEDAVG, METHOD_FIXED_FEDPROX, MU_ADAPTIVE_INITIAL, MU_ADAPTIVE_MAX, MU_ADAPTIVE_MIN, MU_ADAPTIVE_STEP, MU_FIXED, N_CLASSES, N_CLIENTS, N_FEATURES, N_SAMPLES, REPETITIONS, ROUNDS, SEEDS, STRAGGLER_PROBS
-_RESULTS_CSV: str = 'results.csv'
-_FIGURES_DIR: str = 'figures'
-_FIG_WIDTH: float = 12.0
+import numpy as np
+import pandas as pd
+_FIG_WIDTH: float = 10.0
 _FIG_HEIGHT: float = 6.0
+_BAND_ALPHA: float = 0.2
+_BAR_WIDTH: float = 0.25
 _DPI: int = 150
-_METRICS: list = ['final_loss', 'mean_gradient_norm']
-_METRIC_FILENAME_MAP: dict[str, str] = {'final_loss': 'convergence_final_loss.png', 'mean_gradient_norm': 'comparison_mean_gradient_norm.png'}
+_METHOD_ORDER: list[str] = ['FedAvg', 'FedProx_mu=0.01', 'FedProx_mu=0.1', 'AdaptiveFedProx']
+_COLOUR_MAP: dict[str, str] = {'FedAvg': '#1f77b4', 'FedProx_mu=0.01': '#ff7f0e', 'FedProx_mu=0.1': '#2ca02c', 'AdaptiveFedProx': '#d62728'}
+_MARKER_MAP: dict[str, str] = {'FedAvg': 'o', 'FedProx_mu=0.01': 's', 'FedProx_mu=0.1': '^', 'AdaptiveFedProx': 'D'}
 
-def plot_results() -> None:
-    """Main plotting entry point. Reads results.csv from the workspace root (columns: method, metric, value, optional std_dev, n_runs, setting). Creates the figures/ directory if it does not exist. Produces at least the following figures, each saved as a PNG using the module-level constants _FIG_WIDTH and _FIG_HEIGHT for figure size and _DPI for resolution (these three constants MUST be referenced by every internal plotting helper — they must not be hardcoded inline):
+def _colour_for(method: str) -> str:
+    """Return a consistent colour for the given method name."""
+    return _COLOUR_MAP.get(method, '#7f7f7f')
 
-    1. convergence_final_loss.png — For each (method, setting) combination, a bar or line plot of mean final_loss with error bars (std_dev if available, otherwise not shown). The x-axis is the setting key (e.g. Dirichlet alpha or straggler probability); the y-axis is mean final_loss. Each method gets a distinct colour/line style. Legend labels match the method column values exactly.
+def _marker_for(method: str) -> str:
+    """Return a consistent marker for the given method name."""
+    return _MARKER_MAP.get(method, 'x')
 
-    2. comparison_mean_gradient_norm.png — Same layout as convergence_final_loss.png but for the metric mean_gradient_norm.
+def _method_sort_key(method: str) -> int:
+    """Return sort key so that known methods appear first in declared order."""
+    try:
+        return _METHOD_ORDER.index(method)
+    except ValueError:
+        return len(_METHOD_ORDER)
 
-    3. metric_comparison_all.png — A grouped bar chart comparing all metrics side-by-side across methods for each setting, enabling direct visual comparison.
-
-    4. summary_heatmap.png — A heatmap for each metric where rows are settings, columns are methods, and cell values are the aggregated metric values (mean). Colour scale is per-metric.
-
-    If results.csv does not exist or is empty, the function prints a message and returns without error. If a specific metric or setting combination is missing from results.csv, the corresponding subplot or panel is skipped gracefully (no crash). All filenames are deterministic. The function uses no required arguments."""
-    if not os.path.exists(_RESULTS_CSV):
-        print(f'{_RESULTS_CSV} not found. Skipping plot generation.')
-        return
-    df = pd.read_csv(_RESULTS_CSV)
-    if df.empty:
-        print(f'{_RESULTS_CSV} is empty. Skipping plot generation.')
-        return
-    os.makedirs(_FIGURES_DIR, exist_ok=True)
-    sns.set_theme(style='whitegrid')
-    n_methods = len(df['method'].unique())
-    palette = sns.color_palette('deep', n_methods)
-    method_names = sorted(df['method'].unique())
-    color_map = {m: palette[i] for i, m in enumerate(method_names)}
-    has_setting = 'setting' in df.columns
-    has_std = 'std_dev' in df.columns
-    if has_setting:
-        setting_rows = df[df['setting'].notna() & (df['setting'] != '')].copy()
-    else:
-        setting_rows = pd.DataFrame(columns=df.columns)
-    if has_setting:
-        agg_mask = df['setting'].isna() | (df['setting'] == '')
-    else:
-        agg_mask = pd.Series([True] * len(df), index=df.index)
-    agg_rows = df[agg_mask]
-    settings = sorted(setting_rows['setting'].unique()) if has_setting else ['']
-    metrics = sorted(df['metric'].unique())
-    for metric_name in metrics:
-        metric_data = df[df['metric'] == metric_name]
-        if metric_data.empty:
+def _parse_setting(setting: str) -> tuple[float | None, float | None]:
+    """Extract alpha and straggler_rate from a setting string."""
+    alpha: float | None = None
+    straggler_rate: float | None = None
+    if pd.isna(setting) or setting == '':
+        return (alpha, straggler_rate)
+    for part in str(setting).split(';'):
+        if '=' not in part:
             continue
-        output_filename = _METRIC_FILENAME_MAP.get(metric_name, f'convergence_{metric_name}.png')
-        _plot_convergence(metric_data, metric_name, output_filename, settings, method_names, color_map, has_setting, has_std, agg_rows)
-    _plot_grouped_bars(df, metrics, settings, method_names, color_map, has_setting, has_std, agg_rows)
-    _plot_summary_heatmap(df, metrics, settings, method_names, has_setting)
+        key, _, val = part.partition('=')
+        try:
+            if key.strip() == 'alpha':
+                alpha = float(val.strip())
+            elif key.strip() == 'straggler_rate':
+                straggler_rate = float(val.strip())
+        except ValueError:
+            pass
+    return (alpha, straggler_rate)
 
-def _plot_convergence(metric_data: pd.DataFrame, metric_name: str, output_filename: str, settings: list[str], method_names: list[str], color_map: dict[str, tuple[float, float, float]], has_setting: bool, has_std: bool, agg_rows: pd.DataFrame) -> None:
-    """Create a bar or line plot of mean metric values with error bars per setting or aggregated."""
-    if has_setting and len(settings) > 0 and (settings != ['']):
-        fig, ax = plt.subplots(figsize=(_FIG_WIDTH, _FIG_HEIGHT))
-        n_settings = len(settings)
-        x = np.arange(n_settings)
-        bar_width = 0.8 / max(len(method_names), 1)
-        for i, method in enumerate(method_names):
-            means: list[float] = []
-            stds: list[float] = []
-            for s in settings:
-                sub = metric_data[(metric_data['method'] == method) & (metric_data['setting'] == s)]
-                if sub.empty:
-                    means.append(0.0)
-                    stds.append(0.0)
-                else:
-                    means.append(float(sub['value'].mean()))
-                    stds.append(float(sub['std_dev'].mean()) if has_std and 'std_dev' in sub.columns else 0.0)
-            pos = x + i * bar_width
-            err = stds if has_std and any((sv > 0 for sv in stds)) else None
-            ax.bar(pos, means, bar_width, label=method, yerr=err, color=color_map[method], capsize=3)
-        ax.set_xticks(x + 0.8 / max(len(method_names), 1) / 2)
-        ax.set_xticklabels(settings, rotation=45, ha='right')
-        ax.set_xlabel('Setting')
-        ax.set_ylabel(metric_name)
-        ax.set_title(f'{metric_name} by Setting')
-        ax.legend()
-        fig.tight_layout()
-        fig.savefig(os.path.join(_FIGURES_DIR, output_filename), dpi=_DPI)
-        plt.close(fig)
-    else:
-        sub = agg_rows[agg_rows['metric'] == metric_name]
+def _condition_key(row: pd.Series) -> tuple[float | None, float | None]:
+    """Extract alpha and straggler_rate from a dataframe row."""
+    if 'setting' in row.index:
+        return _parse_setting(row['setting'])
+    alpha_val = row.get('alpha', None)
+    sr_val = row.get('straggler_rate', None)
+    alpha = float(alpha_val) if alpha_val is not None and (not (isinstance(alpha_val, float) and np.isnan(alpha_val))) else None
+    sr = float(sr_val) if sr_val is not None and (not (isinstance(sr_val, float) and np.isnan(sr_val))) else None
+    return (alpha, sr)
+
+def _create_convergence_plots() -> None:
+    """Create per-condition convergence line plots from round_accuracies.csv."""
+    if not os.path.exists('round_accuracies.csv'):
+        warnings.warn('round_accuracies.csv not found; skipping convergence plots.')
+        return
+    df = pd.read_csv('round_accuracies.csv')
+    required_cols = {'method', 'setting', 'seed', 'round', 'accuracy'}
+    if not required_cols.issubset(df.columns):
+        missing = required_cols - set(df.columns)
+        warnings.warn(f'round_accuracies.csv missing required columns {missing}; skipping convergence plots.')
+        return
+    conditions: set[tuple[str, str]] = set()
+    cond_labels: list[tuple[tuple[str, str], float | None, float | None]] = []
+    for _, row in df.iterrows():
+        alpha, sr = _condition_key(row)
+        a_str = str(alpha) if alpha is not None else ''
+        sr_str = str(sr) if sr is not None else ''
+        cond = (a_str, sr_str)
+        if cond not in conditions:
+            conditions.add(cond)
+            cond_labels.append((cond, alpha, sr))
+    for (alpha_str, sr_str), alpha_val, sr_val in cond_labels:
+        mask = np.zeros(len(df), dtype=bool)
+        for idx, row in df.iterrows():
+            a, s = _condition_key(row)
+            a_str_row = str(a) if a is not None else ''
+            s_str_row = str(s) if s is not None else ''
+            if a_str_row == alpha_str and s_str_row == sr_str:
+                mask[idx] = True
+        sub = df[mask].copy()
         if sub.empty:
-            return
+            continue
+        methods = sorted(sub['method'].unique(), key=_method_sort_key)
         fig, ax = plt.subplots(figsize=(_FIG_WIDTH, _FIG_HEIGHT))
-        methods_present = [m for m in method_names if m in sub['method'].unique()]
-        if not methods_present:
-            return
-        means = [float(sub[sub['method'] == m]['value'].mean()) for m in methods_present]
-        stds = [float(sub[sub['method'] == m]['std_dev'].mean()) for m in methods_present] if has_std and 'std_dev' in sub.columns else [0.0] * len(methods_present)
-        err = stds if has_std and any((sv > 0 for sv in stds)) else None
-        bars = ax.bar(methods_present, means, yerr=err, capsize=3, color=[color_map[m] for m in methods_present])
-        ax.set_xlabel('Method')
-        ax.set_ylabel(metric_name)
-        ax.set_title(f'{metric_name} — Aggregated')
-        for bar_item, mean_val in zip(bars, means):
-            ax.text(bar_item.get_x() + bar_item.get_width() / 2, bar_item.get_height(), f'{mean_val:.4f}', ha='center', va='bottom', fontsize=9)
-        fig.tight_layout()
-        fig.savefig(os.path.join(_FIGURES_DIR, output_filename), dpi=_DPI)
-        plt.close(fig)
-
-def _plot_grouped_bars(df: pd.DataFrame, metrics: list[str], settings: list[str], method_names: list[str], color_map: dict[str, tuple[float, float, float]], has_setting: bool, has_std: bool, agg_rows: pd.DataFrame) -> None:
-    """Create a grouped bar chart comparing all metrics across methods for each setting."""
-    filename = os.path.join(_FIGURES_DIR, 'metric_comparison_all.png')
-    if has_setting and settings != ['']:
-        n_settings = len(settings)
-        n_metrics = len(metrics)
-        n_methods = len(method_names)
-        fig, axes = plt.subplots(1, n_settings, figsize=(_FIG_WIDTH * max(n_settings, 1) / 2, _FIG_HEIGHT), squeeze=False)
-        axes_flat = axes.flatten()
-        for si, s in enumerate(settings):
-            ax = axes_flat[si]
-            x = np.arange(n_metrics)
-            bar_width = 0.8 / max(n_methods, 1)
-            for mi, method in enumerate(method_names):
-                means: list[float] = []
-                stds: list[float] = []
-                for metric_name in metrics:
-                    sub = df[(df['method'] == method) & (df['metric'] == metric_name) & (df['setting'] == s)]
-                    if sub.empty:
-                        means.append(0.0)
-                        stds.append(0.0)
-                    else:
-                        means.append(float(sub['value'].mean()))
-                        stds.append(float(sub['std_dev'].mean()) if has_std and 'std_dev' in sub.columns else 0.0)
-                pos = x + mi * bar_width
-                err = stds if has_std and any((sv > 0 for sv in stds)) else None
-                ax.bar(pos, means, bar_width, label=method, yerr=err, color=color_map[method], capsize=3)
-            ax.set_xticks(x + 0.8 / max(n_methods, 1) / 2)
-            ax.set_xticklabels(metrics, rotation=45, ha='right')
-            ax.set_title(f'Setting: {s}')
-            ax.set_ylabel('Value')
-            ax.legend(fontsize=8)
-        fig.suptitle('All Metrics by Setting and Method')
-        fig.tight_layout()
-        fig.savefig(filename, dpi=_DPI)
-        plt.close(fig)
-    else:
-        sub = agg_rows if not agg_rows.empty else df
-        n_metrics = len(metrics)
-        n_methods = len(method_names)
-        fig, ax = plt.subplots(figsize=(_FIG_WIDTH, _FIG_HEIGHT))
-        x = np.arange(n_metrics)
-        bar_width = 0.8 / max(n_methods, 1)
-        for mi, method in enumerate(method_names):
-            means: list[float] = []
-            stds: list[float] = []
-            for metric_name in metrics:
-                method_sub = sub[(sub['method'] == method) & (sub['metric'] == metric_name)]
-                if method_sub.empty:
-                    means.append(0.0)
-                    stds.append(0.0)
-                else:
-                    means.append(float(method_sub['value'].mean()))
-                    stds.append(float(method_sub['std_dev'].mean()) if has_std and 'std_dev' in method_sub.columns else 0.0)
-            pos = x + mi * bar_width
-            err = stds if has_std and any((sv > 0 for sv in stds)) else None
-            ax.bar(pos, means, bar_width, label=method, yerr=err, color=color_map[method], capsize=3)
-        ax.set_xticks(x + 0.8 / max(n_methods, 1) / 2)
-        ax.set_xticklabels(metrics)
-        ax.set_ylabel('Value')
-        ax.set_title('All Metrics — Aggregated Comparison')
+        for method in methods:
+            mdata = sub[sub['method'] == method]
+            grouped = mdata.groupby('round')['accuracy']
+            means = grouped.mean()
+            stds = grouped.std().fillna(0)
+            rounds = means.index.values
+            colour = _colour_for(method)
+            ax.plot(rounds, means.values, label=method, color=colour, linewidth=1.5)
+            ax.fill_between(rounds, means.values - stds.values, means.values + stds.values, alpha=_BAND_ALPHA, color=colour)
+        title = f'Convergence: alpha={alpha_str}, straggler_rate={sr_str}'
+        ax.set_title(title)
+        ax.set_xlabel('Round')
+        ax.set_ylabel('Test Accuracy')
         ax.legend()
         fig.tight_layout()
-        fig.savefig(filename, dpi=_DPI)
+        safe_a = alpha_str.replace('.', '_').replace('-', 'neg') if alpha_str else 'all'
+        safe_s = sr_str.replace('.', '_').replace('-', 'neg') if sr_str else 'all'
+        fname = f'figures/convergence_alpha{safe_a}_straggler{safe_s}.png'
+        fig.savefig(fname, dpi=_DPI)
         plt.close(fig)
 
-def _plot_summary_heatmap(df: pd.DataFrame, metrics: list[str], settings: list[str], method_names: list[str], has_setting: bool) -> None:
-    """Create a single summary heatmap image with one subplot panel per metric."""
-    filename = os.path.join(_FIGURES_DIR, 'summary_heatmap.png')
-    pivot_tables: list[pd.DataFrame] = []
-    metric_titles: list[str] = []
-    for metric_name in metrics:
-        metric_data = df[df['metric'] == metric_name]
-        if metric_data.empty:
-            continue
-        if has_setting and settings != ['']:
-            setting_rows = metric_data[metric_data['setting'].notna() & (metric_data['setting'] != '')]
-            if setting_rows.empty:
-                continue
-            pivot_data = setting_rows.pivot_table(index='setting', columns='method', values='value', aggfunc='mean', fill_value=0.0)
-        else:
-            if 'setting' in metric_data.columns:
-                agg = metric_data[metric_data['setting'].isna() | (metric_data['setting'] == '')]
-            else:
-                agg = metric_data
-            if agg.empty:
-                agg = metric_data
-            if agg.empty:
-                continue
-            pivot_data = agg.pivot_table(index='method', columns='metric', values='value', aggfunc='mean', fill_value=0.0)
-            if not pivot_data.empty:
-                pivot_data = pivot_data.T
-                pivot_data.index.name = 'method'
-                pivot_data.columns.name = 'metric'
-        if pivot_data.empty:
-            continue
-        pivot_tables.append(pivot_data)
-        metric_titles.append(metric_name)
-    if not pivot_tables:
+def _save_grouped_bar_chart(valid: pd.DataFrame, methods: list[str], settings_list: np.ndarray, metric: str, ylabel: str, title: str, filename: str, has_settings: bool, use_std_dev: bool=False) -> None:
+    """Create and save a grouped bar chart for a single metric."""
+    if metric not in valid.columns:
         return
-    n_panels = len(pivot_tables)
-    max_rows = max((pt.shape[0] for pt in pivot_tables))
-    max_cols = max((pt.shape[1] for pt in pivot_tables))
-    fig_height = max(_FIG_HEIGHT * n_panels, max_rows * 0.5 * n_panels + 2 * n_panels)
-    fig_width = max(_FIG_WIDTH, max_cols * 2.5 + 2)
-    fig, axes = plt.subplots(n_panels, 1, figsize=(fig_width, fig_height), squeeze=False)
-    for idx, (pivot_data, title) in enumerate(zip(pivot_tables, metric_titles)):
-        ax = axes[idx, 0]
-        sns.heatmap(pivot_data, annot=True, fmt='.4f', cmap='YlOrRd', ax=ax, linewidths=0.5)
-        ax.set_title(f'Heatmap — {title}')
+    fig, ax = plt.subplots(figsize=(_FIG_WIDTH, _FIG_HEIGHT))
+    n_methods = len(methods)
+    n_settings = len(settings_list)
+    x = np.arange(n_settings)
+    for i, method in enumerate(methods):
+        offsets = np.linspace(-(_BAR_WIDTH * n_methods) / 2 + _BAR_WIDTH / 2, _BAR_WIDTH * n_methods / 2 - _BAR_WIDTH / 2, n_methods)
+        positions = x + offsets[i]
+        vals: list[float] = []
+        errs: list[float] = []
+        for s_idx in range(n_settings):
+            if has_settings:
+                row = valid[(valid['method'] == method) & (valid['setting'] == settings_list[s_idx])]
+            else:
+                row = valid[valid['method'] == method]
+            if row.empty:
+                vals.append(0.0)
+                errs.append(0.0)
+                continue
+            val = row[metric].mean()
+            vals.append(float(val) if not np.isnan(val) else 0.0)
+            if use_std_dev and 'std_dev' in row.columns:
+                std_vals = row['std_dev'].dropna()
+                errs.append(float(std_vals.mean()) if len(std_vals) > 0 else 0.0)
+            elif len(row) > 1:
+                std_val = row[metric].std(ddof=0)
+                errs.append(float(std_val) if not np.isnan(std_val) else 0.0)
+            else:
+                errs.append(0.0)
+        colour = _colour_for(method)
+        ax.bar(positions, vals, _BAR_WIDTH, label=method, color=colour, yerr=errs, capsize=3)
+    if has_settings:
+        ax.set_xticks(x)
+        ax.set_xticklabels([str(s) for s in settings_list], rotation=45, ha='right')
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.legend()
     fig.tight_layout()
     fig.savefig(filename, dpi=_DPI)
     plt.close(fig)
+
+def _create_summary_bar_charts(df: pd.DataFrame) -> None:
+    """Create grouped bar charts comparing methods across settings for all metrics."""
+    has_settings = 'setting' in df.columns and df['setting'].notna().any()
+    if has_settings:
+        df = df.copy()
+        valid = df[df['setting'].notna() & (df['setting'] != '')].copy()
+        if valid.empty:
+            return
+        settings_list = valid['setting'].unique()
+        methods = sorted(valid['method'].unique(), key=_method_sort_key)
+    else:
+        valid = df.copy()
+        if valid.empty:
+            return
+        methods = sorted(valid['method'].unique(), key=_method_sort_key)
+        settings_list = np.array(['Default'])
+    _save_grouped_bar_chart(valid, methods, settings_list, metric='test_accuracy', ylabel='Test Accuracy', title='Final Test Accuracy by Method and Setting', filename='figures/accuracy_comparison.png', has_settings=has_settings, use_std_dev=True)
+    _save_grouped_bar_chart(valid, methods, settings_list, metric='accuracy_std', ylabel='Accuracy Std', title='Accuracy Standard Deviation by Method and Setting', filename='figures/accuracy_std_comparison.png', has_settings=has_settings)
+    _save_grouped_bar_chart(valid, methods, settings_list, metric='rounds_to_target', ylabel='Rounds to Target', title='Rounds to Target Accuracy by Method and Setting', filename='figures/rounds_to_target_comparison.png', has_settings=has_settings)
+
+def create_figures() -> None:
+    """Reads 'results.csv' from the current working directory and 'round_accuracies.csv' from the current working directory. Creates the 'figures/' directory if it does not exist and writes PNG plots into it. If 'round_accuracies.csv' exists (with columns 'method', 'setting', 'seed', 'round', 'accuracy'), produces per-condition convergence line plots: for each unique (alpha, straggler_rate) condition parsed from the 'setting' column, a single figure overlaying mean test accuracy across repetitions for each method (FedAvg, FedProx_mu_0.01, FedProx_mu_0.1, AdaptiveFedProx), with shaded standard-deviation bands. Each such figure is saved as 'figures/convergence_alpha{alpha}_straggler{rate}.png'. Regardless of whether round_accuracies.csv is present, always produces summary bar-chart figures from 'results.csv': (1) a grouped bar chart of final test_accuracy per method across settings with error bars from std_dev, saved as 'figures/accuracy_comparison.png'; (2) a grouped bar chart of accuracy_std per method across settings, saved as 'figures/accuracy_std_comparison.png'; (3) a grouped bar chart of rounds_to_target per method across settings, saved as 'figures/rounds_to_target_comparison.png'. The 'setting' column in results.csv is parsed with keys 'key=value;key=value' to extract 'alpha' and 'straggler_rate' as grouping dimensions. Uses a consistent colour and marker scheme across all figures so that methods are visually comparable. If results.csv is missing, raises FileNotFoundError. If results.csv is empty or has no recognisable data rows, returns silently without writing figures."""
+    if not os.path.exists('results.csv'):
+        raise FileNotFoundError('results.csv not found in the current working directory.')
+    df = pd.read_csv('results.csv')
+    if df.empty or len(df) == 0:
+        return
+    if 'method' not in df.columns:
+        return
+    os.makedirs('figures', exist_ok=True)
+    _create_convergence_plots()
+    _create_summary_bar_charts(df)

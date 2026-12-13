@@ -26,6 +26,7 @@ from adk.tools.building.thesis_layout import (
     _figure_block,
     _inline_figures,
     _markdown_tables,
+    math_in_heading,
     _placed_figures,
     _results_table,
     _section_marks,
@@ -294,7 +295,7 @@ def render_template_latex(
         # Politechnika Łódzka ThesisPLodz template with dynamic N chapters
         rendered_chapters: list[str] = []
         for i, (c_title, c_body) in enumerate(chapters):
-            esc_t = _escape_latex_prose(_chapter_title(c_title))
+            esc_t = _escape_latex_prose(math_in_heading(_chapter_title(c_title)))
             body = _inline_figures(_bracket_citations(_body_headings(_strip_front_matter(c_body), THESIS_LEVELS), bib_keys), figures, "0.86\\textwidth")
             body = _markdown_tables(body, "\\textwidth")
             esc_b = _section_marks(_escape_latex_prose(body))
@@ -366,7 +367,7 @@ def render_template_latex(
         # IEEEtran Scientific Paper template with dynamic N sections
         rendered_sections: list[str] = []
         for i, (c_title, c_body) in enumerate(chapters):
-            esc_t = _escape_latex_prose(_chapter_title(c_title))
+            esc_t = _escape_latex_prose(math_in_heading(_chapter_title(c_title)))
             body = _inline_figures(_bracket_citations(_body_headings(_strip_front_matter(c_body), PAPER_LEVELS), bib_keys), figures, "\\columnwidth")
             esc_b = _section_marks(_escape_latex_prose(_markdown_tables(body, "\\columnwidth")))
             s_parts = [f"{SECTION_MARK}{i + 1}\n\\section{{{esc_t}}}\n{esc_b}"]

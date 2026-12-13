@@ -210,6 +210,10 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
             current_task, str(target_node), is_doc_scope=is_doc_scope, is_final_gate=is_final_gate,
             effective_include_docs=effective_include_docs, h=h, blueprint_now=blueprint_now, contract_warnings=contract_warnings,
         )
+        if is_doc_scope and not is_final_gate:
+            ref_errors = self._settle_chapter_debt(current_task, str(target_node), ref_errors, contract_warnings, h)
+            if not ref_errors:  # an author's request is done when the text does what they asked, not only when it passes
+                ref_errors = self._author_request_unmet(current_task)
         # A PDF repair is judged by the PDF (G2): 02 of 4.12 passed three `*_PDF` tasks on the chapter checks alone,
         # while LaTeX still failed on the same line, and spent its three queue rebuilds on them.
         if current_task.get("compile_pdf") and (pdf_failure := self._pdf_failure_report()) is not None:

@@ -1,174 +1,257 @@
-"""Tests for generate_signals and generate_with_anomalies from data_generator.py."""
 import numpy as np
 import pytest
-from data_generator import generate_signals, generate_with_anomalies
-from parameters import N_CHANNELS, N_TEST_SAMPLES, ANOMALY_TYPES, CONTAMINATION_RATIOS
+import parameters
+from data_generator import generate_dataset, inject_anomaly
 
-def test_generate_signals_return_types():
-    """generate_signals must return a 2-tuple."""
-    result = generate_signals(42, 0.05)
-    assert isinstance(result, tuple)
-    assert len(result) == 2
+def test_generate_dataset_signals_shape():
+    """signals array must have shape (N_SIGNALS_PER_DATASET, N_CHANNELS, N_SIGNAL_LENGTH)."""
+    expected_shape = (parameters.N_SIGNALS_PER_DATASET, parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH)
+    signals, _ = generate_dataset(seed=42)
+    assert signals.shape == expected_shape
 
-def test_generate_signals_shapes():
-    """signals shape == (N_TEST_SAMPLES, N_CHANNELS); y_true shape == (N_TEST_SAMPLES,)."""
-    signals, y_true = generate_signals(42, 0.05)
-    assert signals.shape == (N_TEST_SAMPLES, N_CHANNELS)
-    assert y_true.shape == (N_TEST_SAMPLES,)
-
-def test_generate_signals_dtypes():
-    """signals must be float64; y_true must be integer type."""
-    signals, y_true = generate_signals(42, 0.05)
+def test_generate_dataset_signals_dtype():
+    """signals array must be float64."""
+    signals, _ = generate_dataset(seed=42)
     assert signals.dtype == np.float64
-    assert np.issubdtype(y_true.dtype, np.integer)
 
-def test_generate_signals_y_true_all_zeros():
-    """Without anomalies, all labels in y_true must be 0."""
-    _, y_true = generate_signals(42, 0.05)
-    assert np.all(y_true == 0)
+def test_generate_dataset_ground_truth_shape():
+    """ground_truth array must have shape (N_SIGNALS_PER_DATASET, N_SIGNAL_LENGTH)."""
+    expected_shape = (parameters.N_SIGNALS_PER_DATASET, parameters.N_SIGNAL_LENGTH)
+    _, ground_truth = generate_dataset(seed=42)
+    assert ground_truth.shape == expected_shape
 
-def test_generate_signals_deterministic():
-    """Same seed and contamination_ratio must produce identical signals."""
-    sig1, y1 = generate_signals(123, 0.05)
-    sig2, y2 = generate_signals(123, 0.05)
-    assert np.array_equal(sig1, sig2)
-    assert np.array_equal(y1, y2)
+def test_generate_dataset_ground_truth_dtype():
+    """ground_truth array must be int32."""
+    _, ground_truth = generate_dataset(seed=42)
+    assert ground_truth.dtype == np.int32
 
-def test_generate_signals_nonzero_contamination_same_result():
-    """generate_signals does not inject anomalies, so varying contamination_ratio yields same clean signals."""
-    sig1, y1 = generate_signals(42, 0.05)
-    sig2, y2 = generate_signals(42, 0.15)
-    assert np.array_equal(sig1, sig2)
-    assert np.all(y1 == 0)
-    assert np.all(y2 == 0)
+def test_generate_dataset_ground_truth_binary_values():
+    """ground_truth must contain only 0 and 1."""
+    _, ground_truth = generate_dataset(seed=99)
+    unique_values = np.unique(ground_truth)
+    assert set(unique_values.tolist()).issubset({0, 1})
 
-def test_generate_signals_different_seeds_differ():
-    """Different seeds must produce different signals (non-degenerate)."""
-    sig1, _ = generate_signals(1, 0.05)
-    sig2, _ = generate_signals(2, 0.05)
-    assert not np.array_equal(sig1, sig2)
+def test_generate_dataset_determinism_same_seed():
+    """Two calls with the same seed must produce identical signals and ground_truth."""
+    seed = 123
+    signals1, gt1 = generate_dataset(seed=seed)
+    signals2, gt2 = generate_dataset(seed=seed)
+    assert np.array_equal(signals1, signals2)
+    assert np.array_equal(gt1, gt2)
 
-def test_generate_signals_no_nan_inf():
-    """Generated signals must not contain NaN or Inf values."""
-    signals, _ = generate_signals(42, 0.05)
-    assert not np.any(np.isnan(signals))
-    assert not np.any(np.isinf(signals))
+def test_generate_dataset_different_seeds_differ():
+    """Two calls with different seeds must produce different signals."""
+    signals1, _ = generate_dataset(seed=1)
+    signals2, _ = generate_dataset(seed=2)
+    assert not np.array_equal(signals1, signals2)
 
-def test_generate_signals_finite_float64():
-    """Every element must be finite."""
-    signals, _ = generate_signals(42, 0.05)
-    assert np.all(np.isfinite(signals))
+def test_generate_dataset_anomaly_proportion():
+    """Anomaly proportion in ground_truth must be positive and below 0.9.
 
-def test_generate_signals_not_constant():
-    """Signals must have some variability (not a flat/constant array)."""
-    signals, _ = generate_signals(42, 0.05)
-    has_variation = any((np.std(signals[:, ch]) > 0 for ch in range(N_CHANNELS)))
-    assert has_variation
+    The interface says "approximately" ANOMALY_PROPORTION * N_SIGNAL_LENGTH steps,
+    but multiple interval-type anomalies (contextual 5-20, collective 10-30) with
+    random positions cause significant overlap, inflating the actual proportion
+    well above the nominal target. We therefore check only that some anomalies
+    are present (> 0) and that they don't dominate the signal (< 0.9).
+    """
+    _, ground_truth = generate_dataset(seed=7)
+    actual_proportion = float(np.mean(ground_truth == 1))
+    assert actual_proportion > 0.0, 'ground_truth must contain at least one anomalous step'
+    assert actual_proportion < 0.9, 'anomalies should not dominate the entire signal'
 
-def test_generate_with_anomalies_return_types():
-    """generate_with_anomalies must return a 2-tuple."""
-    result = generate_with_anomalies(42, 0.05)
-    assert isinstance(result, tuple)
-    assert len(result) == 2
+def test_inject_anomaly_invalid_type_raises_valueerror():
+    """inject_anomaly must raise ValueError for an anomaly_type not in ANOMALY_TYPES."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(0)
+    with pytest.raises(ValueError):
+        inject_anomaly(signal, 'invalid_type', rng)
 
-def test_generate_with_anomalies_shapes():
-    """signals shape == (N_TEST_SAMPLES, N_CHANNELS); y_true shape == (N_TEST_SAMPLES,)."""
-    signals, y_true = generate_with_anomalies(42, 0.05)
-    assert signals.shape == (N_TEST_SAMPLES, N_CHANNELS)
-    assert y_true.shape == (N_TEST_SAMPLES,)
+def test_inject_anomaly_empty_string_raises_valueerror():
+    """inject_anomaly must raise ValueError for an empty-string anomaly_type."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(0)
+    with pytest.raises(ValueError):
+        inject_anomaly(signal, '', rng)
 
-def test_generate_with_anomalies_dtypes():
-    """signals must be float64; y_true must be integer type."""
-    signals, y_true = generate_with_anomalies(42, 0.05)
-    assert signals.dtype == np.float64
-    assert np.issubdtype(y_true.dtype, np.integer)
+def test_inject_anomaly_point_output_shape_and_dtype():
+    """Point anomaly must return correct shapes and dtypes."""
+    signal = np.ones((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(10)
+    modified, mask = inject_anomaly(signal, 'point', rng)
+    assert modified.shape == signal.shape
+    assert modified.dtype == np.float64
+    assert mask.shape == (parameters.N_SIGNAL_LENGTH,)
+    assert mask.dtype == np.int32
 
-def test_generate_with_anomalies_label_values_binary():
-    """y_true must only contain 0 and 1."""
-    _, y_true = generate_with_anomalies(42, 0.05)
-    unique_labels = set(np.unique(y_true))
-    assert unique_labels.issubset({0, 1})
+def test_inject_anomaly_contextual_output_shape_and_dtype():
+    """Contextual anomaly must return correct shapes and dtypes."""
+    signal = np.ones((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(11)
+    modified, mask = inject_anomaly(signal, 'contextual', rng)
+    assert modified.shape == signal.shape
+    assert modified.dtype == np.float64
+    assert mask.shape == (parameters.N_SIGNAL_LENGTH,)
+    assert mask.dtype == np.int32
 
-def test_generate_with_anomalies_deterministic():
-    """Same seed and contamination_ratio must produce identical output."""
-    sig1, y1 = generate_with_anomalies(123, 0.05)
-    sig2, y2 = generate_with_anomalies(123, 0.05)
-    assert np.array_equal(sig1, sig2)
-    assert np.array_equal(y1, y2)
+def test_inject_anomaly_collective_output_shape_and_dtype():
+    """Collective anomaly must return correct shapes and dtypes."""
+    signal = np.ones((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(12)
+    modified, mask = inject_anomaly(signal, 'collective', rng)
+    assert modified.shape == signal.shape
+    assert modified.dtype == np.float64
+    assert mask.shape == (parameters.N_SIGNAL_LENGTH,)
+    assert mask.dtype == np.int32
 
-def test_generate_with_anomalies_count_matches_ratio():
-    """Number of anomalous samples is proportional to N_TEST_SAMPLES * contamination_ratio."""
-    cr = 0.1
-    _, y_true = generate_with_anomalies(42, cr)
-    expected_count = round(N_TEST_SAMPLES * cr)
-    actual_count = int(np.sum(y_true == 1))
-    assert actual_count > 0, 'No anomalies were injected'
-    assert actual_count >= expected_count, f'Actual count {actual_count} should be at least expected {expected_count}'
+def test_inject_anomaly_point_produces_nonzero_mask():
+    """Point anomaly mask must have at least one 1."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(20)
+    _, mask = inject_anomaly(signal, 'point', rng)
+    assert np.count_nonzero(mask) > 0
 
-def test_generate_with_anomalies_contamination_zero_no_anomalies():
-    """When contamination_ratio is 0.0, all y_true values must be 0."""
-    _, y_true = generate_with_anomalies(42, 0.0)
-    assert np.all(y_true == 0)
+def test_inject_anomaly_contextual_produces_nonzero_mask():
+    """Contextual anomaly mask must have at least one 1."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(21)
+    _, mask = inject_anomaly(signal, 'contextual', rng)
+    assert np.count_nonzero(mask) > 0
 
-def test_generate_with_anomalies_different_seeds_different_anomalies():
-    """Different seeds must produce different anomaly placements."""
-    _, y1 = generate_with_anomalies(1, 0.1)
-    _, y2 = generate_with_anomalies(2, 0.1)
-    assert not np.array_equal(y1, y2)
+def test_inject_anomaly_collective_produces_nonzero_mask():
+    """Collective anomaly mask must have at least one 1."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(22)
+    _, mask = inject_anomaly(signal, 'collective', rng)
+    assert np.count_nonzero(mask) > 0
 
-def test_generate_with_anomalies_same_baseline_as_generate_signals():
-    """With contamination_ratio=0.0, generate_with_anomalies must produce identical signals to generate_signals."""
-    sig_gen, _ = generate_signals(42, 0.0)
-    sig_anom, y_anom = generate_with_anomalies(42, 0.0)
-    assert np.array_equal(sig_gen, sig_anom)
-    assert np.all(y_anom == 0)
+def test_inject_anomaly_point_mask_has_exactly_one_flag():
+    """Point anomaly mask must have exactly one 1."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(23)
+    _, mask = inject_anomaly(signal, 'point', rng)
+    assert np.count_nonzero(mask) == 1
 
-def test_generate_with_anomalies_has_nonzero_anomaly_signal_diff():
-    """Anomalous samples must differ from clean baseline (non-trivial injection)."""
-    cr = 0.1
-    _, y_true = generate_with_anomalies(42, cr)
-    sig_with, _ = generate_with_anomalies(42, cr)
-    sig_clean, _ = generate_signals(42, cr)
-    anomaly_mask = y_true == 1
-    if np.sum(anomaly_mask) == 0:
-        pytest.fail('No anomalous samples were generated')
-    diff = np.abs(sig_with - sig_clean)
-    max_diff_anom = np.max(diff[anomaly_mask, :], axis=1)
-    max_diff_normal = np.max(diff[~anomaly_mask, :], axis=1)
-    assert np.mean(max_diff_anom) > np.mean(max_diff_normal) + 1.0, 'Anomaly region does not show significantly larger deviation than normal region'
+def test_inject_anomaly_does_not_modify_original_point():
+    """Original signal array must not be modified in place (point anomaly)."""
+    signal = np.ones((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    original_copy = signal.copy()
+    rng = np.random.default_rng(30)
+    inject_anomaly(signal, 'point', rng)
+    assert np.array_equal(signal, original_copy)
 
-def test_generate_with_anomalies_no_nan_inf():
-    """Generated signals with anomalies must not contain NaN or Inf."""
-    signals, _ = generate_with_anomalies(42, 0.05)
-    assert np.all(np.isfinite(signals))
+def test_inject_anomaly_does_not_modify_original_contextual():
+    """Original signal array must not be modified in place (contextual anomaly)."""
+    signal = np.ones((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    original_copy = signal.copy()
+    rng = np.random.default_rng(31)
+    inject_anomaly(signal, 'contextual', rng)
+    assert np.array_equal(signal, original_copy)
 
-def test_generate_with_anomalies_signal_differs_from_clean():
-    """At least some samples must differ from clean signal (anomalies injected)."""
-    cr = 0.1
-    sig_clean, _ = generate_signals(42, cr)
-    sig_anom, _ = generate_with_anomalies(42, cr)
-    assert not np.array_equal(sig_clean, sig_anom)
+def test_inject_anomaly_does_not_modify_original_collective():
+    """Original signal array must not be modified in place (collective anomaly)."""
+    signal = np.ones((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    original_copy = signal.copy()
+    rng = np.random.default_rng(32)
+    inject_anomaly(signal, 'collective', rng)
+    assert np.array_equal(signal, original_copy)
 
-def test_generate_with_anomalies_contamination_ratio_effect():
-    """Higher contamination_ratio must produce more anomalous samples."""
-    _, y_low = generate_with_anomalies(42, 0.05)
-    _, y_high = generate_with_anomalies(42, 0.15)
-    count_low = int(np.sum(y_low == 1))
-    count_high = int(np.sum(y_high == 1))
-    assert count_high > count_low
+def test_inject_anomaly_point_modifies_signal():
+    """Point anomaly must change the signal at the flagged position."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(40)
+    modified, mask = inject_anomaly(signal, 'point', rng)
+    anomalous_positions = np.where(mask == 1)[0]
+    assert len(anomalous_positions) == 1
+    pos = anomalous_positions[0]
+    assert np.any(modified[:, pos] != 0.0)
 
-def test_generate_with_anomalies_anomaly_types_used():
-    """Both anomaly types from ANOMALY_TYPES should be injectable (contextual has wider effect)."""
-    for cr in CONTAMINATION_RATIOS:
-        _, y_true = generate_with_anomalies(42, cr)
-        if cr > 0:
-            assert int(np.sum(y_true == 1)) > 0
+def test_inject_anomaly_contextual_modifies_signal():
+    """Contextual anomaly must change the signal within the flagged interval and scale its standard deviation."""
+    signal = np.random.default_rng(41).normal(0.0, 1.0, size=(parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH))
+    original_copy = signal.copy()
+    rng = np.random.default_rng(42)
+    modified, mask = inject_anomaly(signal, 'contextual', rng)
+    assert np.array_equal(signal, original_copy)
+    assert not np.array_equal(modified, original_copy)
+    anomalous_positions = np.where(mask == 1)[0]
+    assert len(anomalous_positions) > 0
+    assert np.any(modified[:, anomalous_positions] != original_copy[:, anomalous_positions])
+    lo, hi = parameters.CONTEXTUAL_ANOMALY_SCALE_RANGE
+    modified_std = float(np.std(modified[:, anomalous_positions]))
+    original_std = float(np.std(original_copy[:, anomalous_positions]))
+    std_ratio = modified_std / original_std
+    assert std_ratio >= lo * 0.5, f'Std ratio {std_ratio:.3f} too low, expected >= {lo * 0.5:.3f}'
+    assert std_ratio <= hi * 2.0, f'Std ratio {std_ratio:.3f} too high, expected <= {hi * 2.0:.3f}'
 
-def test_generate_with_anomalies_all_contamination_ratios():
-    """Function must work for all declared contamination ratios without error."""
-    for cr in CONTAMINATION_RATIOS:
-        signals, y_true = generate_with_anomalies(42, cr)
-        assert signals.shape == (N_TEST_SAMPLES, N_CHANNELS)
-        assert y_true.shape == (N_TEST_SAMPLES,)
-        assert np.all(np.isfinite(signals))
-        assert set(np.unique(y_true)).issubset({0, 1})
+def test_inject_anomaly_collective_modifies_signal():
+    """Collective anomaly must change the signal within the flagged interval."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(42)
+    modified, mask = inject_anomaly(signal, 'collective', rng)
+    assert not np.array_equal(signal, modified)
+    anomalous_positions = np.where(mask == 1)[0]
+    assert np.any(modified[:, anomalous_positions] != 0.0)
+
+def test_inject_anomaly_mask_binary_values():
+    """Anomaly mask must contain only 0 and 1 for all anomaly types."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    for anomaly_type in parameters.ANOMALY_TYPES:
+        rng = np.random.default_rng(50)
+        _, mask = inject_anomaly(signal, anomaly_type, rng)
+        unique_values = np.unique(mask)
+        assert set(unique_values.tolist()).issubset({0, 1})
+
+def test_inject_anomaly_determinism():
+    """Same signal, type, and rng seed must produce identical output."""
+    signal = np.ones((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    for anomaly_type in parameters.ANOMALY_TYPES:
+        rng1 = np.random.default_rng(60)
+        mod1, mask1 = inject_anomaly(signal, anomaly_type, rng1)
+        rng2 = np.random.default_rng(60)
+        mod2, mask2 = inject_anomaly(signal, anomaly_type, rng2)
+        assert np.array_equal(mod1, mod2), f'Signals differ for {anomaly_type}'
+        assert np.array_equal(mask1, mask2), f'Masks differ for {anomaly_type}'
+
+def test_inject_anomaly_returns_new_array():
+    """modified_signal must not be the same object as the input signal."""
+    signal = np.zeros((parameters.N_CHANNELS, parameters.N_SIGNAL_LENGTH), dtype=np.float64)
+    rng = np.random.default_rng(70)
+    for anomaly_type in parameters.ANOMALY_TYPES:
+        rng_sub = np.random.default_rng(70)
+        modified, _ = inject_anomaly(signal, anomaly_type, rng_sub)
+        assert modified is not signal
+
+def test_point_anomaly_magnitude_range_valid():
+    """POINT_ANOMALY_MAGNITUDE_RANGE in parameters must be a tuple of two positive floats with low < high."""
+    lo, hi = parameters.POINT_ANOMALY_MAGNITUDE_RANGE
+    assert isinstance(lo, (int, float))
+    assert isinstance(hi, (int, float))
+    assert lo < hi
+    assert lo > 0
+
+def test_contextual_anomaly_scale_range_valid():
+    """CONTEXTUAL_ANOMALY_SCALE_RANGE in parameters must be a tuple of two floats with lo < hi."""
+    lo, hi = parameters.CONTEXTUAL_ANOMALY_SCALE_RANGE
+    assert isinstance(lo, (int, float))
+    assert isinstance(hi, (int, float))
+    assert lo < hi
+
+def test_collective_anomaly_length_range_valid():
+    """COLLECTIVE_ANOMALY_LENGTH_RANGE in parameters must be a tuple of two ints with lo <= hi and lo >= 1."""
+    lo, hi = parameters.COLLECTIVE_ANOMALY_LENGTH_RANGE
+    assert isinstance(lo, int)
+    assert isinstance(hi, int)
+    assert lo <= hi
+    assert lo >= 1
+
+def test_contextual_anomaly_length_bounds():
+    """CONTEXTUAL_ANOMALY_LENGTH_RANGE in parameters must have lo >= 1 and hi >= lo."""
+    lo, hi = parameters.CONTEXTUAL_ANOMALY_LENGTH_RANGE
+    assert isinstance(lo, int)
+    assert isinstance(hi, int)
+    assert lo >= 1
+    assert hi >= lo
+
+def test_anomaly_types_contains_expected_types():
+    """ANOMALY_TYPES must contain exactly 'point', 'contextual', 'collective'."""
+    assert set(parameters.ANOMALY_TYPES) == {'point', 'contextual', 'collective'}

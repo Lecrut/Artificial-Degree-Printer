@@ -123,3 +123,52 @@ def test_a_heading_changed_in_the_viewer_renames_without_a_writer_task(tmp_path:
     state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=[])
     assert orch._take_feedback_folder(state, folder) is True and state.tasks == []
     assert "### 1.4 Metodologia" in (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8")
+
+
+def test_the_triage_is_told_which_module_runs_the_experiment_and_which_draws_the_figures(tmp_path: Path):
+    """01 of 13.12: "the figures look strange" went to the writer of chapter 4; the triage had bare module names."""
+    from adk.orchestration.run.pause import module_roles
+
+    h = _orch(tmp_path)._project_h()
+    entry = h.entry()
+    plots = next(v for v, x in sorted(h.vertices.items()) if x.kind == "code")
+    h.edges["R:run"].spec["plots"] = f"{plots}:plot"
+    roles = module_roles(h, ["figures/f1.png"])
+    assert set(roles) == {v for v, x in h.vertices.items() if x.kind in ("code", "entry")}
+    assert roles[plots].startswith("Draws every figure") and "figures/f1.png" in roles[plots]
+    assert roles[entry].startswith("Runs the experiment and writes results.csv")
+
+
+def test_an_author_request_is_judged_by_what_it_adds_and_the_chapter_keeps_its_debt(tmp_path: Path):
+    """01 of 13.12: 12 requests on chapters 3-4 failed on findings the chapter had before them (§LXXI)."""
+    orch = _orch(tmp_path)
+    own = {"task_id": "T4", "target_node": "thesis.md#ch1", "vertex": "thesis.md#ch1"}
+    assert orch._settle_chapter_debt(own, "thesis.md#ch1", ["stara  usterka", "druga"], [], orch._project_h()) == ["stara  usterka", "druga"]
+    assert orch._project_h().vertices["thesis.md#ch1"].debt == ["stara usterka", "druga"]
+
+    request = {"task_id": "P1", "target_node": "thesis.md#ch1", "vertex": "thesis.md#ch1", "by_author": True}
+    warnings: list[str] = []
+    assert orch._settle_chapter_debt(request, "thesis.md#ch1", ["stara usterka", "nowa"], warnings, orch._project_h()) == ["nowa"]
+    assert warnings == ["stara usterka"]
+    assert orch._project_h().vertices["thesis.md#ch1"].debt == ["stara usterka"]  # "druga" was fixed on the way
+
+    orch._on_task_result(request, True)
+    assert orch._project_h().vertices["thesis.md#ch1"].state != "verified"  # the debt still stands
+    orch._settle_chapter_debt(own, "thesis.md#ch1", [], [], orch._project_h())
+    orch._on_task_result(request, True)
+    assert orch._project_h().vertices["thesis.md#ch1"].state == "verified"
+
+
+def test_the_request_critic_judges_a_revision_of_the_authors_request(tmp_path: Path):
+    from adk.mocks import install_simulated_agents
+
+    orch = _orch(tmp_path)
+    task = {"task_id": "P2", "target_node": "thesis.md#ch1", "by_author": True, "revise_sections": [2],
+            "description": "Autor: „dodaj przykład”"}
+    install_simulated_agents(flaws={"author_request_unmet"})
+    unmet = orch._author_request_unmet(task)
+    assert len(unmet) == 1 and unmet[0].startswith("AUTHOR_REQUEST_UNMET") and "bez zmian" in unmet[0]
+    assert orch._author_request_unmet(task) == []  # the flaw is made once
+    # The author's own words are checked at the write; a task of the harness is not the author's.
+    assert orch._author_request_unmet({**task, "author_changes": [{"section": "1.2"}]}) == []
+    assert orch._author_request_unmet({**task, "by_author": False}) == []

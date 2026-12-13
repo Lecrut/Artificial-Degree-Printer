@@ -22,6 +22,7 @@ from adk.orchestration.verification.thesis_checks import SECTION_WORDS, THESIS_S
 from adk.tools.building.literature_engine import current_year, load_papers, planner_view
 from adk.orchestration.run.author_requests import GUIDANCE_FILE
 from adk.orchestration.run.gate_summary import thesis_summary
+from adk.orchestration.verification.review_filter import founded
 from adk.tools.building.thesis_layout import ABSTRACT_FILE
 from adk.tools.verification.hypothesis import hypothesis_status, non_finite_rows
 from adk.tools.verification.ref_compiler import compile_symbolic_references
@@ -279,6 +280,9 @@ class ThesisReviewMixin:
                 if isinstance(v, dict) and str(v.get("id")) in ids and verdicts is not None:
                     verdicts[str(v["id"])] = str(v.get("status") or "").lower()
             ok, found = review_findings(output or None, set(sections), modules)
+            found, dropped = founded(found, str(part.get("thesis") or ""))
+            if dropped:
+                self.logger.log_event("LANGUAGE_FINDINGS_DROPPED", part=part.get("part", "całość"), findings=dropped)
             accepted = accepted and ok
             findings += [f for f in found if f not in findings]
         return accepted and not findings, findings

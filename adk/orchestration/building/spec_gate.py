@@ -13,7 +13,7 @@ import re
 from adk.core.workspace_files import THESIS_FILE, is_test_file
 from adk.hypergraph import Hypergraph, Vertex, Violation, diff, load, observe, save
 from adk.hypergraph.build import spec_from_stub
-from adk.hypergraph.observe import absorbable
+from adk.hypergraph.observe import absorbable, drawn_figures
 from adk.hypergraph.oracles import run_fingerprint, static_defects, stub_functions, vacuous_tests, validate_test_on_stubs
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.verification.thesis_checks import chapter_sections
@@ -221,6 +221,8 @@ class SpecGateMixin:
         h.edges["R:run"].fingerprint = run_fingerprint(self.workspace_dir, h)
         save(h, self.hypergraph_path)
         self.logger.log_event("DATA_PRODUCED", fingerprint=h.edges["R:run"].fingerprint)
+        if (plots := h.plots()) and h.set_figures(plots, drawn_figures(self.workspace_dir)):
+            save(h, self.hypergraph_path)  # the figures the plots module drew, its outputs in H (§LXX)
         for vertex, role in h.edges["R:run"].members.items():
             if role == "O":
                 self._set_vertex_state(vertex, "verified", by="DATA_PRODUCED")

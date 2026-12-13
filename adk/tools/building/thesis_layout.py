@@ -74,9 +74,25 @@ def _body_headings(body: str, levels: tuple[str, ...]) -> str:
         cmd = levels[min(len(m.group(1)) - 3, len(levels) - 1)]
         numbered = _SECTION_NUMBER.match(m.group(2).strip()) if len(m.group(1)) == 3 else None
         mark = f"ADKSECTION{numbered.group(1)}x{numbered.group(2)}END\n" if numbered else ""
-        return f"{mark}\\{cmd}{{{_MANUAL_NUMBER.sub('', m.group(2).strip())}}}"
+        return f"{mark}\\{cmd}{{{math_in_heading(_MANUAL_NUMBER.sub('', m.group(2).strip()))}}}"
 
     return re.sub(r"^(#{3,})\s+(.+?)\s*$", repl, body, flags=re.MULTILINE)
+
+
+_BARE_MATH = re.compile(
+    r"\\(?:alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|"
+    r"tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega|leq|geq|le|ge|neq|to|"
+    r"infty|times|cdot|pm|in|approx|sim)(?![a-zA-Z])(?:\s*[_^](?:\{[^}]*\}|\w))*"
+)
+
+
+def math_in_heading(title: str) -> str:
+    """A math command typed bare in a heading, set in math mode (`Strategia \\varepsilon-greedy` ->
+    `Strategia $\\varepsilon$-greedy`). 01 of 13.12 had no PDF: `Missing $ inserted` on such a heading stopped the
+    thesis template (§LXXI). A title that already holds math is left as written."""
+    if "$" in title or "\\(" in title:
+        return title
+    return _BARE_MATH.sub(lambda m: f"${m.group(0)}$", title)
 
 
 _SECTION_NUMBER = re.compile(r"^(\d+)\.(\d+)\.?\s")

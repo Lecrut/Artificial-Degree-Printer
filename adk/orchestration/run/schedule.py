@@ -248,8 +248,10 @@ class SchedulerMixin:
             if str(task.get("target_node", "")).startswith(THESIS_FILE):
                 self._chapter_states_from_thesis(passed, task)
             return
-        kind = self._project_h().vertices[vertex].kind
-        if passed:
+        v = self._project_h().vertices[vertex]
+        kind = v.kind
+        # An author's request that passed on what it added leaves the chapter's inherited findings (`debt`) standing.
+        if passed and not (task.get("by_author") and v.debt):
             self._set_vertex_state(vertex, "verified", task_id=task.get("task_id"))
             return
         path = self.workspace_dir / vertex.partition("#")[0]

@@ -1,187 +1,173 @@
 {
-  "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx vs. FedAvg",
-  "thesis_statement": "Adaptacyjny FedProx osiągnie niższe lub porównywalne finalne ostrze (cross-entropy loss) i mniejszą wariancję zmian wag globalnych między rundami w porównaniu ze stałym FedProx oraz FedAvg, szczególnie przy wyższym poziomie niejednorodności (Dirichlet alpha ∈ {0.1, 0.5}) i częstszych straggerach (p ∈ {0.3, 0.5}). Kryterium sukcesu: adaptacyjny FedProx wykazuje statystycznie istotnie niższą wariancję zmian wag (mean gradient norm) lub niższe finalne ostrze w co najmniej dwóch z trzech poziomów niejednorodności przy obecności straggerów.",
-  "baseline_comparison": "FedAvg (bez termu proksymalnego) oraz stały FedProx (mu stałe) — obie metody porównywane na tych samych danych, seedach i scenariuszach stragglerów",
-  "baseline_source": "li2018federated",
-  "parameters": "academic_blueprint.py",
+  "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx",
+  "thesis_statement": "AdaptiveFedProx, adaptujący współczynnik proksymalny na podstawie rozrzutu gradientów klientów, osiągnie porównywalną lub lepszą dokładność końcową oraz mniejsze odchylenie standardowe dokładności między rundami w porównaniu z FedProx i FedAvg przy kontrolowanej niejednorodności Dirichleta i odpadaniu klientów. Kryterium sukcesu: AdaptiveFedProx wykazuje statystycznie istotnie niższe odchylenie standardowe dokładności testowej między rundami przy niskim α Dirichleta (α=0.1) i wysokim odsetku stragglerów (50%).",
+  "parameters": "parameters.py",
+  "baseline_comparison": "FedAvg i FedProx ze stałym µ ∈ {0.01, 0.1} porównywane na tych samych danych, podziale klientów i scenariuszach odpadania.",
+  "baseline_source": "phannguyen2026performance",
   "metrics": [
-    "final_loss",
-    "mean_gradient_norm"
+    "test_accuracy",
+    "accuracy_std",
+    "rounds_to_target"
   ],
   "hypothesis": {
     "method": "adaptive_fedprox",
-    "baseline": "fedavg",
-    "metric": "mean_gradient_norm",
+    "baseline": "fedprox_fixed",
+    "metric": "accuracy_std",
     "better": "lower"
   },
   "planned_chapters": [
     {
       "index": 1,
       "title": "Introduction",
-      "focus": "Problem heterogeneity in federated learning, motivation for proximal methods, thesis statement, and paper structure.",
+      "focus": "Problem of statistical heterogeneity and straggler resilience in federated learning; thesis statement and paper goals; scope and contributions.",
       "role": "introduction",
       "sections": [
         {
-          "title": "The Challenge of Statistical Heterogeneity in Federated Learning",
-          "focus": "Definition of non-IID data partitioning via Dirichlet distribution, client drift problem caused by local overfitting, and why standard FedAvg degrades under high heterogeneity and partial client participation."
+          "title": "Background and Motivation",
+          "focus": "Federated learning paradigm, privacy motivations, and the challenge of non-IID data distribution across clients in real-world deployments."
         },
         {
-          "title": "Client Stragglers and System Heterogeneity",
-          "focus": "Impact of intermittent client dropout (stragglers) on convergence stability, motivation for robustness mechanisms such as proximal regularization, and the research gap in adaptive mu tuning."
+          "title": "Problem Statement and Contributions",
+          "focus": "Formal problem definition, research hypothesis, and summary of the paper's contributions including the adaptive proximal method."
         },
         {
-          "title": "Contributions and Paper Structure",
-          "focus": "Statement of the adaptive FedProx proposal, the comparison plan against FedAvg and fixed FedProx on controlled synthetic data, summary of key findings, and roadmap of the paper."
+          "title": "Related Work Context and Paper Structure",
+          "focus": "Positioning of this work relative to existing federated optimization literature and roadmap of the remaining sections."
         }
       ]
     },
     {
       "index": 2,
       "title": "Related Work",
-      "focus": "State of the art in federated optimization under statistical and system heterogeneity from 2018–2026, positioning adaptive FedProx relative to existing approaches.",
+      "focus": "Survey of recent federated optimization methods (2023–2026), identification of the gap in systematic FedAvg vs FedProx comparison under controlled heterogeneity and the need for adaptive proximal tuning.",
       "role": "literature",
       "sections": [
         {
-          "title": "Proximal and Regularization Methods for Federated Optimization",
-          "focus": "FedProx (Li 2018) proximal term formulation and convergence guarantees, extensions with extrapolation (Li 2024), non-parametric convergence analysis (Su 2021), and related regularization approaches including RI-FedAvg (Partohaghighi 2026) and FedSkip (Fan 2022)."
+          "title": "Federated Optimization Methods",
+          "focus": "Review of FedAvg, FedProx, SCAFFOLD, FedOpt, FedAdam, and multi-tasking frameworks from recent literature including phannguyen2026performance."
         },
         {
-          "title": "Heterogeneity-Aware Aggregation and Client Participation",
-          "focus": "Superquantile aggregation (Pillutla 2021), adaptive client sampling (Luo 2021), depersonalized FL (Zhou 2022), Kuramoto-FedAvg (Muhebwa 2025), and FedPCD priority-constrained aggregation (Irshaid 2026) for handling diverse client distributions."
+          "title": "Proximal Regularization and Adaptive Tuning",
+          "focus": "Detailed examination of proximal regularization in federated learning, theoretical motivation, known limitations with fixed mu values, and recent work on self-tuning or adaptive proximal strategies that motivate the proposed AdaptiveFedProx contribution."
         },
         {
-          "title": "System Heterogeneity and Straggler Resilience in Federated Learning",
-          "focus": "Partial participation strategies, asynchronous protocols, client dropout robustness (Luo 2021, Dang 2026), and the interplay between system heterogeneity and statistical non-IID partitions in convergence behavior."
+          "title": "Heterogeneity and Straggler Challenges",
+          "focus": "Analysis of how existing works address data heterogeneity (Dirichlet, label skew) and client dropout, and the gaps remaining for controlled comparison."
         },
         {
-          "title": "Empirical Benchmarks and Convergence Analysis under Heterogeneity",
-          "focus": "Empirical analysis of FL parameters across heterogeneity levels (Suleiman 2024), generalization via stability (Sun 2023), benchmark contributions (Morafah 2022), and multi-optimizer benchmarks (PhanNguyen 2026)."
+          "title": "Client Selection and Aggregation Robustness",
+          "focus": "Review of robust aggregation rules (Krum, Multi-Krum, norm clipping) and client selection strategies under non-IID conditions."
         }
       ]
     },
     {
       "index": 3,
       "title": "Methodology",
-      "focus": "Description of the experimental setup: synthetic data generation, FedAvg, FedProx (fixed and adaptive), straggler simulation, metrics, and the full evaluation protocol.",
+      "focus": "Description of the methods (FedAvg, FedProx, AdaptiveFedProx), synthetic data generation, Dirichlet partitioning, straggler simulation, and experimental protocol.",
       "role": "method",
       "sections": [
         {
-          "title": "Synthetic Data Generation and Dirichlet Partitioning",
-          "focus": "How multiclass logistic regression data is generated with controlled feature dimensions and class counts, split across N clients using Dirichlet distribution at alpha ∈ {0.1, 0.5, 1.0} to produce varying degrees of label skew and quantity imbalance."
+          "title": "Federated Learning Setup",
+          "focus": "Synthetic data generation, Dirichlet-controlled client partitioning, straggler simulation protocol, and logistic regression model description."
         },
         {
-          "title": "Federated Optimization Algorithms: FedAvg and FedProx",
-          "focus": "Mathematical formulation of local SGD training on logistic regression, the proximal regularization term (mu/2)||w - w_global||^2 added to each client's objective, weighted server aggregation proportional to local sample counts, and the key difference between mu=0 (FedAvg) and mu>0 (FedProx)."
+          "title": "Baseline Methods: FedAvg and FedProx",
+          "focus": "Detailed algorithmic description of FedAvg weighted averaging and FedProx proximal regularization with fixed mu, including parameter choices."
         },
         {
-          "title": "Adaptive Proximal Coefficient Adjustment Procedure",
-          "focus": "Formal algorithm for dynamic mu tuning: how mean gradient norm between rounds is computed, compared against GRADIENT_NORM_THRESHOLD, and used to increase or decrease mu by MU_ADAPTIVE_STEP, bounded within [MU_ADAPTIVE_MIN, MU_ADAPTIVE_MAX] starting from MU_ADAPTIVE_INITIAL."
+          "title": "Proposed Adaptive Proximal Method",
+          "focus": "Algorithm description of AdaptiveFedProx: how mu is adapted from gradient dispersion via compute_adaptive_mu, the per-client adaptation formula, the relationship to FedProx, and convergence considerations."
         },
         {
-          "title": "Straggler Simulation and Client Dropout",
-          "focus": "How client dropout is simulated via per-round Bernoulli sampling with configurable straggler probability, ensuring reproducible participant selection via seeded random number generators, and the effect on aggregation sample counts."
+          "title": "Experimental Design",
+          "focus": "Parameters varied (alpha, straggler rate, mu), evaluation metrics, number of rounds, repetitions, and seeds for statistical reliability."
         },
         {
-          "title": "Evaluation Metrics: Final Loss and Mean Gradient Norm",
-          "focus": "Precise definitions of the two evaluation metrics: final cross-entropy loss on the global test set after all rounds, and mean gradient norm computed as the average L2 norm of inter-round global weight deltas, with justification for using gradient norm as a stability indicator."
-        },
-        {
-          "title": "Experimental Design and Reproducibility",
-          "focus": "Parameter selection rationale (rounds, repetitions, seeds, learning rate, local epochs), seed management for data generation and training, number of repetitions per configuration, and the full grid of evaluated conditions (3 alphas × 3 straggler probs × 3 methods)."
+          "title": "Statistical Evaluation Protocol",
+          "focus": "Aggregation of results across seeds, computation of standard deviations, criteria for rounds-to-target, and significance testing methodology."
         }
       ]
     },
     {
       "index": 4,
-      "title": "Results and Discussion",
-      "focus": "Quantitative results: convergence curves, metric comparisons across heterogeneity levels and straggler probabilities, statistical testing, and interpretation of why adaptive FedProx behaves as it does.",
+      "title": "Results",
+      "focus": "Quantitative comparison of methods: convergence curves, final accuracy, inter-round standard deviation, and rounds-to-target across settings.",
       "role": "experiments",
       "sections": [
         {
-          "title": "Convergence Behavior and Final Loss Comparison",
-          "focus": "Presentation of final cross-entropy loss and per-round loss curves across methods, heterogeneity levels, and straggler scenarios, with mean ± std over repetitions shown in figures."
+          "title": "Convergence Under Varying Heterogeneity",
+          "focus": "Presentation of accuracy trajectories and standard deviations for each method under different Dirichlet alpha values (0.1, 0.5, 1.0)."
         },
         {
-          "title": "Weight Variance and Stability Analysis",
-          "focus": "Comparison of mean gradient norm across methods and configurations, demonstrating whether adaptive FedProx achieves lower inter-round weight oscillation, with per-round trajectories visualized."
+          "title": "Impact of Client Dropout",
+          "focus": "Analysis of method robustness under different straggler rates (0%, 25%, 50%) and the effect on convergence speed and stability."
         },
         {
-          "title": "Statistical Significance Testing",
-          "focus": "Paired t-test or Wilcoxon signed-rank tests across seeds and repetitions to determine whether differences between adaptive FedProx and baselines are statistically significant at p < 0.05, reporting effect sizes."
+          "title": "Comparison with Fixed-mu FedProx",
+          "focus": "Direct comparison of AdaptiveFedProx against FedProx with mu=0.01 and mu=0.1 on accuracy_std and rounds_to_target metrics."
         },
         {
-          "title": "Impact of Heterogeneity Level and Straggler Probability",
-          "focus": "Analysis of how performance degrades or is preserved as Dirichlet alpha decreases (more heterogeneity) and straggler probability increases, identifying the conditions under which adaptive FedProx provides the greatest benefit."
+          "title": "Statistical Significance Analysis",
+          "focus": "Formal statistical tests comparing methods across repetitions, confidence intervals, and assessment of hypothesis confirmation."
+        },
+        {
+          "title": "Summary of Key Findings",
+          "focus": "Consolidated numerical summary of the best-performing configurations and the conditions under which each method excels or fails."
         }
       ]
     },
     {
       "index": 5,
       "title": "Conclusions",
-      "focus": "Summary of findings, hypothesis verification status, limitations of the synthetic setup, and directions for future research.",
+      "focus": "Summary of findings, hypothesis evaluation, limitations of the study, and directions for future work.",
       "role": "conclusions",
       "sections": [
         {
-          "title": "Summary of Findings and Hypothesis Assessment",
-          "focus": "Whether the hypothesis (adaptive FedProx achieves lower mean gradient norm than FedAvg) is confirmed, partially confirmed, or refuted, with key quantitative takeaways and practical implications."
+          "title": "Summary of Contributions",
+          "focus": "Recap of the adaptive method, experimental findings, and the extent to which the hypothesis is confirmed or refuted."
         },
         {
-          "title": "Limitations and Future Directions",
-          "focus": "Constraints of the logistic regression model and synthetic data, generalization to deep neural networks and real datasets, potential improvements to the adaptive mu mechanism, and extensions to asynchronous or hierarchical federated settings."
+          "title": "Discussion and Limitations",
+          "focus": "Interpretation of results relative to the hypothesis, threat to validity from synthetic data and simple model, and generalizability concerns."
+        },
+        {
+          "title": "Future Work",
+          "focus": "Extensions to deeper models, real-world datasets, dynamic client selection, and alternative adaptive strategies for the proximal term."
         }
       ]
     }
   ],
-  "entrypoint": "orchestrator.py:run_experiment",
-  "plots": "figures.py:plot_results",
+  "entrypoint": "experiment.py:main",
+  "plots": "figures.py:create_figures",
   "interfaces": {
-    "academic_blueprint.py": "\"\"\"Holds every research parameter as a named constant: client count, rounds, repetitions, seeds, Dirichlet alpha values, straggler probabilities, proximal coefficient mu (fixed and adaptive), learning rate, local epochs, batch size, sample sizes, and thresholds.\"\"\"\n\n\nfrom typing import List\n\n\nN_CLIENTS: int = 10\nROUNDS: int = 20\nREPETITIONS: int = 3\nSEEDS: List[int] = [42, 123, 456]\nDIRICHLET_ALPHAS: List[float] = [0.1, 0.5, 1.0]\nSTRAGGLER_PROBS: List[float] = [0.0, 0.3, 0.5]\nMU_FIXED: float = 0.01\nMU_ADAPTIVE_INITIAL: float = 0.01\nMU_ADAPTIVE_MIN: float = 0.0\nMU_ADAPTIVE_MAX: float = 1.0\nMU_ADAPTIVE_STEP: float = 0.005\nLEARNING_RATE: float = 0.01\nLOCAL_EPOCHS: int = 5\nBATCH_SIZE: int = 16\nN_SAMPLES: int = 500\nN_FEATURES: int = 10\nN_CLASSES: int = 5\nGRADIENT_NORM_THRESHOLD: float = 1.0\nMETHOD_ADAPTIVE_FEDPROX: str = 'adaptive_fedprox'\nMETHOD_FIXED_FEDPROX: str = 'fixed_fedprox'\nMETHOD_FEDAVG: str = 'fedavg'\n",
-    "data_generator.py": "\"\"\"Generates synthetic multiclass classification data and partitions it across clients using a Dirichlet distribution to control the degree of statistical heterogeneity.\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint import N_CLIENTS, N_FEATURES, N_CLASSES, N_SAMPLES, DIRICHLET_ALPHAS, SEEDS\n\n\ndef generate_clients(n_clients: int, n_features: int, n_classes: int, alpha: float, n_samples: int, seed: int) -> list:\n    \"\"\"Generates synthetic multiclass classification data (multinomial logistic-regression style) partitioned across clients according to a Dirichlet distribution with concentration parameter *alpha*, controlling the degree of statistical heterogeneity.\n\n    Procedure:\n    1. Creates a global dataset of *n_samples* rows, each row being a vector of *n_features* features drawn from a standard normal distribution and a label in {0, …, n_classes − 1} generated from a multiclass logistic model (true weight matrix is randomly drawn using the supplied seed).\n    2. Partitions the dataset across *n_clients* clients using the Dirichlet distribution: for each class c ∈ {0, …, n_classes − 1}, the class-c samples are split across clients via np.random.dirichlet(np.ones(n_clients) * alpha, size=1), giving each client a different proportion of each class. Lower *alpha* produces higher label skew (more heterogeneity); alpha ≥ 1.0 approaches a uniform (IID) partition.\n    3. If a client receives zero samples after partitioning, it receives at least one sample to avoid empty local datasets.\n\n    Returns a list of length *n_clients*. Each element is a dict with exactly two keys:\n      • 'X': numpy.ndarray of shape (n_i, n_features), dtype float64 — feature matrix for client i.\n      • 'y': numpy.ndarray of shape (n_i,), dtype int64 — integer class labels for client i.\n\n    The total number of samples across all returned dicts equals *n_samples*.\n\n    Determinism: two calls with identical arguments (same seed) return identical data.\n\n    Edge cases:\n      • alpha > 0 is required; alpha ≤ 0 raises ValueError.\n      • n_clients ≥ 1 is required; n_clients < 1 raises ValueError.\n      • n_classes ≥ 2 is required; n_classes < 2 raises ValueError.\n      • n_features ≥ 1 and n_samples ≥ n_classes are required.\n      • When alpha is very small (e.g. 0.01), partitioning is highly skewed but every client still receives at least one sample.\"\"\"\n    ...\n",
-    "local_trainer.py": "\"\"\"Implements local mini-batch SGD training on a client's data for multiclass logistic regression with optional proximal regularization.\"\"\"\n\n\nimport numpy as np\nimport numpy.typing as npt\nfrom academic_blueprint import N_FEATURES, N_CLASSES\n\n\nEPS: float = 1e-08\n\n\ndef train_local(X: npt.NDArray[np.float64], y: npt.NDArray[np.int64], weights: npt.NDArray[np.float64], mu: float, lr: float, local_epochs: int, batch_size: int, seed: int) -> tuple[npt.NDArray[np.float64], float]:\n    \"\"\"Train a multiclass logistic regression model on client data starting from global weights using mini-batch SGD for local_epochs epochs, with optional proximal regularization. Returns a tuple (new_weights, loss) where new_weights is a numpy float64 array of shape (N_FEATURES, N_CLASSES) containing the updated weight matrix (one column per class), and loss is a float representing the mean cross-entropy loss computed on the client's full dataset with the final trained weights (after all epochs), in natural-log units, always >= 0. The loss is computed with the updated weights, not the initial ones. X is a numpy float64 array of shape (n_i, N_FEATURES) where n_i is the number of local samples on this client; y is a numpy int64 array of shape (n_i,) containing integer class indices in [0, N_CLASSES-1] (not one-hot vectors). Consumers extract X and y from each client dict returned by data_generator.generate_clients (e.g. np.stack([s['X'] for s in client_samples]) and np.array([s['y'] for s in client_samples])) and pass the stacked arrays. The weights argument is the global weight matrix of shape (N_FEATURES, N_CLASSES) broadcast by the server and remains constant throughout local training (it is not modified in place). When mu > 0 the local objective includes the proximal term (mu/2)*||w - weights||^2_F, penalising deviation from the broadcast global weights; when mu == 0 the proximal term is disabled and training reduces to standard local SGD (FedAvg behaviour). The client's local samples are processed in random mini-batches of up to batch_size samples; if len(X) < batch_size the full dataset forms a single batch. A dedicated numpy Generator is created from the provided seed for batch shuffling, so two calls with identical arguments (same X, y, weights, mu, lr, local_epochs, batch_size, seed) return identical new_weights and loss. If len(X) == 0 the function returns (weights.copy(), float('inf')). The softmax computation is numerically stable: for each sample the logit vector is shifted by its maximum before exponentiation, preventing overflow for large logit values. Gradients from the proximal term are added to each mini-batch gradient step as mu * (w - weights_init), where weights_init is the global weight matrix passed in the weights argument.\"\"\"\n    ...\n",
-    "server.py": "\"\"\"Implements the federated server: weighted aggregation of client models, straggler dropout simulation, and stability metrics (mean gradient norm, weight variance).\"\"\"\n\n\nfrom typing import List\nimport numpy as np\n\n\ndef aggregate(models: List[np.ndarray], sample_counts: List[int]) -> np.ndarray:\n    \"\"\"Computes the sample-count-weighted average of client model weight arrays. Each element of `models` is a 2-D numpy array of shape (N_FEATURES, N_CLASSES) returned by a local trainer. Each element of `sample_counts` is an int >= 1 giving the number of local training samples that client contributed. Returns a numpy array of shape (N_FEATURES, N_CLASSES) whose each entry is sum(n_k * w_k) / sum(n_k). Both lists must have the same length >= 1; if empty, raises ValueError. If all sample_counts are zero, raises ValueError to avoid division by zero.\"\"\"\n    ...\n\n\ndef select_participants(n_clients: int, straggler_prob: float, seed: int) -> List[int]:\n    \"\"\"Selects which clients participate in a round by independently keeping each client with probability (1 - straggler_prob). Uses numpy's default_rng seeded with `seed`. Returns a sorted list of client indices (ints in [0, n_clients)) that participate. The list may be empty if every client is a straggler. Calling twice with the same arguments returns the same list. straggler_prob must be in [0.0, 1.0]; n_clients must be >= 1.\"\"\"\n    ...\n\n\ndef compute_mean_gradient_norm(weight_updates: List[np.ndarray]) -> float:\n    \"\"\"Computes the mean L2 (Frobenius) norm of a sequence of global weight-delta arrays. Each element of `weight_updates` is a 2-D numpy array of shape (N_FEATURES, N_CLASSES) representing the difference w_t - w_{t-1} between consecutive global weight snapshots. Returns a non-negative float equal to the arithmetic mean of ||delta_k||_F over all deltas in the list. Returns 0.0 if the list is empty.\"\"\"\n    ...\n\n\ndef compute_weight_variance(weights: np.ndarray, prev_weights: np.ndarray) -> float:\n    \"\"\"Computes the mean squared element-wise difference between the current and previous global weight arrays, each a 2-D numpy array of shape (N_FEATURES, N_CLASSES). Returns a non-negative float equal to mean((w - w_prev)**2), i.e. the mean of squared element-wise differences across all entries. Returns 0.0 if both arrays are identical (zero element-wise differences). Both arrays must have the same shape.\"\"\"\n    ...\n",
-    "fedavg.py": "\"\"\"Implements the FedAvg algorithm: server broadcasts weights, selected clients train locally with no proximal term (mu=0), server averages results, simulating stragglers.\"\"\"\n\n\nimport numpy as np\nimport numpy.typing as npt\nfrom academic_blueprint import N_FEATURES, N_CLASSES, ROUNDS, LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE\nfrom local_trainer import train_local\nfrom server import aggregate, select_participants, compute_mean_gradient_norm, compute_weight_variance\n\n\ndef run_fedavg(client_data: list, straggler_prob: float, seed: int) -> dict:\n    \"\"\"Runs the FedAvg federated learning algorithm for ROUNDS communication rounds over clients whose data is provided in client_data. Each element of client_data is a dict with keys 'X' (numpy float64 array of shape (n_i, N_FEATURES), the local features) and 'y' (numpy int64 array of shape (n_i,), local integer class labels in [0, N_CLASSES-1]), as produced by data_generator.generate_clients. The algorithm proceeds as follows for each round: (1) call server.select_participants with len(client_data), straggler_prob, and a seed derived deterministically from the input seed and the round index (e.g. seed + round_index) to obtain the list of participating client indices; (2) for each participating client, call local_trainer.train_local with that client's X, y, the current global weight matrix (initially zeros of shape (N_FEATURES, N_CLASSES)), mu=0.0, lr=LEARNING_RATE, local_epochs=LOCAL_EPOCHS, batch_size=BATCH_SIZE, and a per-client seed derived deterministically from the input seed, round index, and client index; (3) call server.aggregate on the returned weight arrays and sample counts to obtain the new global weights; (4) record the loss per round as the mean of the losses returned by participating clients; (5) compute and store the inter-round weight delta and weight variance using server functions. Two calls with identical arguments (same client_data, straggler_prob, seed) produce identical outputs. If no clients participate in a round, the global weights remain unchanged and the round loss is recorded as float('inf'). The return value is a dict with exactly the following keys: 'rounds' — a list of ROUNDS floats, each being the mean training loss across participating clients in that round (float('inf') if no client participated), ordered by round index from 0 to ROUNDS-1; 'final_loss' — a float equal to rounds[-1], the loss in the last round; 'mean_gradient_norm' — a non-negative float equal to the result of server.compute_mean_gradient_norm on the full list of inter-round weight deltas (shape (N_FEATURES, N_CLASSES) each), computed over all rounds after the first; 'weight_variances' — a list of ROUNDS floats, each element being the result of server.compute_weight_variance between the global weights after round t and round t-1; the first element (round 0) is 0.0 since there is no prior global state. Edge cases: if client_data is empty, returns a dict with rounds=[inf]*ROUNDS, final_loss=inf, mean_gradient_norm=0.0, weight_variances=[0.0]*ROUNDS. If straggler_prob=1.0 all clients drop out every round and the same degenerate result occurs.\"\"\"\n    ...\n",
-    "fedprox.py": "\"\"\"Implements the FedProx algorithm with a configurable proximal regularization coefficient (fixed or adaptive based on gradient norm dynamics).\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint import N_CLIENTS, N_FEATURES, N_CLASSES, ROUNDS, LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE, MU_FIXED, MU_ADAPTIVE_INITIAL, MU_ADAPTIVE_MIN, MU_ADAPTIVE_MAX, MU_ADAPTIVE_STEP, GRADIENT_NORM_THRESHOLD\nfrom local_trainer import train_local\nfrom server import aggregate, select_participants, compute_mean_gradient_norm, compute_weight_variance\n\n\ndef run_fedprox(client_data: list[dict[str, np.ndarray]], straggler_prob: float, seed: int, adaptive: bool) -> dict:\n    \"\"\"Runs the FedProx federated training loop for ROUNDS rounds and returns a results dictionary. Each element of client_data is a dict with keys 'X' (numpy float64 array of shape (n_i, N_FEATURES)) and 'y' (numpy int64 array of shape (n_i,)) produced by data_generator.generate_clients; len(client_data) == N_CLIENTS. straggler_prob is in [0.0, 1.0] giving the per-client probability of dropout. seed is an integer controlling reproducibility: all random choices (participant selection and batch shuffling within train_local) are derived deterministically from this seed, so two calls with identical arguments produce identical results. When adaptive is True, the proximal coefficient mu starts at MU_ADAPTIVE_INITIAL and is adjusted each round: after computing the mean gradient norm for the current round, if it exceeds GRADIENT_NORM_THRESHOLD then mu is increased by MU_ADAPTIVE_STEP (capped at MU_ADAPTIVE_MAX); otherwise mu is decreased by MU_ADAPTIVE_STEP (floored at MU_ADAPTIVE_MIN). When adaptive is False, mu is set to MU_FIXED and remains constant for all rounds. Each round the function: (1) selects participants via select_participants, (2) calls train_local on each participant's data with the current global weights and the current mu value, (3) aggregates the returned weight arrays using aggregate weighted by the number of local samples, (4) records the aggregated loss, weight variance, and weight deltas. If no clients participate in a round (all are stragglers), the round is skipped: global weights remain unchanged and the previous round's loss is carried forward. If client_data is empty or all clients have zero samples, the function returns the dictionary with final_loss as float('inf') and metric lists populated with zeros. Returns a dict with exactly the following keys and value types: 'rounds' — list[float] of length ROUNDS, containing the global cross-entropy loss after each round (natural-log units, >= 0); 'final_loss' — float, the global cross-entropy loss after the last round; 'mean_gradient_norm' — float, the mean Frobenius norm of inter-round global weight deltas (non-negative, 0.0 if fewer than two weight updates); 'weight_variances' — list[float] of length ROUNDS-1 (or ROUNDS depending on implementation, one value per round after the first), containing the mean squared element-wise difference between consecutive global weight arrays; 'mu_trajectory' — list[float] of length ROUNDS, containing the value of mu used in each round (useful for visualising the adaptive tuning).\"\"\"\n    ...\n",
-    "orchestrator.py": "\"\"\"Runs the full experiment across all heterogeneity levels, straggler probabilities, methods, seeds, and repetitions, aggregating metrics and writing results.csv.\"\"\"\n\n\nimport pandas as pd\nimport numpy as np\nfrom academic_blueprint import (N_CLIENTS, N_FEATURES, N_CLASSES, N_SAMPLES, ROUNDS, REPETITIONS, SEEDS, DIRICHLET_ALPHAS, STRAGGLER_PROBS, METHOD_ADAPTIVE_FEDPROX, METHOD_FIXED_FEDPROX, METHOD_FEDAVG)\nfrom data_generator import generate_clients\nfrom fedavg import run_fedavg\nfrom fedprox import run_fedprox\nfrom typing import List, Dict\nimport numpy.typing as npt\n\n\ndef run_experiment() -> None:\n    \"\"\"Runs the full federated-learning experiment and writes results.csv in the workspace root.\n\n    Conditions varied (encoded in the 'setting' column of results.csv as 'key=value;key=value'):\n      • alpha — Dirichlet concentration parameter controlling data heterogeneity (values from DIRICHLET_ALPHAS).\n      • straggler_prob — per-client dropout probability (values from STRAGGLER_PROBS).\n\n    Methods (the 'method' column values):\n      • METHOD_ADAPTIVE_FEDPROX ('adaptive_fedprox')\n      • METHOD_FIXED_FEDPROX ('fixed_fedprox')\n      • METHOD_FEDAVG ('fedavg')\n\n    For every combination of (alpha, straggler_prob, method), the function iterates over each seed in SEEDS and each repetition index in range(REPETITIONS). For each such run it:\n      1. Calls data_generator.generate_clients(N_CLIENTS, N_FEATURES, N_CLASSES, alpha, N_SAMPLES, seed) to produce client data.\n      2. Calls run_fedavg or run_fedprox (with adaptive=True for METHOD_ADAPTIVE_FEDPROX, adaptive=False for METHOD_FIXED_FEDPROX) using the generated client data, the current straggler_prob, and a unique integer seed derived deterministically from the loop indices.\n      3. Extracts 'final_loss' and 'mean_gradient_norm' from the returned dict.\n\n    Results are aggregated across repetitions (per seed) by computing the mean and standard deviation of each metric. The function then writes results.csv with columns: method (str), metric (str), value (float), std_dev (float), n_runs (int), setting (str). For each (method, metric, setting) combination there is one row with the aggregated mean as 'value' and std as 'std_dev'. Additionally, for each (method, metric) there is one row with empty setting ('') aggregating across all settings.\n\n    Metrics written (the 'metric' column values, matching the outline's metrics exactly):\n      • 'final_loss' — for all three methods.\n      • 'mean_gradient_norm' — for all three methods.\n\n    The entrypoint writes results.csv and takes no arguments. The file is overwritten on each call. Determinism: two calls produce identical results.csv because all randomness is controlled by SEEDS and derived seeds.\"\"\"\n    ...\n",
-    "figures.py": "\"\"\"Reads results.csv from the workspace root and produces convergence plots and comparison charts saved into the figures/ directory.\"\"\"\n\n\nimport os\nimport pandas as pd\nimport numpy as np\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\n\n\n_RESULTS_CSV: str = 'results.csv'\n_FIGURES_DIR: str = 'figures'\n_FIG_WIDTH: float = 12.0\n_FIG_HEIGHT: float = 6.0\n_DPI: int = 150\n_METRICS: list = ['final_loss', 'mean_gradient_norm']\n\n\ndef plot_results() -> None:\n    \"\"\"Main plotting entry point. Reads results.csv from the workspace root (columns: method, metric, value, optional std_dev, n_runs, setting). Creates the figures/ directory if it does not exist. Produces at least the following figures, each saved as a PNG using the module-level constants _FIG_WIDTH and _FIG_HEIGHT for figure size and _DPI for resolution (these three constants MUST be referenced by every internal plotting helper — they must not be hardcoded inline):\n\n    1. convergence_final_loss.png — For each (method, setting) combination, a bar or line plot of mean final_loss with error bars (std_dev if available, otherwise not shown). The x-axis is the setting key (e.g. Dirichlet alpha or straggler probability); the y-axis is mean final_loss. Each method gets a distinct colour/line style. Legend labels match the method column values exactly.\n\n    2. comparison_mean_gradient_norm.png — Same layout as convergence_final_loss.png but for the metric mean_gradient_norm.\n\n    3. metric_comparison_all.png — A grouped bar chart comparing all metrics side-by-side across methods for each setting, enabling direct visual comparison.\n\n    4. summary_heatmap.png — A heatmap for each metric where rows are settings, columns are methods, and cell values are the aggregated metric values (mean). Colour scale is per-metric.\n\n    If results.csv does not exist or is empty, the function prints a message and returns without error. If a specific metric or setting combination is missing from results.csv, the corresponding subplot or panel is skipped gracefully (no crash). All filenames are deterministic. The function uses no required arguments.\"\"\"\n    ...\n"
+    "parameters.py": "\"\"\"Holds every research parameter as a named constant for the federated learning experiment.\"\"\"\n\n\nN_CLIENTS: int = 10\nN_ROUNDS: int = 30\nN_REPETITIONS: int = 3\nSEEDS: tuple[int, ...] = (42, 43, 44)\nN_SAMPLES: int = 1000\nN_FEATURES: int = 5\nN_CLASSES: int = 3\nDIRICHLET_ALPHAS: tuple[float, ...] = (0.1, 0.5, 1.0)\nSTRAGGLER_RATES: tuple[float, ...] = (0.0, 0.25, 0.5)\nLEARNING_RATE: float = 0.01\nLOCAL_EPOCHS: int = 5\nMU_VALUES: tuple[float, ...] = (0.01, 0.1)\nMU_ADAPTIVE: bool = True\nMU_ADAPTIVE_BETA: float = 0.05\nTARGET_ACCURACY: float = 0.85\nTEST_FRACTION: float = 0.2\n",
+    "data_generation.py": "\"\"\"Generates synthetic multi-class classification data and partitions it among clients using Dirichlet-distributed label skew.\"\"\"\n\n\nimport numpy as np\nfrom parameters import N_SAMPLES, N_FEATURES, N_CLASSES, TEST_FRACTION, SEEDS\n\n\nDEFAULT_SEED: int = SEEDS[0]\n\n\ndef generate_dataset(n_samples: int = N_SAMPLES, n_features: int = N_FEATURES, n_classes: int = N_CLASSES, seed: int = DEFAULT_SEED) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:\n    \"\"\"Generates a synthetic multi-class classification dataset using multivariate Gaussian class-conditional distributions and returns a 4-tuple (X_train, y_train, X_test, y_test). X_train and X_test are numpy arrays of shape (n_train, n_features) and (n_test, n_features) respectively; y_train and y_test are integer label arrays of shape (n_train,) and (n_test,) with values in [0, n_classes). The test set size is determined by TEST_FRACTION (proportion of n_samples). Class centroids are drawn from a standard normal distribution scaled so classes are separable but not trivially so. Two calls with the same seed produce identical arrays. Edge cases: n_samples < n_classes yields at least one sample per class; n_features == 1 is valid.\"\"\"\n    ...\n\n\ndef partition_dirichlet(X: np.ndarray, y: np.ndarray, n_clients: int, alpha: float, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:\n    \"\"\"Partitions the dataset (X, y) among n_clients clients by sampling per-class Dirichlet proportions with concentration parameter alpha. Each client receives a non-empty subset: for each class, a proportion is drawn from Dirichlet(alpha * ones(n_clients)) and samples of that class are allocated proportionally (floor with remainder distributed greedily). Returns a list of length n_clients where each element is a tuple (client_X, client_y): client_X is a numpy array of shape (n_i, n_features) and client_y is an integer array of shape (n_i,) with labels in [0, n_classes). When alpha approaches 0 the partition is highly non-IID (each client sees mostly one class); when alpha is large the partition approaches uniform random splitting. Each client is guaranteed to receive at least one sample. Two calls with the same seed, same X/y content and same parameters produce identical partitions. Edge cases: n_clients > number of samples is not guaranteed to give every client data but will not raise; alpha must be positive.\"\"\"\n    ...\n",
+    "logistic_model.py": "\"\"\"Provides a pure-PyTorch multi-class logistic regression model with local training and evaluation utilities for use in federated learning experiments.\"\"\"\n\n\nimport torch\nfrom typing import Optional\n\n\nclass LogisticRegressionModel:\n    \"\"\"A multi-class logistic regression model built with PyTorch, supporting local training on client data and accuracy evaluation.\"\"\"\n    model: torch.nn.Module\n\n    def __init__(self, n_features: int, n_classes: int) -> None:\n        \"\"\"Initializes the logistic regression model with a PyTorch linear layer (input dimension n_features, output dimension n_classes) and stores the model as self.model. Parameters are randomly initialized using PyTorch's default initializer. The model has no hidden layers.\"\"\"\n        ...\n\n    def train_local(self, X: torch.Tensor, y: torch.Tensor, epochs: int, lr: float, seed: int) -> dict:\n        \"\"\"Trains the model locally on client-provided data tensors X (shape [n_local, n_features]) and y (shape [n_local,]) for the specified number of epochs using cross-entropy loss and an optimizer (e.g., SGD or Adam) with the given learning rate. Seeds torch's RNG with the provided seed for reproducibility; two calls with the same seed, model state, X, y, epochs, and lr produce identical result. Returns a dict with keys: 'weights' (dict mapping parameter names such as 'weight' and 'bias' to their corresponding torch.Tensor values after training), and 'n_samples' (int equal to X.shape[0]). The 'weights' dict is suitable for use as client_weights in aggregation functions.\"\"\"\n        ...\n\n    def evaluate(self, X: torch.Tensor, y: torch.Tensor) -> float:\n        \"\"\"Evaluates the current model on the provided data by computing classification accuracy: the fraction of samples in X (shape [n_samples, n_features]) whose predicted class (argmax of model output logits) matches the true label in y (shape [n_samples,]). Returns a float in [0.0, 1.0]. Does not modify model parameters. If X is empty (n_samples == 0), returns 0.0.\"\"\"\n        ...\n",
+    "fedavg.py": "\"\"\"Implements the FedAvg algorithm: per-client local training via logistic regression and server-side weighted averaging of client model parameters.\"\"\"\n\n\nimport torch\nfrom logistic_model import LogisticRegressionModel\n\n\ndef fedavg_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, lr: float, epochs: int, seed: int) -> dict:\n    \"\"\"Performs standard (non-proximal) local training on a single client's data for one FedAvg round. Constructs a LogisticRegressionModel whose n_features and n_classes are inferred from the shapes of X (shape [n_local, n_features]) and y (shape [n_local,]) and from global_weights (keys 'weight' shape [n_classes, n_features] and 'bias' shape [n_classes]), loads the parameter values from global_weights into the model, then calls model.train_local(X, y, epochs, lr, seed). client_weights is unused in FedAvg (present only for interface symmetry with FedProx); global_weights is the current server model dict. Returns the same dict structure as LogisticRegressionModel.train_local: keys 'weights' (dict mapping 'weight' and 'bias' to trained torch.Tensor) and 'n_samples' (int equal to X.shape[0]). Two calls with identical arguments produce identical output (determinism via seed). Note: this function does not add a proximal term — it is equivalent to FedProx with mu=0.\"\"\"\n    ...\n\n\ndef fedavg_aggregate(client_weights: list, client_sample_counts: list) -> dict:\n    \"\"\"Aggregates locally trained client model parameters into a new global model via weighted averaging. Each element of client_weights is a dict with keys 'weight' (torch.Tensor) and 'bias' (torch.Tensor) from one participating client; client_sample_counts is a list of ints of the same length giving the number of local samples each client used. The aggregated global weight/bias for each parameter is computed as sum(n_i * w_i) / sum(n_i) where n_i is client_sample_counts[i] and w_i is the corresponding parameter tensor. All tensors must have the same shape. Returns a dict with keys 'weight' (torch.Tensor) and 'bias' (torch.Tensor) representing the averaged global parameters. Edge cases: if client_weights is empty, returns a dict with 'weight' and 'bias' keys both set to None; if all client_sample_counts are zero, behaves the same as the empty case (avoids division by zero).\"\"\"\n    ...\n",
+    "fedprox.py": "\"\"\"Implements the FedProx algorithm: local training with a proximal regularization term penalizing deviation from global weights, and weighted aggregation of client-updated parameters.\"\"\"\n\n\nimport torch\nfrom logistic_model import LogisticRegressionModel\n\n\ndef fedprox_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, mu: float, lr: float, epochs: int, seed: int) -> dict:\n    \"\"\"Performs local training on a single client using the FedProx objective. X is a torch.Tensor of shape [n_local, n_features] containing the client's local feature data. y is a torch.Tensor of shape [n_local,] containing the corresponding labels. client_weights is a dict mapping parameter names (e.g. 'weight', 'bias') to torch.Tensor values representing the current local model state; these are loaded into a working LogisticRegressionModel before training begins. global_weights is the server model dict with the same parameter keys and tensor shapes, used as the anchor for the proximal penalty term (mu/2)*||w - w_global||^2 added to the cross-entropy loss. mu is the non-negative proximal regularization coefficient (mu=0.0 reduces to standard local training without proximal term). lr is the learning rate for the local optimizer (SGD). epochs is the number of full passes over the local data. seed sets torch RNG for reproducibility: two calls with identical arguments (including the same client_weights, global_weights, mu, lr, epochs, and seed) produce identical returned weights. Returns a dict with keys: 'weights' (dict mapping parameter names such as 'weight' and 'bias' to their corresponding updated torch.Tensor values after local training) and 'n_samples' (int equal to X.shape[0]). If X is empty (shape[0] == 0), returns {'weights': client_weights copy, 'n_samples': 0} without modifying weights.\"\"\"\n    ...\n\n\ndef fedprox_aggregate(client_weights: list, client_sample_counts: list) -> dict:\n    \"\"\"Aggregates client-updated weight dicts into a single global weight dict via weighted averaging, where each client's contribution is weighted by its sample count divided by the total number of samples. client_weights is a list of dicts, each mapping parameter names (e.g. 'weight', 'bias') to torch.Tensor values of matching shape across all clients. client_sample_counts is a list of ints of the same length as client_weights, giving the number of local samples each client contributed. Returns a dict with the same parameter keys as the client weight dicts, where each value is the weighted average tensor: sum_i (n_i / N) * w_i, where n_i is client_sample_counts[i], N = sum(client_sample_counts), and w_i is client_weights[i][key]. If client_weights is empty, returns an empty dict. If all client_sample_counts are zero, returns the unweighted average (uniform weights 1/K for each of K clients). If client_weights and client_sample_counts have different lengths, raises ValueError. Each inner dict in client_weights must have the same set of parameter keys.\"\"\"\n    ...\n",
+    "adaptive_fedprox.py": "\"\"\"Implements AdaptiveFedProx: adapts the proximal parameter mu per client based on the dispersion of client gradient updates relative to the global model, using a two-phase approach where phase 1 measures dispersion and phase 2 re-trains with the adaptive mu.\"\"\"\n\n\nimport torch\nfrom logistic_model import LogisticRegressionModel\nfrom fedprox import fedprox_aggregate, fedprox_local_train\n\n\ndef compute_adaptive_mu(client_gradients: list, global_weights: dict, beta: float) -> float:\n    \"\"\"Computes an adaptive proximal regularization coefficient mu based on the dispersion of client gradient (or deviation) vectors relative to the global model weights. client_gradients is a list of dicts, each mapping parameter names (e.g. 'weight', 'bias') to torch.Tensor values representing deviation or gradient vectors from individual clients. global_weights is a dict mapping parameter names to torch.Tensor values of the current global model. beta is a non-negative scalar controlling sensitivity: higher beta yields larger mu when dispersion is high. Returns a float mu >= 0.0, computed as beta multiplied by the mean L2 norm of client deviation vectors, i.e. beta * mean_i(||g_i||_2) where g_i is the flattened deviation tensor from client i (concatenated across all parameter keys). If client_gradients is empty, returns 0.0. If all client deviation tensors are zero (no dispersion), returns 0.0. The returned mu is suitable for use as the mu argument in fedprox_local_train.\"\"\"\n    ...\n\n\ndef adaptive_fedprox_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, beta: float, lr: float, epochs: int, seed: int) -> dict:\n    \"\"\"Performs local training on a single client using a two-phase approach that adaptively computes the proximal regularization coefficient mu from the client's post-training deviation from the global model. Phase 1 (dispersion measurement): constructs a temporary LogisticRegressionModel, loads client_weights into it, stores the pre-training parameters as initial_params, trains on data tensors X (shape [n_local, n_features]) and y (shape [n_local,]) for the specified number of epochs with learning rate lr using the LogisticRegressionModel.train_local method (without any proximal term), then computes the post-training deviation d = trained_weights - initial_params flattened into a single tensor across all parameter keys. Computes mu = compute_adaptive_mu([deviation_dict], global_weights, beta), where deviation_dict maps each parameter name to the corresponding slice of the deviation tensor for that parameter. Phase 2 (adaptive proximal training): delegates to fedprox_local_train with the original client_weights, global_weights, the computed mu, X, y, lr, epochs, and seed. This ensures mu reflects actual training dispersion rather than a zero-valued pre-training deviation. client_weights is the current local parameter dict mapping parameter names (e.g. 'weight', 'bias') to torch.Tensor values. global_weights is the server model dict with the same parameter keys and tensor shapes, used as the anchor for the proximal penalty. beta controls the adaptive sensitivity of mu: higher beta produces a larger proximal penalty. lr is the learning rate for the local optimizer (SGD). epochs is the number of full passes over the local data. seed sets torch RNG for reproducibility: two calls with identical arguments (including the same client_weights, global_weights, beta, lr, epochs, X, y, and seed) produce identical returned weights. Returns a dict with keys: 'weights' (dict mapping parameter names such as 'weight' and 'bias' to their corresponding updated torch.Tensor values after local proximal training) and 'n_samples' (int equal to X.shape[0]). If X is empty (shape[0] == 0), returns {'weights': copy of client_weights, 'n_samples': 0} without modifying weights.\"\"\"\n    ...\n\n\ndef adaptive_fedprox_aggregate(client_weights: list, client_sample_counts: list) -> dict:\n    \"\"\"Aggregates client-updated weight dicts into a single global weight dict via weighted averaging, using the same aggregation logic as FedProx. client_weights is a list of dicts, each mapping parameter names (e.g. 'weight', 'bias') to torch.Tensor values of matching shape across all clients. client_sample_counts is a list of ints of the same length as client_weights, giving the number of local samples each client contributed. Returns a dict with the same parameter keys as the client weight dicts, where each value is the weighted average tensor: sum_i (n_i / N) * w_i, where n_i is client_sample_counts[i], N = sum(client_sample_counts), and w_i is client_weights[i][key]. If client_weights is empty, returns an empty dict. If all client_sample_counts are zero, returns the unweighted average (uniform weights 1/K for each of K clients). If client_weights and client_sample_counts have different lengths, raises ValueError. This is a direct delegation to fedprox_aggregate.\"\"\"\n    ...\n",
+    "federated_engine.py": "\"\"\"Orchestrates the full federated learning simulation: data partitioning, client dropout, method-specific local training via module-level functions, server aggregation, and per-round metric logging.\"\"\"\n\n\nimport math\nimport numpy as np\nimport torch\nfrom parameters import N_CLIENTS, N_ROUNDS, N_SAMPLES, N_FEATURES, N_CLASSES, LEARNING_RATE, LOCAL_EPOCHS, TARGET_ACCURACY, TEST_FRACTION, MU_ADAPTIVE_BETA\nfrom data_generation import generate_dataset, partition_dirichlet\nfrom logistic_model import LogisticRegressionModel\nfrom fedavg import fedavg_local_train, fedavg_aggregate\nfrom fedprox import fedprox_local_train, fedprox_aggregate\nfrom adaptive_fedprox import adaptive_fedprox_local_train, adaptive_fedprox_aggregate, compute_adaptive_mu\n\n\ndef run_federated_experiment(method: str, alpha: float, straggler_rate: float, seed: int, mu: float | None = None) -> dict:\n    \"\"\"Runs a single federated learning experiment (one configuration, one repetition) and returns a dict summarising convergence and final performance. Parameters: method is one of 'fedavg', 'fedprox', or 'adaptive_fedprox'. For 'fedprox', mu is the fixed proximal regularization coefficient and must not be None (ValueError is raised otherwise). For 'adaptive_fedprox', mu is ignored and MU_ADAPTIVE_BETA from parameters is used internally. For 'fedavg', mu is ignored. alpha is the Dirichlet concentration parameter passed to partition_dirichlet. straggler_rate is in [0.0, 1.0); in each round floor(straggler_rate * N_CLIENTS) clients are randomly dropped. seed is the integer seed for reproducibility: two calls with the same arguments produce identical results. Procedure: (1) call generate_dataset(N_SAMPLES, N_FEATURES, N_CLASSES, seed) to obtain X_train, y_train, X_test, y_test as numpy arrays. (2) call partition_dirichlet(X_train, y_train, N_CLIENTS, alpha, seed) to obtain per-client list of (client_X, client_y) numpy array tuples. (3) initialise global parameters by creating a temporary LogisticRegressionModel(N_FEATURES, N_CLASSES) and extracting its parameter tensors into a global_weights dict with keys 'weight' and 'bias'. (4) convert X_test and y_test to torch.Tensor via torch.from_numpy(X_test).float() and torch.from_numpy(y_test).long(). (5) for each round r in range(N_ROUNDS): (a) using a deterministic RNG (torch.Generator seeded with seed*1000 + r), select floor(straggler_rate * N_CLIENTS) clients to drop; remaining clients participate; (b) for each participating client i (original index i): convert client_X and client_y to torch.Tensor via torch.from_numpy(...).float() and .long(); dispatch to the appropriate local training function based on method: if method == 'fedavg', call fedavg_local_train(client_X_t, client_y_t, client_weights=global_weights, global_weights=global_weights, lr=LEARNING_RATE, epochs=LOCAL_EPOCHS, seed=seed*1000 + r*100 + i); if method == 'fedprox', call fedprox_local_train(client_X_t, client_y_t, client_weights=global_weights, global_weights=global_weights, mu=mu, lr=LEARNING_RATE, epochs=LOCAL_EPOCHS, seed=seed*1000 + r*100 + i); if method == 'adaptive_fedprox', call adaptive_fedprox_local_train(client_X_t, client_y_t, client_weights=global_weights, global_weights=global_weights, beta=MU_ADAPTIVE_BETA, lr=LEARNING_RATE, epochs=LOCAL_EPOCHS, seed=seed*1000 + r*100 + i); (c) collect result dicts into client_weights (list of the 'weights' sub-dicts) and client_sample_counts (list of 'n_samples' ints); (d) call the method-appropriate aggregation: fedavg_aggregate for 'fedavg', fedprox_aggregate for 'fedprox', adaptive_fedprox_aggregate for 'adaptive_fedprox'; (e) set global_weights to the returned aggregated dict; (f) build a LogisticRegressionModel(N_FEATURES, N_CLASSES), load global weights via its load_state_dict, call evaluate(X_test_t, y_test_t), append to round_accuracies; (g) if accuracy >= TARGET_ACCURACY and rounds_to_target is None, set rounds_to_target = r+1 and break; (6) compute accuracy_std = float(np.std(round_accuracies, ddof=0)) if round_accuracies is non-empty, else 0.0. Returns a dict with keys: 'test_accuracy' (float, last element of round_accuracies in [0.0, 1.0]; 0.0 if round_accuracies is empty), 'accuracy_std' (float, population standard deviation of round_accuracies with ddof=0), 'rounds_to_target' (int or None, 1-based round index when accuracy first reached TARGET_ACCURACY, or None if never reached), 'round_accuracies' (list of float, chronological per-round test accuracies). Edge cases: straggler_rate >= 1.0 drops all clients, weights remain unchanged and accuracy stays at initial level; unknown method string raises ValueError; method='fedprox' with mu=None raises ValueError; if all clients are dropped every round, aggregation returns unchanged weights and evaluate is still called.\"\"\"\n    ...\n",
+    "experiment.py": "\"\"\"Entrypoint that runs the full federated learning experiment across all methods, Dirichlet settings, straggler rates, repetitions and seeds, and writes results.csv.\"\"\"\n\n\nimport math\nimport numpy as np\nimport pandas as pd\nfrom parameters import N_REPETITIONS, SEEDS, DIRICHLET_ALPHAS, STRAGGLER_RATES, MU_VALUES\nfrom federated_engine import run_federated_experiment\n\n\ndef main() -> None:\n    \"\"\"Runs the full federated learning experiment and writes 'results.csv' in the workspace root. Conditions varied and setting keys: alpha (Dirichlet concentration from DIRICHLET_ALPHAS), straggler_rate (from STRAGGLER_RATES), and mu (proximal parameter; included only for 'fedprox_fixed' rows, taken from each value in MU_VALUES). For each (method, alpha, straggler_rate) combination — and for each mu value in MU_VALUES when method is 'fedprox' — and each seed in SEEDS, calls run_federated_experiment N_REPETITIONS times with distinct seeds derived as base_seed + repetition_offset. Aggregates repeated runs into a single row per (method, metric, setting) by computing mean (and std_dev where applicable) across repetitions. Method-to-engine mapping: the CSV output label 'fedprox_fixed' maps to the method argument 'fedprox' when calling run_federated_experiment, with the mu value passed as the mu keyword argument (iterating over every value in MU_VALUES so that each mu value produces separate rows); the labels 'fedavg' and 'adaptive_fedprox' map directly. Each row in results.csv has columns: method (str, one of 'fedavg', 'fedprox_fixed', 'adaptive_fedprox'), metric (str, one of 'test_accuracy', 'accuracy_std', 'rounds_to_target'), value (float, aggregated mean; for rounds_to_target the mean number of rounds or NaN if no repetition reached target), std_dev (float, standard deviation across repetitions with ddof=0; NaN if N_REPETITIONS is 1), n_runs (int, number of repetitions aggregated), setting (str, semicolon-separated key=value pairs e.g. 'alpha=0.1;straggler_rate=0.25;mu=0.01' or 'alpha=0.1;straggler_rate=0.25;mu=0.1'; empty string for the aggregate row). For the 'fedprox_fixed' method, each mu value from MU_VALUES produces a distinct set of rows with that mu value encoded in the setting column, so that figures.py can distinguish the two FedProx variants. Additionally writes an aggregate row per method and metric (and per method, metric, mu value for 'fedprox_fixed') with empty setting, summarising across all other varying settings. Metric 'test_accuracy' is measured for methods 'fedavg', 'fedprox_fixed', and 'adaptive_fedprox'. Metric 'accuracy_std' is measured for methods 'fedavg', 'fedprox_fixed', and 'adaptive_fedprox'. Metric 'rounds_to_target' is measured for methods 'fedavg', 'fedprox_fixed', and 'adaptive_fedprox'. The hypothesis names method='adaptive_fedprox' and baseline='fedprox_fixed', metric 'accuracy_std', better='lower'. Two calls to main() with identical SEEDS produce identical results.csv. Edge cases: if N_REPETITIONS is 0 or SEEDS is empty, writes a results.csv with headers only; if no repetition reaches TARGET_ACCURACY, rounds_to_target value is NaN.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Reads results.csv and round_accuracies.csv from the workspace root and produces convergence and summary comparison plots for the federated learning experiment.\"\"\"\n\n\nimport os\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\n\n\ndef create_figures() -> None:\n    \"\"\"Reads 'results.csv' from the current working directory and 'round_accuracies.csv' from the current working directory. Creates the 'figures/' directory if it does not exist and writes PNG plots into it. If 'round_accuracies.csv' exists (with columns 'method', 'setting', 'seed', 'round', 'accuracy'), produces per-condition convergence line plots: for each unique (alpha, straggler_rate) condition parsed from the 'setting' column, a single figure overlaying mean test accuracy across repetitions for each method (FedAvg, FedProx_mu_0.01, FedProx_mu_0.1, AdaptiveFedProx), with shaded standard-deviation bands. Each such figure is saved as 'figures/convergence_alpha{alpha}_straggler{rate}.png'. Regardless of whether round_accuracies.csv is present, always produces summary bar-chart figures from 'results.csv': (1) a grouped bar chart of final test_accuracy per method across settings with error bars from std_dev, saved as 'figures/accuracy_comparison.png'; (2) a grouped bar chart of accuracy_std per method across settings, saved as 'figures/accuracy_std_comparison.png'; (3) a grouped bar chart of rounds_to_target per method across settings, saved as 'figures/rounds_to_target_comparison.png'. The 'setting' column in results.csv is parsed with keys 'key=value;key=value' to extract 'alpha' and 'straggler_rate' as grouping dimensions. Uses a consistent colour and marker scheme across all figures so that methods are visually comparable. If results.csv is missing, raises FileNotFoundError. If results.csv is empty or has no recognisable data rows, returns silently without writing figures.\"\"\"\n    ...\n"
   },
   "literature_recon": {
     "citation_source": "arxiv",
     "available_citation_keys": [
-      "pillutla2021federated",
-      "zaccone2025limits",
-      "suleiman2024optimisation",
-      "luo2021tackling",
-      "li2018federated",
-      "muhebwa2025kuramotofeda",
-      "guo2025distributed",
-      "morafah2022rethinking",
-      "tastan2024fedpews",
-      "fan2022fedskip",
-      "ghosh2019robust",
-      "zhou2022depersonaliz",
-      "mangold2024scafflsa",
-      "dang2026trustworthy",
-      "irshaid2026fedpcd",
-      "neto2026personalized",
-      "li2024convergence",
-      "su2021nonparametri",
-      "su2022global",
-      "khalil2024federated",
-      "wang2020tackling",
-      "partohaghighi2026roughnessinf",
+      "qureshi2026accurate",
       "phannguyen2026performance",
-      "sun2023understandin",
-      "zheng2023adaptive",
-      "salvi2026adaptive"
+      "noura2026when",
+      "wang2026fedcmk",
+      "tran2026falots",
+      "sun2026false"
     ]
   },
   "research_direction": {
-    "title": "Adaptacyjne dostrajanie współczynnika proksymalnego μ w FedProx na podstawie dynamiki dryfu klientów przy odpadaniu stragglerów",
-    "builds_on": "li2018federated",
-    "gap": "li2018federated definiuje stały parametr proksymalny μ bez procedury jego adaptacji; suleiman2024optimisation badają wpływ niejednorodności statystycznej na zbieżność lecz bez mechanizmu adaptacyjnego; wang2020tackling identyfikuje problem niespójności celów ale nie proponuje adaptacyjnej regularyza",
-    "proposal": "Reimplementacja FedAvg i FedProx na wieloklasowej regresji logistycznej z podziałami Dirichleta (alpha ∈ {0.1, 0.5, 1.0} w kontrolowanych partiach). Federacja symulowana w numpy/torch: serwer wysyła wagi, klienci trenują lokalnie, część klientów losowo odpada co rundę (straggler probability ∈ {0.0, ",
-    "hypothesis": "Adaptacyjny FedProx osiągnie niższe lub porównywalne finalne ostrze (cross-entropy loss) i mniejszą wariancję wag globalnych między rundami w porównaniu ze stałym FedProx oraz FedAvg, szczególnie przy wyższym levelu niejednorodności i częstszych straggerach.",
-    "metric": "Średnie finalne ostrze (cross-entropy loss) i wariancja zmian wag globalnych między rundami (mean gradient norm) po 50 rundach, uśrednione po 5 ziarenach"
+    "title": "Adaptacyjne dostrajanie współczynnika proksymalnego µ w FedProx na podstawie rozrzutu gradientów klientów w warunkach niejednorodności Dirichleta",
+    "builds_on": "phannguyen2026performance",
+    "gap": "Żaden z przeglądanych przeglądanych artykułów nie systematycznie porównuje FedAvg i FedProx przy kontrolowanym podziale Dirichleta z modelem odpadania klientów (phannguyen2026performance porównuje wiele optymalizatorów, ale w ramach złożonego frameworku wielozadaniowego; qureshi2026accurate i noura2",
+    "proposal": "Reimplementacja FedAvg i FedProx (stałe µ ∈ {0, 0.01, 0.1}) na wieloklasowej regresji logistycznej (sklearn / czyste PyTorch) trenowanej na syntetycznych danych (generowanych np. za pomocą sklearn.datasets.make_classification) z podziałem klientów sterowanym rozkładem Dirichleta (α ∈ {0.1, 0.5, 1.0}",
+    "hypothesis": "AdaptiveFedProx osiągnie porównywalną lub lepszą dokładność końcową niż FedProx ze stałym µ, ale znacznie mniejsze odchylenie standardowe dokładności między rundami (wyższą stabilność zbieżności), szczególnie przy niskim α Dirichleta (duża niejednorodność) i dużym odsetku stragglerów.",
+    "metric": "Odchylenie standardowe dokładności testowej serwera między rundami (stabilność) oraz liczba rund do osiągnięcia 80% dokładności na zbiorze testowym"
   },
   "thesis_type": "paper",
   "template_name": "paper_ieee",
@@ -191,131 +177,129 @@
       {
         "index": 1,
         "title": "Introduction",
-        "focus": "Problem heterogeneity in federated learning, motivation for proximal methods, thesis statement, and paper structure.",
+        "focus": "Problem of statistical heterogeneity and straggler resilience in federated learning; thesis statement and paper goals; scope and contributions.",
         "role": "introduction",
         "sections": [
           {
-            "title": "The Challenge of Statistical Heterogeneity in Federated Learning",
-            "focus": "Definition of non-IID data partitioning via Dirichlet distribution, client drift problem caused by local overfitting, and why standard FedAvg degrades under high heterogeneity and partial client participation."
+            "title": "Background and Motivation",
+            "focus": "Federated learning paradigm, privacy motivations, and the challenge of non-IID data distribution across clients in real-world deployments."
           },
           {
-            "title": "Client Stragglers and System Heterogeneity",
-            "focus": "Impact of intermittent client dropout (stragglers) on convergence stability, motivation for robustness mechanisms such as proximal regularization, and the research gap in adaptive mu tuning."
+            "title": "Problem Statement and Contributions",
+            "focus": "Formal problem definition, research hypothesis, and summary of the paper's contributions including the adaptive proximal method."
           },
           {
-            "title": "Contributions and Paper Structure",
-            "focus": "Statement of the adaptive FedProx proposal, the comparison plan against FedAvg and fixed FedProx on controlled synthetic data, summary of key findings, and roadmap of the paper."
+            "title": "Related Work Context and Paper Structure",
+            "focus": "Positioning of this work relative to existing federated optimization literature and roadmap of the remaining sections."
           }
         ]
       },
       {
         "index": 2,
         "title": "Related Work",
-        "focus": "State of the art in federated optimization under statistical and system heterogeneity from 2018–2026, positioning adaptive FedProx relative to existing approaches.",
+        "focus": "Survey of recent federated optimization methods (2023–2026), identification of the gap in systematic FedAvg vs FedProx comparison under controlled heterogeneity and the need for adaptive proximal tuning.",
         "role": "literature",
         "sections": [
           {
-            "title": "Proximal and Regularization Methods for Federated Optimization",
-            "focus": "FedProx (Li 2018) proximal term formulation and convergence guarantees, extensions with extrapolation (Li 2024), non-parametric convergence analysis (Su 2021), and related regularization approaches including RI-FedAvg (Partohaghighi 2026) and FedSkip (Fan 2022)."
+            "title": "Federated Optimization Methods",
+            "focus": "Review of FedAvg, FedProx, SCAFFOLD, FedOpt, FedAdam, and multi-tasking frameworks from recent literature including phannguyen2026performance."
           },
           {
-            "title": "Heterogeneity-Aware Aggregation and Client Participation",
-            "focus": "Superquantile aggregation (Pillutla 2021), adaptive client sampling (Luo 2021), depersonalized FL (Zhou 2022), Kuramoto-FedAvg (Muhebwa 2025), and FedPCD priority-constrained aggregation (Irshaid 2026) for handling diverse client distributions."
+            "title": "Proximal Regularization and Adaptive Tuning",
+            "focus": "Detailed examination of proximal regularization in federated learning, theoretical motivation, known limitations with fixed mu values, and recent work on self-tuning or adaptive proximal strategies that motivate the proposed AdaptiveFedProx contribution."
           },
           {
-            "title": "System Heterogeneity and Straggler Resilience in Federated Learning",
-            "focus": "Partial participation strategies, asynchronous protocols, client dropout robustness (Luo 2021, Dang 2026), and the interplay between system heterogeneity and statistical non-IID partitions in convergence behavior."
+            "title": "Heterogeneity and Straggler Challenges",
+            "focus": "Analysis of how existing works address data heterogeneity (Dirichlet, label skew) and client dropout, and the gaps remaining for controlled comparison."
           },
           {
-            "title": "Empirical Benchmarks and Convergence Analysis under Heterogeneity",
-            "focus": "Empirical analysis of FL parameters across heterogeneity levels (Suleiman 2024), generalization via stability (Sun 2023), benchmark contributions (Morafah 2022), and multi-optimizer benchmarks (PhanNguyen 2026)."
+            "title": "Client Selection and Aggregation Robustness",
+            "focus": "Review of robust aggregation rules (Krum, Multi-Krum, norm clipping) and client selection strategies under non-IID conditions."
           }
         ]
       },
       {
         "index": 3,
         "title": "Methodology",
-        "focus": "Description of the experimental setup: synthetic data generation, FedAvg, FedProx (fixed and adaptive), straggler simulation, metrics, and the full evaluation protocol.",
+        "focus": "Description of the methods (FedAvg, FedProx, AdaptiveFedProx), synthetic data generation, Dirichlet partitioning, straggler simulation, and experimental protocol.",
         "role": "method",
         "sections": [
           {
-            "title": "Synthetic Data Generation and Dirichlet Partitioning",
-            "focus": "How multiclass logistic regression data is generated with controlled feature dimensions and class counts, split across N clients using Dirichlet distribution at alpha ∈ {0.1, 0.5, 1.0} to produce varying degrees of label skew and quantity imbalance."
+            "title": "Federated Learning Setup",
+            "focus": "Synthetic data generation, Dirichlet-controlled client partitioning, straggler simulation protocol, and logistic regression model description."
           },
           {
-            "title": "Federated Optimization Algorithms: FedAvg and FedProx",
-            "focus": "Mathematical formulation of local SGD training on logistic regression, the proximal regularization term (mu/2)||w - w_global||^2 added to each client's objective, weighted server aggregation proportional to local sample counts, and the key difference between mu=0 (FedAvg) and mu>0 (FedProx)."
+            "title": "Baseline Methods: FedAvg and FedProx",
+            "focus": "Detailed algorithmic description of FedAvg weighted averaging and FedProx proximal regularization with fixed mu, including parameter choices."
           },
           {
-            "title": "Adaptive Proximal Coefficient Adjustment Procedure",
-            "focus": "Formal algorithm for dynamic mu tuning: how mean gradient norm between rounds is computed, compared against GRADIENT_NORM_THRESHOLD, and used to increase or decrease mu by MU_ADAPTIVE_STEP, bounded within [MU_ADAPTIVE_MIN, MU_ADAPTIVE_MAX] starting from MU_ADAPTIVE_INITIAL."
+            "title": "Proposed Adaptive Proximal Method",
+            "focus": "Algorithm description of AdaptiveFedProx: how mu is adapted from gradient dispersion via compute_adaptive_mu, the per-client adaptation formula, the relationship to FedProx, and convergence considerations."
           },
           {
-            "title": "Straggler Simulation and Client Dropout",
-            "focus": "How client dropout is simulated via per-round Bernoulli sampling with configurable straggler probability, ensuring reproducible participant selection via seeded random number generators, and the effect on aggregation sample counts."
+            "title": "Experimental Design",
+            "focus": "Parameters varied (alpha, straggler rate, mu), evaluation metrics, number of rounds, repetitions, and seeds for statistical reliability."
           },
           {
-            "title": "Evaluation Metrics: Final Loss and Mean Gradient Norm",
-            "focus": "Precise definitions of the two evaluation metrics: final cross-entropy loss on the global test set after all rounds, and mean gradient norm computed as the average L2 norm of inter-round global weight deltas, with justification for using gradient norm as a stability indicator."
-          },
-          {
-            "title": "Experimental Design and Reproducibility",
-            "focus": "Parameter selection rationale (rounds, repetitions, seeds, learning rate, local epochs), seed management for data generation and training, number of repetitions per configuration, and the full grid of evaluated conditions (3 alphas × 3 straggler probs × 3 methods)."
+            "title": "Statistical Evaluation Protocol",
+            "focus": "Aggregation of results across seeds, computation of standard deviations, criteria for rounds-to-target, and significance testing methodology."
           }
         ]
       },
       {
         "index": 4,
-        "title": "Results and Discussion",
-        "focus": "Quantitative results: convergence curves, metric comparisons across heterogeneity levels and straggler probabilities, statistical testing, and interpretation of why adaptive FedProx behaves as it does.",
+        "title": "Results",
+        "focus": "Quantitative comparison of methods: convergence curves, final accuracy, inter-round standard deviation, and rounds-to-target across settings.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Convergence Behavior and Final Loss Comparison",
-            "focus": "Presentation of final cross-entropy loss and per-round loss curves across methods, heterogeneity levels, and straggler scenarios, with mean ± std over repetitions shown in figures."
+            "title": "Convergence Under Varying Heterogeneity",
+            "focus": "Presentation of accuracy trajectories and standard deviations for each method under different Dirichlet alpha values (0.1, 0.5, 1.0)."
           },
           {
-            "title": "Weight Variance and Stability Analysis",
-            "focus": "Comparison of mean gradient norm across methods and configurations, demonstrating whether adaptive FedProx achieves lower inter-round weight oscillation, with per-round trajectories visualized."
+            "title": "Impact of Client Dropout",
+            "focus": "Analysis of method robustness under different straggler rates (0%, 25%, 50%) and the effect on convergence speed and stability."
           },
           {
-            "title": "Statistical Significance Testing",
-            "focus": "Paired t-test or Wilcoxon signed-rank tests across seeds and repetitions to determine whether differences between adaptive FedProx and baselines are statistically significant at p < 0.05, reporting effect sizes."
+            "title": "Comparison with Fixed-mu FedProx",
+            "focus": "Direct comparison of AdaptiveFedProx against FedProx with mu=0.01 and mu=0.1 on accuracy_std and rounds_to_target metrics."
           },
           {
-            "title": "Impact of Heterogeneity Level and Straggler Probability",
-            "focus": "Analysis of how performance degrades or is preserved as Dirichlet alpha decreases (more heterogeneity) and straggler probability increases, identifying the conditions under which adaptive FedProx provides the greatest benefit."
+            "title": "Statistical Significance Analysis",
+            "focus": "Formal statistical tests comparing methods across repetitions, confidence intervals, and assessment of hypothesis confirmation."
+          },
+          {
+            "title": "Summary of Key Findings",
+            "focus": "Consolidated numerical summary of the best-performing configurations and the conditions under which each method excels or fails."
           }
         ]
       },
       {
         "index": 5,
         "title": "Conclusions",
-        "focus": "Summary of findings, hypothesis verification status, limitations of the synthetic setup, and directions for future research.",
+        "focus": "Summary of findings, hypothesis evaluation, limitations of the study, and directions for future work.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Summary of Findings and Hypothesis Assessment",
-            "focus": "Whether the hypothesis (adaptive FedProx achieves lower mean gradient norm than FedAvg) is confirmed, partially confirmed, or refuted, with key quantitative takeaways and practical implications."
+            "title": "Summary of Contributions",
+            "focus": "Recap of the adaptive method, experimental findings, and the extent to which the hypothesis is confirmed or refuted."
           },
           {
-            "title": "Limitations and Future Directions",
-            "focus": "Constraints of the logistic regression model and synthetic data, generalization to deep neural networks and real datasets, potential improvements to the adaptive mu mechanism, and extensions to asynchronous or hierarchical federated settings."
+            "title": "Discussion and Limitations",
+            "focus": "Interpretation of results relative to the hypothesis, threat to validity from synthetic data and simple model, and generalizability concerns."
+          },
+          {
+            "title": "Future Work",
+            "focus": "Extensions to deeper models, real-world datasets, dynamic client selection, and alternative adaptive strategies for the proximal term."
           }
         ]
       }
     ]
   },
   "critic_warnings": {
-    "data_generator.py": [
-      "PLAN_CRITIC [data_generator.py:generate_clients]: The module imports DIRICHLET_ALPHAS and SEEDS from academic_blueprint but never uses them in the function signature or body stub, nor is any convenience wrapper provided to iterate over those lists. While the orchestrator can call generate_clients in a loop over those constants, the unused imports suggest the module was intended to offer such a wrapper (e.g. generate_clients_for_all_alphas), which would reduce boilerplate in the orchestrator. Fix: Either remove the unused imports (DIRICHLET_ALPHAS, SEEDS) to keep the interface minimal, or add a thin convenience function that iterates over all alpha values and seeds, returning a mapping. The orchestrator can work either way; this is purely a cleanliness concern. Change together: [data_generator.py] Remove unused imports DIRICHLET_ALPHAS and SEEDS, or add an iteration helper.."
-    ],
-    "fedprox.py": [
-      "PLAN_CRITIC [fedprox.py]: compute_weight_variance is imported but its per-round usage pattern (first round has no previous weights to compare against) makes it unclear whether 'weight_variances' should have length ROUNDS-1 or ROUNDS; the docstring hedges with '(or ROUNDS depending on implementation)'. Fix: Clarify in the docstring that weight_variances has length ROUNDS-1 (one value per inter-round transition), computed after round 2 onward using the weights from round-1 as prev_weights. If the consumer expects a fixed-length array of length ROUNDS, prepend a 0.0 sentinel for the first round. Change together: [fedprox.py:run_fedprox] Fix docstring to state weight_variances is list[float] of length ROUNDS-1 (or consistently length ROUNDS with a 0.0 first entry)."
-    ],
-    "figures.py": [
-      "PLAN_CRITIC [figures.py:plot_results]: The docstring lists four figure types (convergence_final_loss, comparison_mean_gradient_norm, metric_comparison_all, summary_heatmap), but none of them actually shows per-round convergence curves (the 'rounds' list of loss-per-round values produced by fedavg.py and fedprox.py is not reflected in the CSV schema the docstring assumes: columns are method, metric, value, std_dev, n_runs, setting — no round-level granularity). If the author intends per-round convergence plots (as mentioned in chapter 4, section 1: 'per-round loss curves'), the CSV schema and plotting logic will need to be expanded accordingly. Fix: Either rename the figures to accurately describe what they show (bar/heatmap summaries, not 'convergence' plots), or extend the orchestrator's CSV output to include per-round loss values so that genuine convergence curves can be plotted.",
-      "PLAN_CRITIC [figures.py]: The docstring assumes the 'setting' column is a single categorical key (e.g. 'Dirichlet alpha or straggler probability'), but the experiment grid spans three independent dimensions: Dirichlet alpha, straggler probability, and method. The docstring does not clarify how multi-dimensional settings are encoded in the CSV, which may cause ambiguity during implementation. Fix: Document the exact encoding of the 'setting' column in the CSV (e.g., a composite key like 'alpha=0.1,straggler=0.3') so the implementation can parse and group by individual dimensions for subplots."
+    "federated_engine.py": [
+      "PLAN_CRITIC [federated_engine.py:LogisticRegressionModel]: The docstring references 'load_state_dict' on LogisticRegressionModel to load global weights for evaluation, but the dependency's interface only provides __init__, train_local, and evaluate—no load_state_dict method is declared. Fix: Document how global weights are injected into the model for evaluation using only the declared interface (e.g., assign to model.model.state_dict() directly or extend LogisticRegressionModel in the implementation).",
+      "PLAN_CRITIC [federated_engine.py:fedavg_aggregate]: fedavg_aggregate may return a dict with None values (when all clients are dropped), but the subsequent step builds a LogisticRegressionModel and loads these weights for evaluation; None tensors would cause a runtime error during evaluate. Fix: Add a guard in the implementation: if the aggregation returns None-valued weights (or the client_weights list is empty), skip model evaluation for that round and append the previous accuracy (or 0.0) to round_accuracies instead of attempting evaluation."
     ]
   }
 }

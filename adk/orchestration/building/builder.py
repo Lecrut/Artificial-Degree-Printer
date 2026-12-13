@@ -18,6 +18,8 @@ from adk.hypergraph.schedule import CONTENT_STATE
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.run.author_changes import changes_of_section
 from adk.tools.verification.results_format import SETTING, row_key
+from adk.tools.building.doc_editor import section_span
+from adk.tools.building.paragraphs import numbered
 from adk.core.models import read_json_state
 from adk.orchestration.common import (
     GAPS_SECTION_TITLE,
@@ -95,6 +97,14 @@ def sections_named(text: str, chapter: str, count: int) -> list[int]:
     of the harness ("Chapter 4, section 4.2") and the reviewer's ("w podsekcji 4.4", "Section 4.2 and 4.3")."""
     found = {int(m.group(2)) for m in re.finditer(r"(?<![\d.,])(\d+)\.(\d+)(?![\d.,]\d)", text) if m.group(1) == chapter}
     return sorted(k for k in found if 1 <= k <= count)
+
+
+def with_numbered_section(existing: str, document: str, part: str) -> str:
+    """`existing` with the paragraphs of section `part` numbered `[¶n]`, for edits by number (§LXX); as it was when
+    the section is not in it whole (no heading yet, or clipped)."""
+    span = section_span(document, part)
+    section = document[span[0] : span[1]].rstrip() if span else ""
+    return existing.replace(section, numbered(section), 1) if section and section in existing else existing
 
 
 def _document_context(document: str, task_description: str, target_node: str = "") -> str:
@@ -269,7 +279,10 @@ class BuildingMixin:
                 whole = {**writer, "author_changes": changes}
                 return self._answer_and_write(agent_md, payload, model_tier, node_path, task, whole, rejected_outputs, agent_id)
             plan = [
-                (k, texts.revise_section_task(base, f"{chapter_no}.{k}", sections[k - 1]["title"], self._author_edited(str(node_id), k)))
+                (k, texts.revise_section_task(
+                    # The second run of an author's request rewrites the section whole (`author_task_retry`).
+                    base, f"{chapter_no}.{k}", sections[k - 1]["title"], self._author_edited(str(node_id), k) and not task.get("author_retry"),
+                ))
                 for k in named
             ]
         else:
@@ -280,22 +293,25 @@ class BuildingMixin:
                 (k, texts.write_section_task(base, f"{chapter_no}.{k}", s["title"], s["focus"], k == 1, k == len(sections)))
                 for k, s in enumerate(sections, 1)
             ]
-        if task.get("by_author"):
-            writer = {**writer, "author_edited": True}
         llm_res: dict[str, Any] = {}
         for k, description in plan:
             document = full_target.read_text(encoding="utf-8") if full_target.exists() else ""
             # The author's changes of this section: given to the writer and checked at the write (`author_changes`).
             changes = changes_of_section(task.get("author_changes") or [], chapter_no, k)
+            existing = _document_context(document, description, str(node_id)) if len(document) > 1500 else document
             payload = {
                 **builder_payload,
                 "task": {**builder_payload["task"], "description": description},
-                "existing_content": _document_context(document, description, str(node_id)) if len(document) > 1500 else document,
+                "existing_content": with_numbered_section(existing, document, f"{chapter_no}.{k}") if revision else existing,
                 **({"author_changes": changes} if changes else {}),
             }
             of_section = {**writer, "author_changes": changes}
-            llm_res = self._answer_and_write(agent_md, payload, model_tier, node_path, task, of_section, rejected_outputs, agent_id)
-            self._section_written(str(node_id), k, writer)
+            llm_res = self._answer_and_write(
+                agent_md, payload, model_tier, node_path, task, of_section, rejected_outputs, agent_id, f"{chapter_no}.{k}",
+            )
+            # Only the author's own words mark a section as theirs: a section an author's comment was about stays the
+            # writer's (13.12: every section an author task touched was "edits only" for good).
+            self._section_written(str(node_id), k, {**writer, "author_edited": True} if changes else writer)
         return llm_res
 
     def _write_by_function(
@@ -342,14 +358,15 @@ class BuildingMixin:
 
     def _answer_and_write(
         self, agent_md: Path, builder_payload: dict[str, Any], model_tier: str, node_path: str, task: dict[str, Any],
-        writer: dict[str, str], rejected_outputs: dict[str, Any], agent_id: str,
+        writer: dict[str, str], rejected_outputs: dict[str, Any], agent_id: str, part: str = "",
     ) -> dict[str, Any]:
-        """One answer of the builder, written to its file; a rejected answer is retried once right away."""
+        """One answer of the builder, written to its file; a rejected answer is retried once right away. `part`: the
+        chapter or section of thesis.md the answer works on (`4.1`, `4`)."""
         llm_res = self._call_agent(agent_md, builder_payload, model_tier=model_tier, provider=self.provider)
         if isinstance(cut := (llm_res.get("output") or {}).get("cut_off"), int):
             self.logger.log_event("ANSWER_CUT_OFF", task_id=task.get("task_id"), agent=agent_id, chars=cut)
         try:
-            self._materialize_workspace_artifact(node_path, llm_res.get("output", {}), writer=writer)
+            self._materialize_workspace_artifact(node_path, llm_res.get("output", {}), writer=writer, part=part)
         except MaterializationError as exc:
             # A rejected answer (unparsable code, wrong shape, unexplained contract change) is deterministic and
             # self-describing, so the same agent gets the exact message once, right away, before any planner or
@@ -373,7 +390,7 @@ class BuildingMixin:
             }
             llm_res = self._call_agent(agent_md, retry_payload, model_tier=model_tier, provider=self.provider)
             try:
-                self._materialize_workspace_artifact(node_path, llm_res.get("output", {}), writer=writer)
+                self._materialize_workspace_artifact(node_path, llm_res.get("output", {}), writer=writer, part=part)
             except MaterializationError as exc2:
                 # The vertex remembers a rejection that stood like a failed verification: the next attempt, the model
                 # choice and the re-plan's dossier all see it (§XI B4, A). An answer the retry put right is not a failure

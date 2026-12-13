@@ -13,7 +13,7 @@ from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.workspace_files import RESULTS_FILE, is_test_file
 from adk.core.models import read_json_state
 from adk.hypergraph import Hypergraph
-from adk.hypergraph.observe import planned_module_for_test
+from adk.hypergraph.observe import drawn_figures, planned_module_for_test
 from adk.hypergraph.oracles import is_stub
 from adk.orchestration.building.interface_view import interface_for_test, interfaces_for_coder
 from adk.orchestration.building.writer_context import writer_material
@@ -175,11 +175,7 @@ class ContextMixin:
         outputs = sorted({m for e in h.edges.values() if e.type == "R" for m, role in e.members.items() if role == "O"})
         columns, rows = _results_targets(self.workspace_dir, outputs)
         rows, settings = _compact_setting_rows(rows)
-        figures = sorted(
-            p.relative_to(self.workspace_dir).as_posix()
-            for p in (self.workspace_dir.rglob("*") if self.workspace_dir.exists() else [])
-            if p.is_file() and p.suffix.lower() in (".pdf", ".png", ".svg") and "figures" in p.parts
-        )
+        figures = drawn_figures(self.workspace_dir)
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         chapters = [e.spec for e in h.edges.values() if e.type == "N"]
         return {

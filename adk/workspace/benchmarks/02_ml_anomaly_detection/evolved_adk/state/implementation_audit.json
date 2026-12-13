@@ -1,0 +1,593 @@
+{
+  "failed": [
+    "experiment.py",
+    "tests/test_detector.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {},
+      "used_by": [
+        "data_generator.py",
+        "detector.py",
+        "experiment.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 50,
+      "fingerprint": "7e156e9d28929ed988efb9e3f0aa3c0326d89651e10a6861bd4b668ba2bfaef9",
+      "imports": [],
+      "constants": [
+        "N_CHANNELS",
+        "N_SIGNAL_LENGTH",
+        "N_SIGNALS_PER_DATASET",
+        "N_DATASETS",
+        "N_REPETITIONS",
+        "RANDOM_SEEDS",
+        "ANOMALY_PROPORTION",
+        "ANOMALY_TYPES",
+        "N_SUBSPACES_STATIC",
+        "N_SUBSPACES_ADAPTIVE",
+        "CORRELATION_THRESHOLD",
+        "Z_SCORE_THRESHOLD_STATIC",
+        "Z_SCORE_THRESHOLD_ADAPTIVE",
+        "VOTE_STRATEGY",
+        "SUBSPACE_FRACTION_LOW",
+        "SUBSPACE_FRACTION_MID",
+        "SUBSPACE_FRACTION_HIGH",
+        "SUBSPACE_FRACTION_BOUND",
+        "CONTOUR_WIDTH",
+        "NOISE_STD_FLOOR",
+        "POINT_ANOMALY_MAGNITUDE_RANGE",
+        "COLLECTIVE_ANOMALY_MAGNITUDE_RANGE",
+        "CONTEXTUAL_ANOMALY_SCALE_RANGE",
+        "CONTEXTUAL_ANOMALY_LENGTH_RANGE",
+        "FIGURE_DPI",
+        "FIGURE_FORMAT"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "data_generator.py": {
+      "file": "data_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 2,
+      "uses": {
+        "parameters.py": []
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 196,
+      "fingerprint": "ae1801f6c23bf40c539a3962f392eb460910c2a155e237d9abde1fe550d11c0a",
+      "imports": [
+        "import numpy as np",
+        "import numpy.random",
+        "import parameters"
+      ],
+      "constants": [
+        "BASELINE_DRIFT_RATE",
+        "BASELINE_AMPLITUDE_RANGE",
+        "BASELINE_FREQUENCY_RANGE",
+        "BASELINE_PHASE_RANGE",
+        "CHANNEL_CORRELATION_RANGE",
+        "NOISE_STD_FRACTION",
+        "POINT_ANOMALY_MAGNITUDE_RANGE",
+        "CONTEXTUAL_ANOMALY_STD_FACTOR_RANGE",
+        "CONTEXTUAL_ANOMALY_MIN_DURATION",
+        "CONTEXTUAL_ANOMALY_MAX_DURATION_FRACTION",
+        "COLLECTIVE_ANOMALY_DURATION_RANGE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_dataset",
+          "signature": "generate_dataset(seed: int) -> tuple",
+          "docstring": "Generates one synthetic multi-channel physiological telemetry dataset with injected anomalies at known positions.",
+          "calls": [
+            "clean_signal.copy",
+            "float",
+            "inject_anomaly",
+            "int",
+            "len",
+            "max",
+            "np.arange",
+            "np.maximum",
+            "np.mean",
+            "np.random.default_rng",
+            "np.sin",
+            "np.std"
+          ],
+          "raises": []
+        },
+        {
+          "name": "inject_anomaly",
+          "signature": "inject_anomaly(signal: np.ndarray, anomaly_type: str, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Injects a single anomaly of the specified type into a multi-channel signal.",
+          "calls": [
+            "ValueError",
+            "float",
+            "int",
+            "max",
+            "min",
+            "np.mean",
+            "np.zeros",
+            "rng.integers",
+            "rng.uniform",
+            "signal.copy"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_dataset": "Takes an integer seed, creates a deterministic RNG, then loops over N_SIGNALS_PER_DATASET signals. For each signal it draws per-channel amplitudes, frequencies, phases, inter-channel correlations, and drifts, builds a baseline as a weighted blend of a shared sinusoidal latent component and per-channel sinusoids plus linear drift, adds Gaussian noise (std floored at NOISE_STD_FLOOR), then injects a",
+          "inject_anomaly": "Takes a float64 signal array of shape (N_CHANNELS, N_SIGNAL_LENGTH), an anomaly type string, and an RNG. Validates the type against ANOMALY_TYPES (raises ValueError otherwise), copies the signal, then branches on type: 'point' adds a uniform random spike to all channels at one random position; 'contextual' rescales variance of a random-length segment by a random factor around its mean; 'collective"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_dataset: calls inject_anomaly twice per anomaly type (once for the mask, once for the signal modification), consuming RNG state each time. This doubles RNG consumption per anomaly, meaning the random choices in the second call (start position, duration, magnitude) will differ from the first",
+          "generate_dataset: the anomaly injection loop accumulates modifications onto clean_signal by adding the difference (single_modified - clean_signal), but since each inject_anomaly call picks a different random position/duration than the mask-generating call, the ground_truth mask and the actual anomal",
+          "generate_dataset: NOISE_STD_FRACTION is used in code but the planned interface lists NOISE_STD_FLOOR imported from parameters as the floor; the local constant is applied but its relationship to the imported floor constant could cause confusion if they diverge in future edits.",
+          "inject_anomaly (contextual): the variance rescaling replaces values with mean + (segment-mean)*factor, which can amplify or compress around zero but does not add a clear 'anomalous' character beyond increased variance; callers expecting a distinctly different signal shape may not detect it reliably.",
+          "generate_dataset: the loop calls inject_anomaly n_anomaly_steps times sequentially, each time passing a fresh copy of clean_signal. Since each call picks a different random location, multiple anomalies of the same type can overlap in unpredictable ways, and the cumulative effect on the signal is not"
+        ]
+      }
+    },
+    "detector.py": {
+      "file": "detector.py",
+      "kind": "code",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {
+        "parameters.py": []
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_detector.py",
+          "state": "failed"
+        }
+      ],
+      "errors": [
+        "CODE_AUDIT setting_outside_parameters [detector.py > _correlation_based_subspace_size]: The jitter scale for adaptive subspace sizing is hardcoded as `_JITTER_SCALE = 0.1` on line 119, but it is not read from `parameters` and is not listed among the numeric constants tracked by the harness, so the t"
+      ],
+      "parses": true,
+      "lines": 132,
+      "fingerprint": "46cd5ec51bf0e7c7b60c444acdd3f1260673d533cb4b7104c2f0dafd6edb7826",
+      "imports": [
+        "import numpy as np",
+        "import parameters"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "detect_zscore",
+          "signature": "detect_zscore(signals: np.ndarray, threshold: float) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Applies a per-channel z-score anomaly detector, returning continuous scores and binary predictions.",
+          "calls": [
+            "np.abs",
+            "np.max",
+            "np.mean",
+            "np.std",
+            "np.where"
+          ],
+          "raises": []
+        },
+        {
+          "name": "detect_rss",
+          "signature": "detect_rss(signals: np.ndarray, n_subspaces: int, subspace_fraction: float, threshold: float, seed: int) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Runs a static Random Subspace ensemble anomaly detector on one signal's channels.",
+          "calls": [
+            "ValueError",
+            "detect_zscore",
+            "int",
+            "np.ceil",
+            "np.random.default_rng",
+            "np.where",
+            "np.zeros",
+            "range",
+            "rng.choice"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "detect_adaptive_rss",
+          "signature": "detect_adaptive_rss(signals: np.ndarray, n_subspaces: int, threshold: float, seed: int) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Runs an adaptive Random Subspace ensemble anomaly detector with dynamic correlation-aware subspace sizing.",
+          "calls": [
+            "ValueError",
+            "_correlation_based_subspace_size",
+            "detect_zscore",
+            "float",
+            "np.abs",
+            "np.eye",
+            "np.mean",
+            "np.random.default_rng",
+            "np.std",
+            "np.where",
+            "np.zeros",
+            "range"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_correlation_based_subspace_size",
+          "signature": "_correlation_based_subspace_size(n_channels: int, mean_abs_correlation: float, rng: np.random.Generator) -> int",
+          "docstring": "Computes the subspace size for one adaptive-RSS iteration based on channel correlation structure.",
+          "calls": [
+            "float",
+            "int",
+            "max",
+            "min",
+            "np.ceil",
+            "np.clip",
+            "rng.uniform"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "detect_zscore": "Takes a 2D signals array of shape (N_CHANNELS, N_SIGNAL_LENGTH) and a float threshold. Computes per-channel mean and std across axis=1, replaces zero std with 1.0, zeroed-out z-scores where std was 0, then takes the element-wise maximum of absolute z-scores across channels to produce continuous scores of shape (N_SIGNAL_LENGTH,) in [0, inf). Binary predictions are 1.0 where scores exceed the thres",
+          "detect_rss": "Takes signals (N_CHANNELS, N_SIGNAL_LENGTH), n_subspaces, subspace_fraction, threshold, and seed. Computes a subspace size as ceil(subspace_fraction * n_channels), creates a seeded RNG, then loops n_subspaces times: each iteration picks a random channel subset (without replacement), runs detect_zscore on that subset to get binary predictions, and accumulates votes. The continuous score is votes/n_",
+          "detect_adaptive_rss": "Takes signals (N_CHANNELS, N_SIGNAL_LENGTH), n_subspaces, threshold, and seed. First computes a correlation matrix from the mean-centered, unit-variance-normalized signals. The mean absolute off-diagonal correlation is computed once (set to 0.0 if only one channel). Then loops n_subspaces times: each iteration calls _correlation_based_subspace_size to dynamically determine subspace size, selects r",
+          "_correlation_based_subspace_size": "Takes n_channels, mean_abs_correlation, and a seeded RNG. Computes min_size and max_size from parameters.SUBSPACE_FRACTION_BOUND and SUBSPACE_FRACTION_HIGH. Selects a base_fraction from three tiers: HIGH if correlation >= CORRELATION_THRESHOLD, MID if >= half the threshold, LOW otherwise. Adds uniform jitter sampled from [-_JITTER_SCALE, _JITTER_SCALE] (where _JITTER_SCALE is set to parameters.SUB"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_correlation_based_subspace_size: The harness error report says _JITTER_SCALE is hardcoded as 0.1, but the source shows it is assigned from parameters.SUBSPACE_FRACTION_BOUND. This contradicts the harness finding and may indicate a source version mismatch or that SUBSPACE_FRACTION_BOUND itself is a ",
+          "detect_adaptive_rss: The correlation matrix is computed once from the full signal, but _correlation_based_subspace_size receives only a single scalar (mean_abs_correlation), not per-channel-group information. The docstring claims 'highly correlated channel groups get larger subspaces' but the implem",
+          "detect_adaptive_rss: The variable 'stds_safe' is computed but the normalization uses it directly (centered / stds_safe) rather than guarding division by zero for individual channels — this is correct since safe_stds replaces 0 with 1, but the variable is named 'stds_safe' which masks that it is actu",
+          "detect_rss: If n_subspaces is 0, the function divides by zero (score = votes / n_subspaces) with no guard, producing NaN.",
+          "detect_adaptive_rss: If n_subspaces is 0, the same division-by-zero issue applies."
+        ]
+      }
+    },
+    "evaluation.py": {
+      "file": "evaluation.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 1,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluation.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 60,
+      "fingerprint": "2320d00ad6b7a0739115b883de592269e53f72117ba41c47f6fdfc923c65c1e4",
+      "imports": [
+        "import numpy as np",
+        "from scipy.stats import rankdata"
+      ],
+      "constants": [
+        "DEFAULT_PREDICTION_THRESHOLD"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_pa_f1",
+          "signature": "_pa_f1(pred: np.ndarray, truth: np.ndarray) -> float",
+          "docstring": "Computes point-adjusted F1 score between binary prediction and ground-truth arrays of equal length. For each contiguous anomaly segment in t",
+          "calls": [
+            "_standard_f1",
+            "len",
+            "np.any",
+            "np.asarray",
+            "np.sum",
+            "np.where",
+            "pred_arr.copy",
+            "slice"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_metrics",
+          "signature": "compute_metrics(predictions: np.ndarray, ground_truth: np.ndarray, prediction_threshold: float=DEFAULT_PREDICTION_THRESHOLD) -> dict",
+          "docstring": "Computes three anomaly-detection metrics from per-timestep labels on a single signal. predictions is a numpy array of shape (N_SIGNAL_LENGTH",
+          "calls": [
+            "(predictions >= prediction_threshold).astype",
+            "ValueError",
+            "_pa_f1",
+            "_standard_f1",
+            "float",
+            "int",
+            "max",
+            "min",
+            "np.asarray",
+            "np.sum",
+            "rankdata"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_standard_f1",
+          "signature": "_standard_f1(predictions: np.ndarray, ground_truth: np.ndarray) -> float",
+          "docstring": "Computes standard F1 score (Dice coefficient) on binary arrays.",
+          "calls": [
+            "int",
+            "np.sum"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_pa_f1": "Takes two numpy arrays (pred, truth) of equal length representing binary predictions and ground-truth labels, and returns a float in [0.0, 1.0]. It first finds indices where truth==1; if none exist, returns 1.0 if no predictions are 1, else 0.0. Otherwise it copies pred, then scans truth with a while-loop over all n elements to identify contiguous anomaly segments (runs of truth==1); for each such",
+          "compute_metrics": "Takes predictions (binary or continuous scores), ground_truth (binary 0/1 array), and an optional prediction_threshold (default 0.5), and returns a dict with keys 'f1_score', 'auc_roc', and 'point_adjusted_f1', all floats. It converts inputs to numpy arrays, validates equal length (raises ValueError otherwise), binarises predictions at the threshold, then computes standard F1 and point-adjusted F1",
+          "_standard_f1": "Takes two binary numpy arrays (predictions, ground_truth) and returns a float. It counts true positives, false positives, and false negatives using boolean masks with np.sum. If tp==0 and fp==0 and fn==0 (both all-zero), it returns 1.0; if tp==0, it returns 0.0; otherwise it computes 2*tp / (2*tp + fp + fn), the Dice coefficient, yielding a float in [0.0, 1.0]."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_standard_f1: the early-return condition `tp == 0 and fp == 0 and (fn == 0)` is redundant—when all three are zero, the `tp == 0` branch on the next line would already fire and return 0.0, but the special case returns 1.0 instead; the extra `fn == 0` check is unnecessary since it's guarded by `tp == ",
+          "_pa_f1: the docstring says it returns 0.0 when ground truth has no anomaly segment and predictions contain anomalies, but it actually returns 0.0 only when `np.sum(pred_arr == 1) != 0`; if pred contains values other than 0 or 1 (e.g., 2), they won't be counted, potentially giving a misleading result",
+          "compute_metrics: AUC-ROC is computed on the raw continuous predictions, not on the binarised predictions, which is correct per the docstring but could surprise callers who expect it to operate on the same binarised scores used for F1.",
+          "_pa_f1: the while-loop iterates element-by-element in Python over potentially long arrays, which could be slow for large N_SIGNAL_LENGTH compared to a vectorized approach.",
+          "compute_metrics: the shape check `predictions.shape[0] != ground_truth.shape[0]` will not catch dimension mismatches if inputs are multi-dimensional (e.g., 2-D arrays with matching first dimension but different second dimensions), potentially causing silent errors in downstream logic."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 5,
+      "failures": 16,
+      "uses": {
+        "parameters.py": [
+          "Z_SCORE_THRESHOLD_STATIC"
+        ],
+        "data_generator.py": [
+          "generate_dataset"
+        ],
+        "detector.py": [
+          "detect_adaptive_rss",
+          "detect_rss",
+          "detect_zscore"
+        ],
+        "evaluation.py": [
+          "compute_metrics"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "results.csv has several rows for adaptive_rss+auc_roc, adaptive_rss+f1_score, adaptive_rss+point_adjusted_f1, zscore+auc_roc, zscore+f1_score. results.csv has the columns method,metric,value (optional std_dev,n_runs,setting). Repetitions (seeds, runs) are aggregated into their row (value = mean, std"
+      ],
+      "parses": true,
+      "lines": 70,
+      "fingerprint": "2dbd9b00a0302355b006277beacd8dbfd17e5fd17b0370042429eb53524ec87b",
+      "imports": [
+        "import numpy as np",
+        "import pandas as pd",
+        "import parameters",
+        "from data_generator import generate_dataset",
+        "from detector import detect_zscore, detect_rss, detect_adaptive_rss",
+        "from evaluation import compute_metrics"
+      ],
+      "constants": [
+        "METHOD_ZSCORE",
+        "METHOD_RSS_LOW",
+        "METHOD_RSS_MID",
+        "METHOD_RSS_HIGH",
+        "METHOD_ADAPTIVE_RSS",
+        "METRIC_F1",
+        "METRIC_AUC",
+        "METRIC_PAF1",
+        "SETTING_SUBSPACE_FRACTION",
+        "METHOD_THRESHOLDS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Runs the full anomaly-detection experiment and writes results.csv in the current working directory.",
+          "calls": [
+            "all_values.extend",
+            "compute_metrics",
+            "defaultdict",
+            "detect_adaptive_rss",
+            "detect_rss",
+            "detect_zscore",
+            "df.to_csv",
+            "float",
+            "generate_dataset",
+            "len",
+            "np.mean",
+            "np.std"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments and returns None. It iterates over parameters.N_DATASETS datasets and parameters.RANDOM_SEEDS seeds (combining them as `dataset_idx * parameters.N_REPETITIONS + rep_seed`), generating signals via `generate_dataset(seed)`. For each signal it applies three detectors (detect_zscore, detect_adaptive_rss, detect_rss at three subspace fractions), passing each detector's continuous sco",
+          "run_experiment.seed_computation": "The seed for each repetition is computed as `dataset_idx * parameters.N_REPETITIONS + rep_seed`, where rep_seed iterates over parameters.RANDOM_SEEDS. This means if N_REPETITIONS differs from len(RANDOM_SEEDS) or seeds are not small integers starting at 0, seeds may collide across dataset indices."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: The docstring inside the function says the aggregate row has setting='', but the planned_interface docstring says aggregate rows should have setting='ALL'. The code uses '', creating a collision with zscore and adaptive_rss condition rows that also have setting=''.",
+          "run_experiment: detect_zscore and detect_adaptive_rss are called with the threshold and seed arguments, but the planned_interface specifies that detectors receive a per-signal 2-D numpy array and return (scores, predictions). The threshold is passed to both the detector AND compute_metrics, which ma",
+          "run_experiment: The error card notes 'results.csv has several rows for adaptive_rss+auc_roc, ...' and that repetitions should be aggregated into their row. The code does aggregate, but the aggregate row (setting='') duplicates the per-setting row for zscore and adaptive_rss (which also have setting="
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 118,
+      "fingerprint": "2849833d183176bfafb36c0c7d614001cc71f7280c90a098796e27c36fb36a6c",
+      "imports": [
+        "import os",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import pandas as pd"
+      ],
+      "constants": [
+        "_FIG_DPI",
+        "_FIG_FORMAT",
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_COLOR_SCHEME",
+        "_DEFAULT_COLOR"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_get_method_color",
+          "signature": "_get_method_color(method: str) -> str",
+          "docstring": "Return the assigned colour for a method name.",
+          "calls": [
+            "_COLOR_SCHEME.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_metric_comparison",
+          "signature": "_plot_metric_comparison(df: pd.DataFrame, metric: str, filename: str, ylabel: str, title: str) -> str",
+          "docstring": "Create a bar chart comparing a metric across methods with error bars.",
+          "calls": [
+            "ValueError",
+            "_get_method_color",
+            "ax.bar",
+            "ax.legend",
+            "ax.scatter",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "ax.set_ylim",
+            "enumerate"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_plot_f1_comparison",
+          "signature": "_plot_f1_comparison(df: pd.DataFrame) -> str",
+          "docstring": "Plot F1 score comparison across methods with error bars.",
+          "calls": [
+            "_plot_metric_comparison"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_auc_roc_comparison",
+          "signature": "_plot_auc_roc_comparison(df: pd.DataFrame) -> str",
+          "docstring": "Plot AUC-ROC comparison across methods with error bars.",
+          "calls": [
+            "_plot_metric_comparison"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_point_adjusted_f1_comparison",
+          "signature": "_plot_point_adjusted_f1_comparison(df: pd.DataFrame) -> str",
+          "docstring": "Plot Point-Adjusted F1 comparison across methods with error bars.",
+          "calls": [
+            "_plot_metric_comparison"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Reads 'results.csv' from the current working directory and writes all figures into 'figures/', creating the directory if it does not exist.",
+          "calls": [
+            "FileNotFoundError",
+            "ValueError",
+            "_plot_auc_roc_comparison",
+            "_plot_f1_comparison",
+            "_plot_point_adjusted_f1_comparison",
+            "os.makedirs",
+            "os.path.isfile",
+            "pd.read_csv"
+          ],
+          "raises": [
+            "FileNotFoundError",
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_get_method_color": "Takes a method name string and returns a colour hex string. Looks up the method in the module-level _COLOR_SCHEME dict (covering 'zscore', 'static_rss', 'adaptive_rss') and falls back to _DEFAULT_COLOR if the method is not present. Returns one hex colour string with no side effects.",
+          "_plot_metric_comparison": "Takes a DataFrame, a metric name, a base filename, a y-axis label, and a title; returns the file path of the saved PNG. Filters the DataFrame to rows matching the metric, computes per-method mean values and mean standard deviations, then draws a bar chart with error bars and jittered scatter points for individual runs. Saves via matplotlib at the DPI and format imported from the `parameters` modul",
+          "_plot_f1_comparison": "Takes a DataFrame and returns a file path string. Delegates entirely to _plot_metric_comparison with metric='f1_score', filename='f1_comparison', ylabel='F1 Score', and a fixed title.",
+          "_plot_auc_roc_comparison": "Takes a DataFrame and returns a file path string. Delegates entirely to _plot_metric_comparison with metric='auc_roc', filename='auc_roc_comparison', ylabel='AUC-ROC', and a fixed title.",
+          "_plot_point_adjusted_f1_comparison": "Takes a DataFrame and returns a file path string. Delegates entirely to _plot_metric_comparison with metric='point_adjusted_f1', filename='pa_f1_comparison', ylabel='Point-Adjusted F1 Score', and a fixed title.",
+          "generate_figures": "Takes no arguments and returns None. Checks that 'results.csv' exists in the working directory (raises FileNotFoundError if not), reads it with pandas (raises ValueError if empty), creates the 'figures/' directory, then calls all three private plotting helpers (_plot_f1_comparison, _plot_auc_roc_comparison, _plot_point_adjusted_f1_comparison) sequentially. Does not catch or handle exceptions from "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_plot_metric_comparison: declares module-level constants _FIG_DPI=300 and _FIG_FORMAT='png' that are never used; the function imports FIGURE_DPI and FIGURE_FORMAT from the `parameters` module instead, so changing the module-level constants has no effect on output.",
+          "_plot_metric_comparison: imports `parameters` (FIGURE_DPI, FIGURE_FORMAT) at call time rather than at module level, meaning the module cannot function without a `parameters` module being importable, yet this dependency is not visible in the planned interface or card `uses`.",
+          "generate_figures: does not capture or propagate the file paths returned by the three plotting helpers, so callers have no way to know where figures were saved without hard-coding the path convention."
+        ]
+      }
+    }
+  }
+}

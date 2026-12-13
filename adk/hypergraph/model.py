@@ -57,6 +57,9 @@ class Vertex:
     last_writer: dict[str, Any] | None = None  # {agent, task_id} of the last accepted write
     files: list[str] = field(default_factory=list)  # helper files the module owns (imported only through it)
     failures: int = 0  # failed verifications and rejected answers on this vertex in the run (model escalation)
+    # A chapter's findings as its own tasks left them (§LXX): an author's request inherits them and is judged only by
+    # what it adds (01 of 13.12: every request in chapters 3 and 4 failed on the chapter's old pointers).
+    debt: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -120,8 +123,29 @@ class Hypergraph:
         return sorted(found, key=lambda s: int(s.rpartition(".")[2]))
 
     def output_producer(self, rel: str) -> str | None:
-        """The vertex that produces an output (results, figures): the producer of the R bag it is an O member of."""
-        return next((self.producer(e.id) for e in self.edges.values() if e.type == "R" and e.members.get(rel) == "O"), None)
+        """The vertex that produces an output: the producer of the R bag it is an O member of (results), or of the I bag
+        of the module that draws it (a figure, `set_figures`)."""
+        return next((self.producer(e.id) for e in self.edges.values() if e.type in ("R", "I") and e.members.get(rel) == "O"), None)
+
+    def figures(self) -> dict[str, str]:
+        """Every figure vertex → the module that draws it."""
+        return {v: p for v, x in self.vertices.items() if x.kind == "figure" and (p := self.output_producer(v))}
+
+    def set_figures(self, module: str, files: list[str]) -> bool:
+        """The figures `module` drew (`figures/x.png`), as `figure` vertices and O members of its I bag: a note on a
+        figure reaches the module that draws it, not the writer who places it (§LXX). A figure it no longer draws goes.
+        True when H changed."""
+        bag = self.edges.get(f"I:{module}")
+        if bag is None:
+            return False
+        before = {m for m, role in bag.members.items() if role == "O"}
+        for gone in before - set(files):
+            del bag.members[gone]
+            self.vertices.pop(gone, None)
+        for rel in set(files) - before:
+            self.vertices[rel] = Vertex(id=rel, kind="figure", owner=None, state="verified")
+            bag.members[rel] = "O"
+        return before != set(files)
 
     def entry(self) -> str | None:
         """The experiment's entrypoint module."""

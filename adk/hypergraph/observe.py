@@ -21,6 +21,18 @@ from adk.hypergraph.model import module_import_path
 _SKIP_DIRS = {"__pycache__", "logs", "figures", ".pytest_cache"}
 
 
+FIGURE_SUFFIXES = (".pdf", ".png", ".svg")
+
+
+def drawn_figures(workspace: str | Path) -> list[str]:
+    """The figures in the workspace (`figures/…`), as the writer may place them (`may_cite.available_figures`)."""
+    root = Path(workspace)
+    return sorted(
+        p.relative_to(root).as_posix() for p in (root.rglob("*") if root.exists() else [])
+        if p.is_file() and p.suffix.lower() in FIGURE_SUFFIXES and "figures" in p.relative_to(root).parts
+    )
+
+
 def observe(workspace: str | Path) -> dict[str, dict[str, Any] | None]:
     """Observed σ of every .py file in the workspace (None: the file does not parse — the syntax guard reports it)."""
     root = Path(workspace)

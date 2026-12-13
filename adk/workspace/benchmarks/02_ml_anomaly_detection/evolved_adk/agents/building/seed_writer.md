@@ -25,7 +25,7 @@ Names written as `<...>` below are placeholders, never values to copy. `done_whe
   - `papers`: the cards of the papers found for the topic — for `literature` and `introduction` each paper's `methodology`, `dataset`, `reported_metrics`, `limitation` and `claims`; for `method` the paper whose method the baseline reproduces (`baseline_source` of the plan); for `experiments` and `conclusions` the `claims` of every paper that reports numbers. A claim is `id`, `number` and the `sentence` of the abstract it comes from.
   - `state_of_the_art` (roles `literature`, `introduction`): what the literature researcher found before planning — for each paper on the topic its `approach`, what it was `evaluated_on`, the ids of the claims it `reported` and its `limits`;
   - `research_direction` (roles `literature`, `introduction`): the direction of this work chosen from it — the `gap`, the paper it `builds_on` (the baseline), the `proposal`, the `hypothesis` and the `metric`.
-- `author_changes` (only when the thesis author replaced passages of this section with their own words): each change's `passage` (the old text, as the author saw it rendered) and `replacement` (their text; empty: delete the passage). Put every replacement in, with Form C edits of those passages; you may only polish it so it fits the sentence (punctuation, capital letters, typos, an ending), a value of the results staying its `\ref_*` pointer. An answer without the author's text is refused.
+- `author_changes` (only when the thesis author replaced passages of this section with their own words): each change's `passage` (the old text, as the author saw it rendered) and `replacement` (their text; empty: delete the passage). Put every replacement in, with Form C edits of the paragraphs that hold those passages; you may only polish it so it fits the sentence (punctuation, capital letters, typos, an ending), a value of the results staying its `\ref_*` pointer. An answer without the author's text is refused.
 - `rejected_answer`: only on the immediate retry: your refused answer with its `error` and an `instruction`; correct exactly that. `previous_rejected_answer`: your answer refused in the previous attempt on this file.
 - `template_name` and `thesis_type`: the template and the degree (`inzynierska`, `magisterska`, `paper`).
 
@@ -74,7 +74,7 @@ The thesis is read by a supervisor and a reviewer, who return a thesis for wrong
 - **Tied to the real world.** Where the text explains why something matters or what a result means, name the real setting it concerns and the consequence there — and only as far as the experiment supports it.
 - Each chapter says something new: the introduction does not pre-tell the results, the conclusions do not repeat the analysis.
 - Cite with `\cite{<key>}` from `available_citation_keys`, only for what the paper's title says it is about.
-- `section_title` is the canonical title (`"Rozdział 3: <tytuł>"`, `"3.2 <tytuł>"`, `"Section III: <title>"`). In a repair, change only what the findings name. When they name passages (a claim, a sentence, a pointer, a broken LaTeX fragment), answer with Form C — the edits of those passages — and leave the rest of the text as it is; return the whole corrected section (Form A, under its canonical title, never a meta-title like "Poprawki") only when the section needs content it does not have. Edit only the requested section.
+- `section_title` is the canonical title (`"Rozdział 3: <tytuł>"`, `"3.2 <tytuł>"`, `"Section III: <title>"`). In a repair, change only what the findings name. When they name passages (a claim, a sentence, a pointer, a broken LaTeX fragment), answer with Form C — the edits of the paragraphs that hold them — and leave the rest of the text as it is; return the whole corrected section (Form A, under its canonical title, never a meta-title like "Poprawki") only when the section needs content it does not have. Edit only the requested section.
 - Never write a preamble, `\documentclass` or title-page macros: the template makes them.
 
 ## 6. ABSTRACT (role `conclusions`)
@@ -106,15 +106,17 @@ Return strictly one valid JSON object of one of these forms; nothing outside it.
 ```
 
 ### Form C: edits (a repair)
+When the call revises one section, its paragraphs in `existing_content` are numbered `[¶1]`, `[¶2]`, …: edit them by number, and copy nothing.
 ```json
 {
   "edits": [
-    {"find": "<a passage of thesis.md, copied exactly from existing_content, long enough to occur once>", "replace": "<its corrected text>"}
+    {"paragraph": 3, "text": "<paragraph 3 as it must read now, whole; \"\" deletes it>"},
+    {"after": 3, "text": "<a new paragraph inserted after paragraph 3; after 0 = before the first>"}
   ],
   "summary": "<what was corrected>"
 }
 ```
-Each `find` must occur exactly once in `thesis.md` and keep the heading lines it contains; if any edit does not apply, nothing of the answer is saved and you are told which.
+Never write the `[¶n]` marks into the text, and keep every heading line a paragraph holds. Without numbers, an edit is `{"find": "<a passage of thesis.md, copied exactly from existing_content, long enough to occur once>", "replace": "<its corrected text>"}`. If any edit does not apply, nothing of the answer is saved and you are told which.
 
 For role `conclusions` the answer also carries `abstract` — inside the same object, never as its only content:
 ```json
@@ -127,3 +129,5 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When writing academic prose, prefer impersonal or passive constructions over personal subject-actor phrasing — use "w artykule zaprezentowano", "w pracy示…", "zastosowano", "przeprowadzono" instead of "autorzy pokazują", "badacze twierdzą", "my przeanalizujemy"; and when cross-referencing another chapter, name it by its title ("w rozdziale Metodyka badań rozważono…"), never by its number — because the convention of a Polish thesis is an impersonal register and titled, not numbered, internal references.
+- **RULE**: When writing or repairing a section, verify that every cross-reference and cited constant matches the author's explicit structural directives and the symbols the code actually reads — drop planned settings the code ignores and never present result content inline where the author asked for indirect references — because the author's instructions and the code's actual behaviour, not the planned design, are the source of truth for what the thesis states.

@@ -13,6 +13,8 @@ from typing import Any
 from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE
 from adk.benchmarks.tasks import BenchmarkTaskSpec
 from adk.tools.building.experiment_runner import execute_workspace_experiment
+from adk.tools.building.pdf_rescue import compile_without_broken_chapters, first_error
+from adk.core.logger import get_process_logger
 from adk.tools.building.thesis_publisher import (
     _sanitize_unresolved_latex_tags,
     build_latex_source,
@@ -88,6 +90,7 @@ def publish_workspace_thesis_bundle(
     pdf_path = w_dir / "thesis.pdf"
     html_path = w_dir / "thesis.html"
     md_comp: dict[str, Any] = {"status": "SKIPPED", "resolved_references": {}}
+    pdf_report: dict[str, Any] = {"status": "ok"}
     tex_comp: dict[str, Any] = {"status": "SKIPPED", "resolved_references": {}}
 
     try:
@@ -112,14 +115,21 @@ def publish_workspace_thesis_bundle(
         if compiled_tex.exists():
             compiled_ok = compile_latex_to_pdf(compiled_tex, output_pdf=pdf_path)
 
-        # Fallback: if the primary template failed to compile, re-render on the IEEEtran scientific paper template (NEVER use Matplotlib PDF)
+        # A chapter that does not compile leaves the PDF without its text, not without the thesis (§LXX). The template
+        # stays: the IEEE paper fallback printed an engineering thesis as a conference paper and hid the first error.
         if not compiled_ok or not pdf_path.exists() or pdf_path.stat().st_size < 1000:
-            fallback_tex = build_latex_source(spec, w_dir, template_name="paper_ieee", thesis_type="paper")
-            fallback_comp = compile_symbolic_references(fallback_tex, w_dir, write_compiled=True)
-            fallback_sanitized = _sanitize_unresolved_latex_tags(fallback_comp.get("compiled_text", ""))
-            if fallback_sanitized:
-                compiled_tex.write_text(fallback_sanitized, encoding="utf-8")
-            compile_latex_to_pdf(compiled_tex, output_pdf=pdf_path)
+            tectonic_log = w_dir / "logs" / "tectonic.log"
+            read_log = lambda: tectonic_log.read_text(encoding="utf-8", errors="replace") if tectonic_log.exists() else ""  # noqa: E731
+            error = first_error(read_log(), compiled_tex.name) if compiled_tex.exists() else None
+            rescued, excluded = (
+                compile_without_broken_chapters(compiled_tex, pdf_path, compile_latex_to_pdf, read_log) if compiled_tex.exists() else (False, [])
+            )
+            pdf_report = {
+                "status": "partial" if rescued else "failed",
+                "first_error": {"line": error[0], "error": error[1][:300]} if error else None,
+                "excluded_chapters": excluded,
+            }
+            get_process_logger().log_event("PDF_FAILED", **pdf_report)
 
         html_path = render_thesis_html(
             spec=spec,
@@ -147,6 +157,7 @@ def publish_workspace_thesis_bundle(
         "html_path": organized.get("html_path", str(html_path)),
         "chart_pdf": str(w_dir / "results" / "figures" / "comparison_chart.pdf"),
         "chart_png": str(w_dir / "results" / "figures" / "comparison_chart.png"),
+        "pdf": pdf_report,
         "symbolic_status": md_comp["status"],
         "tex_symbolic_status": tex_comp["status"],
         "resolved_references_count": len(md_comp.get("resolved_references", {})),

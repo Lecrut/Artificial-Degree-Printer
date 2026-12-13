@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from adk.orchestration.building.plan_facts import plan_setting
-from adk.hypergraph import Hypergraph
+from adk.hypergraph import Hypergraph, save
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE
 from adk.orchestration.verification.factual_audit import thesis_missing_chapters
@@ -55,6 +55,10 @@ def _waits_for(finding: str, pending_files: list[str]) -> bool:
     return any(pf in finding for pf in pending_files) or ("no code of the experiment reads" in finding and any(pf.endswith(".py") for pf in pending_files))
 
 
+def _debt_key(finding: str) -> str:
+    return " ".join(str(finding).split())
+
+
 class DocumentAuditMixin:
     """Part of NeuroSymbolicOrchestrator (through VerificationMixin); relies on the attributes set in its __init__."""
 
@@ -76,6 +80,30 @@ class DocumentAuditMixin:
                 broken.setdefault(vertex, []).append(finding)
         for vertex, found in broken.items():
             self._send_chapter_back(vertex, "POINTER_BROKEN", found)
+
+    def _settle_chapter_debt(
+        self, task: dict[str, Any], target_node: str, ref_errors: list[str], contract_warnings: list[str], h: Hypergraph | None,
+    ) -> list[str]:
+        """The chapter's findings this task is judged by. Its own tasks leave the chapter's findings in H (`debt`); an
+        author's request is judged only by what it adds, and the findings it inherited stay the chapter's: warnings
+        here, and the chapter is not `verified` while they stand (`schedule._on_task_result`)."""
+        vertex = h.vertices.get(str(target_node)) if h is not None else None
+        if vertex is None or vertex.kind != "chapter":
+            return ref_errors
+        keyed = {_debt_key(e): e for e in ref_errors}
+        if not task.get("by_author"):
+            if vertex.debt != list(keyed):
+                vertex.debt = list(keyed)
+                save(h, self.hypergraph_path)
+            return ref_errors
+        inherited = [k for k in keyed if k in set(vertex.debt)]
+        if inherited != vertex.debt:
+            vertex.debt = inherited  # what the request fixed on the way is no longer the chapter's debt
+            save(h, self.hypergraph_path)
+        if inherited:
+            contract_warnings += [keyed[k] for k in inherited]
+            self.logger.log_event("AUTHOR_TASK_INHERITED", task_id=task.get("task_id"), node=target_node, findings=len(inherited))
+        return [e for k, e in keyed.items() if k not in set(inherited)]
 
     def _audit_documents(
         self,

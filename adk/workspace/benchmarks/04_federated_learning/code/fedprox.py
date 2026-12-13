@@ -1,70 +1,66 @@
-"""Implements the FedProx algorithm with a configurable proximal regularization coefficient (fixed or adaptive based on gradient norm dynamics)."""
-import numpy as np
-from academic_blueprint import N_CLIENTS, N_FEATURES, N_CLASSES, ROUNDS, LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE, MU_FIXED, MU_ADAPTIVE_INITIAL, MU_ADAPTIVE_MIN, MU_ADAPTIVE_MAX, MU_ADAPTIVE_STEP, GRADIENT_NORM_THRESHOLD
-from local_trainer import train_local
-from server import aggregate, select_participants, compute_mean_gradient_norm, compute_weight_variance
+"""Implements the FedProx algorithm: local training with a proximal regularization term penalizing deviation from global weights, and weighted aggregation of client-updated parameters."""
+import torch
+from logistic_model import LogisticRegressionModel
 
-def run_fedprox(client_data: list[dict[str, np.ndarray]], straggler_prob: float, seed: int, adaptive: bool) -> dict:
-    """Runs the FedProx federated training loop for ROUNDS rounds and returns a results dictionary."""
-    n_clients = len(client_data)
-    initial_weights = np.zeros((N_FEATURES, N_CLASSES), dtype=np.float64)
-    if n_clients == 0:
-        return {'rounds': [float('inf')] * ROUNDS, 'final_loss': float('inf'), 'mean_gradient_norm': 0.0, 'weight_variances': [], 'mu_trajectory': [MU_FIXED if not adaptive else MU_ADAPTIVE_INITIAL] * ROUNDS}
-    valid_indices: list[int] = []
-    sample_counts: list[int] = []
-    for i in range(n_clients):
-        X = client_data[i]['X']
-        y = client_data[i]['y']
-        n_i = int(X.shape[0]) if X is not None and X.size > 0 else 0
-        if n_i > 0:
-            valid_indices.append(i)
-            sample_counts.append(n_i)
-    if len(valid_indices) == 0:
-        return {'rounds': [float('inf')] * ROUNDS, 'final_loss': float('inf'), 'mean_gradient_norm': 0.0, 'weight_variances': [], 'mu_trajectory': [MU_FIXED if not adaptive else MU_ADAPTIVE_INITIAL] * ROUNDS}
-    global_weights = initial_weights.copy()
-    prev_weights: np.ndarray | None = None
-    rounds_list: list[float] = []
-    weight_variances: list[float] = []
-    weight_updates: list[np.ndarray] = []
-    mu_trajectory: list[float] = []
-    current_loss = float('inf')
-    current_mu = MU_ADAPTIVE_INITIAL if adaptive else MU_FIXED
-    for r in range(ROUNDS):
-        mu_trajectory.append(current_mu)
-        participants = select_participants(N_CLIENTS, straggler_prob, seed + r)
-        valid_set = set(valid_indices)
-        active = [idx for idx in participants if idx in valid_set]
-        if len(active) == 0:
-            if current_loss < float('inf'):
-                rounds_list.append(current_loss)
-            if prev_weights is not None:
-                weight_variances.append(compute_weight_variance(global_weights, prev_weights))
-            continue
-        local_models: list[np.ndarray] = []
-        local_counts: list[int] = []
-        round_loss = 0.0
-        for idx in active:
-            X = client_data[idx]['X']
-            y = client_data[idx]['y']
-            new_weights, loss = train_local(X, y, global_weights, current_mu, LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE, seed + r)
-            local_models.append(new_weights)
-            local_counts.append(int(X.shape[0]))
-            round_loss += loss * local_counts[-1]
-        new_global_weights = aggregate(local_models, local_counts)
-        current_loss = round_loss / sum(local_counts)
-        weight_delta = new_global_weights - global_weights
-        weight_updates.append(weight_delta)
-        if prev_weights is not None:
-            weight_variances.append(compute_weight_variance(new_global_weights, prev_weights))
-        if adaptive:
-            mean_grad_norm = compute_mean_gradient_norm(weight_updates)
-            if mean_grad_norm > GRADIENT_NORM_THRESHOLD:
-                current_mu = min(current_mu + MU_ADAPTIVE_STEP, MU_ADAPTIVE_MAX)
+def fedprox_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, mu: float, lr: float, epochs: int, seed: int) -> dict:
+    """Performs local training on a single client using the FedProx objective. X is a torch.Tensor of shape [n_local, n_features] containing the client's local feature data. y is a torch.Tensor of shape [n_local,] containing the corresponding labels. client_weights is a dict mapping parameter names (e.g. 'weight', 'bias') to torch.Tensor values representing the current local model state; these are loaded into a working LogisticRegressionModel before training begins. global_weights is the server model dict with the same parameter keys and tensor shapes, used as the anchor for the proximal penalty term (mu/2)*||w - w_global||^2 added to the cross-entropy loss. mu is the non-negative proximal regularization coefficient (mu=0.0 reduces to standard local training without proximal term). lr is the learning rate for the local optimizer (SGD). epochs is the number of full passes over the local data. seed sets torch RNG for reproducibility: two calls with identical arguments (including the same client_weights, global_weights, mu, lr, epochs, and seed) produce identical returned weights. Returns a dict with keys: 'weights' (dict mapping parameter names such as 'weight' and 'bias' to their corresponding updated torch.Tensor values after local training) and 'n_samples' (int equal to X.shape[0]). If X is empty (shape[0] == 0), returns {'weights': client_weights copy, 'n_samples': 0} without modifying weights."""
+    torch.manual_seed(seed)
+    result_weights: dict = {k: v.detach().clone() for k, v in client_weights.items()}
+    if X.shape[0] == 0:
+        return {'weights': result_weights, 'n_samples': 0}
+    n_features: int = X.shape[1]
+    n_classes: int = int(y.max().item()) + 1
+    model: LogisticRegressionModel = LogisticRegressionModel(n_features, n_classes)
+    with torch.no_grad():
+        for name, param in model.model.named_parameters():
+            if name in client_weights:
+                param.copy_(client_weights[name])
+    for name, param in model.model.named_parameters():
+        if name in result_weights:
+            result_weights[name].copy_(param.detach())
+    criterion = torch.nn.CrossEntropyLoss()
+    for _epoch in range(epochs):
+        for param in model.model.parameters():
+            param.grad = None
+        loss: torch.Tensor = criterion(model.model(X), y)
+        if mu > 0.0:
+            prox_term: torch.Tensor = torch.tensor(0.0, requires_grad=True)
+            for name, param in model.model.named_parameters():
+                if name in global_weights:
+                    prox_term = prox_term + torch.sum((param - global_weights[name]) ** 2)
+            loss = loss + mu / 2.0 * prox_term
+        loss.backward()
+        with torch.no_grad():
+            for param in model.model.parameters():
+                if param.grad is not None:
+                    param -= lr * param.grad
+    with torch.no_grad():
+        for name, param in model.model.named_parameters():
+            if name in result_weights:
+                result_weights[name].copy_(param.detach())
+    return {'weights': result_weights, 'n_samples': X.shape[0]}
+
+def fedprox_aggregate(client_weights: list, client_sample_counts: list) -> dict:
+    """Aggregates client-updated weight dicts into a single global weight dict via weighted averaging, where each client's contribution is weighted by its sample count divided by the total number of samples. client_weights is a list of dicts, each mapping parameter names (e.g. 'weight', 'bias') to torch.Tensor values of matching shape across all clients. client_sample_counts is a list of ints of the same length as client_weights, giving the number of local samples each client contributed. Returns a dict with the same parameter keys as the client weight dicts, where each value is the weighted average tensor: sum_i (n_i / N) * w_i, where n_i is client_sample_counts[i], N = sum(client_sample_counts), and w_i is client_weights[i][key]. If client_weights is empty, returns an empty dict. If all client_sample_counts are zero, returns the unweighted average (uniform weights 1/K for each of K clients). If client_weights and client_sample_counts have different lengths, raises ValueError. Each inner dict in client_weights must have the same set of parameter keys."""
+    if len(client_weights) != len(client_sample_counts):
+        raise ValueError('client_weights and client_sample_counts must have the same length.')
+    if len(client_weights) == 0:
+        return {}
+    param_keys = client_weights[0].keys()
+    total_samples = sum(client_sample_counts)
+    aggregated: dict = {}
+    with torch.no_grad():
+        for key in param_keys:
+            if total_samples > 0:
+                weighted_sum = torch.zeros_like(client_weights[0][key], dtype=torch.float)
+                for i in range(len(client_weights)):
+                    weight = client_sample_counts[i] / total_samples
+                    weighted_sum += weight * client_weights[i][key]
+                aggregated[key] = weighted_sum
             else:
-                current_mu = max(current_mu - MU_ADAPTIVE_STEP, MU_ADAPTIVE_MIN)
-        prev_weights = global_weights.copy()
-        global_weights = new_global_weights
-        rounds_list.append(current_loss)
-    mean_gradient_norm = compute_mean_gradient_norm(weight_updates)
-    final_loss = next((x for x in reversed(rounds_list) if x < float('inf')), float('inf'))
-    return {'rounds': rounds_list, 'final_loss': final_loss, 'mean_gradient_norm': mean_gradient_norm, 'weight_variances': weight_variances, 'mu_trajectory': mu_trajectory}
+                uniform = torch.zeros_like(client_weights[0][key], dtype=torch.float)
+                k = len(client_weights)
+                for i in range(k):
+                    uniform += client_weights[i][key] / k
+                aggregated[key] = uniform
+    return aggregated

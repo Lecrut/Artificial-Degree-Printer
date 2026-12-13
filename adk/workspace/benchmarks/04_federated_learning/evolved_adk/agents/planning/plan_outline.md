@@ -116,3 +116,6 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
 }
 ```
 To read code instead of answering, return only `{"revision": {"need_source": ["<path>.py"]}}` (the single exception to the whole-object rule).
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When you declare a module's `provides` or a chapter plan, verify that every mechanism the thesis statement and hypothesis rely on appears as a named entry in `provides` with its full signature and that every metric named in `academic_blueprint.metrics` is documented in the return structure of the module the entrypoint depends on, and that the total number of sections across all chapters matches the lower bound for the document format, because the critic blocks the outline when a core mechanism has no callable promise, a return type lacks a documented schema for its consumers, or the section count falls below the format's minimum.

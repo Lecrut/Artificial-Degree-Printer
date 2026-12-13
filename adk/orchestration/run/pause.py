@@ -116,6 +116,38 @@ def comment_findings(
     return found, unplaced
 
 
+ROLE_CHARS = 200
+
+
+def module_roles(h: Any, figures: list[str]) -> dict[str, str]:
+    """What each code module of H does, for the triage: the figures module names the figures it draws, the entry the
+    outputs it writes. 01 of 13.12: "the figures look strange, horizontal lines" went to the writer of chapter 4, who
+    cannot change a figure; the triage had the bare module names only."""
+    if h is None:
+        return {}
+    plots, entry = h.plots(), h.entry()
+    outputs = sorted(m for e in h.edges.values() if e.type == "R" for m, role in e.members.items() if role == "O")
+    roles: dict[str, str] = {}
+    for v, vertex in sorted(h.vertices.items()):
+        if vertex.kind not in ("code", "entry"):
+            continue
+        what = " ".join(vertex.description.split())[:ROLE_CHARS]
+        if v == plots:
+            what = texts.draws_figures(figures) + " " + what
+        elif v == entry:
+            what = texts.runs_experiment(outputs) + " " + what
+        roles[v] = what.strip()
+    return roles
+
+
+def on_drawing_module(findings: list[dict[str, Any]], drawn: dict[str, str]) -> list[dict[str, Any]]:
+    """A finding the triage placed on a figure goes to the module that draws it, naming the figure."""
+    return [
+        {**f, "where": drawn[f["where"]], "problem": texts.on_figure(f["where"], str(f.get("problem") or ""))} if f.get("where") in drawn else f
+        for f in findings
+    ]
+
+
 def _parts(changes: list[dict[str, str]]) -> list[str]:
     """The sections (`3.2`) and chapter openings (`3`) the author changed, in order."""
     return sorted({c["section"] for c in changes}, key=lambda p: [int(n) for n in p.split(".")])
@@ -276,6 +308,7 @@ class PauseMixin:
     ) -> tuple[list[dict[str, Any]], int]:
         """(the findings the notes and comments give, how many parts the author asked to rename and the harness did)."""
         h = self._project_h()
+        drawn = h.figures() if h is not None else {}  # figure → the module that draws it (§LXX)
         payload = {
             "author_notes": notes,
             **({"author_comments": comments} if comments else {}),
@@ -285,7 +318,8 @@ class PauseMixin:
                 f"{c.rpartition('#ch')[2]}.{k}": h.vertices[s].description
                 for c in sorted(h.vertices) if h.vertices[c].kind == "chapter" for k, s in enumerate(h.sections_of(c), 1)
             } if h else {},
-            "modules": sorted(modules),
+            "modules": {m: role for m, role in module_roles(h, sorted(drawn)).items() if m in modules},
+            **({"figures": drawn} if drawn else {}),
         }
         answer = self._call_agent(self.agents_dir / "verification" / "author_feedback_triage.md", payload, model_tier="LRM", provider=self.provider)
         output = answer.get("output") if answer.get("status") == "ok" and isinstance(answer.get("output"), dict) else {}
@@ -294,8 +328,9 @@ class PauseMixin:
         guidance = self._keep_author_guidance(output.get("guidance") if isinstance(output.get("guidance"), list) else [])
         ids = {c["id"] for c in comments}
         on_notes = [f for f in raw if not (isinstance(f, dict) and str(f.get("comment") or "") in ids)]
-        found = review_findings({"findings": on_notes}, chapters, modules)[1] if notes else []
-        on_comments, unplaced = comment_findings(raw, comments, chapters, modules)
+        found = review_findings({"findings": on_notes}, chapters, modules | set(drawn))[1] if notes else []
+        on_comments, unplaced = comment_findings(raw, comments, chapters, modules | set(drawn))
+        found, on_comments = on_drawing_module(found, drawn), on_drawing_module(on_comments, drawn)
         if unplaced:
             self._author_notes = getattr(self, "_author_notes", []) + unplaced
             self.logger.log_event("AUTHOR_NOTES_UNPLACED", notes=unplaced)

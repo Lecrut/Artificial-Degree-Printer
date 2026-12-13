@@ -85,4 +85,5 @@ Optional in any form: `"contract_change": {"reason": "<why a contracted signatur
 Do not include conversational filler or explanatory prose outside the JSON object.
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a docstring or stub comment describes a specific edge-case behaviour (e.g. 'when no participants are active, carry forward the previous loss'), implement that exact logic in the code body rather than letting a natural variable value or fallback silently produce a different result, because the planned interface's docstring is the authoritative contract the tests and downstream code rely on.
+- **RULE**: When a planned interface specifies what value or object to pass to a function, pass exactly that value as the contract describes, because the plan is the specification and a clone, wrapper or transformation the plan did not ask for is a deviation that tests may not catch.
+- **RULE**: When loading a state dict into a freshly constructed model, instantiate the model with the exact tensor shapes the state dict keys expect (inspect the state dict's shapes or the original model's definition), because a model whose layers default to zero-element dimensions (e.g. passing only one argument to nn.Linear) will produce parameters that cannot be matched against the incoming weights.

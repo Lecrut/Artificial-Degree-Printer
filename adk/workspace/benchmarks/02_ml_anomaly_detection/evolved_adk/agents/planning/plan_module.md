@@ -63,3 +63,12 @@ Return strictly one JSON object, no text outside it:
   "needs": {}
 }
 ```
+
+---
+
+## CONSOLIDATED EVOLUTIONARY INVARIANTS
+- **INVARIANT**: When two modules exchange the same concept, read the dependency's accepted interface for the exact return type and either declare your parameter with that type or document who converts between representations and how, because an implicit encoding boundary leaves neither side able to resolve a type mismatch.
+- **INVARIANT**: When a docstring describes a function call, quote the actual parameter names and types from the declared signature rather than paraphrasing them, and when correcting any signature or type annotation, update every docstring that references it so the two always agree, because a docstring carrying old phrasing reintroduces the mismatch the correction was meant to remove.
+- **INVARIANT**: When a signature diverges from the outline's provides declaration, reconcile them before returning — treat the outline as canonical after finalising — so that consumers have a single authoritative contract to import against.
+
+## LEARNED RULES AND CONSTRAINTS

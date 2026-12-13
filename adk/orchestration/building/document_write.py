@@ -14,7 +14,8 @@ from adk.core.models import read_json_state
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import MaterializationError
 from adk.tools.building import edit_document_section
-from adk.tools.building.doc_editor import _extract_canonical_chapter_num, _extract_subsection_nums, split_section_title
+from adk.tools.building.doc_editor import _extract_canonical_chapter_num, _extract_subsection_nums, section_span, split_section_title
+from adk.tools.building.paragraphs import apply_paragraph_edits, is_paragraph_edit, unmarked
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, ABSTRACT_KEYS
 
 _NUMBERED = re.compile(
@@ -72,33 +73,52 @@ def _misplaced_section(title: str, chapters: list[Any]) -> str:
 _HEADING_LINE = re.compile(r"^#{2,}\s+.*$", re.MULTILINE)
 
 
-def apply_text_edits(text: str, edits: list[Any]) -> tuple[str, list[str]]:
-    """F2 (§LVII.6): `text` with each `{find, replace}` applied in turn, and why any could not be. `find` must occur
-    exactly once in the text as it stands, and a heading it holds must stay in `replace` (a lost `## ` heading merged
-    two chapters). One problem rejects the whole answer, so a partly applied repair is never saved."""
+def apply_text_edits(text: str, edits: list[Any], part: str = "") -> tuple[str, list[str]]:
+    """F2 (§LVII.6): `text` with each edit applied in turn, and why any could not be. One problem rejects the whole
+    answer, so a partly applied repair is never saved.
+    - `{paragraph | after, text}` (§LXX): by the numbers the writer saw in its section (`tools.building.paragraphs`);
+    - `{find, replace}`: `find` must occur exactly once, and a heading it holds must stay in `replace` (a lost `## `
+      heading merged two chapters). The marks `[¶n]` the writer copied are ignored.
+    `part` (`4.1`, or `4`): the edits apply only there, where the task's call works; a pointer quoted alone occurred
+    twice in the thesis and failed, though once in its section (01 of 13.12: 76 such rejections)."""
+    span = section_span(text, part) if part else None
+    start, end = span or (0, len(text))
+    section = text[start:end]
+    by_number = [(i, e) for i, e in enumerate(edits, 1) if is_paragraph_edit(e)]
     problems: list[str] = []
+    if by_number and span is None:
+        problems += [texts.paragraph_edit_without_section(i) for i, _ in by_number]
+    elif by_number:
+        section, problems = apply_paragraph_edits(section, by_number)
     for i, edit in enumerate(edits, 1):
-        find = edit.get("find") if isinstance(edit, dict) else None
-        replace = edit.get("replace") if isinstance(edit, dict) else None
-        if not isinstance(find, str) or not find.strip() or not isinstance(replace, str):
+        if is_paragraph_edit(edit):
+            continue
+        find = unmarked(edit["find"]) if isinstance(edit, dict) and isinstance(edit.get("find"), str) else None
+        replace = unmarked(edit["replace"]) if isinstance(edit, dict) and isinstance(edit.get("replace"), str) else None
+        if not find or not find.strip() or replace is None:
             problems.append(texts.text_edit_malformed(i))
             continue
-        if (count := text.count(find)) != 1:
-            problems.append(texts.text_edit_not_unique(i, find, count))
+        if (count := section.count(find)) != 1:
+            problems.append(texts.text_edit_not_unique(i, find, count, span is not None))
             continue
         if lost := [h for h in _HEADING_LINE.findall(find) if h not in replace]:
             problems.append(texts.text_edit_drops_heading(i, lost[0]))
             continue
-        text = text.replace(find, replace, 1)
-    return text, problems
+        section = section.replace(find, replace, 1)
+    if span is not None:
+        where = f"section {part}" if "." in part else f"chapter {part}"
+        problems = [p.replace("in thesis.md", f"in {where}") for p in problems]
+    return text[:start] + section + text[end:], problems
 
 
 class DocumentWriteMixin:
     """Part of NeuroSymbolicOrchestrator (through WriteGateMixin); relies on the attributes set in its __init__."""
 
-    def _apply_document_output(self, node_path: str, llm_output: dict[str, Any], remember: Callable[[Path], None]) -> bool:
+    def _apply_document_output(
+        self, node_path: str, llm_output: dict[str, Any], remember: Callable[[Path], None], part: str = "",
+    ) -> bool:
         """Write the document parts of an answer; True when something was written. `remember` keeps the file's
-        content before the write, so a rejected answer restores it."""
+        content before the write, so a rejected answer restores it. `part`: the chapter or section the call works on."""
         materialized_any = False
         doc_target = self.workspace_dir / node_path if node_path.endswith((".md", ".tex")) else (self.workspace_dir / THESIS_FILE)
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
@@ -115,7 +135,7 @@ class DocumentWriteMixin:
                 title = sec.get("section_title") or sec.get("title")
                 body = sec.get("section_content") or sec.get("content")
                 if title and isinstance(body, str) and body.strip():
-                    title, body = split_section_title(str(title), body)
+                    title, body = split_section_title(str(title), unmarked(body))
                     placed.append((_numbered_chapter_title(title, chapters), body))
         if misplaced := [p for title, _ in placed if (p := _misplaced_section(title, chapters))]:
             raise MaterializationError(" ".join(misplaced))  # nothing of the answer is written
@@ -131,8 +151,11 @@ class DocumentWriteMixin:
         if isinstance(edits, list) and edits and node_path.endswith((".md", ".tex")):
             remember(doc_target)
             current = doc_target.read_text(encoding="utf-8") if doc_target.exists() else ""
-            known = [{**e, "replace": self._known_citations_only(e["replace"])} if isinstance(e, dict) and isinstance(e.get("replace"), str) else e for e in edits]
-            edited, problems = apply_text_edits(current, known)
+            known = [
+                {**e, **{k: self._known_citations_only(e[k]) for k in ("replace", "text") if isinstance(e.get(k), str)}} if isinstance(e, dict) else e
+                for e in edits
+            ]
+            edited, problems = apply_text_edits(current, known, part)
             if problems:
                 raise MaterializationError(texts.text_edits_rejected(problems))  # nothing of the answer is written
             doc_target.write_text(edited, encoding="utf-8")

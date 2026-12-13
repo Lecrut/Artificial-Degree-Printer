@@ -19,11 +19,13 @@ from adk.hypergraph import save
 from adk.hypergraph.model import section_id
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import _RunState
+from adk.tools.building.doc_editor import section_span
 
 AUTHOR_RETRIES = 1  # runs of a failed author task before it is reported as not applied
 RETRY_SUFFIX = "_AGAIN"
 GUIDANCE_FILE = "author_guidance.json"  # in state/: the author's standing preferences, in their words
 GUIDANCE_CHARS = 500
+CHECKED_TEXT_CHARS = 20_000  # of the revised text the author request critic reads
 _OPEN = ("TODO", "WAITING")
 _PART = re.compile(r"(\d+)(?:\.(\d+))?")
 _TITLE_PREFIX = re.compile(r"^\s*(?:#+\s*)?(?:(?:rozdzia[łl]|chapter)\s+\d+\s*[:.\-–—]?\s*|\d+(?:\.\d+)*\.?\s+)", re.IGNORECASE)
@@ -214,3 +216,29 @@ class AuthorRequestsMixin:
             return
         self._author_notes = getattr(self, "_author_notes", []) + [texts.author_request_not_applied(str(task.get("description") or ""))]
         self.logger.log_event("AUTHOR_REQUEST_NOT_APPLIED", task_id=task.get("task_id"), node=task.get("target_node"), issues=issues)
+
+    def _author_request_unmet(self, task: dict[str, Any]) -> list[str]:
+        """The author request critic on a revision of the author's request that passed every other check (§LXX): a
+        comment or a note was taken as done when the text passed, whatever it said. The author's own words (`author_changes`)
+        are checked by code at the write already. One finding when the text does not do what was asked; none when it
+        does or the critic did not answer."""
+        thesis = self.workspace_dir / THESIS_FILE
+        chapter = str(task.get("target_node") or "").rpartition("#ch")[2]
+        if not task.get("by_author") or task.get("author_changes") or not chapter.isdigit() or not thesis.is_file():
+            return []
+        text = thesis.read_text(encoding="utf-8", errors="replace")
+        parts = [f"{chapter}.{k}" for k in task.get("revise_sections") or []] or [chapter]
+        spans = [span for part in parts if (span := section_span(text, part))]
+        payload = {
+            "request": texts.author_request_words(str(task.get("description") or "")),
+            **({"passage": task["passage"]} if task.get("passage") else {}),
+            "text": "\n\n".join(text[s:e] for s, e in spans)[:CHECKED_TEXT_CHARS],
+        }
+        answer = self._call_agent(self.agents_dir / "verification" / "author_request_critic.md", payload, model_tier="LRM", provider=self.provider)
+        output = answer.get("output") if answer.get("status") == "ok" and isinstance(answer.get("output"), dict) else None
+        if output is None or not isinstance(output.get("applied"), bool):
+            self.logger.log_event("AUTHOR_REQUEST_UNCHECKED", task_id=task.get("task_id"))
+            return []
+        missing = str(output.get("missing") or "").strip()
+        self.logger.log_event("AUTHOR_REQUEST_CHECKED", task_id=task.get("task_id"), applied=output["applied"], missing=missing[:500])
+        return [] if output["applied"] else [texts.author_request_unmet(missing)]

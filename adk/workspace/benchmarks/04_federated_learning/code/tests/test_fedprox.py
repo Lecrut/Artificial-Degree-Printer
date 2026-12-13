@@ -1,186 +1,153 @@
-import numpy as np
 import pytest
-from fedprox import run_fedprox
-from academic_blueprint import N_CLIENTS, N_FEATURES, ROUNDS, LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE, MU_FIXED, MU_ADAPTIVE_INITIAL, MU_ADAPTIVE_MIN, MU_ADAPTIVE_MAX, MU_ADAPTIVE_STEP, GRADIENT_NORM_THRESHOLD
+import torch
 
-def make_client_data(n_clients=N_CLIENTS, n_features=N_FEATURES, n_classes=3, n_samples=30, seed=42):
-    """Create synthetic non-IID client data for testing."""
-    rng = np.random.RandomState(seed)
-    client_data = []
-    for _ in range(n_clients):
-        X = rng.randn(n_samples, n_features).astype(np.float64)
-        y = rng.randint(0, n_classes, size=n_samples).astype(np.int64)
-        client_data.append({'X': X, 'y': y})
-    return client_data
+from fedprox import fedprox_local_train, fedprox_aggregate
+from logistic_model import LogisticRegressionModel
 
-def validate_result_structure(result):
-    """Validate that result dict has correct structure and types."""
-    assert isinstance(result, dict)
-    expected_keys = {'rounds', 'final_loss', 'mean_gradient_norm', 'weight_variances', 'mu_trajectory'}
-    assert set(result.keys()) == expected_keys
-    assert isinstance(result['rounds'], list)
-    assert len(result['rounds']) == ROUNDS
-    for loss in result['rounds']:
-        assert isinstance(loss, (int, float))
-        assert loss >= 0
-    assert isinstance(result['final_loss'], (int, float))
-    assert result['final_loss'] >= 0
-    assert isinstance(result['mean_gradient_norm'], (int, float))
-    assert result['mean_gradient_norm'] >= 0
-    assert isinstance(result['weight_variances'], list)
-    for var in result['weight_variances']:
-        assert isinstance(var, (int, float))
-        assert var >= 0
-    assert isinstance(result['mu_trajectory'], list)
-    assert len(result['mu_trajectory']) == ROUNDS
-    for mu in result['mu_trajectory']:
-        assert isinstance(mu, (int, float))
-        assert mu >= 0
 
-def test_run_fedprox_fixed_mu_stays_constant():
-    """Test that when adaptive=False, mu equals MU_FIXED in all rounds."""
-    client_data = make_client_data()
-    result = run_fedprox(client_data, straggler_prob=0.0, seed=123, adaptive=False)
-    validate_result_structure(result)
-    for mu_val in result['mu_trajectory']:
-        assert np.isclose(mu_val, MU_FIXED), f'Expected mu={MU_FIXED}, got {mu_val}'
+def _make_simple_data(seed=0, n=20, n_features=3):
+    g = torch.Generator().manual_seed(seed)
+    X = torch.randn(n, n_features, generator=g)
+    y = torch.randint(0, 2, (n,), generator=g)
+    return X, y
 
-def test_run_fedprox_adaptive_mu_respects_bounds():
-    """Test that adaptive mu stays within [MU_ADAPTIVE_MIN, MU_ADAPTIVE_MAX]."""
-    client_data = make_client_data()
-    result = run_fedprox(client_data, straggler_prob=0.0, seed=456, adaptive=True)
-    validate_result_structure(result)
-    assert np.isclose(result['mu_trajectory'][0], MU_ADAPTIVE_INITIAL), f"Initial mu should be {MU_ADAPTIVE_INITIAL}, got {result['mu_trajectory'][0]}"
-    for mu_val in result['mu_trajectory']:
-        assert mu_val >= MU_ADAPTIVE_MIN - 1e-10, f'mu {mu_val} below minimum {MU_ADAPTIVE_MIN}'
-        assert mu_val <= MU_ADAPTIVE_MAX + 1e-10, f'mu {mu_val} above maximum {MU_ADAPTIVE_MAX}'
 
-def test_run_fedprox_deterministic_same_seed():
-    """Test that two calls with identical arguments produce identical results."""
-    client_data = make_client_data()
-    straggler_prob = 0.3
-    seed = 789
-    result1 = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=True)
-    result2 = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=True)
-    validate_result_structure(result1)
-    validate_result_structure(result2)
-    assert np.allclose(result1['rounds'], result2['rounds'], rtol=1e-10, atol=1e-12), 'rounds should be identical for same seed'
-    assert np.isclose(result1['final_loss'], result2['final_loss'], rtol=1e-10, atol=1e-12), 'final_loss should be identical for same seed'
-    assert np.isclose(result1['mean_gradient_norm'], result2['mean_gradient_norm'], rtol=1e-10, atol=1e-12), 'mean_gradient_norm should be identical for same seed'
-    assert np.allclose(result1['weight_variances'], result2['weight_variances'], rtol=1e-10, atol=1e-12), 'weight_variances should be identical for same seed'
-    assert np.allclose(result1['mu_trajectory'], result2['mu_trajectory'], rtol=1e-10, atol=1e-12), 'mu_trajectory should be identical for same seed'
+def _make_weights(n_features=3, n_classes=2):
+    """Build client_weights by loading a LogisticRegressionModel's state.
 
-def test_run_fedprox_different_seeds_produce_different_results():
-    """Test that different seeds produce different participant selections/results."""
-    client_data = make_client_data()
-    straggler_prob = 0.5
-    result1 = run_fedprox(client_data, straggler_prob=straggler_prob, seed=100, adaptive=False)
-    result2 = run_fedprox(client_data, straggler_prob=straggler_prob, seed=200, adaptive=False)
-    validate_result_structure(result1)
-    validate_result_structure(result2)
-    losses_differ = not np.allclose(result1['rounds'], result2['rounds'], rtol=1e-06, atol=1e-08)
-    mu_trajectories_differ = not np.allclose(result1['mu_trajectory'], result2['mu_trajectory'], rtol=1e-06, atol=1e-08)
-    assert losses_differ or mu_trajectories_differ, 'Different seeds should produce at least some different results'
-
-def test_run_fedprox_all_stragglers_returns_inf_loss():
-    """Test that when all clients are stragglers, final_loss is inf and lists are zeros."""
-    client_data = make_client_data()
-    straggler_prob = 1.0
-    seed = 999
-    result = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=False)
-    assert isinstance(result, dict)
-    assert np.isinf(result['final_loss']), f"Expected inf final_loss, got {result['final_loss']}"
-    assert isinstance(result['rounds'], list)
-    assert all((loss == 0 for loss in result['rounds'])), f"Expected all zeros in rounds when all stragglers: {result['rounds']}"
-    assert isinstance(result['weight_variances'], list)
-    assert all((var == 0 for var in result['weight_variances'])), f"Expected all zeros in weight_variances: {result['weight_variances']}"
-    assert np.isclose(result['mean_gradient_norm'], 0.0), f"Expected mean_gradient_norm=0.0, got {result['mean_gradient_norm']}"
-
-def test_run_fedprox_empty_client_data_returns_inf_loss():
-    """Test that empty client_data returns final_loss=inf with appropriate metrics."""
-    client_data = []
-    straggler_prob = 0.0
-    seed = 111
-    result = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=False)
-    assert isinstance(result, dict)
-    assert np.isinf(result['final_loss']), f"Expected inf final_loss for empty data, got {result['final_loss']}"
-    assert isinstance(result['rounds'], list)
-    assert len(result['rounds']) == ROUNDS
-    assert all((np.isinf(loss) for loss in result['rounds'])), f"Expected all inf in rounds for empty data: {result['rounds']}"
-    assert isinstance(result['weight_variances'], list)
-    assert all((var == 0 for var in result['weight_variances'])), f'Expected all zeros in weight_variances for empty data'
-    assert np.isclose(result['mean_gradient_norm'], 0.0), f'Expected mean_gradient_norm=0.0 for empty data'
-
-def test_run_fedprox_zero_sample_clients_returns_inf_loss():
-    """Test that all clients with zero samples returns final_loss=inf."""
-    client_data = []
-    for _ in range(N_CLIENTS):
-        X = np.empty((0, N_FEATURES), dtype=np.float64)
-        y = np.empty((0,), dtype=np.int64)
-        client_data.append({'X': X, 'y': y})
-    straggler_prob = 0.0
-    seed = 222
-    result = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=False)
-    assert isinstance(result, dict)
-    assert np.isinf(result['final_loss']), f"Expected inf final_loss for zero samples, got {result['final_loss']}"
-
-def test_run_fedprox_adaptive_mu_changes_with_training():
-    """Test that adaptive mu actually changes during training (not constant).
-    
-    This ensures the adaptive logic is being exercised, not just returning
-    the initial value unchanged.
+    The interface says client_weights are 'loaded into a working
+    LogisticRegressionModel before training begins', so we create the model
+    first and extract its state_dict to guarantee matching parameter shapes.
     """
-    client_data = make_client_data(n_samples=50, n_classes=3, seed=333)
-    straggler_prob = 0.0
-    seed = 444
-    result = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=True)
-    validate_result_structure(result)
-    mu_vals = result['mu_trajectory']
-    all_same = all((np.isclose(mu_vals[0], mu, rtol=1e-10, atol=1e-12) for mu in mu_vals))
-    assert not all_same, f'Adaptive mu should change during training but all values are {mu_vals[0]}'
+    model = LogisticRegressionModel(n_features=n_features, n_classes=n_classes)
+    return {k: v.clone() for k, v in model.model.state_dict().items()}
 
-def test_run_fedprox_loss_decreases_with_training():
-    """Test that cross-entropy loss generally decreases over rounds.
-    
-    While individual rounds might increase, the overall trend should be
-    decreasing from first to last round.
-    """
-    client_data = make_client_data(n_samples=40, n_classes=3, seed=555)
-    straggler_prob = 0.0
-    seed = 666
-    result = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=False)
-    validate_result_structure(result)
-    initial_loss = result['rounds'][0]
-    final_loss = result['final_loss']
-    assert final_loss < initial_loss, f"Loss should decrease from {initial_loss} to {final_loss} but didn't"
 
-def test_run_fedprox_partial_straggler_prob_works():
-    """Test that run_fedprox works with intermediate straggler probability."""
-    client_data = make_client_data()
-    straggler_prob = 0.3
-    seed = 777
-    result = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=True)
-    validate_result_structure(result)
-    assert not np.isinf(result['final_loss']), 'Should not be inf when some clients participate'
-    assert result['final_loss'] >= 0, 'final_loss should be non-negative'
+# --- fedprox_local_train tests ---
 
-def test_run_fedprox_weight_variances_are_non_negative():
-    """Test that weight_variances are all non-negative (variance property)."""
-    client_data = make_client_data()
-    straggler_prob = 0.2
-    seed = 888
-    result = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=False)
-    validate_result_structure(result)
-    for i, var in enumerate(result['weight_variances']):
-        assert var >= 0, f'weight_variances[{i}] = {var} is negative'
 
-def test_run_fedprox_mean_gradient_norm_is_finite():
-    """Test that mean_gradient_norm is finite and non-negative."""
-    client_data = make_client_data()
-    straggler_prob = 0.0
-    seed = 999
-    result = run_fedprox(client_data, straggler_prob=straggler_prob, seed=seed, adaptive=True)
-    validate_result_structure(result)
-    assert not np.isnan(result['mean_gradient_norm']), 'mean_gradient_norm should not be NaN'
-    assert not np.isinf(result['mean_gradient_norm']), 'mean_gradient_norm should not be inf'
-    assert result['mean_gradient_norm'] >= 0, f"mean_gradient_norm should be non-negative, got {result['mean_gradient_norm']}"
+class TestFedproxLocalTrain:
+    def test_returns_dict_with_required_keys(self):
+        X, y = _make_simple_data()
+        cw = _make_weights()
+        gw = _make_weights()
+        result = fedprox_local_train(X, y, cw, gw, mu=0.1, lr=0.01, epochs=2, seed=42)
+        assert isinstance(result, dict)
+        assert "weights" in result
+        assert "n_samples" in result
+
+    def test_n_samples_matches_input_shape(self):
+        X, y = _make_simple_data(n=15)
+        cw = _make_weights()
+        gw = _make_weights()
+        result = fedprox_local_train(X, y, cw, gw, mu=0.1, lr=0.01, epochs=1, seed=7)
+        assert result["n_samples"] == 15
+
+    def test_empty_input_returns_copy(self):
+        X = torch.empty(0, 3)
+        y = torch.empty(0, dtype=torch.long)
+        cw = _make_weights()
+        gw = _make_weights()
+        result = fedprox_local_train(X, y, cw, gw, mu=0.1, lr=0.01, epochs=5, seed=1)
+        assert result["n_samples"] == 0
+        assert torch.equal(result["weights"]["weight"], cw["weight"])
+        assert torch.equal(result["weights"]["bias"], cw["bias"])
+
+    def test_determinism_same_seed(self):
+        X, y = _make_simple_data()
+        cw = _make_weights()
+        gw = _make_weights()
+        r1 = fedprox_local_train(X, y, cw, gw, mu=0.1, lr=0.01, epochs=3, seed=99)
+        r2 = fedprox_local_train(X, y, cw, gw, mu=0.1, lr=0.01, epochs=3, seed=99)
+        for key in cw:
+            assert torch.allclose(r1["weights"][key], r2["weights"][key])
+
+    def test_proximal_term_pulls_toward_global(self):
+        """With large mu and client_weights far from global_weights, result is closer to global."""
+        X, y = _make_simple_data(n=30, seed=5)
+        n_features = 3
+        n_classes = 2
+        # Start client far from global
+        cw = {"weight": torch.ones(n_classes, n_features) * 5.0,
+              "bias": torch.ones(n_classes) * 5.0}
+        gw = {"weight": torch.zeros(n_classes, n_features),
+              "bias": torch.zeros(n_classes)}
+        # Small mu
+        result_low = fedprox_local_train(X, y, cw, gw, mu=0.001, lr=0.1, epochs=5, seed=1)
+        # Large mu
+        result_high = fedprox_local_train(X, y, cw, gw, mu=10.0, lr=0.1, epochs=5, seed=1)
+        # With large mu, weights should remain closer to global
+        dist_low = sum((result_low["weights"][k] - gw[k]).abs().sum().item() for k in gw)
+        dist_high = sum((result_high["weights"][k] - gw[k]).abs().sum().item() for k in gw)
+        assert dist_high < dist_low
+
+    def test_weights_are_changed_after_training(self):
+        """Training should modify weights (not return the same values)."""
+        X, y = _make_simple_data(n=30, seed=3)
+        cw = _make_weights()
+        gw = _make_weights()
+        original_w = cw["weight"].clone()
+        result = fedprox_local_train(X, y, cw, gw, mu=0.01, lr=0.1, epochs=5, seed=10)
+        assert not torch.allclose(result["weights"]["weight"], original_w)
+
+
+# --- fedprox_aggregate tests ---
+
+
+class TestFedProxAggregate:
+    def test_empty_input_returns_empty_dict(self):
+        result = fedprox_aggregate([], [])
+        assert result == {}
+
+    def test_weighted_average_single_client(self):
+        """With one client, result equals that client's weights."""
+        w = {"weight": torch.tensor([1.0, 2.0]), "bias": torch.tensor([0.5])}
+        result = fedprox_aggregate([w], [10])
+        assert torch.allclose(result["weight"], w["weight"])
+        assert torch.allclose(result["bias"], w["bias"])
+
+    def test_weighted_average_two_clients(self):
+        """Weighted average with 2 clients respects proportions."""
+        w1 = {"weight": torch.tensor([1.0, 0.0]), "bias": torch.tensor([0.0])}
+        w2 = {"weight": torch.tensor([0.0, 1.0]), "bias": torch.tensor([1.0])}
+        # 1 client with 3 samples, 2 clients with 1 sample => weights 3/4, 1/4
+        result = fedprox_aggregate([w1, w2], [3, 1])
+        expected_w = (3.0 / 4.0) * w1["weight"] + (1.0 / 4.0) * w2["weight"]
+        expected_b = (3.0 / 4.0) * w1["bias"] + (1.0 / 4.0) * w2["bias"]
+        assert torch.allclose(result["weight"], expected_w)
+        assert torch.allclose(result["bias"], expected_b)
+
+    def test_all_zero_counts_returns_unweighted_average(self):
+        """When all counts are zero, falls back to uniform average."""
+        w1 = {"weight": torch.tensor([2.0, 4.0]), "bias": torch.tensor([1.0])}
+        w2 = {"weight": torch.tensor([0.0, 2.0]), "bias": torch.tensor([3.0])}
+        result = fedprox_aggregate([w1, w2], [0, 0])
+        expected_w = (w1["weight"] + w2["weight"]) / 2.0
+        expected_b = (w1["bias"] + w2["bias"]) / 2.0
+        assert torch.allclose(result["weight"], expected_w)
+        assert torch.allclose(result["bias"], expected_b)
+
+    def test_length_mismatch_raises_value_error(self):
+        w1 = {"weight": torch.tensor([1.0]), "bias": torch.tensor([0.0])}
+        w2 = {"weight": torch.tensor([2.0]), "bias": torch.tensor([1.0])}
+        with pytest.raises(ValueError):
+            fedprox_aggregate([w1, w2], [5])
+
+    def test_aggregate_preserves_keys(self):
+        w1 = {"weight": torch.tensor([1.0, 2.0]), "bias": torch.tensor([0.5])}
+        w2 = {"weight": torch.tensor([3.0, 4.0]), "bias": torch.tensor([1.5])}
+        result = fedprox_aggregate([w1, w2], [5, 5])
+        assert set(result.keys()) == {"weight", "bias"}
+
+    def test_three_clients_proportional_weights(self):
+        """Verify aggregation over 3 clients with different sample counts."""
+        w1 = {"weight": torch.tensor([10.0, 0.0]), "bias": torch.tensor([1.0])}
+        w2 = {"weight": torch.tensor([0.0, 10.0]), "bias": torch.tensor([2.0])}
+        w3 = {"weight": torch.tensor([5.0, 5.0]), "bias": torch.tensor([3.0])}
+        counts = [1, 2, 7]
+        total = sum(counts)
+        result = fedprox_aggregate([w1, w2, w3], counts)
+        expected_w = (1.0 / total) * w1["weight"] + (2.0 / total) * w2["weight"] + (7.0 / total) * w3["weight"]
+        expected_b = (1.0 / total) * w1["bias"] + (2.0 / total) * w2["bias"] + (7.0 / total) * w3["bias"]
+        assert torch.allclose(result["weight"], expected_w)
+        assert torch.allclose(result["bias"], expected_b)

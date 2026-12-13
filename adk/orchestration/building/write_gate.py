@@ -61,6 +61,7 @@ class WriteGateMixin(DocumentWriteMixin):
         node_path: str,
         llm_output: dict[str, Any],
         writer: dict[str, Any] | None = None,
+        part: str = "",
     ) -> None:
         """Write a builder's output to the workspace. Accepted shapes are listed in OUTPUT_SCHEMA; an answer that
         carries content in none of them is an error returned to the agent, never a silent no-op.
@@ -68,10 +69,11 @@ class WriteGateMixin(DocumentWriteMixin):
         An answer is applied as a whole or not at all: a failed symbol edit or a breach of the specification σ
         restores every file the answer touched and raises MaterializationError.
         `writer` (`{agent, task_id}`) is remembered on every node written, so a later failure in that file is
-        charged to its author, not to whichever task happened to run the verification (R5)."""
+        charged to its author, not to whichever task happened to run the verification (R5). `part` (`4.1`, `4`): the
+        chapter or section of thesis.md the call works on; a writer's edits apply there."""
         originals: dict[Path, str | None] = {}
         try:
-            self._apply_builder_output(node_path, llm_output, originals, str((writer or {}).get("agent") or ""))
+            self._apply_builder_output(node_path, llm_output, originals, str((writer or {}).get("agent") or ""), part)
             self._enforce_spec_on_write(originals, llm_output)  # σ in the project hypergraph is the contract (A5)
             self._reject_undefined_names(originals)
             self._reject_escaped_newlines(originals)
@@ -209,7 +211,7 @@ class WriteGateMixin(DocumentWriteMixin):
             )
 
     def _apply_builder_output(
-        self, node_path: str, llm_output: dict[str, Any], originals: dict[Path, str | None], agent: str = ""
+        self, node_path: str, llm_output: dict[str, Any], originals: dict[Path, str | None], agent: str = "", part: str = "",
     ) -> None:
         materialized_any = False
         ws_root = self.workspace_dir.resolve()
@@ -387,7 +389,7 @@ class WriteGateMixin(DocumentWriteMixin):
                 {"type": "CODER_TEST_WRITE_SKIPPED", "node": node_path, "agent": agent, "files": sorted(set(role_skipped))}
             )
 
-        if self.include_docs and self._apply_document_output(node_path, llm_output, _remember):
+        if self.include_docs and self._apply_document_output(node_path, llm_output, _remember, part):
             materialized_any = True
 
         # An agent that returned content which landed nowhere has not done its task. Saying nothing here made a

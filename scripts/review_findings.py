@@ -1,5 +1,6 @@
 """The final review of each benchmark task, round by round: how many findings, of which kind, and how many of them are
-errors of the language (`language_error`, 13.12) — to compare runs by numbers, not by reading the theses.
+errors of the language (`language_error`, 13.12) and how many of those the harness dropped as empty (§LXX) — to
+compare runs by numbers, not by reading the theses.
 
 A round's findings are the `THESIS_REVIEWED` event of the task's `events.jsonl`: those still open from the round before,
 and the new ones by who gave them (`source`: `thesis_reviewer` or `redteam_critic_guard`). Kind and source are logged
@@ -61,7 +62,15 @@ def report(label: str, runs: dict[str, list[dict]], examples: int) -> None:
             continue
         print(f"{task}:")
         before: set = set()
-        for r in rounds:
+        # Language findings the harness dropped as empty before each round's verdict (`LANGUAGE_FINDINGS_DROPPED`, §LXX).
+        dropped, pending = [], Counter()
+        for e in events:
+            if e.get("event") == "LANGUAGE_FINDINGS_DROPPED":
+                pending.update(f.get("dropped", "?") for f in e.get("findings") or [])
+            elif e.get("event") == "THESIS_REVIEWED":
+                dropped.append(pending)
+                pending = Counter()
+        for r, gone in zip(rounds, dropped):
             findings = r.get("findings") or []
             kinds = Counter(_kind(f) for f in findings)
             language = [f for f in findings if _kind(f) == LANGUAGE]
@@ -72,6 +81,8 @@ def report(label: str, runs: dict[str, list[dict]], examples: int) -> None:
             print(f"  runda {r.get('round')}: {len(findings)} uwag ({verdict}), językowych {len(language)}"
                   f" | {', '.join(f'{k} {n}' for k, n in kinds.most_common())}")
             print(f"    z poprzedniej rundy {carried}, nowe: {', '.join(f'{k} {n}' for k, n in sources.most_common()) or '0'}")
+            if gone:
+                print(f"    językowe odrzucone przez harness: {sum(gone.values())} ({', '.join(f'{k} {n}' for k, n in gone.most_common())})")
             before = {f.get("id") for f in findings}
             if sections:
                 print(f"    język wg podrozdziału: {', '.join(f'{s}: {n}' for s, n in sorted(sections.items()))}")
