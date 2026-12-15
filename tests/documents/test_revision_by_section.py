@@ -11,6 +11,7 @@ import pytest
 
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.building.builder import sections_named
+from adk.orchestration.building.document_write import apply_text_edits
 from tests.documents.test_chapters_written_by_section import _writer_orch
 
 
@@ -70,6 +71,29 @@ def test_a_repair_naming_no_section_asks_for_the_changed_sections_only(tmp_path:
                                 "assigned_agent": "seed_writer", "repair_of": "T1"}, "SML")
 
     assert len(calls) == 1 and texts.REVISE_CHANGED_SECTIONS_ONLY.strip() in calls[0]["task"]["description"]
+    # The chapter's paragraphs are numbered for it (§LXXII): the repairs of 02 of 13.12 answered by number without any.
+    assert "[¶1] Wprowadzenie." in calls[0]["existing_content"] and "[¶2] ### 1.1 Problem" in calls[0]["existing_content"]
+
+
+def test_a_chapter_edited_by_number_in_a_whole_chapter_repair(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    orch, _calls = _writer_orch(tmp_path, monkeypatch)
+    _written(orch)
+    monkeypatch.setattr(orch, "_call_agent", lambda _md, _payload, **_k: {"output": {"edits": [{"paragraph": 5, "text": "Nowy cel."}]}})
+
+    orch._execute_builder_step({"task_id": "T1_FIX1", "target_node": "thesis.md#ch1", "description": "Fix chapter 1",
+                                "assigned_agent": "seed_writer", "repair_of": "T1"}, "SML")
+
+    thesis = (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8")
+    assert "### 1.2 Cel i teza\nNowy cel." in thesis and "Stary cel." not in thesis and "Stary problem." in thesis
+
+
+def test_a_writing_call_of_a_section_already_written_shows_its_numbers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """02 of 13.12 (R1_5): "write chapter 3" over a chapter already there; the writer answered by numbers it never saw."""
+    orch, calls = _writer_orch(tmp_path, monkeypatch)
+    _written(orch)
+    orch._execute_builder_step({"task_id": "T1", "target_node": "thesis.md#ch1", "description": "Chapter 1 (Wstęp) in thesis.md",
+                                "assigned_agent": "seed_writer"}, "SML")
+    assert "[¶1] Stary problem." in calls[0]["existing_content"]
 
 
 def test_a_repair_may_answer_with_edits_of_the_named_passages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -98,7 +122,8 @@ def test_edits_that_do_not_apply_leave_the_text_as_it_was_and_say_why(tmp_path: 
     cases = {
         "occurs 2 times": [{"find": "Stary", "replace": "Nowy"}],
         "is not in thesis.md": [{"find": "Brak takiego zdania.", "replace": "x"}],
-        "drops the heading": [{"find": "### 1.3 Układ\nStary układ.", "replace": "Nowy układ."}],
+        # a heading inside the passage (one opening it is kept, §LXXIII.2)
+        "drops the heading": [{"find": "Stary problem.\n\n### 1.2 Cel i teza", "replace": "Nowy problem."}],
         "needs 'find'": [{"replace": "x"}],
     }
     for reason, edits in cases.items():
@@ -119,7 +144,23 @@ def test_the_edits_of_a_section_call_apply_in_that_section_only(tmp_path: Path, 
     text = (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8")
     assert "### 1.3 Układ\nNowy układ." in text and "Stary problem." in text and "Stary cel." in text
     with pytest.raises(MaterializationError, match="is not in section 1.1"):
-        orch._materialize_workspace_artifact("thesis.md", {"edits": [{"find": "Stary cel.", "replace": "x"}]}, part="1.1")
+        orch._materialize_workspace_artifact("thesis.md", {"edits": [{"find": "Nie ma nigdzie.", "replace": "x"}]}, part="1.1")
+    # Not in the section of the call, but once elsewhere (a pointer of another chapter the findings named): there (§LXXII).
+    orch._materialize_workspace_artifact("thesis.md", {"edits": [{"find": "Stary cel.", "replace": "Nowy cel."}]}, part="1.1")
+    assert "Nowy cel." in (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8")
+
+
+def test_one_edit_not_wrapped_in_edits_is_taken(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """02 of 13.12: 12 answers `{"find", "replace"}` without `edits` were refused as of no known shape."""
+    orch, _calls = _writer_orch(tmp_path, monkeypatch)
+    _written(orch)
+    orch._materialize_workspace_artifact("thesis.md", {"find": "Stary problem.", "replace": "Nowy problem."}, part="1.1")
+    assert "Nowy problem." in (orch.workspace_dir / "thesis.md").read_text(encoding="utf-8")
+
+
+def test_a_paragraph_edit_without_numbers_is_told_to_find_instead():
+    out, problems = apply_text_edits("## Rozdział 1: A\n\nTekst.\n", [{"paragraph": 1, "text": "x"}])
+    assert out == "## Rozdział 1: A\n\nTekst.\n" and "shows no paragraph numbers" in problems[0] and '"find"' in problems[0]
 
 
 def test_an_authors_request_that_failed_is_rewritten_whole_the_second_time():

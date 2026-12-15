@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from adk.core.workspace_files import RESULTS_FILE
+from adk.tools.verification.results_format import normalize_results
 
 # The entrypoint is called WITHOUT arguments: every parameter (seed, number of runs, output path) is a symbol of
 # the workspace configuration and the function reads it itself. The harness runs the experiment, it does not
@@ -103,6 +104,13 @@ def execute_workspace_experiment(
     plan's figures function, called without arguments after a successful experiment (§XIII F2). `only_plots`: the
     experiment already ran (its results.csv was checked); run the figures function alone on it."""
     workspace = Path(workspace_dir).resolve()
+    if plots and entrypoint and not only_plots:
+        # The figures read results.csv as the harness left it (§LXXII: normalized), so they run after it, apart.
+        result = execute_workspace_experiment(workspace, timeout, entrypoint)
+        if not result.get("ok"):
+            return result
+        drawn = execute_workspace_experiment(workspace, timeout, entrypoint, plots, only_plots=True)
+        return {**drawn, **({"normalized": result["normalized"]} if result.get("normalized") else {})}
     env = os.environ.copy()
     env.pop("ADK_PLOTS", None)
     env.pop("ADK_ONLY_PLOTS", None)
@@ -157,4 +165,7 @@ def execute_workspace_experiment(
     log_path = workspace / "logs" / "experiment.log"
     logged = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
     error = "\n".join(part for part in (logged, proc.stdout, proc.stderr) if part and part.strip())
-    return {"ok": proc.returncode == 0, "skipped": False, "error": error.strip()}
+    # The harness puts the file into its contract where the rows say how (repetitions averaged, aggregates added, §LXXII):
+    # here, so every run of the experiment (the build's, the publication's) leaves the same shape.
+    normalized = normalize_results(pasted) if proc.returncode == 0 and not only_plots else []
+    return {"ok": proc.returncode == 0, "skipped": False, "error": error.strip(), **({"normalized": normalized} if normalized else {})}

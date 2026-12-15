@@ -219,7 +219,7 @@ EXPERIMENT_REDESIGNED = _EXPERIMENT_HEAD.format(imports="generate_dataset") + _E
     data="        X, y = generate_dataset(parameters.N_SAMPLES, parameters.N_CHANNELS, seed)"
 )
 
-# 02 of 21.11: a row per seed with an extra `seed` column. Caught by: the results contract (DATA_FAILED).
+# 02 of 21.11: a row per seed with an extra `seed` column. Since §LXXII the harness averages it (RESULTS_NORMALIZED).
 EXPERIMENT_ROW_PER_SEED = _EXPERIMENT_HEAD.format(imports="generate_dataset") + '''    rows = []
     for seed in parameters.RANDOM_SEEDS:
         X, y = generate_dataset(parameters.N_SAMPLES, parameters.N_CHANNELS, seed)
@@ -401,7 +401,7 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "plan:evaluation.py": [("interface_uses_undeclared",)],
     "baseline_zscore.py": [("coder_function_never_returns",)],
     "ensemble_rsd.py": [("coder_breaks_planned_signature",)],
-    "experiment_run.py@redesigned": [("experiment_imports_removed_name",), ("experiment_row_per_seed",), ("experiment_measures_zero",)],
+    "experiment_run.py@redesigned": [("experiment_imports_removed_name",), ("experiment_measures_zero",), ("experiment_row_per_seed",)],
     "plots_figure.py": [("coder_undefined_names",)],
     "tests/test_ensemble_rsd.py": [("tester_reads_private_attribute",)],
     "tests/test_baseline_zscore.py": [("tester_uses_undeclared_name",)],
@@ -484,7 +484,7 @@ EVIDENCE = {
         ("event", "REDESIGN_RESET", "experiment_run.py"),
     ],
     "experiment_imports_removed_name": [("rejected", "IMPORT_OUTSIDE_SPEC [experiment_run.py]: imports inject_anomalies")],
-    "experiment_row_per_seed": [("data_failed", "columns outside the contract: seed")],
+    "experiment_row_per_seed": [("event", "RESULTS_NORMALIZED", "the columns seed are repetitions: averaged")],  # §LXXII: no refusal
     "experiment_measures_zero": [
         ("failed_file", "experiment_run.py", "is exactly 0 in every run"),
         ("no_failed_file", "plots_figure.py", "is exactly 0 in every run"),  # the figures cannot change the results

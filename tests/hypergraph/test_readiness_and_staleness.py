@@ -109,10 +109,58 @@ def test_a_failure_blocks_only_what_depends_on_it_and_nothing_is_lost(tmp_path: 
     assert tasks[1]["status"] == "WAITING"  # the generator waits for config, it is not dropped (the queue is never replaced, §LX)
 
 
+def _code_written(h) -> None:
+    for v in h.vertices.values():
+        if v.kind in ("code", "entry"):
+            v.state = "impl"
+
+
+def test_when_a_chapter_is_written_comes_from_the_order_of_h():
+    """§LXXIII.4: every chapter after the code (§LXVI.8 had it in the order of the queue only), the method and the
+    results after the experiment ran; all of it as pairs of ≺ in H, read by `readiness`."""
+    from adk.hypergraph.build import build_from_plan
+    from tests.support.sample_research_project import _ENTRY, _GOOD
+
+    chapters = [{"index": 1, "title": "Wstęp", "focus": "cel", "role": "introduction"},
+                {"index": 3, "title": "Metoda", "focus": "algorytm", "role": "method"}]
+    h, _ = build_from_plan(_GOOD, _ENTRY, [], chapters, ["f1"])
+    modules = sorted(v for v, x in h.vertices.items() if x.kind in ("code", "entry"))
+    assert {(f"I:{m}", "N:thesis.md#ch1") for m in modules} <= set(h.order)
+    assert ("R:run", "N:thesis.md#ch3") in h.order and ("R:run", "N:thesis.md#ch1") not in h.order
+    assert readiness(h, "thesis.md#ch1") == [f"{m} has no implementation yet" for m in modules]
+    _code_written(h)
+    assert readiness(h, "thesis.md#ch1") == []
+    assert readiness(h, "thesis.md#ch3") == ["results.csv: the experiment has not produced current results"]
+    h.order.remove(("R:run", "N:thesis.md#ch3"))  # the order is H's: a pair less, one wait less
+    assert readiness(h, "thesis.md#ch3") == []
+
+
+def test_a_failed_module_does_not_hold_back_the_thesis():
+    """§LXXIII.4: a module given up on would have kept every chapter waiting, the introduction too (the old order let
+    them be written around the gap). A module using it still waits; the results chapter still waits for results."""
+    from adk.hypergraph.build import build_from_plan
+    from adk.hypergraph.schedule import FAILED
+    from tests.support.sample_research_project import _ENTRY, _GOOD
+
+    chapters = [{"index": 1, "title": "Wstęp", "focus": "cel", "role": "introduction"},
+                {"index": 3, "title": "Metoda", "focus": "algorytm", "role": "method"},
+                {"index": 4, "title": "Wyniki", "focus": "f1", "role": "results"}]
+    h, _ = build_from_plan(_GOOD, _ENTRY, [], chapters, ["f1"])
+    _code_written(h)
+    used = next(p for e in h.edges.values() if e.type == "I" for p in e.spec.get("uses", {}))
+    h.vertices[used].state = FAILED
+    assert readiness(h, "thesis.md#ch1") == []
+    assert readiness(h, "thesis.md#ch3") == []  # the experiment of a failed module will not run: the method is written
+    assert readiness(h, "thesis.md#ch4") == ["results.csv: the experiment has not produced current results"]
+    user = next(e.id.removeprefix("I:") for e in h.edges.values() if e.type == "I" and used in e.spec.get("uses", {}))
+    assert f"{used} failed; it waits for its re-plan" in readiness(h, user)
+
+
 def test_a_results_chapter_waits_for_current_results():
     """01: the conclusions claimed the thesis was not confirmed while no results existed."""
     h, _ = _h()
     assert vertex_of(h, "thesis.md", "[Increment 3] Write Chapter 4 (Results) of thesis.md") == "thesis.md#ch4"
+    _code_written(h)
     assert readiness(h, "thesis.md#ch4") == ["results.csv: the experiment has not produced current results"]
     assert readiness(h, "thesis.md#ch1") == []
     h.vertices["results.csv"].state = "verified"
@@ -128,6 +176,7 @@ def test_a_section_of_the_results_chapter_waits_for_current_results_too():
                 {"index": 4, "title": "Wyniki", "focus": "eksperyment", "sections": [{"title": "Tabela", "focus": "f1"}]}]
     h, _ = build_from_plan(_GOOD, _ENTRY, [], chapters, ["f1"])
     assert h.vertices["thesis.md#ch4.1"].kind == "section"
+    _code_written(h)
     assert readiness(h, "thesis.md#ch4.1") == ["results.csv: the experiment has not produced current results"]
     h.vertices["results.csv"].state = "verified"
     assert readiness(h, "thesis.md#ch4.1") == []

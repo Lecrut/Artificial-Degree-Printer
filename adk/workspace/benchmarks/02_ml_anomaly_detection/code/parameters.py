@@ -1,52 +1,16 @@
-"""Holds every research parameter as a named constant for the anomaly-detection experiment and thesis."""
-
-# --- Dataset generation ---
+"""Central repository for all research parameters used across the project, including synthetic data settings, detector hyperparameters, experiment configuration, and evaluation thresholds."""
 N_CHANNELS: int = 8
-N_SIGNAL_LENGTH: int = 500
-N_SIGNALS_PER_DATASET: int = 5
-N_DATASETS: int = 3
-N_REPETITIONS: int = 5
-RANDOM_SEEDS: tuple[int, ...] = (101, 102, 103, 104, 105)
-ANOMALY_PROPORTION: float = 0.1
-ANOMALY_TYPES: tuple[str, ...] = ('point', 'contextual', 'collective')
-
-# --- Ensemble configuration ---
-N_SUBSPACES_STATIC: int = 100
-N_SUBSPACES_ADAPTIVE: int = 100
-
-# --- Correlation filter ---
-CORRELATION_THRESHOLD: float = 0.5
-
-# --- Z-score detector thresholds ---
-Z_SCORE_THRESHOLD_STATIC: float = 2.5
-Z_SCORE_THRESHOLD_ADAPTIVE: float = 2.5
-
-# --- Voting strategy ---
-VOTE_STRATEGY: str = 'majority'
-
-# --- Subspace fraction levels (low / mid / high) ---
-SUBSPACE_FRACTION_LOW: float = 0.25
-SUBSPACE_FRACTION_MID: float = 0.5
-SUBSPACE_FRACTION_HIGH: float = 0.75
-
-# --- Subspace fraction adaptive boundary ---
-SUBSPACE_FRACTION_BOUND: float = 0.1
-
-# --- Contextual anomaly contour ---
-CONTOUR_WIDTH: float = 0.15
-
-# --- Signal generation noise and drift ---
-NOISE_STD_FLOOR: float = 0.05
-NOISE_STD_FRACTION: float = 0.1
-BASELINE_DRIFT_RATE: float = 0.001
-
-# --- Anomaly magnitude and length ranges ---
-POINT_ANOMALY_MAGNITUDE_RANGE: tuple[float, float] = (2.0, 5.0)
-COLLECTIVE_ANOMALY_MAGNITUDE_RANGE: tuple[float, float] = (1.5, 4.0)
-COLLECTIVE_ANOMALY_LENGTH_RANGE: tuple[int, int] = (10, 30)
-CONTEXTUAL_ANOMALY_SCALE_RANGE: tuple[float, float] = (1.5, 3.5)
-CONTEXTUAL_ANOMALY_LENGTH_RANGE: tuple[int, int] = (5, 20)
-
-# --- Figure output ---
-FIGURE_DPI: int = 150
-FIGURE_FORMAT: str = 'png'
+N_TIMESTEPS: int = 1000
+N_ANOMALY_FRAC: float = 0.05
+ANOMALY_TYPES: list[tuple[str, float]] = [('spike', 0.4), ('drift', 0.2), ('correlated', 0.4)]
+CORRELATION_ANOMALY_RATIO: float = 0.4
+ANOMALY_CHANNELS_PER_TYPE: int = 1
+RANDOM_SUBSPACE_N_ESTIMATORS: int = 50
+RANDOM_SUBSPACE_FRACTION: float = 0.3
+LAG_WINDOW: int = 5
+ZSCORE_THRESHOLD: float = 3.0
+ROLLING_WINDOW: int = 50
+N_REPETITIONS: int = 10
+N_SEEDS: int = 5
+SCORE_AGGREGATION_METHOD: str = 'mean'
+DETECTION_THRESHOLD_PERCENTILE: float = 95.0

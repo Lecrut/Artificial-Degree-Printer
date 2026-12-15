@@ -22,9 +22,21 @@ _KEYWORD = re.compile(r"(?:async\s+)?(?:class|def|function|const|constant)\s+", 
 def provided_name(item: Any) -> str:
     """`LogisticModel.predict(X) -> np.ndarray` -> `LogisticModel.predict`: a promise is a name, its signature is a hint.
     A leading keyword is not the name (2026-11-22, 02: `class ZScoreDetector: <Class>` promised a symbol `class`, no
-    interface could declare it, and the plan was rejected after six attempts)."""
+    interface could declare it, and the plan was rejected after six attempts). At most `Class.member`: an interface
+    declares a class's methods and attributes, never an attribute of an attribute (01 of 13.12: the outline promised
+    `TicTacToeEnv.action_space.n`, no sketch could declare it, and the plan was rejected after two minutes, §LXXII)."""
     match = _NAME.match(_KEYWORD.sub("", str(item).strip(), count=1))
-    return match.group(0).rstrip(".") if match else ""
+    return ".".join(match.group(0).rstrip(".").split(".")[:2]) if match else ""
+
+
+def declarable(name: str, symbols: dict[str, Any]) -> str:
+    """The part of a promised name an interface can declare: `Class.member` of a class, the name itself of anything
+    else (`run.result` -> `run`: a function has no members to declare; §LXXII, 01 of 13.12 promised an attribute of an
+    attribute and the plan was rejected)."""
+    head, _, rest = name.partition(".")
+    if not rest or head not in symbols:
+        return name
+    return name if (symbols[head] or {}).get("kind") == "class" else head
 
 
 def _strings(value: Any) -> list[str]:

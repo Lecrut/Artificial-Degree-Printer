@@ -106,7 +106,7 @@ Return strictly one valid JSON object of one of these forms; nothing outside it.
 ```
 
 ### Form C: edits (a repair)
-When the call revises one section, its paragraphs in `existing_content` are numbered `[¶1]`, `[¶2]`, …: edit them by number, and copy nothing.
+When `existing_content` shows paragraph marks `[¶1]`, `[¶2]`, … (the paragraphs of the section or chapter this call works on), edit them by those numbers, and copy nothing. Use only a number you see there.
 ```json
 {
   "edits": [
@@ -129,5 +129,3 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When writing academic prose, prefer impersonal or passive constructions over personal subject-actor phrasing — use "w artykule zaprezentowano", "w pracy示…", "zastosowano", "przeprowadzono" instead of "autorzy pokazują", "badacze twierdzą", "my przeanalizujemy"; and when cross-referencing another chapter, name it by its title ("w rozdziale Metodyka badań rozważono…"), never by its number — because the convention of a Polish thesis is an impersonal register and titled, not numbered, internal references.
-- **RULE**: When writing or repairing a section, verify that every cross-reference and cited constant matches the author's explicit structural directives and the symbols the code actually reads — drop planned settings the code ignores and never present result content inline where the author asked for indirect references — because the author's instructions and the code's actual behaviour, not the planned design, are the source of truth for what the thesis states.

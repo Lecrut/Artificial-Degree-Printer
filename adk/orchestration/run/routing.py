@@ -39,22 +39,35 @@ def _canonical_path(raw: str) -> str:
 _ROLE_OF_KIND = {"code": "module", "entry": "experiment", "test": "test"}
 
 
-def _active_successor(agents: dict[str, dict[str, Any]], agent_id: str, role: str | None) -> str | None:
+def _active_successor(agents: dict[str, dict[str, Any]], agent_id: str, role: str | None, mode: str = "write") -> str | None:
     """The agent if it is active (or an active specialist made from it whose `roles` cover `role`); else its active
     descendant (split children, recursively) whose `roles` cover `role`, else any active descendant. None for an
-    unknown agent or one with no active descendant."""
+    unknown agent or one with no active descendant. `mode` is the kind of call ("repair" for a fix of a refused answer):
+    a split may give a child the role "repair" (§LXXIII.1), it then takes the repairs and only them."""
     meta = agents.get(agent_id)
     if meta is None:
         return None
     if meta.get("active", True):
+        # a repair of a child's answer goes to its sibling made for repairs (the FIX task names the failed child)
+        parent = meta.get("parent_agent")
+        if mode == "repair" and parent and "repair" not in (meta.get("roles") or []):
+            siblings = [c for c, m in agents.items() if m.get("parent_agent") == parent and m.get("active", True)
+                        and "repair" in (m.get("roles") or [])]
+            if siblings:
+                return siblings[0]
         specialists = [
             c for c, m in agents.items()
             if m.get("base_agent") == agent_id and m.get("active", True) and role and role in (m.get("roles") or [])
         ]
         return specialists[0] if specialists else agent_id
-    found = [s for c, m in agents.items() if m.get("parent_agent") == agent_id and (s := _active_successor(agents, c, role))]
-    covering = [s for s in found if role and role in (agents[s].get("roles") or [])]
-    return (covering or found or [None])[0]
+    found = [s for c, m in agents.items() if m.get("parent_agent") == agent_id and (s := _active_successor(agents, c, role, mode))]
+    roles = {s: set(agents[s].get("roles") or []) for s in found}
+    repairers = [s for s in found if "repair" in roles[s]]
+    if mode == "repair" and repairers:
+        return repairers[0]
+    writers = [s for s in found if roles[s] != {"repair"}]
+    covering = [s for s in writers if role and role in roles[s]]
+    return (covering or writers or found or [None])[0]
 
 
 class RoutingMixin:
@@ -77,7 +90,7 @@ class RoutingMixin:
             return "figures"
         return _ROLE_OF_KIND.get(kind, kind)
 
-    def _resolve_active_agent(self, preferred: Any, fallback: str = "seed_coder", role: str | None = None) -> str:
+    def _resolve_active_agent(self, preferred: Any, fallback: str = "seed_coder", role: str | None = None, mode: str = "write") -> str:
         """Resolve an agent ID to an active registered agent (handling split parent agents, dict payloads, or unknown LLM names).
         After a split the task goes to the descendant whose `roles` cover the task's `role` (it went to the first child)."""
         if isinstance(preferred, dict):
@@ -92,7 +105,7 @@ class RoutingMixin:
             else {}
         )
         for candidate in (pref_str, fallback):
-            if successor := _active_successor(reg_agents, candidate, role):
+            if successor := _active_successor(reg_agents, candidate, role, mode):
                 return successor
         for cand_id, cand_meta in reg_agents.items():
             if cand_meta.get("active", True) and (
@@ -111,20 +124,21 @@ class RoutingMixin:
         if not created_agents:
             return tasks_in_memory or []
 
-        primary_child = created_agents[0]
-        secondary_child = created_agents[1] if len(created_agents) > 1 else created_agents[0]
+        registry = read_json_state(self.registry_path).get("agents", {}) if self.registry_path.exists() else {}
+        # a child made for repairs only never takes a task to write (§LXXIII.1); its repairs find it in routing
+        writers = [c for c in created_agents if set(registry.get(c, {}).get("roles") or []) != {"repair"}] or created_agents
+        primary_child = writers[0]
+        secondary_child = writers[1] if len(writers) > 1 else writers[0]
         secondary_tokens = [
             tok
             for tok in secondary_child.removeprefix(f"{parent_agent}_").split("_")
             if len(tok) >= 3 and tok not in ("testing", "agent", "seed")
         ]
 
-        registry = read_json_state(self.registry_path).get("agents", {}) if self.registry_path.exists() else {}
-
         def _pick_child(task_obj: dict[str, Any]) -> str:
             # The child whose declared `roles` cover what the task works on; words of the description only without roles.
             role = self._task_role(task_obj)
-            covering = [c for c in created_agents if role and role in (registry.get(c, {}).get("roles") or [])]
+            covering = [c for c in writers if role and role in (registry.get(c, {}).get("roles") or [])]
             if covering:
                 return covering[0]
             desc_lower = str(task_obj.get("description", "")).lower()

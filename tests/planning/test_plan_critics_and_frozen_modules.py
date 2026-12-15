@@ -53,6 +53,8 @@ def test_a_promise_written_with_a_keyword_is_the_name_after_it() -> None:
     assert provided_name("def run() -> None") == "run"
     assert provided_name("async def fetch(x)") == "fetch"
     assert provided_name("const SEED = 3") == "SEED"
+    # 01 of 13.12: an attribute of an attribute; the interface declares the class's attribute, nothing deeper (§LXXII).
+    assert provided_name("TicTacToeEnv.action_space.n") == "TicTacToeEnv.action_space"
     assert provided_name("ZScoreDetector.fit(X: np.ndarray) -> None") == "ZScoreDetector.fit"
     assert provided_name("classify(x)") == "classify"  # a name that only starts like a keyword
 

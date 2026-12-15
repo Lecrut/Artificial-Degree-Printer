@@ -24,6 +24,9 @@ FLAWS = (
     "second_module_critic_blocks",  # the critic of a second module blocks too: two places, so the planner is evolved
     "plot_run_fails",  # the first figures script raises when the harness runs it after the experiment (DATA_FAILED, 01)
     "writer_bare_math_in_section",  # a later section of a chapter has `\times` outside math (02 of 4.12, §LVI P3/P4)
+    "outline_promises_nested_member",  # the outline promises `train_and_evaluate.result` (01 of 13.12: `Env.action_space.n`)
+    "writer_flat_edit",  # the repair's edit is not wrapped in `edits` (02 of 13.12: 12 answers refused for it)
+    "writer_mechanical_slips",  # a pointer under a wrong file, `\\gamma`, a bare `\alpha` (12-13.12): the harness repairs them
 )
 ENTRYPOINT = "core.py:train_and_evaluate"
 

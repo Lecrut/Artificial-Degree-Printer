@@ -278,9 +278,14 @@ def test_without_papers_a_finding_asking_for_citations_is_dropped(tmp_path: Path
 def test_a_review_round_does_not_spend_the_budget_of_the_chapter(tmp_path: Path) -> None:
     """§LVI P5: five review rounds spent chapter 4's budget of 8, and its one real failure got three empty re-plans."""
     from adk.orchestration.common import _RunState
+    from adk.hypergraph.model import save
     from tests.support.failed_vertex_project import _planned
 
-    orch, _h = _planned(tmp_path)
+    orch, h = _planned(tmp_path)
+    for v in h.vertices.values():  # the code is written: a chapter comes after it in ≺ (§LXXIII.4)
+        if v.kind in ("code", "entry"):
+            v.state = "impl"
+    save(h, orch.hypergraph_path)
     tasks = [{"task_id": f"V{i}_1", "target_node": "thesis.md#ch1", "assigned_agent": "seed_writer", "status": "TODO", "review_round": i} for i in (1, 2)]
     tasks.append({"task_id": "T1", "target_node": "thesis.md#ch1", "assigned_agent": "seed_writer", "status": "TODO"})
     state = _RunState(user_prompt="p", max_retries=1, multi_cycle_waves=True, tasks=tasks)

@@ -20,9 +20,10 @@ def _tested(rel: str, source: str, outline: dict[str, Any]) -> list[str]:
 
 
 def _chapter_tasks(outline: dict[str, Any]) -> list[dict[str, str]]:
-    """Writer tasks of the chapters, in their order. Every chapter is written after the code (10.12, §LXVI.8): a
-    pointer to a setting holds only once code reads it, and the introduction and the literature written first sent
-    each other back for pointers the code did not read yet (01 of 10.12: eight returns, chapter 2 failed)."""
+    """Writer tasks of the chapters, in their order. When each can be written is H's (≺, `hypergraph.schedule`,
+    §LXXIII.4): every chapter after the code (10.12, §LXVI.8): a pointer to a setting holds only once code reads it,
+    and the introduction and the literature written first sent each other back for pointers the code did not read yet
+    (01 of 10.12: eight returns, chapter 2 failed)."""
     tasks = []
     chapters = outline["academic_blueprint"].get("planned_chapters") or []
     for idx, chapter in enumerate(c for c in chapters if isinstance(c, dict)):

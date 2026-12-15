@@ -16,7 +16,7 @@ from adk.hypergraph import Hypergraph
 from adk.hypergraph.observe import drawn_figures, planned_module_for_test
 from adk.hypergraph.oracles import is_stub
 from adk.orchestration.building.interface_view import interface_for_test, interfaces_for_coder
-from adk.orchestration.building.writer_context import writer_material
+from adk.orchestration.building.writer_context import unread_settings, writer_material
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S
 from adk.tools.building.thesis_publisher import _parse_bibtex_items
 from adk.tools.verification.hypothesis import hypothesis_status
@@ -165,12 +165,15 @@ class ContextMixin:
     def _document_context_slice(self, h: Hypergraph) -> dict[str, Any]:
         """Everything a chapter may cite, all of it from H: the public symbols of the planned modules (σ), the
         rows and columns of the results the experiment wrote, the figures on disk, the verified citation keys."""
+        # A setting no code of the experiment reads is refused as a pointer (`ref_compiler._unread_setting`), so it is
+        # not offered: 02 of 13.12 had 61 failed chapters citing `N_REPETITIONS`, which `may_cite` listed (§LXXII).
+        unread = unread_settings(self.workspace_dir, h)
         symbols = [
             f"{e.id.removeprefix('I:')}:{name}"
             for e in h.edges.values()
             if e.type == "I"
             for name, sym in e.spec.get("symbols", {}).items()
-            if sym.get("kind") in ("const", "func", "class")
+            if sym.get("kind") in ("const", "func", "class") and name not in unread
         ]
         outputs = sorted({m for e in h.edges.values() if e.type == "R" for m, role in e.members.items() if role == "O"})
         columns, rows = _results_targets(self.workspace_dir, outputs)

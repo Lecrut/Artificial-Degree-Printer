@@ -282,6 +282,27 @@ def test_a_chapter_may_cite_what_h_holds(tmp_path: Path):
     assert not any(c.startswith("ablation.csv") for c in may_cite["available_csv_columns"])
 
 
+def test_a_setting_no_code_reads_is_not_offered_to_the_writer(tmp_path: Path):
+    """02 of 13.12: `may_cite` listed `N_REPETITIONS`, the pointer check refused it (no code reads it), 61 times."""
+    from tests.support.planned_projects import with_plan
+
+    adk_dir = _clone_adk_env(tmp_path)
+    orch = NeuroSymbolicOrchestrator(adk_root=adk_dir, provider="mock")
+    config = '"""Config."""\nALPHA: float = 0.1\nEPISODES: int = 10\n'
+    core = '"""Core."""\nfrom config import ALPHA\n\n\ndef train_and_evaluate() -> float:\n    """Train."""\n    return ALPHA\n'
+    with_plan(orch, {"config.py": config, "core.py": core}, "core.py:train_and_evaluate", [], [{"index": 1, "title": "Wstęp", "focus": "cel"}])
+    (orch.workspace_dir / "config.py").write_text(config, encoding="utf-8")
+    (orch.workspace_dir / "core.py").write_text(core, encoding="utf-8")
+
+    symbols = orch._context_for("thesis.md#ch1", "thesis.md")["may_cite"]["available_ast_symbols"]
+    assert "config.py:ALPHA" in symbols and "core.py:train_and_evaluate" in symbols
+    assert "config.py:EPISODES" not in symbols
+    doc = orch.workspace_dir / "thesis.md"
+    doc.write_text("## Rozdział 1: Wstęp\n\nAlfa \\ref_ast{config.py:ALPHA}, epizody \\ref_ast{config.py:EPISODES}.\n", encoding="utf-8")
+    errors = compile_symbolic_references(doc, orch.workspace_dir, write_compiled=False)["errors"]
+    assert len(errors) == 1 and "EPISODES" in errors[0]  # the offer and the check agree
+
+
 def test_results_pointer_findings_wait_for_green_code_and_refs_join_the_critic(tmp_path: Path) -> None:
     """U9: Q1-Q4 each gave the writer CRITIC + REFS on \\ref_csv while results.csv did not exist."""
     from adk.orchestration.common import _RunState

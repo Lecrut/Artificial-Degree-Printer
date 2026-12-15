@@ -12,6 +12,7 @@ from adk.core.llm import call_agent
 from adk.core.logger import get_process_logger
 from adk.core.models import read_json_state, write_json_state
 from adk.core.queue_edits import clear_edits
+from adk.tools.evolution.agent_splitter import ESSENTIAL_INPUTS
 from adk.tools.planning import (
     select_model_tier,
 )
@@ -139,10 +140,22 @@ class NeuroSymbolicOrchestrator(
         self._critic_cursor: dict[str, int] = {}  # per planner: where in `_critic_log` its unlearned findings start
 
     def _call_agent(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        """The single seam through which every part of the orchestrator calls a model (tests patch `call_agent`)."""
+        """The single seam through which every part of the orchestrator calls a model (tests patch `call_agent`). An
+        agent made by a split reads only the inputs it was given (`inputs` in the registry, §LXXIII)."""
         if len(args) < 4:
             kwargs.setdefault("provider", self.provider)
+        if len(args) >= 2 and isinstance(args[1], dict):
+            args = (args[0], self._inputs_of(Path(args[0]).stem, args[1]), *args[2:])
         return call_agent(*args, **kwargs)
+
+    def _inputs_of(self, agent: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """`payload` narrowed to the agent's declared `inputs`, plus what no task can do without."""
+        if not self.registry_path.exists():
+            return payload
+        inputs = (read_json_state(self.registry_path).get("agents", {}).get(agent) or {}).get("inputs")
+        if not inputs:
+            return payload
+        return {k: v for k, v in payload.items() if k in inputs or k in ESSENTIAL_INPUTS}
 
     def _set_user_prompt(self, prompt: str) -> None:
         """The topic every later agent reads, kept in `state/` so a resumed run has the author's answers too."""

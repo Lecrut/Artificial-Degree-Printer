@@ -12,6 +12,8 @@ Until 2026-11-18 only network calls reached events.jsonl and nothing was written
 
 from __future__ import annotations
 
+import json
+
 import os
 import time
 from dataclasses import dataclass, field
@@ -109,6 +111,8 @@ def start_call(
     logger.log_event(
         "LLM_CALL_START", step=call.step, agent=agent, model=model_name, tier=model_tier, provider=provider,
         task_id=call.task_id, payload_keys=sorted(user_payload), prompt_chars=len(combined_prompt),
+        # What fills the prompt, field by field: an agent's load for the evolution (`evolution.agent_load`, §LXXIII).
+        payload_chars={k: len(json.dumps(v, ensure_ascii=False, default=str)) for k, v in user_payload.items()},
     )
     logger.log_trace({
         "timestamp": datetime.now(timezone.utc).isoformat(), "phase": "request", "step": call.step,

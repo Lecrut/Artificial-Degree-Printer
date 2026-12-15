@@ -7139,3 +7139,99 @@ Na podstawie §LXX. Pominięte świadomie: podrozdziały jako osobne pliki (duż
 - Na żywo do sprawdzenia: czy qwen trzyma się numerów akapitów (odsetek `paragraph` vs `find` w odpowiedziach), ile prośb ratuje dług, ile `AUTHOR_REQUEST_UNMET` i czy krytyk nie jest zbyt surowy.
 - Drugi błąd PDF 01 (`\(` bez `\)` w rozdz. 4) zostaje jako notka w PDF — sam tekst naprawia pisarz, gdy rozdział wraca (`factual_audit.pdf_error_section`).
 - `scorecard.py`: metryki `PDF_FAILED`, `AUTHOR_TASK_INHERITED`, `AUTHOR_REQUEST_UNMET`, `LANGUAGE_FINDINGS_DROPPED`.
+
+# §LXXII. Benchmark 13.12 wieczorem: harness odrzuca sam siebie (2026-12-13)
+
+## §LXXII.1. Diagnoza (`scripts/failure_levels.py` — nowy, `progress.py`, `prompt_load.py`, `repair_paths.py`)
+- Porażki wg poziomu (02 / 03 / 04): odpowiedź 40/5/5, kontrakt 25/12/7, test 28/21/33, uruchomienie 6/8/18, **CSV 67/5/0, wskaźnik 76/3/1**, tekst 23/1/1. 01: `PLAN_REJECTED` po 2 min. Razem: 13% odpowiedź, 11% kontrakt, 21% test, 8% uruchomienie, 18% CSV, 21% wskaźnik.
+- **Sprzeczności harnessu (02, ~połowa porażek):** `may_cite` podawał `parameters.py:N_REPETITIONS`, a kompilator wskaźników odrzucał go („no code of the experiment reads”) — 61 z 76 porażek wskaźników. Kontrakt CSV odrzucał działający eksperyment: 47× „several rows”, 20× „no aggregate row”; koder nie umiał przerobić pliku przez 47 prób.
+- **Regres z §LXXI (akapity):** pisarz odpowiadał numerami akapitów w wywołaniach bez numerów (R1_5 „napisz rozdział 3” nad istniejącym rozdziałem, naprawy `_FIX` całego rozdziału): 8× „a paragraph edit needs the section”, kilka „paragraph 12 does not exist”; płaskie `{find, replace}` bez `edits` 12× (wcześniej 0–2 na zadanie).
+- **01:** szkic obiecał `TicTacToeEnv.action_space.n`; szkic modułu deklaruje funkcje, klasy, ich metody i atrybuty — atrybutu atrybutu nie da się zadeklarować. Rewizja szkicu dostała znalezisko, nic nie zmieniła (`changed: []`), plan odrzucony.
+- Trend (`progress.py`, ostatnie 3 przebiegi vs wcześniejsze): pierwsza próba zaliczona 44–67% → 16–35% we wszystkich zadaniach; wywołań na zadanie 100–240 → 250–630; wynik drabinki bez poprawy. Odsetek nieudanych odpowiedzi (`prompt_load.py`): koder 72%, tester 62%, pisarz 61%; dłuższy prompt → gorzej (koder 55% → 88%); pisarz mediana ~90 tys. znaków promptu.
+- Prawdziwe błędy modelu: 04 — 20× mypy `"Tensor" not callable`, 12× ten sam traceback `shape [1, 5] vs [3, 5]` (`fedprox.py`, styk modułów, testy jednostkowe przechodzą); 03 — testy algorytmu, `RuntimeError` generatora siatki. 03 i 04 mają rozdziały 1–3, bez wyników.
+
+## §LXXII.2. Wdrożone
+- **Oferta = kontrola** (`writer_context.unread_settings`): stała UPPER_CASE, której żaden kod eksperymentu nie czyta, nie trafia do `may_cite.available_ast_symbols` ani `constants` — gdy cały kod modułów H jest napisany (przy stubie nic nie jest ukryte; audyt i tak czeka, `document_audit._waits_for`).
+- **Harness zestawia CSV** (`results_format.normalize_results`, w `experiment_runner` po udanym przebiegu): kolumny `seed`/`run`/`trial`… → uśrednione (value = średnia, `std_dev`, `n_runs`); ta sama metoda+metryka+ustawienie kilka razy → uśrednione; inna dodatkowa kolumna → `setting` `key=value`; brak wiersza zbiorczego → średnia po ustawieniach; `key:value` → `key=value`. Plik nieczytelny (brak method/metric/value, wartość nie liczba) zostaje i koder dostaje komunikat kontraktu jak dotąd. Zdarzenie `RESULTS_NORMALIZED`. Rysunki uruchamiane zawsze osobno, po normalizacji (publikacja odpalała je w jednym podprocesie z eksperymentem, na surowym CSV).
+- **Akapity** (`builder`, `document_write`): numery `[¶n]` w każdym wywołaniu, w którym podrozdział istnieje (nie tylko w rewizji); naprawa całego rozdziału (bez wskazanego podrozdziału) dostaje rozdział z numerami i `part` = rozdział. Płaskie `{find, replace}` / `{paragraph, text}` przyjęte jako jedna edycja. `find` nieobecny w części wywołania, a jedyny w całej pracy → zastosowany tam (wskaźnik innego rozdziału z ustaleń). Edycja akapitu bez numerów → `texts.paragraph_edit_without_section`: „użyj find”. Prompt `seed_writer.md`: numery tylko te, które widać.
+- **Obietnice szkicu** (`outline.declarable`, `provided_name`): wymagane jest to, co interfejs może zadeklarować — `Klasa.składnik` klasy, sama nazwa funkcji/stałej (`run.result` → `run`); `A.b.c` → `A.b`.
+- **Mocki:** `scenarios.FLAWS` + `outline_promises_nested_member`, `writer_flat_edit` (dowody w `test_story_benchmark_tasks_in_isolation`); nagrane: `experiment_row_per_seed` (anomaly, przestawiony przed `experiment_measures_zero`), `experiment_duplicate_rows`, `experiment_conditions_as_columns` (pathfinding) — dowodem `RESULTS_NORMALIZED`, nie odrzucenie.
+- Testy: `test_results_with_settings` (normalizacja, plik nienaprawialny, runner), `test_symbolic_pointers_and_citations` (oferta = kontrola), `test_revision_by_section` (płaska edycja, numery rozdziału, numery przy pisaniu, fallback `find`), `test_plan_critics_and_frozen_modules` (`provided_name`), `test_thesis_writing_material` bez zmian (stub → nic nie ukryte).
+- Skrypt `scripts/failure_levels.py`: porażki wg poziomu i agenta, pętle tego samego błędu, pliki zakończone `verified`; `--commits N`, `--examples N`.
+
+## §LXXII.3. Otwarte
+- `scripts/reproduce.py` porównuje CSV z kodu z raportowanym — po normalizacji surowy wynik kodu może się różnić kształtem; do dostosowania.
+- `RESULTS_CONTRACT` w promptach koderów dalej każe agregować samemu — zostawione (kod robi to i tak); do uproszczenia.
+- Do przemyślenia (projekt, nie łatka): kolejność przebiegu (szkielet eksperymentu wcześnie), błędy styku modułów (04), długość promptów, rosnąca liczba bramek vs spadająca pierwsza próba.
+
+---
+
+# §LXXIII. Projekt zamiast łatek: system dzieli agentów sam, kod naprawia mechaniczne, utknięta naprawa zmienia podejście, kolejność z H (2026-12-14)
+
+Plan z rozmowy po §LXXII: cztery kroki, każdy z testami i mockami. Zasada autora: **kolejność zadań wynika wyłącznie z H** (krawędzie ≺ i gotowość), a podział agentów robi sam system — harness tylko pokazuje fakty i sprawia, że podział się opłaca.
+
+## §LXXIII.1. Agenci dzielą się sami (obciążenie jako fakt, podział, który odciąża)
+- **Diagnoza.** 13.12: 29 reguł `AGENT_MUTATED`, 0 podziałów. Architekt widział porażki i prompt, nigdy obciążenia. Dziecko podziału dostawało cały prompt rodzica i ten sam payload — podział nie mógł nikogo odciążyć, więc nie miał sensu.
+- **`evolution/agent_load.py`** (nowy): z `events.jsonl` liczy dla agenta wywołania, medianę promptu, odsetek porażek (ogółem, `write`/`repair`, krótsza/dłuższa połowa wywołań od 6), koszt wyuczonych reguł, sekcje instrukcji z rozmiarem i medianę rozmiaru każdego pola payloadu. Porażka wywołania: `BUILDER_ANSWER_REJECTED` agenta, `SPEC_WRITE_REJECTED` po nim albo `VERDICT FAIL` z jego nazwą. `LLM_CALL_START` ma teraz `payload_chars`.
+- **Architekt** dostaje `load` (`_run_evolution_step`). Prompt `evolution_architect.md` mówi, że reguła ma koszt (czyta się ją w każdym wywołaniu). Gdy dłuższe wywołania częściej padają albo reguł jest dużo, właściwą odpowiedzią jest podział, a dziecko może mieć: `drop_sections`, `inputs` i rolę `repair`. Bez progów — decyduje architekt.
+- **Podział, który odciąża** (`agent_splitter`):
+  - `without_sections` usuwa sekcje z promptu dziecka (wyuczone reguły i jedyny format odpowiedzi zostają);
+  - `inputs` zapisuje w rejestrze, a `orchestrator._call_agent` → `_inputs_of` wysyła dziecku tylko te pola plus `ESSENTIAL_INPUTS` (zadanie, plik, odrzucona odpowiedź, `interface_sides`, `failing_tests`…);
+  - wynik podaje `parent_prompt_chars` i `children[*].prompt_chars`.
+- **Tryb jako wymiar podziału** (`routing._active_successor(..., mode)`, `builder` podaje `mode="repair"` dla `repair_of`):
+  - naprawa idzie do aktywnego dziecka/rodzeństwa z rolą `repair`;
+  - zadanie pisania nigdy nie trafia do dziecka „tylko repair” (także `_reassign_tasks_after_split`).
+- Mock architekta: przy `failed_share_longer_half ≥ shorter + 0.2` dzieli na pisarza (role z `role_record`, `inputs` bez największego pola) i `repairer`.
+- Testy: `tests/agents/test_agent_load_and_narrow_split.py` (4).
+
+## §LXXIII.2. Przegląd bramek: co naprawia kod, a nie model
+- **Przegląd** (`failure_levels --commits 3`): najczęstsze uwagi do pisarza dają się naprawić mechanicznie:
+  - wskaźnik do istniejącego symbolu pod złym plikiem — `game/constants.py:BOARD_SIZE` 30×, `tic_tac_toe_env.py:REWARD_WIN` 24×, `experiment_runner.py:N_EPISODES` 18× (01 z 13.12);
+  - `\\alpha`;
+  - `\alpha` poza `$` — 7× (04 z 12.12);
+  - edycja, której `replace` gubi nagłówek otwierający `find` — 14× (01 z 13.12).
+  Każda kosztowała wywołanie naprawy.
+- **`tools/building/text_autofix.py`** (nowy), wołany przy zapisie każdego nowego tekstu pisarza (`DocumentWriteMixin._clean_text`, razem z filtrem cytowań). Zdarzenie `TEXT_AUTOFIXED`. Poprawki:
+  - wskaźnik przeniesiony do jedynego pliku (poza testami), który definiuje symbol — dwa pliki → bez zgadywania;
+  - `\\cmd` → `\cmd`; trzy ukośniki i `\\` końca wiersza tabeli zostają;
+  - symbol bez argumentów (greckie, relacje, `\infty`…, z indeksem) poza matematyką → `$…$`; `\frac{…}` zostaje dla pisarza.
+- **`apply_text_edits`:** nagłówek, którym zaczynał się `find`, zostaje przed nowym tekstem. Nagłówek w środku fragmentu dalej jest odrzucany.
+- **Wymaga modelu / zostaje:**
+  - odpowiedź ucięta lub niepoprawny JSON (pisarz, 45× w 01) — długość wyjścia;
+  - inne pismo (cyrylica);
+  - „no code reads X” — od §LXXII stałe nieczytane są ukryte przed pisarzem, gdy kod jest napisany; to błąd kodu/planu, nie pisarza.
+- Mocki:
+  - flaw `writer_mechanical_slips` (benchmark: dowód `TEXT_AUTOFIXED`, brak werdyktu);
+  - `writer_bare_math_in_section` przeniesiony na `\frac{15}{3}`, czego kod nie zawija, więc ścieżka naprawy sekcji dalej jest testowana;
+  - nagrany pathfinding `writer_math_outside_dollar`: dowodem `TEXT_AUTOFIXED` + brak werdyktu.
+- Testy: `tests/documents/test_text_autofix.py` (3), `test_revision_by_section` (przypadek z nagłówkiem w środku).
+
+## §LXXIII.3. Utknięta naprawa zmienia podejście
+- **Diagnoza.** 04 z 13.12: 11× ten sam `shape mismatch` na styku `fedprox.py` z wywołującym. Każda naprawa szła do pliku z werdyktu, z całą poprzednią odrzuconą odpowiedzią (tester: mediana 14 tys. znaków), a nigdy nie widziała drugiej strony wywołania.
+- **`recovery/stuck.py`** (nowy): `interface_sides(issues, workspace)` — najgłębsza ramka w każdym z dwóch ostatnich plików workspace w tracebacku (wywołujący, wywoływany) i funkcja/metoda, która ją obejmuje.
+- **`_repair_task`:** gdy po naprawie wraca ten sam błąd (`same_again`), następuje `REPAIR_STUCK`, a następna próba:
+  - idzie na drugą stronę wywołania, jeśli to moduł (`code`/`entry`) H;
+  - dostaje `interface_sides` (kod obu funkcji) i notę `texts.stuck_repair`;
+  - nie dostaje `previous_rejected_answer` — wystarczy historia wierzchołka, po linii na próbę.
+- Arbiter (§LXVII.9) bez zmian; działa dalej przed tym krokiem dla testów i planu.
+- Testy: `tests/replanning/test_stuck_repair.py` (2).
+
+## §LXXIII.4. Kolejność z H
+- **Diagnoza.** `h.order` było budowane, ale `readiness` go nie czytało: zależności wyprowadzało samo (`uses`, członkowie N). „Rozdziały po kodzie” (§LXVI.8) wynikały tylko z kolejności kolejki w `planning/tasks.py`, czyli z logiki poza H.
+- **`hypergraph/schedule.readiness`:** krawędź wierzchołka (moduł: `I:`, rozdział/sekcja: `N:` rozdziału) czeka na każdą krawędź przed nią w ≺:
+  - `I:` — jej moduł ma implementację i nie padł;
+  - `R:` — jej wyniki są aktualne.
+  Test czeka na zweryfikowany moduł jak dotąd; rozdział nie rusza, gdy cytowany kod padł.
+- **`hypergraph/build`:** pary ≺:
+  - `(I:m, N:ch)` dla każdego modułu i rozdziału (rozdziały po kodzie, teraz w H);
+  - `(R:run, N:ch)` także dla rozdziału `method` — metoda po zamrożonym kodzie i przebiegu, nie tylko wyniki.
+- Testy: `test_when_a_chapter_is_written_comes_from_the_order_of_h`, poprawione `test_a_results_chapter_waits_for_current_results` i sekcja (kod najpierw napisany).
+
+## §LXXIII.5. Otwarte
+- **Szkielet eksperymentu wcześnie** (krok 4a) — niewdrożony, wymaga decyzji. Żeby był wyrażony w H, potrzebna jest osobna krawędź `R:smoke` (wejście na małej konfiguracji) z ≺ przed testami modułów, a harness musi wiedzieć, jak zmniejszyć konfigurację (parametry z `parameters` w R). To zmiana planu i runnera, nie łatka.
+- Rundy recenzji: już ograniczone w `review` (§LVI P5); bez zmian.
+- Pomiar po benchmarku:
+  - `failure_levels` (spadek `pointer`/`text`, `TEXT_AUTOFIXED`);
+  - `SPLIT_AGENT` z `inputs`/`drop_sections`;
+  - `REPAIR_STUCK` → czy druga strona naprawiła;
+  - `TASK_WAITING` rozdziałów na `R:run`.

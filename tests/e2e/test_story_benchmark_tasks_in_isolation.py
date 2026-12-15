@@ -62,6 +62,11 @@ def test_benchmark_runner_single_task_in_isolated_tmp(tmp_path: Path):
 
     keyword_promise = re.compile(r"outline promises (class|def|async|function|const)\b")
     assert not any(keyword_promise.search(p) for e in of("PLAN_MODULE_CHECKED") for p in e["problems"])
+    # outline_promises_nested_member: a member of a function's result is no name an interface declares; the function
+    # is what the module owes (01 of 13.12: `TicTacToeEnv.action_space.n`, the plan rejected, §LXXII).
+    assert not any("train_and_evaluate.result" in p for e in of("PLAN_MODULE_CHECKED") for p in e["problems"])
+    # writer_flat_edit: one edit not wrapped in `edits` is applied, not refused as an unknown shape (02 of 13.12).
+    assert not any("match no allowed shape" in e["error"] for e in of("BUILDER_ANSWER_REJECTED"))
     # second_module_critic_blocks: two modules blocked for the same planner is a pattern: the planner learns a rule
     # in this run (its prompt in the sandbox), once.
     mutated = [e["details"] for e in of("AGENT_MUTATED") if e["details"]["agent"] == "plan_module"]
@@ -81,8 +86,13 @@ def test_benchmark_runner_single_task_in_isolated_tmp(tmp_path: Path):
     assert of("TASK_REQUEUED") == []
     bad = [e for e in of("VERDICT") if e["status"] == "FAIL" and "no_such_symbol" in json.dumps(e)]
     assert bad and {e["node"] for e in bad} == {"thesis.md#ch1"}
+    # writer_mechanical_slips: a pointer under a wrong file, `\\gamma` and a bare `\alpha` are repaired by the harness
+    # when the text is saved; no verdict and no repair call is spent on them (§LXXIII.2).
+    fixes = [f for e in of("TEXT_AUTOFIXED") for f in e["fixes"]]
+    assert "doubled backslash" in fixes and "math \\alpha" in fixes and any(f.startswith("pointer settings.py:") and "-> config.py:" in f for f in fixes)
+    assert not [e for e in of("VERDICT") if e["status"] == "FAIL" and ("settings.py" in json.dumps(e) or "Doubled backslash" in json.dumps(e))]
     cycles = {c["node_file"]: c for c in t_res["architecture_cycles"]}
-    # core.py: the figures run failed after it (plot_run_fails); thesis.md: the bare `\times` of section 2.2
+    # core.py: the figures run failed after it (plot_run_fails); thesis.md: the bare `\frac` of section 2.2
     # (writer_bare_math_in_section), placed in its chapter and revised by one answer for that section (§LVI).
     assert sorted(cycles) == ["core.py", "thesis.md"]
     bare = [e for e in of("VERDICT") if e["status"] == "FAIL" and "Math command outside math mode" in e["first_issue"]]
@@ -92,7 +102,7 @@ def test_benchmark_runner_single_task_in_isolated_tmp(tmp_path: Path):
 
     compiled_md = Path(t_res["artifacts"]["compiled_md_path"]).read_text(encoding="utf-8")
     compiled_tex = Path(t_res["artifacts"]["compiled_tex_path"]).read_text(encoding="utf-8")
-    assert "Łącznie daje to $5 \\times 3$ pomiarów." in compiled_md  # the repair edited that passage (F2)
+    assert "Łącznie daje to $\\frac{15}{3}$ pomiarów na metodę." in compiled_md  # the repair edited that passage (F2)
     assert "Rozdział 1: Wstęp, Cel i Teza Pracy" in compiled_md
     assert "Rozdział 6: Podsumowanie, Wnioski i Kierunki Rozwoju" in compiled_md
     assert "\\ref_ast{" not in compiled_md

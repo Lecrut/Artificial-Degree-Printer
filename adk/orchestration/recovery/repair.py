@@ -11,6 +11,7 @@ from adk.orchestration import agent_texts as texts
 from adk.core.models import read_json_state, write_json_state
 from adk.tools.planning import select_model_tier
 from adk.orchestration.verification.findings import focus_symbols, repair_findings, symbol_sources
+from adk.orchestration.recovery.stuck import interface_sides
 from adk.orchestration.building.interface_view import labelled
 from adk.orchestration.building.import_hints import importable_names, own_declarations
 from adk.orchestration.verification.attribution import _suspect_test, _test_to_review
@@ -128,6 +129,12 @@ class RepairMixin:
                     self._pending_review.discard((produced_by, review))
                     task["repair_attempts"] = attempt - 1
                     self.logger.log_event("TEST_REVIEW", task_id=t_id, module=produced_by, test=review)
+                # §LXXIII.3: the last repair left the same error: the other side of the failing call, when it is a module.
+                sides = task.pop("stuck_sides", None)
+                other = next((s["file"] for s in sides or [] if s["file"] != fast_target), None)
+                if other and not review and not is_test_file(other) and h is not None and (o := h.owner_of(other)) is not None \
+                        and h.vertices[o].kind in ("code", "entry"):
+                    fast_target = other
                 if fast_target != failed_file:
                     owner = h.owner_of(fast_target) if h is not None else None
                     author = h.vertices[owner].last_writer if owner is not None else None
@@ -155,6 +162,8 @@ class RepairMixin:
                     notes.insert(0, texts.test_review_before_module_repair(
                         produced_by, review, self._planned_interface([produced_by, h.tested_module(review) or ""])
                     ))
+                if sides:
+                    notes.insert(0, texts.stuck_repair([f"{x['file']}:{x['symbol'] or x['line']}" for x in sides]))
                 if arbiter:
                     notes.insert(0, texts.arbiter_note(arbiter["decision"], arbiter.get("reason", ""), self._planned_interface([fast_target])))
                 fast_task = {
@@ -167,6 +176,12 @@ class RepairMixin:
                     "task_context": t_desc,
                 }
                 fast_task.pop("repair_focus", None)
+                if sides:
+                    fast_task["stuck"] = True
+                    fast_task["interface_sides"] = {
+                        f"{x['file']}:{x['symbol']}": src for x in sides if x["symbol"]
+                        for src in symbol_sources(self.workspace_dir, x["file"], [x["symbol"]]).values()
+                    }
                 if focus:
                     fast_task["repair_focus"] = {"file": fast_target, "symbols": symbol_sources(self.workspace_dir, fast_target, focus)}
                 # The model follows the vertex, not the attempt number: before, the large model could never take
@@ -197,6 +212,9 @@ class RepairMixin:
                     report.setdefault("errors", []).append(builder_error)
                 after = _collect_report_issues(report)
                 same_again = report["status"] != "PASS" and bool(signature_before) and _issue_signature({"issues": after}) == signature_before
+                if same_again:
+                    task["stuck_sides"] = interface_sides(after, self.workspace_dir)
+                    self.logger.log_event("REPAIR_STUCK", task_id=t_id, target=fast_target, sides=task["stuck_sides"])
                 arbitrable = (
                     same_again and not review and not _spec_findings(after) and not is_mechanical_failure(after)
                     and h is not None and h.owner_of(failed_file) is not None

@@ -227,6 +227,17 @@ def focused_repair_description(target: str, symbols: list[str], findings: list[s
     )
 
 
+def stuck_repair(sides: list[str]) -> str:
+    """§LXXIII.3: the last repair left the same error."""
+    where = " and ".join(f"`{s}`" for s in sides) if sides else "the code that fails"
+    return (
+        "The last repair left exactly this error, so the change it made was not the one needed. Do not repeat it. "
+        f"Read both sides of the failing call ({where}, their code is in `interface_sides`): what one passes and what "
+        "the other expects (types, shapes, order of values). Change the side that departs from the interface; when "
+        "that is not your file, keep yours as the interface says."
+    )
+
+
 def test_contradicts_verified_module(module: str) -> str:
     return (
         f"{module} passed its own verification, which only says that it parses, imports and has the names its interface "
@@ -664,7 +675,10 @@ def text_edit_not_unique(i: int, find: str, count: int, numbered: bool = False) 
 
 
 def paragraph_edit_without_section(i: int) -> str:
-    return f"edit {i}: a paragraph edit needs the section of this call, which has no heading in thesis.md yet; return the section whole"
+    return (
+        f"edit {i}: this call shows no paragraph numbers ([¶n]), so an edit by number has nothing to point at; edit with "
+        "{\"find\", \"replace\"} (a passage copied from existing_content), or return the section whole"
+    )
 
 
 def text_edit_drops_heading(i: int, heading: str) -> str:

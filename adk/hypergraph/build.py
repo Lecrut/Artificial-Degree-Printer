@@ -222,6 +222,11 @@ def build_from_plan(
         members = {cid: "X", BIB_FILE: "C"}
         if uses_results and "R:run" in edges:
             members[RESULTS_FILE] = "C"
+        # §LXXIII.4: when a chapter can be written is in ≺, not in the order of the queue (§LXVI.8 had it there). Every
+        # chapter after the code it may cite; the method and the results after the experiment ran on the code as it
+        # is (a method chapter written on unfinished code described what the code no longer did).
+        order += [(f"I:{rel}", f"N:{cid}") for rel in sorted(specs)]
+        if (uses_results or role == "method") and "R:run" in edges:
             order.append(("R:run", f"N:{cid}"))
         spec = {"title": title, "focus": focus, "uses_results": uses_results, **({"role": role} if role in CHAPTER_ROLES else {})}
         if sections := planned_sections(ch):  # the chapter is written section by section (§LV)

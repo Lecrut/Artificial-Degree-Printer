@@ -1,138 +1,127 @@
 {
   "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
-  "thesis_statement": "Komitet detektorów Z-score z adaptacyjną wielkością podprzestrzeni (adaptacyjna RSS) wykrywa anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej (wyższy F1-score) niż statyczny jednowymiarowy detektor Z-score oraz komitet RSS ze stałą wielkością podprzestrzeni, przy akceptowalnym rozrzucie między powtórzeniami.",
-  "baseline_comparison": "Statyczny jednowymiarowy detektor oparty na wartości Z (z-score), stosowany niezależnie do każdego kanału, stanowiący rozwiązanie odniesienia.",
-  "baseline_source": "none: żadna z prac literaturowych nie implementuje komitetu RSS z z-score jako solution baseline; baseline to klasyczny jednowymiarowy detektor Z score zaimplementowany od zera na danych syntetycznych",
+  "thesis_statement": "Komitet detektorów Z-wartości działających na losowych podprzestrzeniach cech wielokanałowej telemetrii fizjologicznej osiągnie istotnie wyższy punktowy F1-score w detekcji anomalii (zwłaszcza wielokanałowych o charakterze korelacyjnym) w porównaniu z jednowymiarowym detektorem Z-score, przy zachowaniu mniejszego rozrzutu wyników między powtórzeniami o różnych ziarnach losowości.",
+  "baseline_comparison": "Jednowymiarowy detektor Z-score (rolling-window mean/std per channel, |Z|>3) jako rozwiązanie bazowe porównywane na tych samych danych syntetycznych i tych samych metrykach",
+  "baseline_source": "babatunde2026deploying",
   "parameters": "parameters.py",
   "metrics": [
-    "f1_score",
+    "point_adjusted_f1",
     "auc_roc",
-    "point_adjusted_f1"
+    "precision",
+    "recall"
   ],
   "hypothesis": {
-    "method": "adaptive_rss",
+    "method": "random_subspace",
     "baseline": "zscore",
-    "metric": "f1_score",
+    "metric": "point_adjusted_f1",
     "better": "higher"
   },
   "planned_chapters": [
     {
       "index": 1,
       "title": "Wprowadzenie",
-      "focus": "Problem detekcji anomalii w wielokanałowej telemetrii fizjologicznej, teza pracy, cele badawcze i zakres.",
+      "focus": "Prezentacja problemu detekcji anomalii w telemetrii fizjologicznej, celu pracy, tezy badawczej, zakresu oraz struktury pracy.",
       "role": "introduction",
       "sections": [
         {
-          "title": "Kontekst i motywacja problemu",
-          "focus": "Znaczenie detekcji anomalii w telemetrii fizjologicznej, wzrost dostępności wielokanałowych danych, wyzwania w automatycznej interpretacji."
+          "title": "Kontekst i motywacja",
+          "focus": "Znaczenie monitorowania fizjologicznego, problema detekcji anomalii w wielokanałowej telemetrii, wyzwania związane z wielowymiarowością danych i potrzebną odpornością."
         },
         {
-          "title": "Cel i teza pracy",
-          "focus": "Sformułowanie tezy o adaptacyjnej wielkości podprzestrzeni w komitetach losowych, kryterium sukcesu (F1-score)."
-        },
-        {
-          "title": "Zakres badawczy i ograniczenia",
-          "focus": "Syntetyczne dane, trzy metody porównawcze, brak zewnętrznych zbiorów danych, zakres czasowy eksperymentu."
+          "title": "Cel pracy i teza badawcza",
+          "focus": "Sformułowanie celu badawczego, hipotezy o przewadze komitetu podprzestrzeniowego nad jednowymiarowym Z-score, kryterium sukcesu i zakres przedmiotowy pracy."
         },
         {
           "title": "Struktura pracy",
-          "focus": "Przegląd rozdziałów odwolujących się do ich nazw (bez numeracji), logika wywodu od przeglądu literatury po wnioski."
+          "focus": "Krótki przegląd rozdziałów pracy z uzasadnieniem sekwencji exposycji materiału."
         }
       ]
     },
     {
       "index": 2,
       "title": "Przegląd metod detekcji anomalii",
-      "focus": "Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej.",
+      "focus": "Charakterystyka istniejących podejść do detekcji anomalii w szeregach czasowych i danych wielowymiarowych, z uwzględnieniem metod statystycznych, uczenia maszynowego i podejść głębokich.",
       "role": "literature",
       "sections": [
         {
           "title": "Detekcja anomalii w szeregach czasowych",
-          "focus": "Klasyfikacja metod (statystyczne, rekonstrukcyjne, oparte na uczeniu maszynowym), aplicado do szeregów czasowych wielokanałowych."
+          "focus": "Klasyfikacja metod detekcji anomalii w szeregach czasowych: statystyczne (Z-score, IQR), oparte na odległości, rekonstrukcji i uczeniu nienadzorowanym, z analizą moc i słabych stron."
+        },
+        {
+          "title": "Detekcja anomalii w danych wielowymiarowych",
+          "focus": "Specyfika wielokanałowych danych teleseryjnych, metody wielowymiarowe (Mahalanobis, PCA, Isolation Forest), problemy korelacji między kanałami i złożoności obliczeniowe."
         },
         {
           "title": "Komitety i metody podprzestrzeniowe",
-          "focus": "Random Subspace, Agglomerative Attribute Grouping, ensembles w detekcji anomalii, zalety i ograniczenia."
+          "focus": "Zasady działania komitetów klasyfikatorów, random subspace method, ensemble learning dla detekcji anomalii, dowody skuteczności w literaturze przedmiotu."
         },
         {
-          "title": "Detekcja anomalii w telemetrii fizjologicznej",
-          "focus": "Prace dotyczące wielokanałowych danych fizjologicznych, luki badawcze w istniejących podejściach."
-        },
-        {
-          "title": "Odporność i stabilność detektorów",
-          "focus": "Wpływ skażenia danych treningowych, rozrzut między powtórzeniami, motywacja komitetów."
+          "title": "Odporność detektorów anomalii",
+          "focus": "Problem zanieczyszczenia danych treningowych, odporność na wiele wzorców normalnych, stabilność między powtórzeniami, wnioski z przeglądu luki badawczej."
         }
       ]
     },
     {
       "index": 3,
       "title": "Metodyka badań",
-      "focus": "Opis trzech metod detekcji, generatora danych syntetycznych, protokołu eksperymentu i metryk oceny.",
+      "focus": "Opis propozycji metody komitetu losowych podprzestrzeni, rozwiązania bazowego Z-score (rejestracja babatunde2026deploying), generatora danych syntetycznych oraz protokołu eksperymentalnego.",
       "role": "method",
       "sections": [
         {
-          "title": "Generator syntetycznych danych telemetrii",
-          "focus": "Model wielokanałowych sygnałów fizjologicznych, mechanizm wstrzykiwania anomalii (punktowe, kontekstowe, kolekcyjne), parametry."
+          "title": "Generator syntetycznych danych telemetrii fizjologicznej",
+          "focus": "Parametry danych syntetycznych (liczba kanałów, długość, typy anomalii), metody wstrzykiwania anomalii (spiki, dryfy, wzorce korelacyjne), ground truth jako punkt odniesienia."
         },
         {
-          "title": "Detektor bazowy: statyczny Z-score",
-          "focus": "Jednowymiarowy detektor oparty na wartości Z, niezależne stosowanie do kanałów, wybór progu."
+          "title": "Detektor bazowy: jednowymiarowy Z-score",
+          "focus": "Algorytm detektora Z-score z oknem kroczącym wg babatunde2026deploying, wybór progu, ograniczenia metody w kontekście danych wielokanałowych i anomalii korelacyjnych."
         },
         {
-          "title": "Komitet losowych podprzestrzeni (RSS)",
-          "focus": "Algorytm RSS: losowy wybór podprzestrzeni kanałów, głosowanie komitetu, wersja statyczna i adaptacyjna."
+          "title": "Propozycja: komitet losowych podprzestrzeni",
+          "focus": "Architektura komitetu, losowy wybór podprzestrzeni kolumn (kanały × opóźnienia), obliczanie scoredów Z-score per subspacja, adaptacyjne sumowanie scoredów, kalibracja progu."
         },
         {
-          "title": "Adaptacyjna wielkość podprzestrzeni",
-          "focus": "Algorytm szacowania korelacji między kanałami, proporcjonalne dobranie rozmiaru podprzestrzeni, nowość metody."
-        },
-        {
-          "title": "Metryki oceny i protokół eksperymentu",
-          "focus": "F1-score, AUC-ROC, point-adjusted F1; powtórzenia, ziarna losowości, agregacja wyników, zapis results_raw.csv i results.csv."
+          "title": "Protokół eksperymentalny",
+          "focus": "Liczba powtórzeń i ziaren losowości, metryki ewaluacyjne (point-adjusted F1, AUC-ROC, precision, recall), sposób agregacji wyników, kryterium statystycznej istotności."
         }
       ]
     },
     {
       "index": 4,
       "title": "Wyniki eksperymentów",
-      "focus": "Prezentacja i analiza wyników numerycznych oraz graficznych dla trzech metod detekcji.",
+      "focus": "Prezentacja i analiza wyników numerycznych oraz graficznych porównania obu detektorów na danych syntetycznych z uwzględnieniem rozrzutu między powtórzeniami.",
       "role": "experiments",
       "sections": [
         {
-          "title": "Wyniki F1-score",
-          "focus": "Porównanie F1-score trzech metod z rozrzutem między powtórzeniami, interpretacja wyników."
+          "title": "Wyniki globalne: porównanie F1-score i AUC-ROC",
+          "focus": "Tabela i wykresy porównujące point-adjusted F1 i AUC-ROC obu metod, rozrzut między ziarnami, statystyczna ocena różnic."
         },
         {
-          "title": "Wyniki AUC-ROC i point-adjusted F1",
-          "focus": "Dodatkowe metryki oceny, analiza spójności wyników między metrykami."
+          "title": "Wyniki według typu anomalii",
+          "focus": "Analiza skuteczności detekcji dla poszczególnych typów anomalii (jednokanałowe spiki, wielokanałowe korelacje, dryfy), identyfikacja przypadków przewagi komitetu."
         },
         {
-          "title": "Wrażliwość na wielkość podprzestrzeni",
-          "focus": "Wpływ proportiony podprzestrzeni (niska, średnia, wysoka) na skuteczność detekcji RSS, analiza wyników w kolumnie setting results.csv."
+          "title": "Wpływ hiperparametrów na wydajność",
+          "focus": "Analiza wrażliwości komitetu na liczbę estimatorów, frakcję podprzestrzeni i okno opóźnień, koszt obliczeniowy w porównaniu z bazą."
         },
         {
-          "title": "Stabilność między powtórzeniami",
-          "focus": "Rozrzut wyników między ziarnami losowymi na podstawie results_raw.csv, ocena odporności każdej metody, wizualizacja punktów pojedynczych przebiegów."
+          "title": "Stabilność i rozrzut wyników",
+          "focus": "Porównanie rozrzutu (IQR, odchylenie standardowe) między powtórzeniami obu metod, ocena powtarzalności wyników komitetu."
         }
       ]
     },
     {
       "index": 5,
-      "title": "Wnioski",
-      "focus": "Odpowiedź na tezę pracy, ograniczenia badania, kierunki dalszych prac.",
+      "title": "Wnioski i kierunki dalszych badań",
+      "focus": "Podsumowanie osiągnięć, weryfikacja tezy badawczej, ograniczenia pracy i propozycje rozszerzeń.",
       "role": "conclusions",
       "sections": [
         {
-          "title": "Odpowiedź na tezę badawczą",
-          "focus": "Czy adaptacyjna RSS spełnia kryterium sukcesu, porównanie z hypothesis, interpretacja statystyczna."
+          "title": "Weryfikacja tezy i wnioski",
+          "focus": "Odpowiedź na tezę badawczą na podstawie uzyskanych wyników, potwierdzenie lub odrzucenie hipotezy o przewadze komitetu podprzestrzeniowego."
         },
         {
-          "title": "Ograniczenia badania",
-          "focus": "Syntetyczność danych, zakres testowanych parametrów, brak walidacji na realnych danych."
-        },
-        {
-          "title": "Kierunki dalszych badań",
-          "focus": "Propozycje rozszerzeń: dynamiczna adaptacja, inne metody komitetowe, aplikacja na realnych danych."
+          "title": "Ograniczenia i kierunki dalszych badań",
+          "focus": "Ograniczenia metody i eksperymentu (syntetyczność danych, wybór typów anomalii), propozycje rozszerzeń: dane rzeczywiste, inne metody komitetowe, adaptacyjne progi."
         }
       ]
     }
@@ -140,12 +129,13 @@
   "entrypoint": "experiment.py:run_experiment",
   "plots": "figures.py:generate_figures",
   "interfaces": {
-    "parameters.py": "\"\"\"Holds every research parameter as a named constant for the anomaly-detection experiment and thesis.\"\"\"\n\n\nN_CHANNELS: int = 8\nN_SIGNAL_LENGTH: int = 500\nN_SIGNALS_PER_DATASET: int = 5\nN_DATASETS: int = 3\nN_REPETITIONS: int = 5\nRANDOM_SEEDS: tuple[int, ...] = (101, 102, 103, 104, 105)\nANOMALY_PROPORTION: float = 0.1\nANOMALY_TYPES: tuple[str, ...] = ('point', 'contextual', 'collective')\nN_SUBSPACES_STATIC: int = 100\nN_SUBSPACES_ADAPTIVE: int = 100\nCORRELATION_THRESHOLD: float = 0.5\nZ_SCORE_THRESHOLD_STATIC: float = 2.5\nZ_SCORE_THRESHOLD_ADAPTIVE: float = 2.5\nVOTE_STRATEGY: str = 'majority'\nSUBSPACE_FRACTION_LOW: float = 0.25\nSUBSPACE_FRACTION_MID: float = 0.5\nSUBSPACE_FRACTION_HIGH: float = 0.75\nSUBSPACE_FRACTION_BOUND: float = 0.1\nCONTOUR_WIDTH: float = 0.15\nNOISE_STD_FLOOR: float = 0.05\nNOISE_STD_FRACTION: float = 0.1\nBASELINE_DRIFT_RATE: float = 0.001\nPOINT_ANOMALY_MAGNITUDE_RANGE: tuple[float, float] = (2.0, 5.0)\nCOLLECTIVE_ANOMALY_MAGNITUDE_RANGE: tuple[float, float] = (1.5, 4.0)\nCOLLECTIVE_ANOMALY_LENGTH_RANGE: tuple[int, int] = (10, 30)\nCONTEXTUAL_ANOMALY_SCALE_RANGE: tuple[float, float] = (1.5, 3.5)\nCONTEXTUAL_ANOMALY_LENGTH_RANGE: tuple[int, int] = (5, 20)\nFIGURE_DPI: int = 150\nFIGURE_FORMAT: str = 'png'\n",
-    "data_generator.py": "\"\"\"Generates synthetic multi-channel physiological telemetry signals with injected anomalies of known positions.\"\"\"\n\n\nimport numpy as np\nimport numpy.random\nimport parameters\n\n\nBASELINE_DRIFT_RATE: float = 0.001\nBASELINE_AMPLITUDE_RANGE: tuple[float, float] = (0.5, 2.0)\nBASELINE_FREQUENCY_RANGE: tuple[float, float] = (0.01, 0.1)\nBASELINE_PHASE_RANGE: tuple[float, float] = (0.0, 6.283185307179586)\nCHANNEL_CORRELATION_RANGE: tuple[float, float] = (0.3, 0.8)\nNOISE_STD_FRACTION: float = 0.1\n\n\ndef generate_dataset(seed: int) -> tuple:\n    \"\"\"Generates one synthetic multi-channel physiological telemetry dataset with injected anomalies at known positions. Returns a 2-tuple (signals, ground_truth) where signals is a numpy float64 array of shape (N_SIGNALS_PER_DATASET, N_CHANNELS, N_SIGNAL_LENGTH) containing multi-channel time-series data, and ground_truth is a numpy int32 array of shape (N_SIGNALS_PER_DATASET, N_SIGNAL_LENGTH) where 1 indicates an anomalous time point and 0 a normal time point. Uses seed to derive a deterministic numpy.random.Generator instance so that two calls with the same seed produce identical datasets. Generates baseline physiological signals as superpositions of sinusoidal components with channel-specific amplitude (drawn from BASELINE_AMPLITUDE_RANGE), frequency (drawn from BASELINE_FREQUENCY_RANGE) and phase (drawn from BASELINE_PHASE_RANGE), plus a slow drift at BASELINE_DRIFT_RATE. Applies inter-channel correlation by mixing in a shared latent factor scaled according to CHANNEL_CORRELATION_RANGE, and adds Gaussian noise whose standard deviation is NOISE_STD_FRACTION times the per-channel signal standard deviation (at least NOISE_STD_FLOOR from parameters). For each signal, selects approximately ANOMALY_PROPORTION * N_SIGNAL_LENGTH time steps to inject anomalies, draws anomaly types uniformly from parameters.ANOMALY_TYPES, and injects each anomaly by calling inject_anomaly. Positions affected by any anomaly in ground_truth are set to 1.\"\"\"\n    ...\n\n\ndef inject_anomaly(signal: tuple, anomaly_type: str, rng: np.random.Generator) -> tuple:\n    \"\"\"Injects a single anomaly of the specified type into a multi-channel signal at a randomly chosen position and returns the modified signal together with the positions flagged as anomalous. signal is a numpy float64 array of shape (N_CHANNELS, N_SIGNAL_LENGTH); anomaly_type must be one of the values declared in parameters.ANOMALY_TYPES ('point', 'contextual' or 'collective'); rng is a numpy.random.Generator instance used for all random choices within the function, including selecting the anomaly start position and duration where applicable. Returns a 2-tuple (modified_signal, anomaly_mask) where modified_signal is a new float64 array of the same shape (N_CHANNELS, N_SIGNAL_LENGTH) with the anomaly applied, and anomaly_mask is a numpy int32 array of shape (N_SIGNAL_LENGTH,) where 1 marks anomalous time positions and 0 marks normal positions. The start position and duration of each anomaly are drawn internally from rng. For 'point': a spike of magnitude drawn uniformly from parameters.POINT_ANOMALY_MAGNITUDE_RANGE is added to every channel at a single randomly chosen position and the mask has exactly one 1 at that position. For 'contextual': a local variance increase is applied over a randomly chosen interval whose length is drawn uniformly from parameters.CONTEXTUAL_ANOMALY_LENGTH_RANGE; the standard deviation in that interval is scaled by a factor drawn uniformly from parameters.CONTEXTUAL_ANOMALY_SCALE_RANGE. For 'collective': a coordinated amplitude shift spanning all channels is applied over a randomly chosen interval whose length is drawn uniformly from parameters.COLLECTIVE_ANOMALY_LENGTH_RANGE, with the amplitude magnitude drawn uniformly from parameters.COLLECTIVE_ANOMALY_MAGNITUDE_RANGE. The original signal array is not modified in place; a copy is returned. If the randomly chosen interval would exceed signal boundaries it is clipped to fit within [0, N_SIGNAL_LENGTH). Raises ValueError if anomaly_type is not in parameters.ANOMALY_TYPES.\"\"\"\n    ...\n",
-    "detector.py": "\"\"\"Implements anomaly detection methods returning continuous anomaly scores and binary predictions for threshold-based and score-based evaluation.\"\"\"\n\n\nimport numpy as np\nimport parameters\n\n\ndef detect_zscore(signals: np.ndarray, threshold: float) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Applies a per-channel z-score anomaly detector independently to each channel of a single multi-channel signal. The caller is responsible for converting the tuple output of data_generator.generate_dataset into a 2-D numpy array of shape (N_CHANNELS, N_SIGNAL_LENGTH) before passing it to this function. For each channel, computes the z-score of every sample as (x - mean) / std of that channel across the signal length. The continuous anomaly score for each time index is the maximum absolute z-score across all channels. A sample is flagged as anomalous (binary prediction) if this maximum absolute z-score exceeds the threshold on at least one channel (logical OR across channels). Returns a tuple of two numpy arrays, both of shape (N_SIGNAL_LENGTH,): the first element is the continuous anomaly score array (float, range [0, inf), representing max absolute z-score per sample, suitable for AUC-ROC via rank-based computation), and the second element is the binary prediction array (float, values in {0.0, 1.0}, where 1.0 indicates anomaly at that time index). If a channel has zero variance (std == 0), all its z-scores are treated as 0. The input signals array has shape (N_CHANNELS, N_SIGNAL_LENGTH), representing a single signal's multi-channel telemetry. The threshold parameter is a float (typically from parameters.Z_SCORE_THRESHOLD_STATIC or parameters.Z_SCORE_THRESHOLD_ADAPTIVE).\"\"\"\n    ...\n\n\ndef detect_rss(signals: np.ndarray, n_subspaces: int, subspace_fraction: float, threshold: float, seed: int) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Runs a static Random Subspace ensemble anomaly detector on one signal's channels. The caller is responsible for converting the tuple output of data_generator.generate_dataset into a 2-D numpy array of shape (N_CHANNELS, N_SIGNAL_LENGTH) before passing it to this function. For each of the n_subspaces iterations: (1) randomly selects a subset of channels of size ceil(subspace_fraction * N_CHANNELS) without replacement, (2) applies a z-score detector to the selected channels independently, (3) records per-sample scores within that subspace. The continuous anomaly score for each time index is the fraction of subspaces that flag it as anomalous (i.e., the vote proportion, in range [0.0, 1.0]). The binary prediction aggregates across all subspaces using the majority vote strategy from parameters.VOTE_STRATEGY: a sample is anomalous if more than half the subspaces flag it (score > 0.5). Two calls with the same seed return the same result (deterministic given the seed). Returns a tuple of two numpy arrays, both of shape (N_SIGNAL_LENGTH,): the first element is the continuous anomaly score array (float, values in [0.0, 1.0], representing the fraction of subspaces voting anomalous), and the second element is the binary prediction array (float, values in {0.0, 1.0}, where 1.0 indicates anomaly). The signals array has shape (N_CHANNELS, N_SIGNAL_LENGTH), representing one signal's multi-channel telemetry. n_subspaces is typically parameters.N_SUBSPACES_STATIC. subspace_fraction is typically from parameters.SUBSPACE_FRACTION_LOW, SUBSPACE_FRACTION_MID, or SUBSPACE_FRACTION_HIGH. threshold is typically parameters.Z_SCORE_THRESHOLD_STATIC. seed is from parameters.RANDOM_SEEDS.\"\"\"\n    ...\n\n\ndef detect_adaptive_rss(signals: np.ndarray, n_subspaces: int, threshold: float, seed: int) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Runs an adaptive Random Subspace ensemble anomaly detector on one signal's channels that dynamically adjusts subspace size based on inter-channel correlations. The caller is responsible for converting the tuple output of data_generator.generate_dataset into a 2-D numpy array of shape (N_CHANNELS, N_SIGNAL_LENGTH) before passing it to this function. First estimates pairwise Pearson correlations among all channels of the input signal. Then, for each of the n_subspaces iterations, selects a subspace whose size is determined by the correlation structure: highly correlated channel groups get larger subspaces (up to ceil(parameters.SUBSPACE_FRACTION_HIGH * N_CHANNELS)) while weakly correlated channels form smaller subspaces (bounded below by ceil(parameters.SUBSPACE_FRACTION_BOUND * N_CHANNELS)). The subspace fraction for each iteration is adaptively chosen using parameters.SUBSPACE_FRACTION_LOW, SUBSPACE_FRACTION_MID, SUBSPACE_FRACTION_HIGH, and SUBSPACE_FRACTION_BOUND, along with parameters.CORRELATION_THRESHOLD. Within each subspace, z-score detection is applied per selected channel with the given threshold. The continuous anomaly score for each time index is the fraction of subspaces that flag it as anomalous (vote proportion, range [0.0, 1.0]). The binary prediction uses majority vote across subspaces (parameters.VOTE_STRATEGY): a sample is anomalous if more than half the subspaces flag it (score > 0.5). Two calls with the same seed return the same result. Returns a tuple of two numpy arrays, both of shape (N_SIGNAL_LENGTH,): the first element is the continuous anomaly score array (float, values in [0.0, 1.0], representing the fraction of subspaces voting anomalous), and the second element is the binary prediction array (float, values in {0.0, 1.0}, where 1.0 indicates anomaly). The signals array has shape (N_CHANNELS, N_SIGNAL_LENGTH), representing one signal's multi-channel telemetry. n_subspaces is typically parameters.N_SUBSPACES_ADAPTIVE. threshold is typically parameters.Z_SCORE_THRESHOLD_ADAPTIVE. seed is from parameters.RANDOM_SEEDS.\"\"\"\n    ...\n",
-    "evaluation.py": "\"\"\"Computes binary anomaly-detection metrics (F1-score, AUC-ROC, point-adjusted F1) from per-timestep binary predictions or continuous anomaly scores and ground-truth labels.\"\"\"\n\n\nimport numpy as np\nfrom scipy.stats import rankdata\n\n\ndef _pa_f1(pred: np.ndarray, truth: np.ndarray) -> float:\n    \"\"\"Computes point-adjusted F1 score between binary prediction and ground-truth arrays of equal length. For each contiguous anomaly segment in truth, if at least one point inside that segment is predicted as anomaly (1), all points in that segment are promoted to predicted anomaly (1). Then computes standard F1 on the adjusted predictions. Returns a float in [0.0, 1.0]. Edge cases: if ground truth contains no anomaly segment, returns 1.0 when predictions also contain no anomaly, else 0.0.\"\"\"\n    ...\n\n\ndef compute_metrics(predictions: np.ndarray, ground_truth: np.ndarray) -> dict:\n    \"\"\"Computes three anomaly-detection metrics from per-timestep labels on a single signal. predictions is a numpy array of shape (N_SIGNAL_LENGTH,); it may contain binary values in {0, 1} or continuous anomaly scores (floats of arbitrary range — higher values indicate stronger anomaly evidence). ground_truth is a numpy array of the same shape with values in {0, 1}. Both are treated as flat 1-D arrays. Continuous predictions (values outside {0, 1}) are binarised at a fixed threshold of 0.5 (values >= 0.5 mapped to 1, values < 0.5 mapped to 0) for F1 and point-adjusted F1; binary predictions are used as-is. AUC-ROC is always computed via the rank-based Mann-Whitney U statistic using scipy.stats.rankdata on the raw (continuous or binary) predictions, yielding 0.5 when only one class is present in ground_truth. The returned dict has exactly three keys: 'f1_score' (float in [0, 1], standard F1-score computed on the binarised predictions), 'auc_roc' (float in [0, 1], area under the ROC curve computed via rank-based Mann-Whitney U statistic using rankdata from scipy.stats; returns 0.5 if only one class is present in ground_truth), and 'point_adjusted_f1' (float in [0, 1], point-adjusted F1 as defined by _pa_f1 on binarised predictions). Returns a dict with keys {'f1_score': float, 'auc_roc': float, 'point_adjusted_f1': float}. Edge cases: if arrays have different lengths the function raises ValueError; if all ground-truth labels are 0 and predictions are also all 0 (or all below 0.5 after binarisation), f1_score is defined as 1.0; if all ground-truth labels are 0 but some predictions reach or exceed 0.5, f1_score is 0.0; if all ground-truth labels are 1, auc_roc returns 0.5 (undefined single-class scenario).\"\"\"\n    ...\n",
-    "experiment.py": "\"\"\"Orchestrates the full anomaly-detection experiment: generates datasets, runs all detectors (zscore, static RSS at three subspace fractions, adaptive RSS), computes metrics, aggregates across repetitions, and writes results_raw.csv with per-run rows and results.csv with aggregated rows.\"\"\"\n\n\nimport numpy as np\nimport pandas as pd\nimport parameters\nfrom data_generator import generate_dataset\nfrom detector import detect_zscore, detect_rss, detect_adaptive_rss\nfrom evaluation import compute_metrics\n\n\nMETHOD_ZSCORE: str = 'zscore'\nMETHOD_RSS_LOW: str = 'rss_low'\nMETHOD_RSS_MID: str = 'rss_mid'\nMETHOD_RSS_HIGH: str = 'rss_high'\nMETHOD_ADAPTIVE_RSS: str = 'adaptive_rss'\nMETRIC_F1: str = 'f1_score'\nMETRIC_AUC: str = 'auc_roc'\nMETRIC_PAF1: str = 'point_adjusted_f1'\nSETTING_SUBSPACE_FRACTION: str = 'subspace_fraction'\nMETHOD_THRESHOLDS: dict[str, float] = {METHOD_ZSCORE: parameters.Z_SCORE_THRESHOLD_STATIC, METHOD_RSS_LOW: parameters.Z_SCORE_THRESHOLD_STATIC, METHOD_RSS_MID: parameters.Z_SCORE_THRESHOLD_STATIC, METHOD_RSS_HIGH: parameters.Z_SCORE_THRESHOLD_STATIC, METHOD_ADAPTIVE_RSS: parameters.Z_SCORE_THRESHOLD_ADAPTIVE}\n\n\ndef run_experiment() -> None:\n    \"\"\"Runs the full anomaly-detection experiment and writes two CSV files in the current working directory. First, results_raw.csv with tidy columns (method, metric, value, std_dev, n_runs, setting) containing one row per individual run (each combination of dataset index, seed and, for static RSS methods, subspace fraction setting). In results_raw.csv, each row records the individual metric value from compute_metrics for that single run; std_dev and n_runs columns are present but left empty for per-run rows (or set to empty string). Second, results.csv with the same tidy columns containing aggregated rows: one row per method-metric-setting combination with columns value (mean across all runs), std_dev (sample standard deviation with ddof=1), n_runs (total run count), and setting (the setting string or empty string for the aggregate). Methods with no varied conditions ('zscore', 'adaptive_rss') produce exactly one aggregate row per metric with setting set to the empty string. Methods with a varied condition ('rss_low', 'rss_mid', 'rss_high') produce one aggregate row per metric per setting value (e.g. 'subspace_fraction=0.25') plus exactly one overall aggregate row per metric with setting set to the empty string, so each method-metric pair always has exactly one aggregate row with empty setting summarising all runs for that method-metric pair. The experiment varies one condition: subspace_fraction for static RSS methods only, with setting formatted as 'subspace_fraction=<value>' using the float from parameters.SUBSPACE_FRACTION_LOW, SUBSPACE_FRACTION_MID, or SUBSPACE_FRACTION_HIGH. Five detection methods are compared: 'zscore' (the hypothesis baseline), 'rss_low', 'rss_mid', 'rss_high', and 'adaptive_rss' (the hypothesis method). Three metrics are reported literally as 'f1_score', 'auc_roc', and 'point_adjusted_f1'. The conditions varied across the experiment are: subspace_fraction (keys: subspace_fraction with float values from parameters). For each of parameters.N_DATASETS datasets and each seed in parameters.RANDOM_SEEDS, a dataset is generated via generate_dataset(seed) yielding signals of shape (N_SIGNALS_PER_DATASET, N_CHANNELS, N_SIGNAL_LENGTH) and ground_truth of shape (N_SIGNALS_PER_DATASET, N_SIGNAL_LENGTH). For each signal i, the per-signal 2-D array signals[i] of shape (N_CHANNELS, N_SIGNAL_LENGTH) is passed to the applicable detector (detect_zscore, detect_rss with the given subspace_fraction, or detect_adaptive_rss), returning a tuple (continuous_scores, binary_predictions) of shape (N_SIGNAL_LENGTH,). The continuous scores array is passed as the predictions argument to compute_metrics(predictions, ground_truth[i]) so that compute_metrics computes AUC-ROC from continuous scores and binarises internally for F1 and point-adjusted F1. Individual metric values (from the returned dict keys 'f1_score', 'auc_roc', 'point_adjusted_f1') are recorded as per-run rows in results_raw.csv and accumulated per method and per setting string for aggregation in results.csv. The threshold passed to each detector function is looked up from METHOD_THRESHOLDS using the method name as key: 'zscore' and all static RSS methods use parameters.Z_SCORE_THRESHOLD_STATIC, and 'adaptive_rss' uses parameters.Z_SCORE_THRESHOLD_ADAPTIVE. All randomness is driven by parameters.RANDOM_SEEDS for full reproducibility: two calls with the same parameter values produce identical output files.\"\"\"\n    ...\n",
-    "figures.py": "\"\"\"Reads results.csv and results_raw.csv and produces comparison figures (bar plots with error bars and individual run points, ROC curves) saved to figures/.\"\"\"\n\n\nimport os\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\nfrom parameters import FIGURE_DPI, FIGURE_FORMAT\n\n\ndef generate_figures() -> None:\n    \"\"\"Reads 'results.csv' and 'results_raw.csv' from the current working directory and writes all figures into 'figures/', creating the directory if it does not exist. Produces the following figures using private helper functions: (1) _plot_metric_comparison(df_aggregated, df_raw, metric_name, filename) — a bar chart comparing the mean value of *metric_name* across methods (zscore, static_rss, adaptive_rss) with error bars (std_dev from results.csv) and individual run points overlaid from results_raw.csv, saved as figures/<filename>.FIGURE_FORMAT; called for metrics f1_score, auc_roc, and point_adjusted_f1; (2) _plot_subspace_sensitivity(df_aggregated, df_raw) — a bar chart showing how subspace_fraction settings (low, mid, high) affect the static_rss method's f1_score, with the 'setting' column from results.csv used as grouping, saved as figures/subspace_sensitivity.f1_score; (3) _plot_stability(df_raw, metric_name) — a box-plot or strip-plot of per-run metric values across seeds for each method, illustrating variance between repetitions, saved as figures/stability.<metric_name>. Figure format and DPI are taken from parameters.FIGURE_FORMAT and parameters.FIGURE_DPI (imported constants). All figures share consistent axis labels, colour schemes, and legend placement. If results.csv or results_raw.csv is missing or empty the function raises a clear error. Returns None.\"\"\"\n    ...\n"
+    "parameters.py": "\"\"\"Central repository for all research parameters used across the project, including synthetic data settings, detector hyperparameters, experiment configuration, and evaluation thresholds.\"\"\"\n\n\nN_CHANNELS: int = 8\nN_TIMESTEPS: int = 1000\nN_ANOMALY_FRAC: float = 0.05\nANOMALY_TYPES: list = [('spike', 0.4), ('drift', 0.2), ('correlated', 0.4)]\nCORRELATION_ANOMALY_RATIO: float = 0.4\nANOMALY_CHANNELS_PER_TYPE: int = 1\nRANDOM_SUBSPACE_N_ESTIMATORS: int = 50\nRANDOM_SUBSPACE_FRACTION: float = 0.3\nLAG_WINDOW: int = 5\nZSCORE_THRESHOLD: float = 3.0\nROLLING_WINDOW: int = 50\nN_REPETITIONS: int = 10\nN_SEEDS: int = 5\nSCORE_AGGREGATION_METHOD: str = 'mean'\nDETECTION_THRESHOLD_PERCENTILE: float = 95.0\n",
+    "data_generator.py": "\"\"\"Generates synthetic multi-channel physiological telemetry data with configurable injected anomalies of known types (single-channel spikes, correlated multivariate patterns, gradual drifts), returning clean data, binary anomaly ground-truth labels, and per-timestep anomaly-type labels for breakdown analysis.\"\"\"\n\n\nimport numpy as np\n\n\ndef generate_dataset(n_channels: int, n_timesteps: int, anomaly_fraction: float, anomaly_types: list[str], seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:\n    \"\"\"Creates a complete synthetic multi-channel physiological telemetry dataset with known injected anomalies. Returns a 3-tuple (data, labels, type_labels) where: data is a float64 ndarray of shape (n_timesteps, n_channels) containing the full telemetry signal (normal baseline plus any injected anomalies); labels is an int ndarray of shape (n_timesteps,) with binary ground-truth values (0 = normal timestep, 1 = at least one anomaly active at that timestep); type_labels is an int ndarray of shape (n_timesteps,) encoding the dominant anomaly type at each timestep using the fixed mapping 0 = no anomaly, 1 = spike, 2 = correlated, 3 = drift. This fixed integer-to-type mapping is the contract shared with evaluator.py:per_type_metrics and must not be altered. The normal signal is simulated as correlated multivariate Gaussian noise across channels, with channel-specific means and standard deviations drawn from a fixed internal distribution. Anomalies are injected into approximately floor(n_timesteps * anomaly_fraction) timesteps, distributed evenly across the types listed in anomaly_types. The seed parameter controls all randomness; two calls with the same arguments and the same seed produce identical arrays.\"\"\"\n    ...\n\n\ndef inject_anomalies(data: np.ndarray, anomaly_fraction: float, anomaly_types: list[str], rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, np.ndarray]:\n    \"\"\"Injects anomalies into an existing clean data array, modifying it in place and returning augmented results. Returns a 3-tuple (data, labels, type_labels) where: data is the same ndarray reference as the input, modified in-place to include injected anomaly segments; labels is an int ndarray of shape (n_timesteps,) with binary ground truth (0 = normal, 1 = anomalous at that timestep); type_labels is an int ndarray of shape (n_timesteps,) encoding the dominant anomaly type using the fixed mapping 0 = none, 1 = spike, 2 = correlated, 3 = drift. This fixed integer-to-type mapping is the contract shared with evaluator.py:per_type_metrics and must not be altered. Approximately floor(n_timesteps * anomaly_fraction) distinct timesteps are marked as anomalous, with anomaly segments assigned evenly across the provided anomaly_types. Spike anomalies produce a large-amplitude impulse on a single randomly chosen channel lasting 1-3 consecutive timesteps. Drift anomalies produce a gradual monotonic shift in one channel over 5-20 consecutive timesteps before returning to baseline. Correlated anomalies produce synchronized deviations across multiple channels (at least 50% of total channels), simulating coordinated multivariate pattern changes. Each anomaly is placed at a random valid position in the time series. Anomalies do not overlap. The rng parameter (a numpy Generator) controls randomness for reproducibility.\"\"\"\n    ...\n",
+    "zscore_detector.py": "\"\"\"Implements the baseline rolling-window Z-score anomaly detector operating independently per channel, flagging timesteps where the absolute Z-score—computed from strictly preceding timesteps—exceeds a configurable threshold.\"\"\"\n\n\nimport numpy as np\nfrom parameters import ROLLING_WINDOW, ZSCORE_THRESHOLD\n\n\n_MIN_STD_FRACTION: float = 0.01\n\n\nclass ZScoreDetector:\n    \"\"\"Rolling-window Z-score anomaly detector that computes per-channel statistics from strictly preceding timesteps (excluding the current point) and flags anomalies where the maximum absolute Z-score across channels exceeds a configurable threshold.\"\"\"\n    rolling_window: int = ROLLING_WINDOW\n    threshold: float = ZSCORE_THRESHOLD\n\n    def __init__(self, rolling_window: int, threshold: float) -> None:\n        \"\"\"Initialise the detector with a rolling window size and an absolute Z-score threshold. rolling_window is the number of consecutive preceding timesteps used to estimate the channel mean and standard deviation; threshold is the cutoff above which a Z-score magnitude is considered anomalous (typically 3.0). Neither parameter has a default; the caller supplies values (e.g. from parameters.ROLLING_WINDOW and parameters.ZSCORE_THRESHOLD).\"\"\"\n        ...\n\n    def fit(self, data: np.ndarray) -> None:\n        \"\"\"Pre-compute and store rolling-window statistics from the training data, and record the training-data standard deviation per channel used as a floor for numerical stability during scoring. data has shape (n_timesteps, n_channels) with dtype float. During fit, for each channel the per-timestep mean and standard deviation are derived exclusively from data at indices [t - rolling_window, t - 1], i.e. the rolling_window timesteps immediately preceding t. The current timestep t is never included in its own statistics, ensuring that an anomalous value at t inflates rather than dilutes its Z-score. The method also records the standard deviation of the entire training array per channel (i.e. np.std(data, axis=0)) as a reference; during score, the effective standard deviation for any channel is clamped to at least _MIN_STD_FRACTION times the recorded training-data standard deviation for that channel (and additionally to at least 1e-8 if the training-data std is itself zero), preventing division by near-zero values when the rolling window contains constant or near-constant segments. If data is empty, sets internal statistics to None and returns. Calling fit multiple times overwrites previous statistics.\"\"\"\n        ...\n\n    def score(self, data: np.ndarray) -> np.ndarray:\n        \"\"\"Compute anomaly scores for the input data using the rolling statistics derived during fit. data has shape (n_timesteps, n_channels) with dtype float and must match the number of channels seen during fit. At each timestep t the Z-score for channel c is computed as (data[t, c] - mean[t, c]) / effective_std[t, c], where mean[t, c] and std[t, c] are the rolling statistics stored during fit (derived only from data at timesteps in [t - rolling_window, t - 1], the current point excluded) and effective_std[t, c] = max(std[t, c], _MIN_STD_FRACTION * train_std[c], 1e-8) where train_std[c] is the standard deviation of the training data for channel c recorded during fit. This data-adaptive floor prevents numerical explosion when the rolling window contains constant or near-constant data segments. The anomaly score at each timestep is the maximum of the absolute Z-scores across all channels, so it reflects the single most extreme deviation among channels. Returns a 1-D float array of shape (n_timesteps,) with values in [0, inf). Higher values indicate stronger anomaly evidence. Timesteps where any channel's absolute Z-score exceeds the threshold are considered positive detections at the evaluator level (via a separate thresholding step); this method returns continuous scores, not binary labels. If fit has not been called, raises RuntimeError. If data has a different number of channels than during fit, raises ValueError.\"\"\"\n        ...\n",
+    "random_subspace_detector.py": "\"\"\"Implements the proposed random subspace ensemble anomaly detector where each ensemble member selects a random subset of channels and lag features, computes Z-scores using strictly preceding-window statistics with a data-adaptive standard-deviation floor, and aggregates scores across members using the configured aggregation method.\"\"\"\n\n\nimport numpy as np\nfrom parameters import RANDOM_SUBSPACE_N_ESTIMATORS, RANDOM_SUBSPACE_FRACTION, LAG_WINDOW, ZSCORE_THRESHOLD, ROLLING_WINDOW, SCORE_AGGREGATION_METHOD\n\n\nSTD_EPSILON_SCALE: float = 1e-8\n\n\nclass RandomSubspaceDetector:\n    \"\"\"An ensemble anomaly detector that trains multiple members, each operating on a random subspace of channels and lag features, then aggregates their Z-score outputs to produce a single anomaly score per timestep.\"\"\"\n    n_estimators: int\n    subspace_fraction: float\n    lag_window: int\n    rolling_window: int\n    threshold: float\n    aggregation: str\n    seed: int\n    _n_channels: int = 0\n    _fitted: bool = False\n\n    def __init__(self, n_estimators: int=RANDOM_SUBSPACE_N_ESTIMATORS, subspace_fraction: float=RANDOM_SUBSPACE_FRACTION, lag_window: int=LAG_WINDOW, rolling_window: int=ROLLING_WINDOW, threshold: float=ZSCORE_THRESHOLD, aggregation: str=SCORE_AGGREGATION_METHOD, seed: int=0):\n        \"\"\"Initializes the detector with the specified hyperparameters. n_estimators is the number of ensemble members (random subspaces). subspace_fraction is the fraction of channels selected per member (must be in (0, 1]). lag_window is the number of lag offsets (0..lag_window-1) applied to each selected channel. rolling_window is the window length for rolling Z-score computation (preceding rows only, exclusive of the current point). threshold is stored for compatibility but does not alter score computation; score() returns continuous non-negative values. aggregation is the method used to combine member scores into a single output score; supported values are 'mean' (element-wise arithmetic average across members) and 'median' (element-wise median across members). seed is the integer seed for the internal numpy random Generator; two calls to fit followed by score on the same data with the same seed produce identical results. Creates an internal numpy random Generator seeded with seed at initialization; the generator state advances with each call to score(), so determinism is controlled by this seed parameter. No heavy computation is performed at initialization.\"\"\"\n        ...\n\n    def fit(self, data: np.ndarray) -> None:\n        \"\"\"Extracts and stores the number of channels (data.shape[1]) from the training data, computes the global standard deviation of all values across the entire data array (np.std(data) as a single scalar over all elements), stores it as a private attribute, and sets the internal _fitted flag to True. The stored global standard deviation is used during scoring as a scale reference for the data-adaptive epsilon floor: epsilon = STD_EPSILON_SCALE * global_std. No per-timestep statistics are stored at fit time; all rolling statistics are computed at score time from the data passed to score(). Does not modify the input array. Must be called before score(); calling score() without a prior fit raises a RuntimeError.\"\"\"\n        ...\n\n    def score(self, data: np.ndarray) -> np.ndarray:\n        \"\"\"Computes an aggregated anomaly score for each timestep. For each of self.n_estimators ensemble members: (1) select a random subset of max(1, round(self._n_channels * self.subspace_fraction)) channels (without replacement, using the internal RNG) and the first self.lag_window lag offsets (0..lag_window-1) for each selected channel, building a sub-space feature matrix of shape (n_timesteps - self.lag_window, n_selected * max(1, self.lag_window)); if n_selected * self.lag_window would be 0, skip this member. (2) For each row i (0-indexed within the feature matrix, corresponding to original timestep i + self.lag_window), compute the rolling-window mean and standard deviation using only the strictly preceding self.rolling_window rows: rows max(0, i - self.rolling_window) through i - 1 (inclusive start, exclusive end, so the current row i is excluded from the statistics). If fewer than 1 preceding row exists (i == 0 or no valid preceding rows), the z-score for that position is 0.0. Otherwise, for each column col in the feature matrix: mean = np.mean(feature_matrix[max(0, i - self.rolling_window):i, col]), std = np.std(feature_matrix[max(0, i - self.rolling_window):i, col]), epsilon = STD_EPSILON_SCALE * self._global_std (the global standard deviation computed during fit), effective_std = max(std, epsilon), z-score = abs(feature_matrix[i, col] - mean) / effective_std. (3) Take the per-row maximum z-score across all sub-space columns as the member's raw score for that timestep. The first self.lag_window rows of the output are padded with 0.0 so the returned array aligns with the original timesteps. Aggregate member scores across the ensemble using the specified self.aggregation method: 'mean' computes the element-wise arithmetic mean across all member score arrays; 'median' computes the element-wise median across all member score arrays. If self.aggregation is not one of the supported values, raise a ValueError. Replace any NaN or inf values in the final aggregated output with 0.0 before returning. Returns a 1-D numpy array of shape (n_timesteps,) with dtype float64 containing non-negative finite scores; higher values indicate stronger anomaly evidence. The same data, same seed, and same internal RNG state produce the same scores (deterministic). Raises RuntimeError if called before fit(). The input data array is not modified.\"\"\"\n        ...\n",
+    "evaluator.py": "\"\"\"Computes detection metrics (point-adjusted F1, AUC-ROC, precision, recall) globally and per anomaly type, and aggregates results across repetitions and seeds; the threshold parameter is a score-level cutoff interpreted consistently with each detector's score scale.\"\"\"\n\n\nimport numpy as np\nfrom sklearn.metrics import roc_auc_score, precision_score, recall_score\n\n\ndef point_adjusted_f1(scores: np.ndarray, labels: np.ndarray, threshold: float) -> float:\n    \"\"\"Computes the point-adjusted (PA) F1 score following Tsang et al. (2018). Binary predictions are obtained by thresholding scores: predicted positive at timestep i where scores[i] >= threshold. Labels is a 1-D binary numpy array (1 = anomaly, 0 = normal) of the same length. The threshold must be a score-level cutoff on the same scale as the input scores; the caller (experiment.py) is responsible for providing a threshold calibrated to the detector's score distribution. The PA adjustment proceeds as follows: identify each contiguous anomaly segment in labels (a maximal run of consecutive 1s). For each such segment, if at least one predicted positive exists at any timestep within that segment, set ALL timesteps within that entire segment to 1 in the adjusted prediction array, promoting the full anomaly segment to detected. Timestep indices outside any anomaly segment, or anomaly segments with zero predicted positives, remain unchanged in the adjusted prediction array. Then compute precision and recall of the adjusted predictions against the original labels and return their harmonic mean (F1 = 2 * precision * recall / (precision + recall), or 0.0 if both are zero). Returns a float in [0.0, 1.0]. Returns 0.0 when there are no true anomaly segments and no predicted positives. Deterministic: same inputs always yield the same output.\"\"\"\n    ...\n\n\ndef compute_auc_roc(scores: np.ndarray, labels: np.ndarray) -> float:\n    \"\"\"Computes the Area Under the ROC Curve treating anomaly detection as a binary classification problem. Labels is a 1-D binary numpy array (1 = anomaly, 0 = normal) aligned with scores. Does not use a threshold. Returns a float in [0.0, 1.0]. If labels contain only one class (all zeros or all ones), returns float('nan') to signal an undefined metric. Deterministic: same inputs always yield the same output.\"\"\"\n    ...\n\n\ndef evaluate(scores: np.ndarray, labels: np.ndarray, threshold: float) -> dict:\n    \"\"\"Computes all four detection metrics by comparing detector scores against ground-truth labels. Returns a dict with exactly four keys: 'point_adjusted_f1' (float in [0, 1]), 'auc_roc' (float in [0, 1] or NaN if labels are single-class), 'precision' (float in [0, 1], 0.0 if no predicted positives), 'recall' (float in [0, 1], 0.0 if no true anomaly timesteps). scores and labels must be 1-D numpy arrays of the same length. The threshold parameter is a score-level cutoff applied directly to the raw scores array: a timestep is classified as predicted positive if scores[i] >= threshold. The caller must ensure the threshold is on the same scale as the scores produced by the detector under evaluation (i.e., the threshold must be calibrated to each detector's score distribution before calling this function). Precision and recall use raw thresholded binary predictions (scores >= threshold) computed over all timesteps without PA adjustment. Deterministic: same inputs always yield the same output.\"\"\"\n    ...\n\n\ndef per_type_metrics(scores: np.ndarray, labels: np.ndarray, type_labels: np.ndarray, threshold: float) -> dict:\n    \"\"\"Computes detection metrics broken down by anomaly type using a one-vs-rest strategy. type_labels is a 1-D integer numpy array aligned with scores and labels, where each element is 0 for normal timesteps or a positive integer identifying the anomaly type (e.g. 1 = spike, 2 = correlated, 3 = drift). For each distinct anomaly type T present in type_labels, a binary label array is constructed as labels_T = (type_labels == T).astype(int), meaning all non-T timesteps—including normal timesteps and timesteps of other anomaly types—are treated as label 0. The evaluate function is then called with (scores, labels_T, threshold) for each type T, so the same threshold applies uniformly across all type-specific evaluations. This one-vs-rest approach preserves the full pool of normal timesteps for precision computation, keeps cross-type anomalies visible as false negatives when detector scores are low, and produces metrics directly comparable to the global metrics. Returns a dict with a single key 'per_type' whose value is a dict mapping the string representation of each anomaly type ID to a dict with keys 'point_adjusted_f1' (float), 'auc_roc' (float or NaN), 'precision' (float), 'recall' (float). Returns {'per_type': {}} when type_labels contains only zeros (no anomaly timesteps). Deterministic.\"\"\"\n    ...\n\n\ndef aggregate_results(results_list: list) -> dict:\n    \"\"\"Aggregates evaluation results across repetitions and seeds. Each element of results_list is a dict with keys 'point_adjusted_f1' (float), 'auc_roc' (float), 'precision' (float), 'recall' (float), and optionally 'per_type' (dict of per-type metric dicts as returned by per_type_metrics). Returns a dict with the same top-level keys: each global metric key maps to a dict with keys 'mean' (float), 'std' (float), 'iqr' (float), 'values' (list of floats preserving input order), 'n_repetitions' (int equal to len(results_list)). NaN values (e.g. from single-class AUC-ROC) are included in 'values' but excluded from mean, std, and iqr computations; if all values for a metric are NaN, the statistics are NaN. For per-type metrics, the 'per_type' key maps to a dict whose keys are anomaly type ID strings; each maps to a statistics dict with keys 'mean', 'std', 'iqr', 'values', 'n_repetitions' aggregated over the per-type metric dicts from each repetition where that type is present; types absent from some repetitions contribute fewer entries (n_repetitions may differ per type). If results_list is empty, returns an empty dict. Deterministic: same inputs always yield the same output.\"\"\"\n    ...\n",
+    "experiment.py": "\"\"\"Orchestrates the full experiment by running multiple repetitions with different random seeds, generating data where detectors are fit on a separate clean reference dataset and scored on the full contaminated dataset, evaluating both detectors (including per-anomaly-type metrics), and writing aggregated results to results.csv.\"\"\"\n\n\nimport pandas as pd\nimport numpy as np\nfrom parameters import N_CHANNELS, N_TIMESTEPS, N_ANOMALY_FRAC, ANOMALY_TYPES, RANDOM_SUBSPACE_N_ESTIMATORS, RANDOM_SUBSPACE_FRACTION, LAG_WINDOW, ZSCORE_THRESHOLD, ROLLING_WINDOW, N_REPETITIONS, N_SEEDS, SCORE_AGGREGATION_METHOD, DETECTION_THRESHOLD_PERCENTILE\nfrom data_generator import generate_dataset\nfrom zscore_detector import ZScoreDetector\nfrom random_subspace_detector import RandomSubspaceDetector\nfrom evaluator import evaluate, per_type_metrics, aggregate_results\n\n\nREFERENCE_LENGTH: int = max(2 * ROLLING_WINDOW, ROLLING_WINDOW + LAG_WINDOW + 1)\nREF_SEED_OFFSET: int = 10000\n\n\ndef run_experiment() -> None:\n    \"\"\"Runs the full experiment and writes results.csv in the working directory. Conditions varied: none; a single configuration is used throughout, all values taken from parameters.py. The setting column is always empty.\n\n    For each seed in range(N_SEEDS) and each repetition rep in range(N_REPETITIONS // N_SEEDS):\n\n    Step 1 — Contaminated data generation: generates a synthetic dataset via generate_dataset(N_CHANNELS, N_TIMESTEPS, N_ANOMALY_FRAC, [t for t, _ in ANOMALY_TYPES], seed * N_REPETITIONS + rep) which returns (data, labels, type_labels). The data array has shape (N_TIMESTEPS, N_CHANNELS); labels is a 1-D binary array (0 = normal, 1 = anomalous); type_labels encodes the anomaly type using the fixed mapping 0 = none, 1 = spike, 2 = correlated, 3 = drift.\n\n    Step 2 — Clean reference data generation: computes reference_length = max(2 * ROLLING_WINDOW, ROLLING_WINDOW + LAG_WINDOW + 1). Generates a separate clean reference dataset via generate_dataset(N_CHANNELS, reference_length, 0.0, [t for t, _ in ANOMALY_TYPES], seed * N_REPETITIONS + rep + 10000), extracting only the data array (the first element of the returned 3-tuple) as the clean training set for both detectors. This guarantees that the reference data contains no anomalies and is sufficiently long for the detectors' rolling windows to be fully populated, avoiding the numerical instability that would arise from fitting on a short anomalous-contaminated prefix.\n\n    Step 3 — Detector fitting on clean reference data: fits both detectors exclusively on the clean reference data from Step 2 by calling ZScoreDetector(rolling_window=ROLLING_WINDOW, threshold=ZSCORE_THRESHOLD).fit(reference_data) and RandomSubspaceDetector(n_estimators=RANDOM_SUBSPACE_N_ESTIMATORS, subspace_fraction=RANDOM_SUBSPACE_FRACTION, lag_window=LAG_WINDOW, rolling_window=ROLLING_WINDOW, threshold=ZSCORE_THRESHOLD, aggregation=SCORE_AGGREGATION_METHOD).fit(reference_data). For the RandomSubspaceDetector, after construction and fit, reassigns the internal RNG to np.random.default_rng(seed * N_REPETITIONS + rep) to guarantee reproducible subspace selections before scoring.\n\n    Step 4 — Scoring on full contaminated data: calls .score(data) on each detector using the full contaminated dataset from Step 1 (including anomalies), producing continuous anomaly scores of shape (N_TIMESTEPS,). Stores (data, labels, type_labels, zscore_scores, subspace_scores) for every repetition.\n\n    Step 5 — Threshold computation: after all repetitions are scored, computes the detection threshold for each detector independently as the DETECTION_THRESHOLD_PERCENTILE-th percentile of all that detector's scores concatenated across all repetitions and seeds.\n\n    Step 6 — Evaluation: for each repetition, evaluates global metrics (point_adjusted_f1, auc_roc, precision, recall) via evaluate(scores, labels, threshold) and per-anomaly-type metrics via per_type_metrics(scores, labels, type_labels, threshold), using the fixed type-label mapping (1 = spike, 2 = correlated, 3 = drift) shared with data_generator.py and evaluator.py. Collects per-repetition result dicts for each detector.\n\n    Step 7 — Aggregation: calls aggregate_results to compute mean, std, and iqr across repetitions for each detector and each metric (both global and per-anomaly-type).\n\n    Step 8 — Output: writes results.csv with columns: method (string, exactly 'random_subspace' or 'zscore' matching the hypothesis specification), metric (string, one of 'point_adjusted_f1', 'auc_roc', 'precision', 'recall', or per-type variants such as 'point_adjusted_f1_1', 'point_adjusted_f1_2', 'point_adjusted_f1_3' where the suffix is the integer anomaly type ID from the shared mapping 0=none, 1=spike, 2=correlated, 3=drift), value (float, the mean), std_dev (float, the standard deviation), n_runs (int, number of repetitions), setting (string, empty). Metrics named literally: 'point_adjusted_f1', 'auc_roc', 'precision', 'recall', measured for both methods 'random_subspace' and 'zscore'. Aggregate rows have empty setting.\n\n    The function is the entrypoint; it requires no arguments and uses only parameters from parameters.py. Deterministic: given the same environment, two invocations produce identical results.csv because the dataset seed loop, the separate reference-data seed (offset by 10000), and explicit detector RNG re-seeding fully control all randomness.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Reads results.csv produced by experiment.py and writes comparison figures (ROC curves, F1-score distributions, per-anomaly-type breakdowns) into the figures/ directory.\"\"\"\n\n\nimport os\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\nimport seaborn as sns\n\n\nFIGURES_DIR: str = 'figures'\nRESULTS_CSV: str = 'results.csv'\n\n\ndef generate_figures() -> None:\n    \"\"\"Reads results.csv from the workspace root and produces all comparison figures, saving them as PNG files inside the figures/ directory (created if it does not exist). The function takes no required arguments. It generates three groups of figures: (1) a bar chart of point_adjusted_f1 mean scores with error bars (std or IQR) comparing method='random_subspace' and method='zscore'; (2) a box-plot or strip-plot showing the distribution of point_adjusted_f1 values across repetitions (n_runs) for each method, enabling visual assessment of inter-seed variability; (3) per-anomaly-type breakdown figures showing point_adjusted_f1 (and optionally precision, recall) for each anomaly type for both methods side by side. Each figure is saved as a separate PNG file (e.g. figures/f1_comparison.png, figures/f1_distribution.png, figures/per_type_breakdown.png). If results.csv is missing or empty the function raises FileNotFoundError or returns gracefully with a warning. The function relies on results.csv having columns: method, metric, value, std_dev (optional), n_runs (optional), setting (optional). No external parameters are required.\"\"\"\n    ...\n"
   },
   "literature_recon": {
     "citation_source": "arxiv",
@@ -154,27 +144,30 @@
       "malhotra2016lstmbased",
       "ozbek2026robustness",
       "zhang2025encodethende",
-      "harar2019robust",
       "hu2022robust",
       "masakuna2024impact",
       "lee2022robust",
+      "fung2026cypress",
+      "zhou2026drpad",
       "shreekumar2026picvae",
       "zhou2026compact",
-      "gomez2026fault",
-      "bacher2021nonparametri",
-      "pantin2024robust",
-      "pietron2023adnev",
+      "xu2022deep",
       "naser2024spinex",
-      "xu2022deep"
+      "wei2019msdkmeans",
+      "chamness2016multiple",
+      "turudija2026approach",
+      "bagdonavicius2019multiple",
+      "zhou2026scoring",
+      "babatunde2026deploying"
     ]
   },
   "research_direction": {
-    "title": "Adaptacyjna wielkość podprzestrzeni w komitecie losowych podprzestrzeni dla detekcji anomalii fizjologicznych",
-    "builds_on": "none: żadna z prac nie implementuje komitetu RSS z z-score jako solution baseline; baseline to klasyczny jednowymiarowy detektor Z score zaimplementowany od zera na danych syntetycznych",
-    "gap": "Komitet losowych podprzestrzeni (RSS) działa z ustaloną, sztywną wielkością podprzestrzeni, ale brak prac badających jej adaptację do struktury danych. hu2022robust, bacher2021nonparametri i pietron2023adnev poruszają problem podprzestrzeni, lecz żaden nie proponuje sterowania liczbą cech dynamiczni",
-    "proposal": "Komitet detektorów Z-score, w którym każdy detektor losowo wybiera podprzestrzeń cech (kanałów). Nowość: adaptacyjna wielkość podprzestrzeni — algorytm najpierw szacuje siłę korelacji między kanałami (na czystych danych treningowych), a potem proporcjonalnie zmniejsza liczbę losowo wybieranych kanał",
-    "hypothesis": "Adaptacyjna wielkość podprzestrzeni poprawi średnie F1score ( lub AUC-ROC) o co najmniej 5% względemboth statycznego Z-score i RSS ze stałą wielkością podprzestrzeni, przy zachowaniu akceptowalnego rozrzutu między powtórzeniami.",
-    "metric": "F1-score na poziomie próbkowym; dodatkowo AUC-ROC i odsetek poprawnie zlokalizowanych anomalii (point-adjusted F1)"
+    "title": "Komitet detektorów Z-wartości na losowych podprzestrzeniach kolumn wielokanałowej telemetrii z adaptacyjnym sumowaniem scoredów",
+    "builds_on": "babatunde2026deploying",
+    "gap": "Żaden z przeglądanych artykułów (hu2022robust, zhou2026drpad, zhang2025encodethende, yuan2022trustworthy) nie proposeuje komitetu detektorów opartych na losowych podprzestrzeniach cech dla wielokanałowych danych teleseryjnych. hu2022robust i zhou2026drpad koncentrują się na jednowymiarowych szeregac",
+    "proposal": "Reimplementacja jednowymiarowego detektora Z-score (rolling-window mean/std per channel, threshold na |Z|>3) jako baseline. Następnie komitet N=50–100 detektorów Z-score, gdzie każdy losowo wybiera podprzestrzeń fraction (25–50%) kolumn multivariate okna (Kanały × opóźnienia lag=1..W). Score każdego",
+    "hypothesis": "Komitet podprzestrzeniowy osiągnie wyższy F1-score (lub AUC-ROC) w porównaniu z jednowymiarowym Z-score przy tej samej kalibracji progu, szczególnie dla anomalii wielokanałowych (korelacyjnych), gdzie Z-score na pojedynczym kanale jest słabszy. Rozrzut między powtórzeniami (różne ziarna losowości) b",
+    "metric": "F1-score (point-adjusted) i AUC-ROC na zbiorze testowym z wstrzykniętymi anomaliami; dodatkowo mediana IQR across powtórzeń"
   },
   "thesis_type": "magisterska",
   "template_name": "thesis_plodz",
@@ -184,120 +177,108 @@
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Problem detekcji anomalii w wielokanałowej telemetrii fizjologicznej, teza pracy, cele badawcze i zakres.",
+        "focus": "Prezentacja problemu detekcji anomalii w telemetrii fizjologicznej, celu pracy, tezy badawczej, zakresu oraz struktury pracy.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Kontekst i motywacja problemu",
-            "focus": "Znaczenie detekcji anomalii w telemetrii fizjologicznej, wzrost dostępności wielokanałowych danych, wyzwania w automatycznej interpretacji."
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie monitorowania fizjologicznego, problema detekcji anomalii w wielokanałowej telemetrii, wyzwania związane z wielowymiarowością danych i potrzebną odpornością."
           },
           {
-            "title": "Cel i teza pracy",
-            "focus": "Sformułowanie tezy o adaptacyjnej wielkości podprzestrzeni w komitetach losowych, kryterium sukcesu (F1-score)."
-          },
-          {
-            "title": "Zakres badawczy i ograniczenia",
-            "focus": "Syntetyczne dane, trzy metody porównawcze, brak zewnętrznych zbiorów danych, zakres czasowy eksperymentu."
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie celu badawczego, hipotezy o przewadze komitetu podprzestrzeniowego nad jednowymiarowym Z-score, kryterium sukcesu i zakres przedmiotowy pracy."
           },
           {
             "title": "Struktura pracy",
-            "focus": "Przegląd rozdziałów odwolujących się do ich nazw (bez numeracji), logika wywodu od przeglądu literatury po wnioski."
+            "focus": "Krótki przegląd rozdziałów pracy z uzasadnieniem sekwencji exposycji materiału."
           }
         ]
       },
       {
         "index": 2,
         "title": "Przegląd metod detekcji anomalii",
-        "focus": "Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej.",
+        "focus": "Charakterystyka istniejących podejść do detekcji anomalii w szeregach czasowych i danych wielowymiarowych, z uwzględnieniem metod statystycznych, uczenia maszynowego i podejść głębokich.",
         "role": "literature",
         "sections": [
           {
             "title": "Detekcja anomalii w szeregach czasowych",
-            "focus": "Klasyfikacja metod (statystyczne, rekonstrukcyjne, oparte na uczeniu maszynowym), aplicado do szeregów czasowych wielokanałowych."
+            "focus": "Klasyfikacja metod detekcji anomalii w szeregach czasowych: statystyczne (Z-score, IQR), oparte na odległości, rekonstrukcji i uczeniu nienadzorowanym, z analizą moc i słabych stron."
+          },
+          {
+            "title": "Detekcja anomalii w danych wielowymiarowych",
+            "focus": "Specyfika wielokanałowych danych teleseryjnych, metody wielowymiarowe (Mahalanobis, PCA, Isolation Forest), problemy korelacji między kanałami i złożoności obliczeniowe."
           },
           {
             "title": "Komitety i metody podprzestrzeniowe",
-            "focus": "Random Subspace, Agglomerative Attribute Grouping, ensembles w detekcji anomalii, zalety i ograniczenia."
+            "focus": "Zasady działania komitetów klasyfikatorów, random subspace method, ensemble learning dla detekcji anomalii, dowody skuteczności w literaturze przedmiotu."
           },
           {
-            "title": "Detekcja anomalii w telemetrii fizjologicznej",
-            "focus": "Prace dotyczące wielokanałowych danych fizjologicznych, luki badawcze w istniejących podejściach."
-          },
-          {
-            "title": "Odporność i stabilność detektorów",
-            "focus": "Wpływ skażenia danych treningowych, rozrzut między powtórzeniami, motywacja komitetów."
+            "title": "Odporność detektorów anomalii",
+            "focus": "Problem zanieczyszczenia danych treningowych, odporność na wiele wzorców normalnych, stabilność między powtórzeniami, wnioski z przeglądu luki badawczej."
           }
         ]
       },
       {
         "index": 3,
         "title": "Metodyka badań",
-        "focus": "Opis trzech metod detekcji, generatora danych syntetycznych, protokołu eksperymentu i metryk oceny.",
+        "focus": "Opis propozycji metody komitetu losowych podprzestrzeni, rozwiązania bazowego Z-score (rejestracja babatunde2026deploying), generatora danych syntetycznych oraz protokołu eksperymentalnego.",
         "role": "method",
         "sections": [
           {
-            "title": "Generator syntetycznych danych telemetrii",
-            "focus": "Model wielokanałowych sygnałów fizjologicznych, mechanizm wstrzykiwania anomalii (punktowe, kontekstowe, kolekcyjne), parametry."
+            "title": "Generator syntetycznych danych telemetrii fizjologicznej",
+            "focus": "Parametry danych syntetycznych (liczba kanałów, długość, typy anomalii), metody wstrzykiwania anomalii (spiki, dryfy, wzorce korelacyjne), ground truth jako punkt odniesienia."
           },
           {
-            "title": "Detektor bazowy: statyczny Z-score",
-            "focus": "Jednowymiarowy detektor oparty na wartości Z, niezależne stosowanie do kanałów, wybór progu."
+            "title": "Detektor bazowy: jednowymiarowy Z-score",
+            "focus": "Algorytm detektora Z-score z oknem kroczącym wg babatunde2026deploying, wybór progu, ograniczenia metody w kontekście danych wielokanałowych i anomalii korelacyjnych."
           },
           {
-            "title": "Komitet losowych podprzestrzeni (RSS)",
-            "focus": "Algorytm RSS: losowy wybór podprzestrzeni kanałów, głosowanie komitetu, wersja statyczna i adaptacyjna."
+            "title": "Propozycja: komitet losowych podprzestrzeni",
+            "focus": "Architektura komitetu, losowy wybór podprzestrzeni kolumn (kanały × opóźnienia), obliczanie scoredów Z-score per subspacja, adaptacyjne sumowanie scoredów, kalibracja progu."
           },
           {
-            "title": "Adaptacyjna wielkość podprzestrzeni",
-            "focus": "Algorytm szacowania korelacji między kanałami, proporcjonalne dobranie rozmiaru podprzestrzeni, nowość metody."
-          },
-          {
-            "title": "Metryki oceny i protokół eksperymentu",
-            "focus": "F1-score, AUC-ROC, point-adjusted F1; powtórzenia, ziarna losowości, agregacja wyników, zapis results_raw.csv i results.csv."
+            "title": "Protokół eksperymentalny",
+            "focus": "Liczba powtórzeń i ziaren losowości, metryki ewaluacyjne (point-adjusted F1, AUC-ROC, precision, recall), sposób agregacji wyników, kryterium statystycznej istotności."
           }
         ]
       },
       {
         "index": 4,
         "title": "Wyniki eksperymentów",
-        "focus": "Prezentacja i analiza wyników numerycznych oraz graficznych dla trzech metod detekcji.",
+        "focus": "Prezentacja i analiza wyników numerycznych oraz graficznych porównania obu detektorów na danych syntetycznych z uwzględnieniem rozrzutu między powtórzeniami.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Wyniki F1-score",
-            "focus": "Porównanie F1-score trzech metod z rozrzutem między powtórzeniami, interpretacja wyników."
+            "title": "Wyniki globalne: porównanie F1-score i AUC-ROC",
+            "focus": "Tabela i wykresy porównujące point-adjusted F1 i AUC-ROC obu metod, rozrzut między ziarnami, statystyczna ocena różnic."
           },
           {
-            "title": "Wyniki AUC-ROC i point-adjusted F1",
-            "focus": "Dodatkowe metryki oceny, analiza spójności wyników między metrykami."
+            "title": "Wyniki według typu anomalii",
+            "focus": "Analiza skuteczności detekcji dla poszczególnych typów anomalii (jednokanałowe spiki, wielokanałowe korelacje, dryfy), identyfikacja przypadków przewagi komitetu."
           },
           {
-            "title": "Wrażliwość na wielkość podprzestrzeni",
-            "focus": "Wpływ proportiony podprzestrzeni (niska, średnia, wysoka) na skuteczność detekcji RSS, analiza wyników w kolumnie setting results.csv."
+            "title": "Wpływ hiperparametrów na wydajność",
+            "focus": "Analiza wrażliwości komitetu na liczbę estimatorów, frakcję podprzestrzeni i okno opóźnień, koszt obliczeniowy w porównaniu z bazą."
           },
           {
-            "title": "Stabilność między powtórzeniami",
-            "focus": "Rozrzut wyników między ziarnami losowymi na podstawie results_raw.csv, ocena odporności każdej metody, wizualizacja punktów pojedynczych przebiegów."
+            "title": "Stabilność i rozrzut wyników",
+            "focus": "Porównanie rozrzutu (IQR, odchylenie standardowe) między powtórzeniami obu metod, ocena powtarzalności wyników komitetu."
           }
         ]
       },
       {
         "index": 5,
-        "title": "Wnioski",
-        "focus": "Odpowiedź na tezę pracy, ograniczenia badania, kierunki dalszych prac.",
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy badawczej, ograniczenia pracy i propozycje rozszerzeń.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Odpowiedź na tezę badawczą",
-            "focus": "Czy adaptacyjna RSS spełnia kryterium sukcesu, porównanie z hypothesis, interpretacja statystyczna."
+            "title": "Weryfikacja tezy i wnioski",
+            "focus": "Odpowiedź na tezę badawczą na podstawie uzyskanych wyników, potwierdzenie lub odrzucenie hipotezy o przewadze komitetu podprzestrzeniowego."
           },
           {
-            "title": "Ograniczenia badania",
-            "focus": "Syntetyczność danych, zakres testowanych parametrów, brak walidacji na realnych danych."
-          },
-          {
-            "title": "Kierunki dalszych badań",
-            "focus": "Propozycje rozszerzeń: dynamiczna adaptacja, inne metody komitetowe, aplikacja na realnych danych."
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Ograniczenia metody i eksperymentu (syntetyczność danych, wybór typów anomalii), propozycje rozszerzeń: dane rzeczywiste, inne metody komitetowe, adaptacyjne progi."
           }
         ]
       }
@@ -305,12 +286,21 @@
   },
   "critic_warnings": {
     "data_generator.py": [
-      "PLAN_CRITIC [data_generator.py:generate_dataset]: The return includes `n_anomalies: int` as the third element. If this is needed by consumers, the outline should declare it explicitly; if not needed, it adds unnecessary complexity to the interface. Fix: Clarify whether `n_anomalies` is required by `experiment.py`. If so, add it to the outline's provides and document how the consumer will use it. If not, remove it from the return type."
+      "PLAN_CRITIC [data_generator.py:ANOMALY_TYPES]: `parameters.py` declares `ANOMALY_TYPES` as `list[tuple[str, float]]` (e.g. `('spike', 0.4)`), but `data_generator.py` signatures use `anomaly_types: list[str]`. The consumer will pass tuples, not plain strings. This will still work at runtime since the function can unpack tuples, but the type annotation is misleading. Fix: Change the annotation of `anomaly_types` in both `generate_dataset` and `inject_anomalies` to `list[tuple[str, float]]` (or `list`) to match the actual structure of `ANOMALY_TYPES` in `parameters.py`. Change together: [data_generator.py:generate_dataset] Annotation `anomaly_types: list[str]` → `anomaly_types: list[tuple[str, float]]`; [data_generator.py:inject_anomalies] Annotation `anomaly_types: list[str]` → `anomaly_types: list[tuple[str, float]]`.",
+      "PLAN_CRITIC [data_generator.py:inject_anomalies]: The docstring says `inject_anomalies` modifies `data` in place *and* returns the same array reference, but also says `data` in the return tuple is 'the same ndarray reference as the input.' The in-place mutation combined with returning the reference is ambiguous — if a caller expects a clean copy they may be surprised. Consider clarifying in the docstring whether the caller's original array is mutated or whether the function should copy. Fix: Clarify the docstring or add an explicit `data_out` parameter / copy semantics to avoid unintended side effects when `generate_dataset` calls `inject_anomalies`."
     ],
-    "experiment.py": [
-      "PLAN_CRITIC [experiment.py:METHOD_THRESHOLDS]: `METHOD_THRESHOLDS` hard-codes 0.5 for RSS and adaptive-RSS methods while `parameters.Z_SCORE_THRESHOLD_ADAPTIVE` (2.5) exists but is unused. The detectors already apply the given threshold internally to produce binary predictions (vote proportion vs. 0.5, z-score exceeding threshold), so passing 0.5 to `compute_metrics` for re-binarisation is internally consistent. However, if the intent was to use `Z_SCORE_THRESHOLD_ADAPTIVE` somewhere in the orchestration, it is not referenced, creating a minor readability gap. Fix: Consider adding a brief comment at METHOD_THRESHOLDS explaining why 0.5 is used for RSS methods (because their continuous scores are already in [0, 1] and the detectors use the threshold internally), and that Z_SCORE_THRESHOLD_ADAPTIVE is consumed inside the detector, not here.",
-      "PLAN_CRITIC [experiment.py:run_experiment]: The docstring says 'for each of parameters.N_SIGNALS_PER_DATASET signals within a dataset … every applicable detector is applied to the single signal by passing the per-signal 2-D numpy array … extracted as signals[i]'. The actual indexing depends on the array shape: `signals` from `generate_dataset` has shape `(N_SIGNALS_PER_DATASET, N_CHANNELS, N_SIGNAL_LENGTH)`, so `signals[i]` correctly yields shape `(N_CHANNELS, N_SIGNAL_LENGTH)`. This is consistent but could benefit from an explicit comment in the implementation to avoid confusion with the alternative indexing order. Fix: No code change needed; just ensure the implementation indexes signals as `signals[signal_idx]` with the understanding that axis 0 is the per-dataset signal index.",
-      "PLAN_CRITIC [experiment.py:run_experiment]: The experiment loops over N_DATASETS (3) × RANDOM_SEEDS (5) × N_SIGNALS_PER_DATASET (5) = 75 signal-level runs per method-condition. With 5 methods that is up to ~225+ detector invocations (RSS at 100 subspaces each), which may be slow but fits within the 180 s limit if detector implementations are vectorised. Fix: Monitor runtime during implementation; if it exceeds 180 s, consider reducing N_SUBSPACES or N_REPETITIONS in parameters.py, or vectorising the detector loops."
+    "random_subspace_detector.py": [
+      "PLAN_CRITIC [random_subspace_detector.py:RandomSubspaceDetector.score]: When lag_window is 0, the feature-matrix column count formula uses max(1, self.lag_window) while the skip-condition and skip-message text reference raw self.lag_window, creating a minor inconsistency in edge-case handling. Fix: Clarify the docstring to state that when lag_window == 0, max(1, self.lag_window) lag columns are used (so members are never skipped), or add an explicit guard. This is purely cosmetic since the default lag_window is 5."
+    ],
+    "figures.py": [
+      "PLAN_CRITIC [figures.py]: The docstring describes specific columns in results.csv (method, metric, value, std_dev, n_runs, setting) but there is no contractual guarantee from experiment.py that results.csv will have exactly these columns — only experiment.py's purpose mentions 'writing aggregated results to results.csv'. If the column schema drifts, figures.py will break silently or with a KeyError. Fix: Document the expected results.csv schema explicitly in both experiment.py (as the writer) and figures.py (as the reader) so the contract between them is clear. This is advisory only — the actual schema will be determined during coding. Change together: [figures.py:generate_figures] Ensure the docstring column names match the actual CSV written by experiment.py during implementation..",
+      "PLAN_CRITIC [figures.py]: The outline lists 'ROC curves' among the figures to generate, but the docstring only describes three figure groups (bar chart, box-plot distribution, per-type breakdown) and does not explicitly mention ROC curve plots. ROC curves may be partially covered under per-anomaly-type breakdowns, but they are not called out as a distinct figure group. Fix: When implementing, add a ROC curve figure group (e.g. overlaying ROC curves for both methods, possibly per anomaly type) to fully satisfy the outline's stated figure requirements. Change together: [figures.py:generate_figures] Add a ROC curve figure (e.g. figures/roc_curves.png) as a fourth figure group in the implementation.."
+    ],
+    "parameters.py": [
+      "PLAN_CRITIC [parameters.py:N_REPETITIONS]: N_REPETITIONS=10 and N_SEEDS=5 imply 50 total experiment runs. Depending on dataset size and detector complexity, the total runtime may approach or exceed the 180-second limit. Fix: Consider reducing N_REPETITIONS or N_SEEDS, or confirm via profiling that 50 runs complete within the time budget. No interface change is required."
+    ],
+    "evaluator.py": [
+      "PLAN_CRITIC [evaluator.py:point_adjusted_f1]: The module-level purpose states 'the entire span between first and last prediction within an anomaly is adjusted', which is ambiguous and could be misread as the current (incorrect) span logic rather than the standard full-segment promotion. Clarifying the purpose text would prevent future implementers from re-introducing the same error. Fix: Reword the purpose to say 'where every prediction within an anomaly segment is promoted to positive if at least one prediction falls within that segment, following Tsang et al. 2018' or simply 'standard point-adjusted F1 following Tsang et al. 2018'."
     ]
   }
 }

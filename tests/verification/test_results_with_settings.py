@@ -89,3 +89,62 @@ def test_many_settings_are_offered_by_their_parts_and_a_target_built_from_them_c
     doc = tmp_path / "thesis.md"
     doc.write_text("\\ref_csv{results.csv:astar_w1.5+expansions@size=32;density=0.2:value}\n", encoding="utf-8")
     assert compile_symbolic_references(doc, tmp_path, write_compiled=False)["errors"] == []
+
+
+def _rows(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def test_the_harness_averages_repetitions_and_adds_the_aggregate_rows(tmp_path: Path) -> None:
+    """02 of 13.12: 47x "several rows", 20x "no aggregate row"; the experiment had run, the coder could not reshape it."""
+    from adk.tools.verification.results_format import normalize_results
+
+    per_seed = (
+        "method,metric,value,seed\n"
+        "rss,f1,0.5,1\nrss,f1,0.7,2\n"
+        "zscore,f1,0.2,1\nzscore,f1,0.4,2\n"
+    )
+    path = _results(tmp_path, per_seed)
+    done = normalize_results(path)
+    assert done == ["the columns seed are repetitions: averaged"]
+    assert _results_format_problem(path) == ""
+    rows = {r["method"]: r for r in _rows(path)}
+    assert rows["rss"]["value"] == "0.6" and rows["rss"]["n_runs"] == "2" and float(rows["rss"]["std_dev"]) > 0.14
+    assert "seed" not in rows["rss"]
+
+    # The same pair twice without a column that says why, settings without their aggregate, a condition as a column.
+    mixed = (
+        "method,metric,value,setting,size\n"
+        "astar,cost,10,density:0.1,16\nastar,cost,14,density:0.1,16\n"
+        "astar,cost,30,density:0.1,32\n"
+    )
+    path = _results(tmp_path, mixed)
+    done = normalize_results(path)
+    assert any("conditions" in d for d in done) and any("aggregate rows" in d for d in done)
+    assert _results_format_problem(path) == ""
+    rows = {r["setting"]: r for r in _rows(path)}
+    assert rows["density=0.1;size=16"]["value"] == "12" and rows["density=0.1;size=32"]["value"] == "30"
+    assert rows[""]["value"] == "21" and rows[""]["n_runs"] == "3"  # the mean over the settings, the runs behind it
+
+
+def test_a_file_that_keeps_the_contract_or_cannot_be_read_is_left_as_it_is(tmp_path: Path) -> None:
+    from adk.tools.verification.results_format import normalize_results
+
+    path = _results(tmp_path, SWEEP)
+    assert normalize_results(path) == [] and path.read_text(encoding="utf-8") == SWEEP
+    for text in ("method,value\nrss,0.5\n", "method,metric,value\nrss,f1,n/a\nrss,f1,0.5\n"):
+        path = _results(tmp_path, text)
+        assert normalize_results(path) == [] and path.read_text(encoding="utf-8") == text
+    assert "several rows" in _results_format_problem(path)  # the coder still hears the contract
+
+
+def test_every_run_of_the_experiment_leaves_the_contracts_shape(tmp_path: Path) -> None:
+    from adk.tools.building.experiment_runner import execute_workspace_experiment
+
+    (tmp_path / "exp.py").write_text(
+        "def run():\n    open('results.csv', 'w').write('method,metric,value,run\\nm,f1,1,0\\nm,f1,3,1\\n')\n", encoding="utf-8"
+    )
+    result = execute_workspace_experiment(tmp_path, entrypoint="exp.py:run")
+    assert result["ok"] and result["normalized"]
+    assert _rows(tmp_path / "results.csv")[0]["value"] == "2"

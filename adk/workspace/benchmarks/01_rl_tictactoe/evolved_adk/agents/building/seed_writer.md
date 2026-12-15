@@ -106,7 +106,7 @@ Return strictly one valid JSON object of one of these forms; nothing outside it.
 ```
 
 ### Form C: edits (a repair)
-When the call revises one section, its paragraphs in `existing_content` are numbered `[¶1]`, `[¶2]`, …: edit them by number, and copy nothing.
+When `existing_content` shows paragraph marks `[¶1]`, `[¶2]`, … (the paragraphs of the section or chapter this call works on), edit them by those numbers, and copy nothing. Use only a number you see there.
 ```json
 {
   "edits": [
@@ -129,3 +129,4 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When a section references the experiments chapter's results or code constants, read the exact pointer strings from may_cite and constants and copy them character for character — including the method, metric, file name, and setting parts — because a pointer whose structure does not match an existing target (for example using a condition name where the row name is expected) is silently invalid and will always be rejected.

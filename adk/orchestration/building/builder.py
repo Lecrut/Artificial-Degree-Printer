@@ -191,7 +191,10 @@ class BuildingMixin:
     def _execute_builder_step(self, task: dict[str, Any], model_tier: str) -> dict[str, Any]:
         """Invoke Layer 2 builder agent and apply deterministic Python AST / doc tools."""
         registry = read_json_state(self.registry_path).get("agents", {})
-        agent_id = self._resolve_active_agent(task.get("assigned_agent"), fallback="seed_coder", role=self._task_role(task))
+        agent_id = self._resolve_active_agent(
+            task.get("assigned_agent"), fallback="seed_coder", role=self._task_role(task),
+            mode="repair" if task.get("repair_of") else "write",
+        )
         task["assigned_agent"] = agent_id
 
         agent_meta = registry.get(agent_id, {})
@@ -247,8 +250,10 @@ class BuildingMixin:
                 builder_payload["failing_tests"] = failing
 
         rejected_outputs = self.__dict__.setdefault("_last_rejected_outputs", {})
-        if node_path in rejected_outputs:
+        if node_path in rejected_outputs and not task.get("stuck"):  # stuck: a new approach, not the old answer (§LXXIII.3)
             builder_payload["previous_rejected_answer"] = rejected_outputs[node_path]
+        if task.get("interface_sides"):
+            builder_payload["interface_sides"] = task["interface_sides"]
 
         writer = {"agent": agent_id, "task_id": str(task.get("task_id", ""))}
         # `revise_sections`: a chapter sent back by `_requeue_stale_chapters` with the sections at fault (§LXIII.0).
@@ -274,10 +279,14 @@ class BuildingMixin:
             named = [k for k in given if 1 <= k <= len(sections)] if isinstance(given, list) else sections_named(base, chapter_no, len(sections))
             if not named:
                 changes = changes_of_section(task.get("author_changes") or [], chapter_no, None)
+                document = full_target.read_text(encoding="utf-8") if full_target.exists() else ""
+                # The chapter's paragraphs numbered too (§LXXII): the repairs of 02 of 13.12 (`_FIX`) came here, saw no
+                # numbers, and answered by number anyway.
                 payload = {**builder_payload, "task": {**builder_payload["task"], "description": base + texts.REVISE_CHANGED_SECTIONS_ONLY},
+                           "existing_content": with_numbered_section(str(builder_payload.get("existing_content") or ""), document, chapter_no),
                            **({"author_changes": changes} if changes else {})}
                 whole = {**writer, "author_changes": changes}
-                return self._answer_and_write(agent_md, payload, model_tier, node_path, task, whole, rejected_outputs, agent_id)
+                return self._answer_and_write(agent_md, payload, model_tier, node_path, task, whole, rejected_outputs, agent_id, chapter_no)
             plan = [
                 (k, texts.revise_section_task(
                     # The second run of an author's request rewrites the section whole (`author_task_retry`).
@@ -302,7 +311,9 @@ class BuildingMixin:
             payload = {
                 **builder_payload,
                 "task": {**builder_payload["task"], "description": description},
-                "existing_content": with_numbered_section(existing, document, f"{chapter_no}.{k}") if revision else existing,
+                # Numbered wherever the section exists, not in a revision only: a writing task of a chapter already
+                # written answered with edits too (02 of 13.12, R1_5), and the numbers it guessed did not exist.
+                "existing_content": with_numbered_section(existing, document, f"{chapter_no}.{k}"),
                 **({"author_changes": changes} if changes else {}),
             }
             of_section = {**writer, "author_changes": changes}
@@ -499,6 +510,8 @@ class BuildingMixin:
         # The figures run only on results that passed their checks: run together, a figures script that read an
         # incomplete results.csv raised first and took the blame for the experiment (03 of 28.11; the mock of 03).
         result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None)
+        if result.get("normalized"):
+            self.logger.log_event("RESULTS_NORMALIZED", changes=result["normalized"])
         if result.get("ok") and (problem := _results_format_problem(self.workspace_dir / RESULTS_FILE)):
             result = {"ok": False, "error": problem}
         # The runner deletes results.csv before the run: a clean exit without it measured nothing (03 of 27.11: a

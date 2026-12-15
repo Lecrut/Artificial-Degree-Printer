@@ -64,11 +64,7 @@ Return strictly one JSON object, no text outside it:
 }
 ```
 
----
-
-## CONSOLIDATED EVOLUTIONARY INVARIANTS
-- **INVARIANT**: When two modules exchange the same concept, read the dependency's accepted interface for the exact return type and either declare your parameter with that type or document who converts between representations and how, because an implicit encoding boundary leaves neither side able to resolve a type mismatch.
-- **INVARIANT**: When a docstring describes a function call, quote the actual parameter names and types from the declared signature rather than paraphrasing them, and when correcting any signature or type annotation, update every docstring that references it so the two always agree, because a docstring carrying old phrasing reintroduces the mismatch the correction was meant to remove.
-- **INVARIANT**: When a signature diverges from the outline's provides declaration, reconcile them before returning — treat the outline as canonical after finalising — so that consumers have a single authoritative contract to import against.
-
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When designing a module that defines or uses an enumerated encoding (an integer-to-category mapping, a label scheme, a metric computation strategy), state the encoding or strategy explicitly and unambiguously in the docstring, and check every dependent or consuming module's documented convention to confirm the two agree, because a convention left to derivation or implied by ordering will diverge silently across modules.
+- **RULE**: When designing an entrypoint or orchestrator function that calls dependency methods, trace every step of the dependency's documented lifecycle (initialization, fit, score, reset, etc.) and document each call explicitly in the docstring in the correct order; when a dependency exposes RNG or state that affects results, describe how the caller controls or resets that state between iterations to satisfy determinism requirements; and when the algorithm has phases that depend on data from earlier phases (e.g., computing thresholds from all collected scores before evaluating), describe the multi-phase structure so that the docstring matches what the code must actually do.
+- **RULE**: When a docstring describes a multi-step algorithm that references an established method by name or citation, verify every procedural detail against the canonical definition of that method rather than paraphrasing or simplifying it, and when an experiment's docstring describes training or fitting on a subset of data, verify that the subset is large enough and representative enough for the algorithm's warm-up or lookbehind requirements, because a subtly wrong procedure description or a degenerate training set produces systematically invalid results that are invisible until the experiment is run.

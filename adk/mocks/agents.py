@@ -29,7 +29,8 @@ _LATER_SECTION = re.compile(r"(writes|revises) ONLY section (\d+\.(\d+)) \(([^)]
 MOCK_SECTIONS = [{"title": "Zakres", "focus": "o czym jest rozdział"}, {"title": "Omówienie", "focus": "rozwinięcie"}]
 
 
-_BARE_MATH = " Łącznie daje to 5 \\times 3 pomiarów."
+# `\\frac` takes arguments, so the harness cannot wrap it alone (`text_autofix`, §LXXIII.2): the repair stays the writer's.
+_BARE_MATH = " Łącznie daje to \\frac{15}{3} pomiarów na metodę."
 
 
 def later_section(payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -341,6 +342,11 @@ class SimulatedAgents:
         if self._flaw("outline_promises_with_keywords"):
             for module in outline["modules"]:
                 module["provides"] = [_with_keyword(p) for p in module["provides"]]
+        if self._flaw("outline_promises_nested_member"):
+            # 01 of 13.12: a member of a member, which no interface can declare (§LXXII); the function is what counts.
+            for module in outline["modules"]:
+                if "train_and_evaluate" in module["provides"]:
+                    module["provides"] = [*module["provides"], "train_and_evaluate.result.mean"]
         if self.scenario.flaws and self._flaw("planner_unrunnable_plan"):
             outline["modules"].append({"file": "metrics_helpers.py", "purpose": "Metric helpers.", "depends_on": [], "provides": ["normalized"]})
         return outline
@@ -396,6 +402,21 @@ class SimulatedAgents:
                 "action": "SPLIT_AGENT", "decision": "SPLIT_AGENT", "agent_id": payload.get("failed_agent"),
                 "sub_specializations": [{"name": f"{failing[0]}_specialist", "roles": failing}, {"name": "generalist", "roles": doing_well}],
                 "rationale": f"fails at {', '.join(failing)}, does {', '.join(doing_well)} at the first try",
+            }
+        # Its longer calls fail more than its shorter ones (`load`, §LXXIII.1): a rule would lengthen them all, so
+        # split into a writer that reads only the inputs it needs and a child for the repairs.
+        load = payload.get("load") or {}
+        longer, shorter = load.get("failed_share_longer_half"), load.get("failed_share_shorter_half")
+        if longer is not None and shorter is not None and longer >= shorter + 0.2 and not payload.get("split_agent_id"):
+            roles = sorted(record) or ["module"]
+            inputs = list(load.get("inputs") or {})
+            return {
+                "action": "SPLIT_AGENT", "decision": "SPLIT_AGENT", "agent_id": payload.get("failed_agent"),
+                "sub_specializations": [
+                    {"name": "focused_writer", "roles": roles, "inputs": inputs[1:]},
+                    {"name": "repairer", "roles": ["repair"]},
+                ],
+                "rationale": f"longer calls fail {longer}, shorter {shorter}",
             }
         if (payload.get("pattern") or {}).get("category") == "author":
             # The author's requests at several places of one writer (`_learn_from_author`): a way of writing.
@@ -498,7 +519,9 @@ class SimulatedAgents:
             if "revises ONLY" in str(payload["task"]["description"]) and _BARE_MATH in str(payload.get("existing_content") or ""):
                 # F2: the repair edits the one passage the finding names instead of writing the section again; by the
                 # number of its paragraph when the section is numbered (§LXX)
-                fixed = " Łącznie daje to $5 \\times 3$ pomiarów."
+                fixed = " Łącznie daje to $\\frac{15}{3}$ pomiarów na metodę."
+                if self._flaw("writer_flat_edit"):  # 02 of 13.12: the one edit not wrapped in `edits` (§LXXII)
+                    return {"find": _BARE_MATH, "replace": fixed, "summary": "Math in $...$."}
                 if hit := _numbered_paragraph(str(payload.get("existing_content") or ""), _BARE_MATH):
                     return {"edits": [{"paragraph": hit[0], "text": hit[1].replace(_BARE_MATH, fixed)}], "summary": "Math in $...$."}
                 return {"edits": [{"find": _BARE_MATH, "replace": fixed}], "summary": "Math in $...$."}
@@ -519,6 +542,10 @@ class SimulatedAgents:
                 title = f"Rozdział {match.group(1)}: {payload['chapter'].get('title')}"
             if first and self._flaw("writer_bad_pointer"):
                 body = body + "\n\nZob. \\ref_ast{core.py:no_such_symbol}."
+            if first and self._flaw("writer_mechanical_slips"):
+                # 12-13.12: the right symbol under a wrong file, a doubled backslash, a symbol outside math (§LXXIII.2)
+                const = sc.config_ast_nodes[0][0]
+                body = body + f"\n\nWspółczynnik \\\\gamma i \\alpha zależą od \\ref_ast{{settings.py:{const}}}."
             answer: dict[str, Any] = {"section_title": title, "section_content": body, "summary": f"Wrote {title}."}
         elif (anchor := str(task.get("target_node") or "").partition("#ch")[2]).isdigit() and isinstance(payload.get("chapter"), dict) and chapters:
             # A planned chapter the fixture has no text of (the default scenario plans five, has one): the chapter asked

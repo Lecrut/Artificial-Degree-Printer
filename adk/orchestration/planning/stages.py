@@ -29,7 +29,7 @@ from adk.orchestration.building.interface_view import interface_view
 from adk.orchestration.planning.existing_code import _with_existing
 from adk.orchestration.planning.literature import direction_paper
 from adk.orchestration.planning.outline import (
-    changed_modules, dependents, existing_names, kept_as_is, module_entry, module_files, module_order, outline_of, outline_view,
+    changed_modules, declarable, dependents, existing_names, kept_as_is, module_entry, module_files, module_order, outline_of, outline_view,
     outline_violations, provided_name, section_facts, structure_facts,
 )
 from adk.orchestration.planning.sketch import sketch_to_source, source_to_sketch
@@ -364,7 +364,7 @@ class PlanStagesMixin:
         problems = [str(v) for v in found if (v.culprit or v.vertex) == rel and v.rule != "SETTING_UNREAD"]
         symbols = specs.get(rel, {}).get("symbols", {})
         if rel in specs:
-            missing = [n for p in module_entry(outline, rel)["provides"] if (n := provided_name(p)) and n not in symbols]
+            missing = [n for p in module_entry(outline, rel)["provides"] if (n := provided_name(p)) and declarable(n, symbols) not in symbols]
             if missing:
                 problems.append(texts.module_misses_provides(rel, missing))
             # Only what the outline promises is protected: a consumer that imports another name (it was designed against

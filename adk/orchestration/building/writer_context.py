@@ -18,8 +18,10 @@ from typing import Any
 from adk.orchestration.building.plan_facts import plan_setting, planned_interfaces
 from adk.core.workspace_files import is_test_file
 from adk.hypergraph import Hypergraph
+from adk.hypergraph.oracles import is_stub
 from adk.orchestration.building.interface_view import interface_view
 from adk.tools.building.literature_engine import REVIEW_FILE, load_papers
+from adk.tools.verification.contract_check import code_reads, workspace_trees
 from adk.tools.verification.ref_compiler import format_number
 from adk.tools.verification.results_format import SETTING, aggregate_rows, canonical_setting, is_aggregate
 
@@ -142,10 +144,24 @@ def libraries_view(workspace: Path, h: Hypergraph) -> dict[str, Any]:
     return {"libraries": external} if external else {}
 
 
+def unread_settings(workspace: Path, h: Hypergraph) -> set[str]:
+    """The settings (UPPER_CASE) no code of the experiment reads, once every module of H is written: a pointer to one
+    is refused (`ref_compiler._unread_setting`), so the writer is not offered it (02 of 13.12: `may_cite` listed
+    `N_REPETITIONS`, and 61 chapter answers failed on it, §LXXII). While a module is still a stub nothing is hidden:
+    the audit lets such a pointer wait for that code too (`document_audit._waits_for`)."""
+    code = [workspace / v for v, x in h.vertices.items() if x.kind in ("code", "entry")]
+    if not code or any(not p.is_file() or is_stub(p.read_text(encoding="utf-8", errors="replace")) for p in code):
+        return set()
+    reads = code_reads(workspace_trees(workspace))
+    declared = {n for e in h.edges.values() if e.type == "I" for n, s in e.spec.get("symbols", {}).items() if s.get("kind") == "const"}
+    return {n for n in declared if n.isupper() and n not in reads}
+
+
 def constants_view(workspace: Path, h: Hypergraph, parameters: str = "") -> dict[str, Any]:
     """Every research parameter (the constants of the `parameters` module; without one, of every module) with its
     current value, read-only: the thesis cites it with the pointer."""
     found: list[dict[str, str]] = []
+    unread = unread_settings(workspace, h)  # refused as pointers (§LXXII)
     for e in h.edges.values():
         if e.type != "I":
             continue
@@ -153,7 +169,7 @@ def constants_view(workspace: Path, h: Hypergraph, parameters: str = "") -> dict
         if parameters and rel != parameters:
             continue
         path = workspace / rel
-        consts = [n for n, s in e.spec.get("symbols", {}).items() if s.get("kind") == "const"]
+        consts = [n for n, s in e.spec.get("symbols", {}).items() if s.get("kind") == "const" and n not in unread]
         if not consts or not path.is_file():
             continue
         try:

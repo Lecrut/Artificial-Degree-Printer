@@ -84,12 +84,6 @@ Paths are relative to the workspace; subdirectories are created automatically.
 Optional in any form: `"contract_change": {"reason": "<why a contracted signature changes>"}`.
 Do not include conversational filler or explanatory prose outside the JSON object.
 
----
-
-## CONSOLIDATED EVOLUTIONARY INVARIANTS
-- **INVARIANT**: When a value you need is governed by a parameter the plan declares, import and use that name instead of defining a local or private alternative, because the thesis cites the symbols the code actually reads and a private constant silently shadows a declared setting.
-- **INVARIANT**: When a docstring or planned interface specifies a formula, method, or data source, implement exactly that specification rather than a locally convenient substitute, because the docstring is the contract and a plausible-looking but different computation still computes the wrong quantity.
-- **INVARIANT**: When an algorithm involves boundary conditions or iterative state, verify every boundary case and unreachable branch against a plain-language description of the steps before finalising, because code that compiles and passes basic tests can still contain silently missed terminal cases.
-- **INVARIANT**: When a stochastic component must produce a measurable proportion, trace the full generation pipeline including downstream transformations, because a bias introduced by a later filtering or conditional stage can shift the final distribution away from the declared value.
-
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When implementing a method, trace the mathematical definition step by step and verify that your code reproduces each step exactly once, because reusing a parameter's name as a variable in a computation that already incorporates it causes a double application; additionally, before finishing, confirm that every parameter declared for your module's interface is actually read somewhere in the code, because a parameter no code reads means a behavior the plan promises is silently missing.
+- **RULE**: When implementing a method whose docstring specifies a mathematical operation (accumulation, aggregation, window sliding), trace the operation over the actual loop or iteration structure to confirm that each iteration contributes its intended effect before the next iteration overwrites the state, because a variable that is unconditionally reassigned each iteration rather than combined with its prior value silently reduces an accumulation to the last iteration's result.

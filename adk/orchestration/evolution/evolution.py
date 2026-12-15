@@ -18,6 +18,7 @@ from adk.tools.evolution import (
 )
 from adk.tools.evolution.agent_mutator import learned_rules_of, rule_rejection_reason
 from adk.orchestration import agent_texts as texts
+from adk.orchestration.evolution.agent_load import agent_load, read_events
 from adk.orchestration.common import (
     _KNOWN_EVOLUTION_ACTIONS,
     _NON_GENERAL_RULE,
@@ -114,7 +115,11 @@ class EvolutionMixin:
         listed = (agent_registry.get("agents", {}).get(failed_agent) or {}).get("path")
         agent_path = self.adk_root / str(listed) if listed else next(iter(self.agents_dir.rglob(f"{failed_agent}.md")), None)
         if agent_path is not None and agent_path.is_file():
-            enriched_payload["agent_prompt"] = agent_path.read_text(encoding="utf-8", errors="replace")[:AGENT_PROMPT_CHARS]
+            prompt = agent_path.read_text(encoding="utf-8", errors="replace")
+            enriched_payload["agent_prompt"] = prompt[:AGENT_PROMPT_CHARS]
+            # How loaded the agent is (§LXXIII): a rule lengthens every call, a split can shorten them; the facts decide.
+            if load := agent_load(read_events(self.logger.events_path), failed_agent, prompt, learned_rules_of(agent_path)):
+                enriched_payload["load"] = load
 
         self.logger.log_step("EVOLUTION", "Uruchomienie Architekta Ewolucji (W4)", enriched_payload)
         arch_md = self.agents_dir / "evolution" / "evolution_architect.md"
@@ -210,16 +215,20 @@ class EvolutionMixin:
             )
             # A sub-specialization is a name, or {name, roles}: the task roles its agent takes (§XLI.5).
             split_roles: dict[str, list[str]] = {}
+            # What each child reads and which of the parent's sections it does without (§LXXIII): a narrower agent.
+            split_inputs: dict[str, list[str]] = {}
+            split_drops: dict[str, list[str]] = {}
             if isinstance(raw_sub_specs, (list, tuple)) and len(raw_sub_specs) >= 2:
                 clean_subs = []
                 for idx_s, s_item in enumerate(raw_sub_specs[:MAX_SPLIT_CHILDREN]):
-                    item_roles = s_item.get("roles") if isinstance(s_item, dict) else None
+                    item = s_item if isinstance(s_item, dict) else {}
                     if isinstance(s_item, dict):
                         s_item = s_item.get("name") or s_item.get("specialization") or f"sub_{idx_s + 1}"
                     clean_s = re.sub(r"[^a-zA-Z0-9_]", "_", str(s_item)).strip("_").lower() or f"sub_{idx_s + 1}"
                     clean_subs.append(clean_s)
-                    if isinstance(item_roles, list):
-                        split_roles[clean_s] = [str(r) for r in item_roles if str(r).strip()]
+                    for key, into in (("roles", split_roles), ("inputs", split_inputs), ("drop_sections", split_drops)):
+                        if isinstance(item.get(key), list):
+                            into[clean_s] = [str(r) for r in item[key] if str(r).strip()]
                 sub_specs: tuple[str, ...] | list[str] = clean_subs
             else:
                 sub_specs = ("unit_testing", "edge_case_testing")
@@ -229,6 +238,8 @@ class EvolutionMixin:
                 registry_path=self.registry_path,
                 agents_root=self.agents_dir,
                 roles=split_roles or None,
+                inputs=split_inputs or None,
+                drop_sections=split_drops or None,
             )
             self._reassign_tasks_after_split(
                 parent_agent=target_agent,

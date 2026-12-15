@@ -1,216 +1,121 @@
-"""Reads results.csv and results_raw.csv and produces comparison figures (bar plots with error bars and individual run points, ROC curves) saved to figures/."""
-import warnings
+"""Reads results.csv produced by experiment.py and writes comparison figures (ROC curves, F1-score distributions, per-anomaly-type breakdowns) into the figures/ directory."""
 import os
-import pandas as pd
 import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
-from parameters import FIGURE_DPI, FIGURE_FORMAT
-_COLOR_SCHEME: dict[str, str] = {'zscore': '#4c72b0', 'rss_low': '#dd8452', 'rss_mid': '#55a868', 'rss_high': '#c44e52', 'adaptive_rss': '#8172b2'}
-_DEFAULT_COLOR: str = '#666666'
-_FIG_WIDTH: float = 8.0
-_FIG_HEIGHT: float = 5.0
-_JITTER_RANGE: float = 0.08
-_MARKERSIZE: float = 20.0
-_ALPHA: float = 0.6
-
-def _get_method_color(method: str) -> str:
-    """Return the assigned colour for a method name."""
-    return _COLOR_SCHEME.get(method, _DEFAULT_COLOR)
-
-def _plot_metric_comparison(df_aggregated: pd.DataFrame, df_raw: pd.DataFrame, metric_name: str, filename: str) -> str:
-    """Bar chart comparing a metric across methods with error bars and individual run points.
-
-    Args:
-        df_aggregated: Aggregated results with columns method, metric, value, std_dev.
-        df_raw: Per-run results with columns method, metric, value, seed.
-        metric_name: The metric name to plot.
-        filename: Output filename stem.
-
-    Returns:
-        Path to the saved figure.
-    """
-    metric_agg = df_aggregated[df_aggregated['metric'] == metric_name]
-    if 'setting' in metric_agg.columns:
-        setting_col = metric_agg['setting'].fillna('').astype(str).str.strip()
-        metric_agg = metric_agg[setting_col == '']
-    metric_agg = metric_agg.groupby('method', as_index=False).agg(value=('value', 'mean'), std_dev=('std_dev', lambda x: x.dropna().mean() if x.dropna().shape[0] > 0 else 0.0))
-    metric_raw = df_raw[df_raw['metric'] == metric_name]
-    if metric_agg.empty:
-        raise ValueError(f"No aggregate data found for metric '{metric_name}' in results.csv")
-    methods = sorted(metric_agg['method'].unique())
-    means: list[float] = []
-    stds: list[float] = []
-    run_values: list[list[float]] = []
-    for method in methods:
-        method_rows = metric_agg[metric_agg['method'] == method]
-        mean_val = float(method_rows['value'].mean())
-        if 'std_dev' in method_rows.columns:
-            std_vals = method_rows['std_dev'].dropna()
-            std_val = float(std_vals.mean()) if not std_vals.empty else 0.0
-        else:
-            std_val = 0.0
-        means.append(mean_val)
-        stds.append(std_val)
-        raw_method = metric_raw[metric_raw['method'] == method]
-        run_values.append(raw_method['value'].tolist())
-    x = np.arange(len(methods))
-    width = 0.6
-    fig, ax = plt.subplots(figsize=(_FIG_WIDTH, _FIG_HEIGHT))
-    colors = [_get_method_color(m) for m in methods]
-    ax.bar(x, means, width, yerr=stds, capsize=5, color=colors, edgecolor='black', linewidth=0.5)
-    for i, (method_vals, color) in enumerate(zip(run_values, colors)):
-        if method_vals:
-            jitter = np.linspace(-_JITTER_RANGE, _JITTER_RANGE, len(method_vals))
-            ax.scatter(np.full(len(method_vals), i) + jitter, method_vals, color='black', zorder=5, s=_MARKERSIZE, alpha=_ALPHA)
-    ax.set_xlabel('Method')
-    ax.set_ylabel(metric_name)
-    ax.set_title(f'{metric_name} Comparison Across Methods')
-    ax.set_xticks(x)
-    ax.set_xticklabels(methods)
-    ax.set_ylim(bottom=0)
-    fig.tight_layout()
-    path = os.path.join('figures', f'{filename}.{FIGURE_FORMAT}')
-    fig.savefig(path, dpi=FIGURE_DPI, bbox_inches='tight')
-    plt.close(fig)
-    return path
-
-def _plot_subspace_sensitivity(df_aggregated: pd.DataFrame, df_raw: pd.DataFrame) -> str:
-    """Grouped bar chart showing how subspace_fraction settings affect f1_score for the static_rss method.
-
-    Args:
-        df_aggregated: Aggregated results with columns method, metric, value, setting.
-        df_raw: Per-run results.
-
-    Returns:
-        Path to the saved figure.
-    """
-    rss_methods = ['static_rss']
-    metric_name = 'f1_score'
-    subset = df_aggregated[df_aggregated['method'].isin(rss_methods) & (df_aggregated['metric'] == metric_name)]
-    if 'setting' not in subset.columns:
-        raise ValueError('No setting column found for subspace sensitivity analysis.')
-    setting_col = subset['setting'].fillna('').astype(str).str.strip()
-    subset = subset[setting_col != '']
-    if subset.empty:
-        raise ValueError('No setting-grouped data found for subspace sensitivity analysis.')
-    subset = subset.groupby(['method', 'setting'], as_index=False).agg(value=('value', 'mean'), std_dev=('std_dev', lambda x: x.dropna().mean() if x.dropna().shape[0] > 0 else 0.0))
-    settings = sorted(subset['setting'].unique())
-    methods_present = [m for m in rss_methods if m in subset['method'].unique()]
-    if not methods_present:
-        raise ValueError('No RSS method data found for subspace sensitivity analysis.')
-    n_methods = len(methods_present)
-    n_settings = len(settings)
-    bar_width = 0.6 / n_methods
-    x = np.arange(n_settings)
-    fig, ax = plt.subplots(figsize=(_FIG_WIDTH, _FIG_HEIGHT))
-    for i, method in enumerate(methods_present):
-        means: list[float] = []
-        stds: list[float] = []
-        run_values: list[list[float]] = []
-        for setting in settings:
-            rows = subset[(subset['method'] == method) & (subset['setting'] == setting)]
-            if rows.empty:
-                means.append(0.0)
-                stds.append(0.0)
-                run_values.append([])
-            else:
-                means.append(float(rows['value'].mean()))
-                if 'std_dev' in rows.columns:
-                    std_vals = rows['std_dev'].dropna()
-                    stds.append(float(std_vals.mean()) if not std_vals.empty else 0.0)
-                else:
-                    stds.append(0.0)
-                raw_sub = df_raw[(df_raw['method'] == method) & (df_raw['metric'] == metric_name)]
-                if 'setting' in raw_sub.columns:
-                    raw_sub = raw_sub[raw_sub['setting'] == setting]
-                run_values.append(raw_sub['value'].tolist())
-        color = _get_method_color(method)
-        offset = (i - (n_methods - 1) / 2.0) * bar_width
-        ax.bar(x + offset, means, bar_width, yerr=stds, capsize=3, color=color, label=method, edgecolor='black', linewidth=0.5)
-        for j, vals in enumerate(run_values):
-            if vals:
-                jitter = np.linspace(-bar_width * 0.3, bar_width * 0.3, len(vals))
-                ax.scatter(np.full(len(vals), j + offset) + jitter, vals, color='black', zorder=5, s=_MARKERSIZE, alpha=_ALPHA)
-    ax.set_xlabel('Subspace Fraction Setting')
-    ax.set_ylabel('F1 Score')
-    ax.set_title('Subspace Sensitivity Analysis (static_rss, F1 Score)')
-    ax.set_xticks(x)
-    ax.set_xticklabels(settings)
-    ax.set_ylim(bottom=0)
-    ax.legend(loc='upper right')
-    fig.tight_layout()
-    path = os.path.join('figures', f'subspace_sensitivity.{FIGURE_FORMAT}')
-    fig.savefig(path, dpi=FIGURE_DPI, bbox_inches='tight')
-    plt.close(fig)
-    return path
-
-def _plot_stability(df_raw: pd.DataFrame, metric_name: str) -> str:
-    """Box-plot of per-run metric values across seeds for each method.
-
-    Args:
-        df_raw: Per-run results with columns method, metric, value.
-        metric_name: The metric to plot.
-
-    Returns:
-        Path to the saved figure.
-    """
-    metric_raw = df_raw[df_raw['metric'] == metric_name]
-    if metric_raw.empty:
-        raise ValueError(f"No raw data found for metric '{metric_name}' in results_raw.csv")
-    methods = sorted(metric_raw['method'].unique())
-    data = [metric_raw[metric_raw['method'] == m]['value'].dropna().values for m in methods]
-    fig, ax = plt.subplots(figsize=(_FIG_WIDTH, _FIG_HEIGHT))
-    bp = ax.boxplot(data, patch_artist=True, widths=0.6)
-    ax.set_xticks(np.arange(1, len(methods) + 1))
-    ax.set_xticklabels(methods)
-    for patch, method in zip(bp['boxes'], methods):
-        patch.set_facecolor(_get_method_color(method))
-        patch.set_alpha(0.7)
-    for i, method_vals in enumerate(data):
-        if len(method_vals) > 0:
-            jitter = np.linspace(-_JITTER_RANGE, _JITTER_RANGE, len(method_vals))
-            ax.scatter(np.full(len(method_vals), i + 1) + jitter, method_vals, color='black', zorder=5, s=_MARKERSIZE, alpha=_ALPHA)
-    ax.set_xlabel('Method')
-    ax.set_ylabel(metric_name)
-    ax.set_title(f'Stability Analysis: {metric_name} Across Repetitions')
-    fig.tight_layout()
-    path = os.path.join('figures', f'stability_{metric_name}.{FIGURE_FORMAT}')
-    fig.savefig(path, dpi=FIGURE_DPI, bbox_inches='tight')
-    plt.close(fig)
-    return path
+import pandas as pd
+import seaborn as sns
+FIGURES_DIR: str = 'figures'
+RESULTS_CSV: str = 'results.csv'
 
 def generate_figures() -> None:
-    """Reads results.csv and results_raw.csv from the current working directory and writes all figures into figures/, creating the directory if it does not exist.
+    """Reads results.csv and produces comparison figures as PNGs inside the figures/ directory."""
+    import warnings
+    if not os.path.exists(RESULTS_CSV):
+        warnings.warn(f"Results file '{RESULTS_CSV}' not found; skipping figure generation.")
+        return
+    df = pd.read_csv(RESULTS_CSV)
+    if df.empty:
+        warnings.warn(f"Results file '{RESULTS_CSV}' is empty; skipping figure generation.")
+        return
+    os.makedirs(FIGURES_DIR, exist_ok=True)
+    _TOLERANCE = 1e-09
+    methods = sorted(df['method'].dropna().unique())
+    method_palette = dict(zip(methods, sns.color_palette('husl', len(methods))))
+    _METRIC_F1 = 'point_adjusted_f1'
+    _FILE_BAR = 'f1_comparison.png'
+    _FIG_WIDTH_BAR = 8
+    _FIG_HEIGHT_BAR = 5
+    df_f1 = df[df['metric'] == _METRIC_F1].copy()
+    if not df_f1.empty:
+        if 'setting' in df_f1.columns:
+            df_f1_agg = df_f1[df_f1['setting'].isna() | (df_f1['setting'].astype(str).str.strip() == '')]
+            if df_f1_agg.empty:
+                df_f1_agg = df_f1.groupby('method', as_index=False).agg(value=('value', 'mean'), std_dev=('value', lambda x: float(np.std(x, ddof=1)) if len(x) > 1 else 0.0))
+        else:
+            df_f1_agg = df_f1.copy()
+        fig, ax = plt.subplots(figsize=(_FIG_WIDTH_BAR, _FIG_HEIGHT_BAR))
+        if 'std_dev' in df_f1_agg.columns:
+            ax.errorbar(df_f1_agg['method'], df_f1_agg['value'], yerr=df_f1_agg['std_dev'], fmt='s', color='black', capsize=5, markersize=10)
+        else:
+            ax.bar(df_f1_agg['method'], df_f1_agg['value'], color='steelblue')
+        ax.set_ylabel(_METRIC_F1)
+        ax.set_title(f'{_METRIC_F1} comparison')
+        ax.grid(True, alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(os.path.join(FIGURES_DIR, _FILE_BAR), dpi=150)
+        plt.close(fig)
+    _FILE_BOX = 'f1_distribution.png'
+    _FIG_WIDTH_BOX = 8
+    _FIG_HEIGHT_BOX = 5
+    df_f1_dist = df[df['metric'] == _METRIC_F1].copy()
+    if 'setting' in df_f1_dist.columns:
+        has_settings = df_f1_dist['setting'].notna() & (df_f1_dist['setting'].astype(str).str.strip() != '')
+        df_f1_dist = df_f1_dist[has_settings]
+    if not df_f1_dist.empty:
+        fig, ax = plt.subplots(figsize=(_FIG_WIDTH_BOX, _FIG_HEIGHT_BOX))
+        sns.boxplot(data=df_f1_dist, x='method', y='value', hue='method', palette=method_palette, ax=ax, legend=False)
+        sns.stripplot(data=df_f1_dist, x='method', y='value', color='black', size=4, alpha=0.5, ax=ax)
+        ax.set_ylabel(_METRIC_F1)
+        ax.set_title(f'{_METRIC_F1} distribution across settings')
+        ax.grid(True, alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(os.path.join(FIGURES_DIR, _FILE_BOX), dpi=150)
+        plt.close(fig)
+    _FILE_BREAKDOWN = 'per_type_breakdown.png'
+    _FIG_WIDTH_BREAKDOWN = 18
+    _FIG_HEIGHT_BREAKDOWN = 5
+    if 'setting' in df.columns:
+        setting_col = df['setting'].fillna('').astype(str)
+        mask_f1 = (df['metric'] == _METRIC_F1) & setting_col.str.contains('anomaly_type')
+        mask_prec = (df['metric'] == 'precision') & setting_col.str.contains('anomaly_type')
+        mask_rec = (df['metric'] == 'recall') & setting_col.str.contains('anomaly_type')
+        df_f1_types = df[mask_f1].copy()
+        df_prec_types = df[mask_prec].copy()
+        df_rec_types = df[mask_rec].copy()
 
-    Produces the following figures using private helper functions:
-    (1) _plot_metric_comparison for metrics f1_score, auc_roc, and point_adjusted_f1;
-    (2) _plot_subspace_sensitivity for RSS variants' f1_score by subspace_fraction;
-    (3) _plot_stability for each metric across repetitions.
-    Figure format and DPI are taken from parameters.FIGURE_FORMAT and parameters.FIGURE_DPI.
-    Returns None.
-    """
-    if not os.path.isfile('results.csv'):
-        raise FileNotFoundError('results.csv not found in the current working directory.')
-    df_aggregated = pd.read_csv('results.csv')
-    if df_aggregated.empty:
-        raise ValueError('results.csv is empty — no data to plot.')
-    if not os.path.isfile('results_raw.csv'):
-        raise FileNotFoundError('results_raw.csv not found in the current working directory.')
-    df_raw = pd.read_csv('results_raw.csv')
-    if df_raw.empty:
-        raise ValueError('results_raw.csv is empty — no data to plot.')
-    os.makedirs('figures', exist_ok=True)
-    _plot_metric_comparison(df_aggregated, df_raw, 'f1_score', 'f1_comparison')
-    _plot_metric_comparison(df_aggregated, df_raw, 'auc_roc', 'auc_roc_comparison')
-    _plot_metric_comparison(df_aggregated, df_raw, 'point_adjusted_f1', 'pa_f1_comparison')
-    try:
-        _plot_subspace_sensitivity(df_aggregated, df_raw)
-    except ValueError as exc:
-        warnings.warn(f'Skipping subspace_sensitivity figure: {exc}', stacklevel=1)
-    for metric_name in ('f1_score', 'auc_roc', 'point_adjusted_f1'):
-        try:
-            _plot_stability(df_raw, metric_name)
-        except ValueError as exc:
-            warnings.warn(f'Skipping stability figure for {metric_name}: {exc}', stacklevel=1)
+        def _parse_atype(s: str) -> str:
+            for kv in s.split(';'):
+                if kv.startswith('anomaly_type='):
+                    return kv.split('=', 1)[1]
+            return s
+        if not df_f1_types.empty:
+            df_f1_types['anomaly_type'] = df_f1_types['setting'].apply(_parse_atype)
+            df_prec_types['anomaly_type'] = df_prec_types['setting'].apply(_parse_atype)
+            df_rec_types['anomaly_type'] = df_rec_types['setting'].apply(_parse_atype)
+            fig, axes = plt.subplots(1, 3, figsize=(_FIG_WIDTH_BREAKDOWN, _FIG_HEIGHT_BREAKDOWN))
+            for ax, df_sub, title in [(axes[0], df_f1_types, _METRIC_F1), (axes[1], df_prec_types, 'precision'), (axes[2], df_rec_types, 'recall')]:
+                if not df_sub.empty:
+                    sns.barplot(data=df_sub, x='anomaly_type', y='value', hue='method', palette=method_palette, ax=ax)
+                ax.set_title(title)
+                ax.set_xlabel('anomaly_type')
+                ax.set_ylabel('value')
+                ax.tick_params(axis='x', rotation=45)
+                ax.grid(True, alpha=0.3)
+            fig.suptitle('Per-anomaly-type breakdown', y=1.02)
+            fig.tight_layout()
+            fig.savefig(os.path.join(FIGURES_DIR, _FILE_BREAKDOWN), dpi=150, bbox_inches='tight')
+            plt.close(fig)
+    _METRIC_AUC = 'auc_roc'
+    _FILE_AUC = 'auc_roc_comparison.png'
+    _FIG_WIDTH_AUC = 8
+    _FIG_HEIGHT_AUC = 5
+    df_auc = df[df['metric'] == _METRIC_AUC].copy()
+    if not df_auc.empty:
+        if 'setting' in df_auc.columns:
+            df_auc_agg = df_auc[df_auc['setting'].isna() | (df_auc['setting'].astype(str).str.strip() == '')]
+            if df_auc_agg.empty:
+                df_auc_agg = df_auc.groupby('method', as_index=False).agg(value=('value', 'mean'), std_dev=('value', lambda x: float(np.std(x, ddof=1)) if len(x) > 1 else 0.0))
+        else:
+            df_auc_agg = df_auc.copy()
+        fig, ax = plt.subplots(figsize=(_FIG_WIDTH_AUC, _FIG_HEIGHT_AUC))
+        if 'std_dev' in df_auc_agg.columns:
+            ax.errorbar(df_auc_agg['method'], df_auc_agg['value'], yerr=df_auc_agg['std_dev'], fmt='D', color='black', capsize=5, markersize=10)
+        else:
+            ax.bar(df_auc_agg['method'], df_auc_agg['value'], color='teal')
+        ax.set_ylabel(_METRIC_AUC)
+        ax.set_title(f'{_METRIC_AUC} comparison')
+        ax.grid(True, alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(os.path.join(FIGURES_DIR, _FILE_AUC), dpi=150)
+        plt.close(fig)

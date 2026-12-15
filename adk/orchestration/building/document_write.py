@@ -16,6 +16,7 @@ from adk.orchestration.common import MaterializationError
 from adk.tools.building import edit_document_section
 from adk.tools.building.doc_editor import _extract_canonical_chapter_num, _extract_subsection_nums, section_span, split_section_title
 from adk.tools.building.paragraphs import apply_paragraph_edits, is_paragraph_edit, unmarked
+from adk.tools.building.text_autofix import autofix_text
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, ABSTRACT_KEYS
 
 _NUMBERED = re.compile(
@@ -73,6 +74,17 @@ def _misplaced_section(title: str, chapters: list[Any]) -> str:
 _HEADING_LINE = re.compile(r"^#{2,}\s+.*$", re.MULTILINE)
 
 
+def _leading_headings(find: str) -> list[str]:
+    """The heading lines `find` opens with (blank lines between them allowed)."""
+    out: list[str] = []
+    for line in find.splitlines():
+        if _HEADING_LINE.fullmatch(line):
+            out.append(line)
+        elif line.strip():
+            break
+    return out
+
+
 def apply_text_edits(text: str, edits: list[Any], part: str = "") -> tuple[str, list[str]]:
     """F2 (§LVII.6): `text` with each edit applied in turn, and why any could not be. One problem rejects the whole
     answer, so a partly applied repair is never saved.
@@ -83,7 +95,7 @@ def apply_text_edits(text: str, edits: list[Any], part: str = "") -> tuple[str, 
     twice in the thesis and failed, though once in its section (01 of 13.12: 76 such rejections)."""
     span = section_span(text, part) if part else None
     start, end = span or (0, len(text))
-    section = text[start:end]
+    before, section, after = text[:start], text[start:end], text[end:]
     by_number = [(i, e) for i, e in enumerate(edits, 1) if is_paragraph_edit(e)]
     problems: list[str] = []
     if by_number and span is None:
@@ -98,21 +110,36 @@ def apply_text_edits(text: str, edits: list[Any], part: str = "") -> tuple[str, 
         if not find or not find.strip() or replace is None:
             problems.append(texts.text_edit_malformed(i))
             continue
+        if lost := [h for h in _HEADING_LINE.findall(find) if h not in replace]:
+            leading = _leading_headings(find)
+            if not set(lost) <= set(leading):
+                problems.append(texts.text_edit_drops_heading(i, lost[0]))
+                continue
+            # The heading opened `find` and the new text left it out (14x in 01 of 13.12): it stays (§LXXIII.2).
+            replace = "\n".join(h for h in leading if h in lost) + "\n\n" + replace.lstrip("\n")
+        if span is not None and section.count(find) == 0 and before.count(find) + after.count(find) == 1:
+            # Not in the part of the call but once elsewhere (a pointer of another chapter the findings named, §LXXII).
+            before, after = (before.replace(find, replace, 1), after) if find in before else (before, after.replace(find, replace, 1))
+            continue
         if (count := section.count(find)) != 1:
             problems.append(texts.text_edit_not_unique(i, find, count, span is not None))
-            continue
-        if lost := [h for h in _HEADING_LINE.findall(find) if h not in replace]:
-            problems.append(texts.text_edit_drops_heading(i, lost[0]))
             continue
         section = section.replace(find, replace, 1)
     if span is not None:
         where = f"section {part}" if "." in part else f"chapter {part}"
         problems = [p.replace("in thesis.md", f"in {where}") for p in problems]
-    return text[:start] + section + text[end:], problems
+    return before + section + after, problems
 
 
 class DocumentWriteMixin:
     """Part of NeuroSymbolicOrchestrator (through WriteGateMixin); relies on the attributes set in its __init__."""
+
+    def _clean_text(self, text: str) -> str:
+        """A writer's new text with unknown citations dropped and the mechanical repairs made (`text_autofix`)."""
+        text, fixes = autofix_text(self._known_citations_only(text), self.workspace_dir)
+        if fixes:
+            self.logger.log_event("TEXT_AUTOFIXED", fixes=fixes)
+        return text
 
     def _apply_document_output(
         self, node_path: str, llm_output: dict[str, Any], remember: Callable[[Path], None], part: str = "",
@@ -140,7 +167,7 @@ class DocumentWriteMixin:
         if misplaced := [p for title, _ in placed if (p := _misplaced_section(title, chapters))]:
             raise MaterializationError(" ".join(misplaced))  # nothing of the answer is written
         for title, body in placed:
-            body = self._known_citations_only(body)
+            body = self._clean_text(body)
             remember(doc_target)
             edit_document_section(doc_target, str(title), body)
             materialized_any = True
@@ -148,11 +175,14 @@ class DocumentWriteMixin:
         # F2 (§LVII.6): a repair as edits of the passages a finding names; the rest of the text stays as it was, so a
         # repair costs the edited passages, not the section, and adds no new defects to text nobody asked to change.
         edits = llm_output.get("edits")
+        if edits is None and (isinstance(llm_output.get("find"), str) or is_paragraph_edit(llm_output)):
+            # One edit not wrapped in `edits` (12x in 02 of 13.12, §LXXII): unambiguous, taken as it is.
+            edits = [{k: llm_output[k] for k in ("find", "replace", "paragraph", "after", "text") if k in llm_output}]
         if isinstance(edits, list) and edits and node_path.endswith((".md", ".tex")):
             remember(doc_target)
             current = doc_target.read_text(encoding="utf-8") if doc_target.exists() else ""
             known = [
-                {**e, **{k: self._known_citations_only(e[k]) for k in ("replace", "text") if isinstance(e.get(k), str)}} if isinstance(e, dict) else e
+                {**e, **{k: self._clean_text(e[k]) for k in ("replace", "text") if isinstance(e.get(k), str)}} if isinstance(e, dict) else e
                 for e in edits
             ]
             edited, problems = apply_text_edits(current, known, part)
