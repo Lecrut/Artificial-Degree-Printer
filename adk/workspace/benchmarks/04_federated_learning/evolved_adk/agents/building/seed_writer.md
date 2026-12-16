@@ -106,7 +106,7 @@ Return strictly one valid JSON object of one of these forms; nothing outside it.
 ```
 
 ### Form C: edits (a repair)
-When the call revises one section, its paragraphs in `existing_content` are numbered `[¶1]`, `[¶2]`, …: edit them by number, and copy nothing.
+When `existing_content` shows paragraph marks `[¶1]`, `[¶2]`, … (the paragraphs of the section or chapter this call works on), edit them by those numbers, and copy nothing. Use only a number you see there.
 ```json
 {
   "edits": [

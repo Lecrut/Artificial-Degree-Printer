@@ -2,105 +2,115 @@
   "modules": [
     {
       "file": "parameters.py",
-      "purpose": "Holds every research parameter as a named constant for the federated learning experiment.",
+      "purpose": "Centralize all experiment settings, swept factors, smoke overrides and technical constants for the federated learning study.",
       "depends_on": [],
       "provides": [
-        "N_CLIENTS",
-        "N_ROUNDS",
-        "N_REPETITIONS",
-        "SEEDS",
-        "N_SAMPLES",
-        "N_FEATURES",
-        "N_CLASSES",
-        "DIRICHLET_ALPHAS",
-        "STRAGGLER_RATES",
-        "LEARNING_RATE",
-        "LOCAL_EPOCHS",
-        "MU_VALUES",
-        "MU_ADAPTIVE",
-        "MU_ADAPTIVE_BETA",
-        "TARGET_ACCURACY",
-        "TEST_FRACTION"
+        "N_CLIENTS = 10",
+        "ROUNDS = 50",
+        "SMOKE_ROUNDS = 5",
+        "LOCAL_EPOCHS = 1",
+        "LEARNING_RATE = 0.01",
+        "BATCH_SIZE = 32",
+        "FRACTION_PARTICIPATION = 0.5",
+        "DIRICHLET_ALPHAS = [0.1, 0.5, 1.0]",
+        "STRAGGLER_RATES = [0.0, 0.3]",
+        "SEEDS = 5",
+        "SMOKE_SEEDS = 1",
+        "MU_LEVELS = [0.0, 0.01, 0.1, 0.5, 1.0]",
+        "DRIFT_THRESHOLD = 0.5",
+        "MU_ADAPT_RATE = 0.1",
+        "N_CLASSES = 3",
+        "N_FEATURES = 20",
+        "N_SAMPLES_PER_CLIENT = 100",
+        "FIGURE_DPI = 150",
+        "FIGURE_FIGSIZE = tuple",
+        "TOLERANCE = 1e-6",
+        "SMOKE_OVERRIDES = dict"
       ]
     },
     {
-      "file": "data_generation.py",
-      "purpose": "Generates synthetic multi-class classification data and partitions it among clients using Dirichlet-distributed label skew.",
+      "file": "data.py",
+      "purpose": "Generate synthetic multiclass classification datasets partitioned across clients using Dirichlet non-IID sampling and simulate straggler dropout per round.",
       "depends_on": [
         "parameters.py"
       ],
       "provides": [
-        "generate_dataset(n_samples: int, n_features: int, n_classes: int, seed: int) -> tuple",
-        "partition_dirichlet(X, y, n_clients: int, alpha: float, seed: int) -> list"
+        "generate_synthetic_data(n_clients: int, n_classes: int, n_features: int, n_samples_per_client: int, alpha: float, seed: int) -> list",
+        "sample_stragglers(n_clients: int, fraction: float, straggler_rate: float, seed: int) -> list"
       ]
     },
     {
-      "file": "logistic_model.py",
-      "purpose": "Provides a pure-PyTorch multi-class logistic regression model with train and evaluation utilities.",
+      "file": "model.py",
+      "purpose": "Implement multinomial logistic regression as a pure-Numpy model with forward pass, loss computation, and gradient-based local training step supporting optional proximal regularization.",
       "depends_on": [],
       "provides": [
-        "LogisticRegressionModel",
-        "LogisticRegressionModel.__init__(n_features: int, n_classes: int) -> None",
-        "LogisticRegressionModel.train_local(X, y, epochs: int, lr: float, seed: int) -> dict",
-        "LogisticRegressionModel.evaluate(X, y) -> float"
+        "LogisticRegression",
+        "LogisticRegression.__init__(n_features: int, n_classes: int) -> None",
+        "LogisticRegression.predict(X: list) -> list",
+        "LogisticRegression.loss(X: list, y: list) -> float",
+        "LogisticRegression.local_train(X: list, y: list, w_global: list, mu: float, lr: float, epochs: int, batch_size: int, rng) -> list",
+        "LogisticRegression.copy_weights() -> list"
       ]
     },
     {
-      "file": "fedavg.py",
-      "purpose": "Implements the FedAvg algorithm: local training followed by weighted averaging of client parameters.",
+      "file": "baseline_fedavg.py",
+      "purpose": "Implement the FedAvg aggregation algorithm as a self-contained training loop where the server averages locally trained weight vectors from participating clients over multiple rounds, handling client selection and per-round metric logging internally.",
       "depends_on": [
-        "logistic_model.py"
+        "model.py",
+        "data.py",
+        "parameters.py"
       ],
       "provides": [
-        "fedavg_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, lr: float, epochs: int, seed: int) -> dict",
-        "fedavg_aggregate(client_weights: list, client_sample_counts: list) -> dict"
+        "train_fedavg(data: list, n_clients: int, rounds: int, lr: float, local_epochs: int, batch_size: int, fraction: float, straggler_rate: float, rng) -> dict"
       ]
     },
     {
-      "file": "fedprox.py",
-      "purpose": "Implements the FedProx algorithm: local training with a proximal regularization term penalizing deviation from global weights.",
+      "file": "baseline_fedprox.py",
+      "purpose": "Implement the standard FedProx algorithm with a fixed proximal parameter mu as a self-contained training loop that penalizes deviation from the global model during local updates, handling client selection and per-round metric logging internally.",
       "depends_on": [
-        "logistic_model.py"
+        "model.py",
+        "data.py",
+        "parameters.py"
       ],
       "provides": [
-        "fedprox_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, mu: float, lr: float, epochs: int, seed: int) -> dict",
-        "fedprox_aggregate(client_weights: list, client_sample_counts: list) -> dict"
+        "train_fedprox(data: list, n_clients: int, rounds: int, lr: float, local_epochs: int, batch_size: int, fraction: float, mu: float, straggler_rate: float, rng) -> dict"
       ]
     },
     {
-      "file": "adaptive_fedprox.py",
-      "purpose": "Implements AdaptiveFedProx: adapts the proximal parameter mu per client based on the dispersion of client gradient updates relative to the global model.",
+      "file": "method_adaptive_fedprox.py",
+      "purpose": "Implement AdaFedProx, the proposed adaptive variant of FedProx that adjusts the proximal parameter mu each round based on measured client drift relative to a threshold, as a self-contained training loop handling client selection and per-round metric logging internally.",
       "depends_on": [
-        "logistic_model.py",
-        "fedprox.py"
+        "model.py",
+        "data.py",
+        "parameters.py"
       ],
       "provides": [
-        "compute_adaptive_mu(client_gradients: list, global_weights: dict, beta: float) -> float",
-        "adaptive_fedprox_local_train(X: torch.Tensor, y: torch.Tensor, client_weights: dict, global_weights: dict, beta: float, lr: float, epochs: int, seed: int) -> dict",
-        "adaptive_fedprox_aggregate(client_weights: list, client_sample_counts: list) -> dict"
+        "compute_client_drift(local_weights: list, global_weights: list) -> float",
+        "adapt_mu(current_mu: float, drift: float, threshold: float, rate: float, mu_init: float, max_mu: float) -> float",
+        "train_adaptive_fedprox(data: list, n_clients: int, rounds: int, lr: float, local_epochs: int, batch_size: int, fraction: float, mu_init: float, threshold: float, adapt_rate: float, max_mu: float, straggler_rate: float, rng) -> dict"
       ]
     },
     {
-      "file": "federated_engine.py",
-      "purpose": "Orchestrates the full federated learning simulation: data partitioning, client dropout, method-specific local training via module-level functions, server aggregation, and per-round metric logging. Returns a dict with keys 'test_accuracy' (float), 'accuracy_std' (float), 'rounds_to_target' (int or None), and 'round_accuracies' (list of float).",
+      "file": "evaluate.py",
+      "purpose": "Compute evaluation metrics (per-round test accuracy, cross-run variance, final accuracy mean and std) from the dicts returned by the algorithm modules and produce the tidy results DataFrame.",
       "depends_on": [
-        "parameters.py",
-        "data_generation.py",
-        "logistic_model.py",
-        "fedavg.py",
-        "fedprox.py",
-        "adaptive_fedprox.py"
+        "parameters.py"
       ],
       "provides": [
-        "run_federated_experiment(method: str, alpha: float, straggler_rate: float, seed: int) -> dict"
+        "compute_metrics(results: dict) -> dict",
+        "aggregate_results(all_results: list) -> pandas.DataFrame"
       ]
     },
     {
       "file": "experiment.py",
-      "purpose": "Entrypoint that runs the full experiment across all methods, Dirichlet settings, straggler rates, repetitions and seeds, and writes results.csv.",
+      "purpose": "Entrypoint that sweeps all Dirichlet alpha levels and straggler rates, calls each algorithm module's training function directly across all seeds (passing MAX_MU to train_adaptive_fedprox), aggregates results via evaluate, and writes results.csv.",
       "depends_on": [
         "parameters.py",
-        "federated_engine.py"
+        "data.py",
+        "baseline_fedavg.py",
+        "baseline_fedprox.py",
+        "method_adaptive_fedprox.py",
+        "evaluate.py"
       ],
       "provides": [
         "main() -> None"
@@ -108,150 +118,144 @@
     },
     {
       "file": "figures.py",
-      "purpose": "Reads results.csv and produces convergence plots comparing FedAvg, FedProx (fixed mu) and AdaptiveFedProx under varying heterogeneity and straggler conditions.",
-      "depends_on": [],
+      "purpose": "Read results.csv and generate all paper figures (convergence curves, variance plots, accuracy comparisons) into the figures/ directory.",
+      "depends_on": [
+        "parameters.py"
+      ],
       "provides": [
-        "create_figures() -> None"
+        "generate_figures() -> None"
       ]
     }
   ],
   "entrypoint": "experiment.py:main",
-  "plots": "figures.py:create_figures",
+  "plots": "figures.py:generate_figures",
   "academic_blueprint": {
     "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx",
-    "thesis_statement": "AdaptiveFedProx, adaptujący współczynnik proksymalny na podstawie rozrzutu gradientów klientów, osiągnie porównywalną lub lepszą dokładność końcową oraz mniejsze odchylenie standardowe dokładności między rundami w porównaniu z FedProx i FedAvg przy kontrolowanej niejednorodności Dirichleta i odpadaniu klientów. Kryterium sukcesu: AdaptiveFedProx wykazuje statystycznie istotnie niższe odchylenie standardowe dokładności testowej między rundami przy niskim α Dirichleta (α=0.1) i wysokim odsetku stragglerów (50%).",
+    "thesis_statement": "AdaFedProx ze sterowaniem parametrem proksymalnym na podstawie dryfu klientów osiągnie istotnie niższą wariancję test accuracy między powtórkami w porównaniu z FedAvg i FedProx ze stałym μ, przy zachowaniu porównywalnej lub lepszej końcowej dokładności, szczególnie przy α=0.1 i udziale stragglerów ≥30%.",
+    "baseline_comparison": "FedAvg (średnia wag) i FedProx ze stałym μ=0.01 porównywane na tych samych danych, seedach i poziomach niejednorodności; miary: wariancja test accuracy między powtórkami oraz końcowa średnia dokładność.",
+    "baseline_source": "li2018federated",
     "parameters": "parameters.py",
-    "baseline_comparison": "FedAvg i FedProx ze stałym µ ∈ {0.01, 0.1} porównywane na tych samych danych, podziale klientów i scenariuszach odpadania.",
-    "baseline_source": "phannguyen2026performance",
     "metrics": [
-      "test_accuracy",
-      "accuracy_std",
-      "rounds_to_target"
+      "test_accuracy_variance",
+      "final_test_accuracy_mean",
+      "final_test_accuracy_std"
     ],
     "hypothesis": {
       "method": "adaptive_fedprox",
-      "baseline": "fedprox_fixed",
-      "metric": "accuracy_std",
+      "baseline": "fedavg",
+      "metric": "test_accuracy_variance",
       "better": "lower"
     },
     "planned_chapters": [
       {
         "index": 1,
-        "title": "Introduction",
-        "focus": "Problem of statistical heterogeneity and straggler resilience in federated learning; thesis statement and paper goals; scope and contributions.",
+        "title": "Wstęp i problem badawczy",
+        "focus": "Postawienie problemu niejednorodności danych w uczeniu sfederowanym, sformułowanie tezy, cel artykułu i zakres badań.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Background and Motivation",
-            "focus": "Federated learning paradigm, privacy motivations, and the challenge of non-IID data distribution across clients in real-world deployments."
+            "title": "Kontekst i motywacja uczenia sfederowanego",
+            "focus": "Prezentacja paradygmatu FL, jego zalet prywatnościowych i wyzwań związanych z niejednorodnością danych (non-IID) oraz stragglerami."
           },
           {
-            "title": "Problem Statement and Contributions",
-            "focus": "Formal problem definition, research hypothesis, and summary of the paper's contributions including the adaptive proximal method."
+            "title": "Teza, cel badawczy i zakres artykułu",
+            "focus": "Sformułowanie hipotezy o przewadze adaptacyjnego sterowania μ nad stałym, opis zakresu eksperymentu i kryterium sukcesu."
           },
           {
-            "title": "Related Work Context and Paper Structure",
-            "focus": "Positioning of this work relative to existing federated optimization literature and roadmap of the remaining sections."
+            "title": "Struktura artykułu",
+            "focus": "Roadmapa artykułu: krótki opis każdego rozdziału i ich wzajemnych powiązań."
           }
         ]
       },
       {
         "index": 2,
-        "title": "Related Work",
-        "focus": "Survey of recent federated optimization methods (2023–2026), identification of the gap in systematic FedAvg vs FedProx comparison under controlled heterogeneity.",
+        "title": "Przegląd literatury optymalizacji sfederowanej",
+        "focus": "Synteza badań 2018–2026 dotyczących radzenia sobie z niejednorodnością statystyczną i systemową w FL, z identyfikacją luki badawczej.",
         "role": "literature",
         "sections": [
           {
-            "title": "Federated Optimization Methods",
-            "focus": "Review of FedAvg, FedProx, SCAFFOLD, FedOpt, FedAdam, and multi-tasking frameworks from recent literature including phannguyen2026performance."
+            "title": "FedAvg, FedProx i modyfikacje optymalizacji sfederowanej",
+            "focus": "Charakterystyka algorytmów FedAvg i FedProx, ich gwarancje zbieżności oraz późniejsze rozszerzenia (Kuramoto-FedAvg, FedSkip, depersonalized FL)."
           },
           {
-            "title": "FedProx and Proximal Regularization",
-            "focus": "Detailed examination of proximal regularization in federated learning, theoretical motivation, and known limitations with fixed mu values."
+            "title": "Adaptacyjne zarządzanie heterogenicznością i luka badawcza",
+            "focus": "Przegląd metod adaptacyjnego doboru parametrów i straggler-aware algorithms, identyfikacja braku mechanizmu adaptacyjnego μ sterowanego dryfem klientów."
           },
           {
-            "title": "Heterogeneity and Straggler Challenges",
-            "focus": "Analysis of how existing works address data heterogeneity (Dirichlet, label skew) and client dropout, and the gaps remaining for controlled comparison."
+            "title": "Systemowa niejednorodność i obsługa straggerów w FL",
+            "focus": "Przegląd metod radzenia sobie ze straggerami i częściową partycypacją klientów: adaptacyjne próbkowanie, asynchroniczna agregacja, modele dropoutu."
           },
           {
-            "title": "Client Selection and Aggregation Robustness",
-            "focus": "Review of robust aggregation rules (Krum, Multi-Krum, norm clipping) and client selection strategies under non-IID conditions."
+            "title": "Adaptacyjne techniki optymalizacji w uczeniu sfederowanym",
+            "focus": "Przegląd metod adaptacyjnego doboru hiperparametrów: adaptacyjne learning rates, adaptacyjna regularyzacja, strojenie parametrów proksymalnych."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Methodology",
-        "focus": "Description of the methods (FedAvg, FedProx, AdaptiveFedProx), synthetic data generation, Dirichlet partitioning, straggler simulation, and experimental protocol.",
+        "title": "Metodyka: Adaptive FedProx i symulacja uczenia sfederowanego",
+        "focus": "Opis zaproponowanego algorytmu AdaFedProx, implementacji modelu, generowania danych non-IID i protokołu symulacji federacji.",
         "role": "method",
         "sections": [
           {
-            "title": "Federated Learning Setup",
-            "focus": "Synthetic data generation, Dirichlet-controlled client partitioning, straggler simulation protocol, and logistic regression model description."
+            "title": "Algorytm Adaptive FedProx: adaptacja parametru proksymalnego",
+            "focus": "Formuła aktualizacji μ na podstawie dryfu klientów, definicja dryfu, wartość progowa i współczynnik adaptacji, uzasadnienie projektowe."
           },
           {
-            "title": "Baseline Methods: FedAvg and FedProx",
-            "focus": "Detailed algorithmic description of FedAvg weighted averaging and FedProx proximal regularization with fixed mu, including parameter choices."
+            "title": "Model: multinomial logistic regression w czystym Numpy",
+            "focus": "Architektura modelu, obliczenia forward pass (softmax, cross-entropy), obliczanie gradientów, integracja terminu proksymalnego w lokalnym kroku trenngowym."
           },
           {
-            "title": "Proposed Adaptive Proximal Method",
-            "focus": "Algorithm description of AdaptiveFedProx: how mu is adapted from gradient dispersion, the relationship to FedProx, and convergence considerations."
+            "title": "Generowanie danych syntetycznych i podział Dirichlet non-IID",
+            "focus": "Procedura generowania syntetycznych danych wieloklasowych, mechanizm podziału Dirichlet (parametr α), kontrola poziomu niejednorodności."
           },
           {
-            "title": "Experimental Design",
-            "focus": "Parameters varied (alpha, straggler rate, mu), evaluation metrics, number of rounds, repetitions, and seeds for statistical reliability."
-          },
-          {
-            "title": "Statistical Evaluation Protocol",
-            "focus": "Aggregation of results across seeds, computation of standard deviations, criteria for rounds-to-target, and significance testing methodology."
+            "title": "Symulacja straggerów i protokół agregacji serwerowej",
+            "focus": "Model dropoutu klientów (straggler rate), selekcja klientów w rundzie, ważona średnia wag serwerowa, jednoprocesowa symulacja federacji."
           }
         ]
       },
       {
         "index": 4,
-        "title": "Results",
-        "focus": "Quantitative comparison of methods: convergence curves, final accuracy, inter-round standard deviation, and rounds-to-target across settings.",
+        "title": "Eksperymenty i wyniki",
+        "focus": "Protokół eksperymentu, przebieg testów dla różnych poziomów niejednorodności i straggerów oraz analiza wyników numerycznych.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Convergence Under Varying Heterogeneity",
-            "focus": "Presentation of accuracy trajectories and standard deviations for each method under different Dirichlet alpha values (0.1, 0.5, 1.0)."
+            "title": "Protokół eksperymentalny i konfiguracja parametrów",
+            "focus": "Opis swept factors (α, straggler_rate), liczb rund, seedów, powtórzeń i metryk; uzasadnienie doboru wartości."
           },
           {
-            "title": "Impact of Client Dropout",
-            "focus": "Analysis of method robustness under different straggler rates (0%, 25%, 50%) and the effect on convergence speed and stability."
+            "title": "Wyniki eksperymentu i dyskusja",
+            "focus": "Prezentacja wykresów zbieżności, wariancji i dokładności; interpretacja względem hipotezy; odniesienie do literatury."
           },
           {
-            "title": "Comparison with Fixed-mu FedProx",
-            "focus": "Direct comparison of AdaptiveFedProx against FedProx with mu=0.01 and mu=0.1 on accuracy_std and rounds_to_target metrics."
+            "title": "Analiza wrażliwości na parametr proksymalny μ",
+            "focus": "Wyniki dla przeglądu wartości MU_LEVELS, interakcja z poziomem niejednorodności (α), wpływ na stabilność zbieżności."
           },
           {
-            "title": "Statistical Significance Analysis",
-            "focus": "Formal statistical tests comparing methods across repetitions, confidence intervals, and assessment of hypothesis confirmation."
-          },
-          {
-            "title": "Summary of Key Findings",
-            "focus": "Consolidated numerical summary of the best-performing configurations and the conditions under which each method excels or fails."
+            "title": "Porównanie końcowej dokładności i zbieżności",
+            "focus": "Tabele końcowych dokładności (mean ± std), analiza szybkości zbieżności, bezpośrednie porównanie AdaFedProx vs FedAvg vs FedProx."
           }
         ]
       },
       {
         "index": 5,
-        "title": "Conclusions",
-        "focus": "Summary of findings, hypothesis evaluation, limitations of the study, and directions for future work.",
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie weryfikacji tezy, ograniczenia badania, implikacje praktyczne i propozycje rozszerzeń.",
         "role": "conclusions",
         "sections": [
           {
-            "title": "Summary of Contributions",
-            "focus": "Recap of the adaptive method, experimental findings, and the extent to which the hypothesis is confirmed or refuted."
+            "title": "Weryfikacja tezy i ograniczenia badania",
+            "focus": "Konkluzja co do stabilności AdaFedProx vs baseline, ograniczenia (syntetyczne dane, prosty model, brak async)."
           },
           {
-            "title": "Discussion and Limitations",
-            "focus": "Interpretation of results relative to the hypothesis, threat to validity from synthetic data and simple model, and generalizability concerns."
+            "title": "Praktyczne implikacje wyników",
+            "focus": "Jak wyniki przekładają się na rzeczywiste wdrożenia FL: dostrajanie μ w produkcji, zarządzanie straggerami, wybór algorytmu w zależności od heterogeniczności."
           },
           {
-            "title": "Future Work",
-            "focus": "Extensions to deeper models, real-world datasets, dynamic client selection, and alternative adaptive strategies for the proximal term."
+            "title": "Kierunki dalszych badań",
+            "focus": "Rozszerzenie o modele głębsze, async federację, adaptację innych parametrów (lr, local_epochs) i realne datasetty."
           }
         ]
       }

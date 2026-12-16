@@ -9,7 +9,7 @@ Names written as `<...>` below are placeholders for your own decisions, never va
 
 ## INPUTS
 - `user_prompt`: the supervisor's topic card (title, scope) and the document format.
-- `experiment_time_limit_s`: after every change of the code the harness runs the whole experiment (every repetition and seed, then the figures function) and stops it after this many seconds. Choose sizes and repetitions that finish well within it.
+- `experiment_time_limit_s`: the full experiment (every level, repetition and seed, then the figures function) must finish within this many seconds; it runs once the code is verified. `smoke_time_limit_s`: after every change of the code the harness runs it with the parameters module's `SMOKE_OVERRIDES` applied, within this limit.
 - `available_packages`: the import line of every external package installed. Nothing can be installed during the run.
 - `existing_files`: code already in the workspace (path → source), empty for a new project. Building on an existing module is right: list it under its own path. With `provides` naming only what its source defines, the harness keeps that code as it is. Promise more only when the research requires changing that module; it is then extended, keeping every name it has. New behaviour belongs in new modules.
 - `detected_template`: the document type. `domain_context` and `agent_registry` (the active agents) come only with the first planning, not in a redesign.
@@ -26,7 +26,7 @@ Names written as `<...>` below are placeholders for your own decisions, never va
   - Shared data or environment code lives in its own module.
   - The experiment entrypoint lives in a module that imports what it runs.
   - **Prefer a layered, modular design.** A module imports few others (about three at most). Where two modules have to work together (an environment and an agent, data and a model), give that interplay its own module (a trainer, an evaluator) that imports both, so the entrypoint module only calls the stages in order and does not wire everything itself: if an environment, an agent and a baseline never meet anywhere but in the entrypoint, all their wiring ends up in the entrypoint and it becomes the project. This is a preference, not a rule: add a layer only where it has a job of its own, never a module for its own sake.
-  - **One module holds the research parameters** (`academic_blueprint.parameters`): every setting the thesis reports and a redesign may change — steps, episodes, repetitions, seeds, sizes, rates, thresholds of the method — is a named constant there, and the other modules import it. Technical constants (figure size and resolution, numeric tolerances) stay in the module that uses them. The code has no unnamed numbers at all: the harness rejects them.
+  - **One module holds the research parameters** (`academic_blueprint.parameters`): every setting the thesis reports and a redesign may change — steps, episodes, repetitions, seeds, sizes, rates, thresholds of the method — is a named constant there, and the other modules import it. Each condition the experiment varies is a factor `<NAME>_LEVELS = [...]` there, swept by the experiment (rows with `setting` = `name=level`); `SMOKE_OVERRIDES` gives the smaller workload of the smoke run. Technical constants (figure size and resolution, numeric tolerances) stay in the module that uses them. The code has no unnamed numbers at all: the harness rejects them.
   - Test files are not modules: the harness plans a unit-test task for every module with logic.
 - For each module:
   - `file`: its workspace-relative path;
@@ -116,6 +116,3 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
 }
 ```
 To read code instead of answering, return only `{"revision": {"need_source": ["<path>.py"]}}` (the single exception to the whole-object rule).
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When you declare a module's `provides` or a chapter plan, verify that every mechanism the thesis statement and hypothesis rely on appears as a named entry in `provides` with its full signature and that every metric named in `academic_blueprint.metrics` is documented in the return structure of the module the entrypoint depends on, and that the total number of sections across all chapters matches the lower bound for the document format, because the critic blocks the outline when a core mechanism has no callable promise, a return type lacks a documented schema for its consumers, or the section count falls below the format's minimum.

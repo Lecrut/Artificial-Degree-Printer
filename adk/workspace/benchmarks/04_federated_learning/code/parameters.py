@@ -1,31 +1,43 @@
-"""Holds every research parameter as a named constant for the federated learning experiment."""
+"""Centralize all experiment settings, swept factor levels, smoke overrides, algorithm parameters and technical constants for the federated learning study."""
 
-# ── Federated topology ──────────────────────────────────────────────
+# --- Federation topology ---
 N_CLIENTS: int = 10
-N_ROUNDS: int = 30
-N_REPETITIONS: int = 3
-SEEDS: tuple[int, ...] = (42, 43, 44)
+FRACTION_PARTICIPATION: float = 0.5
 
-# ── Synthetic data generation ───────────────────────────────────────
-N_SAMPLES: int = 1000
-N_FEATURES: int = 5
-N_CLASSES: int = 3
-
-# ── Non-IID partitioning (Dirichlet) ────────────────────────────────
-DIRICHLET_ALPHAS: tuple[float, ...] = (0.1, 0.5, 1.0)
-
-# ── Straggler simulation ────────────────────────────────────────────
-STRAGGLER_RATES: tuple[float, ...] = (0.0, 0.25, 0.5)
-
-# ── Optimiser hyperparameters ───────────────────────────────────────
+# --- Training schedule ---
+ROUNDS: int = 50
+LOCAL_EPOCHS: int = 1
 LEARNING_RATE: float = 0.01
-LOCAL_EPOCHS: int = 5
+BATCH_SIZE: int = 32
 
-# ── FedProx proximal term ───────────────────────────────────────────
-MU_VALUES: tuple[float, ...] = (0.01, 0.1)
-MU_ADAPTIVE: bool = True
-MU_ADAPTIVE_BETA: float = 0.05
+# --- Data heterogeneity (Dirichlet non-IID partitioning) ---
+DIRICHLET_ALPHAS: list[float] = [0.1, 0.5, 1.0]
+N_CLASSES: int = 3
+N_FEATURES: int = 20
+N_SAMPLES_PER_CLIENT: int = 100
 
-# ── Evaluation ──────────────────────────────────────────────────────
-TARGET_ACCURACY: float = 0.85
-TEST_FRACTION: float = 0.2
+# --- Straggler simulation ---
+STRAGGLER_RATES: list[float] = [0.0, 0.3]
+
+# --- Adaptive FedProx ---
+DRIFT_THRESHOLD: float = 0.5
+MU_ADAPT_RATE: float = 0.1
+MAX_MU: float = 10.0
+
+# --- Swept factor levels ---
+MU_LEVELS: list[float] = [0.0, 0.01, 0.1, 0.5, 1.0, 5.0, 10.0]
+
+# --- Reproducibility ---
+SEEDS: int = 5
+
+# --- Smoke-test overrides (reduced workload for quick validation) ---
+SMOKE_ROUNDS: int = 5
+SMOKE_SEEDS: int = 1
+
+# --- Technical constants (not research parameters) ---
+FIGURE_DPI: int = 150
+FIGURE_FIGSIZE: tuple[int, int] = (10, 6)
+TOLERANCE: float = 1e-06
+
+# --- Smoke override dictionary ---
+SMOKE_OVERRIDES: dict[str, int] = {"ROUNDS": 5, "SEEDS": 1, "N_SAMPLES_PER_CLIENT": 20}
