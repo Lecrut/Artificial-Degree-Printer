@@ -2,7 +2,8 @@
 # (runs on the cloud VM) packed into the snapshot and sent to Firebase Hosting — no manual `bun run deploy`.
 # Repository settings → Secrets and variables → Actions:
 #   secret   FIREBASE_SERVICE_ACCOUNT  JSON key of a service account with the "Firebase Hosting Admin" role
-#   variables FIREBASE_PROJECT_ID, FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, GATEWAY_URL (the last three: §13a, may be empty)
+#   variables (all optional) FIREBASE_API_KEY (turns the login on, §13a), GATEWAY_URL (the cloud VM, §13a),
+#            FIREBASE_PROJECT_ID / FIREBASE_AUTH_DOMAIN (default: the service account's project, <project>.firebaseapp.com)
 name: Deploy viewer
 
 on:
@@ -50,7 +51,6 @@ jobs:
         working-directory: viewer
         env:
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-          NUXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_API_KEY && vars.FIREBASE_PROJECT_ID || '' }}
           NUXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
           NUXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
           NUXT_PUBLIC_GATEWAY: ${{ vars.GATEWAY_URL }}
@@ -58,5 +58,12 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
         run: |
           printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          # the project is the service account's own unless a variable says otherwise
+          export FIREBASE_PROJECT_ID="${FIREBASE_PROJECT_ID:-$(jq -r .project_id "$GOOGLE_APPLICATION_CREDENTIALS")}"
+          # a login only with the web API key (§13a); the rest follows from the project
+          if [ -n "$NUXT_PUBLIC_FIREBASE_API_KEY" ]; then
+            export NUXT_PUBLIC_FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID"
+            export NUXT_PUBLIC_FIREBASE_AUTH_DOMAIN="${NUXT_PUBLIC_FIREBASE_AUTH_DOMAIN:-$FIREBASE_PROJECT_ID.firebaseapp.com}"
+          fi
           bun run generate:deployed
           bun scripts/deploy.ts

@@ -9,10 +9,13 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 ME=$(whoami)
 
-sudo apt-get install -y git-lfs unzip >/dev/null
+# libgraphite2, harfbuzz, fontconfig, icu: tectonic's shared libraries (the thesis PDF)
+sudo apt-get install -y git-lfs unzip libgraphite2-3 libharfbuzz0b libfontconfig1 libicu74 >/dev/null
 git -C "$REPO" lfs install >/dev/null && git -C "$REPO" lfs pull
 [ -x "$HOME/.bun/bin/bun" ] || curl -fsSL https://bun.sh/install | bash
 BUN="$HOME/.bun/bin/bun"
+export PATH="$HOME/.bun/bin:$PATH" # the viewer's scripts call `bunx`; a fresh install only puts it in ~/.bashrc
+export NUXT_TELEMETRY_DISABLED=1 # nuxt prepare would ask about telemetry and wait for an answer
 (cd "$REPO/viewer" && "$BUN" install && "$BUN" run build)
 
 sudo tee /etc/systemd/system/adk-viewer.service >/dev/null <<EOF
