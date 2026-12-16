@@ -14,6 +14,7 @@ Po każdej zmianie viewera w `main`: `git pull origin main && bash scripts/cloud
 - Authentication → Sign-in method → **Email/Password**: włącz.
 - Authentication → Settings → **User actions**: odznacz **Enable create (sign-up)**.
 - Authentication → Users → **Add user** (konta zakłada tylko właściciel).
+- Authentication → **Templates** → **Password reset** → ołówek → **Customize action URL**: `https://<id projektu>.web.app/auth/action` (link z maila otwiera stronę viewera z nowym hasłem).
 - Project settings → Your apps → aplikacja Web (dodaj, jeśli nie ma) → `apiKey`, `authDomain`, `projectId` do `viewer/.env`.
 
 ## 3. Bramka (Cloud Run) — w Cloud Shell projektu maszyny

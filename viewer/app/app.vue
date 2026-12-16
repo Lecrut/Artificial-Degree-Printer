@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { mdiHexagonMultipleOutline, mdiMagnify } from '@mdi/js'
 import { useDisplay } from 'vuetify'
+import { PUBLIC_PATHS } from '#shared/utils/authForm'
 import { labels } from '~/utils/labels'
 
 // Desktop: a rail at the side; phone: a bar under the thumb. Ctrl K searches everything from anywhere.
 const { mdAndUp } = useDisplay()
 const palette = useState('palette-open', () => false)
-// The login page stands alone: no menu or search before the author is in (§13a).
+// The login pages stand alone: no menu or search before the author is in (§13a).
 const route = useRoute()
-const bare = computed(() => route.path === '/login')
+const bare = computed(() => PUBLIC_PATHS.includes(route.path))
 </script>
 
 <template>
