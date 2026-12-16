@@ -64,10 +64,5 @@ Return strictly one JSON object, no text outside it:
 }
 ```
 
----
-
-## CONSOLIDATED EVOLUTIONARY INVARIANTS
-- **INVARIANT**: When you design any callable whose signature a consumer will invoke, match the parameter count, order, and types to the dependency's declared interface exactly, because a docstring that assumes the wrong arity produces a TypeError at integration that no single-module test catches.
-- **INVARIANT**: When you describe a figure, metric, or baseline comparison, verify the data columns and return values actually produced by the module and its dependencies support computing that product, and that the experimental design is scientifically symmetric, because an output the pipeline cannot produce or an asymmetric comparison is caught by the critic and forces a costly rewrite.
-
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When a module declares a deterministic opponent, fixed strategy, or stateful side-effect (such as alternating behaviour across resets), trace how that behaviour interacts with every consumer's call pattern (fresh instance per call, loop resetting, test vs training phases) and verify that the combined behaviour matches the stated goal in the docstring, because a behaviour that is reasonable in isolation can invalidate the experiment when combined with how consumers actually invoke it.

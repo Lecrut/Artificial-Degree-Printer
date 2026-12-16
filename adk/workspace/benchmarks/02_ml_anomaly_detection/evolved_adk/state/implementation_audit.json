@@ -1,8 +1,6 @@
 {
   "failed": [
-    "evaluator.py",
-    "experiment.py",
-    "random_subspace_detector.py"
+    "experiment_runner.py"
   ],
   "files": {
     "parameters.py": {
@@ -14,30 +12,41 @@
       "failures": 0,
       "uses": {},
       "used_by": [
-        "baseline_detector.py",
-        "experiment.py",
-        "random_subspace_detector.py"
+        "experiment_runner.py"
       ],
       "tests": [],
       "errors": [],
       "parses": true,
-      "lines": 16,
-      "fingerprint": "7b682917f3cbd25ef6f3c17e6c8e07bfc963874e5b14f73fa753304028c62b7e",
+      "lines": 60,
+      "fingerprint": "3e17b894a4e65244a90299b354dec46c255ea91f2f3d300494256a5e4a7029e8",
       "imports": [],
       "constants": [
         "N_CHANNELS",
-        "N_SAMPLES",
-        "N_ANOMALIES",
-        "ANOMALY_TYPES",
+        "N_TIME_STEPS",
+        "N_NORMAL_SAMPLES",
+        "ANOMALY_RATIO_LEVELS",
+        "ANOMALY_TYPE_LEVELS",
         "RANDOM_SEEDS",
-        "REPETITIONS",
+        "N_REPETITIONS",
+        "N_SUBSPACES",
         "SUBSPACE_FRACTION",
-        "N_ESTIMATORS",
-        "Z_SCORE_THRESHOLD",
-        "ROLLING_WINDOW",
-        "DETECTION_TOLERANCE",
-        "SUBSPACE_FRACTION_LEVELS",
-        "N_ANOMALIES_LEVELS",
+        "IF_ESTIMATORS",
+        "IF_CONTAMINATION",
+        "CRAFTIIF_CONTAMINATION",
+        "ZSCORE_THRESHOLD",
+        "ZSCORE_WINDOW",
+        "SMOKE_N_CHANNELS",
+        "SMOKE_N_TIME_STEPS",
+        "SMOKE_N_NORMAL_SAMPLES",
+        "SMOKE_ANOMALY_RATIO_LEVELS",
+        "SMOKE_ANOMALY_TYPE_LEVELS",
+        "SMOKE_RANDOM_SEEDS",
+        "SMOKE_N_REPETITIONS",
+        "SMOKE_N_SUBSPACES",
+        "SMOKE_IF_ESTIMATORS",
+        "SMOKE_IF_CONTAMINATION",
+        "SMOKE_CRAFTIIF_CONTAMINATION",
+        "SMOKE_ZSCORE_WINDOW",
         "SMOKE_OVERRIDES"
       ],
       "classes": [],
@@ -47,8 +56,9 @@
         "functions": {},
         "matches_interface": true,
         "suspicious": [
-          "SMOKE_OVERRIDES: the value type annotation is dict[str, int] but the value for key 'RANDOM_SEEDS' is a list[int], which would cause a type-checker or runtime consumer expecting int to break if it relies on the declared type.",
-          "All constants: these are module-level variables that can be mutated by any importing module (e.g., `import parameters; parameters.N_CHANNELS = 99`), which could silently affect downstream consumers like baseline_detector.py, experiment.py, and random_subspace_detector.py without them knowing."
+          "SMOKE_OVERRIDES: type annotation declares `dict[str, int | float]` but the dictionary values include `list[float]` and `list[str]` (for ANOMALY_RATIO_LEVELS, ANOMALY_TYPE_LEVELS, RANDOM_SEEDS), so callers relying on the declared type for scalar operations would break.",
+          "SMOKE_OVERRIDES: ZSCORE_THRESHOLD has no smoke-test override counterpart, meaning smoke tests use the full ZSCORE_THRESHOLD (3.0) while all other detection parameters are reduced; this may not be intentional.",
+          "SMOKE_OVERRIDES: SUBSPACE_FRACTION is carried over unchanged from the full-parameter set rather than being defined as a SMOKE-specific value, unlike every other major parameter that receives a reduced smoke value."
         ]
       }
     },
@@ -61,7 +71,7 @@
       "failures": 2,
       "uses": {},
       "used_by": [
-        "experiment.py"
+        "experiment_runner.py"
       ],
       "tests": [
         {
@@ -71,348 +81,166 @@
       ],
       "errors": [],
       "parses": true,
-      "lines": 115,
-      "fingerprint": "973608ad58e2b0af7b4a5c49028a1f0d2e6857abd64aa0e55f78d7c55c9bb759",
+      "lines": 97,
+      "fingerprint": "a6e2eb585fc2e9c1bc663022e1ea6cdf8f381f5e8991c350ac3b1405ae4a08d9",
       "imports": [
         "import numpy as np",
-        "from parameters import Z_SCORE_THRESHOLD"
+        "from typing import Generator"
       ],
       "constants": [
-        "N_CHANNELS_DEFAULT",
-        "N_SAMPLES_DEFAULT",
-        "N_ANOMALIES_DEFAULT",
-        "SIGNAL_BASE_MEAN",
-        "SIGNAL_STD",
-        "SPIKE_MAGNITUDE_RANGE",
-        "DROPOUT_MIN_DURATION",
-        "DROPOUT_MAX_DURATION",
-        "DRIFT_MAGNITUDE_RANGE",
-        "DRIFT_MIN_DURATION",
-        "DRIFT_MAX_DURATION",
-        "LEVEL_SHIFT_MAGNITUDE_RANGE",
-        "LEVEL_SHIFT_MIN_DURATION",
-        "LEVEL_SHIFT_MAX_DURATION",
-        "N_SAMPLES_MIN",
-        "ANOMALY_LABEL_NORMAL",
-        "ANOMALY_LABEL_ANOMALY",
-        "_ANOMALY_CHANNEL_SCALING_LOW",
-        "_ANOMALY_CHANNEL_SCALING_HIGH"
+        "ANOMALY_TYPES",
+        "_NORMAL_MEAN_MIN",
+        "_NORMAL_MEAN_MAX",
+        "_NORMAL_STD_MIN",
+        "_NORMAL_STD_MAX",
+        "_NORMAL_CORR_OFFDIAG_BOUND",
+        "_NORMAL_CORR_DIAG_BASE",
+        "_NORMAL_CORR_EIGVAL_CLAMP",
+        "_POINT_ANOMALY_SIGMA_MIN",
+        "_POINT_ANOMALY_SIGMA_MAX",
+        "_DRIFT_MAGNITUDE_MIN",
+        "_DRIFT_MAGNITUDE_MAX",
+        "_CORRELATION_BLEND_WEIGHT_MIN",
+        "_CORRELATION_BLEND_WEIGHT_MAX",
+        "_CORRELATION_ANOMALY_SIGMA_MIN",
+        "_CORRELATION_ANOMALY_SIGMA_MAX"
       ],
       "classes": [],
       "functions": [
         {
-          "name": "generate_normal_signal",
-          "signature": "generate_normal_signal(n_channels: int=N_CHANNELS_DEFAULT, n_samples: int=N_SAMPLES_DEFAULT, seed: int=0) -> tuple[np.ndarray, np.ndarray]",
-          "docstring": "Generates a synthetic multi-channel physiological telemetry signal composed of smooth sinusoidal components plus Gaussian noise.",
+          "name": "generate_dataset",
+          "signature": "generate_dataset(n_channels: int, n_time_steps: int, n_normal_samples: int, anomaly_ratio: float, anomaly_type: str, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, list[str]]",
+          "docstring": "Generates a synthetic multi-channel physiological telemetry dataset with injected anomalies.",
           "calls": [
+            "ValueError",
+            "anomaly_indices.tolist",
+            "int",
+            "max",
             "np.arange",
-            "np.full",
-            "np.mean",
-            "np.random.default_rng",
-            "np.sin",
-            "np.std",
-            "np.zeros",
-            "range",
-            "rng.integers",
-            "rng.normal",
-            "rng.uniform"
-          ],
-          "raises": []
-        },
-        {
-          "name": "_get_duration",
-          "signature": "_get_duration(rng: np.random.Generator, anomaly_type: str) -> int",
-          "docstring": "Returns the duration (number of samples) for the given anomaly type.",
-          "calls": [
-            "ValueError",
-            "int",
-            "rng.integers"
+            "np.diag",
+            "np.eye",
+            "np.fill_diagonal",
+            "np.linalg.cholesky",
+            "np.linalg.eigh",
+            "np.maximum",
+            "np.sort"
           ],
           "raises": [
             "ValueError"
           ]
-        },
-        {
-          "name": "_get_base_magnitude",
-          "signature": "_get_base_magnitude(rng: np.random.Generator, anomaly_type: str) -> float",
-          "docstring": "Returns the base magnitude for the given anomaly type, ensuring detectability.",
-          "calls": [
-            "ValueError",
-            "float",
-            "rng.uniform"
-          ],
-          "raises": [
-            "ValueError"
-          ]
-        },
-        {
-          "name": "_apply_anomaly_to_channel",
-          "signature": "_apply_anomaly_to_channel(channel: np.ndarray, start: int, duration: int, anomaly_type: str, channel_magnitude: float, rng: np.random.Generator) -> None",
-          "docstring": "Applies the specified anomaly transformation in-place to the given channel segment.",
-          "calls": [
-            "ValueError",
-            "int",
-            "np.linspace",
-            "rng.integers"
-          ],
-          "raises": [
-            "ValueError"
-          ]
-        },
-        {
-          "name": "inject_anomalies",
-          "signature": "inject_anomalies(signal: np.ndarray, anomaly_types: list[str], n_anomalies: int=N_ANOMALIES_DEFAULT, seed: int=0) -> tuple[np.ndarray, np.ndarray]",
-          "docstring": "Injects synthetic anomalies of various types into a multi-channel signal at random positions.",
-          "calls": [
-            "_apply_anomaly_to_channel",
-            "_get_base_magnitude",
-            "_get_duration",
-            "int",
-            "len",
-            "np.random.default_rng",
-            "np.zeros",
-            "range",
-            "rng.integers",
-            "rng.uniform",
-            "signal.copy"
-          ],
-          "raises": []
         }
       ],
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "generate_normal_signal": "Creates a zero-initialized float64 array of shape (n_channels, n_samples) and, for each channel, sums 2–3 sinusoidal components with random frequency (0.005–0.05), phase (0–2π), and amplitude (0.5–2.0) drawn from a seeded RNG, adds zero-mean Gaussian noise with std SIGNAL_STD, then normalizes the entire channel to mean 0 and std 1 via subtracting the per-row mean and dividing by the per-row std. R",
-          "_get_duration": "Returns an integer duration for the given anomaly type: 1 for 'spike', or a uniformly random integer within the type's min–max range (inclusive) for 'dropout', 'drift', and 'level_shift'. Raises ValueError for unrecognized types. Consumes one RNG draw for non-spike types.",
-          "_get_base_magnitude": "Returns a float magnitude for the anomaly type: a uniform draw from the type's magnitude range for 'spike', 'drift', and 'level_shift'; for 'dropout' it returns a deterministic value computed as Z_SCORE_THRESHOLD * SIGNAL_STD * 4.0 (importing Z_SCORE_THRESHOLD from the parameters module). Raises ValueError for unrecognized types. Consumes one RNG draw for non-dropout types only.",
-          "_apply_anomaly_to_channel": "Modifies a channel array in-place over the slice [start, start+duration) depending on anomaly_type: 'spike' adds the magnitude at one random index within the window, 'dropout' zeroes the window, 'drift' adds a linear ramp from 0 to channel_magnitude, and 'level_shift' adds a constant channel_magnitude to the entire window. Raises ValueError for unrecognized types.",
-          "inject_anomalies": "Copies the input signal, then iterates n_anomalies times: each iteration selects a random anomaly type and start position, computes a duration and base magnitude via the private helpers, then applies the anomaly to every channel with a per-channel scale drawn uniformly from [0.5, 1.0], and marks the affected label range as ANOMALY_LABEL_ANOMALY. Skips anomalies that cannot fit (max_start <= 0) via"
+          "generate_dataset": "Takes n_channels, n_time_steps, n_normal_samples, anomaly_ratio, anomaly_type (one of 'point','drift','correlation'), and a numpy Generator; returns a 3-tuple of data (float64 array of shape n_total_samples×n_channels×n_time_steps), labels (int8 array of n_total_samples, 0 or 1), and anomaly_types (list of strings, '' for normal). It first validates anomaly_type and channel count, draws per-channe"
         },
-        "matches_interface": false,
+        "matches_interface": true,
         "suspicious": [
-          "inject_anomalies: The plan specifies each anomaly is assigned to a single uniformly random channel, but the implementation applies every anomaly to ALL channels with per-channel magnitude scaling, which fundamentally changes the anomaly distribution and label semantics.",
-          "inject_anomalies: The plan states the effective count may be less than n_anomalies when signal is too short, but the code uses `continue` rather than breaking, so it still consumes n_anomalies iterations and RNG draws for anomalies that cannot fit, which could cause the random state to diverge from ",
-          "_get_base_magnitude: Introduces an undeclared dependency on `parameters.Z_SCORE_THRESHOLD` (not in the plan) and uses it to compute the dropout magnitude, coupling this module to external configuration not described in the planned interface.",
-          "generate_normal_signal: Multiple module-level constants differ from the plan: N_ANOMALIES_DEFAULT is 5 vs planned 20, DROPOUT_MAX_DURATION is 20 vs 15, DRIFT_MIN_DURATION is 10 vs 20, DRIFT_MAGNITUDE_RANGE upper is 8.0 vs 6.0, DRIFT_MAX_DURATION is 50 vs 100, LEVEL_SHIFT ranges differ, and N_SAMPLES",
-          "inject_anomalies: Anomalies may overlap and the docstring says labels are OR-ed, but the code unconditionally overwrites labels[start:start+duration] = ANOMALY_LABEL_ANOMALY rather than performing a logical OR; while functionally equivalent for 0/1 values, this is fragile if label values ever change"
+          "generate_dataset: the planned interface states that _CORRELATION_ANOMALY_SIGMA_MIN/MAX constants control the blend weight range [0.5,1.0], but the source uses separate constants _CORRELATION_BLEND_WEIGHT_MIN/MAX for that purpose and applies _CORRELATION_ANOMALY_SIGMA_MIN/MAX as noise amplitude, a di",
+          "generate_dataset: normal data is generated in a Python-level loop over n_normal_samples, each iteration allocating a (n_channels, n_time_steps) array and performing a matrix multiply, which makes generation time grow linearly with sample count rather than using vectorized batch operations.",
+          "generate_dataset: the correlation matrix off-diagonal values are drawn as a full asymmetric random matrix rather than a symmetric one, then decomposed via eigh; the reconstruction eigvecs @ diag @ eigvecs.T is symmetric but the input to eigh is not, which means the eigenvalue clamping operates on a ",
+          "generate_dataset: labels dtype is int8 as planned, but the planned interface docstring says anomaly_types list length is len(anomaly_types) (an undefined variable) while the source produces length n_total_samples; minor documentation inconsistency.",
+          "generate_dataset: for the 'drift' anomaly type, drift_values are added to the data slice data[idx, ch, start_t:], but this slice has not yet been populated from normal_data because anomaly samples start as zeros and are never assigned normal data, so the drift is added to a zero array rather than to"
         ]
       }
     },
-    "baseline_detector.py": {
-      "file": "baseline_detector.py",
+    "random_subspace_if.py": {
+      "file": "random_subspace_if.py",
       "kind": "code",
       "state": "verified",
       "implemented": true,
       "attempts": 1,
-      "failures": 1,
-      "uses": {
-        "parameters.py": [
-          "ROLLING_WINDOW",
-          "Z_SCORE_THRESHOLD"
-        ]
-      },
+      "failures": 0,
+      "uses": {},
       "used_by": [
-        "experiment.py",
-        "random_subspace_detector.py"
+        "experiment_runner.py"
       ],
       "tests": [
         {
-          "file": "tests/test_baseline_detector.py",
+          "file": "tests/test_random_subspace_if.py",
           "state": "verified"
         }
       ],
       "errors": [],
       "parses": true,
-      "lines": 75,
-      "fingerprint": "cc9a24a6f7f65decf3fa4a3fb57ccbd50e248444e522e847a08c295d3d9b6098",
+      "lines": 121,
+      "fingerprint": "bd7e77b3e2040527c426c3384b8d8ae433d54575f9da038c48ab53448242c48b",
       "imports": [
         "import numpy as np",
-        "from parameters import Z_SCORE_THRESHOLD, ROLLING_WINDOW"
+        "from sklearn.ensemble import IsolationForest"
       ],
       "constants": [],
       "classes": [
         {
-          "name": "ZScoreDetector",
+          "name": "RandomSubspaceIF",
           "bases": [],
           "attributes": [
-            "threshold: float",
-            "rolling_window: int",
-            "_rolling_mean: np.ndarray",
-            "_rolling_std: np.ndarray",
-            "_is_fitted: bool"
-          ]
-        }
-      ],
-      "functions": [
-        {
-          "name": "ZScoreDetector.__init__",
-          "signature": "__init__(self, threshold: float=Z_SCORE_THRESHOLD, rolling_window: int=ROLLING_WINDOW)",
-          "docstring": "Initialises the detector with a decision threshold and rolling window size. threshold is the absolute Z-score beyond which a sample is consi",
-          "calls": [],
-          "raises": []
-        },
-        {
-          "name": "ZScoreDetector.fit",
-          "signature": "fit(self, signal: np.ndarray) -> None",
-          "docstring": "Computes and stores the rolling mean and rolling standard deviation for each channel along axis 1 (the time axis) of signal, which has shape",
-          "calls": [
-            "max",
-            "min",
-            "np.cumsum",
-            "np.full",
-            "np.sqrt",
-            "np.zeros",
-            "range"
-          ],
-          "raises": []
-        },
-        {
-          "name": "ZScoreDetector.predict",
-          "signature": "predict(self, signal: np.ndarray) -> list[int]",
-          "docstring": "Returns a binary anomaly label list of length n_samples.",
-          "calls": [
-            "(flag_count > n_channels / 2).astype",
-            "(flag_count > n_channels / 2).astype(int).tolist",
-            "(np.abs(z) > self.threshold).astype",
-            "RuntimeError",
-            "flags.sum",
-            "flags[0].tolist",
-            "np.abs",
-            "np.isnan",
-            "np.zeros",
-            "range"
-          ],
-          "raises": [
-            "RuntimeError"
-          ]
-        }
-      ],
-      "lacks_planned": [],
-      "behavior": {
-        "functions": {
-          "ZScoreDetector.__init__": "Accepts a float threshold and an integer rolling_window (defaulting to module-level constants Z_SCORE_THRESHOLD and ROLLING_WINDOW). Stores both as public attributes and initialises _rolling_mean and _rolling_std to None and _is_fitted to False. No external calls.",
-          "ZScoreDetector.fit": "Takes a 2-D array of shape (n_channels, n_samples) and iterates over each channel row. For each channel it builds cumulative-sum and cumulative-squared-sum prefix arrays, then for each time step t≥1 computes the rolling mean and standard deviation over the preceding min(rolling_window, t) samples (indices t-window to t-1, excluding t itself). Position t=0 is left as NaN in both output arrays. Resu",
-          "ZScoreDetector.predict": "Takes a signal of shape (n_channels, n_samples) and returns a list of 0/1 integers of length n_samples. Raises RuntimeError if fit has not been called. For each channel it computes a Z-score only where rolling statistics are valid (not NaN and std > 1e-10), defaulting to z=0 elsewhere; a channel flags position t when |z| exceeds the threshold. For single-channel input the per-channel flags are ret"
-        },
-        "matches_interface": true,
-        "suspicious": [
-          "fit: the rolling window at position t covers indices [t - min(win, t), t), i.e. preceding samples excluding t; for t=1 with default window 50 only one sample is in the window, producing a std of 0.0, which predict then treats as invalid (std <= 1e-10), making early positions always non-anomalous reg",
-          "predict: when std is exactly 0 (e.g., constant signal segment), z is forced to 0 for that position, silently suppressing anomalies; this conflates a degenerate statistical case with a genuinely normal one.",
-          "predict: the docstring in source says 'majority-vote' while the planned_interface and inline comments say 'strict-majority-vote'; a tie (exactly half channels flagging) yields 0, which is correct per plan but inconsistent with the class-level docstring wording."
-        ]
-      }
-    },
-    "random_subspace_detector.py": {
-      "file": "random_subspace_detector.py",
-      "kind": "code",
-      "state": "failed",
-      "implemented": true,
-      "attempts": 3,
-      "failures": 6,
-      "uses": {
-        "baseline_detector.py": [
-          "ZScoreDetector"
-        ],
-        "parameters.py": [
-          "N_ESTIMATORS",
-          "ROLLING_WINDOW",
-          "SUBSPACE_FRACTION",
-          "Z_SCORE_THRESHOLD"
-        ]
-      },
-      "used_by": [
-        "experiment.py"
-      ],
-      "tests": [
-        {
-          "file": "tests/test_random_subspace_detector.py",
-          "state": "verified"
-        }
-      ],
-      "errors": [
-        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): Dla subspace_fraction=1.0 i n_anomalies=20 komite"
-      ],
-      "parses": true,
-      "lines": 76,
-      "fingerprint": "e141683d9f16a1b06ba6ae23e9ee232641ecc65e328d5c9f3ebd10a6f7408baa",
-      "imports": [
-        "import numpy as np",
-        "from baseline_detector import ZScoreDetector",
-        "from parameters import Z_SCORE_THRESHOLD, ROLLING_WINDOW, N_ESTIMATORS, SUBSPACE_FRACTION"
-      ],
-      "constants": [],
-      "classes": [
-        {
-          "name": "RandomSubspaceDetector",
-          "bases": [],
-          "attributes": [
-            "n_estimators: int",
+            "n_subspaces: int",
             "subspace_fraction: float",
-            "threshold: float",
-            "rolling_window: int",
-            "subspaces: list[np.ndarray]",
-            "sub_detectors: list[ZScoreDetector]"
+            "n_estimators: int",
+            "contamination: float",
+            "random_state: int"
           ]
         }
       ],
       "functions": [
         {
-          "name": "RandomSubspaceDetector.__init__",
-          "signature": "__init__(self, n_estimators: int=N_ESTIMATORS, subspace_fraction: float=SUBSPACE_FRACTION, threshold: float=Z_SCORE_THRESHOLD, rolling_window: int=ROLLING_WINDOW)",
-          "docstring": "Stores configuration parameters as public attributes for later inspection.",
+          "name": "RandomSubspaceIF.__init__",
+          "signature": "__init__(self, n_subspaces: int, subspace_fraction: float, n_estimators: int, contamination: float, random_state: int) -> None",
+          "docstring": "Initializes the ensemble with the specified hyperparameters.",
           "calls": [],
           "raises": []
         },
         {
-          "name": "RandomSubspaceDetector.fit",
-          "signature": "fit(self, signal: np.ndarray) -> None",
-          "docstring": "Trains the ensemble on signal, a 2-D numpy array of shape (n_channels, n_samples).",
+          "name": "RandomSubspaceIF.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Trains all subspace detectors.",
           "calls": [
+            "IsolationForest",
             "ValueError",
-            "ZScoreDetector",
-            "detector.fit",
+            "indices.sort",
             "int",
             "max",
-            "np.arange",
-            "np.random.choice",
-            "np.sort",
+            "model.fit",
+            "np.random.RandomState",
             "range",
-            "self.sub_detectors.append",
-            "self.subspaces.append"
+            "rng.choice",
+            "rng.randint",
+            "self._models.append",
+            "self._subspace_indices.append"
           ],
           "raises": [
             "ValueError"
           ]
         },
         {
-          "name": "RandomSubspaceDetector.predict",
-          "signature": "predict(self, signal: np.ndarray) -> list[int]",
-          "docstring": "Returns a binary anomaly label list of length n_samples.",
+          "name": "RandomSubspaceIF.score",
+          "signature": "score(self, test_data: np.ndarray) -> list[float]",
+          "docstring": "Computes anomaly scores for each sample in test_data.",
           "calls": [
             "RuntimeError",
+            "ValueError",
             "enumerate",
-            "np.array",
+            "len",
+            "list",
+            "model.score_samples",
+            "np.mean",
             "np.zeros",
-            "self.sub_detectors[i].predict"
+            "zip"
           ],
           "raises": [
-            "RuntimeError"
+            "RuntimeError",
+            "ValueError"
           ]
         },
         {
-          "name": "RandomSubspaceDetector.scores",
-          "signature": "scores(self, signal: np.ndarray) -> list[float]",
-          "docstring": "Returns the overall maximum absolute Z-score across all subspaces and channels for each sample position.",
+          "name": "RandomSubspaceIF.predict",
+          "signature": "predict(self, test_data: np.ndarray, threshold: float) -> list[int]",
+          "docstring": "Produces binary anomaly labels by comparing anomaly scores to a given threshold.",
           "calls": [
             "RuntimeError",
-            "abs",
-            "float",
-            "len",
-            "max",
-            "np.mean",
-            "np.std",
-            "range",
-            "result.append"
+            "self.score"
           ],
           "raises": [
             "RuntimeError"
@@ -422,31 +250,240 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "RandomSubspaceDetector.__init__": "Takes n_estimators, subspace_fraction, threshold, and rolling_window parameters (with defaults from the parameters module), and stores them as public instance attributes. Initializes empty lists for subspaces and sub_detectors.",
-          "RandomSubspaceDetector.fit": "Takes a 2-D numpy array signal of shape (n_channels, n_samples), raises ValueError if empty. Computes n_sub_channels = max(1, int(n_channels * subspace_fraction)), then loops n_estimators times to randomly select sorted channel indices (without replacement) and train a fresh ZScoreDetector on that channel subset, appending each subspace index array and detector to instance lists. Resets subspaces ",
-          "RandomSubspaceDetector.predict": "Takes a 2-D signal array, raises RuntimeError if fit has not been called. For each subspace, extracts the corresponding channels and calls the sub-detector's predict to get per-sample binary labels, accumulating them into an integer vote array. Returns a list of 0/1 labels where each sample is marked anomalous if the vote strictly exceeds n_estimators/2 (strict majority).",
-          "RandomSubspaceDetector.scores": "Takes a 2-D signal array, raises RuntimeError if fit has not been called. For each sample position t, iterates over all subspaces and all channels within each subspace, computes the absolute Z-score of the value at position t relative to a trailing window of size rolling_window (computed independently as mean/std of the window slice), and tracks the overall maximum. Returns a list of floats of len"
+          "RandomSubspaceIF.__init__": "Stores five hyperparameters (n_subspaces, subspace_fraction, n_estimators, contamination, random_state) as instance attributes and initializes internal lists _models and _subspace_indices as empty, plus _n_channels to 0 and _fitted to False. No external calls or state changes beyond attribute assignment.",
+          "RandomSubspaceIF.fit": "Validates that train_data is 2D and has at least n_estimators samples, raising ValueError otherwise. Computes the subspace channel count as max(1, int(n_channels * subspace_fraction)), then loops n_subspaces times: each iteration selects that many channel indices without replacement via RandomState.choice, sorts them, creates a fresh IsolationForest with a random seed drawn from the same RNG, and ",
+          "RandomSubspaceIF.score": "Raises RuntimeError if not fitted, ValueError if test_data is not 2D or has a column count different from what was seen during fit. Returns an empty list for zero-row input. Otherwise allocates a (n_subspaces, n_samples) array, scores each sample through each fitted IsolationForest on its channel subset via model.score_samples, then returns the row-wise mean as a Python list of floats (sklearn con",
+          "RandomSubspaceIF.predict": "Raises RuntimeError if not fitted and returns an empty list for zero-row input. Otherwise delegates to self.score and labels each sample as 1 if its score is less than or equal to the threshold (anomalous) and 0 otherwise, returning a list of integers."
         },
-        "matches_interface": false,
+        "matches_interface": true,
         "suspicious": [
-          "scores: recomputes Z-scores manually from the raw signal using trailing-window mean/std rather than aggregating the underlying ZScoreDetector's own score output; the window at position t is sub_signal[ch_offset, max(0, t - rolling_window + 1):t + 1], which includes the current point t itself, and th",
-          "scores: the planned interface specifies this should aggregate Z-score outputs from the sub-detectors (one value per subspace channel), but the implementation bypasses the sub-detectors entirely and reimplements Z-score logic inline, making scores inconsistent with predict.",
-          "scores: the nested loop iterates over every sample position t and for each one slices the full sub_signal (signal[indices, :]) inside the outer loop, creating O(n_samples * n_estimators * n_channels) redundant slicing operations — a cost that grows with experiment settings and may explain anomalousl",
-          "fit: subspace_fraction=1.0 causes n_sub_channels >= n_channels to be true, so every estimator gets the identical full-channel index array np.arange(n_channels), collapsing the ensemble to n_estimators copies of the same detector and making strict-majority voting trivially unanimous rather than diver",
-          "predict: the strict majority threshold (> n_estimators / 2) means that with an even number of estimators (e.g., 20), exactly 10 votes is NOT anomalous — an edge case that could suppress true positives at low n_estimators values."
+          "RandomSubspaceIF.fit: the per-model random_state is drawn from the same RNG used for subspace selection, so changing n_subspaces shifts the seeds of all subsequent models, making results non-comparable across different ensemble sizes with the same global seed.",
+          "RandomSubspaceIF.predict: calls self.score which itself raises RuntimeError if not fitted, but predict also checks _fitted first, creating a redundant guard; not harmful but means the score-level RuntimeError path is unreachable from predict.",
+          "RandomSubspaceIF.fit: subspace_fraction is not validated to be in (0, 1]; a value of 0 with max(1, ...) still selects one channel, and a value > 1 would attempt to select more channels than exist, causing rng.choice to raise a less informative numpy error.",
+          "RandomSubspaceIF.score: the mean of sklearn score_samples values is returned as the ensemble score, but the averaging is over raw scores rather than averaged anomaly labels; this is consistent with the docstring but means the score distribution shape differs from a single IsolationForest, potentiall"
+        ]
+      }
+    },
+    "zscore_baseline.py": {
+      "file": "zscore_baseline.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_zscore_baseline.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 59,
+      "fingerprint": "2d720bfdbe9cc5056edb5e8d21c9eb37e4b108d5e5663ed630c962f81c64f21b",
+      "imports": [
+        "import numpy as np"
+      ],
+      "constants": [
+        "_STD_EPS"
+      ],
+      "classes": [
+        {
+          "name": "ZScoreBaseline",
+          "bases": [],
+          "attributes": [
+            "threshold: float",
+            "window: int"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "ZScoreBaseline.__init__",
+          "signature": "__init__(self, threshold: float, window: int) -> None",
+          "docstring": "Initialize the Z-score baseline detector. Stores the threshold value and the window parameter. threshold is the Z-score cutoff for flagging ",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "ZScoreBaseline.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Compute per-channel mean and standard deviation from the training data for use during scoring.",
+          "calls": [
+            "np.mean",
+            "np.std"
+          ],
+          "raises": []
+        },
+        {
+          "name": "ZScoreBaseline.score",
+          "signature": "score(self, test_data: np.ndarray) -> list[float]",
+          "docstring": "Compute anomaly scores for each time step in test_data using per-channel Z-scores with max-aggregation.",
+          "calls": [
+            "RuntimeError",
+            "hasattr",
+            "np.abs",
+            "np.max",
+            "scores.tolist"
+          ],
+          "raises": [
+            "RuntimeError"
+          ]
+        },
+        {
+          "name": "ZScoreBaseline.predict",
+          "signature": "predict(self, test_data: np.ndarray, threshold: float | None=None) -> list[int]",
+          "docstring": "Predict anomaly labels for each time step in test_data by comparing scores against the threshold.",
+          "calls": [
+            "self.score"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "ZScoreBaseline.__init__": "Accepts a threshold (float) and a window (int), storing both as instance attributes self.threshold and self.window. The window parameter is stored but never used anywhere in the class; it exists only for interface consistency. No computation or side effects beyond attribute assignment.",
+          "ZScoreBaseline.fit": "Takes a 2D numpy array train_data of shape (n_samples, n_channels) and computes per-channel mean and standard deviation along axis=0 using np.mean and np.std respectively. Any channel whose standard deviation falls below 1e-8 is clamped to that constant to avoid division by zero. Stores results as _channel_mean and _channel_std on self; calling fit again overwrites prior statistics.",
+          "ZScoreBaseline.score": "Takes a 2D numpy array test_data of shape (n_samples, n_channels) and computes absolute Z-scores per channel as |x - mean| / std, then reduces across channels by taking the maximum to produce one scalar score per time step. Checks for _channel_mean and _channel_std via hasattr and raises RuntimeError if fit() was never called. Returns a list of floats (length n_samples) via .tolist().",
+          "ZScoreBaseline.predict": "Takes test_data and an optional threshold override (defaulting to self.threshold). Calls self.score to get per-timestep scores, then produces a binary list of ints: 1 if the score is strictly greater than the threshold, 0 otherwise. No state is modified."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "ZScoreBaseline.__init__: The window parameter is accepted and stored but never referenced by any other method, making it a dead attribute; a caller expecting windowed statistics would be misled.",
+          "ZScoreBaseline.fit: The zero-std replacement mutates self._channel_std in-place after assigning it from np.std; if np.std ever returned a read-only view the mutation would fail silently or raise, but with standard numpy arrays this is safe.",
+          "ZScoreBaseline.score: The check for fit() being called uses hasattr on _channel_mean/_channel_std rather than a dedicated flag or None-check, which is functional but would not detect a partial fit (e.g., one attribute set, the other not).",
+          "ZScoreBaseline.predict: The threshold comparison uses strict inequality (s > threshold), so a score exactly equal to the threshold is labelled 0 (normal); this boundary behaviour is correct per docstring but may surprise callers expecting >= semantics.",
+          "ZScoreBaseline.score: No input validation is performed on test_data; passing a 1D array or a shape-mismatched array would produce a broadcast error or incorrect results rather than a clear diagnostic."
+        ]
+      }
+    },
+    "craftiif_baseline.py": {
+      "file": "craftiif_baseline.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_craftiif_baseline.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 90,
+      "fingerprint": "e0754e84ac90ee66ac5b79144aafee38bc25b45bdb083fe88bf510883cd88389",
+      "imports": [
+        "import numpy as np",
+        "from sklearn.ensemble import IsolationForest"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "CRAFTIIFBaseline",
+          "bases": [],
+          "attributes": [
+            "n_projections: int",
+            "n_estimators: int",
+            "contamination: float",
+            "random_state: int"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "CRAFTIIFBaseline.__init__",
+          "signature": "__init__(self, n_projections: int, n_estimators: int, contamination: float, random_state: int) -> None",
+          "docstring": "Initializes the CRAFTIIF baseline. n_projections is the number of random projection feature vectors generated per resolution. n_estimators i",
+          "calls": [
+            "np.empty"
+          ],
+          "raises": []
+        },
+        {
+          "name": "CRAFTIIFBaseline.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Fits the CRAFTIIF model on train_data of shape (n_train, n_channels). Stores channel-wise mean and standard deviation for normalization, gen",
+          "calls": [
+            "IsolationForest",
+            "enumerate",
+            "float",
+            "forest.fit",
+            "forest.score_samples",
+            "len",
+            "max",
+            "min",
+            "np.arange",
+            "np.concatenate",
+            "np.empty",
+            "np.linalg.norm"
+          ],
+          "raises": []
+        },
+        {
+          "name": "CRAFTIIFBaseline.score",
+          "signature": "score(self, test_data: np.ndarray) -> list[float]",
+          "docstring": "Returns a list of float anomaly scores for each sample in test_data (shape (n_test, n_channels)), where higher values indicate stronger anom",
+          "calls": [
+            "RuntimeError",
+            "enumerate",
+            "len",
+            "np.zeros",
+            "per_sample.tolist",
+            "self._forests[r].score_samples"
+          ],
+          "raises": [
+            "RuntimeError"
+          ]
+        },
+        {
+          "name": "CRAFTIIFBaseline.predict",
+          "signature": "predict(self, test_data: np.ndarray, threshold: float) -> list[int]",
+          "docstring": "Returns a list of integer binary anomaly labels for each sample in test_data: 1 for anomaly (score >= threshold), 0 for normal (score < thre",
+          "calls": [
+            "self.score"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "CRAFTIIFBaseline.__init__": "Stores the four hyperparameters (n_projections, n_estimators, contamination, random_state) as instance attributes and initializes internal state: a _fitted flag set to False, empty placeholder arrays for channel mean/std, empty lists for projection matrices and forests, and a threshold of 0.0. No computation beyond assignment.",
+          "CRAFTIIFBaseline.fit": "Computes channel-wise mean and standard deviation from train_data for normalization. Determines the number of temporal resolutions as min(4, max(1, n_train // 5)), then for each resolution selects a subsample of indices via a stride, generates a unit-norm random projection matrix of shape (n_channels, n_projections), and fits an IsolationForest on the projected subsample features. After the first ",
+          "CRAFTIIFBaseline.score": "Raises RuntimeError if fit has not been called; returns an empty list for empty input. Normalizes test_data using the stored channel mean and std, projects through each stored projection matrix, scores with the corresponding forest (negating score_samples so higher means more anomalous), accumulates per-sample scores across all forests, divides by the number of forests to average, and returns the ",
+          "CRAFTIIFBaseline.predict": "Calls self.score to obtain anomaly scores, then applies the caller-provided threshold to produce a list of integers: 1 where the score is >= threshold, 0 otherwise. Propagates RuntimeError from score if fit has not been called."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "CRAFTIIFBaseline.fit: In the first loop, IsolationForest instances are fitted on subsampled projected data and stored in self._forests, but self._forests is immediately cleared (set to []) before the second loop. The first-loop forests are discarded, wasting computation and making the first loop's f",
+          "CRAFTIIFBaseline.fit: The second loop projects normalized (all n_train rows) @ P and fits a forest on that, ignoring the per-resolution index subsets computed in the first loop. The resolution_sizes list only gates whether the forest is built (>= 2) but does not restrict which rows are used, so all ",
+          "CRAFTIIFBaseline.score: The internal self._threshold computed during fit is never used by score or predict; predict requires the caller to supply a threshold explicitly. The adaptive threshold calibration described in the class docstring is computed but inaccessible through the public API.",
+          "CRAFTIIFBaseline.fit: All forests are seeded with self.random_state + r, meaning if random_state is 0 the first forest uses seed 0. Different resolutions reuse the same base seed offset by resolution index, but each forest within a single IsolationForest call shares that single random_state rather t",
+          "CRAFTIIFBaseline.fit: If n_train is very small (e.g., < 10), n_resolutions evaluates to max(1, 0) = 1, and n_samples_res = max(3, n_train // 1) = n_train, so the resolution loop runs once. If len(idx) < 2 (possible for n_train == 1), the resolution is skipped, leaving self._projection_matrices non-e"
         ]
       }
     },
     "evaluator.py": {
       "file": "evaluator.py",
       "kind": "code",
-      "state": "failed",
+      "state": "verified",
       "implemented": true,
-      "attempts": 3,
-      "failures": 7,
+      "attempts": 1,
+      "failures": 0,
       "uses": {},
       "used_by": [
-        "experiment.py"
+        "experiment_runner.py"
       ],
       "tests": [
         {
@@ -454,69 +491,29 @@
           "state": "verified"
         }
       ],
-      "errors": [
-        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The precision_at_recall_90 metric is computed by "
-      ],
+      "errors": [],
       "parses": true,
-      "lines": 156,
-      "fingerprint": "3e4b18c9e1cc61601c7f2ffac1856601e2d4bbf0c0ccaba6f474bce4d23101a3",
+      "lines": 42,
+      "fingerprint": "199eed55ffdc2944e6b633df6e43405689fdd0164c5f683abd3aaf08fa4d76b4",
       "imports": [
         "import numpy as np",
-        "from parameters import Z_SCORE_THRESHOLD"
+        "from sklearn.metrics import precision_recall_curve, average_precision_score"
       ],
-      "constants": [
-        "RECALL_TARGET",
-        "DEFAULT_Z_THRESHOLDS"
-      ],
+      "constants": [],
       "classes": [],
       "functions": [
         {
           "name": "compute_metrics",
-          "signature": "compute_metrics(y_true: np.ndarray, y_pred: np.ndarray, tolerance: int) -> dict",
-          "docstring": "Computes detection metrics by comparing ground-truth and predicted onset arrays.",
+          "signature": "compute_metrics(y_true: np.ndarray, y_scores: np.ndarray) -> dict[str, float]",
+          "docstring": "Computes four anomaly-detection metrics from binary ground-truth labels and continuous anomaly scores, returning them in a single dict.",
           "calls": [
-            "_find_onsets",
-            "_greedy_match",
-            "abs",
-            "dev_to_nearest_true.append",
-            "dev_to_nearest_true.sort",
-            "enumerate",
+            "average_precision_score",
             "float",
+            "int",
             "len",
-            "matched_true_set.add",
-            "min",
-            "np.any",
-            "np.asarray"
-          ],
-          "raises": []
-        },
-        {
-          "name": "_find_onsets",
-          "signature": "_find_onsets(binary_arr: np.ndarray) -> list[int]",
-          "docstring": "Finds the onset positions of contiguous True regions in a binary array.",
-          "calls": [
-            "binary_arr.astype",
-            "len",
-            "np.concatenate",
-            "np.diff",
+            "np.argmax",
             "np.where",
-            "onsets.tolist",
-            "padded.astype"
-          ],
-          "raises": []
-        },
-        {
-          "name": "_greedy_match",
-          "signature": "_greedy_match(true_onsets: list[int], pred_onsets: list[int], tolerance: int) -> list[tuple[int, int]]",
-          "docstring": "Matches onset positions greedily with a tolerance window.",
-          "calls": [
-            "abs",
-            "enumerate",
-            "list",
-            "matched_pairs.append",
-            "matched_true.add",
-            "remaining_pred.pop",
-            "set"
+            "precision_recall_curve"
           ],
           "raises": []
         }
@@ -524,51 +521,51 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "compute_metrics": "Takes two numpy arrays (binary ground-truth and predicted labels) and an integer tolerance, and returns a dict with keys 'precision_at_recall_90', 'f1_score', and 'detection_rate'. It converts inputs to int arrays, extracts onset positions via _find_onsets, computes detection_rate and f1 via _greedy_match for the full prediction set, then computes precision_at_recall_90 by sorting predicted onsets",
-          "_find_onsets": "Takes a numpy array and returns a list of integer indices where contiguous True regions begin. It pads the array with a False at both ends, casts to int, computes np.diff, and returns positions where the difference equals 1 (i.e., 0→1 transitions). Returns an empty list for a length-0 array.",
-          "_greedy_match": "Takes lists of true and predicted onset positions and a tolerance integer, and returns a list of (true_onset, pred_onset) pairs. It iterates over true_onsets in order, and for each finds the closest unmatched predicted onset within ±tolerance using a linear scan over remaining predictions, removing it once matched. This is a one-to-one greedy matching biased toward earlier true onsets."
+          "compute_metrics": "Takes two 1-D numpy arrays — binary ground-truth labels (y_true) and continuous anomaly scores (y_scores) — and returns a dict with keys 'f1', 'auc_pr', 'precision', and 'recall' (all floats in [0, 1]). It first short-circuits to all-zero metrics if y_true is empty. Otherwise it calls sklearn's precision_recall_curve to obtain precision, recall, and threshold arrays, and average_precision_score fo"
         },
         "matches_interface": false,
         "suspicious": [
-          "compute_metrics: The prefix sweep for precision_at_recall_90 has a logical error — fn is computed as len(true_onsets) - len(matched_true_set), but matched_true_set accumulates matches across all prefix iterations rather than reflecting only the current prefix's matches. Since matched_true_set grows ",
-          "compute_metrics: The planned interface declares helper functions _positions_to_labels, _match_positions, and _precision_at_recall_target, none of which exist. The logic is instead monolithically inside compute_metrics, diverging from the planned modular structure.",
-          "compute_metrics: The planned interface declares constants _MATCHING_EPS and does not import from parameters, but the file imports Z_SCORE_THRESHOLD and uses it to build DEFAULT_Z_THRESHOLDS, which are never referenced in any function in the file.",
-          "_greedy_match: The matching iterates true_onsets in list order (not by best candidate), so a true onset early in the list can claim a predicted onset that would be a better match for a later true onset, potentially reducing the total number of matched pairs compared to an optimal assignment."
+          "compute_metrics: The precision and recall returned are read from prec[best_idx] and rec[best_idx], but the F1 was computed from prec[:-1] and rec[:-1]. These arrays are offset by one relative to the thresholds array; the docstring says precision and recall are 'at the same optimal-F1 threshold', but",
+          "compute_metrics: The planned_interface declares the return type annotation as 'dict' while the implementation uses 'dict[str, float]' (a generic type). This is a minor typing difference that could affect static analysis or strict type-checking callers.",
+          "compute_metrics: If y_true contains only one class (all zeros or all ones), precision_recall_curve may produce a degenerate curve. The docstring acknowledges this but no explicit guard exists beyond the empty-array check; sklearn behaviour in this case is not pinned by the code, so callers relying o"
         ]
       }
     },
-    "experiment.py": {
-      "file": "experiment.py",
+    "experiment_runner.py": {
+      "file": "experiment_runner.py",
       "kind": "entry",
       "state": "failed",
       "implemented": true,
-      "attempts": 4,
-      "failures": 10,
+      "attempts": 1,
+      "failures": 3,
       "uses": {
         "parameters.py": [
-          "ANOMALY_TYPES",
-          "DETECTION_TOLERANCE",
-          "N_ANOMALIES_LEVELS",
+          "ANOMALY_RATIO_LEVELS",
+          "ANOMALY_TYPE_LEVELS",
+          "CRAFTIIF_CONTAMINATION",
+          "IF_CONTAMINATION",
+          "IF_ESTIMATORS",
           "N_CHANNELS",
-          "N_ESTIMATORS",
-          "N_SAMPLES",
+          "N_NORMAL_SAMPLES",
+          "N_REPETITIONS",
+          "N_SUBSPACES",
+          "N_TIME_STEPS",
           "RANDOM_SEEDS",
-          "REPETITIONS",
-          "ROLLING_WINDOW",
-          "SMOKE_OVERRIDES",
           "SUBSPACE_FRACTION",
-          "SUBSPACE_FRACTION_LEVELS",
-          "Z_SCORE_THRESHOLD"
+          "ZSCORE_THRESHOLD",
+          "ZSCORE_WINDOW"
         ],
         "data_generator.py": [
-          "generate_normal_signal",
-          "inject_anomalies"
+          "generate_dataset"
         ],
-        "baseline_detector.py": [
-          "ZScoreDetector"
+        "random_subspace_if.py": [
+          "RandomSubspaceIF"
         ],
-        "random_subspace_detector.py": [
-          "RandomSubspaceDetector"
+        "zscore_baseline.py": [
+          "ZScoreBaseline"
+        ],
+        "craftiif_baseline.py": [
+          "CRAFTIIFBaseline"
         ],
         "evaluator.py": [
           "compute_metrics"
@@ -577,42 +574,46 @@
       "used_by": [],
       "tests": [],
       "errors": [
-        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The experiment defines RANDOM_SEEDS=[42,43,44,45,"
+        "The experiment did not measure every planned level (`anomaly_ratio` = 0.05, 0.15; `smoke_anomaly_ratio` = 0.01, 0.1, 0.2; `smoke_anomaly_type` = point, drift, correlation). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment "
       ],
       "parses": true,
-      "lines": 77,
-      "fingerprint": "ba775720a1dd5e314da372b8edb525766c3565ae79c6e40ffa503087ae29c067",
+      "lines": 86,
+      "fingerprint": "0e3d7fa884f6916a1bf3b9ed8806d90e00f3fa3e0d05a155e19bffa9a59fc01d",
       "imports": [
         "import numpy as np",
-        "from pandas import DataFrame",
-        "from parameters import N_CHANNELS, N_SAMPLES, ANOMALY_TYPES, RANDOM_SEEDS, REPETITIONS, SUBSPACE_FRACTION, N_ESTIMATORS, Z_SCORE_THRESHOLD, ROLLING_WINDOW, DETECTION_TOLERANCE, SUBSPACE_FRACTION_LEVELS, N_ANOMALIES_LEVELS, SMOKE_OVERRIDES",
-        "from data_generator import generate_normal_signal, inject_anomalies",
-        "from baseline_detector import ZScoreDetector",
-        "from random_subspace_detector import RandomSubspaceDetector",
+        "import pandas as pd",
+        "from itertools import product",
+        "from parameters import N_CHANNELS, N_TIME_STEPS, N_NORMAL_SAMPLES, ANOMALY_RATIO_LEVELS, ANOMALY_TYPE_LEVELS, RANDOM_SEEDS, N_REPETITIONS, N_SUBSPACES, SUBSPACE_FRACTION, IF_ESTIMATORS, IF_CONTAMINATION, CRAFTIIF_CONTAMINATION, ZSCORE_THRESHOLD, ZSCORE_WINDOW",
+        "from data_generator import generate_dataset",
+        "from random_subspace_if import RandomSubspaceIF",
+        "from zscore_baseline import ZScoreBaseline",
+        "from craftiif_baseline import CRAFTIIFBaseline",
         "from evaluator import compute_metrics"
       ],
       "constants": [
-        "_METRICS"
+        "RESULTS_FILE",
+        "_METRICS",
+        "_METHOD_NAMES"
       ],
       "classes": [],
       "functions": [
         {
           "name": "run_experiment",
           "signature": "run_experiment() -> None",
-          "docstring": "Runs the full reproducible anomaly-detection experiment and writes results.csv to the current working directory.",
+          "docstring": "Runs the full experiment and writes results to 'results.csv' in the current working directory.",
           "calls": [
-            "DataFrame",
-            "RandomSubspaceDetector",
-            "SMOKE_OVERRIDES.items",
-            "ZScoreDetector",
-            "aggregate_rows.append",
+            "CRAFTIIFBaseline",
+            "RandomSubspaceIF",
+            "ZScoreBaseline",
+            "all_rows.append",
+            "ciif.fit",
+            "ciif.score",
             "compute_metrics",
-            "detector.fit",
-            "detector.predict",
-            "df_agg.to_records",
+            "data.mean",
+            "data[normal_mask].mean",
             "float",
-            "generate_normal_signal",
-            "getattr"
+            "generate_dataset",
+            "int"
           ],
           "raises": []
         }
@@ -620,15 +621,15 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "run_experiment": "Reads all experiment parameters from the parameters module (re-reading after applying SMOKE_OVERRIDES via setattr), then picks a single seed (random_seeds[0]) and generates one normal multi-channel signal. For each n_anomalies level, it injects anomalies once, then sweeps a hardcoded list of ~9 z-score thresholds for the Z-score detector and keeps the threshold with the highest f1_score (best-per-"
+          "run_experiment": "Iterates over the Cartesian product of ANOMALY_RATIO_LEVELS × ANOMALY_TYPE_LEVELS, and for each condition loops over RANDOM_SEEDS × N_REPETITIONS trials. Each trial generates a dataset via generate_dataset, reduces 3-D data to 2-D by taking the mean over axis 2, fits three detectors (RandomSubspaceIF, ZScoreBaseline, CRAFTIIFBaseline) on normal-only training features, scores the full test set, and"
         },
         "matches_interface": false,
         "suspicious": [
-          "run_experiment: No repetition loop exists — the plan requires iterating REPETITIONS times per condition with different seeds; the code uses only random_seeds[0] for a single trial per condition, making n_runs always 1 for individual rows and aggregation trivially averaging over n_anomalies and subsp",
-          "run_experiment: The Z-score detector performs an oracle search over a hardcoded threshold list [_fallback_thresholds], selecting the threshold that maximizes f1_score on the test data (including ground-truth labels), which leaks label information into the detector's tuning and inflates its performan",
-          "run_experiment: The RandomSubspaceDetector uses the top-level imported Z_SCORE_THRESHOLD rather than the locally re-read local variable z_score_threshold or a threshold from the sweep, creating an inconsistency where overrides applied via SMOKE_OVERRIDES to Z_SCORE_THRESHOLDS do not affect the subsp",
-          "run_experiment: The function applies SMOKE_OVERRIDES itself via setattr on the parameters module and then re-reads all parameters from that module, but SUBSPACE_FRACTION and Z_SCORE_THRESHOLD are imported at the top of the file and never re-read after the override, so those two constants always reta",
-          "run_experiment: The concatenation of per_setting_df and df_agg via np.concatenate on numpy record arrays with differing column dtypes (std_dev is float vs float, n_runs is int vs int, setting is str vs str) may raise or silently corrupt if any per_setting_df value is not float or any aggregate std_d"
+          "run_experiment: The plan specifies a single deterministic seed derived from (seed, repetition_index) but the code uses trial_seed = seed * (N_REPETITIONS + 1) + rep, which is an ad-hoc hash that can collide if seeds are not spaced far enough apart.",
+          "run_experiment: The error states smoke_anomaly_ratio and smoke_anomaly_type levels are not measured, but the code only iterates ANOMALY_RATIO_LEVELS and ANOMALY_TYPE_LEVELS from parameters.py without importing or using any smoke-specific levels.",
+          "run_experiment: The plan describes the aggregate rows as pooling all trials across all conditions for each (method, metric) pair, but the code additionally produces per-factor marginal rows (single key in setting, e.g. 'anomaly_ratio=0.05') that the plan does not mention; these may confuse downstrea",
+          "run_experiment: The per-factor and grand aggregate loops filter on the semicolon (';') to distinguish full-combination rows from previously appended aggregates, which is fragile: if any factor value itself contains a semicolon the filter breaks.",
+          "run_experiment: labels are passed to compute_metrics without casting to int8 as the plan specifies; the actual dtype depends on generate_dataset and may cause downstream type mismatches."
         ]
       }
     },
@@ -637,17 +638,18 @@
       "kind": "code",
       "state": "verified",
       "implemented": true,
-      "attempts": 3,
-      "failures": 7,
+      "attempts": 1,
+      "failures": 0,
       "uses": {},
       "used_by": [],
       "tests": [],
       "errors": [],
       "parses": true,
-      "lines": 224,
-      "fingerprint": "e7cf46774b6a881f7fa3d02f27b41abd2692459ed70f8927991be743ea54a8b0",
+      "lines": 335,
+      "fingerprint": "0f34fd9b4c2058b41b7a519530ac1d225db7b04bf94140dd963bea117308fc4f",
       "imports": [
         "import os",
+        "import sys",
         "from pathlib import Path",
         "import numpy as np",
         "import pandas as pd",
@@ -656,120 +658,114 @@
         "import seaborn as sns"
       ],
       "constants": [
-        "_FIG_DIR",
-        "_CSV_PATH",
-        "_AGG_METRICS",
-        "_SENS_FACTORS",
-        "_FIG_WIDTH",
-        "_FIG_HEIGHT",
+        "_RESULTS_FILENAME",
+        "_FIGURES_DIRNAME",
         "_DPI",
+        "_METRIC_DISPLAY",
+        "_METHOD_DISPLAY",
+        "_METHOD_ORDER",
         "_PALETTE"
       ],
       "classes": [],
       "functions": [
         {
-          "name": "_load_results",
-          "signature": "_load_results() -> pd.DataFrame",
-          "docstring": "Load and validate results.csv, returning a DataFrame or raising FileNotFoundError.",
+          "name": "_display_name",
+          "signature": "_display_name(raw: str, mapping: dict[str, str]) -> str",
+          "docstring": "Maps an internal name to a display name, falling back to the raw name.",
           "calls": [
-            "FileNotFoundError",
-            "Path",
-            "csv_path.exists",
-            "df['setting'].fillna",
-            "pd.read_csv"
-          ],
-          "raises": [
-            "FileNotFoundError"
-          ]
-        },
-        {
-          "name": "_parse_setting",
-          "signature": "_parse_setting(setting: str) -> dict[str, str]",
-          "docstring": "Parse a semicolon-delimited key=value setting string into a dictionary.",
-          "calls": [
-            "key.strip",
-            "part.split",
-            "part.strip",
-            "setting.split",
-            "val.strip"
+            "mapping.get",
+            "raw.replace",
+            "raw.replace('_', ' ').title"
           ],
           "raises": []
         },
         {
-          "name": "_aggregate_fig",
-          "signature": "_aggregate_fig(df: pd.DataFrame, ax: plt.Axes) -> None",
-          "docstring": "Create grouped bar chart comparing methods on aggregate metrics.",
+          "name": "_ordered_categories",
+          "signature": "_ordered_categories(values: list[str], preferred_order: list[str]) -> list[str]",
+          "docstring": "Returns categories in preferred order followed by any remaining values.",
           "calls": [
-            "agg['method'].unique",
-            "agg['metric'].unique",
-            "agg[agg['method'] == method].set_index",
-            "ax.bar",
-            "ax.legend",
-            "ax.set_title",
-            "ax.set_xticklabels",
-            "ax.set_xticks",
-            "ax.set_ylabel",
-            "df[df['setting'] == ''].copy",
-            "enumerate",
-            "float"
+            "set",
+            "sorted"
           ],
           "raises": []
         },
         {
-          "name": "_boxplot_fig",
-          "signature": "_boxplot_fig(df: pd.DataFrame, ax: plt.Axes) -> None",
-          "docstring": "Create grouped box plot of precision_at_recall_90 by n_anomalies level per method.",
+          "name": "plot_figures",
+          "signature": "plot_figures() -> None",
+          "docstring": "Reads results.csv and generates publication-quality figures into figures/.",
           "calls": [
-            "Patch",
-            "all",
-            "ax.boxplot",
-            "ax.legend",
+            "Path.cwd",
+            "_ordered_categories",
+            "df.copy",
+            "df['method'].unique",
+            "df['method'].unique().tolist",
+            "df['metric'].unique",
+            "df['metric'].unique().tolist",
+            "df[df['setting'] != ''].copy",
+            "len",
+            "out_dir.mkdir",
+            "pd.read_csv",
+            "plot_anomaly_type_breakdown"
+          ],
+          "raises": []
+        },
+        {
+          "name": "plot_metric_boxplot",
+          "signature": "plot_metric_boxplot(metric_df: pd.DataFrame, metric: str, y_col: str, methods: list[str], out_dir: Path, has_setting: bool) -> None",
+          "docstring": "Generates a boxplot comparing a single metric across methods.",
+          "calls": [
+            "_display_name",
             "ax.set_title",
             "ax.set_xlabel",
             "ax.set_xticklabels",
-            "ax.set_xticks",
             "ax.set_ylabel",
-            "ax.text",
-            "box_data.append",
-            "d.get"
-          ],
-          "raises": []
-        },
-        {
-          "name": "_sensitivity_fig",
-          "signature": "_sensitivity_fig(df: pd.DataFrame, factor: str, ax: plt.Axes, line_factor: str | None=None, methods_filter: list[str] | None=None) -> None",
-          "docstring": "Create line plot of precision_at_recall_90 vs factor levels, grouped by line_factor per method.",
-          "calls": [
-            "_expected_set.issubset",
-            "_observed_set.issubset",
-            "ax.grid",
-            "ax.legend",
-            "ax.plot",
-            "ax.set_title",
-            "ax.set_xlabel",
-            "ax.set_ylabel",
-            "ax.text",
-            "d.get",
-            "df[(df['metric'] == metric_name) & (df['setting'] != '')].co",
-            "enumerate"
-          ],
-          "raises": []
-        },
-        {
-          "name": "generate_figures",
-          "signature": "generate_figures() -> None",
-          "docstring": "Read results.csv from the workspace root and produce all publication-quality figures as PNGs in figures/.",
-          "calls": [
-            "Path",
-            "_aggregate_fig",
-            "_boxplot_fig",
-            "_load_results",
-            "_sensitivity_fig",
             "fig.savefig",
             "fig.tight_layout",
-            "fig_dir.mkdir",
-            "plt.close",
-            "plt.subplots"
+            "len",
+            "metric_df['method'].isin",
+            "metric_df[metric_df['method'].isin(methods)].copy",
+            "pd.Categorical",
+            "plot_data.sort_values"
+          ],
+          "raises": []
+        },
+        {
+          "name": "plot_anomaly_type_breakdown",
+          "signature": "plot_anomaly_type_breakdown(setting_df: pd.DataFrame, methods: list[str], out_dir: Path) -> None",
+          "docstring": "Generates a grouped bar chart of mean F1 per method per anomaly-type condition.",
+          "calls": [
+            "_display_name",
+            "_extract_setting_value",
+            "ax.bar",
+            "ax.bar_label",
+            "ax.get_ylim",
+            "ax.legend",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "ax.set_ylim"
+          ],
+          "raises": []
+        },
+        {
+          "name": "plot_variability",
+          "signature": "plot_variability(df: pd.DataFrame, metrics: list[str], methods: list[str], out_dir: Path, has_setting: bool) -> None",
+          "docstring": "Generates violin/box plots showing spread of all metrics for each method.",
+          "calls": [
+            "_METRIC_DISPLAY.get",
+            "_display_name",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_ylabel",
+            "df['method'].isin",
+            "df[df['method'].isin(methods)].copy",
+            "enumerate",
+            "fig.savefig",
+            "fig.suptitle",
+            "fig.tight_layout"
           ],
           "raises": []
         }
@@ -777,20 +773,20 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "_load_results": "Takes no arguments. Checks whether 'results.csv' exists at the workspace root; raises FileNotFoundError if missing or empty. Reads the CSV with pandas, forcing the 'setting' column to string dtype, then fills any NaN values in that column with an empty string. Returns the resulting DataFrame.",
-          "_parse_setting": "Takes a single semicolon-delimited key=value string (e.g. 'subspace_fraction=0.5;n_anomalies=30'). Splits on semicolons, then on '=' (max one split), strips whitespace from keys and values, and returns a dict mapping key names to string values. Returns an empty dict for an empty or falsy input.",
-          "_aggregate_fig": "Takes a DataFrame and a matplotlib Axes. Filters the DataFrame to rows with an empty setting (aggregate results), sorts unique methods, and draws side-by-side bar groups for three metrics (precision_at_recall_90, f1_score, detection_rate) per method. Uses the 'value' column as bar height and 'std_dev' as error bars. Sets x-tick labels to metric names and applies seaborn despine styling.",
-          "_boxplot_fig": "Takes a DataFrame and a matplotlib Axes. Filters to precision_at_recall_90 rows with non-empty settings, parses the setting to extract n_anomalies and subspace_fraction, then pools all subspace_fraction levels within each (n_anomalies, method) group into a single box. Positions boxes in grouped layout by n_anomalies level and method. If all collected values are zero, displays a diagnostic text ann",
-          "_sensitivity_fig": "Takes a DataFrame, a factor name (x-axis), an Axes, an optional line_factor (grouping for separate lines), and an optional methods_filter. Filters to precision_at_recall_90 with non-empty settings, optionally restricts methods, parses factor values numerically, groups by the factor, computes mean values, and draws line plots per method (optionally per line_factor group). Uses viridis palette when ",
-          "generate_figures": "Takes no arguments. Calls _load_results to read the CSV, creates the 'figures/' directory, then sequentially generates four figures: comparison_bar.png (via _aggregate_fig), boxplot_dispersion.png (via _boxplot_fig), sensitivity_subspace_fraction.png (via _sensitivity_fig with line_factor='n_anomalies' filtered to random_subspace_ensemble), and sensitivity_n_anomalies.png (via _sensitivity_fig wit"
+          "_display_name": "Takes a raw internal name string and a lookup dictionary, returning the mapped display name or, if not found in the dictionary, a prettified version of the raw name with underscores replaced by spaces and title-cased. It performs a simple dictionary lookup with a formatting fallback; no state is changed.",
+          "_ordered_categories": "Takes a list of observed values and a preferred ordering list, returning a new list where categories appearing in the preferred order come first (in that order), followed by any remaining values sorted alphabetically. It constructs a set from the preferred order for membership testing, then builds the result via list comprehensions.",
+          "plot_figures": "Reads 'results.csv' from the current working directory; if absent or empty, prints an error to stderr and returns early. Otherwise it determines the set of methods and metrics from the dataframe, creates a 'figures/' directory, then calls plot_metric_boxplot for 'f1' and 'auc_pr', plot_anomaly_type_breakdown if F1 data with non-empty settings exists, and plot_variability when there are multiple me",
+          "plot_metric_boxplot": "Takes a pre-filtered DataFrame for a single metric, the metric name, the y-column name, the ordered method list, an output directory path, and a boolean for whether settings exist. It creates a matplotlib figure with a seaborn boxplot plus jittered strip overlay, labels axes and x-tick display names via _display_name, and saves a PNG file named 'fig_{metric}_comparison[_by_condition].png' at 150 D",
+          "plot_anomaly_type_breakdown": "Takes a DataFrame filtered to rows with non-empty settings, the method list, and an output directory. It defines an inner _extract_setting_value to parse key=value pairs from the 'setting' column to derive anomaly_type labels, groups by anomaly_type and method to compute mean F1, then draws a grouped bar chart with bar labels, legend, and formatted axes. It saves 'fig_anomaly_type_breakdown.png' a",
+          "plot_variability": "Takes the full results DataFrame, metric list, method list, output directory, and a has_setting flag (unused in the body). It creates a 1×N subplot figure (N = number of metrics), overlaying violin plots, narrow box plots, and jittered strip plots for each metric across methods. It saves 'fig_variability.png' at 150 DPI with a suptitle and closes the figure."
         },
         "matches_interface": true,
         "suspicious": [
-          "_sensitivity_fig: The parameter-validation block compares expected vs observed line_factor levels via issubset checks but both branches are pass-noops, so mismatches between configured and actual factor levels go undetected.",
-          "_sensitivity_fig: The function imports a 'parameters' module at runtime (guarded by try/except) and reads factor-level attributes from it, creating an implicit dependency on a module that is not listed in the card's 'uses'.",
-          "_boxplot_fig: The 'Patch' import from matplotlib.patches is placed inside the function body rather than at module top level, which is unconventional and could fail silently in restricted import environments.",
-          "_aggregate_fig: If a method is missing data for a given metric, the means/stds lists will have fewer entries than the x-axis positions expect, causing bars to be drawn at shifted positions.",
-          "_boxplot_fig: When sub.empty is true after filtering for non-empty settings, the fallback uses all precision_at_recall_90 rows (including aggregates), which may lack the n_anomalies factor entirely and produce an uninformative plot rather than a clear error."
+          "plot_anomaly_type_breakdown: anomaly_type x-tick labels are formatted using _METHOD_DISPLAY instead of _METRIC_DISPLAY or a dedicated mapping, so anomaly-type labels that happen to match a method key (e.g. 'point') would display the method's friendly name, producing confusing axis labels.",
+          "plot_anomaly_type_breakdown: the valid_mask is computed before the fallback assignment on f1_df, so after the fallback rewrites f1_df['anomaly_type'], the mask is stale and f1_valid is set to the entire f1_df including any rows whose original anomaly_type was empty—these rows receive the full settin",
+          "plot_variability: the has_setting parameter is accepted in the signature but never referenced in the function body, making it dead code; callers cannot influence variability plot content via this flag.",
+          "plot_figures: if the 'setting' column exists but contains only empty strings, setting_df['setting'].eq('').all() is True, so plot_anomaly_type_breakdown is never called even though the column exists—this is likely intentional but silently skips Figure 3 without any warning.",
+          "plot_metric_boxplot: has_setting is only used to append '_by_condition' to the filename; it does not filter or condition the plotted data, so the boxplot may mix rows from different experimental conditions without visual distinction."
         ]
       }
     }

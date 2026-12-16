@@ -63,3 +63,8 @@ Return strictly one JSON object, no text outside it:
   "needs": {}
 }
 ```
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When two or more methods in the same module or across dependent modules produce or consume a shared numeric quantity, declare the convention for its direction once (in a docstring or constant that names the shared term) and verify that every declaration agrees, because contradictory direction conventions between a producer and its consumer lead to silently inverted results that are invisible until the experiment runs.
+- **RULE**: When designing a module whose functions transform or aggregate data before passing it to a consumer, trace the full data shape and semantic meaning from generation through consumption and verify at each step that the transformation preserves the axis or dimension the consumer relies on (e.g. collapsing a time axis must not be mistaken for collapsing the feature/channel axis); and when a module orchestrates multiple components, verify that their output conventions (label encodings, return-value ranges) are mutually consistent across all components before committing to the interface, because an inconsistency that is individually harmless becomes a silent integration bug only when the components are wired together.
+- **RULE**: When an anomaly-detection or classification module defines a predict method, derive its return-value convention from the shared interface that all sibling detectors must satisfy (checking their accepted interfaces for the label encoding each one uses) rather than from the convention of any single library or framework it may wrap, because a detector that follows a different label convention silently breaks every consumer that collects predictions in batch.

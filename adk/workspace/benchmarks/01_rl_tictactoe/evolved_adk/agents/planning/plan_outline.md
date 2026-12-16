@@ -116,6 +116,3 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
 }
 ```
 To read code instead of answering, return only `{"revision": {"need_source": ["<path>.py"]}}` (the single exception to the whole-object rule).
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When you plan a chapter section's focus, restrict every promised figure, curve, plot or analysis to what the planned code demonstrably produces — check that the metrics in `results.csv` and the plots module actually yield the data the section describes — because a section must never promise analyses the code cannot deliver.

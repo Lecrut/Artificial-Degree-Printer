@@ -129,3 +129,4 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When writing in a single-language thesis, finish every word in that language before starting the next sentence; if you cannot recall a term, use a paraphrase in the thesis language rather than inserting letters from another script mid-word, because any character outside the thesis alphabet breaks typesetting and is unreadable.

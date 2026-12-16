@@ -1,63 +1,58 @@
-"""Implements the tabular Q-Learning agent with epsilon-greedy exploration, configurable learning rate, discount factor, and epsilon parameter, supporting both training and greedy evaluation modes."""
+"""Implements a tabular Q-Learning agent with configurable hyperparameters (alpha, gamma, epsilon) and an epsilon-greedy exploration strategy for finite-state environments such as tic-tac-toe; the Q-table is exactly (n_states, n_actions) with no padding, and out-of-range state indices raise IndexError."""
 import numpy as np
-from typing import Callable
-from parameters import SEED_BASE, LEARNING_RATES_LEVELS, EPSILONS_LEVELS, GAMMAS_LEVELS
-DEFAULT_LEARNING_RATE: float = LEARNING_RATES_LEVELS[0]
-DEFAULT_EPSILON: float = EPSILONS_LEVELS[0]
-DEFAULT_GAMMA: float = GAMMAS_LEVELS[0]
-INITIAL_Q_VALUE: float = 0.0
 
 class QLearningAgent:
-    """Tabular Q-Learning agent with epsilon-greedy exploration strategy. Maintains a Q-table mapping (state, action) pairs to estimated future discounted rewards, where state is a tuple of nine integers representing the tic-tac-toe board (each cell is 0, 1, or 2). Supports configurable learning rate, discount factor, and epsilon for exploration-exploitation trade-off. Two operational modes: training (epsilon-greedy action selection with Q-table updates) and evaluation (greedy action selection without exploration). Valid actions are supplied by the caller."""
-    learning_rate: float
-    epsilon: float
+    """Tabular Q-Learning agent that maintains a Q-table of shape (n_states, n_actions) initialized to zeros, updates it via the Bellman equation after each environment transition, and selects actions using an epsilon-greedy policy driven by the supplied numpy random number generator."""
+    q_table: np.ndarray
+    alpha: float
     gamma: float
-    q_table: dict[tuple[tuple[int, ...], int], float] = {}
-    _rng: np.random.Generator
+    epsilon: float
 
-    def __init__(self, learning_rate: float=DEFAULT_LEARNING_RATE, epsilon: float=DEFAULT_EPSILON, gamma: float=DEFAULT_GAMMA, seed: int=SEED_BASE) -> None:
-        """Initializes the Q-Learning agent with the given hyperparameters and random seed. learning_rate: step size for Q-value updates in (0, 1]. epsilon: probability of random action selection in [0, 1]. gamma: discount factor for future rewards in [0, 1]. seed: integer seed for reproducible random action sampling; two agents constructed with the same seed and same action sequence will select identical actions. Sets q_table to an empty dictionary and initializes an internal numpy.random.Generator with the provided seed."""
-        self.learning_rate: float = learning_rate
-        self.epsilon: float = epsilon
+    def __init__(self, n_states: int, n_actions: int, alpha: float, gamma: float, epsilon: float, rng: np.random.Generator) -> None:
+        """Initializes the Q-table as a numpy array of shape (n_states, n_actions) filled with zeros, stores the hyperparameters, and saves the provided numpy Generator for reproducible action sampling."""
+        self._n_states: int = n_states
+        self._n_actions: int = n_actions
+        self.q_table: np.ndarray = np.zeros((n_states, n_actions), dtype=np.float64)
+        self.alpha: float = alpha
         self.gamma: float = gamma
-        self.q_table: dict[tuple[tuple[int, ...], int], float] = {}
-        self._rng: np.random.Generator = np.random.default_rng(seed)
+        self.epsilon: float = epsilon
+        self._rng: np.random.Generator = rng
+
+    def _validate_index(self, index: int, n: int) -> None:
+        """Raises IndexError if index is outside [0, n)."""
+        if not isinstance(index, (int, np.integer)):
+            raise IndexError(f'Index {index} is not an integer.')
+        index = int(index)
+        if index < 0 or index >= n:
+            raise IndexError(f'Index {index} is out of range for size {n}.')
+
+    def select_action(self, state: int) -> int:
+        """Selects an action for the given state using the epsilon-greedy strategy.
+
+    With probability epsilon a uniformly random action is chosen;
+    otherwise the action with the highest Q-value is returned.
+    Returns an integer action index in [0, n_actions-1].
+    """
+        self._validate_index(state, self.q_table.shape[0])
+        if self._rng.random() < self.epsilon:
+            return int(self._rng.integers(0, self._n_actions))
+        q_values = self.q_table[state, :]
+        max_q = q_values.max()
+        best_actions = np.flatnonzero(q_values == max_q)
+        return int(best_actions[self._rng.integers(0, len(best_actions))])
+
+    def update(self, state: int, action: int, reward: float, next_state: int, done: bool) -> None:
+        """Updates Q[state, action] using the Q-Learning update rule."""
+        self._validate_index(state, self.q_table.shape[0])
+        self._validate_index(next_state, self.q_table.shape[0])
+        self._validate_index(action, self._n_actions)
+        current_q = self.q_table[state, action]
+        if done:
+            target = reward
+        else:
+            target = reward + self.gamma * np.max(self.q_table[next_state])
+        self.q_table[state, action] = current_q + self.alpha * (target - current_q)
 
     def reset(self) -> None:
-        """Clears the Q-table, resetting all learned values to zero. Called at the beginning of a new training run. Does not alter hyperparameters or the random state."""
-        self.q_table = {}
-
-    def select_action(self, state: tuple[int, ...], valid_actions: list[int]) -> int:
-        """Selects an action for the given board state using the epsilon-greedy policy, restricted to the supplied valid_actions list. With probability epsilon, returns a uniformly random action chosen from valid_actions; with probability (1 - epsilon), returns the action among valid_actions that has the highest Q-value for the given state. When multiple actions tie for the highest Q-value, selects uniformly at random among the tied actions. If none of the valid actions have entries in the Q-table, all have implicit Q-value INITIAL_Q_VALUE and one is selected uniformly at random from valid_actions. The state parameter is a tuple of nine integers (each in {0, 1, 2}) representing the current board configuration. valid_actions is a list of integer action indices (each in [0, 8]) corresponding to legal (unoccupied) cells; the caller is responsible for providing a non-empty list. Returns an integer in [0, 8] drawn from valid_actions. This method uses the agent's internal RNG, so calls are reproducible given the same seed and sequence of calls."""
-        if self._rng.random() < self.epsilon:
-            return int(self._rng.choice(valid_actions))
-        q_values = [self.q_table.get((state, a), INITIAL_Q_VALUE) for a in valid_actions]
-        max_q = max(q_values)
-        best_actions = [valid_actions[i] for i in range(len(valid_actions)) if q_values[i] == max_q]
-        return int(self._rng.choice(best_actions))
-
-    def update(self, state: tuple[int, ...], action: int, reward: float, next_state: tuple[int, ...], done: bool) -> None:
-        """Performs a single Q-Learning update using the Bellman equation: Q(s,a) <- Q(s,a) + learning_rate * (reward + gamma * max_a' Q(next_state, a') - Q(s,a)) when done is False, or Q(s,a) <- Q(s,a) + learning_rate * (reward - Q(s,a)) when done is True. state and next_state are tuples of nine integers representing board configurations. action is an integer in [0, 8]. reward is a float. If (state, action) is not yet in the Q-table, the Q-value is initialized to INITIAL_Q_VALUE before the update. When computing the max over next_state actions in the non-terminal case, the agent iterates over all nine action indices (0 through 8) using their current Q-table values (defaulting to INITIAL_Q_VALUE if unvisited); this is an approximation that the environment's terminal-reward structure corrects. When done is True, the max over next_state actions is treated as 0 regardless of Q-table contents (terminal state). Modifies q_table in place. Returns None."""
-        key = (state, action)
-        current_q = self.q_table.get(key, INITIAL_Q_VALUE)
-        if done:
-            td_target = reward
-        else:
-            max_next_q = max((self.q_table.get((next_state, a), INITIAL_Q_VALUE) for a in range(9)))
-            td_target = reward + self.gamma * max_next_q
-        self.q_table[key] = current_q + self.learning_rate * (td_target - current_q)
-
-    def greedy_policy(self, state: tuple[int, ...], valid_actions: list[int]) -> int:
-        """Returns the action with the highest Q-value among the supplied valid_actions for the specified board state, ignoring exploration. If none of the valid actions have entries in the Q-table, returns the action with the lowest index among valid_actions. When multiple actions tie for the highest Q-value, returns the one with the lowest action index. valid_actions is a list of integer action indices (each in [0, 8]) corresponding to legal moves; the caller is responsible for providing a non-empty list. Returns an integer drawn from valid_actions. Does not consume from the RNG; the result is deterministic."""
-        best_action: int = min(valid_actions)
-        max_q: float = self.q_table.get((state, best_action), INITIAL_Q_VALUE)
-        for a in valid_actions:
-            q = self.q_table.get((state, a), INITIAL_Q_VALUE)
-            if q > max_q:
-                max_q = q
-                best_action = a
-        return best_action
-
-    def greedy_policy_fn(self) -> Callable[[tuple[int, ...], list[int]], int]:
-        """Returns a callable that wraps greedy_policy, suitable for passing to evaluation functions that expect a policy function. The returned callable accepts a board state (tuple of nine ints) and a list of valid actions (list[int]) and returns an action (int) by delegating to self.greedy_policy. The callable is deterministic and does not use the agent's RNG."""
-        return self.greedy_policy
+        """Resets the Q-table to all zeros without changing hyperparameters or RNG."""
+        self.q_table = np.zeros((self.q_table.shape[0], self._n_actions), dtype=np.float64)

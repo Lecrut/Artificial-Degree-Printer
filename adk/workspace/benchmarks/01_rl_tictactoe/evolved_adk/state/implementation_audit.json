@@ -1,10 +1,10 @@
 {
   "failed": [
-    "experiment.py"
+    "tic_tac_toe_env.py"
   ],
   "files": {
-    "parameters.py": {
-      "file": "parameters.py",
+    "academic_blueprint/parameters.py": {
+      "file": "academic_blueprint/parameters.py",
       "kind": "code",
       "state": "verified",
       "implemented": true,
@@ -12,206 +12,255 @@
       "failures": 0,
       "uses": {},
       "used_by": [
-        "evaluator.py",
         "experiment.py",
-        "q_learning_agent.py",
-        "tic_tac_toe.py",
-        "trainer.py"
-      ],
-      "tests": [],
-      "errors": [],
-      "parses": true,
-      "lines": 13,
-      "fingerprint": "c6b2321c7400004af3906bb226dec77e09c7dc57b6ace28dc795f8b1d462721f",
-      "imports": [],
-      "constants": [
-        "LEARNING_RATES_LEVELS",
-        "EPSILONS_LEVELS",
-        "GAMMAS_LEVELS",
-        "N_EPISODES",
-        "N_SEEDS",
-        "N_EVAL_GAMES",
-        "SEED_BASE",
-        "N_EVAL_EPISODES",
-        "TRAINING_STEPS",
-        "SMOKE_OVERRIDES"
-      ],
-      "classes": [],
-      "functions": [],
-      "lacks_planned": [],
-      "behavior": {
-        "functions": {},
-        "matches_interface": true,
-        "suspicious": []
-      }
-    },
-    "tic_tac_toe.py": {
-      "file": "tic_tac_toe.py",
-      "kind": "code",
-      "state": "verified",
-      "implemented": true,
-      "attempts": 1,
-      "failures": 2,
-      "uses": {
-        "parameters.py": [
-          "SEED_BASE"
-        ]
-      },
-      "used_by": [
-        "evaluator.py",
-        "experiment.py",
-        "trainer.py"
+        "experiment_runner.py"
       ],
       "tests": [
         {
-          "file": "tests/test_tic_tac_toe.py",
+          "file": "tests/test_parameters.py",
           "state": "verified"
         }
       ],
       "errors": [],
       "parses": true,
-      "lines": 100,
-      "fingerprint": "57a26543badd07a3e44721d71ad0867dbaad2e513e1a45b9710abae09c302841",
+      "lines": 17,
+      "fingerprint": "b2bbbf1ea46d31e1fafd0b5848969a263251f4b89af2af6fa6aaaae2130703bb",
       "imports": [
-        "from parameters import SEED_BASE",
+        "import itertools",
+        "from typing import Any"
+      ],
+      "constants": [
+        "ALPHA_LEVELS",
+        "GAMMA_LEVELS",
+        "EPSILON_LEVELS",
+        "TRAINING_EPISODES",
+        "TEST_EPISODES",
+        "N_SEEDS",
+        "N_REPETITIONS",
+        "N_TEST_EPISODES",
+        "SMOKE_OVERRIDES"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "all_hyperparameter_combinations",
+          "signature": "all_hyperparameter_combinations() -> list[tuple[float, float, float]]",
+          "docstring": "Returns the full Cartesian product of ALPHA_LEVELS, GAMMA_LEVELS and EPSILON_LEVELS as a list of (alpha, gamma, epsilon) tuples.",
+          "calls": [
+            "itertools.product",
+            "list"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "all_hyperparameter_combinations": "Takes no arguments and returns a list of (float, float, float) tuples. It calls itertools.product over the module-level lists ALPHA_LEVELS (5 elements), GAMMA_LEVELS (5 elements), and EPSILON_LEVELS (5 elements), producing 125 tuples in which alpha varies slowest and epsilon fastest. No randomness, no side effects, no external I/O."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "all_hyperparameter_combinations: the planned docstring promises the returned tuples are 'suitable for direct unpacking into the hyperparameter arguments of experiment_runner.run_single_experiment', but no runtime validation or type narrowing is performed; if any list is mutated at import time the re",
+          "module-level: TEST_EPISODES and N_TEST_EPISODES are both defined with the same value (500), which is a redundant constant that could diverge if one is edited and the other is not, confusing callers.",
+          "module-level: SMOKE_OVERRIDES is typed as dict[str, int] but does not include a key for ALPHA_LEVELS, GAMMA_LEVELS, or EPSILON_LEVELS, so a smoke-test consumer expecting all grid axes to be shrinkable will find none are covered.",
+          "module-level: 'from typing import Any' is imported but never used, adding dead import weight."
+        ]
+      }
+    },
+    "tic_tac_toe_env.py": {
+      "file": "tic_tac_toe_env.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 8,
+      "uses": {},
+      "used_by": [
+        "experiment.py",
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_tic_tac_toe_env.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "tic_tac_toe_env.py > TicTacToeEnv.step, line 129: `next_obs = self._board_to_index[new_board]` -- KeyError: (0, 0, 0, 0, 0, 0, 0, 2, 0)"
+      ],
+      "parses": true,
+      "lines": 152,
+      "fingerprint": "99a0932ed6c2517df7fce8a6502f6e3db3be1fe6d37a675d9660fd7b28e1db20",
+      "imports": [
+        "import gymnasium as gym",
         "import numpy as np"
       ],
       "constants": [
-        "BOARD_SIZE",
-        "N_CELLS",
-        "EMPTY",
-        "AGENT_MARK",
-        "OPPONENT_MARK",
-        "N_ACTIONS"
+        "ACTION_SIZE",
+        "N_STATES",
+        "INVALID_ACTION_REWARD",
+        "WIN_REWARD",
+        "LOSS_REWARD",
+        "DRAW_REWARD"
       ],
       "classes": [
         {
           "name": "TicTacToeEnv",
-          "bases": [],
+          "bases": [
+            "gym.Env"
+          ],
           "attributes": [
-            "n_actions: int = N_ACTIONS",
-            "agent_mark: int = AGENT_MARK",
-            "opponent_mark: int = OPPONENT_MARK"
-          ]
-        },
-        {
-          "name": "RandomOpponent",
-          "bases": [],
-          "attributes": [
-            "_rng: np.random.Generator"
+            "ACTION_SIZE: int = ACTION_SIZE",
+            "n_states: int = N_STATES"
           ]
         }
       ],
       "functions": [
         {
-          "name": "_check_win",
-          "signature": "_check_win(board: np.ndarray, mark: int) -> bool",
-          "docstring": "Returns True if the given mark occupies all cells of any row, column, or diagonal.",
+          "name": "TicTacToeEnv.__init__",
+          "signature": "__init__(self, render_mode: str | None=None)",
+          "docstring": "Initializes the environment, building a canonical integer-to-board bijection over all legal 3^9-minus-illegal board configurations (N_STATES",
           "calls": [
-            "all",
-            "board.reshape",
-            "range"
+            "abs",
+            "board.count",
+            "gym.spaces.Discrete",
+            "len",
+            "np.random.default_rng",
+            "range",
+            "self._board_to_index.update",
+            "self._has_winning_line",
+            "self._winning_triples.append",
+            "super",
+            "super().__init__",
+            "tuple"
           ],
           "raises": []
         },
         {
           "name": "TicTacToeEnv.reset",
-          "signature": "reset(self, seed: int=SEED_BASE, options: dict[str, int]=None) -> tuple[tuple[int, ...], dict[str, bool]]",
-          "docstring": "Resets the environment to the initial empty board state and returns (observation, info). Observation is a tuple[int, ...] of length N_CELLS ",
-          "calls": [
-            "int",
-            "int.from_bytes",
-            "np.arange",
-            "np.random.default_rng",
-            "np.zeros",
-            "os.urandom",
-            "self._board.tolist",
-            "self._rng.choice",
-            "tuple"
-          ],
-          "raises": []
-        },
-        {
-          "name": "TicTacToeEnv.step",
-          "signature": "step(self, action: int) -> tuple[tuple[int, ...], float, bool, bool, dict[str, bool]]",
-          "docstring": "Executes the agent's move (action: int in range(0, N_CELLS)), then the opponent automatically selects a uniformly random empty cell. Returns",
-          "calls": [
-            "RuntimeError",
-            "_check_win",
-            "int",
-            "np.any",
-            "np.where",
-            "self._board.tolist",
-            "self._rng.choice",
-            "tuple"
-          ],
-          "raises": [
-            "RuntimeError"
-          ]
-        },
-        {
-          "name": "TicTacToeEnv.get_valid_actions",
-          "signature": "get_valid_actions(self, observation: tuple[int, ...]) -> list[int]",
-          "docstring": "Returns a sorted list[int] of cell indices (0 to N_CELLS - 1) that are currently empty (value 0) in the given observation tuple. Returns an ",
-          "calls": [
-            "enumerate"
-          ],
-          "raises": []
-        },
-        {
-          "name": "TicTacToeEnv.render",
-          "signature": "render(self) -> str",
-          "docstring": "Returns a string representation of the current board state for debugging. The board is displayed as three rows separated by newlines, with '",
-          "calls": [
-            "' '.join",
-            "'\\n'.join",
-            "int",
-            "range",
-            "rows.append"
-          ],
-          "raises": []
-        },
-        {
-          "name": "RandomOpponent.__init__",
-          "signature": "__init__(self, seed: int=SEED_BASE) -> None",
-          "docstring": "Initializes the opponent with a deterministic RNG seeded by the given integer.",
+          "signature": "reset(self, seed: int | None=None, options: dict | None=None) -> tuple[int, dict]",
+          "docstring": "Resets the environment to an empty board.",
           "calls": [
             "np.random.default_rng"
           ],
           "raises": []
         },
         {
-          "name": "RandomOpponent.get_action",
-          "signature": "get_action(self, observation: tuple[int, ...]) -> int",
-          "docstring": "Returns a uniformly random int in [0, N_CELLS - 1] chosen from the indices of empty cells (value 0) in the observation tuple. If the board h",
+          "name": "TicTacToeEnv.step",
+          "signature": "step(self, action: int) -> tuple[int, float, bool, bool, dict]",
+          "docstring": "Applies an action to the current board for the acting player.",
           "calls": [
             "RuntimeError",
-            "enumerate",
-            "int",
-            "self._rng.choice"
+            "list",
+            "self._has_winning_line",
+            "tuple"
           ],
           "raises": [
             "RuntimeError"
           ]
+        },
+        {
+          "name": "TicTacToeEnv.action_space_size",
+          "signature": "action_space_size(self) -> int",
+          "docstring": "Returns the number of discrete actions available (9).",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "TicTacToeEnv._has_winning_line",
+          "signature": "_has_winning_line(self, board: tuple[int, ...], player: int) -> bool",
+          "docstring": "Checks if the given player has a winning line on the board.",
+          "calls": [
+            "any"
+          ],
+          "raises": []
         }
       ],
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "_check_win": "Takes a flat 1-D numpy array of length 9 (the board) and an integer mark (1 or -1). Reshapes the board to a 3×3 grid, then iterates over rows and columns to check if all three cells match the mark, followed by explicit checks on both diagonals. Returns True on the first complete line found, False otherwise.",
-          "TicTacToeEnv.reset": "Takes an optional seed (default SEED_BASE) and unused options dict. If seed is None, draws 4 random bytes from OS entropy and converts to an integer. Creates a deterministic numpy RNG, initializes a 9-cell board of zeros, places the OPPONENT_MARK (-1) on one uniformly randomly chosen cell (so opponent moves first), then returns the board as a tuple of ints and an info dict with 'terminal': False.",
-          "TicTacToeEnv.step": "Takes an integer action (cell index 0–8). Places AGENT_MARK (1) on that cell, checks if the agent won (returns reward +1.0), checks for a draw if the board is full (reward 0.0), otherwise selects a uniformly random empty cell for the opponent, places OPPONENT_MARK (-1), checks for opponent win (reward -1.0) or draw, and returns the updated observation tuple, reward float, terminated bool, truncate",
-          "TicTacToeEnv.get_valid_actions": "Takes an observation tuple of 9 integers. Iterates over all indices using enumerate and returns a list of indices where the cell value equals EMPTY (0). The list is naturally sorted since enumeration proceeds in order. Returns an empty list if the board is full.",
-          "TicTacToeEnv.render": "Reads self._board and builds a 3×3 visual string. Maps each cell value to 'X' (AGENT_MARK), 'O' (OPPONENT_MARK), or '.' (EMPTY), joins each row's three symbols with spaces, then joins three rows with newlines. Returns the resulting string without modifying internal state.",
-          "RandomOpponent.__init__": "Takes an integer seed (default SEED_BASE) and creates a numpy random Generator stored as self._rng for deterministic random action selection.",
-          "RandomOpponent.get_action": "Takes an observation tuple of 9 integers. Collects indices of empty cells (value 0) via enumerate, raises RuntimeError if none exist, then returns a uniformly random index from the valid list using self._rng.choice converted to int."
+          "TicTacToeEnv.__init__": "Accepts an unused render_mode parameter. Builds a board-to-index bijection by iterating over all 3^9 base-3 encoded boards, filtering to those where x_count >= o_count, abs(x_count - o_count) <= 1, and not both players have a winning line, then assigns sequential integer indices. Sets up Gymnasium Discrete observation and action spaces, initializes board state to empty, and sets _first_player to 2",
+          "TicTacToeEnv.reset": "Optionally seeds the internal RNG, resets the board to all-zeros, marks the episode as not over, then sets _acting_player to 2 (O) when _first_player is 1 (or vice versa), and flips _first_player for the next reset. Returns the integer index of the empty board and an empty info dict. Note that the acting player is set to O on the first reset despite the docstring saying X starts first.",
+          "TicTacToeEnv.step": "Raises RuntimeError if the episode is already over. Validates the action range and cell emptiness, returning INVALID_ACTION_REWARD on invalid moves. Places the acting player's mark on the board, switches the acting player to the opponent, then checks for a win (returning WIN_REWARD or LOSS_REWARD depending on acting player) or a draw (returning DRAW_REWARD). The observation is always looked up fro",
+          "TicTacToeEnv.action_space_size": "Returns the class constant ACTION_SIZE (9) as a property.",
+          "TicTacToeEnv._has_winning_line": "Takes a 9-element tuple board and a player number, then uses any() over the 8 precomputed winning triples to check whether all three positions in any triple hold the given player's mark. Returns a boolean."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "TicTacToeEnv.reset: sets _acting_player to 2 (O) on the first reset because _first_player starts at 2, contradicting the docstring that X starts first and the class docstring that the acting player is X.",
+          "TicTacToeEnv.step: _board_to_index lookup for the new board raises KeyError when the resulting board configuration was excluded during __init__ enumeration (confirmed by the error for board (0,0,0,0,0,0,0,2,0)), causing a crash instead of returning an observation.",
+          "TicTacToeEnv.__init__: the second enumeration pass uses different filtering logic (relaxed or reordered conditions) from the first pass, potentially adding boards beyond N_STATES=5478, so the actual bijection size may not match the declared constant or the Discrete observation space.",
+          "TicTacToeEnv.step: WIN_REWARD is always returned when player 1 acts and wins, and LOSS_REWARD when player 2 acts and wins, meaning the acting player identity determines reward sign regardless of which side actually won from the environment's fixed perspective."
+        ]
+      }
+    },
+    "random_agent.py": {
+      "file": "random_agent.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py",
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_random_agent.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 21,
+      "fingerprint": "67976e760e1806b3846d9b09fc33a61e0fece847b6bee4f58b09dcd50e6ac03d",
+      "imports": [
+        "import numpy as np",
+        "import numpy.random as _nprand"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "RandomAgent",
+          "bases": [],
+          "attributes": []
+        }
+      ],
+      "functions": [
+        {
+          "name": "RandomAgent.__init__",
+          "signature": "__init__(self, rng: _nprand.Generator)",
+          "docstring": "Initializes the agent with a numpy Generator for reproducible random action selection. The rng parameter is a numpy.random.Generator instanc",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "RandomAgent.select_action",
+          "signature": "select_action(self, state: int) -> int",
+          "docstring": "Returns a uniformly random valid action given the current board state.",
+          "calls": [
+            "int",
+            "np.where",
+            "np.zeros",
+            "range",
+            "self._rng.choice"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "RandomAgent.__init__": "Takes a single numpy.random.Generator instance and stores it as the private attribute self._rng. No other state is initialized; the method has no loops, no randomness, and makes no calls.",
+          "RandomAgent.select_action": "Takes an integer `state` encoding a 9-cell tic-tac-toe board in base-3, decodes it into a numpy int array of length 9 by extracting each ternary digit via integer division and modulo (state // 3**i % 3), identifies all cells equal to 0 (unoccupied) via np.where, and selects one uniformly at random using self._rng.choice over the valid indices. Returns a single Python int in [0, 8]. The loop iterat"
         },
         "matches_interface": true,
         "suspicious": [
-          "TicTacToeEnv.step: does not validate that the agent's action targets an empty cell; placing on an occupied cell silently overwrites it without error.",
-          "TicTacToeEnv.render: will raise AttributeError if called before reset() because self._board is never initialized in __init__; the docstring claims it works before reset.",
-          "TicTacToeEnv.reset: the 'options' parameter is accepted but entirely ignored with no documentation of this in the planned interface.",
-          "TicTacToeEnv.step: the returned observation tuple contains Python int values (from int8 numpy array via tolist), not the declared int type, which is semantically fine but could confuse strict type checks."
+          "RandomAgent.select_action: the method stores no memory of the board or past draws, so there is no internal state beyond consuming one random draw, matching its docstring; however, if called on a terminal (fully occupied) state, valid_actions will be an empty array and self._rng.choice will raise a V",
+          "RandomAgent.select_action: the board reconstruction treats any digit > 0 as a non-zero cell, meaning values 1 and 2 are both treated as occupied without distinguishing player identity; this is fine for valid tic-tac-toe states but could silently produce wrong results if an out-of-range state integer",
+          "RandomAgent.select_action: returns int(self._rng.choice(valid_actions)) — if valid_actions is empty (terminal state), this raises rather than returning a sentinel or None, making the 'undefined behaviour' a hard crash rather than a detectable error."
         ]
       }
     },
@@ -220,16 +269,11 @@
       "kind": "code",
       "state": "verified",
       "implemented": true,
-      "attempts": 1,
-      "failures": 1,
-      "uses": {
-        "parameters.py": [
-          "SEED_BASE"
-        ]
-      },
+      "attempts": 2,
+      "failures": 8,
+      "uses": {},
       "used_by": [
-        "experiment.py",
-        "trainer.py"
+        "experiment_runner.py"
       ],
       "tests": [
         {
@@ -240,150 +284,20 @@
       "errors": [],
       "parses": true,
       "lines": 64,
-      "fingerprint": "1c6ef078eea31005dbd4f2c52f5c880c1275e5747a62bfae30ba877a9e50b803",
+      "fingerprint": "981244e1345265fa3a85f0e18c1d5a860f16b4fab4b91f1dcd008d91a2f79fd9",
       "imports": [
-        "import numpy as np",
-        "from typing import Callable",
-        "from parameters import SEED_BASE, LEARNING_RATES_LEVELS, EPSILONS_LEVELS, GAMMAS_LEVELS"
+        "import numpy as np"
       ],
       "constants": [
-        "DEFAULT_LEARNING_RATE",
-        "DEFAULT_EPSILON",
-        "DEFAULT_GAMMA",
-        "INITIAL_Q_VALUE"
+        "_MIN_Q_TABLE_ROWS"
       ],
       "classes": [
         {
           "name": "QLearningAgent",
           "bases": [],
           "attributes": [
-            "learning_rate: float",
-            "epsilon: float",
-            "gamma: float",
-            "q_table: dict[tuple[tuple[int, ...], int], float] = {}",
-            "_rng: np.random.Generator"
-          ]
-        }
-      ],
-      "functions": [
-        {
-          "name": "QLearningAgent.__init__",
-          "signature": "__init__(self, learning_rate: float=DEFAULT_LEARNING_RATE, epsilon: float=DEFAULT_EPSILON, gamma: float=DEFAULT_GAMMA, seed: int=SEED_BASE) -> None",
-          "docstring": "Initializes the Q-Learning agent with the given hyperparameters and random seed. learning_rate: step size for Q-value updates in (0, 1]. eps",
-          "calls": [
-            "np.random.default_rng"
-          ],
-          "raises": []
-        },
-        {
-          "name": "QLearningAgent.reset",
-          "signature": "reset(self) -> None",
-          "docstring": "Clears the Q-table, resetting all learned values to zero. Called at the beginning of a new training run. Does not alter hyperparameters or t",
-          "calls": [],
-          "raises": []
-        },
-        {
-          "name": "QLearningAgent.select_action",
-          "signature": "select_action(self, state: tuple[int, ...], valid_actions: list[int]) -> int",
-          "docstring": "Selects an action for the given board state using the epsilon-greedy policy, restricted to the supplied valid_actions list. With probability",
-          "calls": [
-            "int",
-            "len",
-            "max",
-            "range",
-            "self._rng.choice",
-            "self._rng.random",
-            "self.q_table.get"
-          ],
-          "raises": []
-        },
-        {
-          "name": "QLearningAgent.update",
-          "signature": "update(self, state: tuple[int, ...], action: int, reward: float, next_state: tuple[int, ...], done: bool) -> None",
-          "docstring": "Performs a single Q-Learning update using the Bellman equation: Q(s,a) <- Q(s,a) + learning_rate * (reward + gamma * max_a' Q(next_state, a'",
-          "calls": [
-            "max",
-            "range",
-            "self.q_table.get"
-          ],
-          "raises": []
-        },
-        {
-          "name": "QLearningAgent.greedy_policy",
-          "signature": "greedy_policy(self, state: tuple[int, ...], valid_actions: list[int]) -> int",
-          "docstring": "Returns the action with the highest Q-value among the supplied valid_actions for the specified board state, ignoring exploration. If none of",
-          "calls": [
-            "min",
-            "self.q_table.get"
-          ],
-          "raises": []
-        },
-        {
-          "name": "QLearningAgent.greedy_policy_fn",
-          "signature": "greedy_policy_fn(self) -> Callable[[tuple[int, ...], list[int]], int]",
-          "docstring": "Returns a callable that wraps greedy_policy, suitable for passing to evaluation functions that expect a policy function. The returned callab",
-          "calls": [],
-          "raises": []
-        }
-      ],
-      "lacks_planned": [],
-      "behavior": {
-        "functions": {
-          "QLearningAgent.__init__": "Takes learning_rate, epsilon, gamma, and a seed (defaulting to SEED_BASE). Stores the three hyperparameters as instance attributes, initializes q_table to a new empty dict, and creates a numpy random Generator via np.random.default_rng(seed) stored in self._rng. No files are read or written; no randomness is consumed here.",
-          "QLearningAgent.reset": "Takes no arguments beyond self. Replaces self.q_table with a new empty dict, discarding all learned Q-values. Does not touch hyperparameters or the RNG state.",
-          "QLearningAgent.select_action": "Takes a board state tuple and a list of valid action indices, returns a single integer action. First draws a uniform random number; if less than epsilon, picks uniformly at random from valid_actions via self._rng.choice. Otherwise computes Q-values for all valid actions from q_table (defaulting to INITIAL_Q_VALUE), finds the maximum, collects all tied actions, and picks uniformly at random among t",
-          "QLearningAgent.update": "Takes state, action, reward, next_state, and done flag. Computes the TD target: if done, target is simply the reward; otherwise it is reward + gamma * max Q-value over all 9 action indices for next_state (defaulting unvisited to INITIAL_Q_VALUE). Updates q_table[(state, action)] in place using the standard incremental Bellman formula. Modifies no other state.",
-          "QLearningAgent.greedy_policy": "Takes a board state tuple and a list of valid actions, returns a single integer. Iterates over valid_actions, tracking the action with the highest Q-value from q_table (default INITIAL_Q_VALUE); on ties, returns the first encountered (which, since the comparison uses strict >, is the one with the lowest index in valid_actions rather than necessarily the lowest action index). Does not consume the R",
-          "QLearningAgent.greedy_policy_fn": "Takes no arguments beyond self. Returns a direct reference to self.greedy_policy, a bound method with signature (tuple[int,...], list[int]) -> int. No additional wrapping or closure is created; the returned callable is the same object every time."
-        },
-        "matches_interface": false,
-        "suspicious": [
-          "QLearningAgent: q_table is declared as a class-level annotation with a mutable default ({}), but __init__ correctly shadows it with an instance dict. If any code accesses QLearningAgent.q_table before instantiation, all instances would share the class-level dict; this is unlikely but violates encaps",
-          "QLearningAgent.greedy_policy: docstring says ties are broken by lowest action index, but the implementation returns the first action encountered with the maximum Q-value in the order of valid_actions. If valid_actions is not sorted ascending, the tie-breaking does not match the docstring.",
-          "QLearningAgent.update: when done=False, the max over next_state iterates all 9 action indices unconditionally, including actions that are illegal (already occupied) in next_state. This inflates the max Q-value with potentially stale entries for impossible moves, introducing a systematic optimistic b",
-          "Module level: imports LEARNING_RATES_LEVELS, EPSILONS_LEVELS, GAMMAS_LEVELS from parameters.py, but the planned interface only declares SEED_BASE. The default hyperparameter values are derived from indexed elements of these lists rather than being literal constants, coupling this module's defaults t",
-          "QLearningAgent.select_action: both branches consume from self._rng (one always, the other conditionally). The number of RNG draws per call varies (1 in explore branch, 1 + 1 in exploit branch), making the RNG state after N calls depend on the epsilon coin-flip history, which complicates reproducibil"
-        ]
-      }
-    },
-    "baseline_agent.py": {
-      "file": "baseline_agent.py",
-      "kind": "code",
-      "state": "verified",
-      "implemented": true,
-      "attempts": 1,
-      "failures": 4,
-      "uses": {},
-      "used_by": [
-        "experiment.py"
-      ],
-      "tests": [
-        {
-          "file": "tests/test_baseline_agent.py",
-          "state": "verified"
-        }
-      ],
-      "errors": [],
-      "parses": true,
-      "lines": 99,
-      "fingerprint": "16e00b731ddc6ffbd977fc5ffa787794ee8542d2c88f7383448689ca819490c7",
-      "imports": [
-        "import random",
-        "from typing import Callable"
-      ],
-      "constants": [
-        "BASELINE_EPSILON",
-        "BASELINE_LEARNING_RATE",
-        "BASELINE_GAMMA",
-        "DEFAULT_SEED"
-      ],
-      "classes": [
-        {
-          "name": "RandomizedQAgent",
-          "bases": [],
-          "attributes": [
-            "q_table: dict",
-            "learning_rate: float",
+            "q_table: np.ndarray",
+            "alpha: float",
             "gamma: float",
             "epsilon: float"
           ]
@@ -391,63 +305,58 @@
       ],
       "functions": [
         {
-          "name": "RandomizedQAgent.__init__",
-          "signature": "__init__(self, learning_rate: float=BASELINE_LEARNING_RATE, gamma: float=BASELINE_GAMMA, seed: int=DEFAULT_SEED) -> None",
-          "docstring": "Initializes the agent with the given learning rate and discount factor. The exploration rate is fixed at BASELINE_EPSILON (1.0). Stores seed",
-          "calls": [
-            "random.Random"
-          ],
-          "raises": []
-        },
-        {
-          "name": "RandomizedQAgent.reset",
-          "signature": "reset(self) -> None",
-          "docstring": "Resets the Q-table to an empty dictionary, clearing all learned Q-values. Does not reset the RNG state or hyperparameters. After reset, the ",
-          "calls": [],
-          "raises": []
-        },
-        {
-          "name": "RandomizedQAgent.select_action",
-          "signature": "select_action(self, state: tuple, valid_actions: list[int]) -> int",
-          "docstring": "Selects an action uniformly at random from the provided valid_actions list, ignoring the Q-table entirely (epsilon=1 pure exploration).",
-          "calls": [
-            "RuntimeError",
-            "self._rng.choice"
-          ],
-          "raises": [
-            "RuntimeError"
-          ]
-        },
-        {
-          "name": "RandomizedQAgent.update",
-          "signature": "update(self, state: tuple, action: int, reward: float, next_state: tuple, done: bool) -> None",
-          "docstring": "Performs the standard Q-Learning update: Q(s,a) += learning_rate * (target - Q(s,a)).",
+          "name": "QLearningAgent.__init__",
+          "signature": "__init__(self, n_states: int, n_actions: int, alpha: float, gamma: float, epsilon: float, rng: np.random.Generator) -> None",
+          "docstring": "Initializes the Q-table as a numpy array of shape (padded_n_states, n_actions) filled with zeros, stores the hyperparameters, and saves the ",
           "calls": [
             "max",
-            "range"
+            "np.zeros"
           ],
           "raises": []
         },
         {
-          "name": "RandomizedQAgent.greedy_policy",
-          "signature": "greedy_policy(self, state: tuple, valid_actions: list[int]) -> int",
-          "docstring": "Returns the action from valid_actions that has the highest Q-value in the Q-table.",
+          "name": "QLearningAgent._validate_index",
+          "signature": "_validate_index(self, index: int, n: int) -> None",
+          "docstring": "Raises IndexError if index is outside [0, n).",
           "calls": [
-            "RuntimeError",
-            "min",
-            "sorted",
-            "state_q.get"
+            "IndexError",
+            "int"
           ],
           "raises": [
-            "RuntimeError"
+            "IndexError"
           ]
         },
         {
-          "name": "RandomizedQAgent.greedy_policy_fn",
-          "signature": "greedy_policy_fn(self) -> Callable[[tuple, list[int]], int]",
-          "docstring": "Returns a closure with signature (state: tuple, valid_actions: list[int]) -> int that calls self.greedy_policy internally with the provided ",
+          "name": "QLearningAgent.select_action",
+          "signature": "select_action(self, state: int) -> int",
+          "docstring": "Selects an action for the given state using the epsilon-greedy strategy.",
           "calls": [
-            "self.greedy_policy"
+            "int",
+            "len",
+            "np.flatnonzero",
+            "q_values.max",
+            "self._rng.integers",
+            "self._rng.random",
+            "self._validate_index"
+          ],
+          "raises": []
+        },
+        {
+          "name": "QLearningAgent.update",
+          "signature": "update(self, state: int, action: int, reward: float, next_state: int, done: bool) -> None",
+          "docstring": "Updates Q[state, action] using the Q-Learning update rule.",
+          "calls": [
+            "np.max",
+            "self._validate_index"
+          ],
+          "raises": []
+        },
+        {
+          "name": "QLearningAgent.reset",
+          "signature": "reset(self) -> None",
+          "docstring": "Resets the Q-table to all zeros without changing hyperparameters or RNG.",
+          "calls": [
+            "np.zeros"
           ],
           "raises": []
         }
@@ -455,41 +364,43 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "RandomizedQAgent.__init__": "Accepts learning_rate (float, default 0.1), gamma (float, default 0.99), and seed (int, default 0). Stores learning_rate, gamma, a fixed epsilon of 1.0, creates a private random.Random instance seeded with the given seed, and initializes an empty Q-table dictionary. No external calls beyond random.Random instantiation.",
-          "RandomizedQAgent.reset": "Replaces the Q-table with a fresh empty dictionary. Does not reset the RNG state or hyperparameters. After this call the agent has no learned Q-values but retains its random number generator position.",
-          "RandomizedQAgent.select_action": "Accepts a state tuple (unused) and a list of valid integer actions. Raises RuntimeError if valid_actions is empty; otherwise returns a single integer chosen uniformly at random via the internal RNG's .choice method. The Q-table is never consulted.",
-          "RandomizedQAgent.update": "Accepts state, action, reward, next_state, and a done flag. Lazily initializes entries to 0.0 for the state and action in the Q-table. If done is True the target is simply the reward; otherwise it iterates over a hardcoded range of 9 action indices (0–8), initializes unseen entries for next_state to 0.0, computes max Q over those 9 indices, and forms the target as reward + gamma * max_q. The Q-tab",
-          "RandomizedQAgent.greedy_policy": "Accepts a state tuple and a list of valid integer actions. Raises RuntimeError if valid_actions is empty. If the state is absent from the Q-table, returns the smallest integer in valid_actions. Otherwise retrieves Q-values via state_q.get (defaulting unseen to 0.0), iterates over sorted valid_actions, and returns the action with the highest Q-value, breaking ties by smallest index (since it only r",
-          "RandomizedQAgent.greedy_policy_fn": "Returns a closure that takes (state, valid_actions) and delegates to self.greedy_policy. The closure captures the agent instance so it shares the live Q-table; no additional logic is added."
+          "QLearningAgent.__init__": "Takes n_states, n_actions, alpha, gamma, epsilon, and a numpy RNG; stores all hyperparameters and the RNG on the instance. The Q-table is created as a float64 numpy array of zeros with shape (max(n_states, 8192), n_actions) — the row count is silently padded to at least 2**13 regardless of the caller's n_states. Stores the padded row count in self._n_states and the action count in self._n_actions.",
+          "QLearningAgent._validate_index": "Takes an index and a bound n; converts index to int (to handle numpy integer types), then raises IndexError if index < 0 or index >= n. Returns None otherwise.",
+          "QLearningAgent.select_action": "Validates the state against the padded row count (self._n_states, which is at least 8192). With probability epsilon draws a uniformly random action via self._rng.integers(0, n_actions); otherwise reads the Q-values for the given state, finds the maximum, collects all indices achieving that maximum with np.flatnonzero, and picks one uniformly at random via the RNG to break ties. Returns a single in",
+          "QLearningAgent.update": "Validates state, next_state, and action against their respective bounds, then computes the Q-Learning target: if done is True the target is simply the reward, otherwise it is reward + gamma * max(Q[next_state, :]). Applies the standard increment alpha * (target - current_q) to Q[state, action] in-place. Returns None.",
+          "QLearningAgent.reset": "Replaces self.q_table with a fresh zeros array of the same padded shape (self._n_states, self._n_actions). Does not modify any hyperparameter or the internal RNG."
         },
-        "matches_interface": true,
+        "matches_interface": false,
         "suspicious": [
-          "RandomizedQAgent.update: The bootstrap max iterates over a hardcoded _NUM_ACTIONS=9; if the environment has a different number of actions this will silently compute incorrect Q-values by including out-of-bounds indices or excluding valid ones.",
-          "RandomizedQAgent.update: The Q-table entry for next_state is eagerly created and all 9 action slots are initialized to 0.0 even when the update is terminal-adjacent, which bloats the table with states that may never be visited again.",
-          "RandomizedQAgent.reset: Does not re-seed or reset the RNG, so after a reset the agent's action sequence is not reproducible from the original seed alone unless the caller also resets or recreates the RNG externally.",
-          "RandomizedQAgent.greedy_policy: When the state exists in the Q-table but a specific valid action was never updated, state_q.get defaults to 0.0, which can cause that action to be selected over a valid action with a slightly negative Q-value."
+          "QLearningAgent.__init__: The Q-table is padded to max(n_states, 8192) rows instead of the plan's exact (n_states, n_actions) shape; any caller checking q_table.shape[0] against the n_states it passed will see a mismatch, and memory is allocated proportional to the constant 8192 rather than the actua",
+          "QLearningAgent.select_action: The docstring in the plan promises IndexError for out-of-range states relative to n_states, but validation uses the padded self._n_states (≥ 8192), so states between n_states and 8191 are silently accepted and return valid-looking actions backed by meaningless zero-valu",
+          "QLearningAgent.update: Same padding discrepancy — next_state values between nominal n_states and 8191 pass validation and are treated as valid, potentially introducing spurious zero-reward bootstrapping into the Q-table without any caller-visible error.",
+          "QLearningAgent.select_action: The plan docstring says 'Calling this method does not modify the Q-table' — this is true — but the two RNG calls (one for the epsilon check, one for action selection or tie-breaking) consume different amounts of randomness depending on the branch, so calling it twice wi"
         ]
       }
     },
-    "trainer.py": {
-      "file": "trainer.py",
+    "experiment_runner.py": {
+      "file": "experiment_runner.py",
       "kind": "code",
-      "state": "verified",
+      "state": "impl",
       "implemented": true,
       "attempts": 1,
       "failures": 0,
       "uses": {
-        "parameters.py": [
-          "N_EPISODES",
-          "SEED_BASE"
+        "academic_blueprint/parameters.py": [
+          "TEST_EPISODES",
+          "TRAINING_EPISODES"
         ],
-        "tic_tac_toe.py": [
-          "AGENT_MARK",
-          "N_CELLS",
-          "TicTacToeEnv"
+        "tic_tac_toe_env.py": [
+          "LOSS_REWARD",
+          "TicTacToeEnv",
+          "WIN_REWARD"
         ],
         "q_learning_agent.py": [
           "QLearningAgent"
+        ],
+        "random_agent.py": [
+          "RandomAgent"
         ]
       },
       "used_by": [
@@ -497,204 +408,120 @@
       ],
       "tests": [
         {
-          "file": "tests/test_trainer.py",
-          "state": "verified"
+          "file": "tests/test_experiment_runner.py",
+          "state": "spec"
         }
       ],
       "errors": [],
       "parses": true,
-      "lines": 46,
-      "fingerprint": "dd73d3c53847e4e2ede2f3f1622bbadc743b270b1504b7ff10b9b45a5de468b1",
+      "lines": 96,
+      "fingerprint": "b26343277f2e46b1ce2c5313e8e93d8d0fbc085744dd496c78f09c83843eb396",
       "imports": [
+        "from academic_blueprint.parameters import TRAINING_EPISODES, TEST_EPISODES",
         "import numpy as np",
-        "from typing import Callable",
-        "from parameters import N_EPISODES, SEED_BASE",
-        "from tic_tac_toe import TicTacToeEnv, AGENT_MARK, N_CELLS",
-        "from q_learning_agent import QLearningAgent"
+        "from tic_tac_toe_env import WIN_REWARD, LOSS_REWARD, TicTacToeEnv",
+        "from q_learning_agent import QLearningAgent",
+        "from random_agent import RandomAgent"
       ],
-      "constants": [],
+      "constants": [
+        "TRAIN_REPORT_INTERVAL",
+        "TRAIN_WINDOW"
+      ],
       "classes": [],
       "functions": [
         {
-          "name": "train_agent",
-          "signature": "train_agent(env: TicTacToeEnv, agent: QLearningAgent, n_episodes: int=N_EPISODES, seed: int=SEED_BASE) -> tuple[list[float], QLearningAgent]",
-          "docstring": "Runs the training loop for the given QLearningAgent against the TicTacToeEnv environment, which plays the opponent's moves internally via it",
-          "calls": [
-            "agent.reset",
-            "agent.select_action",
-            "agent.update",
-            "env.get_valid_actions",
-            "env.reset",
-            "env.step",
-            "range",
-            "reward_history.append"
-          ],
-          "raises": []
-        },
-        {
-          "name": "train_single_config",
-          "signature": "train_single_config(learning_rate: float, epsilon: float, gamma: float, n_episodes: int=N_EPISODES, seed: int=SEED_BASE) -> tuple[list[float], QLearningAgent]",
-          "docstring": "Convenience function that creates a fresh TicTacToeEnv and QLearningAgent with the given hyperparameters (learning_rate, epsilon, gamma) and",
+          "name": "run_single_experiment",
+          "signature": "run_single_experiment(n_states: int, n_actions: int, alpha: float, gamma: float, epsilon: float, seed: int) -> dict",
+          "docstring": "Trains a Q-Learning agent (always as player X) against a random opponent (player O) for TRAINING_EPISODES episodes, then evaluates the train",
           "calls": [
             "QLearningAgent",
+            "RandomAgent",
             "TicTacToeEnv",
-            "train_agent"
-          ],
-          "raises": []
-        }
-      ],
-      "lacks_planned": [],
-      "behavior": {
-        "functions": {
-          "train_agent": "Takes a TicTacToeEnv, a QLearningAgent, an episode count (defaulting to N_EPISODES), and a base seed (defaulting to SEED_BASE), and returns a tuple of a list of per-episode cumulative reward floats (length n_episodes) and the same QLearningAgent instance with its q_table updated. It early-returns ([], agent) if n_episodes is 0; otherwise it calls env.reset once with the base seed and agent.reset()",
-          "train_single_config": "Takes learning_rate, epsilon, gamma as hyperparameter floats, plus n_episodes and seed defaults, constructs a fresh TicTacToeEnv and a QLearningAgent with those hyperparameters and seed, then delegates entirely to train_agent. Returns the same (list[float], QLearningAgent) tuple produced by train_agent. No additional logic beyond object construction and delegation."
-        },
-        "matches_interface": true,
-        "suspicious": [
-          "train_agent: The docstring says 'resets the agent once before training begins' and 'resets the environment using the provided seed on the first episode (subsequent episodes cycle or increment seed)', which matches the code, but the initial env.reset(seed=seed) call before the loop is immediately ove",
-          "train_agent: numpy is imported but never used; the module also imports AGENT_MARK, N_CELLS, and Callable from typing which are unused in any function body.",
-          "train_single_config: The docstring states that when n_episodes is 0, the agent has 'an empty q_table', but whether QLearningAgent constructs with an empty or pre-populated q_table is determined by the QLearningAgent constructor, not by this function; this is an assumption about external behavior tha",
-          "train_agent: The agent.reset() call occurs once before the loop but the agent's internal state (e.g., Q-table) is never reset between the initial reset and subsequent episodes within the same call, which is correct for training but means calling train_agent a second time on the same agent object con",
-          "train_agent: If env.get_valid_actions returns an empty list mid-game (not just at a terminal state), the while-loop breaks but done remains False, so the episode exits with a potentially misleading episode_reward that is appended to reward_history without a clear terminal indicator."
-        ]
-      }
-    },
-    "evaluator.py": {
-      "file": "evaluator.py",
-      "kind": "code",
-      "state": "verified",
-      "implemented": true,
-      "attempts": 1,
-      "failures": 0,
-      "uses": {
-        "parameters.py": [
-          "N_EVAL_GAMES",
-          "SEED_BASE"
-        ],
-        "tic_tac_toe.py": [
-          "RandomOpponent",
-          "TicTacToeEnv"
-        ]
-      },
-      "used_by": [
-        "experiment.py"
-      ],
-      "tests": [
-        {
-          "file": "tests/test_evaluator.py",
-          "state": "verified"
-        }
-      ],
-      "errors": [],
-      "parses": true,
-      "lines": 40,
-      "fingerprint": "eca4709d163737f391c6e24a90e1dbeb585e6436b52d98061be0de38ee6e2776",
-      "imports": [
-        "from parameters import SEED_BASE, N_EVAL_GAMES",
-        "from tic_tac_toe import TicTacToeEnv, RandomOpponent, AGENT_MARK, OPPONENT_MARK, N_CELLS",
-        "from typing import Callable"
-      ],
-      "constants": [],
-      "classes": [],
-      "functions": [
-        {
-          "name": "evaluate_agent",
-          "signature": "evaluate_agent(env: TicTacToeEnv, policy_fn: Callable[[tuple[int, ...], list[int]], int], opponent: RandomOpponent, n_games: int=N_EVAL_GAMES, seed: int=SEED_BASE) -> dict[str, float]",
-          "docstring": "Runs n_games complete tic-tac-toe episodes and returns a dict with keys 'win_rate', 'draw_rate', 'loss_rate', each a float in [0.0, 1.0] rep",
-          "calls": [
-            "env.get_valid_actions",
+            "_decode_state",
+            "agent.select_action",
+            "agent.update",
+            "board.index",
             "env.reset",
             "env.step",
-            "policy_fn",
+            "float",
+            "len",
+            "max"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_decode_state",
+          "signature": "_decode_state(state: int) -> list[int]",
+          "docstring": "Decodes an encoded board state index into a list of 9 cell values (0=empty, 1=X, 2=O).",
+          "calls": [
+            "digits.append",
             "range"
           ],
           "raises": []
-        },
-        {
-          "name": "evaluate_batch",
-          "signature": "evaluate_batch(results_list: list[dict[str, float]], env: TicTacToeEnv, opponent: RandomOpponent, n_games: int=N_EVAL_GAMES, seed: int=SEED_BASE) -> dict[str, float]",
-          "docstring": "Aggregates a list of per-configuration evaluation result dicts (each produced by evaluate_agent) into summary statistics. Each element of re",
-          "calls": [
-            "float",
-            "np.mean",
-            "np.std"
-          ],
-          "raises": []
         }
       ],
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "evaluate_agent": "Takes an environment, a policy callable, an opponent, a game count, and a base seed; returns a dict with keys 'win_rate', 'draw_rate', 'loss_rate' whose values are floats in [0.0, 1.0] summing to 1.0 (when n_games > 0). Iterates n_games episodes, resetting the environment with seed+i before each game. In each episode it loops until the game is done, calling env.get_valid_actions and policy_fn each",
-          "evaluate_batch": "Takes a list of per-configuration result dicts plus unused env/opponent/n_games/seed parameters; returns a dict with six keys: 'mean_win_rate', 'std_win_rate', 'mean_draw_rate', 'std_draw_rate', 'mean_loss_rate', 'std_loss_rate', each a float. Extracts win_rate, draw_rate, and loss_rate lists from the input dicts, then computes np.mean and np.std(ddof=0) over each. Returns all-zero values if the i"
+          "run_single_experiment": "Creates a NumPy RNG from the seed, instantiates a TicTacToeEnv, QLearningAgent (as player X) and RandomAgent (as player O), then loops TRAINING_EPISODES times: each episode alternates agent and opponent moves within a single while-loop (agent step then opponent step inside the same iteration rather than a strict turn sequence), updating the agent on the agent's move only, recording the episode's c",
+          "_decode_state": "Takes an integer board state and decodes it into a list of 9 cell values by repeatedly extracting base-3 digits (s % 3, s //= 3) nine times, then reversing the list. Returns a list of 9 integers where each value is 0 (empty), 1 (X), or 2 (O). No external calls or file I/O."
         },
         "matches_interface": true,
         "suspicious": [
-          "evaluate_agent: the `opponent` parameter is declared and documented but never used in the function body; if callers expect the opponent to be driven or configured by the evaluator, it silently does nothing.",
-          "evaluate_batch: the env, opponent, n_games, and seed parameters are entirely unused, which is documented but could confuse callers who expect them to influence aggregation.",
-          "evaluate_agent: game outcome is classified by exact float equality (== 1.0, == -1.0); if the environment ever returns a reward that is not exactly ±1.0 for a terminal state, the result silently falls into the 'draw' bucket.",
-          "evaluate_agent: `truncated` is OR'd with `terminated` to set `done`, but the last reward is recorded on every step including truncation; a truncated game with an intermediate non-terminal reward would be counted as a draw rather than being discarded or flagged."
+          "run_single_experiment: The training loop makes two env.step calls per while-iteration (agent step then opponent step inside the same iteration), but the opponent action is selected using next_state after the agent's move and the opponent's step result is never used to update the agent—this means the",
+          "run_single_experiment: The variable `_` is reused as both a throwaway for env.reset()'s second return value and later assigned `terminal_reward = _` from env.step's reward, making the code fragile and potentially overwriting a meaningful value.",
+          "run_single_experiment: In the test loop, when the greedy action selects an occupied cell it substitutes board.index(0), but if the board is full yet not terminated (which should not happen but has no guard), this would raise a ValueError on list.index.",
+          "run_single_experiment: The opponent is not re-seeded between training and testing, so the random agent's sequence of actions during testing depends on how many random draws occurred during training, coupling test variance to the training length.",
+          "_decode_state: The reversal (digits[::-1]) assumes the environment encodes cell 0 as the least-significant base-3 digit; if the environment's encoding convention differs, the decoded board will be in the wrong order, silently producing incorrect legality checks."
         ]
       }
     },
     "experiment.py": {
       "file": "experiment.py",
       "kind": "entry",
-      "state": "failed",
+      "state": "impl",
       "implemented": true,
-      "attempts": 2,
-      "failures": 2,
+      "attempts": 1,
+      "failures": 1,
       "uses": {
-        "parameters.py": [
-          "EPSILONS_LEVELS",
-          "GAMMAS_LEVELS",
-          "LEARNING_RATES_LEVELS",
-          "N_EPISODES",
-          "N_EVAL_GAMES",
-          "N_SEEDS",
-          "SEED_BASE",
-          "SMOKE_OVERRIDES"
-        ],
-        "tic_tac_toe.py": [
-          "RandomOpponent",
+        "tic_tac_toe_env.py": [
           "TicTacToeEnv"
         ],
-        "q_learning_agent.py": [
-          "QLearningAgent"
+        "experiment_runner.py": [
+          "run_single_experiment"
         ],
-        "baseline_agent.py": [
-          "RandomizedQAgent"
+        "random_agent.py": [
+          "RandomAgent"
         ],
-        "trainer.py": [
-          "train_agent"
-        ],
-        "evaluator.py": [
-          "evaluate_agent"
+        "academic_blueprint/parameters.py": [
+          "ALPHA_LEVELS",
+          "EPSILON_LEVELS",
+          "GAMMA_LEVELS",
+          "N_REPETITIONS",
+          "N_SEEDS"
         ]
       },
       "used_by": [],
       "tests": [],
       "errors": [
-        "The experiment did not measure every planned level (`learning_rates` = 0.05, 0.1, 0.3, 0.5, 0.8; `epsilons` = 0.05, 0.1, 0.3, 0.5; `gammas` = 0.9, 0.95, 0.99). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of t"
+        "experiment.py -- TYPE_ERROR: line 98: Argument \"seed\" to \"reset\" of \"TicTacToeEnv\" has incompatible type \"signedinteger[_64Bit]\"; expected \"int | None\" (arg-type)",
+        "q_learning_agent.py > QLearningAgent, line 24 -- IndexError: Index 5492 is out of range for size 5478."
       ],
       "parses": true,
-      "lines": 159,
-      "fingerprint": "1938fe18d356c331d073af45bce939746685b587f38e6f65fcb805fdac223a2a",
+      "lines": 72,
+      "fingerprint": "d21b901384dafacaaac55a1e80154fc06db762e7e21aa019e62d14d8a28119ac",
       "imports": [
         "import itertools",
-        "from typing import Callable",
+        "from pathlib import Path",
+        "from typing import Any",
         "import numpy as np",
         "import pandas as pd",
-        "from parameters import LEARNING_RATES_LEVELS, EPSILONS_LEVELS, GAMMAS_LEVELS, N_EPISODES, N_SEEDS, N_EVAL_GAMES, SEED_BASE, SMOKE_OVERRIDES",
-        "from tic_tac_toe import TicTacToeEnv, RandomOpponent",
-        "from q_learning_agent import QLearningAgent",
-        "from baseline_agent import RandomizedQAgent, BASELINE_LEARNING_RATE, BASELINE_GAMMA",
-        "from trainer import train_agent",
-        "from evaluator import evaluate_agent"
+        "from academic_blueprint.parameters import ALPHA_LEVELS, GAMMA_LEVELS, EPSILON_LEVELS, N_SEEDS, N_REPETITIONS, TEST_EPISODES",
+        "from experiment_runner import run_single_experiment",
+        "from tic_tac_toe_env import TicTacToeEnv",
+        "from random_agent import RandomAgent"
       ],
       "constants": [
-        "N_GRID_CONFIGS",
-        "setting_format",
         "_METRICS"
       ],
       "classes": [],
@@ -702,20 +529,20 @@
         {
           "name": "run_experiment",
           "signature": "run_experiment() -> None",
-          "docstring": "Entrypoint for the full experiment. Sweeps N_GRID_CONFIGS = 72 hyperparameter configurations: (A) base rows that vary one factor at a time w",
+          "docstring": "Entrypoint for the full grid-search experiment; writes results.csv in the workspace root.",
           "calls": [
-            "QLearningAgent",
-            "RandomOpponent",
+            "Path",
+            "RandomAgent",
             "TicTacToeEnv",
-            "_random_mod.choice",
-            "agent.greedy_policy_fn",
-            "base_configs.append",
-            "df.groupby",
-            "df.groupby(['method', 'metric', 'setting'], as_index=False)[",
-            "evaluate_agent",
+            "agent.select_action",
+            "all_ql[metric].append",
+            "all_ra[metric].append",
+            "combos.index",
+            "df.to_csv",
+            "env.reset",
+            "env.step",
             "float",
-            "group.iterrows",
-            "group['value'].to_numpy"
+            "int"
           ],
           "raises": []
         }
@@ -723,15 +550,15 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "run_experiment": "Takes no arguments; returns None. It applies SMOKE_OVERRIDES to local n_episodes/n_seeds/n_eval, builds 12 base configs (one-factor-at-a-time) plus 60 Cartesian-product configs for a total of 72 grid configurations, then loops over N_SEEDS seeds. For each seed it creates a TicTacToeEnv, RandomOpponent, trains a QLearningAgent with epsilon=1.0 (using BASELINE_LEARNING_RATE and BASELINE_GAMMA) via t"
+          "run_experiment": "Takes no arguments and returns None. It instantiates a TicTacToeEnv to obtain n_states and n_actions, then iterates over all combinations of ALPHA_LEVELS × GAMMA_LEVELS × EPSILON_LEVELS. For each combination, it runs N_REPETITIONS × N_SEEDS Q-Learning experiments via run_single_experiment with deterministic seeds (rep*N_SEEDS+s), collects per-run metrics into ql_mv and all_ql, then appends a per-s"
         },
         "matches_interface": false,
         "suspicious": [
-          "run_experiment: The RandomOpponent and TicTacToeEnv are created once per seed but never reset between configurations; the opponent's internal state and the env's state accumulate across all 72 configs, breaking the docstring's claim of a fresh environment per configuration.",
-          "run_experiment: The randomized_q baseline is evaluated with a pure random policy (_random_policy using random.choice), not with the trained RandomizedQAgent's select_action method as the planned_interface describes; the baseline training (QLearningAgent with epsilon=1.0) is performed but its learned",
-          "run_experiment: The Cartesian product yields 5×4×3 = 60 configs, but the code uses the parameter lists from parameters.py at runtime; if those lists have different lengths than documented (5, 4, 3), N_GRID_CONFIGS will not equal 72 and the base_configs count will not be 12, silently breaking the exp",
-          "run_experiment: Per-config rows in the output have std_dev and n_runs set to empty string '' rather than a numeric type or None, which may cause downstream consumers to fail when parsing results.csv numerically.",
-          "run_experiment: train_agent is called with the same env instance 73 times (1 baseline + 72 configs) per seed without resetting it; the env's internal state from prior training carries over, contaminating subsequent training runs."
+          "run_experiment: imports TEST_EPISODES from academic_blueprint.parameters, which is not listed in the card's `uses` nor in the planned interface; if that constant is absent the import fails at load time.",
+          "run_experiment: RandomAgent outcomes are classified by the sign of total_episode_reward (>0 win, ==0 draw, <0 loss); if the reward scheme assigns 0 to wins or non-zero to draws, the win/draw/loss rates are semantically wrong.",
+          "run_experiment: the seed passed to env.reset is derived from numpy's integers(0, 2**31), which returns a numpy signedinteger[_64Bit]; the card reports a TYPE_ERROR because TicTacToeEnv.reset expects int|None, and the code does not cast with int().",
+          "run_experiment: the same env instance is reused across all combos for RandomAgent evaluation but its internal state (e.g., episode step counter) is only reset, never re-instantiated; if TicTacToeEnv has any persistent state beyond the current board, results could be contaminated across combos.",
+          "run_experiment: std_dev for the per-setting random_agent rows is always NaN with n_runs=1, which is consistent but means no variability estimate exists for the baseline at the per-combination level; the plan says std_dev should be NaN for the aggregate row specifically, not necessarily for every ran"
         ]
       }
     },
@@ -740,112 +567,160 @@
       "kind": "code",
       "state": "verified",
       "implemented": true,
-      "attempts": 2,
-      "failures": 2,
+      "attempts": 1,
+      "failures": 1,
       "uses": {},
       "used_by": [],
       "tests": [],
       "errors": [],
       "parses": true,
-      "lines": 170,
-      "fingerprint": "b836fb47637e327c799496412a3b40cd79ee879ab8a3591f9915d9d46b9871bc",
+      "lines": 171,
+      "fingerprint": "eb427eceba2bc48c94902019468ff8a164c77fd67d5b12cfbbeb6dda7b866c87",
       "imports": [
         "import os",
-        "import numpy as np",
-        "import pandas as pd",
+        "from typing import Optional",
         "import matplotlib",
         "import matplotlib.pyplot as plt",
-        "import seaborn as sns"
+        "import numpy as np",
+        "import pandas as pd"
       ],
       "constants": [
+        "RESULTS_CSV_PATH",
         "FIGURES_DIR",
-        "RESULTS_CSV",
-        "METHOD_PROPOSAL",
-        "METHOD_BASELINE",
-        "METRIC_PRIMARY",
-        "SETTING_KEYS",
+        "_METRICS",
+        "_HYPERPARAMS",
         "_FIG_WIDTH",
         "_FIG_HEIGHT",
-        "_CM_Q",
-        "_CM_B",
-        "_BAR_COLORS",
         "_DPI"
       ],
       "classes": [],
       "functions": [
         {
+          "name": "_safe_filename",
+          "signature": "_safe_filename(name: str) -> str",
+          "docstring": "Replace non-alphanumeric characters with underscores.",
+          "calls": [
+            "''.join",
+            "c.isalnum"
+          ],
+          "raises": []
+        },
+        {
           "name": "_parse_setting",
-          "signature": "_parse_setting(setting: str) -> dict[str, float]",
-          "docstring": "Parse a semicolon-delimited setting string into key-value float pairs.",
+          "signature": "_parse_setting(setting_str: object) -> dict",
+          "docstring": "Parse a semicolon-delimited key=value setting string into a dict.",
           "calls": [
-            "float",
-            "k.strip",
-            "pair.split",
-            "pd.isna",
-            "str",
-            "str(setting).split",
-            "str(setting).strip",
-            "v.strip"
+            "isinstance",
+            "key.strip",
+            "pair.partition",
+            "pair.strip",
+            "setting_str.split",
+            "setting_str.strip",
+            "value.strip"
           ],
           "raises": []
         },
         {
-          "name": "generate_figures",
-          "signature": "generate_figures() -> None",
-          "docstring": "Read results.csv and write publication-quality figures into figures/.",
+          "name": "_has_setting_column",
+          "signature": "_has_setting_column(df: pd.DataFrame) -> bool",
+          "docstring": "Return True if the DataFrame has a non-empty 'setting' column.",
           "calls": [
-            "FileNotFoundError",
-            "_generate_comparison_bar_chart",
-            "_generate_heatmaps",
-            "d.get",
-            "df['setting'].apply",
-            "df['setting_dict'].apply",
-            "os.makedirs",
-            "os.path.exists",
-            "pd.read_csv",
-            "sns.set_theme"
-          ],
-          "raises": [
-            "FileNotFoundError"
-          ]
-        },
-        {
-          "name": "_generate_heatmaps",
-          "signature": "_generate_heatmaps(df: pd.DataFrame) -> None",
-          "docstring": "Generate win-rate heatmaps over the hyperparameter grid for both methods.",
-          "calls": [
-            "(wr_df['setting'].astype(str).str.strip() != '').any",
-            "METRIC_PRIMARY.replace",
-            "ax.set_title",
-            "ax.set_xlabel",
-            "ax.set_ylabel",
-            "df[df['metric'] == METRIC_PRIMARY].copy",
-            "fig.savefig",
-            "len",
-            "method_df[fixed_key].dropna",
-            "method_df[fixed_key].dropna().unique",
-            "os.path.join",
-            "plt.close"
+            "df['setting'].notna",
+            "df['setting'].notna().any"
           ],
           "raises": []
         },
         {
-          "name": "_generate_comparison_bar_chart",
-          "signature": "_generate_comparison_bar_chart(df: pd.DataFrame) -> None",
-          "docstring": "Generate grouped bar-chart of aggregate metrics between q_learning",
+          "name": "_grouped_bar_chart",
+          "signature": "_grouped_bar_chart(df: pd.DataFrame, metric: str, param: str, values: list[str], means: np.ndarray, stds: np.ndarray, filepath: str) -> None",
+          "docstring": "Draw a grouped bar chart for one metric across hyperparameter levels.",
           "calls": [
             "ax.bar",
             "ax.legend",
             "ax.set_title",
+            "ax.set_xlabel",
             "ax.set_xticklabels",
             "ax.set_xticks",
             "ax.set_ylabel",
-            "ax.set_ylim",
-            "bar_data.append",
-            "bar_df['method'].unique",
-            "best_config_df['metric'].isin",
-            "config_means.idxmax",
-            "df['metric'].unique"
+            "df['method'].unique",
+            "enumerate",
+            "fig.savefig",
+            "fig.tight_layout",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_hyperparameter_plots",
+          "signature": "_generate_hyperparameter_plots(df: pd.DataFrame) -> None",
+          "docstring": "Generate bar charts of each metric vs each hyperparameter with error bars.",
+          "calls": [
+            "_parse_setting",
+            "_parse_setting(s).get",
+            "_safe_filename",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "df['method'].unique",
+            "df['setting'].apply"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_baseline_comparison",
+          "signature": "_generate_baseline_comparison(df: pd.DataFrame) -> None",
+          "docstring": "Generate a bar chart comparing win_rate across methods (baseline comparison).",
+          "calls": [
+            "ax.bar",
+            "ax.set_title",
+            "ax.set_ylabel",
+            "ax.text",
+            "bar_item.get_height",
+            "bar_item.get_width",
+            "bar_item.get_x",
+            "df['setting'].isna",
+            "fig.savefig",
+            "fig.tight_layout",
+            "len",
+            "means.append"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_convergence_curves",
+          "signature": "_generate_convergence_curves(df: pd.DataFrame) -> None",
+          "docstring": "Generate convergence line plots for win_rate over training episodes.",
+          "calls": [
+            "ax.errorbar",
+            "ax.legend",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "ep_means.append",
+            "ep_stds.append",
+            "fig.savefig",
+            "fig.tight_layout",
+            "len",
+            "mdf['episode'].unique",
+            "os.path.join"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_plots",
+          "signature": "generate_plots() -> None",
+          "docstring": "Read results.csv and write PNG figures into FIGURES_DIR illustrating hyperparameter impact, convergence, and baseline comparison.",
+          "calls": [
+            "_generate_baseline_comparison",
+            "_generate_convergence_curves",
+            "_generate_hyperparameter_plots",
+            "os.makedirs",
+            "os.path.isfile",
+            "pd.read_csv"
           ],
           "raises": []
         }
@@ -853,18 +728,22 @@
       "lacks_planned": [],
       "behavior": {
         "functions": {
-          "_parse_setting": "Takes a string in semicolon-delimited key=value format (e.g. 'lr=0.1;eps=0.2') and returns a dict mapping stripped keys to float-parsed values. Returns an empty dict for NaN, empty, or whitespace-only inputs. Splits on ';', then on the first '=' per pair; pairs lacking '=' are silently skipped.",
-          "generate_figures": "Takes no arguments, checks that results.csv exists (raising FileNotFoundError otherwise), creates the figures/ directory, reads the CSV with pandas, parses the 'setting' column into a dict via _parse_setting, extracts learning_rate/epsilon/gamma as top-level columns, applies seaborn whitegrid style, then delegates to _generate_heatmaps and _generate_comparison_bar_chart. Returns None.",
-          "_generate_heatmaps": "Takes the preprocessed DataFrame, filters to win_rate metric rows with non-empty settings, then for each of two methods (q_learning, randomized_q) iterates over the three setting keys as the fixed dimension, producing 2-D pivot-table heatmaps of the remaining two hyperparameters for each unique value of the fixed key. Each heatmap is annotated with mean values, color-mapped (YlOrRd for proposal, B",
-          "_generate_comparison_bar_chart": "Takes the preprocessed DataFrame, identifies aggregate rows (setting empty/NaN) for both methods, and for q_learning selects only the best hyperparameter configuration (highest mean win_rate) from the setting-level rows. It then builds a grouped bar chart of win_rate, draw_rate, and loss_rate with error bars (from std_dev or fallback to sample std), and saves the figure as comparison_bar_chart.png"
+          "_safe_filename": "Takes a string, returns a string where every character that is not alphanumeric is replaced by an underscore. Uses a generator expression joined into a single string; no length limit or collision avoidance.",
+          "_parse_setting": "Takes an object (expected to be a semicolon-delimited string like 'alpha=0.1;gamma=0.9'), returns a dict mapping stripped keys to stripped string values. Returns an empty dict if the input is not a string or is blank. Splits on ';', then partitions each pair on '='.",
+          "_has_setting_column": "Takes a DataFrame, returns a boolean indicating whether the column 'setting' exists and contains at least one non-NaN value. Does not check for empty strings.",
+          "_grouped_bar_chart": "Takes a DataFrame, a metric name, a parameter name, a list of x-axis value labels, pre-computed means and standard deviations arrays (shape [n_methods, n_params]), and a file path. Draws a grouped bar chart with error bars, saves it as PNG, and closes the figure. This function is never called by any other function in the file.",
+          "_generate_hyperparameter_plots": "Iterates over the three hyperparameters (alpha, gamma, epsilon) and four metrics (win_rate, draw_rate, loss_rate, avg_reward). For each combination, it filters the DataFrame by rows whose 'setting' column contains that hyperparameter, groups by distinct hyperparameter values, computes per-method means and standard deviations of 'value', then draws and saves a grouped bar chart per (param, metric) ",
+          "_generate_baseline_comparison": "Filters the DataFrame to win_rate rows where the 'setting' column is NaN (falls back to empty-string settings). Computes mean and std of 'value' per method, draws a single bar chart with text annotations of the mean values above each bar, and saves it to a PNG.",
+          "_generate_convergence_curves": "If the DataFrame has an 'episode' column, filters to win_rate rows, then for each method computes mean and std of 'value' per unique episode. Plots an error-bar line per method and saves it to a single PNG.",
+          "generate_plots": "The public entry point. Checks that 'results.csv' exists as a file and is non-empty after loading with pd.read_csv, creates the 'figures' directory if needed, then calls _generate_hyperparameter_plots, _generate_baseline_comparison, and _generate_convergence_curves in sequence. Returns None."
         },
         "matches_interface": true,
         "suspicious": [
-          "_generate_heatmaps: The docstring says 'for both methods' but the planned_interface specifies heatmaps only for q_learning; randomized_q heatmaps are also generated, producing extra files the plan did not call for.",
-          "_generate_comparison_bar_chart: When no aggregate rows exist for q_learning (all rows have settings), the fallback uses all q_learning rows without filtering to the best config, mixing heterogeneous configurations into the bar chart.",
-          "_generate_comparison_bar_chart: best_key from config_means.idxmax() is wrapped in a tuple only when it is not already a tuple; if group_cols is empty this branch is never reached but bar_data may still be built from unfiltered method_agg rows.",
-          "_generate_heatmaps: The pivot_table uses aggfunc='mean' on 'value' but does not incorporate std_dev, so no uncertainty is shown on heatmaps; this is consistent with the plan but differs from the bar chart which does show error bars.",
-          "generate_figures: Extracts setting columns using a lambda closure over 'key' in a loop variable; this works correctly due to the default-argument pattern but is fragile if refactored."
+          "_grouped_bar_chart: this function is defined but never called by any function in the file, making it dead code.",
+          "_generate_hyperparameter_plots: when fewer than two values of a seed exist for a (param_value, method) group, std defaults to 0.0 (single value) but the means array uses the raw values, which could silently produce misleadingly confident-looking error bars with zero spread.",
+          "_generate_baseline_comparison: the fallback filter for empty setting (setting == '') checks a scalar against a string on the entire column after prior filtering, which may behave unexpectedly with pandas broadcasting rather than element-wise comparison.",
+          "_generate_convergence_curves: if only one row exists per method-episode, std is hardcoded to 0.0, producing zero-height error bars that may visually suggest certainty.",
+          "generate_plots: does not validate or handle expected columns (metric, method, value) in the CSV; a missing column will cause an unhandled KeyError inside the helper functions."
         ]
       }
     }

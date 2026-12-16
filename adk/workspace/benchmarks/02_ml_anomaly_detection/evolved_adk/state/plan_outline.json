@@ -2,79 +2,113 @@
   "modules": [
     {
       "file": "parameters.py",
-      "purpose": "Central repository for every research parameter, experimental factor levels, smoke-test overrides and reproducibility constants used across the project.",
+      "purpose": "Central repository of all research parameters, experiment conditions, and smoke overrides used across the project.",
       "depends_on": [],
       "provides": [
         "N_CHANNELS",
-        "N_SAMPLES",
-        "N_ANOMALIES",
-        "ANOMALY_TYPES",
+        "N_TIME_STEPS",
+        "N_NORMAL_SAMPLES",
+        "ANOMALY_RATIO_LEVELS",
+        "ANOMALY_TYPE_LEVELS",
         "RANDOM_SEEDS",
-        "REPETITIONS",
+        "N_REPETITIONS",
+        "N_SUBSPACES",
         "SUBSPACE_FRACTION",
-        "N_ESTIMATORS",
-        "Z_SCORE_THRESHOLD",
-        "ROLLING_WINDOW",
-        "DETECTION_TOLERANCE",
-        "SUBSPACE_FRACTION_LEVELS",
-        "N_ANOMALIES_LEVELS",
+        "IF_ESTIMATORS",
+        "IF_CONTAMINATION",
+        "CRAFTIIF_CONTAMINATION",
+        "ZSCORE_THRESHOLD",
+        "ZSCORE_WINDOW",
+        "SMOKE_N_CHANNELS",
+        "SMOKE_N_TIME_STEPS",
+        "SMOKE_N_NORMAL_SAMPLES",
+        "SMOKE_ANOMALY_RATIO_LEVELS",
+        "SMOKE_ANOMALY_TYPE_LEVELS",
+        "SMOKE_RANDOM_SEEDS",
+        "SMOKE_N_REPETITIONS",
+        "SMOKE_N_SUBSPACES",
+        "SMOKE_IF_ESTIMATORS",
+        "SMOKE_CRAFTIIF_CONTAMINATION",
+        "SMOKE_ZSCORE_WINDOW",
         "SMOKE_OVERRIDES"
       ]
     },
     {
       "file": "data_generator.py",
-      "purpose": "Generates synthetic multi-channel physiological telemetry signals with configurable, ground-truth-annotated injected anomalies.",
+      "purpose": "Generates synthetic multi-channel physiological telemetry with known ground-truth anomaly locations and types (point, drift, correlation).",
       "depends_on": [
         "parameters.py"
       ],
       "provides": [
-        "generate_normal_signal(n_channels, n_samples, seed) -> tuple",
-        "inject_anomalies(signal, anomaly_types, n_anomalies, seed) -> tuple"
+        "generate_dataset(n_channels, n_time_steps, n_normal_samples, anomaly_ratio, anomaly_type, rng) -> tuple",
+        "generate_dataset(n_channels, n_time_steps, n_normal_samples, anomaly_ratio, anomaly_type, rng)[0] -> list",
+        "generate_dataset(n_channels, n_time_steps, n_normal_samples, anomaly_ratio, anomaly_type, rng)[1] -> list",
+        "generate_dataset(n_channels, n_time_steps, n_normal_samples, anomaly_ratio, anomaly_type, rng)[2] -> list"
       ]
     },
     {
-      "file": "baseline_detector.py",
-      "purpose": "Implements a static per-channel Z-score anomaly detector serving as the baseline for comparison; the voting rule uses a strict majority: a sample is labelled anomalous only if more than half of the channels flag it, and a tie (exactly half) is not anomalous.",
+      "file": "random_subspace_if.py",
+      "purpose": "Implements the proposed anomaly detector: an ensemble of Isolation Forest detectors each trained on a random subspace of channels, with averaged anomaly scoring.",
       "depends_on": [
         "parameters.py"
       ],
       "provides": [
-        "ZScoreDetector",
-        "ZScoreDetector.__init__(threshold, rolling_window)",
-        "ZScoreDetector.fit(signal)",
-        "ZScoreDetector.predict(signal) -> list"
+        "RandomSubspaceIF",
+        "RandomSubspaceIF.__init__(n_subspaces, subspace_fraction, n_estimators, contamination, random_state) -> None",
+        "RandomSubspaceIF.fit(train_data) -> None",
+        "RandomSubspaceIF.score(test_data) -> list",
+        "RandomSubspaceIF.predict(test_data, threshold) -> list"
       ]
     },
     {
-      "file": "random_subspace_detector.py",
-      "purpose": "Implements the proposed random-subspace ensemble anomaly detector that trains one Z-score sub-detector per random channel subset and aggregates their binary predictions by strict-majority voting.",
+      "file": "zscore_baseline.py",
+      "purpose": "Implements the baseline anomaly detector: a univariate Z-score detector applied per channel with max-aggregation across channels.",
       "depends_on": [
-        "parameters.py",
-        "baseline_detector.py"
+        "parameters.py"
       ],
       "provides": [
-        "RandomSubspaceDetector",
-        "RandomSubspaceDetector.__init__(n_estimators, subspace_fraction, threshold, rolling_window)",
-        "RandomSubspaceDetector.fit(signal)",
-        "RandomSubspaceDetector.predict(signal) -> list"
+        "ZScoreBaseline",
+        "ZScoreBaseline.__init__(threshold, window) -> None",
+        "ZScoreBaseline.fit(train_data) -> None",
+        "ZScoreBaseline.score(test_data) -> list",
+        "ZScoreBaseline.predict(test_data, threshold) -> list"
+      ]
+    },
+    {
+      "file": "craftiif_baseline.py",
+      "purpose": "Reimplements the CRAFTIIF baseline (simplified): cross-resolution random-projection features fed into structured Isolation Forests with adaptive threshold calibration, as described in smits2026craftiif.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "CRAFTIIFBaseline",
+        "CRAFTIIFBaseline.__init__(n_projections, n_estimators, contamination, random_state) -> None",
+        "CRAFTIIFBaseline.fit(train_data) -> None",
+        "CRAFTIIFBaseline.score(test_data) -> list",
+        "CRAFTIIFBaseline.predict(test_data, threshold) -> list"
       ]
     },
     {
       "file": "evaluator.py",
-      "purpose": "Computes detection metrics (precision_at_recall_90, f1_score, detection_rate) from binary ground-truth and predicted label arrays by finding anomaly onsets and greedily matching them within tolerance.",
+      "purpose": "Computes anomaly detection metrics (F1-score at optimal threshold, AUC-PR, precision, recall) from ground-truth labels and detector scores.",
       "depends_on": [],
       "provides": [
-        "compute_metrics(y_true, y_pred, tolerance) -> dict"
+        "compute_metrics(y_true, y_scores) -> dict",
+        "compute_metrics(y_true, y_scores)['f1']",
+        "compute_metrics(y_true, y_scores)['auc_pr']",
+        "compute_metrics(y_true, y_scores)['precision']",
+        "compute_metrics(y_true, y_scores)['recall']"
       ]
     },
     {
-      "file": "experiment.py",
-      "purpose": "Orchestrates the full reproducible experiment: generates data, runs both detectors across all factor-level conditions and repetitions with proper seed iteration, aggregates results and writes results.csv.",
+      "file": "experiment_runner.py",
+      "purpose": "Orchestrates the full experiment: iterates over the full Cartesian product of all factor levels (anomaly_ratio × anomaly_type), repetitions, and seeds, evaluates each detector, and writes aggregated results to CSV with semicolon-separated multi-factor setting strings.",
       "depends_on": [
         "parameters.py",
         "data_generator.py",
-        "baseline_detector.py",
-        "random_subspace_detector.py",
+        "random_subspace_if.py",
+        "zscore_baseline.py",
+        "craftiif_baseline.py",
         "evaluator.py"
       ],
       "provides": [
@@ -83,150 +117,155 @@
     },
     {
       "file": "figures.py",
-      "purpose": "Reads results.csv after the experiment and produces publication-quality figures saved into the figures directory.",
+      "purpose": "Reads results.csv and generates publication-quality figures (F1 comparison, AUC-PR comparison, per-anomaly-type breakdown, variability plots) into figures/.",
       "depends_on": [],
       "provides": [
-        "generate_figures() -> None"
+        "plot_figures() -> None"
       ]
     }
   ],
-  "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:generate_figures",
+  "entrypoint": "experiment_runner.py:run_experiment",
+  "plots": "figures.py:plot_figures",
   "academic_blueprint": {
     "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
-    "thesis_statement": "Komitety losowych podprzestrzeni (Random Subspace Ensemble) wykrywają wstrzyknięte anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej niż jednowymiarowy detektor oparty na wartości Z — kryterium sukcesu: wyższa średnia precision na poziomie odzysku 0.90 (precision@recall≥0.90) w wariancie zagregowanym, przy zachowaniu rozrzutu między powtórzeniami mniejszego niż dla detektora bazowego.",
-    "baseline_comparison": "Statyczny, jednowymiarowy detektor oparty na wartości Z (per-channel rolling Z-score) stosowany do wielokanałowej telemetrii z regułą głosowania majoritarowego",
-    "baseline_source": "none: no surveyed paper proposes a static per-channel Z-score detector for multi-channel physiological telemetry; the Z-score detector is a classic statistical method serving as a well-understood baseline",
+    "thesis_statement": "Komitet losowych podprzestrzeni Isolation Forest przekroczy jednowymiarowy detektor wartości Z pod względem F1-score (przy optymalnym progu) w detekcji anomalii wielokanałowej telemetrii fizjologicznej, szczególnie anomali跨kanołowych, przy medianie z co najmniej 10 powtórzeń.",
     "parameters": "parameters.py",
+    "baseline_comparison": "Podwójne porównanie: (1) jednowymiarowy detektor wartości Z (Z-score) ze statycznym progiem jako klasyczna technika statystyczna, (2) uproszczona reimplementacja CRAFTIIF (smits2026craftiif) jako metoda stanu sztuki z losowymi podprzestrzeniami i Isolation Forest; oba na tym samym zestawie danych, metryk i protokół eksperymentalny.",
+    "baseline_source": "smits2026craftiif",
     "metrics": [
-      "precision_at_recall_90",
-      "f1_score",
-      "detection_rate"
+      "f1",
+      "auc_pr",
+      "precision",
+      "recall"
     ],
     "hypothesis": {
-      "method": "random_subspace_ensemble",
-      "baseline": "z_score_detector",
-      "metric": "precision_at_recall_90",
+      "method": "random_subspace_if",
+      "baseline": "zscore_baseline",
+      "metric": "f1",
       "better": "higher"
     },
     "planned_chapters": [
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza badawcza, zakres i ograniczenia, struktura pracy",
+        "focus": "Motywacja problemu detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza, zakres badawczy i struktura pracy.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Kontekst i motywacja problemu",
-            "focus": "Znaczenie monitoringu fizjologicznego, wyzwania związane z wielokanałową telemetrią i wykrywaniem anomalii w czasie rzeczywistym"
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie detekcji anomalii w monitorowaniu fizjologicznym, problemy wielokanałowej telemetrii, wyzwania odporności."
           },
           {
-            "title": "Cel pracy i teza badawcza",
-            "focus": "Sformułowanie tezy o przewadze komitetów losowych podprzestrzeni nad detektorem Z-score, kryterium sukcesu i metryki oceny"
+            "title": "Cel i teza pracy",
+            "focus": "Sformułowanie celu badawczego, teza o przewadze komitetu podprzestrzeni nad detektorem Z, kryterium sukcesu (F1-score)."
           },
           {
-            "title": "Zakres i ograniczenia badań",
-            "focus": "Syntetyczne dane, brak zewnętrznych zbiorów, typy anomalii, parametry eksperymentu i czynniki zmienności"
-          },
-          {
-            "title": "Struktura pracy",
-            "focus": "Krótki przegląd rozdziałów i logicznych powiązań między nimi"
+            "title": "Zakres i metodologia",
+            "focus": "Zakres przedmiotowy, syntetyczne dane, powtarzalny eksperyment, planowane struktura pracy."
           }
         ]
       },
       {
         "index": 2,
         "title": "Przegląd metod detekcji anomalii",
-        "focus": "Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej, w tym podejścia komitetowe i podprzestrzeniowe",
+        "focus": "Stan wiedzy z zakresu detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej, z naciskiem na metody podprzestrzeniowe i statystyczne.",
         "role": "literature",
         "sections": [
           {
             "title": "Metody detekcji anomalii w szeregach czasowych",
-            "focus": "Klasyfikacja metod (statystyczne, rekonstrukcyjne, areułowe), analiza literatury przeglądowej i kluczowych prac"
+            "focus": "Klasyfikacja metod: statystyczne, rekonstrukcyjne, izolacyjne; wady i zalety w kontekście telemetrii."
           },
           {
-            "title": "Detekcja anomalii w telemetrii wielokanałowej",
-            "focus": "Wyzwania wielokanałowe, istniejące podejścia (EncDec-AD, autoenkodery, modele hybrydowe) i ich ograniczenia dla fizjologii"
+            "title": "Detekcja anomalii w danych wielokanałowych",
+            "focus": "Specyfika wielokanałowa: korelacje między kanałami, anomalie skoordynowane, wyzwania wymiarowości."
           },
           {
-            "title": "Komitety losowych podprzestrzeni w uczeniu maszynowym",
-            "focus": "Zasada losowych podprzestrzeni, Feature Bagging, zastosowania w detekcji anomalii i zalety podejścia ensemble"
+            "title": "Komitety losowych podprzestrzeni",
+            "focus": "Zasada Random Subspace, Isolation Forest, warianty ensemble, zastosowania w detekcji anomalii, w tym CRAFTIIF."
           },
           {
-            "title": "Odporność detektorów anomalii",
-            "focus": "Wpływ zanieczyszczenia danych treningowych, rozrzutu wzorców i parametrów na skuteczność, luka badawcza"
+            "title": "Odporność detektorów na zanieczyszczone dane",
+            "focus": "Wpływ kontaminacji danych treningowych na skuteczność, podejścia robust, luka w badaniach."
+          },
+          {
+            "title": "Porównanie z istniejącymi rozwiązaniami i luka badawcza",
+            "focus": "Analiza istniejących podejść (CRAFTIIF, Deep IF, RADTD), brak porównań z prostymi statystycznymi, luka jaką wypełnia niniejsza praca."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Metodyka badań",
-        "focus": "Opis proponowanej metody (komitet losowych podprzestrzeni), detektora bazowego (Z-score), generowania danych syntetycznych i protokołu ewaluacji",
+        "title": "Metodyka badania",
+        "focus": "Opis proponowanej metody (komitet podprzestrzeni IF), metod bazowych (Z-score i CRAFTIIF), generatora danych syntetycznych i protokołu ewaluacji.",
         "role": "method",
         "sections": [
           {
-            "title": "Generowanie syntetycznych danych telemetrii fizjologicznej",
-            "focus": "Model wielokanałowego sygnału fizjologicznego, typy i parametry wstrzykiwanych anomalii, generowanie powtarzalne z ziarnem losowym"
+            "title": "Propozycja: komitet losowych podprzestrzeni Isolation Forest",
+            "focus": "Architektura komitetu, losowe podprzestrzenie kanałów, uczenie i agregacja scoringów, parametry."
           },
           {
-            "title": "Detektor bazowy: jedowymiarowa wartość Z",
-            "focus": "Formuła, okna kroczne, próg decyzyjny, reguła głosowania między kanałami i uzasadnienie wyboru"
+            "title": "Metody bazowe: detektor wartości Z i CRAFTIIF",
+            "focus": "Zasada dziaania Z-score z agregacją maks; uproszczona reimplementacja CRAFTIIF z losowymi projekcjami i adaptacyjnym progiem."
           },
           {
-            "title": "Proponowana metoda: komitet losowych podprzestrzeni",
-            "focus": "Algorytm losowego podprzestrzeniowania kanałów, budowa komitetu, procedura głosowania i decyzyjność agregowana"
+            "title": "Generator syntetycznych danych telemetrii fizjologicznej",
+            "focus": "Model kanałów fizjologicznych, typy anomali (punktowa, dryf, korelacyjna), kontrola ratio anomali."
           },
           {
-            "title": "Metryki ewaluacyjne",
-            "focus": "Precision@Recall≥0.90, F1, detection rate — definicje, uzasadnienie wyboru i związek z kryterium sukcesu"
+            "title": "Protokół eksperymentalny i metryki ewaluacyjne",
+            "focus": "Powtórzenia, ziarna losowości, warstwy warunków, metryki F1 i AUC-PR, procedura optymalizacji progu."
           },
           {
-            "title": "Protokół eksperymentu",
-            "focus": "Czynniki zmienności (udział podprzestrzeni, liczba anomalii), powtórzenia, ziarna losowości, agregacja wyników i zapis do results.csv"
+            "title": "Narzędzia implementacyjne",
+            "focus": "Biblioteki (scikit-learn, NumPy, Pandas), struktura modułowa kodu, testy jednostkowe."
           }
         ]
       },
       {
         "index": 4,
         "title": "Wyniki eksperymentów",
-        "focus": "Prezentacja i analiza wyników eksperymentu: tabele, wykresy, porównanie metod, rozrzut między powtórzeniami i wpływ czynników",
+        "focus": "Prezentacja i analiza wyników eksperymentalnych: porównanie metod, wpływ warunków, rozrzut między powtórzeniami.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Wyniki zagregowane porównujące metody",
-            "focus": "Tabela i wykres głównego porównania precision@recall, F1 i detection rate między oboma detektorami"
+            "title": "Przebieg eksperymentu i konfiguracja",
+            "focus": "Rzeczywista konfiguracja: liczba kanałów, próbek, poziomów anomali, powtórzeń, ziaren."
           },
           {
-            "title": "Analiza rozrzutu wyników między powtórzeniami",
-            "focus": "Wariancja i odchylenie standardowe, stabilność komitetu vs detektora Z-score, wykresy pudełkowe"
+            "title": "Wyniki podstawowe: porównanie F1 i AUC-PR",
+            "focus": "Tabele i wykresy głównego porównania trzech metod, mediana i IQR, statystyczna istotność różnicy."
           },
           {
-            "title": "Wpływ udziału podprzestrzeni na skuteczność",
-            "focus": "Jak zmienia się precision przy różnych wartościach udziału podprzestrzeni, analiza wrażliwości"
+            "title": "Wyniki wg typów anomalii",
+            "focus": "Analiza osobno dla anomalii punktowej, dryfu i korelacyjnej, wykresy per typ."
           },
           {
-            "title": "Wpływ liczby anomalii na skuteczność",
-            "focus": "Zależność metryk od gęstości anomalii, analiza odporności na różny poziom zanieczyszczenia"
+            "title": "Wpływ liczby podprzestrzeni na skuteczność",
+            "focus": "Analiza wrażliwości na liczbę detektorów w komitecie, punkt nasycenia."
+          },
+          {
+            "title": "Rozrzut wyników między powtórzeniami",
+            "focus": "Stabilność wszystkich trzech metod, boxploty, interpretacja zmienności."
           }
         ]
       },
       {
         "index": 5,
         "title": "Wnioski i kierunki dalszych badań",
-        "focus": "Konkluzje względem tezy, ograniczenia badań, praktyczne implikacje i propozycje rozszerzeń",
+        "focus": "Odniesienie do tezy, interpretacja wyników, ograniczenia, pomysły na rozwinięcie.",
         "role": "conclusions",
         "sections": [
           {
             "title": "Weryfikacja tezy badawczej",
-            "focus": "Odpowiedź na pytanie, czy komitet losowych podprzestrzeni przewyższa detektor Z-score wg kryterium precision@recall, status hipotezy"
+            "focus": "Czy komitet podprzestrzeni przekroczył Z-score w F1? Podsumowanie dowodów."
           },
           {
-            "title": "Ograniczenia badań",
-            "focus": "Syntetyczny charakter danych, zakres typów anomalii, ograniczenia obliczeniowe i skalowalność"
+            "title": "Ograniczenia badania",
+            "focus": "Ograniczenia syntetycznych danych, zakresu typów anomalii, skalowalności, single-threshold."
           },
           {
             "title": "Kierunki dalszych badań",
-            "focus": "Rozszerzenie o rzeczywiste dane, adaptacyjne podprzestrzenie, integracja z modelami głębiokowymi, praktyczne wdrożenia"
+            "focus": "Rozszerzenie o inne ensemble, adaptacyjne progi, testy na realnych danych, dynamiczne podprzestrzenie."
           }
         ]
       }

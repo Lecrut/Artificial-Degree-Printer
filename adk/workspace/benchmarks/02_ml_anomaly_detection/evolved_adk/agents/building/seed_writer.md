@@ -129,4 +129,3 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When writing a degree thesis (inżynierska, magisterska), use the term "rozdział" for chapters and their subdivisions, because in a thesis the structural units are called rozdziały — only articles use "sekcja"; the distinction follows from the thesis type stated in the prompt.

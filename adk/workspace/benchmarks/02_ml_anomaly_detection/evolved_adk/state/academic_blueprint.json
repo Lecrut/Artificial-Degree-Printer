@@ -1,152 +1,158 @@
 {
   "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
-  "thesis_statement": "Komitety losowych podprzestrzeni (Random Subspace Ensemble) wykrywają wstrzyknięte anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej niż jednowymiarowy detektor oparty na wartości Z — kryterium sukcesu: wyższa średnia precision na poziomie odzysku 0.90 (precision@recall≥0.90) w wariancie zagregowanym, przy zachowaniu rozrzutu między powtórzeniami mniejszego niż dla detektora bazowego.",
+  "thesis_statement": "Komitet losowych podprzestrzeni Isolation Forest przekroczy jednowymiarowy detektor wartości Z pod względem F1-score (przy optymalnym progu) w detekcji anomalii wielokanałowej telemetrii fizjologicznej, szczególnie anomali跨kanołowych, przy medianie z co najmniej 10 powtórzeń.",
   "parameters": "parameters.py",
-  "baseline_comparison": "Statyczny, jednowymiarowy detektor oparty na wartości Z (per-channel rolling Z-score) stosowany do wielokanałowej telemetrii z regułą głosowania majoritarowego",
-  "baseline_source": "none: no surveyed paper proposes a static per-channel Z-score detector for multi-channel physiological telemetry; the Z-score detector is a classic statistical method serving as a well-understood baseline",
+  "baseline_comparison": "Podwójne porównanie: (1) jednowymiarowy detektor wartości Z (Z-score) ze statycznym progiem jako klasyczna technika statystyczna, (2) uproszczona reimplementacja CRAFTIIF (smits2026craftiif) jako metoda stanu sztuki z losowymi podprzestrzeniami i Isolation Forest; oba na tym samym zestawie danych, metryk i protokół eksperymentalny.",
+  "baseline_source": "smits2026craftiif",
   "metrics": [
-    "precision_at_recall_90",
-    "f1_score",
-    "detection_rate"
+    "f1",
+    "auc_pr",
+    "precision",
+    "recall"
   ],
   "hypothesis": {
-    "method": "random_subspace_ensemble",
-    "baseline": "z_score_detector",
-    "metric": "precision_at_recall_90",
+    "method": "random_subspace_if",
+    "baseline": "zscore_baseline",
+    "metric": "f1",
     "better": "higher"
   },
   "planned_chapters": [
     {
       "index": 1,
       "title": "Wprowadzenie",
-      "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza badawcza, zakres i ograniczenia, struktura pracy",
+      "focus": "Motywacja problemu detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza, zakres badawczy i struktura pracy.",
       "role": "introduction",
       "sections": [
         {
-          "title": "Kontekst i motywacja problemu",
-          "focus": "Znaczenie monitoringu fizjologicznego, wyzwania związane z wielokanałową telemetrią i wykrywaniem anomalii w czasie rzeczywistym"
+          "title": "Kontekst i motywacja",
+          "focus": "Znaczenie detekcji anomalii w monitorowaniu fizjologicznym, problemy wielokanałowej telemetrii, wyzwania odporności."
         },
         {
-          "title": "Cel pracy i teza badawcza",
-          "focus": "Sformułowanie tezy o przewadze komitetów losowych podprzestrzeni nad detektorem Z-score, kryterium sukcesu i metryki oceny"
+          "title": "Cel i teza pracy",
+          "focus": "Sformułowanie celu badawczego, teza o przewadze komitetu podprzestrzeni nad detektorem Z, kryterium sukcesu (F1-score)."
         },
         {
-          "title": "Zakres i ograniczenia badań",
-          "focus": "Syntetyczne dane, brak zewnętrznych zbiorów, typy anomalii, parametry eksperymentu i czynniki zmienności"
-        },
-        {
-          "title": "Struktura pracy",
-          "focus": "Krótki przegląd rozdziałów i logicznych powiązań między nimi"
+          "title": "Zakres i metodologia",
+          "focus": "Zakres przedmiotowy, syntetyczne dane, powtarzalny eksperyment, planowane struktura pracy."
         }
       ]
     },
     {
       "index": 2,
       "title": "Przegląd metod detekcji anomalii",
-      "focus": "Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej, w tym podejścia komitetowe i podprzestrzeniowe",
+      "focus": "Stan wiedzy z zakresu detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej, z naciskiem na metody podprzestrzeniowe i statystyczne.",
       "role": "literature",
       "sections": [
         {
           "title": "Metody detekcji anomalii w szeregach czasowych",
-          "focus": "Klasyfikacja metod (statystyczne, rekonstrukcyjne, areułowe), analiza literatury przeglądowej i kluczowych prac"
+          "focus": "Klasyfikacja metod: statystyczne, rekonstrukcyjne, izolacyjne; wady i zalety w kontekście telemetrii."
         },
         {
-          "title": "Detekcja anomalii w telemetrii wielokanałowej",
-          "focus": "Wyzwania wielokanałowe, istniejące podejścia (EncDec-AD, autoenkodery, modele hybrydowe) i ich ograniczenia dla fizjologii"
+          "title": "Detekcja anomalii w danych wielokanałowych",
+          "focus": "Specyfika wielokanałowa: korelacje między kanałami, anomalie skoordynowane, wyzwania wymiarowości."
         },
         {
-          "title": "Komitety losowych podprzestrzeni w uczeniu maszynowym",
-          "focus": "Zasada losowych podprzestrzeni, Feature Bagging, zastosowania w detekcji anomalii i zalety podejścia ensemble"
+          "title": "Komitety losowych podprzestrzeni",
+          "focus": "Zasada Random Subspace, Isolation Forest, warianty ensemble, zastosowania w detekcji anomalii, w tym CRAFTIIF."
         },
         {
-          "title": "Odporność detektorów anomalii",
-          "focus": "Wpływ zanieczyszczenia danych treningowych, rozrzutu wzorców i parametrów na skuteczność, luka badawcza"
+          "title": "Odporność detektorów na zanieczyszczone dane",
+          "focus": "Wpływ kontaminacji danych treningowych na skuteczność, podejścia robust, luka w badaniach."
+        },
+        {
+          "title": "Porównanie z istniejącymi rozwiązaniami i luka badawcza",
+          "focus": "Analiza istniejących podejść (CRAFTIIF, Deep IF, RADTD), brak porównań z prostymi statystycznymi, luka jaką wypełnia niniejsza praca."
         }
       ]
     },
     {
       "index": 3,
-      "title": "Metodyka badań",
-      "focus": "Opis proponowanej metody (komitet losowych podprzestrzeni), detektora bazowego (Z-score), generowania danych syntetycznych i protokołu ewaluacji",
+      "title": "Metodyka badania",
+      "focus": "Opis proponowanej metody (komitet podprzestrzeni IF), metod bazowych (Z-score i CRAFTIIF), generatora danych syntetycznych i protokołu ewaluacji.",
       "role": "method",
       "sections": [
         {
-          "title": "Generowanie syntetycznych danych telemetrii fizjologicznej",
-          "focus": "Model wielokanałowego sygnału fizjologicznego, typy i parametry wstrzykiwanych anomalii, generowanie powtarzalne z ziarnem losowym"
+          "title": "Propozycja: komitet losowych podprzestrzeni Isolation Forest",
+          "focus": "Architektura komitetu, losowe podprzestrzenie kanałów, uczenie i agregacja scoringów, parametry."
         },
         {
-          "title": "Detektor bazowy: jedowymiarowa wartość Z",
-          "focus": "Formuła, okna kroczne, próg decyzyjny, reguła głosowania między kanałami i uzasadnienie wyboru"
+          "title": "Metody bazowe: detektor wartości Z i CRAFTIIF",
+          "focus": "Zasada dziaania Z-score z agregacją maks; uproszczona reimplementacja CRAFTIIF z losowymi projekcjami i adaptacyjnym progiem."
         },
         {
-          "title": "Proponowana metoda: komitet losowych podprzestrzeni",
-          "focus": "Algorytm losowego podprzestrzeniowania kanałów, budowa komitetu, procedura głosowania i decyzyjność agregowana"
+          "title": "Generator syntetycznych danych telemetrii fizjologicznej",
+          "focus": "Model kanałów fizjologicznych, typy anomali (punktowa, dryf, korelacyjna), kontrola ratio anomali."
         },
         {
-          "title": "Metryki ewaluacyjne",
-          "focus": "Precision@Recall≥0.90, F1, detection rate — definicje, uzasadnienie wyboru i związek z kryterium sukcesu"
+          "title": "Protokół eksperymentalny i metryki ewaluacyjne",
+          "focus": "Powtórzenia, ziarna losowości, warstwy warunków, metryki F1 i AUC-PR, procedura optymalizacji progu."
         },
         {
-          "title": "Protokół eksperymentu",
-          "focus": "Czynniki zmienności (udział podprzestrzeni, liczba anomalii), powtórzenia, ziarna losowości, agregacja wyników i zapis do results.csv"
+          "title": "Narzędzia implementacyjne",
+          "focus": "Biblioteki (scikit-learn, NumPy, Pandas), struktura modułowa kodu, testy jednostkowe."
         }
       ]
     },
     {
       "index": 4,
       "title": "Wyniki eksperymentów",
-      "focus": "Prezentacja i analiza wyników eksperymentu: tabele, wykresy, porównanie metod, rozrzut między powtórzeniami i wpływ czynników",
+      "focus": "Prezentacja i analiza wyników eksperymentalnych: porównanie metod, wpływ warunków, rozrzut między powtórzeniami.",
       "role": "experiments",
       "sections": [
         {
-          "title": "Wyniki zagregowane porównujące metody",
-          "focus": "Tabela i wykres głównego porównania precision@recall, F1 i detection rate między oboma detektorami"
+          "title": "Przebieg eksperymentu i konfiguracja",
+          "focus": "Rzeczywista konfiguracja: liczba kanałów, próbek, poziomów anomali, powtórzeń, ziaren."
         },
         {
-          "title": "Analiza rozrzutu wyników między powtórzeniami",
-          "focus": "Wariancja i odchylenie standardowe, stabilność komitetu vs detektora Z-score, wykresy pudełkowe"
+          "title": "Wyniki podstawowe: porównanie F1 i AUC-PR",
+          "focus": "Tabele i wykresy głównego porównania trzech metod, mediana i IQR, statystyczna istotność różnicy."
         },
         {
-          "title": "Wpływ udziału podprzestrzeni na skuteczność",
-          "focus": "Jak zmienia się precision przy różnych wartościach udziału podprzestrzeni, analiza wrażliwości"
+          "title": "Wyniki wg typów anomalii",
+          "focus": "Analiza osobno dla anomalii punktowej, dryfu i korelacyjnej, wykresy per typ."
         },
         {
-          "title": "Wpływ liczby anomalii na skuteczność",
-          "focus": "Zależność metryk od gęstości anomalii, analiza odporności na różny poziom zanieczyszczenia"
+          "title": "Wpływ liczby podprzestrzeni na skuteczność",
+          "focus": "Analiza wrażliwości na liczbę detektorów w komitecie, punkt nasycenia."
+        },
+        {
+          "title": "Rozrzut wyników między powtórzeniami",
+          "focus": "Stabilność wszystkich trzech metod, boxploty, interpretacja zmienności."
         }
       ]
     },
     {
       "index": 5,
       "title": "Wnioski i kierunki dalszych badań",
-      "focus": "Konkluzje względem tezy, ograniczenia badań, praktyczne implikacje i propozycje rozszerzeń",
+      "focus": "Odniesienie do tezy, interpretacja wyników, ograniczenia, pomysły na rozwinięcie.",
       "role": "conclusions",
       "sections": [
         {
           "title": "Weryfikacja tezy badawczej",
-          "focus": "Odpowiedź na pytanie, czy komitet losowych podprzestrzeni przewyższa detektor Z-score wg kryterium precision@recall, status hipotezy"
+          "focus": "Czy komitet podprzestrzeni przekroczył Z-score w F1? Podsumowanie dowodów."
         },
         {
-          "title": "Ograniczenia badań",
-          "focus": "Syntetyczny charakter danych, zakres typów anomalii, ograniczenia obliczeniowe i skalowalność"
+          "title": "Ograniczenia badania",
+          "focus": "Ograniczenia syntetycznych danych, zakresu typów anomalii, skalowalności, single-threshold."
         },
         {
           "title": "Kierunki dalszych badań",
-          "focus": "Rozszerzenie o rzeczywiste dane, adaptacyjne podprzestrzenie, integracja z modelami głębiokowymi, praktyczne wdrożenia"
+          "focus": "Rozszerzenie o inne ensemble, adaptacyjne progi, testy na realnych danych, dynamiczne podprzestrzenie."
         }
       ]
     }
   ],
-  "entrypoint": "experiment.py:run_experiment",
-  "plots": "figures.py:generate_figures",
+  "entrypoint": "experiment_runner.py:run_experiment",
+  "plots": "figures.py:plot_figures",
   "interfaces": {
-    "parameters.py": "\"\"\"Central repository of every research parameter, experimental factor level, smoke-test override and reproducibility constant used across the project.\"\"\"\n\n\nN_CHANNELS: int = 8\nN_SAMPLES: int = 2000\nN_ANOMALIES: int = 20\nANOMALY_TYPES: list[str] = ['spike', 'dropout', 'drift', 'level_shift']\nRANDOM_SEEDS: list[int] = [42, 43, 44, 45, 46]\nREPETITIONS: int = 5\nSUBSPACE_FRACTION: float = 0.5\nN_ESTIMATORS: int = 20\nZ_SCORE_THRESHOLD: float = 3.0\nROLLING_WINDOW: int = 100\nDETECTION_TOLERANCE: int = 5\nSUBSPACE_FRACTION_LEVELS: list[float] = [0.125, 0.25, 0.5, 0.75, 1.0]\nN_ANOMALIES_LEVELS: list[int] = [5, 20, 40]\nSMOKE_OVERRIDES: dict[str, int] = {'N_SAMPLES': 200, 'N_ESTIMATORS': 5, 'N_ANOMALIES': 5, 'RANDOM_SEEDS': [42]}\n",
-    "data_generator.py": "\"\"\"Generates synthetic multi-channel physiological telemetry signals with configurable, ground-truth-annotated injected anomalies.\"\"\"\n\n\nimport numpy as np\n\n\nN_CHANNELS_DEFAULT: int = 8\nN_SAMPLES_DEFAULT: int = 2000\nN_ANOMALIES_DEFAULT: int = 20\nSIGNAL_BASE_MEAN: float = 0.0\nSIGNAL_STD: float = 1.0\nSPIKE_MAGNITUDE_RANGE: tuple = (5.0, 10.0)\nDROPOUT_MIN_DURATION: int = 3\nDROPOUT_MAX_DURATION: int = 15\nDRIFT_MAGNITUDE_RANGE: tuple = (3.0, 6.0)\nDRIFT_MIN_DURATION: int = 20\nDRIFT_MAX_DURATION: int = 100\nLEVEL_SHIFT_MAGNITUDE_RANGE: tuple = (4.0, 8.0)\nLEVEL_SHIFT_MIN_DURATION: int = 30\nLEVEL_SHIFT_MAX_DURATION: int = 150\nN_SAMPLES_MIN: int = 20\nANOMALY_LABEL_NORMAL: int = 0\nANOMALY_LABEL_ANOMALY: int = 1\n\n\ndef generate_normal_signal(n_channels: int = N_CHANNELS_DEFAULT, n_samples: int = N_SAMPLES_DEFAULT, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Generates a synthetic multi-channel physiological telemetry signal composed of smooth, slow-varying sinusoidal components plus Gaussian noise, representing baseline normal physiology.\n\n    Returns a tuple (signal, labels) where:\n    - signal is a numpy float64 array of shape (n_channels, n_samples) representing the raw multi-channel telemetry. Each channel contains a superposition of two or three sine waves with random frequencies drawn uniformly from (0.005, 0.05) cycles/sample, random phases in [0, 2π), and channel-specific amplitudes drawn uniformly from (0.5, 2.0), plus zero-mean Gaussian noise with std SIGNAL_STD. The resulting signal has mean approximately SIGNAL_BASE_MEAN and std approximately SIGNAL_STD per channel.\n    - labels is a numpy int array of shape (n_samples,) where every element equals ANOMALY_LABEL_NORMAL (0), indicating no anomaly is present.\n\n    Parameters n_channels and n_samples must be positive integers. Two calls with the same seed produce identical output (deterministic via numpy.random.default_rng(seed)). Returns a tuple.\"\"\"\n    ...\n\n\ndef inject_anomalies(signal: np.ndarray, anomaly_types: list[str], n_anomalies: int = N_ANOMALIES_DEFAULT, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Injects synthetic anomalies of various types into a multi-channel signal at random positions, returning both the modified signal and an updated ground-truth label array.\n\n    The input signal is never mutated; a copy is returned. Returns a tuple (modified_signal, labels) where:\n    - modified_signal is a numpy float64 array of shape (n_channels, n_samples), identical to the input signal except at anomaly-affected sample positions where the anomaly type's transformation has been applied.\n    - labels is a numpy int array of shape (n_samples,). For each sample index, labels[i] equals ANOMALY_LABEL_ANOMALY (1) if sample i is affected by any injected anomaly, and ANOMALY_LABEL_NORMAL (0) otherwise.\n\n    Exactly n_anomalies anomalies are injected. Each anomaly is assigned to a uniformly random channel and a uniformly random starting sample position such that the full anomaly duration fits within the signal bounds. Each anomaly's type is chosen uniformly at random from the provided anomaly_types list. Anomalies may overlap in position but their labels are OR-ed.\n\n    Supported anomaly types and their effects on the selected channel and time range:\n    - 'spike': adds a large impulse (magnitude drawn uniformly from SPIKE_MAGNITUDE_RANGE) at a single sample position within the anomaly's duration window. Duration is 1 sample.\n    - 'dropout': replaces all samples in a contiguous window (duration drawn uniformly from DROPOUT_MIN_DURATION to DROPOUT_MAX_DURATION) with zeros.\n    - 'drift': adds a linearly increasing ramp over a window (duration drawn uniformly from DRIFT_MIN_DURATION to DRIFT_MAX_DURATION), reaching a total magnitude drawn uniformly from DRIFT_MAGNITUDE_RANGE at the end of the window.\n    - 'level_shift': adds a constant offset (magnitude drawn uniformly from LEVEL_SHIFT_MAGNITUDE_RANGE, random sign) over a contiguous window (duration drawn uniformly from LEVEL_SHIFT_MIN_DURATION to LEVEL_SHIFT_MAX_DURATION).\n\n    If anomaly_types is empty, no anomalies are injected; the returned signal equals the input copy and all labels are ANOMALY_LABEL_NORMAL. If n_anomalies is 0, the same applies. If n_samples (signal.shape[1]) is smaller than the maximum possible anomaly duration, only anomalies whose duration fits are injected (effective count may be less than n_anomalies). Two calls with the same signal shape, anomaly_types, n_anomalies and seed produce identical output (deterministic via numpy.random.default_rng(seed)). The returned tuple contains arrays with shapes (n_channels, n_samples) and (n_samples,) respectively.\"\"\"\n    ...\n",
-    "baseline_detector.py": "\"\"\"Implements a static per-channel rolling Z-score anomaly detector serving as the baseline method for comparison.\"\"\"\n\n\nimport numpy as np\nfrom parameters import Z_SCORE_THRESHOLD, ROLLING_WINDOW\n\n\nclass ZScoreDetector:\n    \"\"\"Per-channel rolling Z-score anomaly detector with strict-majority-vote aggregation across channels for multi-channel telemetry signals.\"\"\"\n    threshold: float\n    rolling_window: int\n    _rolling_mean: np.ndarray\n    _rolling_std: np.ndarray\n    _is_fitted: bool\n\n    def __init__(self, threshold: float=Z_SCORE_THRESHOLD, rolling_window: int=ROLLING_WINDOW):\n        \"\"\"Initialises the detector with a decision threshold and rolling window size. threshold is the absolute Z-score beyond which a sample is considered anomalous per channel. rolling_window is the number of samples used for computing rolling mean and standard deviation along the time axis. Both parameters are stored as public attributes for later inspection. Private attributes _rolling_mean, _rolling_std and _is_fitted are initialised to None/None/False respectively.\"\"\"\n        ...\n\n    def fit(self, signal: np.ndarray) -> None:\n        \"\"\"Computes and stores the rolling mean and rolling standard deviation for each channel along axis 1 (the time axis) of signal, which has shape (n_channels, n_samples). The resulting _rolling_mean and _rolling_std arrays each have shape (n_channels, n_samples). At each position t, the rolling statistics are computed over the preceding min(rolling_window, t) samples (indices max(0, t - rolling_window) to t - 1, excluding the current sample). For the very first sample (t=0), statistics are undefined and represented as NaN. For all positions t >= 1, statistics are computed over the available preceding samples (min_periods=1 behaviour). Sets _is_fitted to True. This method is designed for the fit-then-predict workflow on normal (anomaly-free) training data. Calling fit multiple times overwrites previously stored statistics.\"\"\"\n        ...\n\n    def predict(self, signal: np.ndarray) -> list[int]:\n        \"\"\"Returns a binary anomaly label list of length n_samples, where each element corresponds to one time step (column) of signal, which has shape (n_channels, n_samples). For each time step, a per-channel rolling Z-score is computed using the statistics stored by fit (computed along axis 1); if |z| > threshold in a given channel at that time step, that channel flags the sample. Positions where rolling statistics are NaN (only t=0) are treated as non-anomalous (z=0) for that channel. A strict-majority-vote rule aggregates across channels: if the number of channels flagging the sample is strictly greater than half of n_channels (i.e. flag_count > n_channels / 2) the sample is labelled 1 (anomaly), otherwise 0; a tie (exactly half the channels flagging) is not anomalous. If signal has a single channel, that channel's flag is used directly. The returned list contains only integer values 0 or 1 and has length equal to signal.shape[1]. Calling predict without a prior call to fit raises a RuntimeError.\"\"\"\n        ...\n",
-    "random_subspace_detector.py": "\"\"\"Implements the proposed random-subspace ensemble anomaly detector that trains one Z-score sub-detector per random channel subset and aggregates their binary predictions by strict-majority voting.\"\"\"\n\n\nimport numpy as np\nfrom baseline_detector import ZScoreDetector\nfrom parameters import Z_SCORE_THRESHOLD, ROLLING_WINDOW, N_ESTIMATORS, SUBSPACE_FRACTION\n\n\nclass RandomSubspaceDetector:\n    \"\"\"Random-subspace ensemble anomaly detector that trains multiple ZScoreDetector instances on random channel subsets and aggregates their binary predictions via strict-majority voting into a unified per-sample anomaly decision.\"\"\"\n    n_estimators: int\n    subspace_fraction: float\n    threshold: float\n    rolling_window: int\n    _rng: np.random.Generator\n    _subspaces: list[np.ndarray]\n    _sub_detectors: list[ZScoreDetector]\n    _is_fitted: bool\n\n    def __init__(self, n_estimators: int = N_ESTIMATORS, subspace_fraction: float = SUBSPACE_FRACTION, threshold: float = Z_SCORE_THRESHOLD, rolling_window: int = ROLLING_WINDOW):\n        \"\"\"Stores configuration parameters as public attributes for later inspection. n_estimators is the number of random channel subsets (ensemble size). subspace_fraction is the fraction of channels selected for each sub-detector (must be in (0, 1]; the number of channels per subspace is max(1, int(n_channels * subspace_fraction))). threshold and rolling_window are passed through to each ZScoreDetector sub-detector. The seed for the numpy Generator is set to 42 internally to ensure full reproducibility of subspace selection. Private attributes _subspaces, _sub_detectors are initialised to empty lists and _is_fitted is set to False. The same parameters always produce the same subspace selections.\"\"\"\n        ...\n\n    def fit(self, signal: np.ndarray) -> None:\n        \"\"\"Trains the ensemble on signal, a 2-D numpy array of shape (n_channels, n_samples) assumed to contain normal (anomaly-free) telemetry data. First, determines n_subspaces = max(1, int(n_channels * subspace_fraction)) channel indices per subspace. Then creates n_estimators random channel subsets by sampling n_subspaces distinct channel indices uniformly without replacement from the range [0, n_channels) for each estimator, using the internal numpy Generator (seeded at 42). The channel indices for each subspace are sorted in ascending order. Each subspace is stored as a 1-D integer numpy array of length n_subspaces. For each subspace, a ZScoreDetector is instantiated with the given threshold and rolling_window, then fitted on signal[channel_indices] (the rows of signal corresponding to the selected channels). The list of subspace index arrays is stored in _subspaces and the list of fitted ZScoreDetector instances in _sub_detectors. Sets _is_fitted to True. Calling fit multiple times overwrites all previously stored subspaces and sub-detectors.\"\"\"\n        ...\n\n    def predict(self, signal: np.ndarray) -> list[int]:\n        \"\"\"Returns a binary anomaly label list of length n_samples, where each element corresponds to one time step (column) of signal, which has shape (n_channels, n_samples). For each sub-detector in the ensemble, the corresponding channel subset of signal is extracted using the stored subspace indices and passed to that sub-detector's predict method, producing a list of 0/1 labels of length n_samples. These n_estimators prediction lists are stacked into a 2-D array of shape (n_estimators, n_samples). For each time step (column), a strict-majority vote is performed across all estimators: if the number of sub-detectors flagging the sample as anomalous is strictly greater than n_estimators // 2, the sample is labelled 1 (anomaly); otherwise it is labelled 0. A tie (exactly n_estimators // 2 sub-detectors flagging) is not anomalous. If the ensemble contains only one estimator, that estimator's prediction is used directly. The returned list contains only integer values 0 or 1 and has length equal to signal.shape[1]. Calling predict without a prior call to fit raises a RuntimeError.\"\"\"\n        ...\n",
-    "evaluator.py": "\"\"\"Computes detection metrics (precision_at_recall_90, f1_score, detection_rate) by matching predicted anomaly positions against ground-truth positions with a tolerance window.\"\"\"\n\n\nimport numpy as np\n\n\nRECALL_TARGET: float = 0.9\n_MATCHING_EPS: float = 1e-09\n\n\ndef _find_onsets(labels: np.ndarray) -> list[int]:\n    \"\"\"Finds anomaly onset positions in a binary label array. Each contiguous run of True values constitutes one anomaly episode; the onset is the index of the first True in that contiguous region. Returns a sorted list of integer onset positions. An all-False array yields an empty list.\"\"\"\n    ...\n\n\ndef _match_onsets(y_true_onsets: list[int], y_pred_onsets: list[int], tolerance: int) -> tuple[int, int, int]:\n    \"\"\"Matches predicted anomaly onset positions to ground-truth onset positions using a greedy one-to-one approach. For each predicted onset (in order), it is counted as a true positive if any unmatched ground-truth onset lies within ±tolerance of it. Returns a 3-tuple (true_positives: int, false_positives: int, false_negatives: int) where false_positives equals len(y_pred_onsets) - true_positives and false_negatives equals len(y_true_onsets) - true_positives. Both inputs empty yields (0, 0, 0).\"\"\"\n    ...\n\n\ndef _precision_at_recall_target(y_true_onsets: list[int], y_pred_onsets: list[int], tolerance: int, recall_target: float) -> float:\n    \"\"\"Computes precision at the highest-achievable recall that meets or exceeds the recall_target. Sorts predicted onsets by their absolute deviation from the nearest ground-truth onset (ascending) so that the best-matching predictions come first, then evaluates recall at each prefix length to find the smallest number of predictions achieving recall ≥ recall_target. Returns the precision (true_positives / total_predicted_at_that_count) at that count. Returns 0.0 if no prefix achieves the target recall. If y_true_onsets is empty: returns 1.0 if y_pred_onsets is also empty, else 0.0.\"\"\"\n    ...\n\n\ndef compute_metrics(y_true: np.ndarray, y_pred: np.ndarray, tolerance: int) -> dict:\n    \"\"\"Computes detection metrics by comparing a binary ground-truth label array y_true against a binary predicted label array y_pred, both 1-D integer arrays of 0s and 1s of the same length, with a tolerance window. Onset positions are extracted from each array by identifying contiguous runs of positive values (each run is one anomaly episode, its onset is the first index of the run). True and false positives/negatives are counted by matching onset positions with a ±tolerance window via greedy one-to-one matching. Returns a dict with exactly three keys: 'precision_at_recall_90' (float in [0,1], precision computed via _precision_at_recall_target at the minimum prediction count achieving recall ≥ 0.90, using the onset-based sweep), 'f1_score' (float in [0,1], harmonic mean of overall precision and overall recall at the single global operating point defined by the onset matching; 0.0 if both precision and recall are zero), 'detection_rate' (float in [0,1], fraction of ground-truth anomaly onsets successfully matched by at least one predicted onset within tolerance; 0.0 if y_true contains no anomaly onsets). Edge cases: if both arrays are all-zero all metrics are 0.0; if y_true is all-ones detection_rate reflects the matched fraction of all onsets within tolerance; the function never raises for arrays of length 0 or single-element arrays; y_true and y_pred must have the same length.\"\"\"\n    ...\n",
-    "experiment.py": "\"\"\"Orchestrates the full reproducible experiment: generates multi-channel physiological telemetry data, runs both the baseline Z-score and proposed random-subspace ensemble detectors across all factor-level conditions and repetitions with proper seed iteration, aggregates metrics and writes tidy results to results.csv.\"\"\"\n\n\nimport numpy as np\nimport pandas as pd\nimport parameters\nfrom parameters import N_CHANNELS, N_SAMPLES, ANOMALY_TYPES, RANDOM_SEEDS, REPETITIONS, N_ESTIMATORS, Z_SCORE_THRESHOLD, ROLLING_WINDOW, DETECTION_TOLERANCE, SUBSPACE_FRACTION_LEVELS, N_ANOMALIES_LEVELS, SMOKE_OVERRIDES\nfrom data_generator import generate_normal_signal, inject_anomalies\nfrom baseline_detector import ZScoreDetector\nfrom random_subspace_detector import RandomSubspaceDetector\nfrom evaluator import compute_metrics\n\n\nAGGREGATE_SETTING_KEY: str = \"\"\n\n\ndef run_experiment() -> None:\n    \"\"\"Runs the full reproducible anomaly-detection experiment and writes results.csv to the current working directory. Varies two experimental factors: subspace_fraction (from SUBSPACE_FRACTION_LEVELS, affecting only the random_subspace_ensemble detector) and n_anomalies (from N_ANOMALIES_LEVELS, affecting both detectors). All experiment parameters are read from the parameters module at runtime so that harness-applied SMOKE_OVERRIDES are respected. For every combination of factor levels (Cartesian product of subspace_fraction levels and n_anomalies levels), the function iterates over all seeds in RANDOM_SEEDS: for each seed it performs one trial. Per trial the function: (1) generates a synthetic normal multi-channel signal via generate_normal_signal(n_channels=N_CHANNELS, n_samples=N_SAMPLES, seed=seed) producing an anomaly-free training signal of shape (N_CHANNELS, N_SAMPLES); (2) injects n_anomalies anomalies of types from ANOMALY_TYPES into a copy of the normal signal via inject_anomalies(signal=normal_signal, anomaly_types=ANOMALY_TYPES, n_anomalies=n_anomalies, seed=seed), producing the test signal and its ground-truth label array labels; (3) fits ZScoreDetector(threshold=Z_SCORE_THRESHOLD, rolling_window=ROLLING_WINDOW) on normal_signal and calls predict on the test signal, recording method='z_score_detector'; (4) creates RandomSubspaceDetector(n_estimators=N_ESTIMATORS, subspace_fraction=subspace_fraction, threshold=Z_SCORE_THRESHOLD, rolling_window=ROLLING_WINDOW), fits it on normal_signal and calls predict on the test signal, recording method='random_subspace_ensemble'; (5) computes metrics via compute_metrics(y_true=labels, y_pred=np.array(predicted_labels), tolerance=DETECTION_TOLERANCE) for each method. Ground-truth labels are used exclusively as the y_true reference for the evaluator and are never used to tune detector parameters or thresholds. Each trial produces one row per metric per method with columns: method (str), metric (str), value (float), std_dev (float, set to np.nan for individual rows), n_runs (int, 1 for individual rows), setting (str). The setting column uses semicolon-separated key=value pairs with no spaces: 'n_anomalies=<val>' for z_score_detector rows (subspace_fraction is never included for z_score_detector since it has no such parameter), and 'subspace_fraction=<val>;n_anomalies=<val>' for random_subspace_ensemble rows. For every (method, metric) pair the function computes an aggregate row with setting=AGGREGATE_SETTING_KEY (empty string) by taking the mean across all individual-condition rows for that pair; std_dev is the sample standard deviation (ddof=1) and n_runs equals the number of contributing individual-condition rows. The rows (both individual and aggregate) are written to results.csv via DataFrame.to_csv with index=False, overwriting any previous file. The file always contains rows for exactly three metrics: 'precision_at_recall_90', 'f1_score', 'detection_rate', for exactly two methods: 'z_score_detector' and 'random_subspace_ensemble'. The function is idempotent: calling it again overwrites results.csv. SMOKE_OVERRIDES may be applied by the harness to the parameters module before this function executes; the function reads all parameter values from the parameters module namespace at runtime to respect such overrides.\"\"\"\n    ...\n",
-    "figures.py": "\"\"\"Reads results.csv produced by the experiment and generates publication-quality figures (bar comparisons, box plots of dispersion, factor-level sensitivity curves) saved into the figures directory.\"\"\"\n\n\nimport os\nfrom pathlib import Path\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nimport matplotlib.pyplot as plt\nimport seaborn as sns\n\n\ndef generate_figures() -> None:\n    \"\"\"Reads 'results.csv' from the workspace root and produces all publication-quality figures, saving them as PNG files into a 'figures/' directory (created if absent). The function takes no arguments. It produces the following figures: (1) 'comparison_bar.png' — a grouped bar chart comparing random_subspace_ensemble vs z_score_detector on all three aggregate metrics (precision_at_recall_90, f1_score, detection_rate), with error bars representing standard deviation across repetitions; aggregate rows (empty setting) only. (2) 'boxplot_dispersion.png' — box plots showing the distribution of precision_at_recall_90 across repetitions grouped by n_anomalies level for each method. For random_subspace_ensemble, precision_at_recall_90 values from all subspace_fraction levels within each n_anomalies group are pooled into a single box, isolating variability due to seeds and subspace draws at a fixed anomaly density. For z_score_detector, precision_at_recall_90 values for each n_anomalies level are shown directly (z_score_detector is invariant to subspace_fraction). This correctly illustrates dispersion within controlled factor conditions rather than mixing factor levels. (3) 'sensitivity_subspace_fraction.png' — a line plot of precision_at_recall_90 vs subspace_fraction levels for random_subspace_ensemble only, with separate lines for each n_anomalies level. z_score_detector is invariant to this factor and is not plotted. (4) 'sensitivity_n_anomalies.png' — a line plot of precision_at_recall_90 vs n_anomalies levels for each method, showing sensitivity to anomaly density. Both detectors are included since both vary with n_anomalies. Each figure uses a consistent colour palette, axis labels, title, and legend suitable for a master's thesis. The CSV is expected to have columns: method, metric, value, std_dev, n_runs, setting. Rows with an empty setting represent aggregate results; rows with a non-empty setting encode factor levels as semicolon-delimited key=value pairs (keys: subspace_fraction, n_anomalies). If results.csv is missing or empty the function raises a FileNotFoundError with a descriptive message. Returns None.\"\"\"\n    ...\n"
+    "parameters.py": "\"\"\"Central repository of all research parameters, experiment conditions, factor levels, and smoke-test overrides used across the project.\"\"\"\n\n\nN_CHANNELS: int = 8\nN_TIME_STEPS: int = 200\nN_NORMAL_SAMPLES: int = 300\nANOMALY_RATIO_LEVELS: list[float] = [0.01, 0.05, 0.1, 0.15, 0.2]\nANOMALY_TYPE_LEVELS: list[str] = ['point', 'drift', 'correlation']\nRANDOM_SEEDS: list[int] = [42, 123, 456, 789, 1024, 2048, 3072, 4096, 5120, 6144]\nN_REPETITIONS: int = 10\nN_SUBSPACES: int = 100\nSUBSPACE_FRACTION: float = 0.5\nIF_ESTIMATORS: int = 100\nIF_CONTAMINATION: float = 0.1\nCRAFTIIF_CONTAMINATION: float = 0.1\nZSCORE_THRESHOLD: float = 3.0\nZSCORE_WINDOW: int = 50\nSMOKE_N_CHANNELS: int = 4\nSMOKE_N_TIME_STEPS: int = 50\nSMOKE_N_NORMAL_SAMPLES: int = 60\nSMOKE_ANOMALY_RATIO_LEVELS: list[float] = [0.01, 0.1, 0.2]\nSMOKE_ANOMALY_TYPE_LEVELS: list[str] = ['point', 'drift', 'correlation']\nSMOKE_RANDOM_SEEDS: list[int] = [42]\nSMOKE_N_REPETITIONS: int = 2\nSMOKE_N_SUBSPACES: int = 10\nSMOKE_IF_ESTIMATORS: int = 10\nSMOKE_IF_CONTAMINATION: float = 0.2\nSMOKE_CRAFTIIF_CONTAMINATION: float = 0.1\nSMOKE_ZSCORE_WINDOW: int = 20\nSMOKE_OVERRIDES: dict[str, int | float] = {'N_CHANNELS': SMOKE_N_CHANNELS, 'N_TIME_STEPS': SMOKE_N_TIME_STEPS, 'N_NORMAL_SAMPLES': SMOKE_N_NORMAL_SAMPLES, 'ANOMALY_RATIO_LEVELS': SMOKE_ANOMALY_RATIO_LEVELS, 'ANOMALY_TYPE_LEVELS': SMOKE_ANOMALY_TYPE_LEVELS, 'RANDOM_SEEDS': SMOKE_RANDOM_SEEDS, 'N_REPETITIONS': SMOKE_N_REPETITIONS, 'N_SUBSPACES': SMOKE_N_SUBSPACES, 'SUBSPACE_FRACTION': SUBSPACE_FRACTION, 'IF_ESTIMATORS': SMOKE_IF_ESTIMATORS, 'IF_CONTAMINATION': SMOKE_IF_CONTAMINATION, 'CRAFTIIF_CONTAMINATION': SMOKE_CRAFTIIF_CONTAMINATION, 'ZSCORE_WINDOW': SMOKE_ZSCORE_WINDOW}\n",
+    "data_generator.py": "\"\"\"Generates synthetic multi-channel physiological telemetry with per-timestep anomaly labels and known anomaly locations for anomaly detection experiments.\"\"\"\n\n\nimport numpy as np\n\n\nANOMALY_TYPES: list[str] = ['point', 'drift', 'correlation']\n_NORMAL_MEAN_MIN: float = 50.0\n_NORMAL_MEAN_MAX: float = 150.0\n_NORMAL_STD_MIN: float = 5.0\n_NORMAL_STD_MAX: float = 20.0\n_POINT_ANOMALY_SIGMA_MIN: float = 3.0\n_POINT_ANOMALY_SIGMA_MAX: float = 8.0\n_DRIFT_MAGNITUDE_MIN: float = 2.0\n_DRIFT_MAGNITUDE_MAX: float = 5.0\n_CORRELATION_ANOMALY_SIGMA_MIN: float = 2.0\n_CORRELATION_ANOMALY_SIGMA_MAX: float = 6.0\n_CORRELATION_BLEND_WEIGHT_MIN: float = 0.5\n_CORRELATION_BLEND_WEIGHT_MAX: float = 1.0\n\n\ndef generate_dataset(n_channels: int, n_time_steps: int, n_normal_samples: int, anomaly_ratio: float, anomaly_type: str, rng: np.random.Generator) -> tuple[list[tuple[int, int, int]], list[int], list[tuple[int, ...]]]:\n    \"\"\"Generates synthetic multi-channel physiological telemetry with per-timestep anomaly labels.\n\n    Creates n_normal_samples baseline samples representing normal physiological signals across n_channels channels, each of length n_time_steps. Normal data is modelled as stationary Gaussian signals with channel-specific means (drawn uniformly from [_NORMAL_MEAN_MIN, _NORMAL_MEAN_MAX]) and standard deviations (drawn uniformly from [_NORMAL_STD_MIN, _NORMAL_STD_MAX]), with optional weak inter-channel correlation structure.\n\n    Then, approximately n_total_anomalies = int(n_normal_samples * anomaly_ratio / (1 + anomaly_ratio)) samples are randomly selected and contaminated according to anomaly_type, producing exactly n_total_samples = n_normal_samples + n_total_anomalies samples total. Each sample's time series is reshaped into n_time_steps observations of n_channels features (transposed from shape (n_channels, n_time_steps) to (n_time_steps, n_channels)), yielding a flat dataset of n_total_samples * n_time_steps observations.\n\n    Anomaly types:\n    - 'point': a single time step within the sample is replaced by a value drawn from N(channel_mean, channel_std * factor) where factor is drawn uniformly from [_POINT_ANOMALY_SIGMA_MIN, _POINT_ANOMALY_SIGMA_MAX]. The affected time step is chosen uniformly at random. Exactly one per-timestep label per anomalous sample is 1 (the anomalous time step), all others are 0.\n    - 'drift': a linear trend is added to one randomly chosen channel starting from a random time step to the end of the sample. The slope magnitude is drawn uniformly from [_DRIFT_MAGNITUDE_MIN, _DRIFT_MAGNITUDE_MAX] times the channel's standard deviation, with random sign. All time steps from the drift onset to the end of the sample receive label 1.\n    - 'correlation': the values of two randomly chosen distinct channels are blended together (one channel's values are replaced by a weighted combination of itself and the other channel with weight drawn uniformly from [_CORRELATION_BLEND_WEIGHT_MIN, _CORRELATION_BLEND_WEIGHT_MAX]) starting from a random time step to the end of the sample, breaking the normal inter-channel covariance structure. All time steps from the onset to the end of the sample receive label 1.\n\n    Returns a 3-tuple:\n      [0] data: list of tuples, each of shape (n_channels,) — flat observations of length n_total_samples * n_time_steps, each observation being a tuple of n_channels float64 values in feature-space order. The observations from one sample are contiguous in list order (sample-major ordering).\n      [1] labels: list of int, same length as data. Binary ground-truth labels per timestep: 1 for anomalous timesteps, 0 for normal.\n      [2] anomaly_locations: list of tuples, one entry per anomalous sample. Each tuple contains the flat indices (into data and labels) of all anomalous timesteps for that sample. Its length equals the number of anomalous samples. For anomaly_ratio=0.0 this is an empty list.\n\n    Edge cases:\n    - If anomaly_ratio is 0.0, no anomalies are injected; all labels are 0 and anomaly_locations is empty.\n    - If n_channels < 2 and anomaly_type is 'correlation', two channels cannot be chosen; the function raises ValueError.\n    - The anomaly_type parameter must be one of ANOMALY_TYPES ('point', 'drift', 'correlation'); raises ValueError otherwise.\n    - Two calls with the same rng state and identical arguments produce identical output.\n    - n_normal_samples must be a positive integer; raises ValueError otherwise.\"\"\"\n    ...\n",
+    "random_subspace_if.py": "\"\"\"Implements the proposed anomaly detector: an ensemble of Isolation Forest detectors each trained on a random subspace of channels, with averaged anomaly scoring.\"\"\"\n\n\nimport numpy as np\nfrom sklearn.ensemble import IsolationForest\n\n\nclass RandomSubspaceIF:\n    \"\"\"An ensemble of Isolation Forest detectors, each trained on a random subspace of feature channels, with anomaly scores computed as the mean negated score across all subspace detectors so that higher values indicate stronger anomaly evidence.\"\"\"\n    n_subspaces: int\n    subspace_fraction: float\n    n_estimators: int\n    contamination: float\n    random_state: int\n\n    def __init__(self, n_subspaces: int, subspace_fraction: float, n_estimators: int, contamination: float, random_state: int) -> None:\n        \"\"\"Initializes the ensemble with the specified hyperparameters. n_subspaces is the number of random subspace detectors in the ensemble. subspace_fraction is the proportion of channels each subspace detector sees (a float in (0, 1]). n_estimators is the number of trees in each individual Isolation Forest. contamination is the expected proportion of anomalies passed to each Isolation Forest. random_state is the integer seed for reproducibility.\"\"\"\n        ...\n\n    def fit(self, train_data: np.ndarray) -> None:\n        \"\"\"Trains all subspace detectors. train_data is a 2D numpy array of shape (n_samples, n_channels) containing normal (or mostly normal) training data. For each of the n_subspaces detectors, a random subset of n_channels * subspace_fraction channels is selected (without replacement) and a separate IsolationForest is fitted on that channel subset. Two internal lists are populated: one storing each IsolationForest instance and one storing the column indices of the channels it was trained on. Raises ValueError if train_data is not 2D or has fewer samples than n_estimators. After calling fit, subsequent calls to score or predict operate on the fitted state.\"\"\"\n        ...\n\n    def score(self, test_data: np.ndarray) -> list[float]:\n        \"\"\"Computes anomaly scores for each sample in test_data. test_data is a 2D numpy array of shape (n_samples, n_channels). Returns a list of length n_samples where each element is a float anomaly score such that higher values indicate stronger evidence of anomaly, consistent with the project-wide convention used by ZScoreBaseline and CRAFTIIFBaseline. The score for each sample is computed by negating the sklearn IsolationForest.score_samples output (so that the original more-negative = more-anomalous mapping is inverted to higher = more anomalous) and then averaging the negated scores across all subspace detectors, where each detector only sees the channel subset it was trained on. Raises RuntimeError if fit has not been called. Returns an empty list if test_data has zero rows.\"\"\"\n        ...\n\n    def predict(self, test_data: np.ndarray, threshold: float) -> list[int]:\n        \"\"\"Produces binary anomaly labels by comparing anomaly scores to a given threshold. test_data is a 2D numpy array of shape (n_samples, n_channels); threshold is a float. First calls score to obtain anomaly scores (higher means more anomalous), then returns a list of length n_samples of integers: 1 for anomalous samples (score >= threshold) and 0 for normal samples (score < threshold), matching the 0/1 convention used by ZScoreBaseline and CRAFTIIFBaseline so that all detectors return consistent labels comparable to ground-truth binary vectors. Raises RuntimeError if fit has not been called. Returns an empty list if test_data has zero rows.\"\"\"\n        ...\n",
+    "zscore_baseline.py": "\"\"\"Implements a univariate Z-score anomaly detector applied per channel with max-aggregation across channels as a baseline method.\"\"\"\n\n\nimport numpy as np\n\n_STD_EPS = 1e-8\n\n\nclass ZScoreBaseline:\n    \"\"\"A univariate Z-score anomaly detector that computes per-channel mean and standard deviation from training data and aggregates via max absolute Z-score across channels.\"\"\"\n    threshold: float\n    window: int\n\n    def __init__(self, threshold: float, window: int) -> None:\n        \"\"\"Initialize the Z-score baseline detector. Stores the threshold value and the window parameter. threshold is the Z-score cutoff for flagging anomalies; window is accepted for interface consistency but per-channel global statistics are used for scoring.\"\"\"\n        ...\n\n    def fit(self, train_data: np.ndarray) -> None:\n        \"\"\"Compute per-channel mean and standard deviation from the training data for use during scoring. train_data has shape (n_samples, n_channels). After fitting, internal statistics (per-channel mean and std) are stored and used by score(). If a channel has zero standard deviation, it is replaced by a small constant to avoid division by zero. Calling fit multiple times overwrites previous statistics.\"\"\"\n        ...\n\n    def score(self, test_data: np.ndarray) -> list[float]:\n        \"\"\"Compute anomaly scores for each time step in test_data using per-channel Z-scores with max-aggregation. test_data has shape (n_samples, n_channels). For each channel, the Z-score at time t is computed as (x_t - channel_mean) / channel_std using the global statistics from fit(). The final score at each time step is the maximum absolute Z-score across all channels. Returns a list of floats of length n_samples, where each value is in [0, +inf). Higher values indicate stronger anomaly evidence. Requires fit() to have been called first; raises RuntimeError otherwise.\"\"\"\n        ...\n\n    def predict(self, test_data: np.ndarray, threshold: float | None = None) -> list[int]:\n        \"\"\"Predict anomaly labels for each time step in test_data by comparing scores against the threshold. test_data has shape (n_samples, n_channels). Computes scores via score(), then labels each time step as 1 if its score exceeds the threshold, 0 otherwise. Returns a list of ints (0 or 1) of length n_samples. If threshold is None, the instance-level self.threshold is used; otherwise the provided threshold overrides it.\"\"\"\n        ...\n",
+    "craftiif_baseline.py": "\"\"\"Simplified reimplementation of the CRAFTIIF baseline: cross-resolution random-projection features fed into structured Isolation Forests with adaptive threshold calibration.\"\"\"\n\n\nimport numpy as np\nfrom sklearn.ensemble import IsolationForest\n\n\nclass CRAFTIIFBaseline:\n    \"\"\"Simplified CRAFTIIF baseline that generates cross-resolution random-projection features at multiple temporal resolutions, trains structured Isolation Forest detectors, and aggregates anomaly scores with adaptive threshold calibration.\"\"\"\n    n_projections: int\n    n_estimators: int\n    contamination: float\n    random_state: int\n\n    def __init__(self, n_projections: int, n_estimators: int, contamination: float, random_state: int) -> None:\n        \"\"\"Initializes the CRAFTIIF baseline. n_projections is the number of random projection feature vectors generated per resolution. n_estimators is the number of Isolation Forest trees per structured detector. contamination is the expected proportion of anomalies in training data (float in (0, 0.5)). random_state is the integer seed for reproducible projection matrices and forest construction; the same seed produces identical projections and forests.\"\"\"\n        ...\n\n    def fit(self, train_data: np.ndarray) -> None:\n        \"\"\"Fits the CRAFTIIF model on train_data of shape (n_train, n_channels). Stores channel-wise mean and standard deviation for normalization, generates n_projections random projection vectors per temporal resolution, builds structured Isolation Forests on the projected training features, and computes an adaptive threshold from the distribution of training scores. Must be called before score or predict. train_data is assumed anomaly-free or low-contamination; no ground-truth labels are used.\"\"\"\n        ...\n\n    def score(self, test_data: np.ndarray) -> list[float]:\n        \"\"\"Returns a list of float anomaly scores for each sample in test_data (shape (n_test, n_channels)), where higher values indicate stronger anomaly evidence. Scores are computed by projecting normalized test data through all resolution-specific random projections, scoring with each structured Isolation Forest, and averaging across all detectors. Raises RuntimeError if fit has not been called. Returns an empty list for empty input.\"\"\"\n        ...\n\n    def predict(self, test_data: np.ndarray, threshold: float) -> list[int]:\n        \"\"\"Returns a list of integer binary anomaly labels for each sample in test_data: 1 for anomaly (score >= threshold), 0 for normal (score < threshold). Calls score internally. Raises RuntimeError if fit has not been called. Returns an empty list for empty input.\"\"\"\n        ...\n",
+    "evaluator.py": "\"\"\"Computes anomaly detection metrics (F1-score at the optimal threshold, AUC-PR, precision, and recall at that threshold) from binary ground-truth labels and continuous detector scores following the higher-is-more-anomalous convention.\"\"\"\n\n\nimport numpy as np\nfrom sklearn.metrics import precision_recall_curve, average_precision_score\n\n\ndef compute_metrics(y_true: np.ndarray, y_scores: np.ndarray) -> dict:\n    \"\"\"Computes four anomaly-detection metrics from binary ground-truth labels and continuous anomaly scores, returning them in a single dict.\n\n    All detectors (RandomSubspaceIF, ZScoreBaseline, CRAFTIIFBaseline) follow the convention that higher score values indicate stronger evidence of anomaly. Callers must ensure scores conform to this convention before calling this function.\n\n    Parameters:\n      y_true – 1-D integer array of shape (n_samples,) with binary labels: 0 for normal samples, 1 for anomalous samples.\n      y_scores – 1-D float array of shape (n_samples,) of continuous anomaly scores produced by a detector; higher values indicate stronger evidence of anomaly. A sample is predicted anomalous when y_scores[i] >= threshold.\n\n    Returns:\n      A dict with exactly four keys:\n        'f1' (float): F1-score evaluated at the threshold that maximises it over the precision-recall curve. The optimal threshold is found by sweeping all cut-points on the PR curve. If no threshold yields a positive F1 (e.g. all normal predictions), this is 0.0.\n        'auc_pr' (float): Area under the precision-recall curve, computed via average_precision_score. Ranges in [0, 1]; 1.0 indicates perfect ranking of anomalies above normals.\n        'precision' (float): Precision at the same optimal-F1 threshold as the 'f1' value. Ranges in [0, 1].\n        'recall' (float): Recall at the same optimal-F1 threshold. Ranges in [0, 1].\n\n    The optimal threshold is selected as the precision-recall curve cut-point that maximises the harmonic mean of precision and recall. When multiple thresholds yield the same maximum F1, the first encountered (in sklearn's convention, i.e. the one with the higher recall) is chosen. Precision, recall, and F1 at that threshold are consistent with each other.\n\n    Edge cases:\n      - If y_true contains only one class (all zeros or all ones), average_precision_score still returns a value; precision, recall, and F1 at the optimal threshold are computed over whatever labels exist and may be 0.0 where undefined.\n      - If both arrays are empty (length 0), all metric values are 0.0.\n      - If y_scores contains NaN values, those positions are treated by sklearn's PR curve computation; callers should clean data before calling.\n\n    The function is deterministic: the same inputs always produce the same output. It does not modify its inputs.\"\"\"\n    ...\n",
+    "experiment_runner.py": "\"\"\"Orchestrates the full anomaly-detection experiment: iterates over the full Cartesian product of all factor levels (anomaly_ratio × anomaly_type), repetitions, and detector methods, evaluates each detector on synthetic telemetry data, and writes aggregated results to results.csv.\"\"\"\n\n\nimport os\nimport numpy as np\nimport pandas as pd\nfrom itertools import product\nfrom parameters import N_CHANNELS, N_TIME_STEPS, N_NORMAL_SAMPLES, ANOMALY_RATIO_LEVELS, ANOMALY_TYPE_LEVELS, RANDOM_SEEDS, N_REPETITIONS, N_SUBSPACES, SUBSPACE_FRACTION, IF_ESTIMATORS, IF_CONTAMINATION, CRAFTIIF_CONTAMINATION, ZSCORE_THRESHOLD, ZSCORE_WINDOW, SMOKE_OVERRIDES\nfrom data_generator import generate_dataset\nfrom random_subspace_if import RandomSubspaceIF\nfrom zscore_baseline import ZScoreBaseline\nfrom craftiif_baseline import CRAFTIIFBaseline\nfrom evaluator import compute_metrics\n\n\nRESULTS_FILE: str = 'results.csv'\n\n\ndef run_experiment() -> None:\n    \"\"\"Runs the full experiment and writes results to 'results.csv' in the current working directory.\n\n    Before iterating, the function checks whether the environment variable 'SMOKE_TEST' is set to '1'. If so, it imports the parameters module and applies every entry of SMOKE_OVERRIDES as an attribute on that module, replacing each full workload constant with its smaller smoke counterpart (e.g. N_CHANNELS becomes SMOKE_N_CHANNELS, N_REPETITIONS becomes SMOKE_N_REPETITIONS). After the overrides are applied, the function re-reads all experiment parameters from the parameters module so that every downstream constant reflects the active configuration. If SMOKE_TEST is not set (or set to any value other than '1'), full-scale parameters are used unchanged.\n\n    The experiment iterates over the full Cartesian product of ANOMALY_RATIO_LEVELS x ANOMALY_TYPE_LEVELS using itertools.product, ensuring every combination of anomaly ratio and anomaly type is evaluated. For each such condition, it iterates over every seed in RANDOM_SEEDS and every repetition index in range(N_REPETITIONS), producing N_REPETITIONS * len(RANDOM_SEEDS) trials per condition. A unique np.random.Generator is seeded deterministically from the pair (seed, repetition_index) for each trial.\n\n    For each trial:\n    1. Calls generate_dataset with the current parameter values (N_CHANNELS, N_TIME_STEPS, N_NORMAL_SAMPLES) and the current condition's anomaly_ratio and anomaly_type, obtaining data of shape (n_total_samples, n_channels, n_time_steps), binary labels of shape (n_total_samples,) with values 0 (normal) or 1 (anomalous), and an anomaly_types list.\n    2. Splits the generated dataset into a training subset and a test subset using the ground-truth labels:\n       - train_data is obtained by selecting the rows of data where the label is 0 (normal samples only), yielding a 3-D array of shape (n_train, n_channels, n_time_steps).\n       - test_data is the full 3-D data array of shape (n_total_samples, n_channels, n_time_steps).\n       - test_labels is the full ground-truth labels array.\n       Both the training subset and the test subset are then reduced to sample-level 2-D feature vectors of shape (n_samples, n_channels) by computing the mean over the time axis (axis=2). This collapses the temporal dimension while preserving the physiological channel dimension.\n    3. Instantiates and fits each of the three detector methods on the normal-only training features (n_train, n_channels):\n       - 'random_subspace_if': RandomSubspaceIF parameterised by N_SUBSPACES, SUBSPACE_FRACTION, IF_ESTIMATORS, IF_CONTAMINATION, and a random_state derived from the current seed.\n       - 'zscore_baseline': ZScoreBaseline parameterised by ZSCORE_THRESHOLD and ZSCORE_WINDOW.\n       - 'craftiif_baseline': CRAFTIIFBaseline parameterised by N_SUBSPACES (as n_projections), IF_ESTIMATORS, CRAFTIIF_CONTAMINATION, and a random_state derived from the current seed.\n       Fitting on normal-only training data ensures that ZScoreBaseline per-channel statistics are not inflated by anomalous samples, and that CRAFTIIFBaseline training data satisfies its anomaly-free assumption.\n    4. Computes per-sample anomaly scores on the full test features (n_total_samples, n_channels) for each method. For RandomSubspaceIF, whose scores follow the sklearn IsolationForest convention (more negative means more anomalous), the scores are negated (multiplied by -1) so that higher values consistently indicate stronger anomaly evidence. For ZScoreBaseline and CRAFTIIFBaseline, scores already follow the higher-is-more-anomalous convention and are used directly.\n    5. Calls compute_metrics with the ground-truth binary labels (int8 array of shape (n_total_samples,)) and the aligned anomaly score array (float64 array of shape (n_total_samples,)), obtaining four metrics: 'f1', 'auc_pr', 'precision', 'recall'.\n\n    After all trials are complete, results are aggregated. For each unique triple of (method, metric, setting_string) the following statistics are computed across all trials for that condition:\n      - value: the median of the metric across all trials\n      - std_dev: the inter-quartile range (Q3 - Q1, computed via numpy.percentile at percentiles 75 and 25); 0.0 if only one trial\n      - n_runs: the total number of trials contributing to this row\n    Additionally, aggregate rows (with empty setting) are computed by pooling all trials across all conditions for each (method, metric) pair, using the same median and IQR aggregation.\n\n    The output file 'results.csv' contains tidy rows with columns:\n      method (str) -- one of 'random_subspace_if', 'zscore_baseline', 'craftiif_baseline'\n      metric (str) -- one of 'f1', 'auc_pr', 'precision', 'recall'\n      value (float) -- the median metric value across repetitions for this method, metric, and condition\n      std_dev (float) -- the IQR (Q3 - Q1) of the metric across repetitions; 0.0 if only one repetition\n      n_runs (int) -- the number of trials contributing to this row\n      setting (str) -- semicolon-separated key=value pairs describing the experimental conditions: 'anomaly_ratio=<float>;anomaly_type=<str>'. Keys are sorted alphabetically by key name. Aggregate rows have an empty string for setting.\n\n    Conditions varied and their setting keys: anomaly_ratio (float), anomaly_type (str). The hypothesis compares method='random_subspace_if' against baseline='zscore_baseline' on metric='f1', where a higher value for the method indicates better performance. Every metric named in the thesis ('f1', 'auc_pr', 'precision', 'recall') is measured for all three methods.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Reads results.csv and generates publication-quality figures (F1 comparison, AUC-PR comparison, per-anomaly-type breakdown, variability plots) into figures/.\"\"\"\n\n\nimport os\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\n\n\ndef plot_figures() -> None:\n    \"\"\"Reads results.csv from the current working directory and generates publication-quality figures into a figures/ directory. Creates results.csv error with a clear message if the file does not exist. Generates the following figures: (1) fig_f1_comparison.png: boxplot comparing F1 scores across methods (random_subspace_if, zscore_baseline, craftiif_baseline) aggregated over all conditions, showing median, IQR, and individual repetition points; (2) fig_auc_pr_comparison.png: boxplot comparing AUC-PR scores across the same three methods with identical styling; (3) fig_anomaly_type_breakdown.png: grouped bar chart or heatmap of mean F1 per method per anomaly_type condition (point, drift, correlation), revealing which anomaly types favour which detector; (4) fig_variability.png: boxplots or violin plots showing the spread (IQR, whiskers, outliers) of F1 and AUC-PR for each method across all repetitions and conditions, highlighting stability differences. Each figure is saved as a PNG file with dpi=150, appropriate axis labels, titles, and legends. Uses a consistent seaborn style. The figures directory is created if it does not already exist. All plotting is deterministic given the same input data.\"\"\"\n    ...\n"
   },
   "literature_recon": {
     "citation_source": "arxiv",
@@ -156,8 +162,6 @@
       "ozbek2026robustness",
       "zhang2025encodethende",
       "harar2019robust",
-      "asres2024data",
-      "wang2015robust",
       "hu2022robust",
       "masakuna2024impact",
       "lee2022robust",
@@ -166,10 +170,20 @@
       "shreekumar2026picvae",
       "zhou2026compact",
       "riveiros2026detectabilit",
-      "pietron2023adnev",
-      "naser2024spinex",
-      "zaman2026shieldids"
+      "xu2022deep",
+      "smits2026craftiif",
+      "hermary2026evaluating",
+      "shao2020dimensionles",
+      "islam2026benchmarking"
     ]
+  },
+  "research_direction": {
+    "title": "Komitet losowych podprzestrzeni Isolection Forest z adaptacyjną agregacją odchylenia vs. jednowymiarowy detektor wartości Z w detekcji anomalii wielokanałowej telemetrii fizjologicznej",
+    "builds_on": "smits2026craftiif",
+    "gap": "smits2026craftiif stosuje losowe podprzestrzenie cech w Isolation Forest, ale nie odnosi się do telemetrii fizjologicznej i nie porównuje z prostym statycznym punktowym punktem odniesienia (z-score). xu2022deep i harar2019robust używają Isolation Forest bez mechanizmu podprzestrzeni. Żaden ze stanów",
+    "proposal": "1. Implementacja uproszczonego komitety losowych podprzestrzeni Isolation Forest: B losowych losowych losowań podzbiorów kanałów, każdy detektor Isolation Forest (sklearn.ensemble.IsolationForest) trenowany na losowanych podprzestrzeniach; ocena niebezpieczeństwa jako średnia znormalizowana odległoś",
+    "hypothesis": "Komitet podprzestrzeni Isolection Forest przekroczy jednowymiarowy detektor wartości Z w wykrywaniu anomalii wielokanałowych, szczególnie anomali跨kanołowych (widocznych tylko w korelacji kanałów) i przy zanieczyszczonych danych treningowych, przy zachowaniu porównywalnej czułości na anomalie jednost",
+    "metric": "F1-score (przy optymalnym progu) oraz AUC-PR (area under precision-recall curve), raportowane jako mediana z ≥10 powtórzeń z IQR."
   },
   "thesis_type": "magisterska",
   "template_name": "thesis_plodz",
@@ -179,138 +193,138 @@
       {
         "index": 1,
         "title": "Wprowadzenie",
-        "focus": "Problem detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza badawcza, zakres i ograniczenia, struktura pracy",
+        "focus": "Motywacja problemu detekcji anomalii w telemetrii fizjologicznej, cel pracy, teza, zakres badawczy i struktura pracy.",
         "role": "introduction",
         "sections": [
           {
-            "title": "Kontekst i motywacja problemu",
-            "focus": "Znaczenie monitoringu fizjologicznego, wyzwania związane z wielokanałową telemetrią i wykrywaniem anomalii w czasie rzeczywistym"
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie detekcji anomalii w monitorowaniu fizjologicznym, problemy wielokanałowej telemetrii, wyzwania odporności."
           },
           {
-            "title": "Cel pracy i teza badawcza",
-            "focus": "Sformułowanie tezy o przewadze komitetów losowych podprzestrzeni nad detektorem Z-score, kryterium sukcesu i metryki oceny"
+            "title": "Cel i teza pracy",
+            "focus": "Sformułowanie celu badawczego, teza o przewadze komitetu podprzestrzeni nad detektorem Z, kryterium sukcesu (F1-score)."
           },
           {
-            "title": "Zakres i ograniczenia badań",
-            "focus": "Syntetyczne dane, brak zewnętrznych zbiorów, typy anomalii, parametry eksperymentu i czynniki zmienności"
-          },
-          {
-            "title": "Struktura pracy",
-            "focus": "Krótki przegląd rozdziałów i logicznych powiązań między nimi"
+            "title": "Zakres i metodologia",
+            "focus": "Zakres przedmiotowy, syntetyczne dane, powtarzalny eksperyment, planowane struktura pracy."
           }
         ]
       },
       {
         "index": 2,
         "title": "Przegląd metod detekcji anomalii",
-        "focus": "Stan wiedzy na temat metod detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej, w tym podejścia komitetowe i podprzestrzeniowe",
+        "focus": "Stan wiedzy z zakresu detekcji anomalii w szeregach czasowych i telemetrii wielokanałowej, z naciskiem na metody podprzestrzeniowe i statystyczne.",
         "role": "literature",
         "sections": [
           {
             "title": "Metody detekcji anomalii w szeregach czasowych",
-            "focus": "Klasyfikacja metod (statystyczne, rekonstrukcyjne, areułowe), analiza literatury przeglądowej i kluczowych prac"
+            "focus": "Klasyfikacja metod: statystyczne, rekonstrukcyjne, izolacyjne; wady i zalety w kontekście telemetrii."
           },
           {
-            "title": "Detekcja anomalii w telemetrii wielokanałowej",
-            "focus": "Wyzwania wielokanałowe, istniejące podejścia (EncDec-AD, autoenkodery, modele hybrydowe) i ich ograniczenia dla fizjologii"
+            "title": "Detekcja anomalii w danych wielokanałowych",
+            "focus": "Specyfika wielokanałowa: korelacje między kanałami, anomalie skoordynowane, wyzwania wymiarowości."
           },
           {
-            "title": "Komitety losowych podprzestrzeni w uczeniu maszynowym",
-            "focus": "Zasada losowych podprzestrzeni, Feature Bagging, zastosowania w detekcji anomalii i zalety podejścia ensemble"
+            "title": "Komitety losowych podprzestrzeni",
+            "focus": "Zasada Random Subspace, Isolation Forest, warianty ensemble, zastosowania w detekcji anomalii, w tym CRAFTIIF."
           },
           {
-            "title": "Odporność detektorów anomalii",
-            "focus": "Wpływ zanieczyszczenia danych treningowych, rozrzutu wzorców i parametrów na skuteczność, luka badawcza"
+            "title": "Odporność detektorów na zanieczyszczone dane",
+            "focus": "Wpływ kontaminacji danych treningowych na skuteczność, podejścia robust, luka w badaniach."
+          },
+          {
+            "title": "Porównanie z istniejącymi rozwiązaniami i luka badawcza",
+            "focus": "Analiza istniejących podejść (CRAFTIIF, Deep IF, RADTD), brak porównań z prostymi statystycznymi, luka jaką wypełnia niniejsza praca."
           }
         ]
       },
       {
         "index": 3,
-        "title": "Metodyka badań",
-        "focus": "Opis proponowanej metody (komitet losowych podprzestrzeni), detektora bazowego (Z-score), generowania danych syntetycznych i protokołu ewaluacji",
+        "title": "Metodyka badania",
+        "focus": "Opis proponowanej metody (komitet podprzestrzeni IF), metod bazowych (Z-score i CRAFTIIF), generatora danych syntetycznych i protokołu ewaluacji.",
         "role": "method",
         "sections": [
           {
-            "title": "Generowanie syntetycznych danych telemetrii fizjologicznej",
-            "focus": "Model wielokanałowego sygnału fizjologicznego, typy i parametry wstrzykiwanych anomalii, generowanie powtarzalne z ziarnem losowym"
+            "title": "Propozycja: komitet losowych podprzestrzeni Isolation Forest",
+            "focus": "Architektura komitetu, losowe podprzestrzenie kanałów, uczenie i agregacja scoringów, parametry."
           },
           {
-            "title": "Detektor bazowy: jedowymiarowa wartość Z",
-            "focus": "Formuła, okna kroczne, próg decyzyjny, reguła głosowania między kanałami i uzasadnienie wyboru"
+            "title": "Metody bazowe: detektor wartości Z i CRAFTIIF",
+            "focus": "Zasada dziaania Z-score z agregacją maks; uproszczona reimplementacja CRAFTIIF z losowymi projekcjami i adaptacyjnym progiem."
           },
           {
-            "title": "Proponowana metoda: komitet losowych podprzestrzeni",
-            "focus": "Algorytm losowego podprzestrzeniowania kanałów, budowa komitetu, procedura głosowania i decyzyjność agregowana"
+            "title": "Generator syntetycznych danych telemetrii fizjologicznej",
+            "focus": "Model kanałów fizjologicznych, typy anomali (punktowa, dryf, korelacyjna), kontrola ratio anomali."
           },
           {
-            "title": "Metryki ewaluacyjne",
-            "focus": "Precision@Recall≥0.90, F1, detection rate — definicje, uzasadnienie wyboru i związek z kryterium sukcesu"
+            "title": "Protokół eksperymentalny i metryki ewaluacyjne",
+            "focus": "Powtórzenia, ziarna losowości, warstwy warunków, metryki F1 i AUC-PR, procedura optymalizacji progu."
           },
           {
-            "title": "Protokół eksperymentu",
-            "focus": "Czynniki zmienności (udział podprzestrzeni, liczba anomalii), powtórzenia, ziarna losowości, agregacja wyników i zapis do results.csv"
+            "title": "Narzędzia implementacyjne",
+            "focus": "Biblioteki (scikit-learn, NumPy, Pandas), struktura modułowa kodu, testy jednostkowe."
           }
         ]
       },
       {
         "index": 4,
         "title": "Wyniki eksperymentów",
-        "focus": "Prezentacja i analiza wyników eksperymentu: tabele, wykresy, porównanie metod, rozrzut między powtórzeniami i wpływ czynników",
+        "focus": "Prezentacja i analiza wyników eksperymentalnych: porównanie metod, wpływ warunków, rozrzut między powtórzeniami.",
         "role": "experiments",
         "sections": [
           {
-            "title": "Wyniki zagregowane porównujące metody",
-            "focus": "Tabela i wykres głównego porównania precision@recall, F1 i detection rate między oboma detektorami"
+            "title": "Przebieg eksperymentu i konfiguracja",
+            "focus": "Rzeczywista konfiguracja: liczba kanałów, próbek, poziomów anomali, powtórzeń, ziaren."
           },
           {
-            "title": "Analiza rozrzutu wyników między powtórzeniami",
-            "focus": "Wariancja i odchylenie standardowe, stabilność komitetu vs detektora Z-score, wykresy pudełkowe"
+            "title": "Wyniki podstawowe: porównanie F1 i AUC-PR",
+            "focus": "Tabele i wykresy głównego porównania trzech metod, mediana i IQR, statystyczna istotność różnicy."
           },
           {
-            "title": "Wpływ udziału podprzestrzeni na skuteczność",
-            "focus": "Jak zmienia się precision przy różnych wartościach udziału podprzestrzeni, analiza wrażliwości"
+            "title": "Wyniki wg typów anomalii",
+            "focus": "Analiza osobno dla anomalii punktowej, dryfu i korelacyjnej, wykresy per typ."
           },
           {
-            "title": "Wpływ liczby anomalii na skuteczność",
-            "focus": "Zależność metryk od gęstości anomalii, analiza odporności na różny poziom zanieczyszczenia"
+            "title": "Wpływ liczby podprzestrzeni na skuteczność",
+            "focus": "Analiza wrażliwości na liczbę detektorów w komitecie, punkt nasycenia."
+          },
+          {
+            "title": "Rozrzut wyników między powtórzeniami",
+            "focus": "Stabilność wszystkich trzech metod, boxploty, interpretacja zmienności."
           }
         ]
       },
       {
         "index": 5,
         "title": "Wnioski i kierunki dalszych badań",
-        "focus": "Konkluzje względem tezy, ograniczenia badań, praktyczne implikacje i propozycje rozszerzeń",
+        "focus": "Odniesienie do tezy, interpretacja wyników, ograniczenia, pomysły na rozwinięcie.",
         "role": "conclusions",
         "sections": [
           {
             "title": "Weryfikacja tezy badawczej",
-            "focus": "Odpowiedź na pytanie, czy komitet losowych podprzestrzeni przewyższa detektor Z-score wg kryterium precision@recall, status hipotezy"
+            "focus": "Czy komitet podprzestrzeni przekroczył Z-score w F1? Podsumowanie dowodów."
           },
           {
-            "title": "Ograniczenia badań",
-            "focus": "Syntetyczny charakter danych, zakres typów anomalii, ograniczenia obliczeniowe i skalowalność"
+            "title": "Ograniczenia badania",
+            "focus": "Ograniczenia syntetycznych danych, zakresu typów anomalii, skalowalności, single-threshold."
           },
           {
             "title": "Kierunki dalszych badań",
-            "focus": "Rozszerzenie o rzeczywiste dane, adaptacyjne podprzestrzenie, integracja z modelami głębiokowymi, praktyczne wdrożenia"
+            "focus": "Rozszerzenie o inne ensemble, adaptacyjne progi, testy na realnych danych, dynamiczne podprzestrzenie."
           }
         ]
       }
     ]
   },
   "critic_warnings": {
-    "data_generator.py": [
-      "PLAN_CRITIC [data_generator.py]: N_CHANNELS_DEFAULT (8), N_SAMPLES_DEFAULT (2000) and N_ANOMALIES_DEFAULT (20) are hardcoded and match parameters.py's N_CHANNELS, N_SAMPLES and N_ANOMALIES. These duplicate values must be kept in sync if parameters.py is updated. Fix: Import N_CHANNELS, N_SAMPLES and N_ANOMALIES from parameters.py (which is already declared as a dependency) and use them as the default argument values instead of defining redundant constants.",
-      "PLAN_CRITIC [data_generator.py:inject_anomalies]: The docstring describes 'spike' as having a duration window of 1 sample, making it a single-point anomaly, while the other three types span contiguous windows of many samples. When combined with DETECTION_TOLERANCE (5) in the evaluator, spike anomalies may receive disproportionately generous label expansion relative to their actual duration. Fix: Consider documenting or defining a minimum duration of 2–3 samples for spike anomalies so that the evaluation tolerance is proportionally applied, or clarify in the docstring how spike labels interact with the tolerance window."
+    "zscore_baseline.py": [
+      "PLAN_CRITIC [zscore_baseline.py:ZScoreBaseline.predict]: The __init__ stores an instance-level `threshold` attribute, yet `predict` requires the caller to pass `threshold` explicitly and the docstring states the parameter 'overrides the instance-level threshold'. The stored attribute is never consumed by any method, making it effectively dead state. Additionally, the outline signature `ZScoreBaseline.predict(test_data, threshold)` makes `threshold` a required positional argument, so the instance attribute has no practical use path. Fix: Either (a) give the `threshold` parameter of `predict` a default value of `None` so the instance-level `self.threshold` is used when no override is provided, or (b) document clearly in `__init__` that `self.threshold` is only a reference/config value and is not consumed internally. Option (a) is more consistent. Change together: [zscore_baseline.py:ZScoreBaseline.predict] Change signature to `predict(self, test_data, threshold=None)` and use `self.threshold` when `threshold is None`.."
     ],
-    "parameters.py": [
-      "PLAN_CRITIC [parameters.py:SMOKE_OVERRIDES]: SMOKE_OVERRIDES is annotated as `dict[str, int]` but its value for key 'RANDOM_SEEDS' is `[42]`, which is `list[int]`. The correct annotation would be `dict[str, object]` or similar to reflect the mixed value types. Fix: Change the type annotation of SMOKE_OVERRIDES from `dict[str, int]` to `dict[str, object]` (or leave untyped). Change together: [SMOKE_OVERRIDES] Annotation: dict[str, int] → dict[str, object]."
+    "random_subspace_if.py": [
+      "PLAN_CRITIC [random_subspace_if.py:RandomSubspaceIF.__init__]: The __init__ method accepts all hyperparameters (n_subspaces, subspace_fraction, n_estimators, contamination, random_state) as constructor arguments rather than reading default values from the parameters module constants (N_SUBSPACES, SUBSPACE_FRACTION, IF_ESTIMATORS, IF_CONTAMINATION). This pushes responsibility for parameter wiring entirely onto the consumer (experiment_runner.py), increasing coupling risk. Fix: Consider giving the constructor keyword arguments with defaults drawn from the parameters module (e.g., n_subspaces: int = N_SUBSPACES) so the class has sensible defaults while remaining overridable by the experiment runner. This does not change the interface signature for callers that pass all arguments explicitly. Change together: [random_subspace_if.py:RandomSubspaceIF.__init__] Add default values from parameters module for each constructor argument (e.g., n_subspaces: int = N_SUBSPACES)."
     ],
-    "random_subspace_detector.py": [
-      "PLAN_CRITIC [random_subspace_detector.py:RandomSubspaceDetector.__init__]: The docstring hard-codes 'The seed for the numpy Generator is set to 42 internally', yet parameters.py defines RANDOM_SEEDS = [42, 43, 44, 45, 46] and experiment.py is meant to iterate over multiple seeds for proper reproducibility and variance analysis. With a fixed internal seed of 42, every repetition using different random seeds will still produce identical subspace selections, making the between-repetition variance reflect only signal/data noise rather than subspace-selection variability — undermining the thesis claim of lower scatter. Fix: Allow the caller to control the RNG seed, either by adding an optional `seed: int = 42` parameter to `__init__` or by documenting that the class-level RNG should be externally seeded before use (e.g., via a `set_rng(seed)` helper). The simplest backward-compatible change: add `seed: int = 42` as a trailing keyword argument in `__init__` and use `np.random.default_rng(seed)` instead of hard-coding 42. Change together: [random_subspace_detector.py:RandomSubspaceDetector.__init__] Add optional parameter `seed: int = 42` and use `self._rng = np.random.default_rng(seed)` instead of a hard-coded seed of 42.."
-    ],
-    "evaluator.py": [
-      "PLAN_CRITIC [evaluator.py:compute_metrics]: The edge-case rule \"if both arrays are all-zero all metrics are 0.0\" contradicts the per-function edge-case rules: _precision_at_recall_target returns 1.0 when both onset lists are empty, and the docstring's \"0.0 if both precision and recall are zero\" guard is never reached because _precision_at_recall_target short-circuits first. Fix: Clarify the docstring so that the 'both all-zero' edge case is explicitly delegated to _precision_at_recall_target (which returns 1.0), or adjust the top-level rule to state that precision_at_recall_90 may be 1.0 in this case while f1_score and detection_rate are 0.0. Change together: [evaluator.py:compute_metrics] Revise edge-case documentation to resolve the ambiguity between the global all-zero rule and the per-function edge cases for precision_at_recall_90.."
+    "experiment_runner.py": [
+      "PLAN_CRITIC [experiment_runner.py:run_experiment]: CRAFTIIFBaseline is described in its docstring as generating features 'at multiple temporal resolutions' and 'per resolution', yet the experiment_runner reduces data to (n_samples, n_channels) by collapsing the time axis (mean over axis=2) before fitting/scoring. The temporal-resolution mechanism of CRAFTIIF is therefore inert when driven by this runner — every resolution receives the same channel-mean input. This is a design choice, not a blocker, but it weakens the CRAFTIIF baseline comparison. Fix: Consider documenting explicitly in the run_experiment docstring that CRAFTIIF's temporal-resolution feature is intentionally neutralized by the channel-mean reduction, or alternatively pass full (n_samples, n_channels, n_time_steps) data to CRAFTIIFBaseline if its implementation supports it. Change together: [experiment_runner.py:run_experiment] Add a note in the docstring acknowledging the temporal collapse and its impact on CRAFTIIFBaseline.."
     ]
   }
 }

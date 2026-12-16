@@ -49,3 +49,6 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When asserting the type, shape, and value conventions of a return value, derive every assertion from the interface's declared type annotations, return type, and docstring description, because the interface is the contract and the test must fail when the implementation deviates from it — never infer the expected structure from what the current implementation happens to produce.

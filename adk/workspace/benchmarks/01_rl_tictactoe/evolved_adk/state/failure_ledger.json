@@ -1,472 +1,554 @@
 {
   "failures": [
     {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"baseline_agent.py\", \"q_learning_agent.py\"], \"examples\": [\"PLAN_CRITIC [baseline_agent.py:QLearningAgent]: QLearningAgent.update() and QLearningAgent.select_action() take a single `state` argument, so trainer.py (which depends on q_learning_agent.py and baseline_agent.py) must call `agent.update(state, action, reward, next_state, done)` and `agent.select_action(state)` on both agents. RandomizedQAgent.update() and RandomizedQAgent.select_action() require an extra `valid_actions: list[int]` argument, making it impossible for experiment.py/trainer.py to use both agents interchangeably in the same training loop. Fix: Remove the `valid_actions` parameter from `select_action`, `update`, and `greedy_policy`. Derive valid actions internally from the state (e.g., enumerate all legal moves for the current board position, or simply use `range(env.n_actions)`). This makes the interface match QLearningAgent and allows the trainer to treat both agents identically. Since `provides` fixes these method signatures, the outline's `provides` for baseline_agent.py must be updated to match (they already match QLearningAgent's signatures, so no change to the outline is actually needed — the implementation simply must not add extra parameters). Change together: [baseline_agent.py:RandomizedQAgent.select_action] Change signature from `select_action(self, state: tuple[int, ...], valid_actions: list[int]) -> int` to `select_action(self, state: tuple[int, ...]) -> int`; determine valid actions internally from the state.; [baseline_agent.py:RandomizedQAgent.upd\", \"PLAN_CRITIC [baseline_agent.py:QLearningAgent.update]: The bootstrap step `max(Q(s',a') for a' in valid_actions)` cannot be computed from a bare `state: tuple[int, ...]` without additional context about which actions are legal at that board position. The trainer has no mechanism to convey valid_actions without the extra parameter that breaks interface parity with QLearningAgent. Fix: The environment representation (state as a tuple encoding the board) must be sufficient for the agent to derive valid actions internally — e.g., by decoding the board and identifying empty cells. Alternatively, the agent can iterate over all actions in `range(env.n_actions)` (assuming a fixed action space) or store valid actions when first observed via `update` calls. Since the agent does not have access to the environment, the simplest fix is to accept that all Q-table actions are keyed by action index (0–8 for tic-tac-toe) and the update bootstraps over all actions seen so far for next_state, or over the full action space if known. Change together: [baseline_agent.py:RandomizedQAgent] In `update`, when bootstrapping for next_state, use either a configurable `n_actions` attribute (set at construction) or infer valid actions by inspecting the state encoding. The trainer can also be adapted to pass n_actions to the constructor..\", \"PLAN_CRITIC [q_learning_agent.py:select_action]: select_action accepts `state: int` but the environment observation is `tuple[int, ...]` of length 9 (≈19,683 distinct board states). The trainer must hash the board into a single integer to call this method, but greedy_policy_fn (returned for the evaluator) also accepts `int`, while evaluate_agent calls policy_fn with `tuple[int, ...]`. No consistent single encoding exists across the agent interface and its consumers. Fix: Change QLearningAgent to use `tuple[int, ...]` (the board observation directly) as the state key throughout: select_action(state: tuple[int, ...]) -> int, update(state: tuple[int, ...], …, next_state: tuple[int, ...], …), greedy_policy(state: tuple[int, ...]) -> int, greedy_policy_fn() -> Callable[[tuple[int, ...]], int], and q_table: dict[tuple[tuple[int, ...], int], float]. This matches the baseline agent and the environment's observation type. Remove the base-3 encoding logic from trainer.py's train_agent docstring. Change together: [trainer.py:train_agent] Remove base-3 integer encoding description from the docstring; pass the raw board observation tuple directly to agent.select_action and agent.update instead of converting to an integer state key.; [q_learning_agent.py:update] Change parameter types from `state: int, …, next_state: int` to `state: tuple[int, ...], …, next_state: tuple[int, ...]`.; [q_learning_agent.py:greedy_policy] Change parameter type from `state: int` to `state: tuple[int, ...]`.; [q\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a module declares multiple classes or functions intended for interchangeable use by a shared consumer (e.g., a trainer or experiment loop), verify that every such class exposes identical method signatures — same parameter names, types and count — across all its public methods; derive any contextual information internally from the provided arguments or constructor attributes rather than adding extra parameters that only one implementation requires, because a consumer written against one signature must work with every other without branching."
-    },
-    {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"q_learning_agent.py\"], \"examples\": [\"PLAN_CRITIC [q_learning_agent.py:select_action]: QLearningAgent.select_action selects a uniformly random action from all 9 cells (\\\"returns a uniformly random valid action (0 to 8 inclusive)\\\") with no filtering by the board state, so it can return an already-occupied cell. TicTacToeEnv.step raises RuntimeError when called with an occupied cell. During the 90% random-exploration phase the agent would attempt invalid moves and crash, making training impossible for most epsilon values. Fix: Add a `valid_actions` parameter to `select_action`: change signature to `select_action(self, state: tuple[int, ...], valid_actions: list[int]) -> int` and in the epsilon-greedy random branch sample uniformly from `valid_actions` instead of `range(N_ACTIONS)`. In the greedy branch, iterate over `valid_actions` instead of all 9 actions. Apply the same change to `greedy_policy` (add `valid_actions` parameter) and `greedy_policy_fn` (returned callable signature becomes `Callable[[tuple[int, ...], list[int]], int]`). Change together: [q_learning_agent.py:greedy_policy] Add `valid_actions: list[int]` parameter; restrict iteration to those actions instead of all 9.; [q_learning_agent.py:greedy_policy_fn] Returned callable signature becomes `Callable[[tuple[int, ...], list[int]], int]`, delegating to the updated `greedy_policy`.; [baseline_agent.py:select_action] Add `valid_actions: list[int]` parameter and sample from it instead of deriving valid actions internally from the state tuple, for interface\", \"PLAN_CRITIC [experiment.py:run_experiment]: run_experiment imports `train_agent` from trainer.py (designed for QLearningAgent) and attempts to use it for both q_learning and randomized_q methods. However, `train_agent` is type-typed to accept `QLearningAgent` and uses `agent.select_action(state)` (no valid_actions argument per current interface). The RandomizedQAgent has a different type. Moreover, the experiment trains the baseline for each of the 60 (learning_rate, epsilon, gamma) grid points, but the baseline always uses its own fixed hyperparameters (ε=1, lr=0.1, γ=0.99) — making 60 identical training runs per seed redundant and wasteful within the 300 s time limit. Fix: Make `train_agent` generic by removing the QLearningAgent type annotation (accept any agent with the same duck-typed interface) and updating its docstring accordingly. In `run_experiment`, train the baseline ONCE per seed (outside the hyperparameter grid loop) and reuse it for all grid configurations, rather than re-training it 60×N_SEEDS times. Record the single baseline result under each grid setting in results.csv for consistency, or once with an empty setting. Change together: [trainer.py:train_agent] Change parameter type from `agent: QLearningAgent` to `agent` (untyped or use a protocol/Union) so it accepts both QLearningAgent and RandomizedQAgent; update docstring to describe the expected interface generically.; [trainer.py:train_single_config] Keep signature as-is (only creates QLearningAgent), th\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a module depends on another that defines a constraint (e.g., an environment defines which actions are valid for a given state), read that dependency's docstrings and signatures to understand the constraint and design interfaces that respect it — for example, if the environment rejects an action on an occupied cell, an agent's action-selection method must either receive the valid actions or be documented as deriving them from the state it already takes; and when the same shared function (e.g., a trainer or evaluation loop) will be called with multiple interchangeable implementations, design it once in a generic way rather than repeating it per implementation, because repeating creates redundant work and signature mismatches."
-    },
-    {
       "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T2\", \"T4\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [tic_tac_toe.py > TicTacToeEnv.reset]: When `seed` is None, the call `np.random.default_rng(None)` produces a fresh random generator each time, so successive resets without an explicit seed yield different opponent move sequences. The docstring promises 'If seed is None, a random seed is used internally,' implying the RNG is seeded randomly once so that subsequent\", \"CODE_AUDIT not_the_planned_method [q_learning_agent.py > QLearningAgent.update]: The Bellman target is computed as td_target = reward + self.gamma * max_next_q even when done is True (where max_next_q is set to 0.0), producing td_target = reward. This means the Q-value is updated by learning_rate * reward instead of learning_rate * (reward - current_q). The docstring explicitly states the terminal\"], \"roles\": {\"T2\": \"module\", \"T4\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"q_learning_agent.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [q_learning_agent.py > QLearningAgent.update]: The Bellman target is computed as td_target = reward + self.gamma * max_next_q even when done is True (where max_next_q is set to 0.0), producing td_target = reward. This means the Q-value is updated by learning_rate * reward instead of learning_rate * (reward - current_q). The docstring explicitly states the terminal update formula as Q(s,a) <- Q(s,a) + learning_rate * (reward - Q(s,a)), which the code does not implement. Fix: When done is True, compute the update as self.q_table[key] = current_q + self.learning_rate * (reward - current_q), i.e., use reward directly as the target without adding gamma * max_next_q. Restructure so the two branches (terminal and non-terminal) produce the correct respective update formulas. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"task_id\": \"T4\", \"target_node\": \"q_learning_agent.py\"}",
-      "injected_rule": "When implementing or repairing a method whose docstring describes distinct formulas or behaviours for different conditions (e.g. terminal vs non-terminal, seeded vs random, empty vs populated), write each condition's logic as a separate, explicit branch that mirrors the docstring's wording exactly, because collapsing multiple documented cases into a single general expression silently changes the computation for the cases where the general expression does not reduce to what the docstring states."
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T11\", \"T3\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [tic_tac_toe_env.py > TicTacToeEnv.step]: The planned interface states 'The starting player and opponent roles are swapped after every valid move,' but the implementation only swaps the acting player when the game continues (non-terminal valid move at the final assignment block). On winning or drawing terminal moves, self._acting_player is left unchanged, contradi\", \"CODE_AUDIT not_the_planned_method [figures.py > _generate_hyperparameter_plots]: When filtering data for a specific hyperparameter value (e.g., alpha=0.5), the code uses a substring match (pv in _parse_setting(s).get(param, \\\"\\\")) rather than an exact match. If the CSV contains both 0.5 and 0.05, the bar labeled 0.5 will erroneously include data from the 0.05 experiments. Fix: Replace the substring \"], \"roles\": {\"T3\": \"module\", \"T11\": \"figures\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 0, \"failed\": 1}, \"figures\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"figures.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [figures.py > _generate_hyperparameter_plots]: When filtering data for a specific hyperparameter value (e.g., alpha=0.5), the code uses a substring match (pv in _parse_setting(s).get(param, \\\"\\\")) rather than an exact match. If the CSV contains both 0.5 and 0.05, the bar labeled 0.5 will erroneously include data from the 0.05 experiments. Fix: Replace the substring check with an equality check against the parsed parameter value. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 5, \"cycle_index\": 6, \"task_id\": \"T11\", \"target_node\": \"figures.py\"}",
+      "injected_rule": "When a planned interface describes a behaviour (e.g. state changes after every valid move, data filtering by value), implement every branch of the described behaviour and use exact comparisons rather than substring or pattern matching, because a partial implementation that silently skips edge cases or a loose match that catches wrong data is a deviation from the planned method even when unit tests pass."
     },
     {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"baseline_agent.py\", \"evaluator.py\"], \"examples\": [\"PLAN_CRITIC [evaluator.py:evaluate_agent]: policy_fn is declared as Callable[[tuple[int, ...]], int] (1-arg), but QLearningAgent.greedy_policy_fn() and RandomizedQAgent.greedy_policy_fn() both return a callable with signature (state: tuple, valid_actions: list[int]) -> int (2-arg). Calling the returned policy_fn inside evaluate_agent with only the observation will raise a TypeError at runtime. Fix: Change the policy_fn parameter type to Callable[[tuple[int, ...], list[int]], int] so it matches the 2-arg callables returned by both agents' greedy_policy_fn(). Update the docstring accordingly (the evaluator must call env.get_valid_actions(observation) and pass both observation and valid_actions to policy_fn). Change together: [experiment.py:run_experiment] No code change needed (experiment.py passes the result of greedy_policy_fn() to evaluate_agent, which is already a 2-arg callable), but verify the docstring is consistent..\", \"PLAN_CRITIC [baseline_agent.py:RandomizedQAgent.update]: update() requires 7 arguments (state, action, reward, next_state, done, valid_actions, next_valid_actions), but trainer.py:train_agent hardcodes a 5-argument call: agent.update(observation, action, reward, next_observation, done). Passing a RandomizedQAgent to train_agent will raise a TypeError. Additionally, baseline_agent.py does not depend on q_learning_agent.py, so there is no shared interface contract ensuring signature compatibility. Fix: Remove valid_actions and next_valid_actions from RandomizedQAgent.update, making its signature update(state, action, reward, next_state, done) -> None identical to QLearningAgent.update. Internally, the method should iterate over all N_ACTIONS indices (0–8) for the max computation in the non-terminal case (defaulting unseen values to 0.0), mirroring the approach already documented in QLearningAgent.update. Remove the n_actions constructor parameter since it is no longer needed for update. Change together: [baseline_agent.py:RandomizedQAgent] Remove valid_actions and next_valid_actions parameters from update(); remove n_actions from __init__ and the N_ACTIONS module-level constant (or keep it unused). Update the update() docstring to describe iterating over all 9 action indices for the bootstrap max, defaulting unseen Q-values to 0.0, and treating the bootstrap as 0 when done=True.; [experiment.py:run_experiment] The baseline training call must use a 5-arg-compatible update path. \"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 8, \"cycle_index\": 9, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a function or method returns a callable, or when a consumer module will call a method on any of several interchangeable classes, trace every concrete implementation's parameter list through both the dependency's and the consumer's accepted interfaces and write the type or call-site in your docstring to match that exact list — including the number and order of arguments — because a docstring that silently assumes fewer or more arguments than the implementations provide produces a TypeError at the integration point that no single-module test catches."
-    },
-    {
-      "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"figures.py\"], \"examples\": [\"PLAN_CRITIC [figures.py:generate_figures]: Figure type (2) — 'learning-curve plots showing mean win_rate per training episode grouped by hyperparameter configuration' — requires per-episode reward data, but results.csv contains only aggregate rows (method, metric, value) with no per-episode or per-step data. The entrypoint never writes per-episode data, so generate_figures cannot produce learning curves from results.csv alone. Fix: Either (a) remove figure type (2) from the generate_figures spec and from chapter 4's 'Czas uczenia i stabilność' section focus, or (b) have the experiment entrypoint additionally write per-episode cumulative rewards to a second file (e.g., training_curves.csv) and have generate_figures read it for learning curves. Choose option (a): remove the learning-curve figure requirement, since the aggregate win/draw/loss comparison already demonstrates convergence, and add a note that per-episode analysis is out of scope. Change together: [academic_blueprint.planned_chapters[3].sections[5]] Change the 'Czas uczenia i stabilność' section focus from including 'krzywe uczenia' (learning curves) to focusing on convergence analysis via the spread of aggregate win-rates across seeds and the std_dev reported in results.csv.; [academic_blueprint.planned_chapters[3].sections[4]] Ensure the 'Porównanie z RandomizedQ' section references only the aggregate bar-chart and heatmap figures, not learning curves..\", \"PLAN_CRITIC [experiment.py:run_experiment]: The experiment trains one RandomizedQAgent per seed (with its fixed ε=1, LR=0.1, γ=0.99) and evaluates it using its own greedy policy. Since Q-values are only accumulated over states visited during ε=1 random play, coverage is sparse; the baseline's win-rate will be artificially low compared to what a properly-trained Q-Learning agent achieves, making the baseline comparison uninformative. The baseline should represent a meaningful reference point, not a straw-man caused by asymmetric training. Fix: Evaluate the RandomizedQAgent baseline using its own random select_action (no greedy extraction) so that it represents a purely random player — a clean, fair baseline that the Q-Learning agent should demonstrably outperform. Remove the baseline's greedy_policy evaluation path from run_experiment. In results.csv, label this baseline method as 'random_player' instead of 'randomized_q' to accurately reflect that it is a random-strategy baseline. Change together: [academic_blueprint.baseline_comparison] Update to describe the baseline as a pure random-move player evaluated with random action selection (not greedy Q-policy extraction), clarifying that RandomizedQ from miskaladinc2026reversedq motivates this baseline but the comparison uses random evaluation.; [academic_blueprint.hypothesis.baseline] Change from 'randomized_q' to 'random_player'.; [academic_blueprint.planned_chapters[3].sections[4]] Change title from 'Porównanie z RandomizedQ'\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 10, \"cycle_index\": 11, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a module's output or the figures function's input includes a specific analytical product (a figure type, a metric, a baseline comparison), verify that the data the module or its dependencies actually produces (file columns, return values, intermediate writes) supports computing that product, and that the experimental design described in the docstring (evaluation strategies, training procedures) yields a scientifically meaningful result for the stated purpose — because a design that commits to an output the pipeline cannot produce or that compares agents asymmetrically is caught by the critic and forces a costly revision of both the interface and the blueprint."
-    },
-    {
-      "agent": "plan_outline",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:0\", \"outline:11\"], \"examples\": [\"PLAN_CRITIC [evaluator.py]: evaluate_agent requires a policy_fn to play evaluation games, but neither q_learning_agent.py nor baseline_agent.py promises a callable that returns a policy function (e.g., greedy_policy_fn returning a closure over greedy_policy(state)). The evaluator cannot be invoked without this capability being explicitly provided. Fix: Add greedy_policy_fn(agent_or_policy) -> callable to evaluator.py's provides list; alternatively, add a provides entry 'QLearningAgent.greedy_policy_fn() -> callable' to q_learning_agent.py and 'RandomizedQAgent.greedy_policy_fn() -> callable' to baseline_agent.py, each returning a zero-argument function wrapping greedy_policy(state). Change together: [q_learning_agent.py] Add 'QLearningAgent.greedy_policy_fn() -> callable' to provides.; [baseline_agent.py] Add 'RandomizedQAgent.greedy_policy_fn() -> callable' to provides..\", \"PLAN_CRITIC [academic_blueprint.planned_chapters[3].sections[5]]: Section 'Czas uczenia i stabilność' lists 'krzywe uczenia' (learning curves) in its focus, but the experiment writes no per-episode data to results.csv and generate_figures produces no learning-curve plots. The section would promise figures and analyses that the code cannot deliver, violating 'każda liczba podana w tekście musi wynikać z kodu albo z wyników eksperymentu'. Fix: Remove 'krzywe uczenia' from the section focus. Replace with: 'Analiza zbieżności oparta na rozrzucie zbiorczych win-rate między powtórzeniami (różnymi ziarnami), standardowe odchylenie zgłaszane w results.csv, wrażliwość na ziarno losowości.'\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 12, \"source\": \"planning_critic\"}",
-      "injected_rule": "When you plan a chapter section's focus, restrict every promised figure, curve, plot or analysis to what the planned code demonstrably produces — check that the metrics in `results.csv` and the plots module actually yield the data the section describes — because a section must never promise analyses the code cannot deliver."
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"T13\", \"T16\"], \"examples\": [\"thesis.md, Chapter 1, section 1.2 -- Letters of another script (Cyrillic, Chinese, ...) in the text (理解为) in «ą miarą oceny skuteczności agenta jest stopa wygranych (ang. \\\\textit{win-rate}),理解为 odsetek partii rozegranych przez agenta i zakończonych j»: a model slipped into another language mid-word; write the word in the language of the thesis (pdflatex fails on these letters, and a reader of the \", \"thesis.md, Chapter 4, the chapter's lead-in -- Letters of another script (Cyrillic, Chinese, ...) in the text (Rozdział前十) in «Rozdział前十 przedstawia architekturę solution proposed in thi»: a model slipped into another language mid-word; write the word in the language of the thesis (pdflatex fails on these letters, and a reader of the thesis cannot read them).\"], \"roles\": {\"T13\": \"introduction\", \"T16\": \"method\"}, \"role_record\": {\"introduction\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"literature\": {\"first_try\": 0, \"after_repair\": 2, \"failed\": 0}, \"method\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"thesis.md, Chapter 4, the chapter's lead-in -- Letters of another script (Cyrillic, Chinese, ...) in the text (Rozdział前十) in «Rozdział前十 przedstawia architekturę solution proposed in thi»: a model slipped into another language mid-word; write the word in the language of the thesis (pdflatex fails on these letters, and a reader of the thesis cannot read them).\", \"thesis.md, Chapter 4, section 4.2 -- Letters of another script (Cyrillic, Chinese, ...) in the text (strategię探索, случайne, 意味着) in «ą ε-zachłanną. Poniżej opisano representację tabelaryczną, regułę aktualizacji, strategię探索-exploitation, inicjalizację oraz wpływ trzech hi»: a model slipped into another language mid-word; write the word in the language of the thesis (pdflatex fails on these letters, and a reader of the thesis cannot read them).\", \"thesis.md, Chapter 4, section 4.3 -- Letters of another script (Cyrillic, Chinese, ...) in the text (podejścia亦, повторnym) in «ycznego Q-Learningu w ogólnym graniu planszowym, co potwierdza trafność takiego podejścia亦 w kontekście gier skończonych. Dodatkowo gra w kó»: a model slipped into another language mid-word; write the word in the language of the thesis (pdflatex fails on these letters, and a reader of the thesis cannot read them).\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 5, \"cycle_index\": 25, \"task_id\": \"T16\", \"target_node\": \"thesis.md#ch4\"}",
+      "injected_rule": "When writing in a single-language thesis, finish every word in that language before starting the next sentence; if you cannot recall a term, use a paraphrase in the thesis language rather than inserting letters from another script mid-word, because any character outside the thesis alphabet breaks typesetting and is unreadable."
     },
     {
       "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D1_8\", \"T5\"], \"examples\": [\"Pytest failure: ..............................F..............                                                                                                                                                                                                                                                        [100%]\\n====================================================================================\", \"Pytest failure: ........F...........                                                                                                                                                                                                                                                                                 [100%]\\n====================================================================================\"], \"roles\": {\"T5\": \"test\", \"D1_8\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 4, \"after_repair\": 3, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_evaluator.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ........F...........                                                                                                                                                                                                                                                                                 [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_________________________________________________________________________________________________________________________ TestEvaluateAgent.test_positive_behavior_wins_vs_random _________________________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:91: in test_positive_behavior_wins_vs_random\\n    assert result['win_rate'] > 0.0\\nE   assert 0.0 > 0.0\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_evaluator.py::TestEvaluateAgent::test_positive_behavior_wins_vs_random - assert 0.0 > 0.0\\n1 failed, 19 passed in 0.22s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 5, \"cycle_index\": 22, \"task_id\": \"D1_8\", \"target_node\": \"tests/test_evaluator.py\"}",
-      "injected_rule": "When you write a test that compares a computed performance metric against a threshold (e.g. win rate, accuracy, fitness), set the threshold to a value the metric can reliably satisfy given the agent's deterministic random-policy behaviour, or construct a scenario where the positive metric is mathematically guaranteed to exceed the threshold, because an agent using a uniform random action distribution may produce exactly-zero metrics over short episodes and a strict inequality like > 0.0 will fail intermittently."
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"R3_1\", \"T4\"], \"examples\": [\"Pytest failure: .......F..........                                                                                                                                                                                                                                                                                   [100%]\\n====================================================================================\", \"Pytest failure: F..............F.                                                                                                                                                                                                                                                                                    [100%]\\n====================================================================================\"], \"roles\": {\"T4\": \"test\", \"R3_1\": \"module\"}, \"role_record\": {\"test\": {\"first_try\": 3, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_q_learning_agent.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: F..............F.                                                                                                                                                                                                                                                                                    [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n_______________________________________________________________________________________________________________________________________ TestInit.test_q_table_shape ________________________________________________________________________________________________________________________________________\\ntests/test_q_learning_agent.py:11: in test_q_table_shape\\n    assert agent.q_table.shape == (10, 5)\\nE   assert (210, 5) == (10, 5)\\nE     \\nE     At index 0 diff: 210 != 10\\nE     Use -v to get more diff\\n_______________________________________________________________________________________________________________________________ TestReset.test_reset_preserves_q_table_shape _______________________________________________________________________________________________________________________________\\ntests/test_q_learning_agent.py:133: in test_reset_preserves_q_table_shape\\n    assert agent.q_table.shape == (6, 4)\\nE   assert (206, 4) == (6, 4)\\nE     \\nE     At index 0 diff: 206 != 6\\nE     Use -v to get more diff\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_q_learning_agent.py::TestInit::test_q_table_shape - assert (210, 5) == (10, 5)\\nFAILED tests/test_q_learning_agent.py::TestReset::test_reset_preserves_q_table_shape - assert (206, 4) == (6, 4)\\n2 failed, 15 passed in 0.20s\", \"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 55, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/benchmarks/_evolved_adk_state/01_rl_tictactoe/workspace/experiment.py\\\", line 31, in run_experiment\\n    result = run_single_experiment(n_states, n_actions, alpha, gamma, epsilon, seed)\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/benchmarks/_evolved_adk_state/01_rl_tictactoe/workspace/experiment_runner.py\\\", line 28, in run_single_experiment\\n    action = agent.select_action(state)\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/benchmarks/_evolved_adk_state/01_rl_tictactoe/workspace/q_learning_agent.py\\\", line 29, in select_action\\n    q_values = self.q_table[state]\\n               ~~~~~~~~~~~~^^^^^^^\\nIndexError: index 5738 is out of bounds for axis 0 with size 5678\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 7, \"cycle_index\": 28, \"task_id\": \"R3_1\", \"target_node\": \"q_learning_agent.py\"}",
+      "injected_rule": "When a state or observation variable is a vector, tuple, or other composite object returned by the environment, convert it to a flat integer index before using it as a table row; assert the table's first dimension against the number of distinct flat indices the state encoder can produce, not against a literal count of environment states, because the module's internal representation defines the true shape and the test must derive expected shapes from the same encoding logic the module uses."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"run:IndexError\", \"occurrences\": 2, \"tasks\": [\"R3_1\", \"T12\"], \"examples\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 55, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/benchmarks/_evolved_adk_state/01_rl_tictactoe/workspace/experiment.py\\\", line 31, in run_experiment\\n    result = run_single_experiment(n_states, n_actions, alpha, gamma, epsilon, seed)\\n  File \\\"/home/majster_od_prac_dyplomowych\", \"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 55, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/benchmarks/_evolved_adk_state/01_rl_tictactoe/workspace/experiment.py\\\", line 31, in run_experiment\\n    result = run_single_experiment(n_states, n_actions, alpha, gamma, epsilon, seed)\\n  File \\\"/home/majster_od_prac_dyplomowych\"], \"roles\": {\"T12\": \"experiment\", \"R3_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 4, \"after_repair\": 2, \"failed\": 2}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"q_learning_agent.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 55, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/benchmarks/_evolved_adk_state/01_rl_tictactoe/workspace/experiment.py\\\", line 31, in run_experiment\\n    result = run_single_experiment(n_states, n_actions, alpha, gamma, epsilon, seed)\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/benchmarks/_evolved_adk_state/01_rl_tictactoe/workspace/experiment_runner.py\\\", line 28, in run_single_experiment\\n    action = agent.select_action(state)\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/benchmarks/_evolved_adk_state/01_rl_tictactoe/workspace/q_learning_agent.py\\\", line 29, in select_action\\n    q_values = self.q_table[state]\\n               ~~~~~~~~~~~~^^^^^^^\\nIndexError: index 5738 is out of bounds for axis 0 with size 5678\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 15, \"cycle_index\": 29, \"task_id\": \"R3_1\", \"target_node\": \"q_learning_agent.py\"}",
+      "injected_rule": "When you implement a method that indexes a data structure (array, table, dictionary, list), derive every index expression from the declared size and shape of that structure as stated in the planned interface, and verify that the largest possible index stays strictly below the declared bound, because an index computed from a different quantity (e.g. a combined state encoded as one integer vs. a per-component index) exceeds the allocated bound and raises a runtime error only when exercised at the boundary of the state or action space."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment_runner.py\", \"tic_tac_toe_env.py\"], \"examples\": [\"PLAN_CRITIC [experiment_runner.py]: TicTacToeEnv.reset() toggles the starting player on every call and its docstring states that deterministic observation reproduction requires constructing a new environment. The function creates a fresh env per episode, so the acting player alternates X→O→X→O across episodes. During training the single Q-agent therefore learns from both X and O perspectives (50% of episodes as O), which contradicts the docstring ('Trains a Q-Learning agent (as player X)') and dilutes the Q-table. During testing, if X is not the acting player, the win/loss/draw semantics flip because TicTacToeEnv.step returns WIN_REWARD when the acting player wins, making the test results meaningless. Fix: After each env.reset(), check whether X is the starting player (via an initial observation or reset-info). If X is not the acting player, immediately simulate the RandomAgent's first move (env.step) so that X becomes the acting player, and discard the opponent's first-move state from training. Apply the same logic at the start of each test episode. Change together: [experiment_runner.py:run_single_experiment] Add logic after each env.reset() to detect and correct the starting-player toggle (step once with a random move if X is not the acting player), ensuring the Q-agent always plays as X in both training and testing..\", \"PLAN_CRITIC [experiment_runner.py:run_single_experiment]: The docstring states 'During testing, if X selects an invalid action the episode is immediately recorded as a loss for X (reward = -1.0)'. The trained Q-agent's select_action uses plain epsilon-greedy over all 9 actions with no filtering of invalid ones, so even with epsilon=0 the argmax may select an occupied cell. This causes a high rate of immediate losses for X during testing, artificially suppressing the measured win_rate and contradicting the thesis hypothesis that win_rate ≥ 0.95 should be achievable. Fix: After calling select_action during the test phase, check validity by inspecting the environment info from a trial step (or by decoding the current state). If the selected action is invalid, fall back to the first valid (unoccupied) cell instead of immediately recording a loss. Document this fallback in the function docstring. Change together: [experiment_runner.py:run_single_experiment] In the test loop, after select_action returns an action, validate it against the current board state and replace invalid selections with the first valid alternative rather than recording an immediate loss..\", \"PLAN_CRITIC [tic_tac_toe_env.py:TicTacToeEnv.step]: O opponent always places its mark at the first empty cell (lowest index 0–8 scan). This makes O's strategy trivially predictable: X can always win by playing optimal moves against this deterministic opponent. No Q-Learning agent — regardless of hyperparameters — will reach the thesis criterion of ≥0.95 win rate, because X should be able to achieve ~1.0 against any fixed O policy. The experiment cannot demonstrate the hypothesised difference because the environment itself makes the problem trivially solvable, defeating the purpose of a hyperparameter sensitivity study. Fix: Change O's move selection from deterministic first-empty-cell to uniform random among valid moves, using the NumPy RNG initialised in __init__ (and re-seeded via reset(seed)). This creates a stochastic opponent consistent with the user prompt ('przeciwnik, który wybiera losowo jeden z dozwolonych ruchów') and the baseline description, and produces a meaningful learning challenge where hyperparameters genuinely affect convergence speed and final performance. Change together: [tic_tac_toe_env.py:TicTacToeEnv] In the class docstring and the step() docstring, replace 'automatically places an O mark in the first empty cell found by scanning indices 0 to 8 in order' with 'automatically places an O mark uniformly at random among all remaining empty cells, using the environment's internal NumPy RNG'. The RNG is seeded in __init__ and re-seeded by reset(seed)..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module declares a deterministic opponent, fixed strategy, or stateful side-effect (such as alternating behaviour across resets), trace how that behaviour interacts with every consumer's call pattern (fresh instance per call, loop resetting, test vs training phases) and verify that the combined behaviour matches the stated goal in the docstring, because a behaviour that is reasonable in isolation can invalidate the experiment when combined with how consumers actually invoke it."
+    },
+    {
+      "agent": "seed_coder_module_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"D2_3\", \"D2_5\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [experiment_runner.py > run_single_experiment]: The parameters module exports N_TEST_EPISODES but the code ignores it, using the imported TEST_EPISODES instead; if N_TEST_EPISODES is intended to be the effective test count for the experiment, the results will not reflect the planned setting. Fix: Verify whether N_TEST_EPISODES is the correct parameter for test\", \"CODE_AUDIT setting_outside_parameters [figures.py > _generate_hyperparameter_plots]: The number of hyperparameters (3) is hardcoded in `if len(unique_vals) < 2:` (line 58) as the minimum count of unique values required to produce a plot; this threshold should be read from the parameters module. Fix: Read the minimum unique hyperparameter values threshold from the parameters module (e.g., `paramete\"], \"roles\": {\"D2_3\": \"module\", \"D2_5\": \"figures\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 2, \"failed\": 3}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}, \"figures\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"figures.py\", \"failed_agent\": \"seed_coder_module_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [figures.py > _generate_hyperparameter_plots]: The number of hyperparameters (3) is hardcoded in `if len(unique_vals) < 2:` (line 58) as the minimum count of unique values required to produce a plot; this threshold should be read from the parameters module. Fix: Read the minimum unique hyperparameter values threshold from the parameters module (e.g., `parameters.MIN_HYPERPARAM_VALUES`) and use it in the comparison instead of the literal 2. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [figures.py > _generate_baseline_comparison]: The bar chart width factor `0.8` (line 111) is a hardcoded figure styling constant that controls the visual spread of bars; while arguably plot styling, the specific value affects how grouped the methods appear relative to available space and is not derived from any named constant or parameter. Fix: Either move this factor into the parameters module or define it as a named module-level constant (similar to _FIG_WIDTH, _FIG_HEIGHT, _DPI) so the choice is explicit and configurable. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder_module_coder\", \"agent_failure_count\": 2, \"cycle_index\": 59, \"task_id\": \"D2_5\", \"target_node\": \"figures.py\"}",
+      "injected_rule": "When a numeric literal appears in a comparison, condition, or configuration of any function, verify whether it corresponds to a concept declared in the parameters module or another planned interface; if so, import and use that declared constant instead, because every numeric setting — including thresholds, minimums, and limits used in logic — must be traceable to a named parameter the thesis can cite, not left as an unexplained literal."
     }
   ],
   "category_log": [
     {
       "cycle": 1,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:0"
-    },
-    {
-      "cycle": 2,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "baseline_agent.py"
-    },
-    {
-      "cycle": 3,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "q_learning_agent.py"
-    },
-    {
-      "cycle": 4,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "q_learning_agent.py"
-    },
-    {
-      "cycle": 5,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment.py"
-    },
-    {
-      "cycle": 6,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "baseline_agent.py"
-    },
-    {
-      "cycle": 7,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "q_learning_agent.py"
+      "task_id": "experiment_runner.py"
     },
     {
       "cycle": 1,
       "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T2"
+      "category": "spec",
+      "task_id": "T3"
     },
     {
       "cycle": 2,
       "agent": "seed_coder",
       "category": "audit:not_the_planned_method",
-      "task_id": "T2"
+      "task_id": "T3"
     },
     {
       "cycle": 3,
-      "agent": "seed_tester",
-      "category": "spec",
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
       "task_id": "T3"
     },
     {
       "cycle": 4,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T4"
+      "category": "audit:not_the_planned_method",
+      "task_id": "T3"
     },
     {
       "cycle": 5,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T4"
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "T6"
     },
     {
       "cycle": 6,
-      "agent": "seed_tester",
-      "category": "harness",
-      "task_id": "T5"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T11"
     },
     {
       "cycle": 7,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "T5"
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R1_1"
     },
     {
       "cycle": 8,
       "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "T8"
+      "category": "audit:not_the_planned_method",
+      "task_id": "R1_1"
     },
     {
       "cycle": 9,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T8"
+      "agent": "seed_tester",
+      "category": "pytest:RuntimeError",
+      "task_id": "T4"
     },
     {
       "cycle": 10,
-      "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "T8"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T4"
     },
     {
       "cycle": 11,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "T10"
+      "category": "pytest:KeyError",
+      "task_id": "T4"
     },
     {
       "cycle": 12,
       "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T12"
+      "category": "pytest:assert",
+      "task_id": "T4"
     },
     {
       "cycle": 13,
       "agent": "seed_coder",
       "category": "audit:not_the_planned_method",
-      "task_id": "R1_1"
+      "task_id": "T9"
     },
     {
       "cycle": 14,
       "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "R1_1"
+      "category": "audit:not_the_planned_method",
+      "task_id": "T9"
     },
     {
       "cycle": 15,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "R1_1"
-    },
-    {
-      "cycle": 8,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "evaluator.py"
-    },
-    {
-      "cycle": 9,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "baseline_agent.py"
-    },
-    {
-      "cycle": 10,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "figures.py"
-    },
-    {
-      "cycle": 11,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment.py"
-    },
-    {
-      "cycle": 12,
-      "agent": "plan_outline",
-      "category": "critic",
-      "task_id": "outline:11"
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "T10"
     },
     {
       "cycle": 16,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "D1_1"
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "T10"
     },
     {
       "cycle": 17,
       "agent": "seed_tester",
-      "category": "audit:test_fits_code",
-      "task_id": "D1_3"
+      "category": "spec",
+      "task_id": "T10"
     },
     {
       "cycle": 18,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "D1_3"
+      "category": "run:IndexError",
+      "task_id": "T12"
     },
     {
       "cycle": 19,
       "agent": "seed_coder",
-      "category": "pytest:ImportError",
-      "task_id": "D1_4"
+      "category": "run:IndexError",
+      "task_id": "T12"
     },
     {
       "cycle": 20,
       "agent": "seed_coder",
-      "category": "pytest:ImportError",
-      "task_id": "D1_4"
+      "category": "run:IndexError",
+      "task_id": "T12"
     },
     {
       "cycle": 21,
-      "agent": "seed_coder",
-      "category": "pytest:ImportError",
-      "task_id": "D1_4"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T13"
     },
     {
       "cycle": 22,
-      "agent": "seed_tester",
-      "category": "pytest:assert",
-      "task_id": "D1_8"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T13"
     },
     {
       "cycle": 23,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "D1_9"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T14"
     },
     {
       "cycle": 24,
-      "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "D1_10"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
     },
     {
       "cycle": 25,
-      "agent": "seed_coder",
-      "category": "run:KeyError",
-      "task_id": "D1_10"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T16"
     },
     {
       "cycle": 26,
-      "agent": "seed_coder",
-      "category": "run:KeyError",
-      "task_id": "D1_10"
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T16"
     },
     {
       "cycle": 27,
       "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "D1_11"
+      "category": "document",
+      "task_id": "T16"
     },
     {
       "cycle": 28,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "D1_11"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R3_1"
     },
     {
       "cycle": 29,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "D1_12"
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "R3_1"
     },
     {
       "cycle": 30,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "D1_12"
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "R3_1"
     },
     {
       "cycle": 31,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "D1_13"
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "R3_2"
     },
     {
       "cycle": 32,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "D1_13"
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "R3_2"
     },
     {
       "cycle": 33,
       "agent": "seed_coder",
-      "category": "run:ValueError",
-      "task_id": "R2_1"
+      "category": "generic",
+      "task_id": "R3_2"
     },
     {
       "cycle": 34,
       "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "R2_1"
+      "category": "generic",
+      "task_id": "R3_2"
     },
     {
       "cycle": 35,
       "agent": "seed_coder",
       "category": "generic",
-      "task_id": "R2_2"
+      "task_id": "R3_2"
     },
     {
       "cycle": 36,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "R2_2"
+      "category": "run:IndexError",
+      "task_id": "D1_1"
     },
     {
       "cycle": 37,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "R2_2"
+      "category": "run:IndexError",
+      "task_id": "D1_1"
     },
     {
       "cycle": 38,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "R2_2"
+      "category": "run:IndexError",
+      "task_id": "D1_1"
     },
     {
       "cycle": 39,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D2_1"
+      "category": "spec",
+      "task_id": "D1_5"
     },
     {
       "cycle": 40,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D2_1"
+      "category": "run:IndexError",
+      "task_id": "D1_5"
     },
     {
       "cycle": 41,
       "agent": "seed_coder",
-      "category": "run:NameError",
-      "task_id": "D2_1"
+      "category": "run:IndexError",
+      "task_id": "D1_5"
     },
     {
       "cycle": 42,
-      "agent": "seed_coder",
-      "category": "run:AttributeError",
-      "task_id": "R3_1"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_6"
     },
     {
       "cycle": 43,
-      "agent": "seed_coder",
-      "category": "run:AttributeError",
-      "task_id": "R3_1"
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_6"
     },
     {
       "cycle": 44,
-      "agent": "seed_coder",
-      "category": "run:AttributeError",
-      "task_id": "R3_1"
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_2"
     },
     {
       "cycle": 45,
       "agent": "seed_coder",
-      "category": "run:AttributeError",
+      "category": "pytest:assert",
       "task_id": "R4_1"
     },
     {
       "cycle": 46,
-      "agent": "seed_coder_experiment_coder",
-      "category": "generic",
+      "agent": "seed_coder",
+      "category": "audit:test_fits_code",
       "task_id": "R4_1"
     },
     {
       "cycle": 47,
-      "agent": "seed_coder_experiment_coder",
-      "category": "generic",
+      "agent": "seed_coder_repair_coder",
+      "category": "run:IndexError",
       "task_id": "R4_1"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_coder",
+      "category": "run:KeyError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder_repair_coder",
+      "category": "run:KeyError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_coder_repair_coder",
+      "category": "run:KeyError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "tic_tac_toe_env.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "figures.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "figures.py"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_coder_module_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_coder_repair_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_coder_repair_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_coder_repair_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_coder_repair_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_coder_module_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_coder_repair_coder",
+      "category": "run:ModuleNotFoundError",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_coder_module_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_coder_repair_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_coder_module_coder",
+      "category": "pytest:assert",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_coder_module_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_tester",
+      "category": "pytest:UnboundLocalError",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_coder_module_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 74,
+      "agent": "seed_coder_repair_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 75,
+      "agent": "seed_coder_repair_coder",
+      "category": "pytest:IndexError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 76,
+      "agent": "seed_coder_module_coder",
+      "category": "harness",
+      "task_id": "R7_1"
     }
   ],
   "rules": [
     {
-      "agent": "plan_module",
-      "rule": "When a module declares multiple classes or functions intended for interchangeable use by a shared consumer (e.g., a trainer or experiment loop), verify that every such class exposes identical method signatures — same parameter names, types and count — across all its public methods; derive any contextual information internally from the provided arguments or constructor attributes rather than adding extra parameters that only one implementation requires, because a consumer written against one signature must work with every other without branching.",
-      "category": "critic",
-      "cycle": 3
-    },
-    {
-      "agent": "plan_module",
-      "rule": "When a module depends on another that defines a constraint (e.g., an environment defines which actions are valid for a given state), read that dependency's docstrings and signatures to understand the constraint and design interfaces that respect it — for example, if the environment rejects an action on an occupied cell, an agent's action-selection method must either receive the valid actions or be documented as deriving them from the state it already takes; and when the same shared function (e.g., a trainer or evaluation loop) will be called with multiple interchangeable implementations, design it once in a generic way rather than repeating it per implementation, because repeating creates redundant work and signature mismatches.",
-      "category": "critic",
-      "cycle": 5
-    },
-    {
       "agent": "seed_coder",
-      "rule": "When implementing or repairing a method whose docstring describes distinct formulas or behaviours for different conditions (e.g. terminal vs non-terminal, seeded vs random, empty vs populated), write each condition's logic as a separate, explicit branch that mirrors the docstring's wording exactly, because collapsing multiple documented cases into a single general expression silently changes the computation for the cases where the general expression does not reduce to what the docstring states.",
+      "rule": "When a planned interface describes a behaviour (e.g. state changes after every valid move, data filtering by value), implement every branch of the described behaviour and use exact comparisons rather than substring or pattern matching, because a partial implementation that silently skips edge cases or a loose match that catches wrong data is a deviation from the planned method even when unit tests pass.",
       "category": "audit:not_the_planned_method",
-      "cycle": 5
+      "cycle": 6
     },
     {
-      "agent": "plan_module",
-      "rule": "When a function or method returns a callable, or when a consumer module will call a method on any of several interchangeable classes, trace every concrete implementation's parameter list through both the dependency's and the consumer's accepted interfaces and write the type or call-site in your docstring to match that exact list — including the number and order of arguments — because a docstring that silently assumes fewer or more arguments than the implementations provide produces a TypeError at the integration point that no single-module test catches.",
-      "category": "critic",
-      "cycle": 9
-    },
-    {
-      "agent": "plan_module",
-      "rule": "When a module's output or the figures function's input includes a specific analytical product (a figure type, a metric, a baseline comparison), verify that the data the module or its dependencies actually produces (file columns, return values, intermediate writes) supports computing that product, and that the experimental design described in the docstring (evaluation strategies, training procedures) yields a scientifically meaningful result for the stated purpose — because a design that commits to an output the pipeline cannot produce or that compares agents asymmetrically is caught by the critic and forces a costly revision of both the interface and the blueprint.",
-      "category": "critic",
-      "cycle": 11
-    },
-    {
-      "agent": "plan_outline",
-      "rule": "When you plan a chapter section's focus, restrict every promised figure, curve, plot or analysis to what the planned code demonstrably produces — check that the metrics in `results.csv` and the plots module actually yield the data the section describes — because a section must never promise analyses the code cannot deliver.",
-      "category": "critic",
-      "cycle": 12
+      "agent": "seed_writer",
+      "rule": "When writing in a single-language thesis, finish every word in that language before starting the next sentence; if you cannot recall a term, use a paraphrase in the thesis language rather than inserting letters from another script mid-word, because any character outside the thesis alphabet breaks typesetting and is unreadable.",
+      "category": "document",
+      "cycle": 25
     },
     {
       "agent": "seed_tester",
-      "rule": "When you write a test that compares a computed performance metric against a threshold (e.g. win rate, accuracy, fitness), set the threshold to a value the metric can reliably satisfy given the agent's deterministic random-policy behaviour, or construct a scenario where the positive metric is mathematically guaranteed to exceed the threshold, because an agent using a uniform random action distribution may produce exactly-zero metrics over short episodes and a strict inequality like > 0.0 will fail intermittently.",
+      "rule": "When a state or observation variable is a vector, tuple, or other composite object returned by the environment, convert it to a flat integer index before using it as a table row; assert the table's first dimension against the number of distinct flat indices the state encoder can produce, not against a literal count of environment states, because the module's internal representation defines the true shape and the test must derive expected shapes from the same encoding logic the module uses.",
       "category": "pytest:assert",
-      "cycle": 22
-    }
-  ],
-  "compactions": [
+      "cycle": 28
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When you implement a method that indexes a data structure (array, table, dictionary, list), derive every index expression from the declared size and shape of that structure as stated in the planned interface, and verify that the largest possible index stays strictly below the declared bound, because an index computed from a different quantity (e.g. a combined state encoded as one integer vs. a per-component index) exceeds the allocated bound and raises a runtime error only when exercised at the boundary of the state or action space.",
+      "category": "run:IndexError",
+      "cycle": 29
+    },
     {
       "agent": "plan_module",
-      "cycle": 1,
-      "rules_consolidated_count": 4,
-      "consolidated_rules": [
-        "When a module declares multiple classes or functions intended for interchangeable use by a shared consumer (e.g., a trainer or experiment loop), verify that every such class exposes identical method signatures — same parameter names, types and count — across all its public methods; derive any contextual information internally from the provided arguments or constructor attributes rather than adding extra parameters that only one implementation requires, because a consumer written against one signature must work with every other without branching.",
-        "When a module depends on another that defines a constraint (e.g., an environment defines which actions are valid for a given state), read that dependency's docstrings and signatures to understand the constraint and design interfaces that respect it — for example, if the environment rejects an action on an occupied cell, an agent's action-selection method must either receive the valid actions or be documented as deriving them from the state it already takes; and when the same shared function (e.g., a trainer or evaluation loop) will be called with multiple interchangeable implementations, design it once in a generic way rather than repeating it per implementation, because repeating creates redundant work and signature mismatches.",
-        "When a function or method returns a callable, or when a consumer module will call a method on any of several interchangeable classes, trace every concrete implementation's parameter list through both the dependency's and the consumer's accepted interfaces and write the type or call-site in your docstring to match that exact list — including the number and order of arguments — because a docstring that silently assumes fewer or more arguments than the implementations provide produces a TypeError at the integration point that no single-module test catches.",
-        "When a module's output or the figures function's input includes a specific analytical product (a figure type, a metric, a baseline comparison), verify that the data the module or its dependencies actually produces (file columns, return values, intermediate writes) supports computing that product, and that the experimental design described in the docstring (evaluation strategies, training procedures) yields a scientifically meaningful result for the stated purpose — because a design that commits to an output the pipeline cannot produce or that compares agents asymmetrically is caught by the critic and forces a costly revision of both the interface and the blueprint."
-      ],
-      "dropped_ineffective": [
-        {
-          "rule": "When a module declares multiple classes or functions intended for interchangeable use by a shared consumer (e.g., a trainer or experiment loop), verify that every such class exposes identical method signatures — same parameter names, types and count — across all its public methods; derive any contextual information internally from the provided arguments or constructor attributes rather than adding extra parameters that only one implementation requires, because a consumer written against one signature must work with every other without branching.",
-          "category": "critic",
-          "before": 2,
-          "after": 8,
-          "cycles_after": 8
-        },
-        {
-          "rule": "When a module depends on another that defines a constraint (e.g., an environment defines which actions are valid for a given state), read that dependency's docstrings and signatures to understand the constraint and design interfaces that respect it — for example, if the environment rejects an action on an occupied cell, an agent's action-selection method must either receive the valid actions or be documented as deriving them from the state it already takes; and when the same shared function (e.g., a trainer or evaluation loop) will be called with multiple interchangeable implementations, design it once in a generic way rather than repeating it per implementation, because repeating creates redundant work and signature mismatches.",
-          "category": "critic",
-          "before": 4,
-          "after": 6,
-          "cycles_after": 6
-        }
-      ],
-      "invariants": [
-        "When you design any callable whose signature a consumer will invoke, match the parameter count, order, and types to the dependency's declared interface exactly, because a docstring that assumes the wrong arity produces a TypeError at integration that no single-module test catches.",
-        "When you describe a figure, metric, or baseline comparison, verify the data columns and return values actually produced by the module and its dependencies support computing that product, and that the experimental design is scientifically symmetric, because an output the pipeline cannot produce or an asymmetric comparison is caught by the critic and forces a costly rewrite."
-      ]
+      "rule": "When a module declares a deterministic opponent, fixed strategy, or stateful side-effect (such as alternating behaviour across resets), trace how that behaviour interacts with every consumer's call pattern (fresh instance per call, loop resetting, test vs training phases) and verify that the combined behaviour matches the stated goal in the docstring, because a behaviour that is reasonable in isolation can invalidate the experiment when combined with how consumers actually invoke it.",
+      "category": "critic",
+      "cycle": 2
+    },
+    {
+      "agent": "seed_coder_module_coder",
+      "rule": "When a numeric literal appears in a comparison, condition, or configuration of any function, verify whether it corresponds to a concept declared in the parameters module or another planned interface; if so, import and use that declared constant instead, because every numeric setting — including thresholds, minimums, and limits used in logic — must be traceable to a named parameter the thesis can cite, not left as an unexplained literal.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 59
     }
   ]
 }
