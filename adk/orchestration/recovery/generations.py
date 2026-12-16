@@ -168,6 +168,12 @@ class RecoveryMixin:
                 seen.add(text)
                 gaps.append({"kind": kind, "detail": text})
 
+        # A redesign that has not got back to verified code: the work is the last state before it that was (§LXXIII.6),
+        # its findings read again from the restored workspace, and what the redesign was for is a gap.
+        if (restored := self._restore_green_snapshot()) is not None:
+            audit = {**self._audit_factual_state({}), "review_blocking": audit.get("review_blocking") or []}
+            _add("przywrócenie", texts.restored_before_redesign(restored["file"], restored["unfinished"]))
+
         for err in audit.get("pytest_errors") or []:
             _add("kod", err)
         for number in audit.get("chapters_missing") or []:

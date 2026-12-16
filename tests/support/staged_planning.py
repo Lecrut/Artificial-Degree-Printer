@@ -25,7 +25,9 @@ def _make_orch(tmp_path: Path) -> NeuroSymbolicOrchestrator:
     return orch
 
 
-_MOD_A = 'def helper_a() -> int:\n    """Return 1."""\n    return 1\n'
+# The parameters module of the plan (`academic_blueprint.parameters`) declares the design of the experiment (§LXXIII.7).
+_DESIGN = 'SIZE_LEVELS: list[int] = [1, 2, 4]\nSMOKE_OVERRIDES: dict = {}\n\n\n'
+_MOD_A = _DESIGN + 'def helper_a() -> int:\n    """Return 1."""\n    return 1\n'
 
 
 _MOD_B = 'from src.mod_a import helper_a\n\n\ndef helper_b() -> int:\n    """Return 2."""\n    return 2\n'

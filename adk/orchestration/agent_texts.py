@@ -238,6 +238,17 @@ def stuck_repair(sides: list[str]) -> str:
     )
 
 
+UNPARSABLE_CODE = "the code on disk does not parse"
+
+
+def redesign_rewrite_note(problems: list[str]) -> str:
+    """§LXXIII.6: after a redesign the old code stays the base of its rewrite."""
+    return (
+        "\n\nThe redesign changed this module's interface. `existing_content` is the code of the previous design: keep "
+        "what still fits the new interface, change what breaks it: " + "; ".join(problems[:5])
+    )
+
+
 def test_contradicts_verified_module(module: str) -> str:
     return (
         f"{module} passed its own verification, which only says that it parses, imports and has the names its interface "
@@ -333,6 +344,61 @@ def method_degenerate(method: str, metrics: list[str]) -> str:
         f"Method '{method}' is exactly 0 in every run (std_dev 0) for {', '.join(metrics)}: it measures nothing. Find "
         "the cause in the module of this method (a detector that never flags, a model that never predicts) and fix it "
         "there, not by changing how the number is written."
+    )
+
+
+def no_design_factor(suffix: str, minimum: int) -> str:
+    return (
+        f"NO_DESIGN_FACTOR: the parameters module declares no factor of the experiment. Declare each condition the "
+        f"experiment varies as `<NAME>{suffix}: list[...] = [...]` with at least {minimum} levels: the ends of its "
+        "meaningful range, zero or the neutral value where it has one, and points in between. The experiment writes "
+        f"its rows with `setting` = `name=level` (the name lowercased, without `{suffix}`)."
+    )
+
+
+def few_levels(name: str, count: int, minimum: int) -> str:
+    return (
+        f"FEW_LEVELS: `{name}` has {count} distinct levels; the experiment needs at least {minimum}: the ends of the "
+        "range, the neutral value where there is one, points in between."
+    )
+
+
+def smoke_overrides_problem(name: str, suffix: str, wrong: list[str]) -> str:
+    if wrong:
+        return (
+            f"{name}: {', '.join(wrong)} cannot be overridden: a key is a constant of this module and never a "
+            f"`*{suffix}` factor (the smoke run measures every level, on a smaller workload)."
+        )
+    return (
+        f"NO_{name}: declare `{name}: dict = {{...}}` in the parameters module: the constants of the workload "
+        "(runs, seeds, episodes, samples) with the smaller values the harness runs after every change of the code (the "
+        "smoke run, limit `smoke_time_limit_s`); the full values run once the code is verified (limit "
+        "`experiment_time_limit_s`). `{}` when the full experiment already fits the smoke limit."
+    )
+
+
+def levels_not_measured(missing: dict[str, list[Any]]) -> str:
+    listed = "; ".join(f"`{k}` = {', '.join(map(str, v))}" for k, v in missing.items())
+    return (
+        f"The experiment did not measure every planned level ({listed}). Each level of a factor in the parameters "
+        "module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    )
+
+
+def flat_results_for_planner(flat: list[dict[str, Any]]) -> str:
+    """The numbers of a measurement that shows no difference, for the planner: a fact of the design, not a bug."""
+    lines = [
+        f"- {f['metric']}: " + (
+            f"every method ({', '.join(f['methods'])}) = {f['value']} with std_dev 0" if "methods" in f
+            else f"the same value {f['value']} at every level of `{f['factor']}` ({', '.join(map(str, f['levels']))})"
+        )
+        for f in flat
+    ]
+    return (
+        "FLAT_RESULTS: the experiment ran, but these measurements cannot show any difference:\n" + "\n".join(lines) +
+        "\nThe code may be right: the design decides this (the levels of a factor, the resolution of a measurement such "
+        "as an evaluation interval, a threshold reached at the first measurement or never). Change the parameters "
+        "module so the measurements can differ, or keep it if identical values are the expected finding."
     )
 
 
@@ -693,6 +759,15 @@ def thesis_rewrite_drops_chapters(lost: list[int]) -> str:
     return (
         f"The answer replaced the whole thesis.md and dropped chapter(s) {', '.join(map(str, lost))}; nothing was saved. "
         "Return only the section you change, as 'section_title' and 'section_content' (or 'sections')."
+    )
+
+
+def restored_before_redesign(snapshot: str, unfinished: dict[str, list[str]]) -> str:
+    """§LXXIII.6: the gap of a redesign that did not get back to verified code before the run ended."""
+    why = "; ".join(f"{v}: {errors[0][:200]}" if errors else v for v, errors in sorted(unfinished.items()))
+    return (
+        f"Przebudowa kodu nie doprowadziła do zweryfikowanego stanu przed końcem pracy, więc oddano ostatni stan, w którym "
+        f"cały kod, jego testy i wyniki były zweryfikowane ({snapshot}). Nie ukończono: {why}."
     )
 
 

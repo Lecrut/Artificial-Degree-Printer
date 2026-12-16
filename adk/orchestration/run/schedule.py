@@ -241,12 +241,13 @@ class SchedulerMixin:
                 self._fresh_description(h, task)
             yield idx, task
 
-    def _on_task_result(self, task: dict[str, Any], passed: bool) -> None:
-        """Vertex state after a task: verified when its verification passed, otherwise the content it now has."""
+    def _on_task_result(self, task: dict[str, Any], passed: bool, findings: list[str] | None = None) -> None:
+        """Vertex state after a task: verified when its verification passed, otherwise the content it now has.
+        `findings`: what the failed verdict found (a thesis task names no single chapter)."""
         vertex = self._task_vertex(task)
         if vertex is None:
             if str(task.get("target_node", "")).startswith(THESIS_FILE):
-                self._chapter_states_from_thesis(passed, task)
+                self._chapter_states_from_thesis(passed, task, findings or [])
             return
         v = self._project_h().vertices[vertex]
         kind = v.kind
@@ -261,9 +262,12 @@ class SchedulerMixin:
             return
         self._set_vertex_state(vertex, CONTENT_STATE.get(kind, "drafted"), task_id=task.get("task_id"))
 
-    def _chapter_states_from_thesis(self, passed: bool, task: dict[str, Any]) -> None:
+    def _chapter_states_from_thesis(self, passed: bool, task: dict[str, Any], findings: list[str]) -> None:
         """A thesis task that names no single chapter (several at once, a critic's fixes): every planned chapter
-        now present in thesis.md takes the task's outcome (mock 01, 2026-11-18: six chapters written, all `spec`)."""
+        now present in thesis.md takes the task's outcome (mock 01, 2026-11-18: six chapters written, all `spec`).
+        A failure takes back only the verified chapters its findings are in: 01 of 15.12, a rejected answer of the
+        writer (nothing saved) failed the fix of the whole thesis, and its six verified chapters ended `drafted`."""
+        from adk.orchestration.verification.document_audit import chapters_of_findings
         from adk.orchestration.verification.factual_audit import thesis_missing_chapters
 
         h = self._project_h()
@@ -274,5 +278,9 @@ class SchedulerMixin:
         titles = self._planned_chapter_titles()
         expected = {n: titles.get(n, "") for n in chapters}
         missing = set(thesis_missing_chapters(thesis.read_text(encoding="utf-8", errors="replace"), expected))
+        at_fault = set() if passed else chapters_of_findings(self.workspace_dir, findings)
         for number in (n for n in chapters if n not in missing):
-            self._set_vertex_state(f"{THESIS_FILE}#ch{number}", "verified" if passed else "drafted", task_id=task.get("task_id"))
+            vertex = f"{THESIS_FILE}#ch{number}"
+            if not passed and h.vertices[vertex].state == "verified" and number not in at_fault:
+                continue
+            self._set_vertex_state(vertex, "verified" if passed else "drafted", task_id=task.get("task_id"))

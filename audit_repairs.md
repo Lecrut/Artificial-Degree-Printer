@@ -7235,3 +7235,55 @@ Plan z rozmowy po §LXXII: cztery kroki, każdy z testami i mockami. Zasada auto
   - `SPLIT_AGENT` z `inputs`/`drop_sections`;
   - `REPAIR_STUCK` → czy druga strona naprawiła;
   - `TASK_WAITING` rozdziałów na `R:run`.
+
+## §LXXIII.6. Benchmark 15.12 (01, 02): koniec biegu nie psuje tego, co było zweryfikowane
+- **Wyniki.** Wskaźniki: 01 254 → 25, 02 76 → 2. Pisarz: ~66% → ~33% odrzuconych. 02: 281 wywołań zamiast ~500. Pierwszy podział agenta przez architekta (01: koder → core/experiment, bez zwężenia promptu).
+- **Diagnoza 02.** O 10:10 wszystko było zweryfikowane. Końcowa obrona wskazała dwa moduły, a przebudowa skasowała ich kod (`REDESIGN_RESET`) i nie zdążyła przed końcem. Bieg oddał szkielety, bez `results.csv`, pod pracą opisującą wyniki.
+- **Diagnoza 01.** Zadanie poprawy całej pracy padło na odrzuconej odpowiedzi pisarza (nic nie zapisano), a `_chapter_states_from_thesis` oznaczył wszystkie 6 zweryfikowanych rozdziałów jako `drafted`. Pisarz w kółko wpisywał `q_learning+win_rate@strategy=fixed_epsilon`, bo podpowiedź „Closest rows now” wskazywała wiersze `q_learning…@episode=…`, a `fixed_epsilon` jest metodą wyników.
+- **1. `run/schedule._chapter_states_from_thesis`:** porażka cofa tylko rozdziały, których dotyczą ustalenia werdyktu (`document_audit.chapters_of_findings`: wskaźnik w tekście rozdziału albo `#chN` / `Chapter N`). `orchestrator` przekazuje `issues` raportu.
+- **2. `recovery/redesign._apply_redesign`:** kod niezgodny z nowym interfejsem zostaje na dysku jako baza przepisania (`REDESIGN_REWRITE` z listą rozbieżności zamiast `REDESIGN_RESET`):
+  - w H moduł i jego testy mają stan `spec`, więc moduły, które go używają, czekają (`readiness`);
+  - stare testy nie są sądzone z modułem (`step._task_scope`);
+  - zadanie D dostaje `texts.redesign_rewrite_note`.
+- **3. `run/snapshots`:** `_save_snapshot` zapamiętuje ostatni snapshot z całym kodem zweryfikowanym (`all_code_verified`), a `_apply_redesign` — ten sprzed przebudowy. `_finalize_with_gaps` (każde zakończenie z lukami) najpierw przywraca go, jeśli kod nie jest zweryfikowany:
+  - źródła i stan projektu wracają; ewolucja agentów zostaje;
+  - pliki dodane po snapshocie są usuwane;
+  - wykresy są rysowane ponownie;
+  - audyt jest liczony od nowa;
+  - powstaje luka „przywrócenie” z tym, czego przebudowa nie ukończyła (`SNAPSHOT_RESTORED`).
+  Stan trzyma bieg, nie log (log bywa wspólny dla kilku biegów).
+- **4. `ref_compiler._named_methods`:** podpowiedź wierszy zaczyna od wierszy metody nazwanej w selektorze poza miejscem metody.
+- Testy:
+  - `test_a_failed_thesis_task_takes_back_only_the_chapters_its_findings_are_in`;
+  - `test_old_code_that_breaks_its_redesigned_interface_is_rewritten_from_itself_and_nothing_runs_on_it`;
+  - `tests/replanning/test_rollback_after_redesign.py` (2);
+  - e2e `test_a_redesign_after_the_defense_that_never_passes_delivers_the_last_verified_work`;
+  - `test_a_method_named_as_a_setting_is_shown_its_own_rows`.
+- Mock nagranego 02: dowód `REDESIGN_REWRITE`.
+- Skrypty: `scripts/agent_loads.py`, `scripts/dead_code.py`, `scripts/redundant_tests.py`.
+
+## §LXXIII.7. Projekt eksperymentu: czynniki, przebieg smoke i pełny, płaskie wyniki do planisty
+
+Przyczyna (01 z 15.12): `EPSILON_FIXED_VALUES = [0.1]` i ocena co 200 epizodów dały `episodes_to_threshold` = 200 dla każdej strategii. Koder był naprawiany za kod, który był dobry; zawiódł projekt eksperymentu.
+
+- **A. Czynniki w module parametrów** (`adk/hypergraph/factors.py`).
+  - Czynnik to stała `<NAZWA>_LEVELS = [...]`; jego wiersze w `results.csv` mają `setting` = `nazwa=poziom`.
+  - Kod sprawdza plan (`planning/spec.factor_problems`, wołane w `stages._module_problems` i `change._apply_amendment`): jest co najmniej jeden czynnik, każdy ma ≥ `MIN_LEVELS` (3) różne poziomy, jest `SMOKE_OVERRIDES`, a jego klucze to stałe modułu i nigdy czynnik.
+  - Krytycy oceniają, czy poziomy obejmują końce zakresu, zero lub wartość neutralną oraz środek i czy pomiar rozróżni efekt (po jednym punkcie w `module_critic_guard` i `plan_critic_guard`).
+  - H czyta poziomy z interfejsu modułu parametrów (`factors_of`), bez kopii.
+  - Pokrycie: każdy poziom ma wiersze w `results.csv` (`step._levels_not_measured` przy zadaniu entrypointu); brak idzie do kodera.
+- **B. Płaskie wyniki do planisty** (`building/experiment_design.py`).
+  - Wykrywane po pełnym przebiegu: wszystkie metody mają tę samą wartość przy std 0 albo metryka ma tę samą wartość na każdym poziomie czynnika (`factors.flat_results`, zdarzenie `FLAT_RESULTS`).
+  - Liczby idą do `plan_change_guard` (`texts.flat_results_for_planner`, nowy punkt FLAT_RESULTS w prompcie): AMEND modułu parametrów albo KEEP.
+  - Moduł złożony z samych stałych harness zapisuje tak, jak zapisuje stuby z planu; potem znowu smoke i pełny przebieg.
+  - Raz na wynik, w limicie `AMENDMENTS_PER_MODULE`.
+- **C. Przebieg smoke i pełny.**
+  - `experiment_runner.EXPERIMENT_TIMEOUT_S = 300` to jedyna liczba do strojenia; `SMOKE_TIMEOUT_S` = jej piąta część.
+  - Po każdej zmianie kodu idzie smoke: runner nadpisuje stałe modułu parametrów z `SMOKE_OVERRIDES` przed importem modułów.
+  - Wyniki smoke mają w H stan `impl` (`_record_data_produced(full=False)`), więc rozdziały z wynikami czekają w ≺ na pełny przebieg i nie wracają do pisarza za wartości smoke.
+  - Pełny przebieg (`_full_experiment_run`) rusza po zadaniu, gdy wszystkie moduły R:run są zweryfikowane, oraz w `_ensure_fresh_results` przed oceną pracy. Nieudany pełny przebieg zostawia wyniki smoke i nie jest powtarzany na tym samym kodzie (`FULL_RUN_FAILED`).
+  - Koder dostaje limit smoke, a planista i krytycy oba limity (`smoke_time_limit_s`).
+  - Log na żywo: `logs/experiment_output.log`.
+- **D. Skrypt `scripts/experiment_times.py`.** Czyta `logs/experiment_times.jsonl` (jedna linia na przebieg: tryb, sekundy, limit, wynik) i pokazuje medianę, p90, maksimum jako procent limitu, przekroczenia oraz proponowany limit.
+- **Mocki:** każdy moduł parametrów ma czynnik i `SMOKE_OVERRIDES`. Eksperymenty fikstur piszą wiersze dla każdego poziomu, a nagrane dokładają je przez `adk/mocks/level_rows.py` (wartość skalowana, nigdy płaska).
+- **Testy:** `tests/planning/test_experiment_design.py` (5), `tests/building/test_smoke_run.py`.

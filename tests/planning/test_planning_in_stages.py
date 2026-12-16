@@ -18,6 +18,7 @@ from tests.support.phased_orchestrator import _setup_test_orchestrator, _staged_
 from tests.support.planned_projects import SPEC
 from tests.support.staged_planning import (
     _EXP,
+    _DESIGN,
     _MOD_A,
     _MOD_B,
     _base_plan,
@@ -358,7 +359,7 @@ def test_a_revised_outline_that_drops_a_name_the_frozen_consumers_import_still_s
     answer, six attempts, PLAN_REJECTED. The changed module follows the outline; its consumers are reopened at their turn."""
     plan = _base_plan()
     renamed = {
-        "src/mod_a.py": 'def helper_a_v2() -> int:\n    """Return 1."""\n    return 1\n',
+        "src/mod_a.py": _DESIGN + 'def helper_a_v2() -> int:\n    """Return 1."""\n    return 1\n',
         "src/mod_b.py": 'from src.mod_a import helper_a_v2\n\n\ndef helper_b() -> int:\n    """Return 2."""\n    return 2\n',
         "src/experiment.py": (
             "from src.mod_a import helper_a_v2\nfrom src.mod_b import helper_b\n\n"

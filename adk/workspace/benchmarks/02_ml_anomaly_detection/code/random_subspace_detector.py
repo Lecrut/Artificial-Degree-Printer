@@ -1,28 +1,78 @@
-"""Implements the proposed random subspace ensemble anomaly detector where each ensemble member selects a random subset of channels and lag features, computes Z-scores using strictly preceding-window statistics with a data-adaptive standard-deviation floor, and aggregates scores across members using the configured aggregation method."""
+"""Implements the proposed random-subspace ensemble anomaly detector that aggregates per-subspace Z-score votes from multiple ZScoreDetector instances operating on random channel subsets into a unified binary anomaly decision."""
 import numpy as np
-from parameters import RANDOM_SUBSPACE_N_ESTIMATORS, RANDOM_SUBSPACE_FRACTION, LAG_WINDOW, ZSCORE_THRESHOLD, ROLLING_WINDOW, SCORE_AGGREGATION_METHOD
-STD_EPSILON_SCALE: float = 1e-08
+from baseline_detector import ZScoreDetector
+from parameters import Z_SCORE_THRESHOLD, ROLLING_WINDOW, N_ESTIMATORS, SUBSPACE_FRACTION
 
 class RandomSubspaceDetector:
-    """An ensemble anomaly detector that trains multiple members, each operating on a random subspace of channels and lag features, then aggregates their Z-score outputs to produce a single anomaly score per timestep."""
+    """Random-subspace ensemble anomaly detector that trains multiple ZScoreDetector instances on random channel subsets and aggregates their binary predictions via strict-majority voting into a unified per-sample anomaly decision."""
     n_estimators: int
     subspace_fraction: float
-    lag_window: int
-    rolling_window: int
     threshold: float
-    aggregation: str
-    seed: int
-    _n_channels: int = 0
-    _fitted: bool = False
+    rolling_window: int
+    subspaces: list[np.ndarray]
+    sub_detectors: list[ZScoreDetector]
 
-    def __init__(self, n_estimators: int=RANDOM_SUBSPACE_N_ESTIMATORS, subspace_fraction: float=RANDOM_SUBSPACE_FRACTION, lag_window: int=LAG_WINDOW, rolling_window: int=ROLLING_WINDOW, threshold: float=ZSCORE_THRESHOLD, aggregation: str=SCORE_AGGREGATION_METHOD, seed: int=0):
-        """Initializes the detector with the specified hyperparameters. n_estimators is the number of ensemble members (random subspaces). subspace_fraction is the fraction of channels selected per member (must be in (0, 1]). lag_window is the number of lag offsets (0..lag_window-1) applied to each selected channel. rolling_window is the window length for rolling Z-score computation (preceding rows only, exclusive of the current point). threshold is stored for compatibility but does not alter score computation; score() returns continuous non-negative values. aggregation is the method used to combine member scores into a single output score; supported values are 'mean' (element-wise arithmetic average across members) and 'median' (element-wise median across members). seed is the integer seed for the internal numpy random Generator; two calls to fit followed by score on the same data with the same seed produce identical results. Creates an internal numpy random Generator seeded with seed at initialization; the generator state advances with each call to score(), so determinism is controlled by this seed parameter. No heavy computation is performed at initialization."""
-        raise NotImplementedError
+    def __init__(self, n_estimators: int=N_ESTIMATORS, subspace_fraction: float=SUBSPACE_FRACTION, threshold: float=Z_SCORE_THRESHOLD, rolling_window: int=ROLLING_WINDOW):
+        """Stores configuration parameters as public attributes and creates an internal RNG for reproducible subspace selection."""
+        self.n_estimators = n_estimators
+        self.subspace_fraction = subspace_fraction
+        self.threshold = threshold
+        self.rolling_window = rolling_window
+        self.subspaces = []
+        self.sub_detectors = []
+        self._rng = np.random.default_rng(42)
+        self._is_fitted = False
 
-    def fit(self, data: np.ndarray) -> None:
-        """Extracts and stores the number of channels (data.shape[1]) from the training data, computes the global standard deviation of all values across the entire data array (np.std(data) as a single scalar over all elements), stores it as a private attribute, and sets the internal _fitted flag to True. The stored global standard deviation is used during scoring as a scale reference for the data-adaptive epsilon floor: epsilon = STD_EPSILON_SCALE * global_std. No per-timestep statistics are stored at fit time; all rolling statistics are computed at score time from the data passed to score(). Does not modify the input array. Must be called before score(); calling score() without a prior fit raises a RuntimeError."""
-        raise NotImplementedError
+    def fit(self, signal: np.ndarray) -> None:
+        """Trains the ensemble on signal, a 2-D numpy array of shape (n_channels, n_samples)."""
+        if signal.size == 0:
+            raise ValueError('signal must not be empty')
+        n_channels = signal.shape[0]
+        n_sub_channels = max(1, int(n_channels * self.subspace_fraction))
+        self.subspaces = []
+        self.sub_detectors = []
+        for _ in range(self.n_estimators):
+            if n_sub_channels >= n_channels:
+                current_indices = np.arange(n_channels)
+            else:
+                current_indices = np.sort(self._rng.choice(n_channels, size=n_sub_channels, replace=False))
+            self.subspaces.append(current_indices)
+            detector = ZScoreDetector(threshold=self.threshold, rolling_window=self.rolling_window)
+            sub_signal = signal[current_indices, :]
+            detector.fit(sub_signal)
+            self.sub_detectors.append(detector)
+        self._is_fitted = True
 
-    def score(self, data: np.ndarray) -> np.ndarray:
-        """Computes an aggregated anomaly score for each timestep. For each of self.n_estimators ensemble members: (1) select a random subset of max(1, round(self._n_channels * self.subspace_fraction)) channels (without replacement, using the internal RNG) and the first self.lag_window lag offsets (0..lag_window-1) for each selected channel, building a sub-space feature matrix of shape (n_timesteps - self.lag_window, n_selected * max(1, self.lag_window)); if n_selected * self.lag_window would be 0, skip this member. (2) For each row i (0-indexed within the feature matrix, corresponding to original timestep i + self.lag_window), compute the rolling-window mean and standard deviation using only the strictly preceding self.rolling_window rows: rows max(0, i - self.rolling_window) through i - 1 (inclusive start, exclusive end, so the current row i is excluded from the statistics). If fewer than 1 preceding row exists (i == 0 or no valid preceding rows), the z-score for that position is 0.0. Otherwise, for each column col in the feature matrix: mean = np.mean(feature_matrix[max(0, i - self.rolling_window):i, col]), std = np.std(feature_matrix[max(0, i - self.rolling_window):i, col]), epsilon = STD_EPSILON_SCALE * self._global_std (the global standard deviation computed during fit), effective_std = max(std, epsilon), z-score = abs(feature_matrix[i, col] - mean) / effective_std. (3) Take the per-row maximum z-score across all sub-space columns as the member's raw score for that timestep. The first self.lag_window rows of the output are padded with 0.0 so the returned array aligns with the original timesteps. Aggregate member scores across the ensemble using the specified self.aggregation method: 'mean' computes the element-wise arithmetic mean across all member score arrays; 'median' computes the element-wise median across all member score arrays. If self.aggregation is not one of the supported values, raise a ValueError. Replace any NaN or inf values in the final aggregated output with 0.0 before returning. Returns a 1-D numpy array of shape (n_timesteps,) with dtype float64 containing non-negative finite scores; higher values indicate stronger anomaly evidence. The same data, same seed, and same internal RNG state produce the same scores (deterministic). Raises RuntimeError if called before fit(). The input data array is not modified."""
-        raise NotImplementedError
+    def predict(self, signal: np.ndarray) -> list[int]:
+        """Returns a binary anomaly label list of length n_samples."""
+        if not self._is_fitted:
+            raise RuntimeError('Must call fit before predict')
+        n_samples = signal.shape[1]
+        votes = np.zeros(n_samples, dtype=int)
+        for i, indices in enumerate(self.subspaces):
+            sub_signal = signal[indices, :]
+            sub_predictions = self.sub_detectors[i].predict(sub_signal)
+            votes += np.array(sub_predictions)
+        labels = [1 if v > self.n_estimators / 2 else 0 for v in votes]
+        return labels
+
+    def scores(self, signal: np.ndarray) -> list[float]:
+        """Returns the overall maximum absolute Z-score across all subspaces and channels for each sample position."""
+        if not self._is_fitted:
+            raise RuntimeError('Must call fit before scores')
+        n_samples = signal.shape[1]
+        result: list[float] = []
+        for t in range(n_samples):
+            max_score = 0.0
+            for indices in self.subspaces:
+                sub_signal = signal[indices, :]
+                for ch_offset in range(len(indices)):
+                    window = sub_signal[ch_offset, max(0, t - self.rolling_window + 1):t + 1]
+                    mean = float(np.mean(window))
+                    std = float(np.std(window))
+                    if std > 0.0:
+                        z = abs(float(sub_signal[ch_offset, t] - mean) / std)
+                        if z > max_score:
+                            max_score = z
+            result.append(max_score)
+        return result

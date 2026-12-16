@@ -62,6 +62,17 @@ def test_a_pointer_without_a_setting_is_the_aggregate_and_with_one_its_row_in_an
     assert "Closest rows now: dijkstra+expansions@density=0.2;size=16" in error or "dijkstra+expansions@density=0.2;size=32" in error
 
 
+def test_a_method_named_as_a_setting_is_shown_its_own_rows(tmp_path: Path) -> None:
+    """01 of 15.12: `q_learning+win_rate@strategy=fixed_epsilon`, where `fixed_epsilon` is a method of the results; the
+    advice named only `q_learning+win_rate@episode=…` rows, and the writer tried the same selector again and again."""
+    _results(tmp_path, "method,metric,value,std_dev,n_runs,setting\nfixed_epsilon,win_rate,0.84,0.02,5,episode=200\n"
+                       "q_learning,win_rate,0.9,0.01,5,episode=800\nq_learning,win_rate,0.88,0.01,5,episode=600\n")
+    doc = tmp_path / "ch.md"
+    doc.write_text("\\ref_csv{results.csv:q_learning+win_rate@strategy=fixed_epsilon:value}\n", encoding="utf-8")
+    [error] = compile_symbolic_references(doc, tmp_path, write_compiled=False)["errors"]
+    assert "Closest rows now: fixed_epsilon+win_rate@episode=200, q_learning+win_rate@episode=" in error
+
+
 def test_the_table_the_comparisons_and_the_metric_checks_read_the_aggregates(tmp_path: Path) -> None:
     _results(tmp_path, SWEEP)
     view = results_view(tmp_path, ["results.csv"])["results"]

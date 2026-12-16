@@ -1,143 +1,169 @@
-"""Reads results.csv and produces aggregate bar charts comparing win_rate and episodes_to_threshold across methods and exploration strategies."""
+"""Reads results.csv and generates publication-quality figures including win-rate heatmaps over the hyperparameter grid and baseline comparison bar-charts saved into the figures/ directory."""
+import os
+import numpy as np
+import pandas as pd
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
 import seaborn as sns
-from pathlib import Path
-import os
-import re
-from parameters import WIN_RATE_THRESHOLD
+FIGURES_DIR: str = 'figures'
+RESULTS_CSV: str = 'results.csv'
+METHOD_PROPOSAL: str = 'q_learning'
+METHOD_BASELINE: str = 'randomized_q'
+METRIC_PRIMARY: str = 'win_rate'
+SETTING_KEYS: list[str] = ['learning_rate', 'epsilon', 'gamma']
+_FIG_WIDTH: float = 8.0
+_FIG_HEIGHT: float = 6.0
+_CM_Q: str = 'YlOrRd'
+_CM_B: str = 'Blues'
+_BAR_COLORS: tuple[str, str] = ('#4C72B0', '#DD8452')
+_DPI: int = 150
 
-FIGURE_DPI: int = 150
-_BAR_WIDTH: float = 0.35
+def _parse_setting(setting: str) -> dict[str, float]:
+    """Parse a semicolon-delimited setting string into key-value float pairs."""
+    if pd.isna(setting) or str(setting).strip() == '':
+        return {}
+    result: dict[str, float] = {}
+    for pair in str(setting).split(';'):
+        if '=' in pair:
+            k, v = pair.split('=', 1)
+            result[k.strip()] = float(v.strip())
+    return result
 
-def plot_results() -> None:
-    """Reads results.csv (tidy schema: method, metric, value, std_dev, n_runs, setting) from the current working directory and produces all figures into a figures/ subdirectory (created if it does not exist). Generates two categories of plots:
+def generate_figures() -> None:
+    """Read results.csv and write publication-quality figures into figures/.
 
-    1. Win-rate comparison bar chart: a grouped bar chart where the x-axis represents exploration strategies (parsed from the 'setting' column, e.g. 'strategy=fixed_epsilon') and separate groups represent methods ('q_learning' vs 'random'). Each bar shows the aggregate mean 'win_rate' (from the 'value' column where 'metric' == 'win_rate'), with error bars representing standard deviation ('std_dev' column). A horizontal dashed line marks the success criterion threshold (WIN_RATE_THRESHOLD). The y-axis ranges in [0, 1].
-
-    2. Episodes-to-threshold bar chart: a bar chart comparing the aggregate 'episodes_to_threshold' (from the 'value' column where 'metric' == 'episodes_to_threshold') across strategies. Each bar represents a strategy; error bars show the standard deviation ('std_dev' column). Strategies that never reached the threshold (if represented as NaN or missing) are annotated distinctly.
-
-    All figures are saved as PNG files in the figures/ directory at FIGURE_DPI resolution. The function produces no return value and prints a confirmation message for each saved figure. If results.csv does not exist, the function raises FileNotFoundError. If the file is empty or lacks required columns, it raises ValueError."""
-    results_path = Path('results.csv')
-    if not results_path.exists():
-        raise FileNotFoundError(f'results.csv not found in {os.getcwd()}')
-    df = pd.read_csv(results_path)
-    if df.empty:
-        raise ValueError('results.csv is empty')
-    required_columns = {'method', 'metric', 'value'}
-    missing = required_columns - set(df.columns)
-    if missing:
-        raise ValueError(f'results.csv is missing required columns: {sorted(missing)}')
-    figures_dir = Path('figures')
-    figures_dir.mkdir(parents=True, exist_ok=True)
+    Generates (1) win-rate heatmaps over the hyperparameter grid for q_learning
+    and (2) a grouped bar-chart comparing q_learning (best config) vs baseline.
+    Raises FileNotFoundError if results.csv does not exist.
+    """
+    if not os.path.exists(RESULTS_CSV):
+        raise FileNotFoundError(f"Results file '{RESULTS_CSV}' not found.")
+    os.makedirs(FIGURES_DIR, exist_ok=True)
+    df = pd.read_csv(RESULTS_CSV)
+    df['setting_dict'] = df['setting'].apply(_parse_setting)
+    for key in SETTING_KEYS:
+        df[key] = df['setting_dict'].apply(lambda d, k=key: d.get(k, np.nan))
     sns.set_theme(style='whitegrid')
-    df['_strategy'] = df['setting'].map(_parse_strategy).fillna('overall') if 'setting' in df.columns else 'overall'
-    _plot_win_rate_bar(df, figures_dir)
-    _plot_episodes_to_threshold_bar(df, figures_dir)
-    plt.close('all')
+    _generate_heatmaps(df)
+    _generate_comparison_bar_chart(df)
 
-def _parse_strategy(setting_val: object) -> str | None:
-    """Extracts a strategy name from a setting key=value string; returns None for missing settings."""
-    if pd.isna(setting_val):
-        return None
-    match = re.search('strategy=([^;]+)', str(setting_val))
-    return match.group(1) if match else str(setting_val)
+def _generate_heatmaps(df: pd.DataFrame) -> None:
+    """Generate win-rate heatmaps over the hyperparameter grid for both methods.
 
-def _get_std_dev(sub: pd.DataFrame) -> np.ndarray:
-    """Returns standard deviation values from the std_dev column, or zeros if column is absent."""
-    if 'std_dev' in sub.columns:
-        return sub['std_dev'].fillna(0.0).to_numpy(dtype=float)
-    return np.zeros(len(sub), dtype=float)
-
-def _plot_win_rate_bar(df: pd.DataFrame, figures_dir: Path) -> None:
-    """Creates grouped bar charts comparing win_rate across methods and strategies."""
-    wr = df[df['metric'] == 'win_rate'].copy()
-    if wr.empty:
+    For each method, filters rows where metric == win_rate, then produces
+    2-D heatmaps for every pair of setting keys sliced by the third key.
+    """
+    wr_df = df[df['metric'] == METRIC_PRIMARY].copy()
+    has_setting = wr_df['setting'].notna().any() and (wr_df['setting'].astype(str).str.strip() != '').any()
+    if not has_setting:
         return
-    methods = sorted(wr['method'].unique(), key=str)
-    strategies = sorted(wr['_strategy'].unique(), key=str)
-    method_colors = sns.color_palette('husl', len(methods))
-    for strategy in strategies:
-        strategy_wr = wr[wr['_strategy'] == strategy]
-        if strategy_wr.empty:
-            continue
-        fig, ax = plt.subplots(figsize=(10, 6))
-        strategy_methods = sorted(strategy_wr['method'].unique(), key=str)
-        plot_methods = [m for m in methods if m in strategy_methods]
-        plot_n = len(plot_methods)
-        bar_positions = np.arange(plot_n, dtype=float)
-        for j, method in enumerate(plot_methods):
-            rows = strategy_wr[strategy_wr['method'] == method]
-            if rows.empty:
-                continue
-            mean_val = float(rows['value'].mean())
-            std_vals = _get_std_dev(rows)
-            error_bar = float(std_vals.mean())
-            method_idx = methods.index(method)
-            ax.bar(bar_positions[j], mean_val, _BAR_WIDTH * 2, yerr=[[error_bar], [error_bar]], label=str(method), color=method_colors[method_idx], edgecolor='black', linewidth=0.8, capsize=5)
-        ax.axhline(y=WIN_RATE_THRESHOLD, color='red', linestyle='--', linewidth=1.2, label=f'Threshold ({WIN_RATE_THRESHOLD})')
-        ax.set_xticks(bar_positions)
-        ax.set_xticklabels(plot_methods, fontsize=11)
-        ax.set_ylabel('Win Rate', fontsize=12)
-        ax.set_ylim(0, 1)
-        ax.set_title(f'Win Rate Comparison ({strategy})', fontsize=14)
-        ax.legend(loc='upper left', fontsize=10)
-        fig.tight_layout()
-        suffix = strategy.replace(';', '_').replace('=', '')
-        out_path = figures_dir / f'win_rate_bar_{suffix}.png'
-        fig.savefig(out_path, dpi=FIGURE_DPI)
-        plt.close(fig)
-        print(f'Saved figure: {out_path}')
-
-def _plot_episodes_to_threshold_bar(df: pd.DataFrame, figures_dir: Path) -> None:
-    """Creates bar charts comparing episodes-to-threshold across methods and strategies."""
-    et = df[df['metric'] == 'episodes_to_threshold'].copy()
-    if et.empty:
+    df_agg = wr_df[wr_df['setting'].notna() & (wr_df['setting'].astype(str).str.strip() != '')]
+    if df_agg.empty:
         return
-    methods = sorted(et['method'].unique(), key=str)
-    strategies = sorted(et['_strategy'].unique(), key=str)
-    method_colors = sns.color_palette('husl', len(methods))
-    for strategy in strategies:
-        strategy_et = et[et['_strategy'] == strategy]
-        if strategy_et.empty:
+    for method_name in [METHOD_PROPOSAL, METHOD_BASELINE]:
+        method_df = df_agg[df_agg['method'] == method_name]
+        if method_df.empty:
             continue
-        fig, ax = plt.subplots(figsize=(10, 6))
-        x_positions = np.arange(len(methods), dtype=float)
-        for j, method in enumerate(methods):
-            rows = strategy_et[strategy_et['method'] == method]
-            if rows.empty:
+        for fixed_key in SETTING_KEYS:
+            var_keys = [k for k in SETTING_KEYS if k != fixed_key]
+            if len(var_keys) < 2:
                 continue
-            mean_val = float(rows['value'].mean())
-            std_vals = _get_std_dev(rows)
-            error_bar = float(std_vals.mean())
-            bar_color = method_colors[j % len(method_colors)]
-            hatch = None
-            is_nan = np.isnan(mean_val)
-            is_inf = np.isinf(mean_val)
-            if is_nan or is_inf:
-                bar_color = 'grey'
-                hatch = '//'
-                mean_val = 0.0
-                error_bar = 0.0
-            ax.bar(x_positions[j], mean_val, _BAR_WIDTH, yerr=[[error_bar], [error_bar]], label=str(method), color=bar_color, edgecolor='black', linewidth=0.8, capsize=5, hatch=hatch)
-            if is_nan or is_inf:
-                label_text = '$\\infty$'
-            elif error_bar > 0:
-                label_text = f'{mean_val:.1f}\\u00b1{error_bar:.1f}'
+            x_key, y_key = (var_keys[0], var_keys[1])
+            for fixed_val in sorted(method_df[fixed_key].dropna().unique()):
+                subset = method_df[method_df[fixed_key] == fixed_val]
+                if subset.empty:
+                    continue
+                pivot = subset.pivot_table(values='value', index=y_key, columns=x_key, aggfunc='mean')
+                if pivot.empty:
+                    continue
+                cm = _CM_Q if method_name == METHOD_PROPOSAL else _CM_B
+                fig, ax = plt.subplots(figsize=(_FIG_WIDTH, _FIG_HEIGHT))
+                sns.heatmap(pivot, annot=True, fmt='.3f', cmap=cm, ax=ax, linewidths=0.5)
+                ax.set_title(f'{method_name}: {METRIC_PRIMARY} ({x_key} vs {y_key} at {fixed_key}={fixed_val:g})')
+                ax.set_xlabel(x_key)
+                ax.set_ylabel(y_key)
+                plt.tight_layout()
+                safe_metric = METRIC_PRIMARY.replace('_', '-')
+                fname = f'heatmap_{method_name}_{safe_metric}_{fixed_key}{fixed_val:g}.png'
+                fig.savefig(os.path.join(FIGURES_DIR, fname), dpi=_DPI)
+                plt.close(fig)
+
+def _generate_comparison_bar_chart(df: pd.DataFrame) -> None:
+    """Generate grouped bar-chart of aggregate metrics between q_learning
+    at its best configuration (single hyperparameter combination with highest
+    mean win_rate) and baseline.
+    """
+    metrics = ['win_rate', 'draw_rate', 'loss_rate']
+    available_metrics = [m for m in metrics if m in df['metric'].unique()]
+    if not available_metrics:
+        return
+    bar_data: list[dict[str, object]] = []
+    agg_df = df[df['setting'].isna() | (df['setting'].astype(str).str.strip() == '')]
+    for method_name in [METHOD_PROPOSAL, METHOD_BASELINE]:
+        method_agg = agg_df[agg_df['method'] == method_name]
+        if method_agg.empty:
+            method_agg = df[df['method'] == method_name]
+        if method_agg.empty:
+            continue
+        if method_name == METHOD_PROPOSAL:
+            setting_df = df[(df['method'] == METHOD_PROPOSAL) & df['setting'].notna() & (df['setting'].astype(str).str.strip() != '') & (df['metric'] == METRIC_PRIMARY)]
+            if not setting_df.empty:
+                group_cols = [k for k in SETTING_KEYS if k in setting_df.columns]
+                if group_cols:
+                    config_means = setting_df.groupby(group_cols)['value'].mean()
+                    if not config_means.empty:
+                        best_key = config_means.idxmax()
+                        if not isinstance(best_key, tuple):
+                            best_key = (best_key,)
+                        best_config_mask = np.ones(len(setting_df), dtype=bool)
+                        for col, val in zip(group_cols, best_key):
+                            best_config_mask &= setting_df[col] == val
+                        best_config_df = setting_df[best_config_mask]
+                        method_agg = best_config_df[best_config_df['metric'].isin(available_metrics)]
+        for metric in available_metrics:
+            metric_rows = method_agg[method_agg['metric'] == metric]
+            if metric_rows.empty:
+                continue
+            mean_val = float(metric_rows['value'].mean())
+            if 'std_dev' in metric_rows.columns:
+                std_series = metric_rows['std_dev']
+                std_val = float(std_series.mean()) if std_series.notna().any() else 0.0
             else:
-                label_text = f'{mean_val:.1f}'
-            ax.text(x_positions[j], mean_val + error_bar + 0.5, label_text, ha='center', va='bottom', fontsize=10, fontweight='bold')
-        ax.set_xticks(x_positions)
-        ax.set_xticklabels(methods, fontsize=11)
-        ax.set_ylabel('Episodes to Threshold', fontsize=12)
-        ax.set_title(f'Episodes to Reach Win-Rate Threshold ({strategy})', fontsize=14)
-        ax.legend(loc='upper left', fontsize=10)
-        fig.tight_layout()
-        suffix = strategy.replace(';', '_').replace('=', '')
-        out_path = figures_dir / f'episodes_to_threshold_bar_{suffix}.png'
-        fig.savefig(out_path, dpi=FIGURE_DPI)
-        plt.close(fig)
-        print(f'Saved figure: {out_path}')
+                raw_std = metric_rows['value'].std()
+                std_val = float(raw_std) if not np.isnan(raw_std) else 0.0
+            if 'n_runs' in metric_rows.columns:
+                n_runs_mean = metric_rows['n_runs'].mean()
+                n_runs_val = int(n_runs_mean) if not pd.isna(n_runs_mean) else len(metric_rows)
+            else:
+                n_runs_val = len(metric_rows)
+            bar_data.append({'method': method_name, 'metric': metric, 'mean': mean_val, 'std': std_val, 'n_runs': n_runs_val})
+    if not bar_data:
+        return
+    bar_df = pd.DataFrame(bar_data)
+    fig, ax = plt.subplots(figsize=(_FIG_WIDTH, _FIG_HEIGHT))
+    methods_present = bar_df['method'].unique()
+    n_methods = len(methods_present)
+    n_metrics = len(available_metrics)
+    bar_width = 0.35 / max(n_methods, 1)
+    x = np.arange(n_metrics)
+    for idx, method_name in enumerate(methods_present):
+        method_bars = bar_df[bar_df['method'] == method_name]
+        means: list[float] = []
+        stds: list[float] = []
+        for metric in available_metrics:
+            row = method_bars[method_bars['metric'] == metric]
+            means.append(float(row['mean'].iloc[0]) if not row.empty else 0.0)
+            stds.append(float(row['std'].iloc[0]) if not row.empty else 0.0)
+        offset = (idx - (n_methods - 1) / 2.0) * bar_width
+        color = _BAR_COLORS[idx % len(_BAR_COLORS)]
+        ax.bar(x + offset, means, bar_width, yerr=stds, label=str(method_name), color=color, capsize=3, edgecolor='black', linewidth=0.5)
+    ax.set_xticks(x)
+    ax.set_xticklabels(available_metrics)
+    ax.set_ylabel('Rate')
+    ax.set_title('Outcome Rates: Q-Learning (best config) vs Baseline')
+    ax.legend()
+    ax.set_ylim(0, 1.05)
+    plt.tight_layout()
+    fig.savefig(os.path.join(FIGURES_DIR, 'comparison_bar_chart.png'), dpi=_DPI)
+    plt.close(fig)

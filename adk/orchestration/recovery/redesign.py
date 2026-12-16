@@ -30,7 +30,7 @@ from adk.orchestration.recovery.implementation_audit import compact_audit
 from adk.orchestration.planning.outline import module_files, outline_of, outline_view, outline_violations
 from adk.orchestration.planning.phase import _existing_code
 from adk.orchestration.recovery.redesign_rules import decisions_of, diagnosis_of, revision_violations, settled_decisions, sources_wanted
-from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S
+from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S, SMOKE_TIMEOUT_S
 
 MAX_REDESIGNS = 2  # rounds a run
 REDESIGN_ANSWERS = 2  # answers of the designer per round: the first and one correction
@@ -84,16 +84,18 @@ def _carry_over(old: Hypergraph, new: Hypergraph, rebuild: set[str], failed: set
         results.state = "stale"
 
 
-def _breaks_new_plan(workspace: Path, interfaces: dict[str, str], plan_out: dict[str, Any], modules: set[str]) -> set[str]:
+def _breaks_new_plan(workspace: Path, interfaces: dict[str, str], plan_out: dict[str, Any], modules: set[str]) -> dict[str, list[str]]:
     """Of `modules`, those whose code on disk breaks the redesigned plan (the promises the write gate enforces) or
-    does not parse."""
+    does not parse, each with what breaks it."""
     blueprint = plan_out.get("academic_blueprint") or {}
     h, _ = build_from_plan(
         interfaces, str(blueprint.get("entrypoint") or plan_out.get("entrypoint") or ""), plan_out.get("tasks") or [], [],
         list(blueprint.get("metrics") or []), str(blueprint.get("plots") or ""), str(blueprint.get("parameters") or ""),
     )
     observed = {rel: seen for rel, seen in observe(workspace).items() if rel in modules and rel in h.vertices}
-    return {rel for rel, seen in observed.items() if seen is None or any(v.vertex == rel for v in diff(h, {rel: seen}))}
+    broken = {rel: [texts.UNPARSABLE_CODE] if seen is None else [str(v) for v in diff(h, {rel: seen}) if v.vertex == rel]
+              for rel, seen in observed.items()}
+    return {rel: problems for rel, problems in broken.items() if problems}
 
 
 EARLIER_ROUNDS = 3  # rounds of its own decisions the designer is shown
@@ -169,6 +171,7 @@ class RedesignMixin:
             "include_docs": self.include_docs,
             "available_packages": sorted(available_package_imports().values()),
             "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S,
+            "smoke_time_limit_s": SMOKE_TIMEOUT_S,
             "detected_template": {"thesis_type": blueprint.get("thesis_type"), "is_certain": True},
             "missing_agent_specialization": old.get("missing_agent_specialization"),
         }
@@ -250,18 +253,17 @@ class RedesignMixin:
             for path in paths:
                 (self.workspace_dir / path).unlink(missing_ok=True)
             self.logger.log_event("REDESIGN_REMOVED", module=rel, files=paths)
-        # Old code that breaks its new interface starts again from the new stub, with its tests: left on disk it counted
-        # as `impl` and its consumers ran against it (01 of 29.11: `trainer.py` kept `run_training(seed)` under the new
-        # `run_training(n_episodes, seed)`, its tests too; 02: the coder kept editing the old `experiment_run.py`, which
-        # imported functions the redesign had removed, 30 times the same ImportError). Old code that fits stays the base.
-        for rel in sorted(_breaks_new_plan(self.workspace_dir, interfaces, plan_out, rebuild & set(old_h.vertices) - removed)):
-            paths = [
-                p for p in [*old_h.files_of(rel), *(p for test in old_h.tests_of(rel) for p in old_h.files_of(test))]
-                if (self.workspace_dir / p).is_file()
-            ]
-            for path in paths:
-                (self.workspace_dir / path).unlink()
-            self.logger.log_event("REDESIGN_RESET", module=rel, files=paths)
+        # Old code that breaks its new interface stays on disk as the base of its rewrite, with its tests, but has no
+        # implementation in H (`spec`, below): what uses it waits for it (readiness), its old tests are not judged with
+        # it (`step._task_scope`), and its task names what breaks (01 of 29.11: left as `impl`, its consumers ran against
+        # `run_training(seed)` under the new `run_training(n_episodes, seed)`; 02: 30 times the same ImportError of an
+        # old `experiment_run.py` the coder patched blind). 02 of 15.12: the code was deleted instead, the rewrite did
+        # not pass before the run ended, and the run left stubs where a verified experiment had been.
+        breaking = _breaks_new_plan(self.workspace_dir, interfaces, plan_out, rebuild & set(old_h.vertices) - removed)
+        # What a run that ends before the redesign is verified goes back to (`snapshots._restore_green_snapshot`).
+        self._green_before_redesign = self.__dict__.get("_last_green_snapshot")
+        for rel, problems in sorted(breaking.items()):
+            self.logger.log_event("REDESIGN_REWRITE", module=rel, problems=problems[:5])
         merged = {**blueprint, **plan_out["academic_blueprint"], "interfaces": interfaces}
         warned = {**(blueprint.get("critic_warnings") or {}), **self.__dict__.get("_critic_warnings", {})}
         if warned := {m: w for m, w in warned.items() if w and m in interfaces}:
@@ -276,11 +278,16 @@ class RedesignMixin:
         _carry_over(old_h, h, rebuild, failed)
         for rel in sorted(rebuild):
             self._reopen_test_review(h, rel)
+        for rel in breaking:
+            for vid in (rel, *h.tests_of(rel)):
+                h.vertices[vid].state = "spec"
         save(h, self.hypergraph_path)
         tasks: list[dict[str, Any]] = []
         for task in plan_out["tasks"]:
             vertex = vertex_of(h, str(task.get("target_node", "")), str(task.get("description", "")))
             if vertex is not None and h.vertices[vertex].state != "verified":
+                if problems := breaking.get(vertex):
+                    task = {**task, "description": f"{task.get('description', '')}{texts.redesign_rewrite_note(problems)}"}
                 tasks.append({**task, "task_id": f"D{round_no}_{len(tasks) + 1}", "status": "TODO", "vertex": vertex})
         state.tasks[:] = [t for t in state.tasks if t.get("status") not in ("TODO", "WAITING")] + tasks
         write_json_state(self.task_queue_path, state.tasks)

@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import csv
+from pathlib import Path
 from typing import Any
 
 from adk.orchestration.building.plan_facts import plan_setting
-from adk.core.workspace_files import is_test_file
+from adk.core.workspace_files import RESULTS_FILE, is_test_file
 from adk.orchestration.verification.attribution import _traceback_files
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.verification.code_audit import CodeAuditMixin, audited_file
@@ -14,6 +16,7 @@ from adk.orchestration.verification.document_audit import DocumentAuditMixin
 from adk.orchestration.verification.verdict import VerdictMixin, _supervisor_pass
 from adk.core.models import ValidationReport, read_json_state, write_json_state
 from adk.hypergraph import Hypergraph
+from adk.hypergraph.factors import factors_of, missing_levels
 from adk.tools.verification import (
     check_entrypoint_parameters,
     check_parameter_closure,
@@ -169,6 +172,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         if not is_final_gate and declared_entry and node_path == declared_entry.partition(":")[0]:
             missing = [texts.metric_not_measured(m) for m in declared_metrics if texts.metric_not_measured(m) in metric_findings]
             missing += _declared_methods_not_measured((blueprint_now if isinstance(blueprint_now, dict) else {}).get("hypothesis"), self.workspace_dir)
+            missing += _levels_not_measured(h, self.workspace_dir)  # every planned level of a factor measured (§LXXIII.7)
             extra = [f for f in metric_findings if f not in missing and f.endswith("not declared in the plan.")] if missing else []
             if missing or (degenerate := _degenerate_metrics(self.workspace_dir)):
                 test_res["errors"] += missing + extra + (degenerate if not missing else [])
@@ -288,3 +292,11 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         return report
 
 
+def _levels_not_measured(h: Hypergraph | None, workspace_dir: Path) -> list[str]:
+    """A level of a factor of the plan (`<KEY>_LEVELS` of the parameters module) with no row in results.csv."""
+    path = workspace_dir / RESULTS_FILE
+    if h is None or not path.is_file():
+        return []
+    with path.open(encoding="utf-8", newline="") as handle:
+        missing = missing_levels(factors_of(h), list(csv.DictReader(handle)))
+    return [texts.levels_not_measured(missing)] if missing else []

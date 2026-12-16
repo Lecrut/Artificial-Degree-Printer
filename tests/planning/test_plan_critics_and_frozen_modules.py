@@ -30,10 +30,10 @@ def _two_module_outline(baseline_provides: list[str]) -> dict:
 
 
 def test_the_module_critic_sees_the_interface_without_a_written_body(tmp_path: Path) -> None:
-    from tests.support.staged_planning import _MOD_A, _base_plan, _make_orch, _run
+    from tests.support.staged_planning import _DESIGN, _MOD_A, _base_plan, _make_orch, _run
 
     seen: list[str] = []
-    with_body = 'def helper_a() -> int:\n    """Return 1."""\n    import csv\n    return csv.QUOTE_ALL\n'
+    with_body = _DESIGN + 'def helper_a() -> int:\n    """Return 1."""\n    import csv\n    return csv.QUOTE_ALL\n'
 
     def critic(payload: dict, _n: int) -> dict:
         seen.append(payload.get("source", ""))

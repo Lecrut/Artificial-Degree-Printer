@@ -1,16 +1,15 @@
-"""Central repository for all research parameters used across the project, including synthetic data settings, detector hyperparameters, experiment configuration, and evaluation thresholds."""
+"""Central repository of every research parameter, experimental factor level, smoke-test override and reproducibility constant used across the project."""
 N_CHANNELS: int = 8
-N_TIMESTEPS: int = 1000
-N_ANOMALY_FRAC: float = 0.05
-ANOMALY_TYPES: list[tuple[str, float]] = [('spike', 0.4), ('drift', 0.2), ('correlated', 0.4)]
-CORRELATION_ANOMALY_RATIO: float = 0.4
-ANOMALY_CHANNELS_PER_TYPE: int = 1
-RANDOM_SUBSPACE_N_ESTIMATORS: int = 50
-RANDOM_SUBSPACE_FRACTION: float = 0.3
-LAG_WINDOW: int = 5
-ZSCORE_THRESHOLD: float = 3.0
-ROLLING_WINDOW: int = 50
-N_REPETITIONS: int = 10
-N_SEEDS: int = 5
-SCORE_AGGREGATION_METHOD: str = 'mean'
-DETECTION_THRESHOLD_PERCENTILE: float = 95.0
+N_SAMPLES: int = 2000
+N_ANOMALIES: int = 20
+ANOMALY_TYPES: list[str] = ['spike', 'dropout', 'drift', 'level_shift']
+RANDOM_SEEDS: list[int] = [42, 43, 44, 45, 46]
+REPETITIONS: int = 5
+SUBSPACE_FRACTION: float = 0.5
+N_ESTIMATORS: int = 20
+Z_SCORE_THRESHOLD: float = 3.0
+ROLLING_WINDOW: int = 100
+DETECTION_TOLERANCE: int = 5
+SUBSPACE_FRACTION_LEVELS: list[float] = [0.125, 0.25, 0.5, 0.75, 1.0]
+N_ANOMALIES_LEVELS: list[int] = [5, 20, 40]
+SMOKE_OVERRIDES: dict[str, int] = {'N_SAMPLES': 200, 'N_ESTIMATORS': 5, 'N_ANOMALIES': 5, 'RANDOM_SEEDS': [42]}

@@ -16,6 +16,7 @@ from adk.orchestration import agent_texts as texts
 from adk.hypergraph import code_violations, save
 from adk.hypergraph.build import spec_from_stub
 from adk.hypergraph.model import module_import_path
+from adk.orchestration.planning.spec import factor_problems
 from adk.tools.verification.hypothesis import hypothesis_methods
 
 # Findings that compare the workspace with σ: when one of them repeats, σ itself may be wrong.
@@ -276,6 +277,8 @@ class PlanChangeMixin:
             for name in names
             if name not in new["symbols"] and name != "*"
         ]
+        if module == str(blueprint.get("parameters") or ""):
+            violations += factor_problems(source)  # an amendment keeps the design checkable (§LXXIII.7)
         if violations:
             return violations
         edge = h.edges[f"I:{module}"]

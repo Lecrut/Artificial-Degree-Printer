@@ -32,13 +32,14 @@ The harness has already checked by code, and you do NOT repeat:
 - `outline`: modules with `file`, `purpose`, `depends_on`, `provides`; `entrypoint`; `plots`; `academic_blueprint`.
 - `interfaces`: module path → Python source of its public interface.
 - `existing_files`.
-- `available_packages` (the import line of every installed package; nothing else can be used) and `experiment_time_limit_s` (the time the experiment has to finish in).
+- `available_packages` (the import line of every installed package; nothing else can be used) `experiment_time_limit_s` (the time the full experiment has to finish in) and `smoke_time_limit_s` (the smoke run with `SMOKE_OVERRIDES`).
 - `review_history`: your earlier rounds and what was sent back. It is context, not scope: always review the whole current plan, and do not reverse an earlier fix without a concrete reason.
 
 ## WHAT TO CHECK
 1. **The experiment answers the thesis.** The entrypoint runs the proposed method AND the baseline through the planned modules and produces every metric in `metrics`; the metrics can decide `thesis_statement` / `baseline_comparison`. An experiment that never calls the method or the baseline, reimplements them, or leaves a declared metric uncomputed is blocking.
 2. **The interfaces fit together.** One concept has one name and one encoding across modules (players, states, actions, shapes, labels). The types a producer returns are the types its consumers take. Nothing the experiment needs is missing.
-3. **Scope fits the request.** The plan does what `user_prompt` asks, no less and no unrelated extra work; the chapters fit the document type.
+3. **The design can show a difference.** The factors (`*_LEVELS` in the parameters module) are the conditions the hypothesis is about, and their levels span the range where the methods could differ (ends, neutral value, middle); a design where every method must give the same number is blocking.
+4. **Scope fits the request.** The plan does what `user_prompt` asks, no less and no unrelated extra work; the chapters fit the document type.
 
 ## BLOCKERS VS WARNINGS
 - `"blocking": true` (**blocker**) ONLY when the plan, as written, certainly cannot produce a working experiment, the declared results, or the planned thesis (points 1–3). A failure that only "might", "could" or "may be fragile" is a warning.

@@ -1,94 +1,99 @@
-"""Implements the Tic-Tac-Toe environment as a discrete finite MDP with integer-encoded state, legal-move computation, terminal detection, reward assignment, and a two-player turn mechanic."""
-BOARD_SIZE: int = 9
+"""Implements the tic-tac-toe game environment as a Gymnasium-compatible class with a random-move opponent for training and evaluation."""
+from parameters import SEED_BASE
+import numpy as np
+BOARD_SIZE: int = 3
+N_CELLS: int = 9
 EMPTY: int = 0
-PLAYER_X: int = 1
-PLAYER_O: int = 2
-REWARD_WIN: float = 1.0
-REWARD_DRAW: float = 0.0
-REWARD_STEP: float = 0.0
-WINNING_LINES: list[tuple[int, ...]] = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+AGENT_MARK: int = 1
+OPPONENT_MARK: int = -1
+N_ACTIONS: int = 9
 
 class TicTacToeEnv:
-    """Discrete finite MDP for two-player Tic-Tac-Toe; supports reset, step, legal-move query, and terminal-state detection."""
-    board: tuple[int, ...]
+    """A Gymnasium-compatible tic-tac-toe environment where the agent plays against an integrated random opponent, with rewards of +1 for agent win, -1 for agent loss, and 0 otherwise."""
+    n_actions: int = N_ACTIONS
+    agent_mark: int = AGENT_MARK
+    opponent_mark: int = OPPONENT_MARK
 
-    def reset(self, seed: int=0) -> tuple[tuple[int, ...], int]:
-        """Resets the environment to an empty 3x3 board.
+    def reset(self, seed: int=SEED_BASE, options: dict[str, int]=None) -> tuple[tuple[int, ...], dict[str, bool]]:
+        """Resets the environment to the initial empty board state and returns (observation, info). Observation is a tuple[int, ...] of length N_CELLS (9) where each cell is 0 (EMPTY), AGENT_MARK (1), or OPPONENT_MARK (-1), stored in row-major order. The opponent (marked with OPPONENT_MARK) always moves first. Info is a dict with key 'terminal' of type bool, always False after reset. Two calls with the same seed produce the same sequence of subsequent opponent moves. If seed is None, a random seed is drawn from OS entropy and used internally so the resulting sequence is reproducible for that episode."""
+        if seed is None:
+            import os
+            seed = int.from_bytes(os.urandom(4), 'little')
+        self._rng = np.random.default_rng(seed)
+        self._board = np.zeros(N_CELLS, dtype=np.int8)
+        self._terminated = False
+        empty_indices = np.arange(N_CELLS)
+        opponent_first_cell = int(self._rng.choice(empty_indices))
+        self._board[opponent_first_cell] = OPPONENT_MARK
+        observation = tuple(self._board.tolist())
+        info: dict[str, bool] = {'terminal': False}
+        return (observation, info)
 
-        Returns a tuple (observation, current_player) where observation is a
-        tuple of 9 integers (each in {EMPTY, PLAYER_X, PLAYER_O}) in row-major
-        order (index = row*3 + col), and current_player is PLAYER_X (the first
-        player always starts). The seed parameter ensures reproducibility but
-        the game is fully deterministic (no randomness in the environment
-        itself), so the seed does not change the initial state. After reset
-        the board is all-zeros and current_player is PLAYER_X.
-        """
-        self.board = (EMPTY,) * BOARD_SIZE
-        self._current_player = PLAYER_X
-        return (self.board, PLAYER_X)
+    def step(self, action: int) -> tuple[tuple[int, ...], float, bool, bool, dict[str, bool]]:
+        """Executes the agent's move (action: int in range(0, N_CELLS)), then the opponent automatically selects a uniformly random empty cell. Returns (observation, reward, terminated, truncated, info). Observation is a tuple[int, ...] of length N_CELLS representing the board after both moves. Reward is a float: +1.0 if the agent wins, -1.0 if the opponent wins, 0.0 otherwise (evaluated after both moves). Terminated is True if the game ended in a win or loss or draw after both moves. Truncated is always False. Info is a dict with key 'terminal' of type bool. Calling step on a terminal environment raises RuntimeError. If the agent's move fills the last empty cell, a draw is detected immediately and the opponent does not move."""
+        if self._terminated:
+            raise RuntimeError('Cannot step on a terminated environment. Call reset() first.')
+        self._board[action] = AGENT_MARK
+        if _check_win(self._board, AGENT_MARK):
+            self._terminated = True
+            observation = tuple(self._board.tolist())
+            return (observation, 1.0, True, False, {'terminal': True})
+        if not np.any(self._board == EMPTY):
+            self._terminated = True
+            observation = tuple(self._board.tolist())
+            return (observation, 0.0, True, False, {'terminal': True})
+        empty_indices = np.where(self._board == EMPTY)[0]
+        opponent_cell = int(self._rng.choice(empty_indices))
+        self._board[opponent_cell] = OPPONENT_MARK
+        if _check_win(self._board, OPPONENT_MARK):
+            self._terminated = True
+            observation = tuple(self._board.tolist())
+            return (observation, -1.0, True, False, {'terminal': True})
+        if not np.any(self._board == EMPTY):
+            self._terminated = True
+            observation = tuple(self._board.tolist())
+            return (observation, 0.0, True, False, {'terminal': True})
+        observation = tuple(self._board.tolist())
+        return (observation, 0.0, False, False, {'terminal': False})
 
-    def step(self, action: int) -> tuple[tuple[int, ...], int, float, bool, bool, dict[str, int]]:
-        """Applies the given action (an integer in 0..8 representing the board cell) on behalf of the current player.
+    def get_valid_actions(self, observation: tuple[int, ...]) -> list[int]:
+        """Returns a sorted list[int] of cell indices (0 to N_CELLS - 1) that are currently empty (value 0) in the given observation tuple. Returns an empty list if the board is full."""
+        return [i for i, cell in enumerate(observation) if cell == EMPTY]
 
-        Returns a 6-tuple (observation, current_player, reward, terminated, truncated, info).
+    def render(self) -> str:
+        """Returns a string representation of the current board state for debugging. The board is displayed as three rows separated by newlines, with 'X' for AGENT_MARK, 'O' for OPPONENT_MARK, and '.' for EMPTY. Does not modify internal state. Calling render before reset or on a terminal environment still returns the current board layout without error."""
+        symbol_map = {EMPTY: '.', AGENT_MARK: 'X', OPPONENT_MARK: 'O'}
+        rows = []
+        for r in range(3):
+            row = ' '.join((symbol_map[int(self._board[r * 3 + c])] for c in range(3)))
+            rows.append(row)
+        return '\n'.join(rows)
 
-        Raises:
-            RuntimeError: If the action is out of range, cell occupied,
-                episode already done, or reset() not called.
-        """
-        if not hasattr(self, '_current_player'):
-            raise RuntimeError('No current player set. Call reset() first.')
-        if self._check_winner(self.board) != EMPTY or self._is_full(self.board):
-            raise RuntimeError('Episode is already done. Cannot step after termination.')
-        if action < 0 or action >= BOARD_SIZE:
-            raise RuntimeError(f'Invalid action: {action}. Action must be in 0..{BOARD_SIZE - 1}.')
-        if self.board[action] != EMPTY:
-            raise RuntimeError(f'Cell {action} is already occupied by player {self.board[action]}.')
-        current_player = self._current_player
-        board_list = list(self.board)
-        board_list[action] = current_player
-        new_board = tuple(board_list)
-        self.board = new_board
-        winner = self._check_winner(new_board)
-        truncated = False
-        if winner != EMPTY:
-            terminated = True
-            reward = REWARD_WIN
-            self._current_player = EMPTY
-            info: dict[str, int] = {'winner': winner}
-            return (new_board, EMPTY, reward, terminated, truncated, info)
-        elif self._is_full(new_board):
-            terminated = True
-            reward = REWARD_DRAW
-            self._current_player = EMPTY
-            info = {'winner': EMPTY}
-            return (new_board, EMPTY, reward, terminated, truncated, info)
-        else:
-            terminated = False
-            reward = REWARD_STEP
-            next_player = PLAYER_O if current_player == PLAYER_X else PLAYER_X
-            self._current_player = next_player
-            info = {'winner': EMPTY}
-            return (new_board, next_player, reward, terminated, truncated, info)
+class RandomOpponent:
+    """A stateless opponent that selects a uniformly random action from the set of valid (empty) cells, used as a fixed adversary during training and evaluation."""
+    _rng: np.random.Generator
 
-    def get_legal_moves(self, observation: tuple[int, ...]) -> list[int]:
-        """Returns a sorted list of legal move integers (cell indices 0..8) for the current position. A cell is legal if it is EMPTY (0) on the board. If the game is terminal (win or draw), returns an empty list. The observation is a tuple of 9 integers representing the board state; this method does not rely on internal state and works on any board configuration passed to it."""
-        if self._check_winner(observation) != EMPTY or self._is_full(observation):
-            return []
-        return [i for i in range(BOARD_SIZE) if observation[i] == EMPTY]
+    def __init__(self, seed: int=SEED_BASE) -> None:
+        """Initializes the opponent with a deterministic RNG seeded by the given integer."""
+        self._rng = np.random.default_rng(seed)
 
-    def is_done(self, observation: tuple[int, ...]) -> bool:
-        """Returns True if the given board configuration is terminal (one player has won via a line of 3, or all 9 cells are filled), False otherwise. The observation is a tuple of 9 integers. A board with a winner takes precedence over a full board: if a winning line exists, the state is terminal regardless of remaining empty cells (though in practice the winning line fills the last move, so this is equivalent). Checks all 8 winning lines defined in WINNING_LINES."""
-        return self._check_winner(observation) != EMPTY or self._is_full(observation)
+    def get_action(self, observation: tuple[int, ...]) -> int:
+        """Returns a uniformly random int in [0, N_CELLS - 1] chosen from the indices of empty cells (value 0) in the observation tuple. If the board has no empty cells, raises RuntimeError. Deterministic when the random state is controlled by a prior seed setting."""
+        empty_indices = [i for i, cell in enumerate(observation) if cell == EMPTY]
+        if not empty_indices:
+            raise RuntimeError('No valid actions available: the board is full.')
+        return int(self._rng.choice(empty_indices))
 
-    def _check_winner(self, observation: tuple[int, ...]) -> int:
-        """Private helper that returns PLAYER_X or PLAYER_O if that player has a winning line on the board, or EMPTY if no player has won. Iterates over WINNING_LINES and checks whether all three cells hold the same non-zero value."""
-        for line in WINNING_LINES:
-            a, b, c = (observation[line[0]], observation[line[1]], observation[line[2]])
-            if a != EMPTY and a == b == c:
-                return a
-        return EMPTY
-
-    def _is_full(self, observation: tuple[int, ...]) -> bool:
-        """Private helper that returns True if all 9 cells in the observation are non-zero (no EMPTY cells remain), indicating a draw."""
-        return all((cell != EMPTY for cell in observation))
+def _check_win(board: np.ndarray, mark: int) -> bool:
+    """Returns True if the given mark occupies all cells of any row, column, or diagonal."""
+    b = board.reshape(3, 3)
+    for i in range(3):
+        if all((b[i, j] == mark for j in range(3))):
+            return True
+        if all((b[j, i] == mark for j in range(3))):
+            return True
+    if b[0, 0] == mark and b[1, 1] == mark and (b[2, 2] == mark):
+        return True
+    if b[0, 2] == mark and b[1, 1] == mark and (b[2, 0] == mark):
+        return True
+    return False

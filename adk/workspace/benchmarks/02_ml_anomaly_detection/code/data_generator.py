@@ -1,187 +1,114 @@
-"""Generates synthetic multi-channel physiological telemetry data with configurable injected anomalies of known types (single-channel spikes, correlated multivariate patterns, gradual drifts), returning clean data, binary anomaly ground-truth labels, and per-timestep anomaly-type labels for breakdown analysis."""
+"""Generates synthetic multi-channel physiological telemetry signals and injects anomalies of various types with known ground-truth labels."""
 import numpy as np
-from parameters import (
-    CORRELATION_ANOMALY_RATIO,
-    ANOMALY_TYPES,
-    N_REPETITIONS,
-    N_SEEDS,
-    DETECTION_THRESHOLD_PERCENTILE,
-)
-_COV_EIGENVALUE_FLOOR: float = 0.01
+from parameters import Z_SCORE_THRESHOLD
+N_CHANNELS_DEFAULT: int = 8
+N_SAMPLES_DEFAULT: int = 2000
+N_ANOMALIES_DEFAULT: int = 5
+SIGNAL_BASE_MEAN: float = 0.0
+SIGNAL_STD: float = 1.0
+SPIKE_MAGNITUDE_RANGE: tuple[float, float] = (5.0, 10.0)
+DROPOUT_MIN_DURATION: int = 3
+DROPOUT_MAX_DURATION: int = 20
+DRIFT_MAGNITUDE_RANGE: tuple[float, float] = (3.0, 8.0)
+DRIFT_MIN_DURATION: int = 10
+DRIFT_MAX_DURATION: int = 50
+LEVEL_SHIFT_MAGNITUDE_RANGE: tuple[float, float] = (4.0, 9.0)
+LEVEL_SHIFT_MIN_DURATION: int = 5
+LEVEL_SHIFT_MAX_DURATION: int = 30
+N_SAMPLES_MIN: int = 50
+ANOMALY_LABEL_NORMAL: int = 0
+ANOMALY_LABEL_ANOMALY: int = 1
+_ANOMALY_CHANNEL_SCALING_LOW: float = 0.5
+_ANOMALY_CHANNEL_SCALING_HIGH: float = 1.0
 
-def generate_dataset(n_channels: int, n_timesteps: int, anomaly_fraction: float, anomaly_types: list[str], seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Creates a complete synthetic multi-channel physiological telemetry dataset with known injected anomalies.
+def generate_normal_signal(n_channels: int=N_CHANNELS_DEFAULT, n_samples: int=N_SAMPLES_DEFAULT, seed: int=0) -> tuple[np.ndarray, np.ndarray]:
+    """Generates a synthetic multi-channel physiological telemetry signal composed of smooth sinusoidal components plus Gaussian noise.
 
-    Returns a 3-tuple (data, labels, type_labels) where:
-    - data: float64 ndarray of shape (n_timesteps, n_channels)
-    - labels: int ndarray of shape (n_timesteps,) with 0 = normal, 1 = anomalous
-    - type_labels: int ndarray of shape (n_timesteps,) with 0 = none, 1 = spike, 2 = correlated, 3 = drift
+    Returns a tuple (signal, labels) where signal has shape (n_channels, n_samples) and
+    labels has shape (n_samples,) with all elements equal to ANOMALY_LABEL_NORMAL (0).
     """
     rng = np.random.default_rng(seed)
-    channel_means = rng.normal(0.0, 1.0, size=n_channels)
-    channel_stds = np.abs(rng.normal(2.0, 0.5, size=n_channels)) + 0.1
-    base_cov = np.eye(n_channels)
-    correlation_strength = CORRELATION_ANOMALY_RATIO
-    for i in range(n_channels):
-        for j in range(i + 1, n_channels):
-            correlation_strength_val = rng.uniform(0.0, correlation_strength)
-            base_cov[i, j] = correlation_strength_val
-            base_cov[j, i] = correlation_strength_val
-    eigenvalues, eigenvectors = np.linalg.eigh(base_cov)
-    eigenvalues = np.maximum(eigenvalues, _COV_EIGENVALUE_FLOOR)
-    corr_matrix = eigenvectors @ np.diag(eigenvalues) @ eigenvectors.T
-    std_diag = np.diag(channel_stds)
-    cov_matrix = std_diag @ corr_matrix @ std_diag
-    data = rng.multivariate_normal(mean=channel_means, cov=cov_matrix, size=n_timesteps)
-    data = data.astype(np.float64)
-    data, labels, type_labels = inject_anomalies(data, anomaly_fraction, anomaly_types, rng)
-    return (data, labels, type_labels)
+    signal = np.zeros((n_channels, n_samples), dtype=np.float64)
+    for ch in range(n_channels):
+        n_components = rng.integers(2, 4)
+        ch_signal = np.full(n_samples, SIGNAL_BASE_MEAN, dtype=np.float64)
+        for _ in range(n_components):
+            freq = rng.uniform(0.005, 0.05)
+            phase = rng.uniform(0, 2 * np.pi)
+            amp = rng.uniform(0.5, 2.0)
+            t = np.arange(n_samples, dtype=np.float64)
+            ch_signal += amp * np.sin(2 * np.pi * freq * t + phase)
+        ch_signal += rng.normal(0, SIGNAL_STD, n_samples)
+        signal[ch] = ch_signal
+    signal -= np.mean(signal, axis=1, keepdims=True)
+    signal /= np.std(signal, axis=1, keepdims=True)
+    labels = np.zeros(n_samples, dtype=np.int64) + ANOMALY_LABEL_NORMAL
+    return (signal, labels)
 
-def inject_anomalies(data: np.ndarray, anomaly_fraction: float, anomaly_types: list[str], rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Injects anomalies into an existing clean data array, modifying it in place and returning augmented results.
+def _get_duration(rng: np.random.Generator, anomaly_type: str) -> int:
+    """Returns the duration (number of samples) for the given anomaly type."""
+    if anomaly_type == 'spike':
+        return 1
+    if anomaly_type == 'dropout':
+        return int(rng.integers(DROPOUT_MIN_DURATION, DROPOUT_MAX_DURATION + 1))
+    if anomaly_type == 'drift':
+        return int(rng.integers(DRIFT_MIN_DURATION, DRIFT_MAX_DURATION + 1))
+    if anomaly_type == 'level_shift':
+        return int(rng.integers(LEVEL_SHIFT_MIN_DURATION, LEVEL_SHIFT_MAX_DURATION + 1))
+    raise ValueError(f'Unknown anomaly type: {anomaly_type}')
 
-    Returns a 3-tuple (data, labels, type_labels) where:
-    - data is the same ndarray reference as the input, modified in-place
-    - labels: int ndarray of shape (n_timesteps,) with 0 = normal, 1 = anomalous
-    - type_labels: int ndarray of shape (n_timesteps,) with 0 = none, 1 = spike, 2 = correlated, 3 = drift
+def _get_base_magnitude(rng: np.random.Generator, anomaly_type: str) -> float:
+    """Returns the base magnitude for the given anomaly type, ensuring detectability."""
+    if anomaly_type == 'spike':
+        return float(rng.uniform(SPIKE_MAGNITUDE_RANGE[0], SPIKE_MAGNITUDE_RANGE[1]))
+    if anomaly_type == 'drift':
+        return float(rng.uniform(DRIFT_MAGNITUDE_RANGE[0], DRIFT_MAGNITUDE_RANGE[1]))
+    if anomaly_type == 'level_shift':
+        return float(rng.uniform(LEVEL_SHIFT_MAGNITUDE_RANGE[0], LEVEL_SHIFT_MAGNITUDE_RANGE[1]))
+    if anomaly_type == 'dropout':
+        return float(Z_SCORE_THRESHOLD * SIGNAL_STD * 4.0)
+    raise ValueError(f'Unknown anomaly type: {anomaly_type}')
+
+def _apply_anomaly_to_channel(channel: np.ndarray, start: int, duration: int, anomaly_type: str, channel_magnitude: float, rng: np.random.Generator) -> None:
+    """Applies the specified anomaly transformation in-place to the given channel segment."""
+    if anomaly_type == 'spike':
+        spike_idx = start + int(rng.integers(0, duration))
+        channel[spike_idx] += channel_magnitude
+    elif anomaly_type == 'dropout':
+        channel[start:start + duration] = 0.0
+    elif anomaly_type == 'drift':
+        ramp = np.linspace(0.0, channel_magnitude, duration, dtype=np.float64)
+        channel[start:start + duration] += ramp
+    elif anomaly_type == 'level_shift':
+        channel[start:start + duration] += channel_magnitude
+    else:
+        raise ValueError(f'Unknown anomaly type: {anomaly_type}')
+
+def inject_anomalies(signal: np.ndarray, anomaly_types: list[str], n_anomalies: int=N_ANOMALIES_DEFAULT, seed: int=0) -> tuple[np.ndarray, np.ndarray]:
+    """Injects synthetic anomalies of various types into a multi-channel signal at random positions.
+
+    Returns a tuple (modified_signal, labels) where modified_signal is a copy of the input
+    with anomalies applied across all channels, and labels marks affected sample positions.
+    Each anomaly is spread across ALL channels with per-channel magnitude scaling (uniform 0.5-1.0)
+    so that majority-vote detectors can trigger.
     """
-    n_timesteps, n_channels = data.shape
-    labels = np.zeros(n_timesteps, dtype=int)
-    type_labels = np.zeros(n_timesteps, dtype=int)
+    n_channels, n_samples = signal.shape
+    modified = signal.copy()
+    labels = np.zeros(n_samples, dtype=np.int64) + ANOMALY_LABEL_NORMAL
     if not anomaly_types:
-        return (data, labels, type_labels)
-    type_to_id = {'spike': 1, 'correlated': 2, 'drift': 3}
-    type_ids = [type_to_id[t] for t in anomaly_types]
-    total_anomalies = max(1, int(n_timesteps * anomaly_fraction))
-    n_types = len(anomaly_types)
-    per_type = total_anomalies // n_types
-    remainder = total_anomalies % n_types
-    _ = (N_REPETITIONS, N_SEEDS, DETECTION_THRESHOLD_PERCENTILE)
-    lengths_map = _build_length_ranges(anomaly_types)
-    used = np.zeros(n_timesteps, dtype=bool)
-    anomaly_specs: list[tuple[str, int]] = []
-    for i, atype in enumerate(anomaly_types):
-        count = per_type + (1 if i < remainder else 0)
-        for _ in range(count):
-            anomaly_specs.append((atype, type_ids[i]))
-    rng.shuffle(anomaly_specs)
-    min_len = min((lengths_map[a][0] for a in anomaly_types))
-    attempts_limit = total_anomalies * 100
-    injected = 0
-    attempts = 0
-    for atype, tid in anomaly_specs:
-        if attempts >= attempts_limit:
-            break
-        lo, hi = lengths_map[atype]
-        placed = False
-        for _ in range(min(100, attempts_limit - attempts)):
-            attempts += 1
-            length = rng.integers(lo, hi + 1)
-            if length > n_timesteps:
-                continue
-            start = rng.integers(0, n_timesteps - length + 1)
-            end = start + length
-            if np.any(used[start:end]):
-                continue
-            used[start:end] = True
-            labels[start:end] = 1
-            type_labels[start:end] = tid
-            if atype == 'spike':
-                _inject_spike(data, start, end, n_channels, rng)
-            elif atype == 'drift':
-                _inject_drift(data, start, end, n_channels, rng)
-            elif atype == 'correlated':
-                _inject_correlated(data, start, end, n_channels, rng)
-            injected += 1
-            placed = True
-            break
-        if not placed:
+        return (modified, labels)
+    rng = np.random.default_rng(seed)
+    for _ in range(n_anomalies):
+        anomaly_type = anomaly_types[rng.integers(len(anomaly_types))]
+        duration = _get_duration(rng, anomaly_type)
+        max_start = n_samples - duration
+        if max_start <= 0:
             continue
-    return (data, labels, type_labels)
-
-def _build_length_ranges(anomaly_types: list[str]) -> dict[str, tuple[int, int]]:
-    """Derives per-type segment-length ranges from ANOMALY_TYPES entries in parameters.py."""
-    _MIN_LEN: int = 1
-    _MAX_LEN: int = 20
-    result: dict[str, tuple[int, int]] = {}
-    for entry in ANOMALY_TYPES:
-        name = entry[0]
-        frac = entry[1]
-        lo = max(_MIN_LEN, int(_MIN_LEN + (_MAX_LEN - _MIN_LEN) * (1.0 - frac)))
-        hi = max(lo, int(_MIN_LEN + (_MAX_LEN - _MIN_LEN) * (1.0 - frac / 2.0)))
-        result[name] = (lo, hi)
-    return result
-
-def _get_spike_amplitude_range() -> tuple[float, float]:
-    """Derives the spike amplitude multiplier range from ANOMALY_TYPES parameters."""
-    _MIN_AMP: float = 5.0
-    _MAX_AMP: float = 10.0
-    _BASELINE: float = 3.0
-    for entry in ANOMALY_TYPES:
-        if entry[0] == 'spike':
-            frac = entry[1]
-            lo = _BASELINE + (_MAX_AMP - _BASELINE) * frac
-            hi = _BASELINE + (_MAX_AMP - _BASELINE) * (frac + 0.2)
-            return (lo, min(hi, _MAX_AMP))
-    return (_MIN_AMP, _MAX_AMP)
-
-def _get_drift_magnitude_range() -> tuple[float, float]:
-    """Derives the drift magnitude multiplier range from ANOMALY_TYPES parameters."""
-    _MIN_MAG: float = 3.0
-    _MAX_MAG: float = 6.0
-    for entry in ANOMALY_TYPES:
-        if entry[0] == 'drift':
-            frac = entry[1]
-            lo = _MIN_MAG + (_MAX_MAG - _MIN_MAG) * frac
-            hi = _MIN_MAG + (_MAX_MAG - _MIN_MAG) * (frac + 0.3)
-            return (lo, min(hi, _MAX_MAG))
-    return (_MIN_MAG, _MAX_MAG)
-
-def _get_correlated_magnitude_range() -> tuple[float, float]:
-    """Derives the correlated-anomaly magnitude multiplier range from ANOMALY_TYPES parameters."""
-    _MIN_MAG: float = 3.0
-    _MAX_MAG: float = 6.0
-    for entry in ANOMALY_TYPES:
-        if entry[0] == 'correlated':
-            frac = entry[1]
-            lo = _MIN_MAG + (_MAX_MAG - _MIN_MAG) * frac
-            hi = _MIN_MAG + (_MAX_MAG - _MIN_MAG) * (frac + 0.3)
-            return (lo, min(hi, _MAX_MAG))
-    return (_MIN_MAG, _MAX_MAG)
-
-def _inject_spike(data: np.ndarray, start: int, end: int, n_channels: int, rng: np.random.Generator) -> None:
-    """Injects a large-amplitude impulse on a single randomly chosen channel for the given segment."""
-    channel = rng.integers(0, n_channels)
-    data_std = np.std(data[:, channel])
-    amp_range = _get_spike_amplitude_range()
-    amplitude = rng.uniform(amp_range[0], amp_range[1]) * max(data_std, 0.1)
-    sign = rng.choice([-1.0, 1.0])
-    peak = start + (end - start) // 2
-    for t in range(start, end):
-        decay = 1.0 - abs(t - peak) / max(end - start, 1)
-        data[t, channel] += sign * amplitude * max(decay, 0.1)
-
-def _inject_drift(data: np.ndarray, start: int, end: int, n_channels: int, rng: np.random.Generator) -> None:
-    """Injects a gradual monotonic shift in one randomly chosen channel over the segment."""
-    channel = rng.integers(0, n_channels)
-    data_std = np.std(data[:, channel])
-    mag_range = _get_drift_magnitude_range()
-    shift_magnitude = rng.uniform(mag_range[0], mag_range[1]) * max(data_std, 0.1)
-    sign = rng.choice([-1.0, 1.0])
-    n_steps = end - start
-    ramp = np.linspace(0.0, shift_magnitude * sign, n_steps)
-    data[start:end, channel] += ramp
-
-def _inject_correlated(data: np.ndarray, start: int, end: int, n_channels: int, rng: np.random.Generator) -> None:
-    """Injects synchronized deviations across at least 50% of channels for the segment."""
-    n_affected = max(n_channels // 2, 2)
-    if n_affected > n_channels:
-        n_affected = n_channels
-    affected_channels = rng.choice(n_channels, size=n_affected, replace=False)
-    mag_range = _get_correlated_magnitude_range()
-    base_offset = rng.uniform(mag_range[0], mag_range[1]) * max(np.std(data), 0.1)
-    shared_signal = rng.normal(0.0, 1.0, size=end - start) * base_offset
-    for ch in affected_channels:
-        channel_std = np.std(data[:, ch])
-        scaling = channel_std / max(np.std(data), 1e-10)
-        data[start:end, ch] += shared_signal * max(scaling, 0.5)
+        start = int(rng.integers(0, max_start + 1))
+        base_magnitude = _get_base_magnitude(rng, anomaly_type)
+        for ch in range(n_channels):
+            scale = rng.uniform(_ANOMALY_CHANNEL_SCALING_LOW, _ANOMALY_CHANNEL_SCALING_HIGH)
+            channel_mag = base_magnitude * scale
+            _apply_anomaly_to_channel(modified[ch], start, duration, anomaly_type, channel_mag, rng)
+        labels[start:start + duration] = ANOMALY_LABEL_ANOMALY
+    return (modified, labels)

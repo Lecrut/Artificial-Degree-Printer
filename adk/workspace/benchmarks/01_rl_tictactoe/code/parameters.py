@@ -1,16 +1,12 @@
-"""Holds every research parameter as a named constant: exploration strategies, Q-Learning hyperparameters, training and evaluation configuration, success threshold, and output file path."""
+"""Holds all research parameters including hyperparameter factor levels for the sensitivity sweep, smoke overrides, training configuration, and constants used throughout the experiment."""
 
-ALPHA: float = 0.1
-GAMMA: float = 0.95
-EPSILON_FIXED_VALUES: list[float] = [0.1]
-EPSILON_DECAY_START: float = 1.0
-EPSILON_DECAY_END: float = 0.01
-EPSILON_OPTIMISTIC_INIT: float = 0.05
+LEARNING_RATES_LEVELS: list[float] = [0.05, 0.1, 0.3, 0.5, 0.8]
+EPSILONS_LEVELS: list[float] = [0.05, 0.1, 0.3, 0.5]
+GAMMAS_LEVELS: list[float] = [0.9, 0.95, 0.99]
+N_EPISODES: int = 10000
 N_SEEDS: int = 5
-TRAINING_EPISODES: int = 2000
-EVALUATION_EPISODES: int = 100
-EVALUATION_INTERVAL: int = 200
-WIN_RATE_THRESHOLD: float = 0.7
-EXPLORATION_STRATEGIES: list[str] = ['fixed_epsilon', 'decaying_epsilon', 'optimistic_init']
-N_RANDOM_EPISODES: int = 50
-RESULTS_CSV: str = 'results.csv'
+N_EVAL_GAMES: int = 200
+SEED_BASE: int = 42
+N_EVAL_EPISODES: int = 100
+TRAINING_STEPS: int = 2000
+SMOKE_OVERRIDES: dict[str, int] = {'N_EPISODES': 500, 'N_SEEDS': 2, 'N_EVAL_GAMES': 50, 'N_EVAL_EPISODES': 20, 'TRAINING_STEPS': 100}

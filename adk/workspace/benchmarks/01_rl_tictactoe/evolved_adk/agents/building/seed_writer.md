@@ -129,4 +129,3 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a section references the experiments chapter's results or code constants, read the exact pointer strings from may_cite and constants and copy them character for character — including the method, metric, file name, and setting parts — because a pointer whose structure does not match an existing target (for example using a condition name where the row name is expected) is silently invalid and will always be rejected.

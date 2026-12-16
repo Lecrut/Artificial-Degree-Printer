@@ -5,6 +5,7 @@ the live runs of 23.-29.11, cleaned so that it works, with the mistakes they mad
 from __future__ import annotations
 
 from adk.mocks import mistakes as m
+from adk.mocks.level_rows import LEVEL_ROWS
 
 ENTRYPOINT = "experiment.py:run_experiment"
 PLOTS = "plots.py:plot_results"
@@ -35,6 +36,8 @@ DRAW_REWARD: float = 0.5
 LOSS_REWARD: float = -1.0
 BOARD_CELLS: int = 9
 RANDOM_SEEDS: list[int] = [3, 7, 11]
+EPSILON_LEVELS: list[float] = [0.0, 0.2, 0.5]
+SMOKE_OVERRIDES: dict = {}
 '''
 
 ENVIRONMENT = '''"""Tic-tac-toe on nine cells: X plays 1 and moves first, O plays -1."""
@@ -184,7 +187,8 @@ def run_experiment() -> None:
     """For every seed of `params.RANDOM_SEEDS` trains an agent (`trainer.run_training(params.N_EPISODES, seed)`) and
     plays `params.EVAL_GAMES` games as X against a RandomAgent: with the trained agent's greedy policy (method
     `qlearning`) and with a RandomAgent in its place (method `random`). Writes results.csv: one row per method and
-    metric (`win_rate`, `draw_rate`, `loss_rate`), the seeds aggregated (mean, std_dev, n_runs)."""
+    metric (`win_rate`, `draw_rate`, `loss_rate`), the seeds aggregated (mean, std_dev, n_runs), and a row per level of
+    `params.EPSILON_LEVELS`."""
 '''
 
 _EXPERIMENT_BODY = '''    found: dict[tuple[str, str], list[float]] = {}
@@ -200,6 +204,7 @@ _EXPERIMENT_BODY = '''    found: dict[tuple[str, str], list[float]] = {}
         writer.writerow(["method", "metric", "value", "std_dev", "n_runs"])
         for (method, metric), values in found.items():
             writer.writerow([method, metric, statistics.mean(values), statistics.stdev(values), len(values)])
+    _add_level_rows(params.EPSILON_LEVELS, "epsilon")
 
 
 def _play(policy, opponent: RandomAgent) -> int:
@@ -212,7 +217,7 @@ def _play(policy, opponent: RandomAgent) -> int:
     return env.winner
 '''
 
-EXPERIMENT = _EXPERIMENT_HEAD.replace('METHODS: list[str] = ["qlearning", "random"]\n', 'METHODS: list[str] = ["qlearning", "random"]\nWIN: int = 1  # the mark of X, the side the evaluated player takes\n') + _EXPERIMENT_BODY
+EXPERIMENT = _EXPERIMENT_HEAD.replace('METHODS: list[str] = ["qlearning", "random"]\n', 'METHODS: list[str] = ["qlearning", "random"]\nWIN: int = 1  # the mark of X, the side the evaluated player takes\n') + _EXPERIMENT_BODY + LEVEL_ROWS
 
 # 01 of 29.11 (3x API_MISSING [experiment.py]): the interface declares a constant the answer does not define.
 EXPERIMENT_WITHOUT_CONSTANT = EXPERIMENT.replace('METHODS: list[str] = ["qlearning", "random"]\n', "")

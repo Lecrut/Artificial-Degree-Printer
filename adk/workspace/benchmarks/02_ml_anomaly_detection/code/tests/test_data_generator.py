@@ -1,202 +1,209 @@
 import numpy as np
 import pytest
-from data_generator import generate_dataset, inject_anomalies
+from data_generator import (
+    generate_normal_signal,
+    inject_anomalies,
+    ANOMALY_LABEL_NORMAL,
+    ANOMALY_LABEL_ANOMALY,
+    SPIKE_MAGNITUDE_RANGE,
+    LEVEL_SHIFT_MAGNITUDE_RANGE,
+    DRIFT_MAGNITUDE_RANGE,
+    DROPOUT_MIN_DURATION,
+    DROPOUT_MAX_DURATION,
+    DRIFT_MIN_DURATION,
+    DRIFT_MAX_DURATION,
+    LEVEL_SHIFT_MIN_DURATION,
+    LEVEL_SHIFT_MAX_DURATION,
+)
 
-class TestGenerateDatasetShapeAndType:
 
-    def test_output_tuple_length_is_three(self):
-        result = generate_dataset(3, 100, 0.1, ['spike'], seed=42)
-        assert len(result) == 3
+# --- Constants type checks ---
 
-    def test_data_shape(self):
-        data, labels, type_labels = generate_dataset(4, 200, 0.15, ['spike'], seed=1)
-        assert data.shape == (200, 4)
+def test_constants_types():
+    assert isinstance(ANOMALY_LABEL_NORMAL, int)
+    assert isinstance(ANOMALY_LABEL_ANOMALY, int)
+    assert ANOMALY_LABEL_NORMAL != ANOMALY_LABEL_ANOMALY
+    assert isinstance(SPIKE_MAGNITUDE_RANGE, tuple) and len(SPIKE_MAGNITUDE_RANGE) == 2
+    assert isinstance(DROPOUT_MIN_DURATION, int)
+    assert isinstance(DROPOUT_MAX_DURATION, int)
+    assert isinstance(DRIFT_MIN_DURATION, int)
+    assert isinstance(DRIFT_MAX_DURATION, int)
+    assert isinstance(LEVEL_SHIFT_MIN_DURATION, int)
+    assert isinstance(LEVEL_SHIFT_MAX_DURATION, int)
 
-    def test_labels_shape(self):
-        data, labels, type_labels = generate_dataset(3, 150, 0.1, ['spike'], seed=2)
-        assert labels.shape == (150,)
 
-    def test_type_labels_shape(self):
-        data, labels, type_labels = generate_dataset(5, 100, 0.2, ['spike'], seed=3)
-        assert type_labels.shape == (100,)
+# --- generate_normal_signal tests ---
 
-    def test_data_dtype_is_float64(self):
-        data, _, _ = generate_dataset(3, 50, 0.1, ['spike'], seed=4)
-        assert data.dtype == np.float64
+def test_generate_normal_signal_shape():
+    n_channels, n_samples = 4, 500
+    signal, labels = generate_normal_signal(n_channels=n_channels, n_samples=n_samples)
+    assert signal.shape == (n_channels, n_samples)
+    assert labels.shape == (n_samples,)
 
-    def test_labels_dtype_is_integer(self):
-        _, labels, _ = generate_dataset(3, 50, 0.1, ['spike'], seed=5)
-        assert np.issubdtype(labels.dtype, np.integer)
 
-    def test_type_labels_dtype_is_integer(self):
-        _, _, type_labels = generate_dataset(3, 50, 0.1, ['spike'], seed=6)
-        assert np.issubdtype(type_labels.dtype, np.integer)
+def test_generate_normal_signal_labels_all_normal():
+    signal, labels = generate_normal_signal(n_channels=2, n_samples=300)
+    assert np.all(labels == ANOMALY_LABEL_NORMAL)
 
-class TestGenerateDatasetDeterminism:
 
-    def test_same_seed_produces_identical_output(self):
-        r1 = generate_dataset(3, 100, 0.1, ['spike', 'drift'], seed=99)
-        r2 = generate_dataset(3, 100, 0.1, ['spike', 'drift'], seed=99)
-        assert np.array_equal(r1[0], r2[0])
-        assert np.array_equal(r1[1], r2[1])
-        assert np.array_equal(r1[2], r2[2])
+def test_generate_normal_signal_dtype():
+    signal, labels = generate_normal_signal(n_channels=2, n_samples=100)
+    assert signal.dtype == np.float64
+    assert np.issubdtype(labels.dtype, np.integer)
 
-    def test_different_seed_produces_different_data(self):
-        r1 = generate_dataset(3, 100, 0.1, ['spike'], seed=11)
-        r2 = generate_dataset(3, 100, 0.1, ['spike'], seed=22)
-        assert not np.array_equal(r1[0], r2[0])
 
-class TestGenerateDatasetLabels:
+def test_generate_normal_signal_deterministic():
+    s1, l1 = generate_normal_signal(n_channels=3, n_samples=200, seed=42)
+    s2, l2 = generate_normal_signal(n_channels=3, n_samples=200, seed=42)
+    assert np.array_equal(s1, s2)
+    assert np.array_equal(l1, l2)
 
-    def test_labels_are_binary(self):
-        _, labels, _ = generate_dataset(3, 200, 0.1, ['spike'], seed=7)
-        unique = set(np.unique(labels).tolist())
-        assert unique.issubset({0, 1})
 
-    def test_type_labels_contain_valid_values(self):
-        _, _, type_labels = generate_dataset(3, 200, 0.1, ['spike', 'correlated'], seed=8)
-        unique = set(np.unique(type_labels).tolist())
-        assert unique.issubset({0, 1, 2, 3})
+def test_generate_normal_signal_different_seeds():
+    s1, _ = generate_normal_signal(n_channels=2, n_samples=500, seed=1)
+    s2, _ = generate_normal_signal(n_channels=2, n_samples=500, seed=2)
+    assert not np.array_equal(s1, s2)
 
-    def test_anomaly_count_matches_fraction(self):
-        frac = 0.1
-        n_timesteps = 200
-        _, labels, _ = generate_dataset(3, n_timesteps, frac, ['spike'], seed=10)
-        n_anomalous = int(np.sum(labels == 1))
-        expected = int(np.floor(n_timesteps * frac))
-        assert n_anomalous >= expected
-        assert n_anomalous <= n_timesteps
 
-    def test_anomalies_actually_present(self):
-        _, labels, _ = generate_dataset(3, 200, 0.2, ['spike', 'drift'], seed=12)
-        assert np.sum(labels == 1) > 0
+def test_generate_normal_signal_statistical_properties():
+    """Signal channels should have mean near 0 and std near 1."""
+    n_channels, n_samples = 4, 3000
+    signal, _ = generate_normal_signal(n_channels=n_channels, n_samples=n_samples, seed=10)
+    for ch in range(n_channels):
+        assert abs(np.mean(signal[ch])) < 0.5, "Mean should be approximately 0"
+        assert 0.3 < np.std(signal[ch]) < 2.0, "Std should be approximately 1"
 
-    def test_nonzero_anomaly_fraction_produces_nonzero_type_labels(self):
-        _, _, type_labels = generate_dataset(4, 300, 0.15, ['spike', 'correlated', 'drift'], seed=13)
-        assert np.any(type_labels != 0)
 
-    def test_anomalies_distributed_evenly_across_types(self):
-        types = ['spike', 'correlated', 'drift']
-        _, _, type_labels = generate_dataset(5, 500, 0.3, types, seed=14)
-        total_anomalous = int(np.sum(type_labels != 0))
-        counts = []
-        for t in types:
-            code = {'spike': 1, 'correlated': 2, 'drift': 3}[t]
-            counts.append(int(np.sum(type_labels == code)))
-        max_c = max(counts)
-        min_c = min(counts)
-        assert max_c <= 5 * min_c + 1
+# --- inject_anomalies tests ---
 
-class TestInjectAnomalies:
+def test_inject_anomalies_does_not_mutate_input():
+    signal, _ = generate_normal_signal(n_channels=2, n_samples=500, seed=7)
+    original = signal.copy()
+    inject_anomalies(signal, ['spike'], n_anomalies=5, seed=0)
+    assert np.array_equal(signal, original), "Input signal must not be mutated"
 
-    def test_returns_same_array_reference(self):
-        data = np.zeros((100, 3), dtype=np.float64)
-        rng = np.random.default_rng(42)
-        result, _, _ = inject_anomalies(data, 0.1, ['spike'], rng)
-        assert result is data
 
-    def test_modifies_input_array_in_place(self):
-        data = np.zeros((100, 3), dtype=np.float64)
-        rng = np.random.default_rng(55)
-        inject_anomalies(data, 0.2, ['spike'], rng)
-        assert np.any(data != 0.0)
+def test_inject_anomalies_shapes():
+    signal, _ = generate_normal_signal(n_channels=3, n_samples=500, seed=1)
+    modified, labels = inject_anomalies(signal, ['spike', 'dropout'], n_anomalies=5, seed=0)
+    assert modified.shape == signal.shape
+    assert labels.shape == (signal.shape[1],)
+    assert np.issubdtype(labels.dtype, np.integer)
 
-    def test_labels_shape(self):
-        data = np.zeros((150, 4), dtype=np.float64)
-        rng = np.random.default_rng(66)
-        _, labels, type_labels = inject_anomalies(data, 0.1, ['spike'], rng)
-        assert labels.shape == (150,)
-        assert type_labels.shape == (150,)
 
-    def test_labels_are_binary(self):
-        data = np.ones((200, 3), dtype=np.float64)
-        rng = np.random.default_rng(77)
-        _, labels, type_labels = inject_anomalies(data, 0.15, ['spike'], rng)
-        unique = set(np.unique(labels).tolist())
-        assert unique.issubset({0, 1})
+def test_inject_anomalies_labels_valid_values():
+    signal, _ = generate_normal_signal(n_channels=2, n_samples=400, seed=3)
+    _, labels = inject_anomalies(signal, ['spike', 'dropout', 'drift', 'level_shift'], n_anomalies=10, seed=0)
+    unique = set(np.unique(labels))
+    assert unique.issubset({ANOMALY_LABEL_NORMAL, ANOMALY_LABEL_ANOMALY})
 
-    def test_type_labels_valid_values(self):
-        data = np.ones((200, 3), dtype=np.float64)
-        rng = np.random.default_rng(88)
-        _, _, type_labels = inject_anomalies(data, 0.1, ['spike', 'correlated'], rng)
-        unique = set(np.unique(type_labels).tolist())
-        assert unique.issubset({0, 1, 2, 3})
 
-    def test_anomaly_count_matches_fraction(self):
-        frac = 0.1
-        n_timesteps = 200
-        data = np.zeros((n_timesteps, 3), dtype=np.float64)
-        rng = np.random.default_rng(99)
-        _, labels, _ = inject_anomalies(data, frac, ['spike'], rng)
-        n_anomalous = int(np.sum(labels == 1))
-        expected = int(np.floor(n_timesteps * frac))
-        assert n_anomalous >= expected
-        assert n_anomalous <= n_timesteps
+def test_inject_anomalies_zero_anomalies_no_change():
+    signal, orig_labels = generate_normal_signal(n_channels=2, n_samples=300, seed=5)
+    modified, labels = inject_anomalies(signal, ['spike'], n_anomalies=0, seed=0)
+    assert np.array_equal(signal, modified)
+    assert np.all(labels == ANOMALY_LABEL_NORMAL)
 
-    def test_anomalies_actually_present(self):
-        data = np.ones((200, 3), dtype=np.float64) * 5.0
-        rng = np.random.default_rng(100)
-        _, labels, _ = inject_anomalies(data, 0.2, ['spike', 'drift'], rng)
-        assert np.sum(labels == 1) > 0
 
-    def test_nonzero_anomaly_fraction_produces_nonzero_type_labels(self):
-        data = np.ones((300, 4), dtype=np.float64) * 2.0
-        rng = np.random.default_rng(101)
-        _, _, type_labels = inject_anomalies(data, 0.15, ['spike', 'correlated', 'drift'], rng)
-        assert np.any(type_labels != 0)
+def test_inject_anomalies_empty_types_no_change():
+    signal, _ = generate_normal_signal(n_channels=2, n_samples=300, seed=5)
+    modified, labels = inject_anomalies(signal, [], n_anomalies=10, seed=0)
+    assert np.array_equal(signal, modified)
+    assert np.all(labels == ANOMALY_LABEL_NORMAL)
 
-    def test_reproducibility_with_same_rng_seed(self):
-        d1 = np.zeros((100, 3), dtype=np.float64)
-        d2 = np.zeros((100, 3), dtype=np.float64)
-        r1, l1, tl1 = inject_anomalies(d1, 0.1, ['spike', 'drift'], np.random.default_rng(123))
-        r2, l2, tl2 = inject_anomalies(d2, 0.1, ['spike', 'drift'], np.random.default_rng(123))
-        assert np.array_equal(r1, r2)
-        assert np.array_equal(l1, l2)
-        assert np.array_equal(tl1, tl2)
 
-    def test_type_mapping_consistency(self):
-        """If labels[i] == 0 then type_labels[i] == 0 (no anomaly => type 0)."""
-        data = np.ones((250, 5), dtype=np.float64) * 3.0
-        rng = np.random.default_rng(200)
-        _, labels, type_labels = inject_anomalies(data, 0.2, ['spike', 'correlated', 'drift'], rng)
-        mask_normal = labels == 0
-        assert np.all(type_labels[mask_normal] == 0)
+def test_inject_anomalies_deterministic():
+    signal, _ = generate_normal_signal(n_channels=2, n_samples=500, seed=8)
+    m1, l1 = inject_anomalies(signal, ['spike', 'drift'], n_anomalies=5, seed=42)
+    m2, l2 = inject_anomalies(signal, ['spike', 'drift'], n_anomalies=5, seed=42)
+    assert np.array_equal(m1, m2)
+    assert np.array_equal(l1, l2)
 
-    def test_generate_dataset_uses_consistent_type_mapping(self):
-        """If labels[i] == 0 then type_labels[i] == 0."""
-        _, labels, type_labels = generate_dataset(4, 300, 0.15, ['spike', 'correlated', 'drift'], seed=42)
-        mask_normal = labels == 0
-        assert np.all(type_labels[mask_normal] == 0)
 
-    def test_spike_type_code_is_one(self):
-        """When only spike anomalies are used, nonzero type_labels are all 1."""
-        data = np.ones((300, 3), dtype=np.float64)
-        rng = np.random.default_rng(300)
-        _, _, type_labels = inject_anomalies(data, 0.2, ['spike'], rng)
-        nonzero = type_labels[type_labels != 0]
-        if len(nonzero) > 0:
-            assert np.all(nonzero == 1)
+def test_inject_anomalies_spike_detectable():
+    """After injecting spikes, there should be samples that differ significantly from a normal signal."""
+    n_channels, n_samples = 2, 1000
+    signal, _ = generate_normal_signal(n_channels=n_channels, n_samples=n_samples, seed=11)
+    modified, labels = inject_anomalies(signal, ['spike'], n_anomalies=20, seed=99)
+    # Labels should have some anomalies marked
+    assert np.sum(labels == ANOMALY_LABEL_ANOMALY) > 0
+    # The modified signal must differ from the original
+    diff_mask = np.abs(modified - signal) > 1.0
+    assert np.any(diff_mask)
 
-    def test_correlated_type_code_is_two(self):
-        """When only correlated anomalies are used, nonzero type_labels are all 2."""
-        data = np.ones((300, 4), dtype=np.float64)
-        rng = np.random.default_rng(301)
-        _, _, type_labels = inject_anomalies(data, 0.2, ['correlated'], rng)
-        nonzero = type_labels[type_labels != 0]
-        if len(nonzero) > 0:
-            assert np.all(nonzero == 2)
 
-    def test_drift_type_code_is_three(self):
-        """When only drift anomalies are used, nonzero type_labels are all 3."""
-        data = np.ones((300, 3), dtype=np.float64)
-        rng = np.random.default_rng(302)
-        _, _, type_labels = inject_anomalies(data, 0.2, ['drift'], rng)
-        nonzero = type_labels[type_labels != 0]
-        if len(nonzero) > 0:
-            assert np.all(nonzero == 3)
+def test_inject_anomalies_dropout_produces_zeros():
+    """Dropout anomaly replaces samples with zeros."""
+    n_channels, n_samples = 2, 1000
+    signal, _ = generate_normal_signal(n_channels=n_channels, n_samples=n_samples, seed=12)
+    modified, labels = inject_anomalies(signal, ['dropout'], n_anomalies=5, seed=55)
+    assert np.sum(labels == ANOMALY_LABEL_ANOMALY) > 0
+    # At least some samples in the modified signal should be exactly zero
+    zero_in_modified = np.any(modified == 0.0)
+    assert zero_in_modified
 
-    def test_generate_dataset_spike_only_type_labels(self):
-        """generate_dataset with only spike type produces only 0 and 1 in type_labels."""
-        _, _, type_labels = generate_dataset(3, 300, 0.2, ['spike'], seed=50)
-        unique = set(np.unique(type_labels).tolist())
-        assert unique.issubset({0, 1})
+
+def test_inject_anomalies_level_shift_detectable():
+    """Level shift creates a detectable offset from baseline."""
+    n_channels, n_samples = 2, 2000
+    signal, _ = generate_normal_signal(n_channels=n_channels, n_samples=n_samples, seed=13)
+    modified, labels = inject_anomalies(signal, ['level_shift'], n_anomalies=5, seed=77)
+    assert np.sum(labels == ANOMALY_LABEL_ANOMALY) > 0
+    # The modified signal must differ from the original
+    assert not np.array_equal(signal, modified)
+    # Check that the magnitude of differences is at least in the expected range
+    diff = np.abs(modified - signal)
+    max_diff = np.max(diff)
+    assert max_diff >= LEVEL_SHIFT_MAGNITUDE_RANGE[0] * 0.5
+
+
+def test_inject_anomalies_drift_detectable():
+    """Drift creates a linear ramp that is detectable."""
+    n_channels, n_samples = 2, 2000
+    signal, _ = generate_normal_signal(n_channels=n_channels, n_samples=n_samples, seed=14)
+    modified, labels = inject_anomalies(signal, ['drift'], n_anomalies=5, seed=88)
+    assert np.sum(labels == ANOMALY_LABEL_ANOMALY) > 0
+    assert not np.array_equal(signal, modified)
+    # Drift should produce differences up to DRIFT_MAGNITUDE_RANGE magnitude
+    diff = np.abs(modified - signal)
+    max_diff = np.max(diff)
+    assert max_diff >= DRIFT_MAGNITUDE_RANGE[0] * 0.3
+
+
+def test_inject_anomalies_spike_magnitude_in_range():
+    """Spike magnitude should be within SPIKE_MAGNITUDE_RANGE."""
+    n_channels, n_samples = 2, 1000
+    signal, _ = generate_normal_signal(n_channels=n_channels, n_samples=n_samples, seed=15)
+    modified, labels = inject_anomalies(signal, ['spike'], n_anomalies=10, seed=100)
+    assert np.sum(labels == ANOMALY_LABEL_ANOMALY) > 0
+    diff = np.abs(modified - signal)
+    # At least one spike should have magnitude in the expected range
+    max_diff = np.max(diff)
+    assert max_diff >= SPIKE_MAGNITUDE_RANGE[0] * 0.8
+
+
+def test_inject_anomalies_anomaly_span_within_bounds():
+    """All anomalies must fit within signal bounds."""
+    n_channels, n_samples = 2, 200
+    signal, _ = generate_normal_signal(n_channels=n_channels, n_samples=n_samples, seed=16)
+    modified, labels = inject_anomalies(
+        signal, ['spike', 'dropout', 'drift', 'level_shift'],
+        n_anomalies=10, seed=200
+    )
+    anomaly_indices = np.where(labels == ANOMALY_LABEL_ANOMALY)[0]
+    if len(anomaly_indices) > 0:
+        assert np.min(anomaly_indices) >= 0
+        assert np.max(anomaly_indices) < n_samples
+
+
+def test_inject_anomalies_short_signal_reduced_count():
+    """When signal is shorter than max anomaly duration, fewer anomalies may fit."""
+    n_channels, n_samples = 2, 30  # shorter than DRIFT_MAX_DURATION
+    signal, _ = generate_normal_signal(n_channels=n_channels, n_samples=n_samples, seed=17)
+    modified, labels = inject_anomalies(
+        signal, ['drift'],
+        n_anomalies=100, seed=300
+    )
+    # Should not crash; output shape must still be correct
+    assert modified.shape == (n_channels, n_samples)
+    assert labels.shape == (n_samples,)

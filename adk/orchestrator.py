@@ -28,6 +28,7 @@ from adk.orchestration.run.gates import GatesMixin
 from adk.orchestration.run.routing import RoutingMixin
 from adk.orchestration.building.builder import BuildingMixin
 from adk.orchestration.building.context import ContextMixin
+from adk.orchestration.building.experiment_design import ExperimentDesignMixin
 from adk.orchestration.planning.change import PlanChangeMixin
 from adk.orchestration.building.write_gate import WriteGateMixin
 from adk.orchestration.verification.step import VerificationMixin
@@ -84,6 +85,7 @@ class NeuroSymbolicOrchestrator(
     PlanEvolutionMixin,
     PlanChangeMixin,
     SpecGateMixin,
+    ExperimentDesignMixin,
     SchedulerMixin,
     AuthorEditsMixin,
     AuthorRequestsMixin,
@@ -357,6 +359,7 @@ class NeuroSymbolicOrchestrator(
             write_json_state(self.task_queue_path, state.tasks)
             self.logger.log_event("TASK_DONE", task_id=t_id, node=node_file, repair_attempts=task.get("repair_attempts", 0))
             self._on_task_result(task, passed=True)
+            self._full_experiment_run()  # the results the thesis reports, once the code they come from is verified
             self._save_snapshot(t_id)
             print(f"  [ZADANIE {t_id} ZATWIERDZONE] Status: DONE (Weryfikacja zakonczona sukcesem)", flush=True)
             return None
@@ -364,7 +367,7 @@ class NeuroSymbolicOrchestrator(
         # Nothing is blocked by file: what depends on the failed vertex waits through readiness (Audit VI A7;
         # X1: the entrypoint blocked behind a failed skeleton).
         task["status"] = "FAILED"
-        self._on_task_result(task, passed=False)
+        self._on_task_result(task, passed=False, findings=[str(i) for i in report.get("issues") or []])
         blamed = self._mark_failed(report, task)  # what depends on it waits; it comes back in the re-plan (§XI A)
         if blamed is not None and blamed != self._task_vertex(task) and self._waits_on_failed(task):
             # Failed for another vertex's fault: the task runs again once that vertex is repaired.

@@ -15,7 +15,7 @@ from adk.tools.building.template_manager import (
     prompt_user_for_template,
     resolve_template_name,
 )
-from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S
+from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S, SMOKE_TIMEOUT_S
 from adk.tools.planning import bibliography, scout_literature
 from adk.orchestration.common import (
     _looks_like_workspace_path,
@@ -97,7 +97,7 @@ class PlanningMixin:
             "thesis_title": user_prompt,
         })
         # What the experiment and so a direction of the work must fit.
-        bounds = {"available_packages": sorted(available_package_imports().values()), "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S}
+        bounds = {"available_packages": sorted(available_package_imports().values()), "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S, "smoke_time_limit_s": SMOKE_TIMEOUT_S}
 
         # Stage 0 (§LIX.2 pt 2): the papers for the topic, the state of the art and the direction of the work. A run
         # without a thesis cites nothing and needs none of it.

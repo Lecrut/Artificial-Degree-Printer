@@ -17,7 +17,7 @@ from adk.hypergraph.observe import drawn_figures, planned_module_for_test
 from adk.hypergraph.oracles import is_stub
 from adk.orchestration.building.interface_view import interface_for_test, interfaces_for_coder
 from adk.orchestration.building.writer_context import unread_settings, writer_material
-from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S
+from adk.tools.building.experiment_runner import SMOKE_TIMEOUT_S
 from adk.tools.building.thesis_publisher import _parse_bibtex_items
 from adk.tools.verification.hypothesis import hypothesis_status
 from adk.tools.verification.results_format import row_key
@@ -127,7 +127,7 @@ class ContextMixin:
                     "metrics": run.spec.get("metrics", []),
                     "results": sorted(m for m, role in run.members.items() if role == "O"),
                     "plots": run.spec.get("plots") or None,
-                    "time_limit_s": EXPERIMENT_TIMEOUT_S,
+                    "time_limit_s": SMOKE_TIMEOUT_S,  # the run after every change (§LXXIII.7)
                 }
         elif v.kind == "chapter":
             context.update(self._document_context_slice(h))

@@ -9,6 +9,7 @@ the mistake was seen and which check of the harness has to catch it."""
 from __future__ import annotations
 
 from adk.mocks import mistakes as m
+from adk.mocks.level_rows import LEVEL_ROWS
 
 # --- the plan -----------------------------------------------------------------------------------------------------
 
@@ -128,6 +129,8 @@ METRICS_MODULE = '''"""Research parameters of the comparison (the weights, the r
 TEST_WEIGHTS: list[float] = [1.5, 2.0, 3.0, 5.0]
 REPETITIONS_PER_WEIGHT: int = 20
 PERCENT: float = 100.0
+OBSTACLE_DENSITY_LEVELS: list[float] = [0.0, 0.2, 0.4]
+SMOKE_OVERRIDES: dict = {}
 
 
 def compute_optimality_gap(path_cost: float, baseline_cost: float) -> float:
@@ -161,6 +164,8 @@ def _write(rows: list[dict[str, object]]) -> None:
         writer = csv.DictWriter(handle, fieldnames=["method", "metric", "value", "std_dev", "n_runs"])
         writer.writeheader()
         writer.writerows(rows)
+    _add_level_rows(metrics.OBSTACLE_DENSITY_LEVELS, "obstacle_density")
+''' + LEVEL_ROWS.rstrip('\n') + '''
 
 
 def run_experiment() -> None:
@@ -168,7 +173,8 @@ def run_experiment() -> None:
     baseline once and Weighted A* for every weight of `metrics.TEST_WEIGHTS`, and writes `results.csv` with one row
     per method and metric, the repetitions aggregated (mean, std_dev, n_runs). Method `dijkstra` has the rows
     `expansions` and `path_cost`; every weight, method `astar_w<weight>`, has `expansions`, `path_cost` and
-    `optimality_gap` (`metrics.compute_optimality_gap` against Dijkstra's cost on the same grid)."""
+    `optimality_gap` (`metrics.compute_optimality_gap` against Dijkstra's cost on the same grid), and a row per level of
+    `metrics.OBSTACLE_DENSITY_LEVELS`."""
 '''
 
 EXPERIMENT = _EXPERIMENT_HEAD + '''    start, goal = (0, 0), (config.GRID_SIZE - 1, config.GRID_SIZE - 1)
@@ -247,6 +253,7 @@ def plot_results() -> None:
     """Reads results.csv and saves figures/expansions_vs_cost.png: the mean expansions (x) against the mean path
     cost (y) of every method, the spread as error bars."""
     table = pd.read_csv("results.csv")
+    table = table[table["setting"].isna()]  # the aggregate rows, not those of each level
     wide = table.pivot(index="method", columns="metric", values="value")
     spread = table.pivot(index="method", columns="metric", values="std_dev")
     figure, axes = plt.subplots()

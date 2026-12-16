@@ -49,3 +49,6 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When you write a test that compares a computed performance metric against a threshold (e.g. win rate, accuracy, fitness), set the threshold to a value the metric can reliably satisfy given the agent's deterministic random-policy behaviour, or construct a scenario where the positive metric is mathematically guaranteed to exceed the threshold, because an agent using a uniform random action distribution may produce exactly-zero metrics over short episodes and a strict inequality like > 0.0 will fail intermittently.

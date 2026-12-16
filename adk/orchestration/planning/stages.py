@@ -33,7 +33,7 @@ from adk.orchestration.planning.outline import (
     outline_violations, provided_name, section_facts, structure_facts,
 )
 from adk.orchestration.planning.sketch import sketch_to_source, source_to_sketch
-from adk.orchestration.planning.spec import plan_targets
+from adk.orchestration.planning.spec import factor_problems, plan_targets
 from adk.orchestration.planning.tasks import planned_tasks
 from adk.orchestration.planning.phase import _existing_code
 from adk.orchestration.run.gate_summary import interfaces_summary, outline_summary
@@ -50,8 +50,8 @@ NEEDS_BUDGET = 2  # requests of a module for more from an accepted dependency, p
 ESCALATIONS = 1  # a module that cannot converge sends its evidence to the outline this many times
 
 _PLACE = re.compile(r"\[([^\]]+)\]")
-_MODULE_KEYS = ("user_prompt", "available_packages", "experiment_time_limit_s")
-_CRITIC_KEYS = ("available_packages", "experiment_time_limit_s")  # what the author is bound by, so the critic does not ask for what cannot be
+_MODULE_KEYS = ("user_prompt", "available_packages", "experiment_time_limit_s", "smoke_time_limit_s")
+_CRITIC_KEYS = ("available_packages", "experiment_time_limit_s", "smoke_time_limit_s")  # what the author is bound by, so the critic does not ask for what cannot be
 
 
 def _route(findings: list[str], files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
@@ -362,6 +362,8 @@ class PlanStagesMixin:
         )
         # An unread setting is judged at fusion: its readers may not be designed yet.
         problems = [str(v) for v in found if (v.culprit or v.vertex) == rel and v.rule != "SETTING_UNREAD"]
+        if rel == str(outline["academic_blueprint"].get("parameters") or "").strip() and source != existing.get(rel):
+            problems += factor_problems(source)  # the design of the experiment (§LXXIII.7)
         symbols = specs.get(rel, {}).get("symbols", {})
         if rel in specs:
             missing = [n for p in module_entry(outline, rel)["provides"] if (n := provided_name(p)) and declarable(n, symbols) not in symbols]

@@ -1,342 +1,427 @@
-"""Unit tests for QLearningAgent from q_learning_agent.py."""
 import pytest
-import numpy as np
-from q_learning_agent import QLearningAgent, INITIAL_Q_VALUE
-from parameters import ALPHA, GAMMA, EPSILON_FIXED_VALUES, EPSILON_DECAY_START, EPSILON_DECAY_END, EPSILON_OPTIMISTIC_INIT, TRAINING_EPISODES, EXPLORATION_STRATEGIES
-from tic_tac_toe import EMPTY, PLAYER_X, PLAYER_O
+from q_learning_agent import (
+    QLearningAgent,
+    DEFAULT_LEARNING_RATE,
+    DEFAULT_EPSILON,
+    DEFAULT_GAMMA,
+    INITIAL_Q_VALUE,
+)
 
-class TestQLearningAgentInit:
-    """Tests for QLearningAgent.__init__."""
+EMPTY_BOARD = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+PARTIAL_BOARD = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+NEAR_FULL = (1, 2, 1, 2, 1, 2, 2, 0, 0)
+ALL_EMPTY_ACTIONS = list(range(9))
+PARTIAL_ACTIONS = [2, 4, 5, 7, 8]
+NEAR_FULL_ACTIONS = [7, 8]
 
-    def test_init_with_valid_strategies(self):
-        """Agent can be created with each valid exploration strategy."""
-        for strategy in EXPLORATION_STRATEGIES:
-            agent = QLearningAgent(strategy=strategy, seed=42)
-            assert agent is not None
 
-    def test_init_invalid_strategy_raises_value_error(self):
-        """Invalid strategy string raises ValueError."""
-        with pytest.raises(ValueError):
-            QLearningAgent(strategy='invalid_strategy', seed=42)
+class TestConstants:
 
-    def test_init_creates_empty_q_table(self):
-        """New agent has empty q_table."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
+    def test_default_learning_rate_positive(self):
+        assert isinstance(DEFAULT_LEARNING_RATE, float)
+        assert DEFAULT_LEARNING_RATE > 0
+
+    def test_default_epsilon_positive(self):
+        assert isinstance(DEFAULT_EPSILON, float)
+        assert DEFAULT_EPSILON > 0
+
+    def test_default_gamma_in_unit_interval(self):
+        assert isinstance(DEFAULT_GAMMA, float)
+        assert 0 < DEFAULT_GAMMA <= 1
+
+    def test_initial_q_value_is_zero(self):
+        assert INITIAL_Q_VALUE == pytest.approx(0.0)
+
+
+class TestInit:
+
+    def test_stores_hyperparameters(self):
+        agent = QLearningAgent(learning_rate=0.2, epsilon=0.3, gamma=0.8, seed=123)
+        assert agent.learning_rate == pytest.approx(0.2)
+        assert agent.epsilon == pytest.approx(0.3)
+        assert agent.gamma == pytest.approx(0.8)
+
+    def test_default_hyperparameters(self):
+        agent = QLearningAgent()
+        assert agent.learning_rate == pytest.approx(DEFAULT_LEARNING_RATE)
+        assert agent.epsilon == pytest.approx(DEFAULT_EPSILON)
+        assert agent.gamma == pytest.approx(DEFAULT_GAMMA)
+
+    def test_q_table_starts_empty(self):
+        agent = QLearningAgent()
         assert isinstance(agent.q_table, dict)
         assert len(agent.q_table) == 0
 
-class TestQLearningAgentSelectAction:
-    """Tests for QLearningAgent.select_action."""
+    def test_q_table_not_shared_between_instances(self):
+        a1 = QLearningAgent(seed=1)
+        a2 = QLearningAgent(seed=2)
+        a1.update(EMPTY_BOARD, 0, 1.0, EMPTY_BOARD, False)
+        assert len(a1.q_table) > 0
+        assert len(a2.q_table) == 0
 
-    def test_select_action_returns_legal_move(self):
-        """select_action returns a valid action (empty cell on board)."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY)
-        action = agent.select_action(observation, PLAYER_X)
-        assert isinstance(action, int)
-        assert 0 <= action <= 8
-        assert observation[action] == EMPTY
-
-    def test_select_action_deterministic_with_same_seed(self):
-        """Two agents with same seed produce identical action sequences."""
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent1 = QLearningAgent(strategy='fixed_epsilon', seed=123)
-        agent2 = QLearningAgent(strategy='fixed_epsilon', seed=123)
-        actions1 = [agent1.select_action(observation, PLAYER_X) for _ in range(10)]
-        actions2 = [agent2.select_action(observation, PLAYER_X) for _ in range(10)]
+    def test_same_seed_same_actions(self):
+        a1 = QLearningAgent(seed=7)
+        a2 = QLearningAgent(seed=7)
+        a1.epsilon = 1.0
+        a2.epsilon = 1.0
+        actions1 = [a1.select_action(EMPTY_BOARD, ALL_EMPTY_ACTIONS) for _ in range(20)]
+        actions2 = [a2.select_action(EMPTY_BOARD, ALL_EMPTY_ACTIONS) for _ in range(20)]
         assert actions1 == actions2
 
-    def test_select_action_different_seeds_different_actions(self):
-        """Two agents with different seeds likely produce different action sequences."""
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent1 = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        agent2 = QLearningAgent(strategy='fixed_epsilon', seed=999)
-        actions1 = [agent1.select_action(observation, PLAYER_X) for _ in range(50)]
-        actions2 = [agent2.select_action(observation, PLAYER_X) for _ in range(50)]
+    def test_different_seed_different_actions(self):
+        a1 = QLearningAgent(seed=1)
+        a2 = QLearningAgent(seed=99)
+        a1.epsilon = 1.0
+        a2.epsilon = 1.0
+        actions1 = [a1.select_action(EMPTY_BOARD, ALL_EMPTY_ACTIONS) for _ in range(50)]
+        actions2 = [a2.select_action(EMPTY_BOARD, ALL_EMPTY_ACTIONS) for _ in range(50)]
         assert actions1 != actions2
 
-    def test_select_action_uses_q_values_greedily(self):
-        """With high Q-values for specific actions, agent selects them (epsilon-greedy with small epsilon)."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.q_table[observation, 2] = 100.0
-        agent.q_table[observation, 4] = 100.0
-        actions = [agent.select_action(observation, PLAYER_X) for _ in range(100)]
-        optimal_count = sum((1 for a in actions if a in [2, 4]))
-        assert optimal_count > 50
 
-    def test_select_action_returns_empty_cell_only(self):
-        """select_action never returns an occupied cell."""
-        agent = QLearningAgent(strategy='decaying_epsilon', seed=42)
-        observation = (PLAYER_X, PLAYER_O, EMPTY, PLAYER_X, EMPTY, PLAYER_O, EMPTY, EMPTY, EMPTY)
+class TestReset:
+
+    def test_reset_clears_q_table(self):
+        agent = QLearningAgent()
+        agent.update(EMPTY_BOARD, 0, 1.0, EMPTY_BOARD, False)
+        assert len(agent.q_table) > 0
+        agent.reset()
+        assert len(agent.q_table) == 0
+
+    def test_reset_preserves_hyperparameters(self):
+        agent = QLearningAgent(learning_rate=0.5, epsilon=0.3, gamma=0.7, seed=42)
+        agent.reset()
+        assert agent.learning_rate == pytest.approx(0.5)
+        assert agent.epsilon == pytest.approx(0.3)
+        assert agent.gamma == pytest.approx(0.7)
+
+
+class TestSelectAction:
+
+    def test_returns_valid_action(self):
+        agent = QLearningAgent()
+        action = agent.select_action(EMPTY_BOARD, ALL_EMPTY_ACTIONS)
+        assert isinstance(action, int)
+        assert action in ALL_EMPTY_ACTIONS
+
+    def test_action_from_partial_board(self):
+        agent = QLearningAgent()
+        action = agent.select_action(PARTIAL_BOARD, PARTIAL_ACTIONS)
+        assert action in PARTIAL_ACTIONS
+
+    def test_action_only_from_valid_actions(self):
+        agent = QLearningAgent()
         for _ in range(50):
-            action = agent.select_action(observation, PLAYER_X)
-            assert observation[action] == EMPTY, f'Action {action} returned occupied cell'
+            action = agent.select_action(PARTIAL_BOARD, PARTIAL_ACTIONS)
+            assert action in PARTIAL_ACTIONS
 
-    def test_select_action_with_decaying_strategy(self):
-        """Decaying epsilon strategy works and produces valid actions."""
-        agent = QLearningAgent(strategy='decaying_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        actions = [agent.select_action(observation, PLAYER_X) for _ in range(10)]
-        assert len(actions) == 10
-        assert all((0 <= a <= 8 for a in actions))
+    def test_epsilon_one_explores_randomly(self):
+        agent = QLearningAgent(epsilon=1.0)
+        actions = set()
+        for _ in range(200):
+            actions.add(agent.select_action(NEAR_FULL, NEAR_FULL_ACTIONS))
+        assert actions == {7, 8}
 
-    def test_select_action_with_optimistic_init_strategy(self):
-        """Optimistic init strategy works and produces valid actions."""
-        agent = QLearningAgent(strategy='optimistic_init', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        actions = [agent.select_action(observation, PLAYER_X) for _ in range(10)]
-        assert len(actions) == 10
-        assert all((0 <= a <= 8 for a in actions))
-
-    def test_select_action_raises_runtime_error_on_full_board(self):
-        """select_action raises RuntimeError when no legal moves exist."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_O, PLAYER_O, PLAYER_X, PLAYER_O)
-        with pytest.raises(RuntimeError):
-            agent.select_action(observation, PLAYER_X)
-
-    def test_select_action_on_full_board(self):
-        """select_action returns the only legal move when board has one empty cell."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_O, EMPTY)
-        action = agent.select_action(observation, PLAYER_X)
-        assert action == 8
-
-    def test_select_action_with_single_legal_move(self):
-        """select_action returns the only legal move when board is nearly full."""
-        agent = QLearningAgent(strategy='optimistic_init', seed=42)
-        observation = (PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_X, PLAYER_O, PLAYER_O, PLAYER_O, PLAYER_X, EMPTY)
-        action = agent.select_action(observation, PLAYER_X)
-        assert action == 8
-
-    def test_select_action_tie_breaking_prefers_lower_index(self):
-        """When multiple actions share the max Q-value, the one with lower index is chosen (deterministic tie-breaking)."""
-        agent = QLearningAgent(strategy='optimistic_init', seed=42)
-        observation = (EMPTY, PLAYER_X, PLAYER_O, EMPTY, PLAYER_X, PLAYER_O, EMPTY, PLAYER_X, PLAYER_O)
-        agent.q_table[observation, 0] = 1.0
-        agent.q_table[observation, 3] = 1.0
-        agent.q_table[observation, 6] = 1.0
-        actions = [agent.select_action(observation, PLAYER_X) for _ in range(50)]
-        assert all((a == 0 for a in actions))
-
-class TestQLearningAgentUpdate:
-    """Tests for QLearningAgent.update."""
-
-    def test_update_with_done_true_sets_q_to_reward(self):
-        """When done=True, Q-value is updated to just the reward (no bootstrap)."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        action = 1
-        reward = 10.0
-        next_observation = (PLAYER_X, PLAYER_O, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.update(observation, action, reward, next_observation, done=True)
-        expected_q = INITIAL_Q_VALUE + ALPHA * (reward - INITIAL_Q_VALUE)
-        assert abs(agent.q_table[observation, action] - expected_q) < 1e-10
-
-    def test_update_with_done_false_uses_bootstrap(self):
-        """When done=False, Q-value uses bootstrap term gamma * max Q(s',a')."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        action = 1
-        reward = 0.0
-        next_observation = (PLAYER_X, PLAYER_O, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.q_table[next_observation, 2] = 5.0
-        agent.q_table[next_observation, 3] = 3.0
-        agent.update(observation, action, reward, next_observation, done=False)
-        max_q_next = 5.0
-        expected_q = INITIAL_Q_VALUE + ALPHA * (reward + GAMMA * max_q_next - INITIAL_Q_VALUE)
-        assert abs(agent.q_table[observation, action] - expected_q) < 1e-10
-
-    def test_update_creates_new_q_table_entries(self):
-        """Update creates entries in q_table for observed (state, action) pairs."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        action = 4
-        reward = 1.0
-        next_observation = (EMPTY, EMPTY, EMPTY, EMPTY, PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY)
-        assert (observation, action) not in agent.q_table
-        agent.update(observation, action, reward, next_observation, done=False)
-        assert (observation, action) in agent.q_table
-
-    def test_update_does_not_affect_other_entries(self):
-        """Update only modifies the specified (observation, action) entry."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation1 = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        observation2 = (PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.q_table[observation2, 0] = 10.0
-        agent.update(observation1, 4, 1.0, observation1, done=True)
-        assert agent.q_table[observation2, 0] == 10.0
-
-    def test_update_with_various_rewards(self):
-        """Update works correctly with positive, negative, and zero rewards."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        action = 0
-        next_observation = (PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.update(observation, action, 10.0, next_observation, done=True)
-        q_positive = agent.q_table[observation, action]
-        agent.q_table.clear()
-        agent.update(observation, action, -5.0, next_observation, done=True)
-        q_negative = agent.q_table[observation, action]
-        agent.q_table.clear()
-        agent.update(observation, action, 0.0, next_observation, done=True)
-        q_zero = agent.q_table[observation, action]
-        assert q_positive > q_zero > q_negative
-
-    def test_update_with_terminal_state(self):
-        """Update works correctly for terminal game states (done=True)."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (PLAYER_X, PLAYER_X, PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        action = 3
-        reward = 10.0
-        next_observation = (PLAYER_X, PLAYER_X, PLAYER_X, PLAYER_O, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.update(observation, action, reward, next_observation, done=True)
-        q_value = agent.q_table[observation, action]
-        expected = INITIAL_Q_VALUE + ALPHA * (reward - INITIAL_Q_VALUE)
-        assert abs(q_value - expected) < 1e-10
-
-    def test_update_ignores_illegal_actions_in_bootstrap(self):
-        """When done=False, only legal moves (EMPTY cells) in next_observation contribute to max Q."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (PLAYER_X, PLAYER_O, PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        action = 3
-        reward = 1.0
-        next_observation = (PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.q_table[next_observation, 3] = 100.0
-        agent.q_table[next_observation, 4] = 2.0
-        agent.update(observation, action, reward, next_observation, done=False)
-        max_q_legal = 2.0
-        expected_q = INITIAL_Q_VALUE + ALPHA * (reward + GAMMA * max_q_legal - INITIAL_Q_VALUE)
-        assert abs(agent.q_table[observation, action] - expected_q) < 1e-10
-
-class TestQLearningAgentGetQValues:
-    """Tests for QLearningAgent.get_q_values."""
-
-    def test_get_q_values_returns_empty_dict_initially(self):
-        """New agent returns empty dict from get_q_values."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        q_values = agent.get_q_values()
-        assert isinstance(q_values, dict)
-        assert len(q_values) == 0
-
-    def test_get_q_values_returns_copy(self):
-        """get_q_values returns a copy, not the internal dict."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.update(observation, 0, 1.0, observation, done=True)
-        q_copy = agent.get_q_values()
-        q_copy[observation, 0] = 999.0
-        assert agent.q_table[observation, 0] != 999.0
-
-    def test_get_q_values_reflects_updates(self):
-        """get_q_values reflects changes made by update calls."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.update(observation, 0, 5.0, observation, done=True)
-        agent.update(observation, 1, 3.0, observation, done=True)
-        q_values = agent.get_q_values()
-        assert (observation, 0) in q_values
-        assert (observation, 1) in q_values
-        assert q_values[observation, 0] > q_values[observation, 1]
-
-    def test_get_q_values_has_correct_structure(self):
-        """Q-values dict has correct key structure: (observation_tuple, action_int)."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent.update(observation, 5, 1.0, observation, done=True)
-        q_values = agent.get_q_values()
-        for key, value in q_values.items():
-            assert isinstance(key, tuple)
-            assert len(key) == 2
-            obs, act = key
-            assert isinstance(obs, tuple)
-            assert len(obs) == 9
-            assert isinstance(act, int)
-            assert isinstance(value, float)
-
-class TestQLearningAgentLearningBehavior:
-    """Tests that verify the agent actually learns (positive tests)."""
-
-    def test_agent_improves_with_learning(self):
-        """After multiple updates, Q-values differ from initial value."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
+    def test_epsilon_zero_is_greedy(self):
+        agent = QLearningAgent(epsilon=0.0)
+        board = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [2, 4, 5, 7, 8]
+        agent.q_table[board, 2] = 1.0
+        agent.q_table[board, 4] = 1.0
+        agent.q_table[board, 5] = 0.5
+        agent.q_table[board, 7] = 0.1
+        agent.q_table[board, 8] = 0.0
         for _ in range(20):
-            agent.update(observation, 0, 1.0, observation, done=True)
-        q_values = agent.get_q_values()
-        assert q_values[observation, 0] != INITIAL_Q_VALUE
-        assert q_values[observation, 0] > INITIAL_Q_VALUE
+            assert agent.select_action(board, valid) in {2, 4}
 
-    def test_q_values_converge_toward_reward(self):
-        """With repeated same reward, Q-values converge toward expected value."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        reward = 10.0
+    def test_exploration_covers_all_valid_actions(self):
+        agent = QLearningAgent(epsilon=1.0)
+        actions = set()
+        for _ in range(300):
+            actions.add(agent.select_action(EMPTY_BOARD, ALL_EMPTY_ACTIONS))
+        assert actions == set(range(9))
+
+    def test_uses_internal_rng(self):
+        agent = QLearningAgent(epsilon=1.0, seed=5)
+        state = EMPTY_BOARD
+        actions = []
+        for _ in range(10):
+            actions.append(agent.select_action(state, ALL_EMPTY_ACTIONS))
+        agent2 = QLearningAgent(epsilon=1.0, seed=5)
+        actions2 = []
+        for _ in range(10):
+            actions2.append(agent2.select_action(state, ALL_EMPTY_ACTIONS))
+        assert actions == actions2
+
+    def test_select_action_learns_preferred_action(self):
+        """Positive test: with epsilon=0 after learning, agent picks best action."""
+        agent = QLearningAgent(epsilon=0.0)
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [2, 4, 5, 7, 8]
+        agent.q_table[state, 2] = 5.0
+        agent.q_table[state, 5] = 0.1
+        action = agent.select_action(state, valid)
+        assert action == 2
+
+    def test_respects_subset_of_valid_actions(self):
+        """Agent only ever picks from the provided valid_actions, not all empty cells."""
+        agent = QLearningAgent(epsilon=0.0)
+        state = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+        valid = [0, 1, 2]
+        agent.q_table[state, 0] = 1.0
+        agent.q_table[state, 1] = 2.0
+        agent.q_table[state, 2] = 3.0
+        for _ in range(10):
+            assert agent.select_action(state, valid) == 2
+
+    def test_unvisited_actions_use_initial_q_value(self):
+        """When no valid action has a Q-table entry, all tie at INITIAL_Q_VALUE."""
+        agent = QLearningAgent(epsilon=1.0, seed=42)
+        actions = set()
         for _ in range(100):
-            agent.update(observation, 0, reward, observation, done=True)
-        q_value = agent.get_q_values()[observation, 0]
-        assert abs(q_value - reward) < abs(INITIAL_Q_VALUE - reward)
+            actions.add(agent.select_action(EMPTY_BOARD, ALL_EMPTY_ACTIONS))
+        assert actions == set(range(9))
 
-    def test_optimistic_init_uses_higher_initial_value(self):
-        """Optimistic init strategy treats unseen state-action pairs with higher Q-value."""
-        agent_optimistic = QLearningAgent(strategy='optimistic_init', seed=42)
-        agent_fixed = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent_optimistic.update(observation, 0, 0.0, observation, done=True)
-        agent_fixed.update(observation, 0, 0.0, observation, done=True)
-        q_opt = agent_optimistic.q_table[observation, 0]
-        q_fix = agent_fixed.q_table[observation, 0]
-        assert q_opt > q_fix
 
-    def test_different_strategies_produce_different_actions(self):
-        """Different exploration strategies can produce different action sequences."""
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent_fixed = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        agent_decaying = QLearningAgent(strategy='decaying_epsilon', seed=42)
-        actions_fixed = [agent_fixed.select_action(observation, PLAYER_X) for _ in range(20)]
-        actions_decaying = [agent_decaying.select_action(observation, PLAYER_X) for _ in range(20)]
-        assert len(actions_fixed) == 20
-        assert len(actions_decaying) == 20
+class TestUpdate:
 
-    def test_agent_learns_to_prefer_high_reward_actions(self):
-        """After training on a state with different reward per action, agent prefers highest-reward action."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        for _ in range(50):
-            agent.update(observation, 0, 1.0, observation, done=True)
-            agent.update(observation, 1, 10.0, observation, done=True)
-        actions = [agent.select_action(observation, PLAYER_X) for _ in range(50)]
-        count_1 = sum((1 for a in actions if a == 1))
-        count_0 = sum((1 for a in actions if a == 0))
-        assert count_1 > count_0
+    def test_terminal_update_with_zero_q(self):
+        agent = QLearningAgent(learning_rate=0.1)
+        state = (1, 2, 1, 2, 1, 0, 2, 0, 0)
+        agent.update(state, 5, 1.0, EMPTY_BOARD, True)
+        expected = INITIAL_Q_VALUE + 0.1 * (1.0 - INITIAL_Q_VALUE)
+        assert agent.q_table[state, 5] == pytest.approx(expected)
 
-class TestQLearningAgentEdgeCases:
-    """Tests for edge cases and boundary conditions."""
+    def test_terminal_update_with_nonzero_q(self):
+        agent = QLearningAgent(learning_rate=0.2)
+        state = (1, 2, 1, 2, 1, 0, 2, 0, 0)
+        agent.q_table[state, 5] = 0.5
+        agent.update(state, 5, 1.0, EMPTY_BOARD, True)
+        expected = 0.5 + 0.2 * (1.0 - 0.5)
+        assert agent.q_table[state, 5] == pytest.approx(expected)
 
-    def test_multiple_agents_independent(self):
-        """Multiple agents maintain independent Q-tables."""
-        agent1 = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        agent2 = QLearningAgent(strategy='fixed_epsilon', seed=43)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        agent1.update(observation, 0, 5.0, observation, done=True)
-        agent2.update(observation, 0, 10.0, observation, done=True)
-        q1 = agent1.get_q_values()[observation, 0]
-        q2 = agent2.get_q_values()[observation, 0]
-        assert q1 != q2
-        assert q2 > q1
+    def test_terminal_update_negative_reward(self):
+        agent = QLearningAgent(learning_rate=0.1)
+        state = (1, 2, 1, 2, 1, 0, 2, 0, 0)
+        agent.update(state, 5, -1.0, EMPTY_BOARD, True)
+        expected = INITIAL_Q_VALUE + 0.1 * (-1.0 - INITIAL_Q_VALUE)
+        assert agent.q_table[state, 5] == pytest.approx(expected)
+        assert agent.q_table[state, 5] < 0
 
-    def test_update_return_type_is_none(self):
-        """update method returns None."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        next_observation = (PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        result = agent.update(observation, 0, 1.0, next_observation, done=False)
+    def test_non_terminal_update_computes_max(self):
+        agent = QLearningAgent(learning_rate=0.1, gamma=0.9)
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        next_state = (1, 2, 1, 0, 1, 0, 2, 0, 0)
+        agent.q_table[next_state, 3] = 1.0
+        agent.q_table[next_state, 4] = 2.0
+        agent.update(state, 2, 0.0, next_state, False)
+        expected = INITIAL_Q_VALUE + 0.1 * (0.0 + 0.9 * 2.0 - INITIAL_Q_VALUE)
+        assert agent.q_table[state, 2] == pytest.approx(expected)
+
+    def test_non_terminal_all_unvisited_defaults_to_zero(self):
+        agent = QLearningAgent(learning_rate=0.1, gamma=0.9)
+        state = EMPTY_BOARD
+        next_state = (1, 2, 1, 2, 1, 2, 0, 0, 0)
+        agent.update(state, 0, 1.0, next_state, False)
+        expected = INITIAL_Q_VALUE + 0.1 * (1.0 + 0.9 * INITIAL_Q_VALUE - INITIAL_Q_VALUE)
+        assert agent.q_table[state, 0] == pytest.approx(expected)
+
+    def test_update_creates_q_table_entry(self):
+        agent = QLearningAgent()
+        state = (1, 2, 1, 2, 1, 2, 2, 0, 0)
+        assert (state, 7) not in agent.q_table
+        agent.update(state, 7, 1.0, state, True)
+        assert (state, 7) in agent.q_table
+
+    def test_update_modifies_q_table_in_place(self):
+        agent = QLearningAgent()
+        table = agent.q_table
+        state = (1, 2, 1, 2, 1, 2, 2, 0, 0)
+        agent.update(state, 7, 1.0, state, True)
+        assert agent.q_table is table
+
+    def test_returns_none(self):
+        agent = QLearningAgent()
+        result = agent.update(EMPTY_BOARD, 0, 1.0, EMPTY_BOARD, True)
         assert result is None
 
-    def test_select_action_return_type_is_int(self):
-        """select_action returns an integer type."""
-        agent = QLearningAgent(strategy='fixed_epsilon', seed=42)
-        observation = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        action = agent.select_action(observation, PLAYER_X)
-        assert type(action) is int
+    def test_learning_increases_q_toward_reward(self):
+        """Positive test: repeated positive rewards increase Q-value."""
+        agent = QLearningAgent(learning_rate=0.5)
+        state = (1, 2, 1, 2, 1, 0, 2, 0, 0)
+        agent.update(state, 5, 1.0, state, True)
+        v1 = agent.q_table[state, 5]
+        assert v1 > INITIAL_Q_VALUE
+        agent.update(state, 5, 1.0, state, True)
+        v2 = agent.q_table[state, 5]
+        assert v2 > v1
+
+    def test_terminal_ignores_next_state_max(self):
+        """When done=True, max over next_state is treated as 0."""
+        agent = QLearningAgent(learning_rate=0.1, gamma=0.9)
+        state = (1, 2, 1, 0, 1, 0, 2, 0, 0)
+        next_state = (1, 2, 1, 2, 1, 0, 2, 0, 0)
+        agent.q_table[next_state, 3] = 10.0
+        agent.q_table[next_state, 5] = 20.0
+        agent.update(state, 3, 1.0, next_state, True)
+        expected = INITIAL_Q_VALUE + 0.1 * (1.0 - INITIAL_Q_VALUE)
+        assert agent.q_table[state, 3] == pytest.approx(expected)
+
+    def test_non_terminal_uses_gamma_discount(self):
+        """Positive test: gamma correctly discounts future value in non-terminal update."""
+        agent_a = QLearningAgent(learning_rate=0.5, gamma=0.9)
+        agent_b = QLearningAgent(learning_rate=0.5, gamma=0.1)
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        next_state = (1, 2, 1, 0, 1, 0, 2, 0, 0)
+        for ag in (agent_a, agent_b):
+            ag.q_table[next_state, 3] = 10.0
+        agent_a.update(state, 2, 0.0, next_state, False)
+        agent_b.update(state, 2, 0.0, next_state, False)
+        assert agent_a.q_table[state, 2] > agent_b.q_table[state, 2]
+
+
+class TestGreedyPolicy:
+
+    def test_returns_highest_q_action(self):
+        agent = QLearningAgent()
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [2, 4, 5, 7, 8]
+        agent.q_table[state, 2] = 1.0
+        agent.q_table[state, 4] = 5.0
+        agent.q_table[state, 5] = 6.0
+        agent.q_table[state, 7] = 0.5
+        agent.q_table[state, 8] = 0.1
+        assert agent.greedy_policy(state, valid) == 5
+
+    def test_deterministic_does_not_use_rng(self):
+        agent = QLearningAgent(epsilon=1.0, seed=10)
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [2, 4, 5, 7, 8]
+        agent.q_table[state, 2] = 1.0
+        agent.q_table[state, 5] = 3.0
+        results = [agent.greedy_policy(state, valid) for _ in range(20)]
+        assert all(r == 5 for r in results)
+
+    def test_tie_returns_lowest_index(self):
+        agent = QLearningAgent()
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [2, 4, 5, 7, 8]
+        agent.q_table[state, 2] = 1.0
+        agent.q_table[state, 4] = 1.0
+        agent.q_table[state, 5] = 1.0
+        assert agent.greedy_policy(state, valid) == 2
+
+    def test_no_entries_returns_lowest_valid_index(self):
+        agent = QLearningAgent()
+        board = (1, 2, 1, 2, 1, 2, 2, 0, 0)
+        valid = [7, 8]
+        assert agent.greedy_policy(board, valid) == 7
+
+    def test_returns_int_in_valid_actions(self):
+        agent = QLearningAgent()
+        valid = [2, 4, 5, 7, 8]
+        action = agent.greedy_policy(PARTIAL_BOARD, valid)
+        assert isinstance(action, int)
+        assert action in valid
+
+    def test_prefers_high_q_over_low_q(self):
+        agent = QLearningAgent()
+        state = (0, 0, 0, 1, 2, 0, 0, 0, 0)
+        valid = [0, 1, 2, 5, 6, 7, 8]
+        agent.q_table[state, 0] = 10.0
+        agent.q_table[state, 1] = 0.01
+        agent.q_table[state, 2] = 0.5
+        agent.q_table[state, 5] = 2.0
+        agent.q_table[state, 6] = 1.0
+        agent.q_table[state, 7] = 3.0
+        agent.q_table[state, 8] = 7.0
+        assert agent.greedy_policy(state, valid) == 0
+
+    def test_greedy_policy_learns_from_updates(self):
+        """Positive test: after training, greedy_policy picks improved action."""
+        agent = QLearningAgent(learning_rate=0.5)
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [2, 4, 5, 7, 8]
+        agent.update(state, 5, 1.0, state, True)
+        agent.update(state, 5, 1.0, state, True)
+        agent.update(state, 2, 0.0, state, True)
+        assert agent.greedy_policy(state, valid) == 5
+
+    def test_only_considers_valid_actions(self):
+        """Even if a higher Q exists for an invalid action, it is ignored."""
+        agent = QLearningAgent()
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [5, 7]
+        agent.q_table[state, 2] = 100.0  # not in valid_actions
+        agent.q_table[state, 5] = 1.0
+        agent.q_table[state, 7] = 2.0
+        assert agent.greedy_policy(state, valid) == 7
+
+
+class TestGreedyPolicyFn:
+
+    def test_returns_callable(self):
+        agent = QLearningAgent()
+        fn = agent.greedy_policy_fn()
+        assert callable(fn)
+
+    def test_callable_delegates_to_greedy_policy(self):
+        agent = QLearningAgent()
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [2, 4, 5, 7, 8]
+        agent.q_table[state, 2] = 1.0
+        agent.q_table[state, 5] = 5.0
+        fn = agent.greedy_policy_fn()
+        assert fn(state, valid) == agent.greedy_policy(state, valid)
+
+    def test_callable_deterministic(self):
+        agent = QLearningAgent(epsilon=1.0, seed=42)
+        state = (1, 2, 1, 2, 1, 0, 2, 0, 0)
+        valid = [5, 7]
+        agent.q_table[state, 5] = 3.0
+        fn = agent.greedy_policy_fn()
+        results = [fn(state, valid) for _ in range(15)]
+        assert all(r == 5 for r in results)
+
+    def test_callable_uses_current_q_table(self):
+        agent = QLearningAgent()
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [2, 4, 5, 7, 8]
+        agent.q_table[state, 5] = 1.0
+        fn = agent.greedy_policy_fn()
+        assert fn(state, valid) == 5
+        agent.q_table[state, 2] = 10.0
+        assert fn(state, valid) == 2
+
+    def test_fn_after_learning_prefers_winning_move(self):
+        """Positive test: after learning, greedy fn picks high-reward action."""
+        agent = QLearningAgent(learning_rate=0.5)
+        state = (1, 2, 0, 0, 1, 0, 2, 0, 0)
+        valid = [2, 4, 5, 7, 8]
+        fn = agent.greedy_policy_fn()
+        agent.update(state, 5, 1.0, state, True)
+        agent.update(state, 5, 1.0, state, True)
+        assert fn(state, valid) == 5
+
+
+class TestQTableType:
+
+    def test_q_table_is_dict(self):
+        agent = QLearningAgent()
+        assert isinstance(agent.q_table, dict)
+
+    def test_q_table_keys_are_tuples(self):
+        agent = QLearningAgent()
+        state = (1, 2, 1, 2, 1, 0, 2, 0, 0)
+        agent.update(state, 5, 1.0, state, True)
+        for key in agent.q_table:
+            assert isinstance(key, tuple)
+            assert len(key) == 2
+            assert isinstance(key[0], tuple)
+            assert isinstance(key[1], int)
+
+    def test_q_table_values_are_floats(self):
+        agent = QLearningAgent()
+        state = (1, 2, 1, 2, 1, 0, 2, 0, 0)
+        agent.update(state, 5, 1.0, state, True)
+        for val in agent.q_table.values():
+            assert isinstance(val, float)

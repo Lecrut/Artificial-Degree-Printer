@@ -12,7 +12,7 @@ from typing import Any
 from adk.orchestration.building.plan_facts import plan_setting
 from adk.core.workspace_files import RESULTS_FILE, is_test_file
 from adk.hypergraph import save
-from adk.hypergraph.model import section_id
+from adk.hypergraph.model import module_import_path, section_id
 from adk.hypergraph.oracles import stub_functions
 from adk.hypergraph.schedule import CONTENT_STATE
 from adk.orchestration import agent_texts as texts
@@ -494,8 +494,10 @@ class BuildingMixin:
                 continue  # an unparsable module is the syntax guard's finding; the run shows the real error
         return False
 
-    def _refresh_experiment_after_code(self, node_id: str) -> None:
-        """After any change to Python code, results are whatever the declared entrypoint just wrote."""
+    def _refresh_experiment_after_code(self, node_id: str, full: bool = False) -> None:
+        """After any change to Python code, results are whatever the declared entrypoint just wrote. A change runs the
+        smoke run (the parameters module's `SMOKE_OVERRIDES`); `full` the run whose results the thesis reports
+        (`_full_experiment_run`, §LXXIII.7)."""
         node_path = str(node_id).partition("#")[0]
         if not node_path.endswith(".py"):
             return
@@ -509,7 +511,9 @@ class BuildingMixin:
         plots = str(plan_setting(self._project_h(), blueprint, "plots")).strip()
         # The figures run only on results that passed their checks: run together, a figures script that read an
         # incomplete results.csv raised first and took the blame for the experiment (03 of 28.11; the mock of 03).
-        result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None)
+        parameters = str(plan_setting(self._project_h(), blueprint, "parameters")).strip()
+        smoke = None if full or not parameters.endswith(".py") else module_import_path(parameters)
+        result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None, smoke=smoke)
         if result.get("normalized"):
             self.logger.log_event("RESULTS_NORMALIZED", changes=result["normalized"])
         if result.get("ok") and (problem := _results_format_problem(self.workspace_dir / RESULTS_FILE)):
@@ -524,11 +528,11 @@ class BuildingMixin:
         if result.get("ok") and not result.get("skipped") and (problem := _results_measure_nothing(self.workspace_dir / RESULTS_FILE, declared)):
             result = {"ok": False, "error": problem}
         if result.get("ok") and not result.get("skipped") and plots:
-            result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None, plots=plots, only_plots=True)
+            result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None, plots=plots, only_plots=True, smoke=smoke)
         if result.get("skipped") or result.get("ok"):
             self._last_experiment_error = ""
             if result.get("ok"):
-                self._record_data_produced()
+                self._record_data_produced(full=smoke is None)
             return
         self._last_experiment_error = str(result.get("error") or texts.EXPERIMENT_NO_RESULTS)
         # The end of a traceback is the error; its first 400 characters were only the path of the runner (27.11: 31 events, none readable).

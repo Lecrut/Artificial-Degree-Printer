@@ -17,6 +17,7 @@ from typing import Any
 
 from adk.core.workspace_files import is_test_file
 from adk.hypergraph.build import spec_from_stub
+from adk.hypergraph.factors import SMOKE
 from adk.hypergraph.model import Violation, module_import_path
 from adk.hypergraph.oracles import magic_number_detail, magic_numbers
 from adk.tools.verification.contract_check import stub_source
@@ -266,7 +267,8 @@ def _unread_settings(specs: dict[str, dict[str, Any]], interfaces: dict[str, str
         # (its docstring, a default) counts as read (7.12, 02 and 03 import the whole module).
         others = "\n".join(source for other_rel, source in interfaces.items() if other_rel != rel)
         read = {n for names in uses for n in names} | {n for n in symbols if re.search(rf"\b{re.escape(n)}\b", others)}
-        unread = [n for n in symbols if n not in read and len(re.findall(rf"\b{re.escape(n)}\b", interfaces[rel])) < 2]
+        # The smoke run's overrides are read by the harness (`experiment_runner`, §LXXIII.7).
+        unread = [n for n in symbols if n not in read and n != SMOKE and len(re.findall(rf"\b{re.escape(n)}\b", interfaces[rel])) < 2]
         if unread:
             found.append(Violation(
                 "SETTING_UNREAD",

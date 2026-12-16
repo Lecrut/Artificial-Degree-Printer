@@ -1,320 +1,337 @@
-"""Unit tests for the TicTacToeEnv module (tic_tac_toe.py)."""
 import pytest
 import numpy as np
-from tic_tac_toe import BOARD_SIZE, EMPTY, PLAYER_X, PLAYER_O, REWARD_WIN, REWARD_DRAW, REWARD_STEP, WINNING_LINES, TicTacToeEnv
+from tic_tac_toe import TicTacToeEnv, RandomOpponent, BOARD_SIZE, N_CELLS, EMPTY, AGENT_MARK, OPPONENT_MARK, N_ACTIONS
 
 class TestConstants:
     """Tests for module-level constants."""
 
     def test_board_size(self):
-        assert BOARD_SIZE == 9
+        assert BOARD_SIZE == 3
 
-    def test_empty_constant(self):
+    def test_n_cells(self):
+        assert N_CELLS == 9
+
+    def test_n_cells_equals_board_size_squared(self):
+        assert N_CELLS == BOARD_SIZE ** 2
+
+    def test_empty_value(self):
         assert EMPTY == 0
 
-    def test_player_x_constant(self):
-        assert PLAYER_X == 1
+    def test_agent_mark_value(self):
+        assert AGENT_MARK == 1
 
-    def test_player_o_constant(self):
-        assert PLAYER_O == 2
+    def test_opponent_mark_value(self):
+        assert OPPONENT_MARK == -1
 
-    def test_reward_win_positive(self):
-        assert REWARD_WIN > 0
+    def test_n_actions(self):
+        assert N_ACTIONS == 9
 
-    def test_reward_draw_value(self):
-        assert REWARD_DRAW == 0.0
+    def test_agent_and_opponent_marks_differ(self):
+        assert AGENT_MARK != OPPONENT_MARK
 
-    def test_reward_step_value(self):
-        assert REWARD_STEP == 0.0
+class TestTicTacToeEnv:
+    """Tests for TicTacToeEnv class."""
 
-    def test_winning_lines_count(self):
-        assert len(WINNING_LINES) == 8
-
-    def test_winning_lines_valid_indices(self):
-        for line in WINNING_LINES:
-            assert len(line) == 3
-            for idx in line:
-                assert 0 <= idx < 9
-
-class TestReset:
-    """Tests for TicTacToeEnv.reset()."""
-
-    def test_reset_returns_empty_board(self):
+    def test_class_attributes(self):
         env = TicTacToeEnv()
-        obs, player = env.reset()
-        assert obs == (EMPTY,) * 9
+        assert env.n_actions == N_ACTIONS
+        assert env.agent_mark == AGENT_MARK
+        assert env.opponent_mark == OPPONENT_MARK
 
-    def test_reset_returns_player_x(self):
+    def test_reset_returns_tuple_of_observation_and_info(self):
         env = TicTacToeEnv()
-        _, player = env.reset()
-        assert player == PLAYER_X
+        result = env.reset()
+        assert isinstance(result, tuple)
+        assert len(result) == 2
 
-    def test_reset_with_seed_does_not_change_state(self):
+    def test_reset_observation_shape_and_values(self):
         env = TicTacToeEnv()
-        obs1, player1 = env.reset(seed=42)
-        obs2, player2 = env.reset(seed=123)
+        observation, info = env.reset(seed=42)
+        assert isinstance(observation, tuple)
+        assert len(observation) == N_CELLS
+        assert all((cell in (EMPTY, AGENT_MARK, OPPONENT_MARK) for cell in observation))
+
+    def test_reset_info_has_terminal_false(self):
+        env = TicTacToeEnv()
+        _, info = env.reset(seed=42)
+        assert isinstance(info, dict)
+        assert info['terminal'] is False
+
+    def test_reset_with_seed_is_deterministic(self):
+        env1 = TicTacToeEnv()
+        env2 = TicTacToeEnv()
+        obs1, _ = env1.reset(seed=123)
+        obs2, _ = env2.reset(seed=123)
         assert obs1 == obs2
-        assert player1 == player2
 
-    def test_reset_observation_length(self):
+    def test_reset_with_none_seed_does_not_raise(self):
         env = TicTacToeEnv()
-        obs, _ = env.reset()
-        assert len(obs) == 9
-
-    def test_reset_board_attribute_matches_observation(self):
-        env = TicTacToeEnv()
-        obs, _ = env.reset()
-        assert env.board == obs
-
-class TestStep:
-    """Tests for TicTacToeEnv.step()."""
-
-    def test_step_places_player_x_mark(self):
-        env = TicTacToeEnv()
-        env.reset()
-        obs, _, _, _, _, _ = env.step(4)
-        assert obs[4] == PLAYER_X
-
-    def test_step_alternates_players(self):
-        env = TicTacToeEnv()
-        env.reset()
-        env.step(0)
-        obs, _, _, _, _, _ = env.step(1)
-        assert obs[0] == PLAYER_X
-        assert obs[1] == PLAYER_O
+        observation, info = env.reset()
+        assert isinstance(observation, tuple)
+        assert len(observation) == N_CELLS
 
     def test_step_returns_five_tuple(self):
         env = TicTacToeEnv()
-        env.reset()
-        result = env.step(0)
-        assert len(result) == 6
+        env.reset(seed=42)
+        observation, _ = env.reset(seed=42)
+        valid = env.get_valid_actions(observation)
+        action = valid[0]
+        result = env.step(action)
+        assert isinstance(result, tuple)
+        assert len(result) == 5
 
-    def test_step_returns_truncated_false(self):
+    def test_step_returns_observation_reward_terminated_truncated_info(self):
         env = TicTacToeEnv()
-        env.reset()
-        _, _, _, _, truncated, _ = env.step(0)
+        env.reset(seed=42)
+        observation, _ = env.reset(seed=42)
+        valid = env.get_valid_actions(observation)
+        action = valid[0]
+        obs, reward, terminated, truncated, info = env.step(action)
+        assert isinstance(obs, tuple)
+        assert len(obs) == N_CELLS
+        assert isinstance(reward, float)
+        assert isinstance(terminated, bool)
+        assert isinstance(truncated, bool)
+        assert isinstance(info, dict)
+
+    def test_truncated_always_false(self):
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        observation, _ = env.reset(seed=42)
+        valid = env.get_valid_actions(observation)
+        obs, reward, terminated, truncated, info = env.step(valid[0])
         assert truncated is False
 
-    def test_step_non_terminal_reward(self):
+    def test_step_on_terminal_raises_runtime_error(self):
         env = TicTacToeEnv()
-        env.reset()
-        _, _, reward, terminated, _, info = env.step(0)
-        assert terminated is False
-        assert reward == REWARD_STEP
-
-    def test_step_invalid_cell_raises(self):
-        env = TicTacToeEnv()
-        env.reset()
-        with pytest.raises(RuntimeError):
-            env.step(9)
-
-    def test_step_negative_action_raises(self):
-        env = TicTacToeEnv()
-        env.reset()
-        with pytest.raises(RuntimeError):
-            env.step(-1)
-
-    def test_step_occupied_cell_raises(self):
-        env = TicTacToeEnv()
-        env.reset()
-        env.step(0)
+        env.reset(seed=42)
+        observation, _ = env.reset(seed=42)
+        done = False
+        for _ in range(20):
+            valid = env.get_valid_actions(observation)
+            if not valid:
+                break
+            action = valid[0]
+            observation, reward, terminated, trunc, info = env.step(action)
+            if terminated:
+                done = True
+                break
+        assert done, 'Game should have reached a terminal state'
         with pytest.raises(RuntimeError):
             env.step(0)
 
-    def test_step_winning_gives_reward_win(self):
-        env = TicTacToeEnv()
-        env.reset()
-        env.step(0)
-        env.step(3)
-        env.step(1)
-        env.step(4)
-        _, _, reward, terminated, _, info = env.step(2)
-        assert reward == REWARD_WIN
-        assert terminated is True
-        assert info['winner'] == PLAYER_X
+    def test_step_reward_positive_on_agent_win(self):
+        """Test that agent can get +1 reward. We play multiple seeds to find a win."""
+        found_win = False
+        for seed in range(100):
+            env = TicTacToeEnv()
+            observation, _ = env.reset(seed=seed)
+            for _ in range(10):
+                valid = env.get_valid_actions(observation)
+                if not valid:
+                    break
+                action = valid[0]
+                observation, reward, terminated, trunc, info = env.step(action)
+                if reward == 1.0:
+                    found_win = True
+                    break
+                if terminated:
+                    break
+            if found_win:
+                break
+        assert found_win, 'Agent should be able to win with some seed/strategy'
 
-    def test_step_draw_gives_reward_draw(self):
+    def test_step_reward_values_in_range(self):
         env = TicTacToeEnv()
-        env.reset()
-        env.step(4)
-        env.step(0)
-        env.step(2)
-        env.step(6)
-        env.step(8)
-        env.step(1)
-        env.step(3)
-        env.step(5)
-        _, _, reward, terminated, _, info = env.step(7)
-        assert reward == REWARD_DRAW
-        assert terminated is True
-        assert info['winner'] == EMPTY
+        env.reset(seed=42)
+        observation, _ = env.reset(seed=42)
+        valid = env.get_valid_actions(observation)
+        obs, reward, terminated, trunc, info = env.step(valid[0])
+        assert reward in (-1.0, 0.0, 1.0)
 
-    def test_step_on_done_episode_raises(self):
+    def test_get_valid_actions_empty_board(self):
         env = TicTacToeEnv()
-        env.reset()
-        env.step(0)
-        env.step(3)
-        env.step(1)
-        env.step(4)
-        env.step(2)
+        empty_board = (EMPTY,) * N_CELLS
+        valid = env.get_valid_actions(empty_board)
+        assert valid == list(range(N_CELLS))
+        assert len(valid) == 9
+
+    def test_get_valid_actions_some_filled(self):
+        env = TicTacToeEnv()
+        board = (AGENT_MARK, OPPONENT_MARK, EMPTY, EMPTY, AGENT_MARK, OPPONENT_MARK, EMPTY, EMPTY, EMPTY)
+        valid = env.get_valid_actions(board)
+        assert valid == [2, 3, 6, 7, 8]
+
+    def test_get_valid_actions_full_board(self):
+        env = TicTacToeEnv()
+        full_board = (AGENT_MARK, OPPONENT_MARK, AGENT_MARK, OPPONENT_MARK, AGENT_MARK, OPPONENT_MARK, AGENT_MARK, OPPONENT_MARK, AGENT_MARK)
+        valid = env.get_valid_actions(full_board)
+        assert valid == []
+
+    def test_get_valid_actions_returns_sorted_list(self):
+        env = TicTacToeEnv()
+        board = (OPPONENT_MARK, EMPTY, AGENT_MARK, EMPTY, EMPTY, EMPTY, AGENT_MARK, EMPTY, EMPTY)
+        valid = env.get_valid_actions(board)
+        assert valid == sorted(valid)
+        assert isinstance(valid, list)
+
+    def test_get_valid_actions_all_ints(self):
+        env = TicTacToeEnv()
+        board = (EMPTY,) * N_CELLS
+        valid = env.get_valid_actions(board)
+        assert all((isinstance(v, int) for v in valid))
+
+    def test_render_returns_string(self):
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        result = env.render()
+        assert isinstance(result, str)
+
+    def test_render_shows_board_structure(self):
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        rendered = env.render()
+        lines = rendered.strip().split('\n')
+        assert len(lines) == 3
+
+    def test_render_uses_correct_symbols(self):
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        rendered = env.render()
+        assert '.' in rendered
+
+    def test_render_does_not_modify_state(self):
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        obs1, _ = env.reset(seed=42)
+        env.render()
+        obs2, _ = env.reset(seed=42)
+        assert obs1 == obs2
+
+    def test_step_agent_marks_board_correctly(self):
+        """After a step, the agent's mark should appear on the board."""
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        observation, _ = env.reset(seed=42)
+        valid = env.get_valid_actions(observation)
+        action = valid[0]
+        new_obs, reward, terminated, truncated, info = env.step(action)
+        assert AGENT_MARK in new_obs
+
+    def test_step_opponent_also_moves(self):
+        """After a step, opponent's mark should also appear (unless game ended)."""
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        observation, _ = env.reset(seed=42)
+        valid = env.get_valid_actions(observation)
+        action = valid[0]
+        new_obs, reward, terminated, truncated, info = env.step(action)
+        if not terminated:
+            assert OPPONENT_MARK in new_obs
+
+    def test_opponent_moves_first_deterministic_sequence(self):
+        """Two resets with same seed produce same game sequence."""
+        env1 = TicTacToeEnv()
+        env2 = TicTacToeEnv()
+        obs1, _ = env1.reset(seed=999)
+        obs2, _ = env2.reset(seed=999)
+        valid1 = env1.get_valid_actions(obs1)
+        valid2 = env2.get_valid_actions(obs2)
+        assert obs1 == obs2
+        assert valid1 == valid2
+        action = valid1[0]
+        new_obs1, r1, t1, tr1, i1 = env1.step(action)
+        new_obs2, r2, t2, tr2, i2 = env2.step(action)
+        assert new_obs1 == new_obs2
+        assert r1 == r2
+
+    def test_step_with_invalid_action_raises(self):
+        """Step with action out of range should raise an error."""
+        env = TicTacToeEnv()
+        env.reset(seed=42)
+        with pytest.raises((ValueError, IndexError, RuntimeError)):
+            env.step(9)
+
+    def test_game_terminates_on_draw(self):
+        """A game should be able to end in a draw (terminated=True, reward=0)."""
+        found_draw = False
+        for seed in range(200):
+            env = TicTacToeEnv()
+            observation, _ = env.reset(seed=seed)
+            for _ in range(10):
+                valid = env.get_valid_actions(observation)
+                if not valid:
+                    break
+                action = valid[len(valid) // 2]
+                observation, reward, terminated, trunc, info = env.step(action)
+                if terminated:
+                    if reward == 0.0:
+                        found_draw = True
+                    break
+            if found_draw:
+                break
+        assert found_draw, 'Should be able to find a draw game'
+
+class TestRandomOpponent:
+    """Tests for RandomOpponent class."""
+
+    def test_get_action_returns_int(self):
+        opponent = RandomOpponent()
+        board = (EMPTY,) * N_CELLS
+        action = opponent.get_action(board)
+        assert isinstance(action, int)
+
+    def test_get_action_returns_valid_cell_index(self):
+        opponent = RandomOpponent()
+        board = (EMPTY,) * N_CELLS
+        for _ in range(50):
+            action = opponent.get_action(board)
+            assert 0 <= action < N_CELLS
+
+    def test_get_action_selects_from_empty_cells_only(self):
+        opponent = RandomOpponent()
+        board = (AGENT_MARK, OPPONENT_MARK, AGENT_MARK, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
+        valid_indices = {3, 4, 5, 6, 7, 8}
+        for _ in range(100):
+            action = opponent.get_action(board)
+            assert action in valid_indices
+
+    def test_get_action_raises_on_full_board(self):
+        opponent = RandomOpponent()
+        full_board = (AGENT_MARK, OPPONENT_MARK, AGENT_MARK, OPPONENT_MARK, AGENT_MARK, OPPONENT_MARK, AGENT_MARK, OPPONENT_MARK, AGENT_MARK)
         with pytest.raises(RuntimeError):
-            env.step(5)
+            opponent.get_action(full_board)
 
-class TestGetLegalMoves:
-    """Tests for TicTacToeEnv.get_legal_moves()."""
+    def test_get_action_single_empty_cell(self):
+        opponent = RandomOpponent()
+        board = (AGENT_MARK, OPPONENT_MARK, AGENT_MARK, OPPONENT_MARK, EMPTY, OPPONENT_MARK, AGENT_MARK, OPPONENT_MARK, AGENT_MARK)
+        action = opponent.get_action(board)
+        assert action == 4
 
-    def test_empty_board_all_legal(self):
-        env = TicTacToeEnv()
-        obs = (EMPTY,) * 9
-        legal = env.get_legal_moves(obs)
-        assert legal == list(range(9))
+    def test_get_action_varies_over_calls(self):
+        """With multiple empty cells, the opponent should not always pick the same one."""
+        opponent = RandomOpponent()
+        board = (EMPTY,) * N_CELLS
+        actions = set()
+        for _ in range(50):
+            actions.add(opponent.get_action(board))
+        assert len(actions) > 1
 
-    def test_some_cells_occupied(self):
-        env = TicTacToeEnv()
-        obs = (PLAYER_X, EMPTY, PLAYER_O, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        legal = env.get_legal_moves(obs)
-        assert legal == [1, 3, 4, 5, 6, 7, 8]
+    def test_get_action_deterministic_with_seed(self):
+        """RandomOpponent is deterministic when random state is controlled."""
+        np.random.seed(42)
+        board = (EMPTY,) * N_CELLS
+        action1 = RandomOpponent().get_action(board)
+        np.random.seed(42)
+        action2 = RandomOpponent().get_action(board)
+        assert action1 == action2
 
-    def test_full_board_no_legal(self):
-        env = TicTacToeEnv()
-        obs = (PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_O, PLAYER_X, PLAYER_O, PLAYER_X)
-        legal = env.get_legal_moves(obs)
-        assert legal == []
-
-    def test_terminal_state_no_legal(self):
-        env = TicTacToeEnv()
-        obs = (PLAYER_X, PLAYER_X, PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        legal = env.get_legal_moves(obs)
-        assert legal == []
-
-    def test_legal_moves_sorted(self):
-        env = TicTacToeEnv()
-        obs = (PLAYER_X, EMPTY, PLAYER_O, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        legal = env.get_legal_moves(obs)
-        assert legal == sorted(legal)
-
-    def test_legal_moves_returns_list(self):
-        env = TicTacToeEnv()
-        obs = (EMPTY,) * 9
-        legal = env.get_legal_moves(obs)
-        assert isinstance(legal, list)
-
-class TestIsDone:
-    """Tests for TicTacToeEnv.is_done()."""
-
-    def test_empty_board_not_done(self):
-        env = TicTacToeEnv()
-        obs = (EMPTY,) * 9
-        assert env.is_done(obs) is False
-
-    def test_x_wins_top_row(self):
-        env = TicTacToeEnv()
-        obs = (PLAYER_X, PLAYER_X, PLAYER_X, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        assert env.is_done(obs) is True
-
-    def test_o_wins_middle_column(self):
-        env = TicTacToeEnv()
-        obs = (EMPTY, PLAYER_O, EMPTY, EMPTY, PLAYER_O, EMPTY, EMPTY, PLAYER_O, EMPTY)
-        assert env.is_done(obs) is True
-
-    def test_x_wins_diagonal(self):
-        env = TicTacToeEnv()
-        obs = (PLAYER_X, EMPTY, EMPTY, EMPTY, PLAYER_X, EMPTY, EMPTY, EMPTY, PLAYER_X)
-        assert env.is_done(obs) is True
-
-    def test_o_wins_anti_diagonal(self):
-        env = TicTacToeEnv()
-        obs = (EMPTY, EMPTY, PLAYER_O, EMPTY, PLAYER_O, EMPTY, PLAYER_O, EMPTY, EMPTY)
-        assert env.is_done(obs) is True
-
-    def test_full_board_draw(self):
-        env = TicTacToeEnv()
-        obs = (PLAYER_O, PLAYER_O, PLAYER_X, PLAYER_X, PLAYER_X, PLAYER_O, PLAYER_O, PLAYER_X, PLAYER_X)
-        assert env.is_done(obs) is True
-
-    def test_incomplete_game_not_done(self):
-        env = TicTacToeEnv()
-        obs = (PLAYER_X, PLAYER_O, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
-        assert env.is_done(obs) is False
-
-    def test_x_wins_bottom_row(self):
-        env = TicTacToeEnv()
-        obs = (EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, PLAYER_X, PLAYER_X, PLAYER_X)
-        assert env.is_done(obs) is True
-
-    def test_all_winning_lines_detected(self):
-        """Positive test: each line in WINNING_LINES produces a terminal state."""
-        env = TicTacToeEnv()
-        for line in WINNING_LINES:
-            obs = [EMPTY] * 9
-            for idx in line:
-                obs[idx] = PLAYER_X
-            assert env.is_done(tuple(obs)) is True, f'Line {line} not detected as win'
-
-class TestPositiveBehavior:
-    """Positive tests that verify actual game logic, not just shapes."""
-
-    def test_game_x_can_win(self):
-        """X plays a winning game and gets REWARD_WIN."""
-        env = TicTacToeEnv()
-        env.reset()
-        env.step(0)
-        env.step(3)
-        env.step(1)
-        env.step(4)
-        obs, _, reward, terminated, truncated, info = env.step(2)
-        assert terminated is True
-        assert truncated is False
-        assert reward == REWARD_WIN
-        assert info['winner'] == PLAYER_X
-
-    def test_game_o_can_win(self):
-        """O plays a winning game and gets REWARD_WIN."""
-        env = TicTacToeEnv()
-        env.reset()
-        env.step(6)
-        env.step(3)
-        env.step(7)
-        env.step(4)
-        env.step(0)
-        _, _, reward, terminated, _, info = env.step(5)
-        assert terminated is True
-        assert reward == REWARD_WIN
-        assert info['winner'] == PLAYER_O
-
-    def test_board_state_changes_after_step(self):
-        """Verify the board attribute reflects placed marks."""
-        env = TicTacToeEnv()
-        env.reset()
-        env.step(5)
-        assert env.board[5] == PLAYER_X
-        env.step(3)
-        assert env.board[3] == PLAYER_O
-
-    def test_legal_moves_updates_as_game_progresses(self):
-        """Legal moves shrink as cells are filled."""
-        env = TicTacToeEnv()
-        env.reset()
-        obs, _ = env.reset()
-        assert len(env.get_legal_moves(obs)) == 9
-        env.step(4)
-        assert len(env.get_legal_moves(env.board)) == 8
-
-    def test_winning_line_info_key(self):
-        """Info dict contains 'winner' key with correct value."""
-        env = TicTacToeEnv()
-        env.reset()
-        env.step(0)
-        env.step(3)
-        env.step(1)
-        env.step(4)
-        _, _, _, _, _, info = env.step(2)
-        assert 'winner' in info
-        assert info['winner'] == PLAYER_X
-
-    def test_no_winner_info_empty(self):
-        """During non-terminal play, info winner is EMPTY."""
-        env = TicTacToeEnv()
-        env.reset()
-        _, _, _, _, _, info = env.step(0)
-        assert info['winner'] == EMPTY
+    def test_get_action_all_empty_cells_covered(self):
+        """Given enough samples, all empty cells should be chosen at least once."""
+        opponent = RandomOpponent()
+        board = (EMPTY, AGENT_MARK, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY)
+        valid_indices = {0, 2, 3, 4, 5, 6, 7, 8}
+        actions_seen = set()
+        for _ in range(200):
+            actions_seen.add(opponent.get_action(board))
+        assert actions_seen == valid_indices

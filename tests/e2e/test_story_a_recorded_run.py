@@ -197,7 +197,8 @@ def test_the_run_ends_with_every_vertex_verified_and_the_real_numbers(runs: Call
     h = load(r.sandbox / "state" / "hypergraph.json")
     assert {v: x.state for v, x in h.vertices.items() if x.state != "verified"} == {}
     with (r.out / r.task / "results" / "results.csv").open(encoding="utf-8", newline="") as handle:
-        rows = {(row["method"], row["metric"]): float(row["value"]) for row in csv.DictReader(handle)}
+        # The aggregate rows; the rows of each level of the factor (§LXXIII.7) are next to them.
+        rows = {(row["method"], row["metric"]): float(row["value"]) for row in csv.DictReader(handle) if not row.get("setting")}
     assert set(rows) == r.rp.EXPECTED_ROWS
     for row, value in r.rp.EXPECTED_VALUES.items():
         assert rows[row] == pytest.approx(value, rel=1e-3), row

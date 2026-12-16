@@ -6,7 +6,7 @@ from pathlib import Path
 
 from adk.hypergraph import build_from_plan
 
-_CONFIG = '"""Config."""\nCHANNELS: list[str] = ["EEG", "ECG"]\nN_REPETITIONS: int = 3\nSEEDS: list[int] = [0, 1, 2]\n'
+_CONFIG = '"""Config."""\nCHANNELS: list[str] = ["EEG", "ECG"]\nN_REPETITIONS: int = 3\nSEEDS: list[int] = [0, 1, 2]\nNOISE_LEVELS: list[float] = [0.0, 0.5, 1.0]\nSMOKE_OVERRIDES: dict = {}\n'
 
 
 _GENERATOR = (
@@ -20,7 +20,7 @@ _EXPERIMENT_IFACE = (
     '"""Entrypoint: writes the f1 row."""\nfrom src.config import CHANNELS, N_REPETITIONS, SEEDS\n'
     "from src.data_generator import generate_sample\n\n\n"
     "def run_experiment() -> list[dict]:\n"
-    '    """Run everything."""\n    pass\n'
+    '    """Run everything at every level of NOISE_LEVELS."""\n    pass\n'
 )
 
 

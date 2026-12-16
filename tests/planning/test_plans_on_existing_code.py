@@ -10,6 +10,7 @@ from adk.orchestration.building.interface_view import interface_view
 from adk.orchestration.planning.sketch import source_to_sketch
 from adk.orchestration.planning.phase import _existing_code
 from tests.support.staged_planning import (
+    _DESIGN,
     _MOD_A,
     _base_plan,
     _make_orch,
@@ -89,7 +90,7 @@ def test_existing_code_is_kept_or_extended_never_lost(tmp_path: Path) -> None:
     (orch.workspace_dir / "src").mkdir()
     (orch.workspace_dir / "src" / "mod_a.py").write_text(_MOD_A, encoding="utf-8")
     plan = _base_plan()
-    plan["interfaces"]["src/mod_a.py"] = 'def helper_c() -> int:\n    """Return 3."""\n    return 3\n'  # drops helper_a
+    plan["interfaces"]["src/mod_a.py"] = _DESIGN + 'def helper_c() -> int:\n    """Return 3."""\n    return 3\n'  # drops helper_a
     (_, _, blockers), calls = _run(orch, plan)
     first = next(p for a, p in calls if a == "plan_module" and p["module"]["file"] == "src/mod_a.py")
     assert first["previous_sketch"] == source_to_sketch(_MOD_A) and "return 1" not in str(first["previous_sketch"])

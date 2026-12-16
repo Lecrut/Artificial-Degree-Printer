@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ from adk.tools.verification.results_format import normalize_results
 # configure it.
 _SNIPPET = """
 import faulthandler
+import importlib
 import importlib.util
 import inspect
 import os
@@ -34,6 +37,12 @@ try:
     if os.environ.get("ADK_ONLY_PLOTS"):
         pass  # the experiment already ran and its results were checked; only the figures now
     elif declared:
+        # A smoke run (§LXXIII.7): the parameters module's `SMOKE_OVERRIDES` replace its constants before any module
+        # imports them, so the same code runs a smaller workload.
+        if os.environ.get("ADK_SMOKE_PARAMETERS"):
+            params = importlib.import_module(os.environ["ADK_SMOKE_PARAMETERS"])
+            for name, value in dict(getattr(params, "SMOKE_OVERRIDES", None) or {}).items():
+                setattr(params, name, value)
         file_part, _, func_name = declared.rpartition(":") if declared.count(":") > 1 else declared.partition(":")
         entry_path = Path(file_part)
         sys.path.insert(0, str(entry_path.parent))
@@ -87,29 +96,39 @@ log_body = "\\n".join(notes) if notes else "EXPERIMENT_SUCCESS\\n"
 raise SystemExit(code)
 """
 
-EXPERIMENT_TIMEOUT_S = 180  # the whole run (entrypoint + plots); the planner and the coder are told (2026-11-21)
+# The limit of the full run (entrypoint + plots), the one that produces the thesis's results; the planner is told.
+# One number to tune: `scripts/experiment_times.py` shows how close the runs come to it (§LXXIII.7).
+EXPERIMENT_TIMEOUT_S = 300
+# The run after every change of the code, with the parameters module's `SMOKE_OVERRIDES` applied; the coder is told.
+SMOKE_TIMEOUT_S = EXPERIMENT_TIMEOUT_S // 5
+TIMES_LOG = "experiment_times.jsonl"  # in the workspace's logs/: one line per run (mode, seconds, limit, outcome)
+OUTPUT_LOG = "experiment_output.log"  # in the workspace's logs/: what the run prints, written while it runs
 # The head of the error of a run over the limit: the verdict sends it to the parameters module, where the workload is set.
 EXPERIMENT_TIMED_OUT = "The experiment exceeded"
 
 
 def execute_workspace_experiment(
     workspace_dir: str | Path,
-    timeout: int = EXPERIMENT_TIMEOUT_S,
+    timeout: int | None = None,
     entrypoint: str | None = None,
     plots: str | None = None,
     only_plots: bool = False,
+    smoke: str | None = None,
 ) -> dict[str, Any]:
     """Run the experiment. `entrypoint` is the plan's declaration `path/to/file.py:function` (function defaults to
     `main`); without it there is nothing to run (no guessing by file name, §XIII F5). `plots` (`path.py:function`, optional) is the
     plan's figures function, called without arguments after a successful experiment (§XIII F2). `only_plots`: the
-    experiment already ran (its results.csv was checked); run the figures function alone on it."""
+    experiment already ran (its results.csv was checked); run the figures function alone on it. `smoke`: the import
+    path of the parameters module whose `SMOKE_OVERRIDES` this run applies (limit `SMOKE_TIMEOUT_S`); without it
+    the full run (limit `EXPERIMENT_TIMEOUT_S`)."""
+    timeout = timeout or (SMOKE_TIMEOUT_S if smoke else EXPERIMENT_TIMEOUT_S)
     workspace = Path(workspace_dir).resolve()
     if plots and entrypoint and not only_plots:
         # The figures read results.csv as the harness left it (§LXXII: normalized), so they run after it, apart.
-        result = execute_workspace_experiment(workspace, timeout, entrypoint)
+        result = execute_workspace_experiment(workspace, timeout, entrypoint, smoke=smoke)
         if not result.get("ok"):
             return result
-        drawn = execute_workspace_experiment(workspace, timeout, entrypoint, plots, only_plots=True)
+        drawn = execute_workspace_experiment(workspace, timeout, entrypoint, plots, only_plots=True, smoke=smoke)
         return {**drawn, **({"normalized": result["normalized"]} if result.get("normalized") else {})}
     env = os.environ.copy()
     env.pop("ADK_PLOTS", None)
@@ -134,6 +153,9 @@ def execute_workspace_experiment(
         }
     env["ADK_ENTRYPOINT"] = f"{entry_file}:{func_name or 'main'}"
     env["ADK_DUMP_S"] = str(max(1, timeout - 10))  # where the run stands just before the limit
+    env.pop("ADK_SMOKE_PARAMETERS", None)
+    if smoke:
+        env["ADK_SMOKE_PARAMETERS"] = smoke
 
     env["PYTHONPATH"] = os.pathsep.join(
         [str(workspace), str(workspace / "code"), str(workspace / "src"), str(entry_file.parent), env.get("PYTHONPATH", "")]
@@ -141,31 +163,47 @@ def execute_workspace_experiment(
     pasted = workspace / RESULTS_FILE
     if pasted.exists() and not only_plots:
         pasted.unlink()
-    try:
-        proc = subprocess.run(
-            [sys.executable, "-c", _SNIPPET],
-            cwd=str(workspace),
-            env=env,
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
+    # What the run prints goes to a file while it runs, so a long run can be watched (`tail -f logs/experiment_output.log`).
+    logs = workspace / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+    with open(logs / OUTPUT_LOG, "w", encoding="utf-8") as output:
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-u", "-c", _SNIPPET],
+                cwd=str(workspace), env=env, check=False, stdout=output, stderr=subprocess.STDOUT, text=True, timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            proc = None
+    printed = (logs / OUTPUT_LOG).read_text(encoding="utf-8", errors="replace")
+    _log_time(logs, "plots" if only_plots else ("smoke" if smoke else "full"), time.monotonic() - started, timeout, proc)
+    if proc is None:
+        # Not the harness script: the coder needs where the run was stuck (§XXVII).
+        where = printed.strip()[-1500:]
+        advice = (
+            "Cut `SMOKE_OVERRIDES` in the parameters module (fewer runs, episodes, samples; never fewer levels of a factor)"
+            if smoke else
+            "Cut the workload settings (runs, samples, estimators) by about 10x where they are declared, in the parameters "
+            "module, so it finishes in a fraction of the limit; a cap written next to a loop hides the setting the thesis reports"
         )
-    except subprocess.TimeoutExpired as exc:
-        # Not `{exc}`: that is the whole harness script. The coder needs where the run was stuck (§XXVII).
-        stderr = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
-        where = stderr.strip()[-1500:]
         return {
             "ok": False,
             "skipped": False,
-            "error": f"{EXPERIMENT_TIMED_OUT} {timeout}s. Cut the workload settings (runs, samples, estimators) by about 10x "
-            "where they are declared, in the parameters module, so it finishes in a fraction of the limit; a cap written next "
-            f"to a loop hides the setting the thesis reports. The run was here when the limit came:\n{where}",
+            "error": f"{EXPERIMENT_TIMED_OUT} {timeout}s ({'smoke run' if smoke else 'full run'}). {advice}. The run was "
+            f"here when the limit came:\n{where}",
         }
-    log_path = workspace / "logs" / "experiment.log"
+    log_path = logs / "experiment.log"
     logged = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
-    error = "\n".join(part for part in (logged, proc.stdout, proc.stderr) if part and part.strip())
+    error = "\n".join(part for part in (logged, printed) if part and part.strip())
     # The harness puts the file into its contract where the rows say how (repetitions averaged, aggregates added, §LXXII):
     # here, so every run of the experiment (the build's, the publication's) leaves the same shape.
     normalized = normalize_results(pasted) if proc.returncode == 0 and not only_plots else []
     return {"ok": proc.returncode == 0, "skipped": False, "error": error.strip(), **({"normalized": normalized} if normalized else {})}
+
+
+def _log_time(logs: Path, mode: str, seconds: float, limit: int, proc: Any) -> None:
+    """One line per run in `logs/experiment_times.jsonl`, read by `scripts/experiment_times.py` to tune the limits."""
+    line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "mode": mode, "seconds": round(seconds, 2), "limit_s": limit,
+            "outcome": "timeout" if proc is None else ("ok" if proc.returncode == 0 else "error")}
+    with open(logs / TIMES_LOG, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(line) + "\n")

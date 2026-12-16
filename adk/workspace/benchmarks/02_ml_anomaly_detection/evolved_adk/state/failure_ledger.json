@@ -2,95 +2,112 @@
   "failures": [
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"data_generator.py\", \"evaluator.py\"], \"examples\": [\"PLAN_CRITIC [evaluator.py:per_type_metrics]: The docstring restricts both scores and labels to timesteps where type_labels equals a single type ID, which discards all other anomaly types. This causes two failures: (1) correlated anomalies—whose whole point is synchronized cross-channel deviation that per-channel Z-scores miss—are evaluated only among correlated-type timesteps (≈5% of data), where the baseline Z-score may appear adequate, gutting the thesis test; (2) normal timesteps are excluded, so precision has no true-negative pool, inflating scores and making metrics incomparable to global precision. Fix: Change the per-type computation to a one-vs-rest strategy: for each anomaly type T, set labels_T = (type_labels == T).astype(int) (all non-T timesteps, including normal and other anomaly types, become label 0), and call the existing evaluate(scores, labels_T, threshold) for each T. This preserves the full normal-timestep pool for precision, keeps correlated anomalies visible as false negatives when scores are low, and remains directly comparable to the global metrics. Change together: [evaluator.py:aggregate_results] No change needed to the function signature or aggregation logic; it already aggregates whatever per-type dict it receives.; [outline.academic_blueprint.planned_chapters[3].sections[1]] Update the section focus from 'Analiza skuteczności detekcji dla poszczególnych typów anomalii' to clarify that per-type metrics use one-vs-rest evaluation, so that the thesis\", \"PLAN_CRITIC [data_generator.py:generate_dataset]: The docstring states anomaly types are mapped 'by sorted order of the anomaly_types parameter' (spike=1, drift=2, correlated=3), but evaluator.py:per_type_metrics hardcodes the opposite mapping ('1 = spike, 2 = correlated, 3 = drift'). The integer-to-type-name binding is inconsistent between the two modules, causing per-type results.csv rows (e.g. 'point_adjusted_f1_correlated') to report metrics for drift anomalies and vice versa. Fix: Change data_generator.py:generate_dataset to use the fixed mapping spike=1, correlated=2, drift=3 (matching the evaluator's documented convention) rather than deriving the mapping from sorted order. Update the docstring accordingly. Change together: [data_generator.py:inject_anomalies] Update the docstring to reference the fixed type-to-integer mapping (spike=1, correlated=2, drift=3) instead of 'sorted order of anomaly_types'..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
-      "injected_rule": "When designing a module that defines or uses an enumerated encoding (an integer-to-category mapping, a label scheme, a metric computation strategy), state the encoding or strategy explicitly and unambiguously in the docstring, and check every dependent or consuming module's documented convention to confirm the two agree, because a convention left to derivation or implied by ordering will diverge silently across modules."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"baseline_detector.py\", \"random_subspace_detector.py\"], \"examples\": [\"PLAN_CRITIC [random_subspace_detector.py:RandomSubspaceDetector]: Class-level mutable defaults `subspaces: list[np.ndarray] = []` and `sub_detectors: list[ZScoreDetector] = []` are shared across all instances. When the experiment (consumer) constructs two or more RandomSubspaceDetector instances — e.g., one per repetition or one for each factor-level condition — calling fit on the second instance appends to (or extends) the same list object as the first, corrupting both detectors' state and producing incorrect predictions. Fix: Remove the class-level mutable defaults (= []) from subspaces and sub_detectors, keeping only the type annotations. The __init__ docstring already specifies that both lists are populated at construction time (as empty lists) and re-initialised by fit; the coder will write `self.subspaces = []` and `self.sub_detectors = []` inside __init__, which creates per-instance lists and avoids the shared-mutable-default pitfall. Change together: [random_subspace_detector.py:RandomSubspaceDetector] Change `subspaces: list[np.ndarray] = []` to `subspaces: list[np.ndarray]` and `sub_detectors: list[ZScoreDetector] = []` to `sub_detectors: list[ZScoreDetector]` (annotations only, no mutable class-level defaults)..\", \"PLAN_CRITIC [baseline_detector.py:ZScoreDetector.fit]: The fit() docstring says 'shape n_samples x n_channels' and predict() also uses 'shape n_samples x n_channels', while data_generator.py consistently returns arrays of shape (n_channels, n_samples) — the first axis is channels. When experiment.py passes the test portion of the generated signal (n_channels rows, n_samples columns) into fit/predict, ZScoreDetector will iterate rows (channels) instead of columns (time samples), producing a result list of length n_channels instead of n_samples, making compute_metrics comparisons against the (n_samples,)-long ground-truth labels incorrect or impossible. Fix: In baseline_detector.py, update both the fit() and predict() docstrings to consistently describe signal as having shape (n_channels, n_samples) (matching the rest of the project): fit computes rolling statistics along axis 1 (the time axis), and predict returns a list of length n_samples with per-sample aggregated labels across all channels. Change together: [baseline_detector.py:ZScoreDetector.predict] Update docstring from 'shape n_samples x n_channels' to 'shape (n_channels, n_samples)' and ensure the rolling Z-score computation and majority-vote aggregation operate along the sample (column) axis, returning a list of length n_samples.; [random_subspace_detector.py:RandomSubspaceDetector.predict] Update docstring from 'shape n_samples x n_channels' to 'shape (n_channels, n_samples)' to remain consistent with the corrected\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a class has mutable collection attributes (lists, dicts, sets), declare them in `attributes` as annotations only (`name: list[T]`) without a mutable default value, and state in `__init__`'s docstring that they are initialised as empty per-instance objects; never write `= []` or `= {}` as a class-level attribute default, because the same object is shared across all instances and mutating it in one instance corrupts every other."
     },
     {
       "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"T2\", \"T4\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [data_generator.py > generate_dataset]: Lines 18-24 scale multivariate-normal samples a second time: `data = data * channel_stds + channel_means` is applied after `rng.multivariate_normal(mean=channel_means, cov=cov_matrix)`, which already generates data centered at `channel_means` with the desired spread. The result is `mean ≈ 2*channel_means` with `std = sqrt(st\", \"CODE_AUDIT setting_outside_parameters [zscore_detector.py > ZScoreDetector.fit]: The DETECTION_THRESHOLD_PERCENTILE parameter defined in the parameters module is never read by any code in the project, yet the score method produces continuous scores and leaves thresholding to the evaluator; the detection threshold that should control the binary decision is unconfigured, meaning the experiment's thr\"], \"roles\": {\"T2\": \"module\", \"T4\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"zscore_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [zscore_detector.py > ZScoreDetector.fit]: The DETECTION_THRESHOLD_PERCENTILE parameter defined in the parameters module is never read by any code in the project, yet the score method produces continuous scores and leaves thresholding to the evaluator; the detection threshold that should control the binary decision is unconfigured, meaning the experiment's thresholding behavior is not governed by the planned settings. Fix: Either have the evaluator or score method read and apply DETECTION_THRESHOLD_PERCENTILE from the parameters module when converting continuous scores into binary detections, or confirm that the thresholding logic lives in the evaluator module and that it reads this parameter. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [zscore_detector.py > ZScoreDetector.score]: When scoring data longer than the fit data, the 'combined' window buffer is built by stacking data[-self.rolling_window:] (the last `rolling_window` rows of the new data) with data[n_fit:] (the new data beyond fit range), then iterating over positions in this buffer to compute statistics. However, the window at each index j pulls rows entirely from the new-data portion (combined[max(0, rolling_window+j):rolling_window+j]), never incorporating the actual trailing fit-data rows that immediately precede the out-of-sample segment. The rolling window for the first out-of-sample timestep should include the last rolling_window rows of training data, not only rows from the new data. Fix: Build the combined window from the trailing portion of the fit data (e.g., the last rolling_window rows of the original data passed to fit, or equivalently data[0] of the score call if it is the same data) concatenated with the new out-of-sample rows, so that each z-score for an out-of-sample timestep uses a window that genuinely spans the fit/score boundary. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 5, \"cycle_index\": 5, \"task_id\": \"T4\", \"target_node\": \"zscore_detector.py\"}",
-      "injected_rule": "When implementing a method, trace the mathematical definition step by step and verify that your code reproduces each step exactly once, because reusing a parameter's name as a variable in a computation that already incorporates it causes a double application; additionally, before finishing, confirm that every parameter declared for your module's interface is actually read somewhere in the code, because a parameter no code reads means a behavior the plan promises is silently missing."
-    },
-    {
-      "agent": "seed_coder",
-      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T4\", \"T6\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [zscore_detector.py > ZScoreDetector.score]: When scoring data that extends beyond the fit data, the method computes z-scores for out-of-sample timesteps using the fit data's final per-timestep rolling statistics (self._channel_mean[-1], self._channel_std[-1]), which were derived from a window of fit-data timesteps only. The rolling window should slide forward int\", \"CODE_AUDIT not_the_planned_method [random_subspace_detector.py > RandomSubspaceDetector.score]: On line 39 (`member_raw = np.maximum(member_raw, np.abs(zscores))`), `member_raw` was initialized to zeros on line 36; because `np.abs(zscores)` is always non-negative, `np.maximum` always returns the zscores array, so the loop simply overwrites `member_raw` with the last column's absolute Z-scores inst\"], \"roles\": {\"T4\": \"module\", \"T6\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"random_subspace_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [random_subspace_detector.py > RandomSubspaceDetector.score]: On line 39 (`member_raw = np.maximum(member_raw, np.abs(zscores))`), `member_raw` was initialized to zeros on line 36; because `np.abs(zscores)` is always non-negative, `np.maximum` always returns the zscores array, so the loop simply overwrites `member_raw` with the last column's absolute Z-scores instead of accumulating the per-row maximum across all columns as the docstring specifies ('take the per-row maximum absolute Z-score across all sub-space columns'). Fix: Replace the `np.maximum` call with plain assignment (`member_raw = np.abs(zscores)`) before the loop, then use `np.maximum` inside the loop to accumulate the running maximum across columns. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 7, \"cycle_index\": 8, \"task_id\": \"T6\", \"target_node\": \"random_subspace_detector.py\"}",
-      "injected_rule": "When implementing a method whose docstring specifies a mathematical operation (accumulation, aggregation, window sliding), trace the operation over the actual loop or iteration structure to confirm that each iteration contributes its intended effect before the next iteration overwrites the state, because a variable that is unconditionally reassigned each iteration rather than combined with its prior value silently reduces an accumulation to the last iteration's result."
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T2\", \"T4\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [data_generator.py > inject_anomalies]: When n_samples is smaller than the maximum possible anomaly duration (_max_dur = 150), the code sets n_anomalies_eff to 0 and injects no anomalies at all, instead of attempting each anomaly and skipping only those whose drawn duration does not fit, as the docstring specifies ('only anomalies whose duration fits are injected'\", \"CODE_AUDIT not_the_planned_method [baseline_detector.py > ZScoreDetector.predict]: The `mean` used to compute the Z-score at each time step is derived from a rolling window that includes that same time step's value (a centered/trailing window ending at the current sample), so an anomalous value inflates the mean toward itself, shrinking its own Z-score. A standard anomaly detector computes the Z-s\"], \"roles\": {\"T2\": \"module\", \"T4\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"baseline_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [baseline_detector.py > ZScoreDetector.predict]: The `mean` used to compute the Z-score at each time step is derived from a rolling window that includes that same time step's value (a centered/trailing window ending at the current sample), so an anomalous value inflates the mean toward itself, shrinking its own Z-score. A standard anomaly detector computes the Z-score against a baseline (e.g., rolling window of the preceding `rolling_window` samples) so that anomalies do not contaminate the reference statistics used to detect them. Fix: Compute the rolling Z-score using only the statistics from the preceding `rolling_window` samples (i.e., exclude the current sample from the window used for mean and std), or adopt a convention where the fit statistics are global (fixed mean/std from the training data) rather than per-sample rolling, as is standard for Z-score anomaly detection baselines. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"task_id\": \"T4\", \"target_node\": \"baseline_detector.py\"}",
+      "injected_rule": "When a docstring or specification describes how each individual item is processed (e.g., per-anomaly duration check, per-sample statistic), implement that logic per-item rather than adding a bulk pre-filter or shortcut that changes the processing granularity, because the contract defines item-level semantics and a bulk guard silently alters what the function does even if edge-case tests still pass."
     },
     {
       "agent": "seed_tester",
-      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"T3\", \"T5\"], \"examples\": [\"Pytest failure: ......F....                                                                                                                                                                                                                                                                                          [100%]\\n====================================================================================\", \"Pytest failure: ...........F........F.........                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\"], \"roles\": {\"T3\": \"test\", \"T5\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 0, \"after_repair\": 2, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_data_generator.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ...........F........F.........                                                                                                                                                                                                                                                                       [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n______________________________________________________________________________________________________________________ TestGenerateDatasetLabels.test_anomaly_count_matches_fraction ______________________________________________________________________________________________________________________\\ntests\\\\test_data_generator.py:68: in test_anomaly_count_matches_fraction\\n    assert n_anomalous <= int(n_timesteps * 0.5)\\nE   assert 167 <= 100\\nE    +  where 100 = int((200 * 0.5))\\n_________________________________________________________________________________________________________________________ TestInjectAnomalies.test_anomaly_count_matches_fraction _________________________________________________________________________________________________________________________\\ntests\\\\test_data_generator.py:134: in test_anomaly_count_matches_fraction\\n    assert n_anomalous <= int(n_timesteps * 0.5)\\nE   assert 163 <= 100\\nE    +  where 100 = int((200 * 0.5))\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_data_generator.py::TestGenerateDatasetLabels::test_anomaly_count_matches_fraction - assert 167 <= 100\\nFAILED tests\\\\test_data_generator.py::TestInjectAnomalies::test_anomaly_count_matches_fraction - assert 163 <= 100\\n2 failed, 28 passed in 1.26s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 4, \"cycle_index\": 14, \"task_id\": \"T3\", \"target_node\": \"tests/test_data_generator.py\"}",
-      "injected_rule": "When asserting that a count, label, or flag generated under a fractional rate matches that rate, derive the expected upper bound from the actual algorithm's semantics as documented in the interface's docstring (e.g. whether the fraction applies to timesteps, to windows, or to a post-filtering stage), because an assertion computed from a surface-level reading of the parameter name can exceed the real bound the implementation produces."
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"T5\", \"T9\"], \"examples\": [\"Pytest failure: ...........F..                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\", \"Pytest failure: ..................F.                                                                                                                                                                                                                                                                                 [100%]\\n====================================================================================\"], \"roles\": {\"T5\": \"test\", \"T9\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_evaluator.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ..................F.                                                                                                                                                                                                                                                                                 [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n________________________________________________________________________________________________________ TestComputeMetricsRecallSweep.test_precision_at_recall_90_decreases_with_false_positives _________________________________________________________________________________________________________\\ntests\\\\test_evaluator.py:200: in test_precision_at_recall_90_decreases_with_false_positives\\n    assert result['precision_at_recall_90'] < 1.0\\nE   assert 1.0 < 1.0\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_evaluator.py::TestComputeMetricsRecallSweep::test_precision_at_recall_90_decreases_with_false_positives - assert 1.0 < 1.0\\n1 failed, 19 passed in 0.14s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 2, \"cycle_index\": 11, \"task_id\": \"T9\", \"target_node\": \"tests/test_evaluator.py\"}",
+      "injected_rule": "When asserting on a metric that should degrade under a known defect, inject an anomaly strong enough to move the metric measurably away from its perfect-value boundary, and assert the direction of change (e.g. strictly less than 1.0) only after computing the expected value in the test itself to confirm the assertion is reachable, because a boundary assertion against an unmodified or insufficiently perturbed metric passes trivially or fails spuriously."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T5\"], \"examples\": [\"Pytest failure: ...........F..                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\", \"Pytest failure: ...........F..                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\"], \"roles\": {\"T5\": \"test\", \"R1_1\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 3, \"failed\": 1}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"baseline_detector.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ...........F..                                                                                                                                                                                                                                                                                       [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n________________________________________________________________________________________________________________ TestZScoreDetectorPredict.test_predict_majority_vote_minority_not_flagged ________________________________________________________________________________________________________________\\ntests\\\\test_baseline_detector.py:116: in test_predict_majority_vote_minority_not_flagged\\n    assert labels[120] == 0\\nE   assert 1 == 0\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_baseline_detector.py::TestZScoreDetectorPredict::test_predict_majority_vote_minority_not_flagged - assert 1 == 0\\n1 failed, 13 passed in 0.12s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 10, \"cycle_index\": 13, \"task_id\": \"R1_1\", \"target_node\": \"baseline_detector.py\"}",
+      "injected_rule": "When a function computes a summary statistic (e.g. majority vote, aggregate, threshold) that is compared per-item, apply the statistic to the full dataset or the full intended window rather than to a pre-trimmed or filtered subset, because trimming or filtering before the aggregation changes the computed statistic and silently alters every downstream decision that reads it."
     },
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"random_subspace_detector.py\"], \"examples\": [\"PLAN_CRITIC [experiment.py:run_experiment]: RandomSubspaceDetector.__init__ creates an internal numpy Generator with numpy's default RNG and relies on the caller seeding 'the numpy RNG externally before scoring.' The seed loop in run_experiment passes a seed only to generate_dataset; there is no seeding of numpy's global RNG or of the detector's internal RNG before each scoring call. As a result, ensemble-member subspace selections are non-deterministic across runs, contradicting the 'Deterministic: given the same environment, two invocations produce identical results.csv content' requirement. Fix: Before calling score() on the RandomSubspaceDetector for each (seed, repetition) pair, re-seed the detector's internal RNG: e.g. construct a fresh np.random.Generator from a deterministic seed derived from (seed, repetition) and assign it to detector.rng, or add a set_rng(rng) method. Update the __init__ docstring in random_subspace_detector.py to document that the caller must control the internal RNG for determinism. Change together: [random_subspace_detector.py:RandomSubspaceDetector.__init__] Document that determinism requires the caller to replace or re-seed the internal rng attribute before each score() call, or add a set_rng method..\", \"PLAN_CRITIC [experiment.py]: The experiment.py docstring states it 'Computes the detection threshold for each detector as the DETECTION_THRESHOLD_PERCENTILE-th percentile of that detector's scores across all repetitions and seeds' but then writes results.csv after 'all repetitions'. The percentile requires all scores upfront, contradicting per-repetition result collection. A correct two-phase design (collect all scores first, compute threshold, then evaluate) is not described. Fix: Clarify the docstring to specify a two-phase approach: Phase 1 runs all repetitions, collects raw scores and labels for both detectors; Phase 2 computes the DETECTION_THRESHOLD_PERCENTILE-th percentile across all collected scores, then evaluates global and per-type metrics per repetition and aggregates. Change together: [run_experiment] Update docstring to describe two-phase execution: first collect all scores/labels across all seeds and repetitions, then compute thresholds from all collected scores, then evaluate and aggregate per-repetition metrics..\", \"PLAN_CRITIC [experiment.py]: The docstring says ZScoreDetector is 'fit on the generated data' but does not specify the RandomSubspaceDetector.fit(data) call before score(data). Both detectors require fit() before score() (each raises RuntimeError otherwise per their contracts). Omitting RandomSubspaceDetector.fit() would cause a runtime error. Fix: Add explicit mention that RandomSubspaceDetector.fit(data) is also called before score(data), mirroring the ZScoreDetector workflow. Change together: [run_experiment] Update docstring to state: 'Fits both the ZScoreDetector and the RandomSubspaceDetector on the generated data (calling .fit(data)), then re-seeds the RandomSubspaceDetector RNG and calls .score(data) on each detector.'.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 5, \"cycle_index\": 6, \"source\": \"planning_critic\"}",
-      "injected_rule": "When designing an entrypoint or orchestrator function that calls dependency methods, trace every step of the dependency's documented lifecycle (initialization, fit, score, reset, etc.) and document each call explicitly in the docstring in the correct order; when a dependency exposes RNG or state that affects results, describe how the caller controls or resets that state between iterations to satisfy determinism requirements; and when the algorithm has phases that depend on data from earlier phases (e.g., computing thresholds from all collected scores before evaluating), describe the multi-phase structure so that the docstring matches what the code must actually do."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"parameters.py\", \"random_subspace_detector.py\"], \"examples\": [\"PLAN_CRITIC [random_subspace_detector.py:RandomSubspaceDetector.fit]: The docstring for RandomSubspaceDetector.fit states 'signal, a 2-D numpy array of shape (n_samples, n_channels)' and determines 'n_channels from signal.shape[1]'. However, every other module in the project — data_generator, ZScoreDetector, evaluator — uses the convention shape (n_channels, n_samples). RandomSubspaceDetector.predict repeats the same (n_samples, n_channels) description. When the experiment passes a signal of shape (N_CHANNELS, N_SAMPLES) = (8, 2000) to both detectors, RandomSubspaceDetector.fit would read n_channels=2000 and attempt to select 1000 channels per subspace (int(2000*0.5)), extracting nonexistent column indices from an array whose second dimension is only 2000, producing an IndexError or completely incorrect behaviour. Fix: Correct the shape convention in RandomSubspaceDetector.fit and RandomSubspaceDetector.predict docstrings to (n_channels, n_samples): in fit, determine n_channels from signal.shape[0]; in predict, extract columns via rows self.subspaces[i] (i.e., sub_signal = signal[self.subspaces[i], :]) consistent with the (n_channels, n_samples) layout used everywhere else. Change together: [outline.modules[random_subspace_detector.py].purpose] No change needed; the purpose statement is convention-agnostic..\", \"PLAN_CRITIC [random_subspace_detector.py:fit]: The fit docstring specifies 'draws a random subset of channel indices without replacement (via np.random.default_rng choice)', implying a fresh RNG with no explicit seed. Meanwhile the experiment docstring states it 'sets the numpy random seed' before calling fit. A freshly constructed np.random.default_rng() inside fit ignores the global numpy seed, making the channel subspace selection non-reproducible across runs with the same seed — violating the reproducibility requirement stated in the user prompt and thesis. Fix: Change the fit docstring to specify that channel selection uses the global numpy random state (e.g., np.random.choice or np.random.default_rng(np.random.randint(...)) is not appropriate — use a seeded local rng: 'the caller must have seeded numpy random state; fit creates its own rng via np.random.default_rng derived from np.random.randint(0, 2**32) or, more simply, use np.random.default_rng() seeded by np.random.randint'). The simplest correct approach: replace 'via np.random.default_rng choice' with 'via np.random.choice (using the global numpy random state seeded by the caller before calling fit)'. Change together: [experiment.py:run_experiment] The step that 'sets the numpy random seed' before calling RandomSubspaceDetector.fit is already correct; ensure it uses np.random.seed(seed) or np.random.default_rng(seed) set globally. Confirm the docstring in run_experiment says 'sets the global numpy random seed via \", \"PLAN_CRITIC [parameters.py:SUBSPACE_FRACTION_LEVELS]: `SUBSPACE_FRACTION_LEVELS = [0.25, 0.5, 0.75]` does not cover the extreme ends of the meaningful range. For an 8-channel signal, fraction 0.25 selects only 2 channels — far too few to produce a useful per-subspace estimate — while 1.0 (all channels, degenerating to the full-space detector) is never tested. The factor must bracket both ends so the sensitivity analysis can reveal whether the ensemble benefits from diversity at low fractions and how it compares to the degenerate full-space case. Fix: Extend `SUBSPACE_FRACTION_LEVELS` to `[0.125, 0.25, 0.5, 0.75, 1.0]` so the factor covers the full meaningful range from very narrow (1 channel for N_CHANNELS=8) to the complete space. Change together: [parameters.py:SUBSPACE_FRACTION_LEVELS] Change value from `[0.25, 0.5, 0.75]` to `[0.125, 0.25, 0.5, 0.75, 1.0]`.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module's interface describes array or signal shapes, check the shape convention (which axis is samples, which is features/channels) in the accepted interfaces of all dependent and consumer modules and state the same convention explicitly in every docstring that mentions a shape, because a single module using the opposite axis breaks every caller silently; when a method uses a local random generator, state in its docstring whether it reads from the global numpy random state (respecting a caller-set seed) or creates its own rng, because the two produce different reproducibility guarantees and the caller must know which applies; when declaring factor levels for a parameter, include both endpoints of the meaningful range (the degenerate extreme and the minimal meaningful value), not only the interior points, because a sensitivity analysis that omits the endpoints cannot detect whether the effect saturates or collapses at the boundaries."
     },
     {
       "agent": "plan_module",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluator.py\", \"experiment.py\"], \"examples\": [\"PLAN_CRITIC [evaluator.py:point_adjusted_f1]: The Point-Adjusted F1 adjustment as described in the docstring is incorrect. The docstring says: 'find the indices of the first and last predicted positive within that segment; if at least one predicted positive exists within the segment, set all timesteps from the first predicted positive index to the last predicted positive index (inclusive) to 1 in the adjusted prediction array'. This means only the span between the earliest and latest hit inside a segment is promoted to positive — isolated detections outside that span but still within the same anomaly segment are NOT adjusted. The standard PA method (Tsang et al. 2018) promotes every predicted positive within an anomaly segment to positive. For example, with labels [1,1,1,1] and predictions [1,0,0,1], the described method adjusts to [1,0,0,1] (keeping only two positives), while the standard PA method adjusts to [1,1,1,1] (promoting all detections within the segment). This yields systematically lower and incorrect F1 scores, undermining the validity of the entire experimental comparison. Fix: Revise the PA adjustment description to state: for each contiguous anomaly segment in labels (maximal run of consecutive 1s), if at least one predicted positive exists within that segment, set ALL timesteps within that segment to 1 in the adjusted prediction array. Remove the first/last-predicted-positive span logic and replace with promotion of the entire segment whenever any prediction w\", \"PLAN_CRITIC [experiment.py:run_experiment]: Step 2 fits detectors on data[:first_anomaly_index], which is a variable-length prefix (~5 % of 1000 ≈ 50 timesteps, since anomaly_fraction=0.05 and anomalies are spread across the series). With ROLLING_WINDOW=50 and the ZScoreDetector's exclusive-end indexing (preceding rows only, so at most 49 preceding rows at t=49), most of the training window produces z-scores of 0.0 (insufficient history). The resulting training-data std per channel is near zero, making the data-adaptive floor _MIN_STD_FRACTION * train_std collapse to ~0, which causes numerical instability and near-uniform high z-scores during scoring on the full dataset. Fix: In Step 2, after identifying first_anomaly_index via np.argmax(labels), generate a separate clean reference dataset of length max(2 * ROLLING_WINDOW, ROLLING_WINDOW + LAG_WINDOW + 1) using generate_dataset(N_CHANNELS, reference_length, 0.0, [t for t, _ in ANOMALY_TYPES], seed * N_REPETITIONS + rep + 10000) and fit both detectors on that clean reference data instead of data[:first_anomaly_index]. Step 4 (scoring) still uses the original full contaminated dataset.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 7, \"cycle_index\": 8, \"source\": \"planning_critic\"}",
-      "injected_rule": "When a docstring describes a multi-step algorithm that references an established method by name or citation, verify every procedural detail against the canonical definition of that method rather than paraphrasing or simplifying it, and when an experiment's docstring describes training or fitting on a subset of data, verify that the subset is large enough and representative enough for the algorithm's warm-up or lookbehind requirements, because a subtly wrong procedure description or a degenerate training set produces systematically invalid results that are invisible until the experiment is run."
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"figures.py\"], \"examples\": [\"PLAN_CRITIC [experiment.py:run_experiment]: The experiment applies subspace_fraction ∈ {0.125, 0.25, 0.5, 0.75, 1.0} × n_anomalies ∈ {5, 20, 40} × 5 seeds = 75 random-subspace trials plus 15 baseline trials (90 total). At full scale (N_SAMPLES=2000, N_ESTIMATORS=20, N_CHANNELS=8, 5 repetitions) each subspace detector's rolling-statistics computation is O(N_CHANNELS × N_SAMPLES × ROLLING_WINDOW); 20 detectors × 75 trials makes the total workload far exceed the 300 s time limit, making the experiment impossible to complete. Fix: Reduce N_ESTIMATORS from 20 to 10 in parameters.py, halving the per-trial detector cost. This brings the total to ~45 effective full-scale workload units, which should fit within 300 s while preserving enough ensemble diversity (10 detectors on 8 channels with varying subspace fractions) to demonstrate the method. Change together: [parameters.py:N_ESTIMATORS] Change the default value from 20 to 10.; [random_subspace_detector.py:RandomSubspaceDetector.__init__] The default n_estimators parameter automatically picks up the new N_ESTIMATORS value; no signature change needed..\", \"PLAN_CRITIC [figures.py:generate_figures]: Figure 3 ('sensitivity_subspace_fraction.png') plots 'precision_at_recall_90 vs subspace_fraction levels for each method', but z_score_detector rows have no 'subspace_fraction' key in their setting column (only 'n_anomalies=Y'). There are no z_score_detector data points to plot on the subspace-fraction axis for any n_anomalies value, leaving the figure unable to show the per-method comparison described. Fix: Remove 'for each method' from the figure-3 description: the plot should show only the random_subspace_ensemble sensitivity curve across subspace_fraction levels (one line, or separate lines per n_anomalies level). The z_score_detector is invariant to this factor and does not belong on this plot. Change together: [outline:planned_chapters[3] (chapter 4, section 'Wpływ udziału podprzestrzeni na skuteczność')] Adjust the section focus text to clarify that the sensitivity analysis applies only to the random-subspace ensemble, not to the Z-score baseline..\", \"PLAN_CRITIC [figures.py:generate_figures]: Figure 2 ('boxplot_dispersion.png') claims to show 'the distribution of precision_at_recall_90 across repetitions for each method', but individual condition rows have n_runs=1 and the setting column encodes multiple factor-level combinations (subspace_fraction × n_anomalies). A box plot of individual rows mixes two varying factors into a single distribution, conflating factor effects with repetition variability, which does not correctly illustrate 'rozrzut między powtórzeniami' (dispersion between repetitions) as the thesis statement requires. Fix: Change figure 2 to plot, for each method, a box plot of the precision_at_recall_90 value grouped by n_anomalies level (for random_subspace_ensemble, average across subspace_fraction levels first, or select a fixed reference subspace_fraction such as the default 0.5). This isolates repetition-level variability within controlled factor conditions.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 6, \"cycle_index\": 6, \"source\": \"planning_critic\"}",
+      "injected_rule": "When designing an experiment module, multiply the number of factor levels across all factors, the number of compared methods, the number of seeds or repetitions, and the per-trial computational cost, then divide by the experiment time limit to verify the total workload is feasible before fixing parameter values; when designing a figures module, for every figure verify that each method and factor it claims to plot actually produces data points along every axis described — a baseline method invariant to a factor must be omitted from that factor's plot, and a box plot of repetitions must group by controlled factor conditions rather than mixing multiple factor levels into a single distribution, because a figure that describes a comparison the data cannot supply will fail at runtime."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:AssertionError\", \"occurrences\": 2, \"tasks\": [\"D1_5\", \"D2_4\"], \"examples\": [\"Pytest failure: .................F........                                                                                                                                                                                                                                                                           [100%]\\n====================================================================================\", \"Pytest failure: .................F.........                                                                                                                                                                                                                                                                          [100%]\\n====================================================================================\"], \"roles\": {\"D2_4\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 2, \"after_repair\": 2, \"failed\": 1}, \"module\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_random_subspace_detector.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: .................F.........                                                                                                                                                                                                                                                                          [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n_____________________________________________________________________________________________________________________________ test_detects_anomaly_in_single_affected_channel _____________________________________________________________________________________________________________________________\\ntests\\\\test_random_subspace_detector.py:181: in test_detects_anomaly_in_single_affected_channel\\n    assert detected_in_region > 0, 'Anomaly in a single channel should still be detected by some subspaces'\\nE   AssertionError: Anomaly in a single channel should still be detected by some subspaces\\nE   assert 0 > 0\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_random_subspace_detector.py::test_detects_anomaly_in_single_affected_channel - AssertionError: Anomaly in a single channel should still be detected by some subspaces\\n1 failed, 26 passed in 0.25s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 7, \"cycle_index\": 29, \"task_id\": \"D2_4\", \"target_node\": \"tests/test_random_subspace_detector.py\"}",
+      "injected_rule": "When writing a positive-detection test for a probabilistic or sampling-based algorithm that may not react to an anomaly in every trial, choose an anomaly type and magnitude that the algorithm's architecture is guaranteed to register (e.g. affect all channels or components equally rather than only one), or iterate with different seeds within the test until a detection event occurs, and assert the aggregate result, because a single-seed test against a randomly subsampled detector can fail even when the implementation is correct."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:ValueError\", \"occurrences\": 2, \"tasks\": [\"R3_1\", \"T5\"], \"examples\": [\"Pytest failure: ...FF.FFFFFF.F                                                                                                                                                                                                                                                                                       [100%]\\n====================================================================================\", \"Pytest failure: ......F....F........                                                                                                                                                                                                                                                                                 [100%]\\n====================================================================================\"], \"roles\": {\"R3_1\": \"experiment\"}, \"role_record\": {\"module\": {\"first_try\": 5, \"after_repair\": 4, \"failed\": 1}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 1}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"data_generator.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ......F....F........                                                                                                                                                                                                                                                                                 [100%]\\n================================================================================================================================================ FAILURES =================================================================================================================================================\\n___________________________________________________________________________________________________________________________ test_generate_normal_signal_statistical_properties ____________________________________________________________________________________________________________________________\\ntests\\\\test_data_generator.py:74: in test_generate_normal_signal_statistical_properties\\n    assert 0.3 < np.std(signal[ch]) < 2.0, \\\"Std should be approximately 1\\\"\\nE   AssertionError: Std should be approximately 1\\nE   assert np.float64(2.0601506596622965) < 2.0\\nE    +  where np.float64(2.0601506596622965) = <function std at 0x000001597FED8BF0>(array([ 0.63661738,  0.27779188,  0.38634389, ...,  0.73851775,\\\\n       -0.46775066, -0.00845944], shape=(3000,)))\\nE    +    where <function std at 0x000001597FED8BF0> = np.std\\n_______________________________________________________________________________________________________________________________ test_inject_anomalies_empty_types_no_change _______________________________________________________________________________________________________________________________\\ntests\\\\test_data_generator.py:110: in test_inject_anomalies_empty_types_no_change\\n    modified, labels = inject_anomalies(signal, [], n_anomalies=10, seed=0)\\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ndata_generator.py:122: in inject_anomalies\\n    anomaly_type = anomaly_types[rng.integers(len(anomaly_types))]\\n                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nnumpy/random/_generator.pyx:682: in numpy.random._generator.Generator.integers\\n    ???\\nnumpy/random/_bounded_integers.pyx:2701: in numpy.random._bounded_integers._rand_int64\\n    ???\\nE   ValueError: high <= 0\\n========================================================================================================================================= short test summary info =========================================================================================================================================\\nFAILED tests\\\\test_data_generator.py::test_generate_normal_signal_statistical_properties - AssertionError: Std should be approximately 1\\nFAILED tests\\\\test_data_generator.py::test_inject_anomalies_empty_types_no_change - ValueError: high <= 0\\n2 failed, 18 passed in 0.13s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 29, \"cycle_index\": 48, \"task_id\": \"R3_1\", \"target_node\": \"experiment.py\"}",
+      "injected_rule": "When a function receives a collection as input that the test or specification can supply as empty, guard the empty case explicitly and return the same data unchanged before any indexing or sampling operation that depends on the collection's length, because calling a random index or array selector on an empty collection raises a domain error that no random seed or downstream logic can prevent."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"D2_4\", \"R3_3\"], \"examples\": [\"CODE_AUDIT test_fits_code [tests/test_random_subspace_detector.py > test_strict_majority_tie_resolves_to_zero]: The test's docstring claims to verify that a tie (vote_sum == n_estimators/2) resolves to label 0, but the test simply predicts on clean normal data and asserts sum(labels) == 0. With no anomaly injected, votes are almost certainly all zero (not tied at exactly 2), so the test only verif\", \"CODE_AUDIT test_fits_code [tests/test_random_subspace_detector.py > test_strict_majority_tie_resolves_to_zero]: The test's docstring claims to verify that a tie (vote_sum == n_estimators/2) resolves to label 0, but the test simply predicts on clean normal data and asserts sum(labels) == 0. With no anomaly injected, votes are almost certainly all zero (not tied at exactly 2), so the test only verif\"], \"roles\": {\"D2_4\": \"test\", \"R3_3\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 2, \"after_repair\": 2, \"failed\": 2}, \"module\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_random_subspace_detector.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"CODE_AUDIT test_fits_code [tests/test_random_subspace_detector.py > test_strict_majority_tie_resolves_to_zero]: The test's docstring claims to verify that a tie (vote_sum == n_estimators/2) resolves to label 0, but the test simply predicts on clean normal data and asserts sum(labels) == 0. With no anomaly injected, votes are almost certainly all zero (not tied at exactly 2), so the test only verifies the no-false-positive case on clean data, not the tie-breaking rule. A predict implementation using >= n_estimators/2 instead of > would also pass this test. Fix: Construct a scenario (e.g., by mocking sub-detector predictions or choosing data that guarantees exactly n_estimators/2 detectors fire) where votes are exactly tied, then verify the tie resolves to 0. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 10, \"cycle_index\": 53, \"task_id\": \"R3_3\", \"target_node\": \"tests/test_random_subspace_detector.py\"}",
+      "injected_rule": "When a test verifies a boundary or edge-case condition described in its docstring, construct input data or mock predictions that produce exactly that boundary condition (e.g. a precise tie in vote counts, an exact threshold value), and assert the documented outcome, because testing with data that does not actually trigger the edge case verifies only the default path and cannot distinguish a correct implementation from one that handles the boundary differently."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"author\", \"occurrences\": 2, \"tasks\": [\"thesis.md#ch2.1\", \"thesis.md#ch4.3\"], \"examples\": [\"autor zamienił „pokazuje” na „przedstawia”\", \"The author commented on section 2.1 on the passage “Podejście to pokazuje, że selekcja wymiarów może istotnie poprawić skuteczność detekcji w stosunku do modeli trenowanych na pełnej przestrzeni cech, lecz wymaga kosztownej procedury optymalizacji i nie gwarantuje, że wyselekcjonowane podprzestrzenie generalizują się na nowe dane.”: “podejście nie pokazuje, użyj innych słów”\"], \"roles\": {\"thesis.md#ch4.3\": \"experiments\", \"thesis.md#ch2.1\": \"literature\"}, \"role_record\": {\"introduction\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 1}, \"literature\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 1}, \"method\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}, \"experiments\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}, \"conclusions\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"section\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 5}}}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 2, \"cycle_index\": 9, \"source\": \"author_review\"}",
+      "injected_rule": "When describing what an approach, method or result does, use a neutral descriptive verb (e.g. \"opiera się na\", \"wykorzystuje\", \" Zakłada\"), never \"pokazuje\" or a synonym that asserts the result as proven, because in academic Polish \"pokazuje\" implies the finding is established and definitive, which overstates what a single method or experiment can warrant."
+    },
+    {
+      "agent": "seed_coder_module_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"D3_1\", \"D3_3\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [random_subspace_detector.py > RandomSubspaceDetector.predict]: The voting condition `v > self.n_estimators / 2` uses true division, so for even n_estimators a tie (e.g. 2 out of 4) satisfies 2 > 2.0 as false, but for odd n_estimators the plan says `> n_estimators // 2` (floor division). For n_estimators=5, `5 // 2 = 2` so the plan labels 3 as anomalous (strict ma\", \"CODE_AUDIT setting_outside_parameters [evaluator.py > compute_metrics]: The function hard-codes the recall target as 0.9 when checking `if rec >= RECALL_TARGET` to decide the operating point for precision_at_recall_90, rather than reading the recall target from parameters_module. The plan's `_precision_at_recall_target` accepts `recall_target` as a parameter, allowing it to be configured externall\"], \"roles\": {\"D3_1\": \"module\", \"D3_3\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 4, \"after_repair\": 2, \"failed\": 3}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"evaluator.py\", \"failed_agent\": \"seed_coder_module_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [evaluator.py > compute_metrics]: The function hard-codes the recall target as 0.9 when checking `if rec >= RECALL_TARGET` to decide the operating point for precision_at_recall_90, rather than reading the recall target from parameters_module. The plan's `_precision_at_recall_target` accepts `recall_target` as a parameter, allowing it to be configured externally. Fix: Read the recall target from parameters_module and pass it (or compare against it) in compute_metrics so the threshold is centrally configurable. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [evaluator.py > compute_metrics]: The precision_at_recall_90 sweep uses a greedy match against the full set of true onsets and computes recall as `tp / (tp + fn)` where `tp = len(prefix_matched)` and `fn = len(true_onsets) - len(matched_true_set)`, effectively double-counting the TP set in the denominator (recall becomes tp / len(true_onsets) only when matched_true_set equals prefix_matched, which it does, but the denominator is tp + (len(true_onsets) - tp) = len(true_onsets), making recall = tp/len(true_onsets) which is correct). However, the matching is greedy against true onsets (iterating over true, finding best pred), but the planned interface states `_match_onsets` should iterate over predictions and find best true match. The direction mismatch means different match sets are produced when one true onset can be the closest to multiple predictions: iterating true→pred ensures each true onset gets its closest available prediction, while iterating pred→true (as planned) ensures each prediction gets its closest available true. This can yield different recall values when the tolerance window creates ambiguous assignments. Fix: Restructure _greedy_match to iterate over predictions (in order) and for each find the closest unmatched true onset within tolerance, matching the planned method's direction. Alternatively, since the plan says _match_onsets iterates over predictions, ensure the matching direction aligns with the plan. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [evaluator.py > _greedy_match]: The planned interface declares `_match_onsets` which iterates over predicted onsets and for each finds a closest unmatched ground-truth onset (prediction-centric greedy matching). The implemented `_greedy_match` iterates over true onsets and for each finds the closest unmatched predicted onset (ground-truth-centric greedy matching). These two approaches can produce different match sets when multiple predictions compete for the same true onset or vice versa, because the order of iteration determines which pair is formed first. Fix: Reverse the iteration order: iterate over predicted onsets and for each find the closest unmatched true onset within tolerance, then remove that true onset from the available set, matching the planned prediction-centric greedy approach. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder_module_coder\", \"agent_failure_count\": 5, \"cycle_index\": 20, \"task_id\": \"D3_3\", \"target_node\": \"evaluator.py\"}",
+      "injected_rule": "When implementing a function whose planned interface describes an algorithm with a specific iteration direction, matching strategy, or tie-breaking convention, follow that described procedure exactly as written in the specification rather than substituting a variant that produces similar results in simple cases, because the planned semantics define correctness and a substitution silently changes behaviour under ambiguous or edge-case inputs that the current tests do not cover."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"author\", \"occurrences\": 2, \"tasks\": [\"thesis.md#ch1.2\", \"thesis.md#ch1.4\"], \"examples\": [\"autor zamienił „przedstawia” na „pokazuje”\", \"The author commented on section 1.2 on the passage “(alert fatigue (ang.))”: “źle”\", \"The author commented on section 1.2 on the passage “(*Random Subspace Ensemble*).”: “eng. - nie piszemy samych nazw po angielsku”\"], \"roles\": {\"thesis.md#ch1.4\": \"introduction\", \"thesis.md#ch1.2\": \"introduction\"}, \"role_record\": {\"introduction\": {\"first_try\": 6, \"after_repair\": 0, \"failed\": 1}, \"literature\": {\"first_try\": 2, \"after_repair\": 2, \"failed\": 1}, \"method\": {\"first_try\": 3, \"after_repair\": 0, \"failed\": 0}, \"experiments\": {\"first_try\": 3, \"after_repair\": 0, \"failed\": 3}, \"conclusions\": {\"first_try\": 2, \"after_repair\": 1, \"failed\": 0}, \"section\": {\"first_try\": 5, \"after_repair\": 5, \"failed\": 5}}}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"author_review\"}",
+      "injected_rule": "When writing a Polish thesis, use only established Polish equivalents for technical terms and never reproduce English phrases, parenthetical English annotations, or italicised English proper names that add no irreplaceable precision beyond the Polish term, because the reader expects a coherent Polish text and unnecessary English fragments signal poor stylistic discipline."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"author\", \"occurrences\": 5, \"tasks\": [\"thesis.md#ch1\", \"thesis.md#ch2\", \"thesis.md#ch3\", \"thesis.md#ch4\", \"thesis.md#ch5\"], \"examples\": [\"Autor: \\\"zamiast sekcja - to rozdział – artykuły mają sekcje, prace dyplomowe rozdziały\\\". W rozdziale 1 (sekcja 1.4 – Struktura pracy) oraz w całym tekście rozdziału 1 należy używać terminu \\\"rozdział\\\" zamiast \\\"sekcja\\\".\", \"Autor: \\\"zamiast sekcja - to rozdział – artykuły mają sekcje, prace dyplomowe rozdziały\\\". W całym tekście rozdziału 2 należy używać terminu \\\"rozdział\\\" zamiast \\\"sekcja\\\".\", \"Autor: \\\"zamiast sekcja - to rozdział – artykuły mają sekcje, prace dyplomowe rozdziały\\\". W całym tekście rozdziału 3 należy używać terminu \\\"rozdział\\\" zamiast \\\"sekcja\\\".\"], \"roles\": {\"thesis.md#ch1\": \"introduction\", \"thesis.md#ch2\": \"literature\", \"thesis.md#ch3\": \"method\", \"thesis.md#ch4\": \"experiments\", \"thesis.md#ch5\": \"conclusions\"}, \"role_record\": {\"introduction\": {\"first_try\": 8, \"after_repair\": 1, \"failed\": 1}, \"literature\": {\"first_try\": 2, \"after_repair\": 2, \"failed\": 1}, \"method\": {\"first_try\": 3, \"after_repair\": 0, \"failed\": 0}, \"experiments\": {\"first_try\": 3, \"after_repair\": 0, \"failed\": 3}, \"conclusions\": {\"first_try\": 2, \"after_repair\": 1, \"failed\": 0}, \"section\": {\"first_try\": 5, \"after_repair\": 5, \"failed\": 5}}}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 5, \"cycle_index\": 5, \"source\": \"author_review\"}",
+      "injected_rule": "When writing a degree thesis (inżynierska, magisterska), use the term \"rozdział\" for chapters and their subdivisions, because in a thesis the structural units are called rozdziały — only articles use \"sekcja\"; the distinction follows from the thesis type stated in the prompt."
     }
   ],
   "category_log": [
     {
       "cycle": 1,
-      "agent": "plan_outline",
+      "agent": "plan_module",
       "category": "critic",
-      "task_id": "outline:0"
+      "task_id": "random_subspace_detector.py"
     },
     {
       "cycle": 2,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "evaluator.py"
-    },
-    {
-      "cycle": 3,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "data_generator.py"
-    },
-    {
-      "cycle": 4,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment.py"
-    },
-    {
-      "cycle": 5,
-      "agent": "plan_module",
-      "category": "critic",
-      "task_id": "experiment.py"
+      "task_id": "baseline_detector.py"
     },
     {
       "cycle": 1,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
+      "category": "audit:not_the_planned_method",
       "task_id": "T2"
     },
     {
       "cycle": 2,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T2"
-    },
-    {
-      "cycle": 3,
-      "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "T2"
-    },
-    {
-      "cycle": 4,
       "agent": "seed_coder",
       "category": "audit:not_the_planned_method",
       "task_id": "T4"
     },
     {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T5"
+    },
+    {
       "cycle": 5,
       "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "T4"
+      "category": "pytest:ValueError",
+      "task_id": "T5"
     },
     {
       "cycle": 6,
@@ -101,412 +118,809 @@
     {
       "cycle": 7,
       "agent": "seed_coder",
-      "category": "harness",
-      "task_id": "T6"
+      "category": "pytest:assert",
+      "task_id": "T5"
     },
     {
       "cycle": 8,
       "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T6"
+      "category": "pytest:assert",
+      "task_id": "T5"
     },
     {
       "cycle": 9,
       "agent": "seed_coder",
       "category": "audit:not_the_planned_method",
-      "task_id": "T6"
+      "task_id": "T8"
     },
     {
       "cycle": 10,
-      "agent": "seed_tester",
-      "category": "pytest:KeyError",
-      "task_id": "T9"
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T8"
     },
     {
       "cycle": 11,
-      "agent": "seed_coder",
-      "category": "audit:not_the_planned_method",
-      "task_id": "T10"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
     },
     {
       "cycle": 12,
-      "agent": "seed_coder",
-      "category": "audit:setting_outside_parameters",
-      "task_id": "R1_1"
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
     },
     {
       "cycle": 13,
-      "agent": "seed_tester",
-      "category": "pytest:AssertionError",
-      "task_id": "T3"
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "R1_1"
     },
     {
       "cycle": 14,
-      "agent": "seed_tester",
+      "agent": "seed_coder",
       "category": "pytest:assert",
-      "task_id": "T3"
+      "task_id": "R1_1"
     },
     {
       "cycle": 15,
       "agent": "seed_coder",
-      "category": "pytest:AttributeError",
-      "task_id": "T7"
+      "category": "pytest:assert",
+      "task_id": "R1_1"
     },
     {
       "cycle": 16,
       "agent": "seed_coder",
-      "category": "pytest:AttributeError",
-      "task_id": "T7"
+      "category": "harness",
+      "task_id": "R2_1"
     },
     {
       "cycle": 17,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "T11"
+      "category": "audit:not_the_planned_method",
+      "task_id": "R2_1"
     },
     {
       "cycle": 18,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "T11"
-    },
-    {
-      "cycle": 19,
-      "agent": "seed_coder",
-      "category": "pytest:ValueError",
-      "task_id": "T11"
-    },
-    {
-      "cycle": 20,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T12"
-    },
-    {
-      "cycle": 21,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T12"
-    },
-    {
-      "cycle": 22,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T13"
-    },
-    {
-      "cycle": 23,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T14"
-    },
-    {
-      "cycle": 24,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T14"
-    },
-    {
-      "cycle": 25,
-      "agent": "seed_writer",
-      "category": "document",
-      "task_id": "T14"
-    },
-    {
-      "cycle": 26,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
+      "category": "pytest:assert",
       "task_id": "R2_1"
     },
     {
-      "cycle": 27,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "R2_1"
-    },
-    {
-      "cycle": 28,
-      "agent": "seed_coder",
-      "category": "pytest:AssertionError",
-      "task_id": "R2_1"
-    },
-    {
-      "cycle": 29,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T15"
-    },
-    {
-      "cycle": 30,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T15"
-    },
-    {
-      "cycle": 31,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T16"
-    },
-    {
-      "cycle": 32,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T16"
-    },
-    {
-      "cycle": 33,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "T16"
-    },
-    {
-      "cycle": 34,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V1_5"
-    },
-    {
-      "cycle": 35,
-      "agent": "seed_writer",
-      "category": "harness",
-      "task_id": "V1_5"
-    },
-    {
-      "cycle": 36,
-      "agent": "seed_writer",
-      "category": "generic",
-      "task_id": "V1_5"
-    },
-    {
-      "cycle": 6,
+      "cycle": 3,
       "agent": "plan_module",
       "category": "critic",
       "task_id": "random_subspace_detector.py"
     },
     {
-      "cycle": 37,
-      "agent": "seed_coder",
-      "category": "spec",
-      "task_id": "D1_1"
-    },
-    {
-      "cycle": 38,
-      "agent": "seed_tester",
-      "category": "audit:test_fits_code",
-      "task_id": "D1_1"
-    },
-    {
-      "cycle": 39,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "D1_1"
-    },
-    {
-      "cycle": 40,
-      "agent": "seed_coder",
-      "category": "pytest:assert",
-      "task_id": "D1_1"
-    },
-    {
-      "cycle": 41,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D1_3"
-    },
-    {
-      "cycle": 42,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D1_3"
-    },
-    {
-      "cycle": 43,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D1_3"
-    },
-    {
-      "cycle": 44,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D1_5"
-    },
-    {
-      "cycle": 45,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D1_5"
-    },
-    {
-      "cycle": 46,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D1_5"
-    },
-    {
-      "cycle": 7,
+      "cycle": 4,
       "agent": "plan_module",
       "category": "critic",
-      "task_id": "evaluator.py"
+      "task_id": "parameters.py"
     },
     {
-      "cycle": 8,
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 5,
       "agent": "plan_module",
       "category": "critic",
       "task_id": "experiment.py"
     },
     {
-      "cycle": 47,
+      "cycle": 6,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "figures.py"
+    },
+    {
+      "cycle": 7,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_tester",
+      "category": "pytest:TypeError",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 35,
       "agent": "seed_coder",
       "category": "generic",
-      "task_id": "D2_1"
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_10"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_11"
     },
     {
       "cycle": 48,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D2_1"
+      "category": "pytest:ValueError",
+      "task_id": "R3_1"
     },
     {
       "cycle": 49,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D2_1"
+      "category": "audit:metric_mismatch",
+      "task_id": "R3_1"
     },
     {
       "cycle": 50,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D2_1"
+      "agent": "seed_coder_module_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R3_1"
     },
     {
       "cycle": 51,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D2_6"
+      "agent": "seed_coder_experiment_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R3_2"
     },
     {
       "cycle": 52,
       "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D2_6"
+      "category": "pytest:ValueError",
+      "task_id": "R3_3"
     },
     {
       "cycle": 53,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "D2_6"
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R3_3"
     },
     {
       "cycle": 54,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "R5_2"
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R3_3"
     },
     {
       "cycle": 55,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "R5_2"
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R3_3"
     },
     {
       "cycle": 56,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "R5_2"
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R3_3"
     },
     {
       "cycle": 57,
-      "agent": "seed_coder",
+      "agent": "seed_writer",
       "category": "generic",
-      "task_id": "R5_3"
+      "task_id": "D2_10"
     },
     {
       "cycle": 58,
-      "agent": "seed_coder",
+      "agent": "seed_writer",
       "category": "generic",
-      "task_id": "R5_3"
+      "task_id": "D2_10"
     },
     {
       "cycle": 59,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "R5_3"
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D2_11"
     },
     {
       "cycle": 60,
-      "agent": "seed_coder",
+      "agent": "seed_writer",
       "category": "generic",
-      "task_id": "R6_1"
+      "task_id": "R3_5"
     },
     {
       "cycle": 61,
-      "agent": "seed_coder",
-      "category": "generic",
-      "task_id": "R6_1"
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R3_5"
     },
     {
       "cycle": 62,
-      "agent": "seed_coder",
+      "agent": "seed_writer",
       "category": "generic",
-      "task_id": "R6_1"
+      "task_id": "R3_5"
     },
     {
       "cycle": 63,
-      "agent": "seed_coder",
+      "agent": "seed_writer",
       "category": "generic",
-      "task_id": "R6_2"
+      "task_id": "R3_6"
     },
     {
       "cycle": 64,
-      "agent": "seed_coder",
+      "agent": "seed_writer",
       "category": "generic",
-      "task_id": "R6_2"
+      "task_id": "R3_6"
     },
     {
       "cycle": 65,
-      "agent": "seed_coder",
+      "agent": "seed_writer",
       "category": "generic",
-      "task_id": "R6_2"
+      "task_id": "R3_7"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_7"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_8"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_8"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_9"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_9"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_10"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_10"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R3_11"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch4.3"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch2.1"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder_module_coder",
+      "category": "author",
+      "task_id": "figures.py"
+    },
+    {
+      "cycle": 74,
+      "agent": "seed_coder_experiment_coder",
+      "category": "spec",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 75,
+      "agent": "seed_coder_experiment_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R4_4"
+    },
+    {
+      "cycle": 76,
+      "agent": "seed_coder_module_coder",
+      "category": "run:ModuleNotFoundError",
+      "task_id": "R4_4"
+    },
+    {
+      "cycle": 77,
+      "agent": "seed_coder_module_coder",
+      "category": "spec",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 78,
+      "agent": "seed_coder_module_coder",
+      "category": "spec",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 79,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 80,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch1.3"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "V1_2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder_module_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R8_1"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder_experiment_coder",
+      "category": "run:ImportError",
+      "task_id": "R7_2"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "V1_4"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "V1_4"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R9_3"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R9_4"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R9_4"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R9_1"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R9_1"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R10_2"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R10_2"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R10_3"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R10_3"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_coder_module_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_coder_module_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D3_2"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D3_2"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder_module_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D3_3"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder_module_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D3_3"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder_experiment_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D3_5"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D3_8"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch1.4"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch1.2"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder_module_coder",
+      "category": "author",
+      "task_id": "figures.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D3_8"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch2"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch3"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch4"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch5"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_3"
     }
   ],
   "rules": [
     {
       "agent": "plan_module",
-      "rule": "When designing a module that defines or uses an enumerated encoding (an integer-to-category mapping, a label scheme, a metric computation strategy), state the encoding or strategy explicitly and unambiguously in the docstring, and check every dependent or consuming module's documented convention to confirm the two agree, because a convention left to derivation or implied by ordering will diverge silently across modules.",
+      "rule": "When a class has mutable collection attributes (lists, dicts, sets), declare them in `attributes` as annotations only (`name: list[T]`) without a mutable default value, and state in `__init__`'s docstring that they are initialised as empty per-instance objects; never write `= []` or `= {}` as a class-level attribute default, because the same object is shared across all instances and mutating it in one instance corrupts every other.",
       "category": "critic",
-      "cycle": 3
+      "cycle": 2
     },
     {
       "agent": "seed_coder",
-      "rule": "When implementing a method, trace the mathematical definition step by step and verify that your code reproduces each step exactly once, because reusing a parameter's name as a variable in a computation that already incorporates it causes a double application; additionally, before finishing, confirm that every parameter declared for your module's interface is actually read somewhere in the code, because a parameter no code reads means a behavior the plan promises is silently missing.",
-      "category": "audit:setting_outside_parameters",
-      "cycle": 5
-    },
-    {
-      "agent": "seed_coder",
-      "rule": "When implementing a method whose docstring specifies a mathematical operation (accumulation, aggregation, window sliding), trace the operation over the actual loop or iteration structure to confirm that each iteration contributes its intended effect before the next iteration overwrites the state, because a variable that is unconditionally reassigned each iteration rather than combined with its prior value silently reduces an accumulation to the last iteration's result.",
+      "rule": "When a docstring or specification describes how each individual item is processed (e.g., per-anomaly duration check, per-sample statistic), implement that logic per-item rather than adding a bulk pre-filter or shortcut that changes the processing granularity, because the contract defines item-level semantics and a bulk guard silently alters what the function does even if edge-case tests still pass.",
       "category": "audit:not_the_planned_method",
-      "cycle": 8
+      "cycle": 2
     },
     {
       "agent": "seed_tester",
-      "rule": "When asserting that a count, label, or flag generated under a fractional rate matches that rate, derive the expected upper bound from the actual algorithm's semantics as documented in the interface's docstring (e.g. whether the fraction applies to timesteps, to windows, or to a post-filtering stage), because an assertion computed from a surface-level reading of the parameter name can exceed the real bound the implementation produces.",
+      "rule": "When asserting on a metric that should degrade under a known defect, inject an anomaly strong enough to move the metric measurably away from its perfect-value boundary, and assert the direction of change (e.g. strictly less than 1.0) only after computing the expected value in the test itself to confirm the assertion is reachable, because a boundary assertion against an unmodified or insufficiently perturbed metric passes trivially or fails spuriously.",
       "category": "pytest:assert",
-      "cycle": 14
+      "cycle": 11
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a function computes a summary statistic (e.g. majority vote, aggregate, threshold) that is compared per-item, apply the statistic to the full dataset or the full intended window rather than to a pre-trimmed or filtered subset, because trimming or filtering before the aggregation changes the computed statistic and silently alters every downstream decision that reads it.",
+      "category": "pytest:assert",
+      "cycle": 13
     },
     {
       "agent": "plan_module",
-      "rule": "When designing an entrypoint or orchestrator function that calls dependency methods, trace every step of the dependency's documented lifecycle (initialization, fit, score, reset, etc.) and document each call explicitly in the docstring in the correct order; when a dependency exposes RNG or state that affects results, describe how the caller controls or resets that state between iterations to satisfy determinism requirements; and when the algorithm has phases that depend on data from earlier phases (e.g., computing thresholds from all collected scores before evaluating), describe the multi-phase structure so that the docstring matches what the code must actually do.",
+      "rule": "When a module's interface describes array or signal shapes, check the shape convention (which axis is samples, which is features/channels) in the accepted interfaces of all dependent and consumer modules and state the same convention explicitly in every docstring that mentions a shape, because a single module using the opposite axis breaks every caller silently; when a method uses a local random generator, state in its docstring whether it reads from the global numpy random state (respecting a caller-set seed) or creates its own rng, because the two produce different reproducibility guarantees and the caller must know which applies; when declaring factor levels for a parameter, include both endpoints of the meaningful range (the degenerate extreme and the minimal meaningful value), not only the interior points, because a sensitivity analysis that omits the endpoints cannot detect whether the effect saturates or collapses at the boundaries.",
+      "category": "critic",
+      "cycle": 4
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When designing an experiment module, multiply the number of factor levels across all factors, the number of compared methods, the number of seeds or repetitions, and the per-trial computational cost, then divide by the experiment time limit to verify the total workload is feasible before fixing parameter values; when designing a figures module, for every figure verify that each method and factor it claims to plot actually produces data points along every axis described — a baseline method invariant to a factor must be omitted from that factor's plot, and a box plot of repetitions must group by controlled factor conditions rather than mixing multiple factor levels into a single distribution, because a figure that describes a comparison the data cannot supply will fail at runtime.",
       "category": "critic",
       "cycle": 6
     },
     {
-      "agent": "plan_module",
-      "rule": "When a docstring describes a multi-step algorithm that references an established method by name or citation, verify every procedural detail against the canonical definition of that method rather than paraphrasing or simplifying it, and when an experiment's docstring describes training or fitting on a subset of data, verify that the subset is large enough and representative enough for the algorithm's warm-up or lookbehind requirements, because a subtly wrong procedure description or a degenerate training set produces systematically invalid results that are invisible until the experiment is run.",
-      "category": "critic",
-      "cycle": 8
+      "agent": "seed_tester",
+      "rule": "When writing a positive-detection test for a probabilistic or sampling-based algorithm that may not react to an anomaly in every trial, choose an anomaly type and magnitude that the algorithm's architecture is guaranteed to register (e.g. affect all channels or components equally rather than only one), or iterate with different seeds within the test until a detection event occurs, and assert the aggregate result, because a single-seed test against a randomly subsampled detector can fail even when the implementation is correct.",
+      "category": "pytest:AssertionError",
+      "cycle": 29
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a function receives a collection as input that the test or specification can supply as empty, guard the empty case explicitly and return the same data unchanged before any indexing or sampling operation that depends on the collection's length, because calling a random index or array selector on an empty collection raises a domain error that no random seed or downstream logic can prevent.",
+      "category": "pytest:ValueError",
+      "cycle": 48
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When a test verifies a boundary or edge-case condition described in its docstring, construct input data or mock predictions that produce exactly that boundary condition (e.g. a precise tie in vote counts, an exact threshold value), and assert the documented outcome, because testing with data that does not actually trigger the edge case verifies only the default path and cannot distinguish a correct implementation from one that handles the boundary differently.",
+      "category": "audit:test_fits_code",
+      "cycle": 53
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When describing what an approach, method or result does, use a neutral descriptive verb (e.g. \"opiera się na\", \"wykorzystuje\", \" Zakłada\"), never \"pokazuje\" or a synonym that asserts the result as proven, because in academic Polish \"pokazuje\" implies the finding is established and definitive, which overstates what a single method or experiment can warrant.",
+      "category": "author",
+      "cycle": 9
+    },
+    {
+      "agent": "seed_coder_module_coder",
+      "rule": "When implementing a function whose planned interface describes an algorithm with a specific iteration direction, matching strategy, or tie-breaking convention, follow that described procedure exactly as written in the specification rather than substituting a variant that produces similar results in simple cases, because the planned semantics define correctness and a substitution silently changes behaviour under ambiguous or edge-case inputs that the current tests do not cover.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 20
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When writing a Polish thesis, use only established Polish equivalents for technical terms and never reproduce English phrases, parenthetical English annotations, or italicised English proper names that add no irreplaceable precision beyond the Polish term, because the reader expects a coherent Polish text and unnecessary English fragments signal poor stylistic discipline.",
+      "category": "author",
+      "cycle": 2
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When writing a degree thesis (inżynierska, magisterska), use the term \"rozdział\" for chapters and their subdivisions, because in a thesis the structural units are called rozdziały — only articles use \"sekcja\"; the distinction follows from the thesis type stated in the prompt.",
+      "category": "author",
+      "cycle": 5
+    }
+  ],
+  "compactions": [
+    {
+      "agent": "seed_coder_module_coder",
+      "cycle": 1,
+      "rules_consolidated_count": 4,
+      "consolidated_rules": [
+        "When a docstring or specification describes how each individual item is processed (e.g., per-anomaly duration check, per-sample statistic), implement that logic per-item rather than adding a bulk pre-filter or shortcut that changes the processing granularity, because the contract defines item-level semantics and a bulk guard silently alters what the function does even if edge-case tests still pass.",
+        "When a function computes a summary statistic (e.g. majority vote, aggregate, threshold) that is compared per-item, apply the statistic to the full dataset or the full intended window rather than to a pre-trimmed or filtered subset, because trimming or filtering before the aggregation changes the computed statistic and silently alters every downstream decision that reads it.",
+        "When a function receives a collection as input that the test or specification can supply as empty, guard the empty case explicitly and return the same data unchanged before any indexing or sampling operation that depends on the collection's length, because calling a random index or array selector on an empty collection raises a domain error that no random seed or downstream logic can prevent.",
+        "When implementing a function whose planned interface describes an algorithm with a specific iteration direction, matching strategy, or tie-breaking convention, follow that described procedure exactly as written in the specification rather than substituting a variant that produces similar results in simple cases, because the planned semantics define correctness and a substitution silently changes behaviour under ambiguous or edge-case inputs that the current tests do not cover."
+      ],
+      "dropped_ineffective": [],
+      "invariants": [
+        "When the specification or docstring describes a specific algorithmic procedure (iteration order, matching strategy, tie-breaking, per-item processing), implement that procedure exactly rather than substituting a variant or bulk shortcut that only matches in simple cases, because the planned semantics define correctness under edge-case inputs that current tests may not cover.",
+        "When computing a summary statistic that drives per-item decisions, apply the statistic to the full intended dataset or window rather than a pre-filtered or trimmed subset, because altering the aggregation input silently changes every downstream decision.",
+        "When a function receives a collection that tests or callers can supply as empty, guard the empty case explicitly and return early before any indexing, sampling or length-dependent operation, because no seed or downstream logic can prevent a domain error on an empty collection."
+      ]
     }
   ]
 }

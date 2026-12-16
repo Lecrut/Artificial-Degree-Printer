@@ -62,7 +62,8 @@ def test_the_experiment_time_limit_reaches_planner_and_coder() -> None:
         execute_workspace_experiment,
     )
 
-    assert inspect.signature(execute_workspace_experiment).parameters["timeout"].default == EXPERIMENT_TIMEOUT_S
+    # §LXXIII.7: the limit follows the mode: the full run `EXPERIMENT_TIMEOUT_S`, the smoke run a fifth of it.
+    assert inspect.signature(execute_workspace_experiment).parameters["timeout"].default is None and EXPERIMENT_TIMEOUT_S == 300
     assert "experiment_time_limit_s" in inspect.getsource(planning) and "time_limit_s" in inspect.getsource(context)
     planners = [Path(f"adk/agents/planning/{md}.md").read_text(encoding="utf-8") for md in ("plan_outline", "plan_module")]
     coder = Path("adk/agents/building/seed_coder.md").read_text(encoding="utf-8")

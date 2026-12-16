@@ -213,14 +213,18 @@ class SpecGateMixin:
         if changed:
             save(h, self.hypergraph_path)
 
-    def _record_data_produced(self) -> None:
-        """The experiment just wrote its results: remember which code produced them (Φ_R freshness)."""
+    def _record_data_produced(self, full: bool = True) -> None:
+        """The experiment just wrote its results: remember which code produced them (Φ_R freshness). A smoke run's are
+        `impl`: what cites results waits in ≺ for the full run, no chapter goes back for their values (§LXXIII.7)."""
         h = self._project_h()
         if h is None or "R:run" not in h.edges:
             return
         h.edges["R:run"].fingerprint = run_fingerprint(self.workspace_dir, h)
         save(h, self.hypergraph_path)
-        self.logger.log_event("DATA_PRODUCED", fingerprint=h.edges["R:run"].fingerprint)
+        self.logger.log_event("DATA_PRODUCED", fingerprint=h.edges["R:run"].fingerprint, mode="full" if full else "smoke")
+        if not full:
+            self._mark_results("impl", "SMOKE_RUN")
+            return
         if (plots := h.plots()) and h.set_figures(plots, drawn_figures(self.workspace_dir)):
             save(h, self.hypergraph_path)  # the figures the plots module drew, its outputs in H (§LXX)
         for vertex, role in h.edges["R:run"].members.items():
@@ -292,11 +296,14 @@ class SpecGateMixin:
         again by the harness (running the experiment is not an edit — D3)."""
         h = self._project_h()
         run = h.edges.get("R:run") if h else None
-        if run is None or run.fingerprint is None or run.fingerprint == run_fingerprint(self.workspace_dir, h):
+        if run is None or run.fingerprint is None:
             return
-        self.logger.log_event("DATA_STALE", produced_by=run.fingerprint)
-        self._mark_results("stale", "DATA_STALE")
-        self._refresh_experiment_after_code(str(h.producer("R:run")))
+        if run.fingerprint != run_fingerprint(self.workspace_dir, h):
+            self.logger.log_event("DATA_STALE", produced_by=run.fingerprint)
+            self._mark_results("stale", "DATA_STALE")
+            self._refresh_experiment_after_code(str(h.producer("R:run")), full=True)
+            return
+        self._full_experiment_run(when_code_verified=False)  # results of a smoke run are not the thesis's either
 
     def _set_interface(self, h: Hypergraph, rel: str, source: str, blueprint: dict[str, Any] | None = None) -> dict[str, Any]:
         """The one way a module's planned interface changes once H exists (§LXVI H1): its text in H, σ computed from

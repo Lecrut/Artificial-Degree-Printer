@@ -9,6 +9,7 @@ from typing import Any
 
 from adk.core.models import ModelTier
 from adk.hypergraph import Hypergraph, build_from_plan, save
+from adk.hypergraph.factors import MIN_LEVELS, SMOKE, SUFFIX, design_factors, distinct_levels, smoke_override_problems
 from adk.hypergraph.oracles import is_stub
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.building.interface_view import interface_view
@@ -16,6 +17,21 @@ from adk.tools.verification.contract_check import stub_source
 
 
 CRITIC_NOTE_CHARS = 1500
+
+
+def factor_problems(source: str) -> list[str]:
+    """§LXXIII.7: the parameters module declares the design code can check: factors, each with `MIN_LEVELS` levels,
+    and the smaller workload of the smoke run. Whether the levels are well chosen (ends, neutral value, middle) is the
+    critics' judgment."""
+    factors = design_factors(source)
+    found = [
+        texts.few_levels(f"{key.upper()}{SUFFIX}", n, MIN_LEVELS)
+        for key, levels in factors.items() if (n := distinct_levels(levels)) < MIN_LEVELS
+    ] if factors else [texts.no_design_factor(SUFFIX, MIN_LEVELS)]
+    declared, wrong = smoke_override_problems(source)
+    if not declared or wrong:
+        found.append(texts.smoke_overrides_problem(SMOKE, SUFFIX, wrong))
+    return found
 
 
 def _is_proven_blocker(issue: dict[str, Any], targets: set[str]) -> bool:
@@ -94,6 +110,7 @@ class PlanSpecMixin:
             "review_history": history or [],
             "available_packages": plan_payload.get("available_packages"),
             "experiment_time_limit_s": plan_payload.get("experiment_time_limit_s"),
+            "smoke_time_limit_s": plan_payload.get("smoke_time_limit_s"),
             "existing_files": plan_payload.get("existing_files") or {},
         }, plan_targets(interfaces))
         blockers, warnings = verdict or ([], [])

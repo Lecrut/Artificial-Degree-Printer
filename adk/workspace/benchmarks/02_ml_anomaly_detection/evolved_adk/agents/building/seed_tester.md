@@ -49,6 +49,3 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When asserting that a count, label, or flag generated under a fractional rate matches that rate, derive the expected upper bound from the actual algorithm's semantics as documented in the interface's docstring (e.g. whether the fraction applies to timesteps, to windows, or to a post-filtering stage), because an assertion computed from a surface-level reading of the parameter name can exceed the real bound the implementation produces.

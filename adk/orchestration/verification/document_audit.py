@@ -47,6 +47,22 @@ def _chapter_of_pointer(workspace: Path, finding: str) -> int | None:
     return next((n for n, text in sorted(sections.items()) if pointer.group(0) in text), None)
 
 
+_CHAPTER_NAMED = re.compile(r"#ch(\d+)|\b(?:chapter|rozdzia[łl])\s+(\d+)", re.IGNORECASE)
+
+
+def chapters_of_findings(workspace: Path, findings: list[str]) -> set[int]:
+    """The chapters findings are about: the one whose text holds the pointer a finding starts with, or the one a
+    finding names (`thesis.md#ch3`, `Chapter 3`). A pointer in no chapter (an answer that was not saved) is none's."""
+    out: set[int] = set()
+    for finding in findings:
+        if _POINTER_AT_START.match(finding):
+            number = _chapter_of_pointer(workspace, finding)
+            out |= {number} if number is not None else set()
+        elif named := _CHAPTER_NAMED.search(finding):
+            out.add(int(named.group(1) or named.group(2)))
+    return out
+
+
 def _waits_for(finding: str, pending_files: list[str]) -> bool:
     """A pointer finding a later task may settle: it names a file still to be written, or a setting no code reads
     while some code is still to be written."""

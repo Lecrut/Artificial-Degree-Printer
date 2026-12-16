@@ -1,89 +1,63 @@
-"""Implements the tabular Q-Learning agent with configurable exploration strategies (fixed-epsilon, linearly decaying epsilon, optimistic initialization) and the Q-table update rule."""
+"""Implements the tabular Q-Learning agent with epsilon-greedy exploration, configurable learning rate, discount factor, and epsilon parameter, supporting both training and greedy evaluation modes."""
 import numpy as np
-from parameters import ALPHA, GAMMA, EPSILON_FIXED_VALUES, EPSILON_DECAY_START, EPSILON_DECAY_END, EPSILON_OPTIMISTIC_INIT, TRAINING_EPISODES, EXPLORATION_STRATEGIES
-from tic_tac_toe import EMPTY, BOARD_SIZE
+from typing import Callable
+from parameters import SEED_BASE, LEARNING_RATES_LEVELS, EPSILONS_LEVELS, GAMMAS_LEVELS
+DEFAULT_LEARNING_RATE: float = LEARNING_RATES_LEVELS[0]
+DEFAULT_EPSILON: float = EPSILONS_LEVELS[0]
+DEFAULT_GAMMA: float = GAMMAS_LEVELS[0]
 INITIAL_Q_VALUE: float = 0.0
 
 class QLearningAgent:
-    """Tabular Q-Learning agent for Tic-Tac-Toe with configurable exploration strategy (fixed-epsilon, linearly decaying epsilon, or optimistic initialization) and standard off-policy Q-table update."""
-    q_table: dict[tuple[tuple[int, ...], int], float]
+    """Tabular Q-Learning agent with epsilon-greedy exploration strategy. Maintains a Q-table mapping (state, action) pairs to estimated future discounted rewards, where state is a tuple of nine integers representing the tic-tac-toe board (each cell is 0, 1, or 2). Supports configurable learning rate, discount factor, and epsilon for exploration-exploitation trade-off. Two operational modes: training (epsilon-greedy action selection with Q-table updates) and evaluation (greedy action selection without exploration). Valid actions are supplied by the caller."""
+    learning_rate: float
+    epsilon: float
+    gamma: float
+    q_table: dict[tuple[tuple[int, ...], int], float] = {}
+    _rng: np.random.Generator
 
-    def __init__(self, strategy: str, seed: int=0) -> None:
-        """Initializes the Q-Learning agent.
-
-    Args:
-        strategy: Exploration strategy name.
-        seed: Seed for numpy random number generator.
-    """
-        if strategy not in EXPLORATION_STRATEGIES:
-            raise ValueError(f'Invalid strategy: {strategy}. Must be one of {EXPLORATION_STRATEGIES}')
-        self.strategy = strategy
-        self.rng = np.random.default_rng(seed)
+    def __init__(self, learning_rate: float=DEFAULT_LEARNING_RATE, epsilon: float=DEFAULT_EPSILON, gamma: float=DEFAULT_GAMMA, seed: int=SEED_BASE) -> None:
+        """Initializes the Q-Learning agent with the given hyperparameters and random seed. learning_rate: step size for Q-value updates in (0, 1]. epsilon: probability of random action selection in [0, 1]. gamma: discount factor for future rewards in [0, 1]. seed: integer seed for reproducible random action sampling; two agents constructed with the same seed and same action sequence will select identical actions. Sets q_table to an empty dictionary and initializes an internal numpy.random.Generator with the provided seed."""
+        self.learning_rate: float = learning_rate
+        self.epsilon: float = epsilon
+        self.gamma: float = gamma
         self.q_table: dict[tuple[tuple[int, ...], int], float] = {}
-        if strategy == 'fixed_epsilon':
-            self.current_epsilon: float = EPSILON_FIXED_VALUES[0]
-        elif strategy == 'decaying_epsilon':
-            self.current_epsilon: float = EPSILON_DECAY_START
-            self.step_counter: int = 0
+        self._rng: np.random.Generator = np.random.default_rng(seed)
+
+    def reset(self) -> None:
+        """Clears the Q-table, resetting all learned values to zero. Called at the beginning of a new training run. Does not alter hyperparameters or the random state."""
+        self.q_table = {}
+
+    def select_action(self, state: tuple[int, ...], valid_actions: list[int]) -> int:
+        """Selects an action for the given board state using the epsilon-greedy policy, restricted to the supplied valid_actions list. With probability epsilon, returns a uniformly random action chosen from valid_actions; with probability (1 - epsilon), returns the action among valid_actions that has the highest Q-value for the given state. When multiple actions tie for the highest Q-value, selects uniformly at random among the tied actions. If none of the valid actions have entries in the Q-table, all have implicit Q-value INITIAL_Q_VALUE and one is selected uniformly at random from valid_actions. The state parameter is a tuple of nine integers (each in {0, 1, 2}) representing the current board configuration. valid_actions is a list of integer action indices (each in [0, 8]) corresponding to legal (unoccupied) cells; the caller is responsible for providing a non-empty list. Returns an integer in [0, 8] drawn from valid_actions. This method uses the agent's internal RNG, so calls are reproducible given the same seed and sequence of calls."""
+        if self._rng.random() < self.epsilon:
+            return int(self._rng.choice(valid_actions))
+        q_values = [self.q_table.get((state, a), INITIAL_Q_VALUE) for a in valid_actions]
+        max_q = max(q_values)
+        best_actions = [valid_actions[i] for i in range(len(valid_actions)) if q_values[i] == max_q]
+        return int(self._rng.choice(best_actions))
+
+    def update(self, state: tuple[int, ...], action: int, reward: float, next_state: tuple[int, ...], done: bool) -> None:
+        """Performs a single Q-Learning update using the Bellman equation: Q(s,a) <- Q(s,a) + learning_rate * (reward + gamma * max_a' Q(next_state, a') - Q(s,a)) when done is False, or Q(s,a) <- Q(s,a) + learning_rate * (reward - Q(s,a)) when done is True. state and next_state are tuples of nine integers representing board configurations. action is an integer in [0, 8]. reward is a float. If (state, action) is not yet in the Q-table, the Q-value is initialized to INITIAL_Q_VALUE before the update. When computing the max over next_state actions in the non-terminal case, the agent iterates over all nine action indices (0 through 8) using their current Q-table values (defaulting to INITIAL_Q_VALUE if unvisited); this is an approximation that the environment's terminal-reward structure corrects. When done is True, the max over next_state actions is treated as 0 regardless of Q-table contents (terminal state). Modifies q_table in place. Returns None."""
+        key = (state, action)
+        current_q = self.q_table.get(key, INITIAL_Q_VALUE)
+        if done:
+            td_target = reward
         else:
-            self.current_epsilon: float = 0.0
-        if strategy == 'optimistic_init':
-            self.initial_q_value: float = EPSILON_OPTIMISTIC_INIT
-        else:
-            self.initial_q_value: float = INITIAL_Q_VALUE
+            max_next_q = max((self.q_table.get((next_state, a), INITIAL_Q_VALUE) for a in range(9)))
+            td_target = reward + self.gamma * max_next_q
+        self.q_table[key] = current_q + self.learning_rate * (td_target - current_q)
 
-    def select_action(self, observation: tuple[int, ...], current_player: int) -> int:
-        """Selects an action using the configured epsilon-greedy policy.
-
-Args:
-    observation: Current board state (tuple of 9 ints).
-    current_player: PLAYER_X or PLAYER_O.
-
-Returns:
-    A legal action as an integer in 0..8.
-"""
-        legal_moves = [i for i in range(BOARD_SIZE) if observation[i] == EMPTY]
-        if not legal_moves:
-            raise RuntimeError('No legal moves available for the given observation.')
-        if self.strategy == 'decaying_epsilon':
-            self.step_counter += 1
-            progress = min(1.0, self.step_counter / TRAINING_EPISODES)
-            self.current_epsilon = EPSILON_DECAY_START + progress * (EPSILON_DECAY_END - EPSILON_DECAY_START)
-        if self.rng.random() < self.current_epsilon:
-            return int(legal_moves[self.rng.integers(len(legal_moves))])
-        q_values = {a: self.q_table.get((observation, a), self.initial_q_value) for a in legal_moves}
-        max_q = max(q_values.values())
-        best_action = min((a for a in legal_moves if q_values[a] == max_q))
+    def greedy_policy(self, state: tuple[int, ...], valid_actions: list[int]) -> int:
+        """Returns the action with the highest Q-value among the supplied valid_actions for the specified board state, ignoring exploration. If none of the valid actions have entries in the Q-table, returns the action with the lowest index among valid_actions. When multiple actions tie for the highest Q-value, returns the one with the lowest action index. valid_actions is a list of integer action indices (each in [0, 8]) corresponding to legal moves; the caller is responsible for providing a non-empty list. Returns an integer drawn from valid_actions. Does not consume from the RNG; the result is deterministic."""
+        best_action: int = min(valid_actions)
+        max_q: float = self.q_table.get((state, best_action), INITIAL_Q_VALUE)
+        for a in valid_actions:
+            q = self.q_table.get((state, a), INITIAL_Q_VALUE)
+            if q > max_q:
+                max_q = q
+                best_action = a
         return best_action
 
-    def update(self, observation: tuple[int, ...], action: int, reward: float, next_observation: tuple[int, ...], done: bool) -> None:
-        """Performs the Q-Learning update Q(s,a) <- Q(s,a) + ALPHA * (reward + GAMMA * max_a' Q(s',a') - Q(s,a)).
-
-Args:
-    observation: The state before the action (tuple of 9 ints).
-    action: The taken integer move (0-8).
-    reward: The received float reward.
-    next_observation: The resulting board state (tuple of 9 ints).
-    done: Whether the episode has ended.
-"""
-        current_q = self.q_table.get((observation, action), self.initial_q_value)
-        if done:
-            max_next_q: float = 0.0
-        else:
-            max_next_q = self.initial_q_value
-            for i in range(BOARD_SIZE):
-                if next_observation[i] == EMPTY:
-                    q_val = self.q_table.get((next_observation, i), self.initial_q_value)
-                    if q_val > max_next_q:
-                        max_next_q = q_val
-        target: float = reward + GAMMA * max_next_q
-        new_q: float = current_q + ALPHA * (target - current_q)
-        self.q_table[observation, action] = new_q
-
-    def get_q_values(self) -> dict[tuple[tuple[int, ...], int], float]:
-        """Returns a copy of the internal Q-table as a dictionary.
-
-        Returns:
-            Shallow copy of the Q-table; empty dict if no Q-values learned yet.
-        """
-        return dict(self.q_table)
+    def greedy_policy_fn(self) -> Callable[[tuple[int, ...], list[int]], int]:
+        """Returns a callable that wraps greedy_policy, suitable for passing to evaluation functions that expect a policy function. The returned callable accepts a board state (tuple of nine ints) and a list of valid actions (list[int]) and returns an action (int) by delegating to self.greedy_policy. The callable is deterministic and does not use the agent's RNG."""
+        return self.greedy_policy

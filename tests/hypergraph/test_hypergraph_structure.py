@@ -136,6 +136,26 @@ def test_a_thesis_task_naming_no_single_chapter_updates_every_chapter_it_wrote(t
     assert h.vertices["thesis.md#ch1"].state == "verified" and h.vertices["thesis.md#ch2"].state == "spec"
 
 
+def test_a_failed_thesis_task_takes_back_only_the_chapters_its_findings_are_in(tmp_path: Path):
+    """01 of 15.12: the fix of the whole thesis failed on the writer's rejected answer (a pointer in no chapter: nothing
+    was saved), and its six verified chapters ended `drafted`. A finding about a chapter takes that one back."""
+    chapters = [{"index": 1, "title": "Wstęp", "focus": "cel"}, {"index": 2, "title": "Wyniki", "focus": "f1"}]
+    orch, _ = _planned(tmp_path, chapters)
+    (orch.workspace_dir / "thesis.md").write_text(
+        "## Rozdział 1: Wstęp\n\nTekst.\n\n## Rozdział 2: Wyniki\n\nF1: \\ref_csv{results.csv:a+f1:value}.\n", encoding="utf-8",
+    )
+    task = {"task_id": "Q1_THESIS", "target_node": "thesis.md", "description": "Fix thesis.md"}
+    orch._on_task_result(task, passed=True)
+    ghost = "\\ref_csv{results.csv:a+f1@strategy=x:value}: Row selector 'a+f1@strategy=x' not found in 'results.csv'."
+    orch._on_task_result(task, passed=False, findings=[ghost])
+    h = load(orch.hypergraph_path)
+    assert h.vertices["thesis.md#ch1"].state == h.vertices["thesis.md#ch2"].state == "verified"
+    in_text = "\\ref_csv{results.csv:a+f1:value}: Row selector 'a+f1' not found in 'results.csv'."
+    orch._on_task_result(task, passed=False, findings=[in_text, "thesis.md, Chapter 1 -- Letters of another script"])
+    h = load(orch.hypergraph_path)
+    assert h.vertices["thesis.md#ch1"].state == h.vertices["thesis.md#ch2"].state == "drafted"
+
+
 def test_the_bibliography_written_in_a_thesis_task_is_not_off_target(tmp_path: Path):
     orch, _ = _planned(tmp_path, [{"index": 1, "title": "Wstęp", "focus": "cel"}])
     orch._materialize_workspace_artifact(

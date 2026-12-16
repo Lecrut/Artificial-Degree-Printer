@@ -5,11 +5,12 @@ for how a mistake is bound to its place).
 This project records the redesign of 02 of 29.11: `data_generation.inject_anomalies` broke every run of the
 experiment and no repair helped (`FAILS_UNTIL_REDESIGN`); the redesign dropped it (`generate_dataset` returns the
 labels itself, `REDESIGNED_*`), and the experiment already written against the old design imported a name that was
-gone, so it has to start again from its new stub (REDESIGN_RESET)."""
+gone, so it is rewritten from itself against the new interface (REDESIGN_REWRITE, §LXXIII.6)."""
 
 from __future__ import annotations
 
 from adk.mocks import mistakes as m
+from adk.mocks.level_rows import LEVEL_ROWS
 
 ENTRYPOINT = "experiment_run.py:run_experiment"
 PLOTS = "plots_figure.py:generate_plots"
@@ -41,6 +42,8 @@ N_ESTIMATORS: int = 10
 RSD_QUANTILE: float = 0.7
 TRAIN_FRACTION: float = 0.5
 RANDOM_SEEDS: list[int] = [11, 23, 37, 41, 53]
+ZSCORE_THRESHOLD_LEVELS: list[float] = [2.0, 3.0, 4.0]
+SMOKE_OVERRIDES: dict = {}
 '''
 
 # The first design of 29.11: clean signals from `generate_dataset`, anomalies from `inject_anomalies`.
@@ -194,7 +197,7 @@ def run_experiment() -> None:
     """For every seed of `parameters.RANDOM_SEEDS` generates a dataset of `parameters.N_SAMPLES` samples, fits each
     detector of METHODS on the first `parameters.TRAIN_FRACTION` of it and judges it on the rest
     (`evaluation.evaluate`), and writes results.csv: one row per method and metric (`precision`, `recall`, `f1`), the
-    seeds aggregated (mean, std_dev, n_runs)."""
+    seeds aggregated (mean, std_dev, n_runs), and a row per level of `parameters.ZSCORE_THRESHOLD_LEVELS`."""
 '''
 
 _EXPERIMENT_LOOP = '''    found: dict[tuple[str, str], list[float]] = {{}}
@@ -209,15 +212,16 @@ _EXPERIMENT_LOOP = '''    found: dict[tuple[str, str], list[float]] = {{}}
         writer.writerow(["method", "metric", "value", "std_dev", "n_runs"])
         for (method, metric), values in found.items():
             writer.writerow([method, metric, statistics.mean(values), statistics.stdev(values), len(values)])
+    _add_level_rows(parameters.ZSCORE_THRESHOLD_LEVELS, "zscore_threshold")
 '''
 
 EXPERIMENT = _EXPERIMENT_HEAD.format(imports="generate_dataset, inject_anomalies") + _EXPERIMENT_LOOP.format(data=(
     "        clean = generate_dataset(parameters.N_SAMPLES, parameters.N_CHANNELS, seed)\n"
     "        X, y = inject_anomalies(clean, parameters.ANOMALY_RATE, seed)"
-))
+)) + LEVEL_ROWS
 EXPERIMENT_REDESIGNED = _EXPERIMENT_HEAD.format(imports="generate_dataset") + _EXPERIMENT_LOOP.format(
     data="        X, y = generate_dataset(parameters.N_SAMPLES, parameters.N_CHANNELS, seed)"
-)
+) + LEVEL_ROWS
 
 # 02 of 21.11: a row per seed with an extra `seed` column. Since §LXXII the harness averages it (RESULTS_NORMALIZED).
 EXPERIMENT_ROW_PER_SEED = _EXPERIMENT_HEAD.format(imports="generate_dataset") + '''    rows = []
@@ -231,7 +235,8 @@ EXPERIMENT_ROW_PER_SEED = _EXPERIMENT_HEAD.format(imports="generate_dataset") + 
         writer = csv.writer(handle)
         writer.writerow(["method", "metric", "value", "seed"])
         writer.writerows(rows)
-'''
+    _add_level_rows(parameters.ZSCORE_THRESHOLD_LEVELS, "zscore_threshold")
+''' + LEVEL_ROWS
 
 PLOTS_FIGURE = '''"""The F1 of both detectors, drawn from results.csv."""
 import os
@@ -481,7 +486,7 @@ EVIDENCE = {
     "module_fails_until_redesign": [
         ("data_failed", "Cannot take a larger sample than population"),
         ("event", "REDESIGN_APPLIED", "data_generation.py"),
-        ("event", "REDESIGN_RESET", "experiment_run.py"),
+        ("event", "REDESIGN_REWRITE", "experiment_run.py"),
     ],
     "experiment_imports_removed_name": [("rejected", "IMPORT_OUTSIDE_SPEC [experiment_run.py]: imports inject_anomalies")],
     "experiment_row_per_seed": [("event", "RESULTS_NORMALIZED", "the columns seed are repetitions: averaged")],  # §LXXII: no refusal

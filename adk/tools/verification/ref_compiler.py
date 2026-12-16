@@ -108,6 +108,16 @@ def _row_exists(reader: list[dict[str, Any]], selector: str) -> bool:
     )
 
 
+def _named_methods(row_selector: str, reader: list[dict[str, Any]]) -> list[str]:
+    """Rows of the methods a selector names anywhere but as its method, the selector's metric first."""
+    head, _, setting = row_selector.partition("@")
+    method, _, metric = head.partition("+")
+    words = {w.strip().lower() for w in re.split(r"[+@=;,]", setting) if w.strip()} - {method.strip().lower()}
+    rows = [r for r in reader if str(r.get("method") or "").strip().lower() in words and r.get("metric")]
+    rows.sort(key=lambda r: str(r.get("metric")).strip() != metric.strip())
+    return list(dict.fromkeys(row_key(r) for r in rows))[:2]
+
+
 def _lookup_csv_value(csv_file: Path, column_spec: str) -> tuple[bool, Any]:
     """Extract a CSV value by 'column' (latest row) or 'row_selector:column' (specific method/metric row or index)."""
     if not csv_file.is_file():
@@ -158,6 +168,10 @@ def _lookup_csv_value(csv_file: Path, column_spec: str) -> tuple[bool, Any]:
                 # chapters were written, and the writer was told only which pointers broke).
                 rows = [row_key(r) for r in reader if r.get("method") and r.get("metric")]
                 close = difflib.get_close_matches(row_selector, rows, n=3, cutoff=0.3)
+                # A method named elsewhere in the selector (01 of 15.12: `q_learning+win_rate@strategy=fixed_epsilon`,
+                # where `fixed_epsilon` is a method of the results): its row first, which spelling alone never found.
+                named = _named_methods(row_selector, reader)
+                close = list(dict.fromkeys([*named, *close]))[:4]
                 hint = f" Closest rows now: {', '.join(close)}." if close else (f" Rows now: {', '.join(rows[:6])}." if rows else "")
                 return False, f"Row selector '{row_selector}' not found in '{csv_file.name}'.{hint}"
             if col_name not in target_row:
