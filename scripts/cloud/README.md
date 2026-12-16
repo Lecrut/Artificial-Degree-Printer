@@ -28,7 +28,7 @@ Na końcu wypisze `NUXT_PUBLIC_GATEWAY=https://…` → do `viewer/.env`.
 1. Google Cloud console **projektu Firebase** → IAM → Service accounts → Create: `github-deploy`, rola **Firebase Hosting Admin** → Keys → Add key → JSON.
 2. GitHub → repo → Settings → Secrets and variables → Actions:
    - **Secrets**: `FIREBASE_SERVICE_ACCOUNT` = cała zawartość pliku JSON (potem plik usuń z dysku).
-   - **Variables** (wszystkie opcjonalne): `FIREBASE_API_KEY` (włącza logowanie), `GATEWAY_URL` (z kroku 3); projekt bierze się z klucza konta usługi.
+   - **Variables** (wszystkie opcjonalne): `FIREBASE_CONFIG` = cały `firebaseConfig` aplikacji Web skopiowany z konsoli (włącza logowanie; klucz prywatny w nim zatrzymuje deploy), `GATEWAY_URL` (z kroku 3); projekt bierze się z klucza konta usługi.
 3. Każdy push na `main` albo `cloud-runs` (także ten z maszyny przy wyłączaniu) wdraża viewer z historią obu gałęzi. Ręcznie: Actions → Deploy viewer → Run workflow.
 
 Lokalny `bun run deploy` dalej działa (wtedy `viewer/.env` jak w `viewer/.env.example`).
