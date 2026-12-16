@@ -44,7 +44,7 @@ function useOpenedCall(at: MaybeRefOrGetter<RunRef>, calls: ComputedRef<AgentCal
 export function useAgentCalls(at: MaybeRefOrGetter<RunRef>, liveStamp?: MaybeRefOrGetter<string | undefined>) {
   const { data, pending, error, refresh } = useFetch<AgentCallSummary[]>(() => callsApi(toValue(at)), { default: () => [], lazy: true })
   const agent = ref<string | null>(null)
-  const search = ref('')
+  const search = ref<string | null>('') // a clearable field sets null
   const focus = ref<CallsFocus | null>(null)
   const initialPending = computed(() => pending.value && !data.value.length)
 
@@ -56,7 +56,7 @@ export function useAgentCalls(at: MaybeRefOrGetter<RunRef>, liveStamp?: MaybeRef
 
   const agents = computed(() => [...new Set(data.value.map(c => c.agent))].sort())
   const calls = computed(() => {
-    const query = search.value.trim().toLowerCase()
+    const query = (search.value ?? '').trim().toLowerCase()
     const allowedSteps = focus.value?.steps.length ? new Set(focus.value.steps) : null
     return data.value.filter(c => (!allowedSteps || allowedSteps.has(c.step))
       && (!agent.value || c.agent === agent.value)

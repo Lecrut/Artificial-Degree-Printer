@@ -1,0 +1,39 @@
+# Maszyna w chmurze (GCP) i viewer za logowaniem
+
+Projekt: `viewer/ARCHITECTURE.md` §13a. Kolejność jednorazowej konfiguracji:
+
+## 1. Maszyna `adk` (Compute Engine, Ubuntu 24.04)
+Repo na gałęzi `cloud-runs`, `.venv` (uv, Python 3.13), `.env` z cabbage — jak w instrukcji startowej. Potem:
+```bash
+cd ~/Artificial-Degree-Printer && git pull origin main
+bash scripts/cloud/setup_vm.sh        # LFS, bun, build viewera, usługi adk-viewer i adk-save, cron bezczynności
+```
+Po każdej zmianie viewera w `main`: `git pull origin main && bash scripts/cloud/setup_vm.sh`.
+
+## 2. Firebase (projekt viewera)
+- Authentication → Sign-in method → **Email/Password**: włącz.
+- Authentication → Settings → **User actions**: odznacz **Enable create (sign-up)**.
+- Authentication → Users → **Add user** (konta zakłada tylko właściciel).
+- Project settings → Your apps → aplikacja Web (dodaj, jeśli nie ma) → `apiKey`, `authDomain`, `projectId` do `viewer/.env`.
+
+## 3. Bramka (Cloud Run) — w Cloud Shell projektu maszyny
+```bash
+gcloud config set project <ID projektu maszyny>
+gcloud compute scp --recurse --zone europe-central2-a adk:~/Artificial-Degree-Printer/scripts/cloud/gateway ~/gateway
+bash ~/gateway/deploy.sh <ID projektu Firebase>
+```
+Na końcu wypisze `NUXT_PUBLIC_GATEWAY=https://…` → do `viewer/.env`.
+
+## 4. Wdrożenie viewera — GitHub Actions, samo
+1. Google Cloud console **projektu Firebase** → IAM → Service accounts → Create: `github-deploy`, rola **Firebase Hosting Admin** → Keys → Add key → JSON.
+2. GitHub → repo → Settings → Secrets and variables → Actions:
+   - **Secrets**: `FIREBASE_SERVICE_ACCOUNT` = cała zawartość pliku JSON (potem plik usuń z dysku).
+   - **Variables**: `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `GATEWAY_URL` (z kroków 2 i 3).
+3. Każdy push na `main` albo `cloud-runs` (także ten z maszyny przy wyłączaniu) wdraża viewer z historią obu gałęzi. Ręcznie: Actions → Deploy viewer → Run workflow.
+
+Lokalny `bun run deploy` dalej działa (wtedy `viewer/.env` jak w `viewer/.env.example`).
+
+## Na co dzień
+- web.app → logowanie → **Na żywo** → **Włącz** maszynę → Uruchom / konsola / podgląd jak lokalnie.
+- Wyniki: przy każdym wyłączeniu maszyny (przycisk, bezczynność 30 min, limit 6 h) idą na `cloud-runs`, a po kilku minutach są w Historii na web.app (GitHub Actions). Lokalnie: `git fetch && git merge origin/cloud-runs`.
+- Bez viewera: SSH, `tmux`, `bash scripts/cloud/run_and_stop.sh <zadanie>`.

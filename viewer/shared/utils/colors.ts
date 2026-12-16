@@ -1,3 +1,4 @@
+import type { MachinePhase } from '../types/machine'
 import type { FlowKind } from '../types/flow'
 import type { EntryStatus } from '../types/timeline'
 import type { StateColor } from './states'
@@ -40,4 +41,11 @@ export const FLOW_KIND_COLOR: Record<FlowKind, StateColor> = {
   agent: 'primary',
   decision: 'warning',
   jump: 'grey',
+}
+
+const MACHINE: Record<MachinePhase, StateColor> = { unknown: 'grey', off: 'grey', starting: 'warning', ready: 'success', stopping: 'warning' }
+
+/** Color of the cloud VM's phase (§13a). */
+export function machineColor(phase: MachinePhase): StateColor {
+  return MACHINE[phase]
 }

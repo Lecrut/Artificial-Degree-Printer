@@ -32,16 +32,24 @@ async function answer(route: SnapshotRoute, packs: PackReader): Promise<Response
   }
 }
 
+/** Sends an API request the snapshot cannot answer to the cloud gateway (§13a). */
+export type Forward = (path: string, init?: RequestInit) => Promise<Response>
+
 /**
- * The deployed viewer has no server: every `/api/*` request (useFetch, $fetch) is answered from the snapshot.
- * ofetch calls `globalThis.fetch` on each request, so replacing it here reaches every composable unchanged.
+ * The deployed viewer: every `/api/*` request (useFetch, $fetch) the snapshot has is answered from it; the rest goes
+ * to the cloud gateway when there is one (`forward`), else 404. ofetch calls `globalThis.fetch` on each request,
+ * so replacing it here reaches every composable unchanged.
  */
-export function installFetchShim(packs: PackReader) {
+export function installFetchShim(packs: PackReader, forward: Forward | null) {
   const original = globalThis.fetch.bind(globalThis)
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), location.origin)
     if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) return original(input, init)
     const route = snapshotRoute(url.pathname, url.searchParams)
-    return route ? answer(route, packs) : notFound()
+    const path = url.pathname + url.search
+    // The results on disk live on the cloud VM: asked there while it runs, else none (the history must not fail).
+    if (route?.kind === 'empty' && forward) return forward(path, init).then(res => (res.ok ? res : json([])), () => json([]))
+    if (route) return answer(route, packs)
+    return forward ? forward(path, init) : notFound()
   }) as typeof fetch
 }

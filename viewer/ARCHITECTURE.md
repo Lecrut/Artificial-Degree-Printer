@@ -296,7 +296,7 @@ Nazwy komponentów nadaje Nuxt: katalog + plik, ze zdublowanym przedrostkiem zwi
 
 ## 13. Wersja wdrożona (Firebase Hosting, plan Spark)
 
-Ten sam viewer, zbudowany z `NUXT_PUBLIC_DEPLOYED=true`: tylko historia z gita, statyczne pliki, bez serwera i bez logowania (to tylko podgląd).
+Ten sam viewer, zbudowany z `NUXT_PUBLIC_DEPLOYED=true`: tylko historia z gita, statyczne pliki, bez serwera i bez logowania (to tylko podgląd). Z maszyną w chmurze i logowaniem: §13a.
 
 | Lokalnie | Wdrożony |
 |---|---|
@@ -307,4 +307,26 @@ Ten sam viewer, zbudowany z `NUXT_PUBLIC_DEPLOYED=true`: tylko historia z gita, 
 
 **Klient bez zmian.** `app/plugins/deployed.client.ts` (lokalnie nic nie robi) podmienia `globalThis.fetch` dla `/api/*` (`app/utils/snapshot/fetchShim.ts` + `packs.ts`): ofetch woła `globalThis.fetch` przy każdym zapytaniu, więc `useFetch`/`$fetch` we wszystkich composables dostają odpowiedzi z paczek (`snapshotRoute` w `shared/utils/snapshot.ts`, testy obok). Jedyny wyjątek: rysunki i PDF w `<img>`/`href` idą przez `useFileUrls` (adresy `blob:`).
 
-**Deploy robi tylko właściciel repo, ręcznie.** `viewer/.env` (poza repo, szablon `.env.example`) trzyma `FIREBASE_PROJECT_ID`. `bun run dev` w jednym terminalu, w drugim `bun run deploy` (snapshot → generate → `scripts/deploy.ts`: `firebase deploy --project <FIREBASE_PROJECT_ID> --only hosting`). Podgląd przed wysłaniem: `bunx firebase emulators:start --only hosting --project demo-viewer` (port 5000).
+**Deploy robi GitHub Actions** (od 16.12, `.github/workflows/deploy-viewer.yml`): po każdym pushu na `main` albo `cloud-runs` buduje viewer z `main`, a historię z obu gałęzi (`ADK_HISTORY_REFS=HEAD origin/cloud-runs` w `server/utils/history.ts`; lokalnie zmienna pusta = bieżąca gałąź), robi snapshot (paczki z poprzednich deployów w cache Actions), `generate:deployed` i `firebase deploy`. Sekret `FIREBASE_SERVICE_ACCOUNT` (konto usługi z rolą Firebase Hosting Admin) i zmienne `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `GATEWAY_URL` w ustawieniach repo.
+
+**Ręcznie nadal można** (np. podgląd przed pushem). `viewer/.env` (poza repo, szablon `.env.example`) trzyma `FIREBASE_PROJECT_ID`. `bun run dev` w jednym terminalu, w drugim `bun run deploy` (snapshot → generate → `scripts/deploy.ts`: `firebase deploy --project <FIREBASE_PROJECT_ID> --only hosting`). Podgląd przed wysłaniem: `bunx firebase emulators:start --only hosting --project demo-viewer` (port 5000).
+
+## 13a. Maszyna w chmurze (GCP) za logowaniem (od 16.12)
+
+Wersja wdrożona może dostać serwer: harness i serwer viewera (Nitro) działają na maszynie GCP, włączanej tylko na czas pracy. Bez konfiguracji (puste zmienne niżej) wdrożony viewer zostaje taki jak w §13.
+
+```
+przeglądarka ──(web.app: SPA + snapshot)──> historia jak w §13
+     │  token Firebase (Authorization albo ?token= dla strumienia)
+     ▼
+bramka (Cloud Run, scripts/cloud/gateway) ── sprawdza token, GET /vm, POST /vm/start|stop
+     │  /api/* przez sieć VPC (adres wewnętrzny, port 3100)
+     ▼
+maszyna `adk` (Compute Engine): Nitro (`adk-viewer.service`) + harness; bez otwartych portów poza SSH
+```
+
+- **Logowanie tylko w wersji wdrożonej** (`NUXT_PUBLIC_FIREBASE_*` przy `generate`): Firebase Auth, e-mail i hasło, reset hasła przez Firebase; rejestracji nie ma (wyłączona w konsoli Firebase, konta zakłada właściciel). Bez zalogowania cała strona kieruje na `/login` (`auth.global.ts`). Lokalnie nic się nie zmienia. Paczki snapshotu pozostają plikami statycznymi — logowanie chroni serwer, nie historię.
+- **Serwer jest, gdy jest bramka** (`NUXT_PUBLIC_GATEWAY`): `useHasServer()` = lokalnie albo wdrożony z bramką. Wtedy wracają Na żywo, Przepływ, wznawianie i recenzja pracy; shim (`fetchShim.ts`) odpowiada z paczek na to, co ma snapshot, a resztę `/api/*` wysyła do bramki z tokenem. „Wyniki na dysku” pochodzą z maszyny, gdy działa (wyłączona = pusto, historia się nie psuje). Przebiegi z chmury trafiają do Historii dopiero po merge `cloud-runs` i `bun run deploy`. Strumień na żywo idzie wprost do bramki z `?token=` (EventSource nie wysyła nagłówków).
+- **Maszyna** (`LiveMachineCard` na Na żywo): stan i przyciski Włącz/Wyłącz (`useMachine`, `GET /vm`); `ready` = serwer viewera na maszynie odpowiada.
+- **Zapis wyników = wyłączenie maszyny.** `adk-save.service` przy każdym zamknięciu systemu (przycisk, `shutdown` po przebiegu, bezczynność, limit czasu maszyny) commituje `adk/workspace/benchmarks` i `experiments` na gałąź `cloud-runs` i ją wypycha. Serwer viewera dalej tylko czyta (§3.7). Bezczynność: `idle_shutdown.sh` (cron) wyłącza po 30 min bez `main.py`, bez SSH i bez otwartego połączenia z viewerem.
+- **Instalacja:** maszyna — `scripts/cloud/setup_vm.sh`; bramka — `scripts/cloud/gateway/deploy.sh` w Cloud Shell. Opis kroków: `scripts/cloud/README.md`.

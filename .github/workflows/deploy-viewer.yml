@@ -1,0 +1,62 @@
+# The deployed viewer (viewer/ARCHITECTURE.md §13) rebuilt after every push: the history of `main` and `cloud-runs`
+# (runs on the cloud VM) packed into the snapshot and sent to Firebase Hosting — no manual `bun run deploy`.
+# Repository settings → Secrets and variables → Actions:
+#   secret   FIREBASE_SERVICE_ACCOUNT  JSON key of a service account with the "Firebase Hosting Admin" role
+#   variables FIREBASE_PROJECT_ID, FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, GATEWAY_URL (the last three: §13a, may be empty)
+name: Deploy viewer
+
+on:
+  push:
+    branches: [main, cloud-runs]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-viewer
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          lfs: true
+      - name: Fetch the cloud runs
+        run: git fetch origin cloud-runs:refs/remotes/origin/cloud-runs || echo "no cloud-runs branch yet"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      # a commit never changes: runs packed by an earlier deploy are not read again
+      - uses: actions/cache@v4
+        with:
+          path: viewer/.snapshot
+          key: snapshot-${{ github.run_id }}
+          restore-keys: snapshot-
+      - name: Install
+        working-directory: viewer
+        run: bun install --frozen-lockfile
+      - name: Snapshot
+        working-directory: viewer
+        env:
+          ADK_HISTORY_REFS: HEAD origin/cloud-runs
+        run: |
+          bun run dev > dev.log 2>&1 &
+          for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:3100/api/history && break; sleep 5; done
+          bun run snapshot || { cat dev.log; exit 1; }
+      - name: Generate and deploy
+        working-directory: viewer
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          NUXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_API_KEY && vars.FIREBASE_PROJECT_ID || '' }}
+          NUXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          NUXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+          NUXT_PUBLIC_GATEWAY: ${{ vars.GATEWAY_URL }}
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: |
+          printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          bun run generate:deployed
+          bun scripts/deploy.ts

@@ -269,6 +269,8 @@ class RoutingMixin:
                     rel = cand.resolve().relative_to(ws).as_posix()
                 except ValueError:
                     rel = None  # site-packages / stdlib frames are not workspace files
+            elif re.match(r"[A-Za-z]:/", cand.as_posix()):
+                rel = None  # a Windows path read on another system (Linux: not absolute): never this workspace
             else:
                 rel = cand.as_posix()
                 if rel not in known and "/" in rel and not (self.workspace_dir / rel).is_file():

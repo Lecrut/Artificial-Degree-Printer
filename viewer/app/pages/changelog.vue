@@ -4,8 +4,8 @@ import { changelogDays } from '#shared/utils/changelogDays'
 import { labels } from '~/utils/labels'
 
 const { data, pending, error, refresh } = useChangelog()
-const search = ref('')
-const days = computed(() => changelogDays(data.value, search.value))
+const search = ref<string | null>('') // a clearable field sets null
+const days = computed(() => changelogDays(data.value, search.value ?? ''))
 </script>
 
 <template>

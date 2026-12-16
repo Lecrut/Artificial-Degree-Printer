@@ -159,7 +159,7 @@ def _test_diff(rel: str, seen: dict[str, Any], h: Hypergraph) -> list[Violation]
 def planned_module_for_test(h: Hypergraph, rel: str) -> str | None:
     """The planned module an unplanned test file tests: `tests/test_<stem>.py` for a module named `<stem>.py`."""
     stem = Path(rel).stem.removeprefix("test_").removesuffix("_test")
-    return next((e.id.removeprefix("I:") for e in h.edges.values() if e.type == "I" and Path(e.id).stem == stem), None)
+    return next((e.id.removeprefix("I:") for e in h.edges.values() if e.type == "I" and Path(e.id.removeprefix("I:")).stem == stem), None)
 
 
 def helper_importers(h: Hypergraph, observed: dict[str, dict[str, Any] | None], rel: str) -> list[str]:

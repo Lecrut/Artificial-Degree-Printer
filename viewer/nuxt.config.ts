@@ -17,7 +17,8 @@ export default defineNuxtConfig({
   },
   typescript: { strict: true },
   // NUXT_PUBLIC_DEPLOYED=true at `nuxt generate` builds the deployed viewer (§13): history from the snapshot, no live view.
-  runtimeConfig: { public: { deployed: false } },
+  // With NUXT_PUBLIC_FIREBASE_* it asks for a login, with NUXT_PUBLIC_GATEWAY it reaches the cloud VM (§13a).
+  runtimeConfig: { public: { deployed: false, gateway: '', firebase: { apiKey: '', authDomain: '', projectId: '' } } },
   app: {
     head: {
       title: 'ADK Viewer',

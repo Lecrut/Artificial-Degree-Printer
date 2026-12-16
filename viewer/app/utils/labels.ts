@@ -12,6 +12,7 @@ import { navLabels } from './labelParts/nav'
 import { flowLabels } from './labelParts/flow'
 import { experimentLabels } from './labelParts/experiment'
 import { filesLabels } from './labelParts/files'
+import { cloudLabels } from './labelParts/cloud'
 
 // Every text of the interface (ARCHITECTURE.md §3.6).
 export const labels = {
@@ -88,6 +89,7 @@ export const labels = {
   agents: agentsLabels,
   live: liveLabels,
   launch: launchLabels,
+  cloud: cloudLabels,
   changelog: changelogLabels,
   thesis: thesisLabels,
   graph: graphLabels,

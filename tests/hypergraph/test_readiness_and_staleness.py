@@ -32,7 +32,7 @@ def _tasks(*pairs):
 def test_a_code_change_after_the_experiment_makes_the_results_stale_and_reruns_them(tmp_path: Path):
     orch = _spec_orch(tmp_path)
     runs: list[str] = []
-    orch._refresh_experiment_after_code = lambda node, full=False: runs.append(node)
+    orch._refresh_experiment_after_code = lambda node, **_: runs.append(node)
     orch._record_data_produced()
     assert load(orch.hypergraph_path).edges["R:run"].fingerprint
     orch._ensure_fresh_results()

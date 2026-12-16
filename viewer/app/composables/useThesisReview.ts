@@ -8,13 +8,13 @@ const message = (e: unknown) => (e as { statusMessage?: string }).statusMessage 
 const byHand = (comments: readonly ThesisComment[]) => comments.filter(c => !c.source)
 
 /** The review as stored: with a `key` a draft on the server (`/api/review/<key>`) shared by every component of that
- *  run; without one, or in the static snapshot, only in this component. A change shows at once; the drafts go to the
+ *  run; without one, or with no server (the static snapshot), only in this component. A change shows at once; the drafts go to the
  *  server one after another, so the last one stays. */
 function useReviewDraft(key: MaybeRefOrGetter<string | null>) {
   const drafts = useState<Record<string, ThesisReview>>('thesis-reviews', () => ({}))
   const local = ref<ThesisReview>(EMPTY_REVIEW)
-  const deployed = useDeployed()
-  const current = () => (deployed ? null : toValue(key))
+  const hasServer = useHasServer()
+  const current = () => (!hasServer ? null : toValue(key))
   const review = computed(() => {
     const k = current()
     return k ? drafts.value[k] ?? EMPTY_REVIEW : local.value

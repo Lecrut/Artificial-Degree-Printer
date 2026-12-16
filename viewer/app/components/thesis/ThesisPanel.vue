@@ -9,8 +9,8 @@ import { labels } from '~/utils/labels'
 // `active`: its tab is open — the general-comment box is a window footer and must go with the tab.
 const props = defineProps<{ at: RunRef, files: RunFiles, stamp?: unknown, commentsKey?: string | null, active: boolean }>()
 const { compiled, html, results, figures, pdf, pending, error, refresh, hasCompiled } = useThesis(() => props.at, () => props.files, () => props.stamp)
-const deployed = useDeployed()
-const key = computed(() => (deployed ? null : props.commentsKey ?? null))
+const hasServer = useHasServer()
+const key = computed(() => (!hasServer ? null : props.commentsKey ?? null))
 const { comments, add, update, remove } = useThesisReview(key)
 const textComments = computed(() => onText(comments.value))
 const textChanges = computed(() => changes(comments.value))

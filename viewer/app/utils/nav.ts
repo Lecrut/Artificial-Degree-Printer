@@ -6,7 +6,7 @@ export interface NavPage {
   icon: string
   title: string
   exact: boolean
-  /** Only on the computer running the harness; the deployed viewer has no such page. */
+  /** Needs a viewer server: locally, or deployed with the cloud gateway (§13a). */
   localOnly?: boolean
 }
 
@@ -19,5 +19,5 @@ export const NAV_PAGES: NavPage[] = [
   { to: '/live', icon: mdiPulse, title: labels.tabs.live, exact: false, localOnly: true },
 ]
 
-// Addresses the deployed viewer turns away (the old /launch opens the live page's panel).
+// Addresses turned away without a server (the old /launch opens the live page's panel).
 export const LOCAL_ONLY = ['/live', '/launch', '/flow']

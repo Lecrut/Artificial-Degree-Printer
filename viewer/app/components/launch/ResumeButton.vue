@@ -19,7 +19,7 @@ import { labels } from '~/utils/labels'
 // `apply`: the review bar's „Nanieś poprawki” — always shown, off until there is a review; a dialog without the file
 // and notes (they are in the bar).
 const props = defineProps<{ at: RunRef, snapshot?: Snapshot | null, compact?: boolean, here?: boolean, latex?: boolean, commentsKey?: string | null, apply?: boolean }>()
-const deployed = useDeployed()
+const hasServer = useHasServer()
 const going = useRunGoing()
 const open = ref(false)
 const provider = ref<LaunchProvider>('ollama')
@@ -57,7 +57,7 @@ async function resume() {
 </script>
 
 <template>
-  <span v-if="(key || experiment) && !deployed && !going" @click.stop>
+  <span v-if="(key || experiment) && hasServer && !going" @click.stop>
     <v-btn
       v-if="apply"
       :prepend-icon="mdiCheckAll"

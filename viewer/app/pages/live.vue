@@ -10,6 +10,8 @@ import { labels } from '~/utils/labels'
 const { task, events, hypergraph, queue, traceStamp, connected, loaded, failed, reconnect, summary, at } = useLiveRun()
 const { question, task: questionTask, sending, error: answerError, answer } = useHumanQuestion()
 const history = computed(() => humanExchanges(events.value))
+// The deployed viewer reaches the harness on the cloud VM: its card comes first (§13a).
+const cloud = useDeployed() && useHasServer()
 const running = computed(() => summary.value?.status === 'RUNNING')
 // „Eksportuj i wstrzymaj” once there is text to export: an empty thesis has nothing to download or correct.
 const written = computed(() => thesisWritten(events.value))
@@ -54,6 +56,7 @@ function showCalls(next: CallsFocus) {
         </v-btn-toggle>
       </template>
     </CommonPageHeader>
+    <LiveMachineCard v-if="cloud" />
     <LaunchPanel v-model="launchOpen" @started="side = 'console'" />
     <LaunchConsolePanel v-model="consoleOpen" />
     <LaunchQueuePanel v-model="queueOpen" />

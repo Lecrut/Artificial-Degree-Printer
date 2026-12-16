@@ -11,8 +11,16 @@ interface CommitLine {
   message: string
 }
 
+/** ADK_HISTORY_REFS (e.g. `HEAD origin/cloud-runs`, the automatic deploy, §13): the branches whose benchmark commits
+ *  the history shows, those that exist; unset = the checked-out branch. */
+async function historyRefs(): Promise<string[]> {
+  const wanted = (process.env.ADK_HISTORY_REFS ?? '').split(/\s+/).filter(Boolean)
+  const found = await Promise.all(wanted.map(async ref => ((await git(['rev-parse', '--verify', '--quiet', ref])) ? ref : null)))
+  return found.filter((ref): ref is string => !!ref)
+}
+
 async function benchmarkCommits(): Promise<CommitLine[]> {
-  const out = await git(['log', '--format=%H%x09%aI%x09%s', '--', BENCHMARKS_DIR])
+  const out = await git(['log', '--format=%H%x09%aI%x09%s', ...await historyRefs(), '--', BENCHMARKS_DIR])
   return (out ?? '').split('\n').filter(Boolean).map((line) => {
     const [sha = '', date = '', ...message] = line.split('\t')
     return { sha, date, message: message.join('\t') }

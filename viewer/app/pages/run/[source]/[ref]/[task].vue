@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { mdiChartTimelineVariant, mdiFileCodeOutline, mdiFileDocumentOutline, mdiGraphOutline, mdiRobotOutline } from '@mdi/js'
+import { mdiAccountQuestionOutline, mdiChartTimelineVariant, mdiFileCodeOutline, mdiFileDocumentOutline, mdiGraphOutline, mdiRobotOutline } from '@mdi/js'
 import type { CallsFocus } from '#shared/types/calls'
 import type { RunRef, SourceKind } from '#shared/types/run'
+import { humanExchanges } from '#shared/utils/human'
 import { commentsKey } from '#shared/utils/thesisComments'
 import { labels } from '~/utils/labels'
 
@@ -14,6 +15,8 @@ const at = computed<RunRef>(() => ({
 const { data: bundle, pending, error, refresh } = useRunBundle(at)
 provideRunGoing(() => bundle.value?.summary.status === 'RUNNING')
 const comments = computed(() => (bundle.value ? commentsKey(at.value.task, bundle.value.summary.started) : null))
+// The questions the harness asked the author stay with the run after it ends (live: the questions tab).
+const questions = computed(() => (bundle.value ? humanExchanges(bundle.value.events) : []))
 const tab = ref('timeline')
 const focusCalls = ref<CallsFocus | null>(null)
 
@@ -31,6 +34,9 @@ function showCalls(next: CallsFocus) {
       <RunHeader :summary="bundle.summary" :at="at" />
       <v-tabs v-model="tab" color="primary">
         <v-tab value="timeline" :prepend-icon="mdiChartTimelineVariant" :text="labels.tabs.timeline" />
+        <v-tab value="questions" :prepend-icon="mdiAccountQuestionOutline">
+          <v-badge :model-value="questions.length > 0" color="primary" :content="questions.length" inline>{{ labels.experiment.tab }}</v-badge>
+        </v-tab>
         <v-tab value="graph" :prepend-icon="mdiGraphOutline" :text="labels.tabs.graph" />
         <v-tab value="agents" :prepend-icon="mdiRobotOutline" :text="labels.tabs.agents" />
         <v-tab value="thesis" :prepend-icon="mdiFileDocumentOutline" :text="labels.tabs.thesis" />
@@ -39,6 +45,9 @@ function showCalls(next: CallsFocus) {
       <v-tabs-window v-model="tab">
         <v-tabs-window-item value="timeline">
           <TimelineRunTimeline :events="bundle.events" :at="at" @show-calls="showCalls" />
+        </v-tabs-window-item>
+        <v-tabs-window-item value="questions">
+          <RunQuestionHistory :history="questions" />
         </v-tabs-window-item>
         <v-tabs-window-item value="graph">
           <GraphHypergraphPanel v-if="bundle.hypergraph" :hypergraph="bundle.hypergraph" :events="bundle.events" :active="tab === 'graph'" :at="at" />
