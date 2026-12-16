@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { finishRequest, launchArgs, normalizeTasks, splitRuns, taskKey } from './launch'
+import { finishRequest, launchArgs, launchProviders, normalizeTasks, splitRuns, taskKey } from './launch'
 
 describe('launch', () => {
+  test('the cloud machine offers only the proxy and Gemini, the proxy first', () => {
+    expect(launchProviders(true)).toEqual(['cabbage', 'google'])
+    expect(launchProviders(false)[0]).toBe('ollama')
+  })
+
   test('tasks come out in suite order, without repeats and unknown keys', () => {
     expect(normalizeTasks(['2', '1', '2', 'x'])).toEqual(['1', '2'])
     expect(normalizeTasks([])).toEqual([])

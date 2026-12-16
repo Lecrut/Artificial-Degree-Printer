@@ -27,7 +27,6 @@ const bare = computed(() => PUBLIC_PATHS.includes(route.path))
         </NuxtLink>
       </v-app-bar-title>
       <template #append>
-        <NavAccountButton />
         <v-btn
           v-if="!bare && mdAndUp"
           :prepend-icon="mdiMagnify"
@@ -41,6 +40,7 @@ const bare = computed(() => PUBLIC_PATHS.includes(route.path))
           <template #append><v-chip size="x-small" variant="outlined">{{ labels.nav.shortcut }}</v-chip></template>
         </v-btn>
         <v-btn v-else-if="!bare" :icon="mdiMagnify" :title="labels.nav.search" @click="palette = true" />
+        <NavAccountButton />
       </template>
     </v-app-bar>
     <template v-if="!bare">

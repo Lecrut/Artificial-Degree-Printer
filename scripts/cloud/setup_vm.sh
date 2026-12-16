@@ -27,7 +27,7 @@ Wants=network-online.target
 [Service]
 User=$ME
 WorkingDirectory=$REPO/viewer
-Environment=HOST=0.0.0.0 PORT=3100 PATH=$HOME/.bun/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOST=0.0.0.0 PORT=3100 ADK_CLOUD=1 PATH=$HOME/.bun/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=$BUN .output/server/index.mjs
 Restart=always
 

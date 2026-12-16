@@ -17,10 +17,13 @@ const resumable = computed(() => Boolean(key.value || experiment.value))
 const busy = ref(false)
 const sent = ref(false)
 
+const { allowed, fallback } = useProviders()
+
 async function finishRun() {
   if (!resumable.value) return
   busy.value = true
-  const provider = (runProvider(props.events) ?? 'ollama') as LaunchProvider
+  const used = runProvider(props.events) as LaunchProvider | null
+  const provider = used && allowed.includes(used) ? used : fallback
   const target = key.value ? { tasks: [key.value] } : { tasks: [], experiment: experiment.value }
   sent.value = await finish({ ...target, provider, template: null, askHuman: false })
   busy.value = false

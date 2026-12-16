@@ -2,13 +2,14 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { LaunchRequest, LaunchStatus } from '#shared/types/live'
 import { EXPERIMENT_NAME } from '#shared/utils/experiment'
-import { LAUNCH_TASKS, normalizeTasks } from '#shared/utils/launch'
+import { LAUNCH_TASKS, launchProviders, normalizeTasks } from '#shared/utils/launch'
 import { feedbackDir, parseFeedback } from './authorFeedback'
 import { ownThesis, saveThesis } from './experiments'
 import { startLaunch } from './launcher'
 import { SNAPSHOT_FILE, resumeDir, resumeSlug } from './resumeSource'
 
-const PROVIDERS = new Set(['mock', 'ollama', 'cabbage', 'google'])
+// ADK_CLOUD=1 on the cloud machine (scripts/cloud/setup_vm.sh): a request for ollama or mock is refused there too.
+const PROVIDERS = new Set<string>(launchProviders(process.env.ADK_CLOUD === '1'))
 const TEMPLATES = new Set(['thesis_plodz', 'paper_ieee'])
 const SOURCES = new Set(['git', 'results', 'live'])
 const REF = /^(current|[0-9a-f]{7,40})$/

@@ -13,7 +13,7 @@ const emit = defineEmits<{ rename: [name: string], examples: [] }>()
 
 const s = labels.launch.sections
 const tasks = Object.entries(labels.launch.tasks).map(([value, title]) => ({ value, title }))
-const providers = Object.entries(labels.launch.providers).map(([value, title]) => ({ value, title }))
+const { items: providers } = useProviders()
 const templates = [{ value: null, title: labels.launch.autoTemplate }, { value: 'thesis_plodz', title: 'thesis_plodz' }, { value: 'paper_ieee', title: 'paper_ieee' }]
 const allSelected = computed(() => request.value.tasks.length === LAUNCH_TASKS.length)
 </script>
