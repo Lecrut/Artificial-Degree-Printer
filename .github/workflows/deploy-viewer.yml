@@ -2,7 +2,7 @@
 # (runs on the cloud VM) packed into the snapshot and sent to Firebase Hosting — no manual `bun run deploy`.
 # Repository settings → Secrets and variables → Actions:
 #   secret   FIREBASE_SERVICE_ACCOUNT  JSON key of a service account with the "Firebase Hosting Admin" role
-#   variables (all optional) FIREBASE_API_KEY (turns the login on, §13a), GATEWAY_URL (the cloud VM, §13a),
+#   variables (all optional; a secret of the same name works too) FIREBASE_API_KEY (turns the login on, §13a), GATEWAY_URL (the cloud VM, §13a),
 #            FIREBASE_PROJECT_ID / FIREBASE_AUTH_DOMAIN (default: the service account's project, <project>.firebaseapp.com)
 name: Deploy viewer
 
@@ -50,10 +50,10 @@ jobs:
       - name: Generate and deploy
         working-directory: viewer
         env:
-          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-          NUXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
-          NUXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
-          NUXT_PUBLIC_GATEWAY: ${{ vars.GATEWAY_URL }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID || secrets.FIREBASE_PROJECT_ID }}
+          NUXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY || secrets.FIREBASE_API_KEY }}
+          NUXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN || secrets.FIREBASE_AUTH_DOMAIN }}
+          NUXT_PUBLIC_GATEWAY: ${{ vars.GATEWAY_URL || secrets.GATEWAY_URL }}
           SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
         run: |
