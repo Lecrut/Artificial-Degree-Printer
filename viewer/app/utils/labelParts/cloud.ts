@@ -20,6 +20,8 @@ export const cloudLabels = {
   save: {
     button: 'Zapisz wyniki',
     message: 'Nazwa commita',
+    cancel: 'Anuluj',
+    close: 'Zamknij',
     hint: 'commit wyników z maszyny na gałąź cloud-runs i push',
     ok: 'Zapisane na gałęzi cloud-runs — za kilka minut w Historii.',
     failed: 'Zapis się nie udał — wyniki zostają na dysku maszyny. Wyjście gita:',

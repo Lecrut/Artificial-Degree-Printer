@@ -14,7 +14,7 @@ const link = (task: string) => runPage({ source: 'git', ref: props.commit.sha, t
 </script>
 
 <template>
-  <CommonHoverCard height="100%" class="cursor-pointer" :title="labels.history.dialog.hint" @click="emit('open')">
+  <CommonHoverCard height="100%" class="cursor-pointer" @click="emit('open')">
     <v-card-item :prepend-icon="mdiSourceCommit" :title="commit.message" :subtitle="`${formatDate(commit.date)} · ${commit.short}`">
       <template #append>
         <div class="d-flex flex-wrap justify-end ga-1">

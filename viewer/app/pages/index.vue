@@ -3,20 +3,22 @@ import { mdiHistory } from '@mdi/js'
 import { labels } from '~/utils/labels'
 
 const { commits, current } = useHistory()
-const { byCommit, info } = useChangelog()
+const { byCommit, info, refresh: refreshChangelog } = useChangelog()
+useHistoryUpdates(() => Promise.all([commits.refresh(), refreshChangelog()]), () => current.refresh())
 const dashboard = useHistoryDashboard(() => commits.data.value)
 const { preset, custom, tasks, statuses, filtered, kpis, trendTask, trendMetric, points, allTasks, allStatuses } = dashboard
 // „Wyniki na dysku” are the cloud VM's when the deployed viewer has one: they can be saved from here (§13a).
 const cloud = useDeployed() && useHasServer()
 const openedCommit = ref<number | null>(null)
+const currentOpen = ref(false)
 const auditOf = (sha: string) => byCommit.value.get(sha) ?? []
 </script>
 
 <template>
   <div class="d-flex flex-column ga-6">
     <CommonPageHeader :icon="mdiHistory" :title="labels.history.title" :subtitle="labels.history.subtitle" />
-    <CommonPageSkeleton v-if="commits.pending.value" :tiles="5" />
-    <CommonLoadError v-else-if="commits.error.value" @retry="commits.refresh()" />
+    <CommonPageSkeleton v-if="commits.pending.value && !commits.data.value.length" :tiles="5" />
+    <CommonLoadError v-else-if="commits.error.value && !commits.data.value.length" @retry="commits.refresh()" />
     <template v-else>
       <HistoryKpiTiles :kpis="kpis" />
       <HistoryFilters
@@ -39,8 +41,10 @@ const auditOf = (sha: string) => byCommit.value.get(sha) ?? []
             source="results"
             at="current"
             :tasks="current.data.value"
+            @open="currentOpen = true"
           />
           <CloudSaveResults v-if="cloud && current.data.value.length" class="mt-3" />
+          <HistoryCurrentDialog v-model="currentOpen" :tasks="current.data.value" :can-save="cloud" />
         </v-col>
       </v-row>
       <div class="d-flex align-center ga-3">
