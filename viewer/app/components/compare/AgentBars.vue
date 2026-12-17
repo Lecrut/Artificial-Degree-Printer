@@ -33,6 +33,6 @@ const height = computed(() => Math.max(240, 56 + agents.value.length * (14 * pro
         </v-btn-toggle>
       </template>
     </v-card-item>
-    <v-card-text><CommonChart :option="option" :height="height" /></v-card-text>
+    <v-card-text><LazyCommonChart :option="option" :height="height" /></v-card-text>
   </v-card>
 </template>

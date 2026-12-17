@@ -31,3 +31,11 @@ export function saveMessage(raw: unknown): string | null {
   const text = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : ''
   return text && text.length <= MAX_SAVE_MESSAGE ? text : null
 }
+
+/**
+ * Whether a gateway answer means the gateway itself is in trouble: overloaded (429), failing (500, 502, 504) or not
+ * reached at all (`null`). Its 503 is not: that is the gateway saying the machine is off.
+ */
+export function gatewayFailing(status: number | null): boolean {
+  return status === null || status === 429 || status === 500 || status === 502 || status === 504
+}

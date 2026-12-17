@@ -20,6 +20,6 @@ const option = computed(() => groupedBars(
 <template>
   <v-card>
     <v-card-item :title="labels.compare.tiers" :subtitle="labels.compare.tiersHint" :prepend-icon="mdiChip" />
-    <v-card-text><CommonChart :option="option" :height="Math.max(200, 80 + runs.length * 44)" /></v-card-text>
+    <v-card-text><LazyCommonChart :option="option" :height="Math.max(200, 80 + runs.length * 44)" /></v-card-text>
   </v-card>
 </template>
