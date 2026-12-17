@@ -50,7 +50,8 @@ function onClick(event: MouseEvent) {
 }
 function addFromSelection(text: string) {
   const s = selection.value
-  if (s) emit('add', replacing.value ? { section: s.section, passage: s.passage, comment: '', replacement: text } : { section: s.section, passage: s.passage, comment: text })
+  const at = s && { section: s.section, passage: s.passage, occurrence: s.occurrence }
+  if (at) emit('add', replacing.value ? { ...at, comment: '', replacement: text } : { ...at, comment: text })
   selection.value = null
   window.getSelection()?.removeAllRanges()
 }

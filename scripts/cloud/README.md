@@ -14,6 +14,7 @@ Po każdej zmianie viewera w `main`: `git pull origin main && bash scripts/cloud
 - Authentication → Sign-in method → **Email/Password**: włącz.
 - Authentication → Settings → **User actions**: odznacz **Enable create (sign-up)**.
 - Authentication → Users → **Add user** (konta zakłada tylko właściciel).
+- Authentication → **Templates** → **Password reset** → ołówek → **Customize action URL**: `https://<id projektu>.web.app/auth/action` (link z maila otwiera stronę viewera z nowym hasłem).
 - Project settings → Your apps → aplikacja Web (dodaj, jeśli nie ma) → `apiKey`, `authDomain`, `projectId` do `viewer/.env`.
 
 ## 3. Bramka (Cloud Run) — w Cloud Shell projektu maszyny
@@ -33,7 +34,16 @@ Na końcu wypisze `NUXT_PUBLIC_GATEWAY=https://…` → do `viewer/.env`.
 
 Lokalny `bun run deploy` dalej działa (wtedy `viewer/.env` jak w `viewer/.env.example`).
 
+## 5. Zapis wyników — dostęp do GitHuba z maszyny (jednorazowo)
+Bez tego push z maszyny się nie uda (do 16.12 nie udał się ani jeden). Na maszynie:
+```bash
+cd ~/Artificial-Degree-Printer
+git config credential.helper store
+git push origin HEAD:cloud-runs   # login: nazwa konta GitHub, hasło: fine-grained token (tylko to repo, Contents: Read and write)
+```
+Token zapisze się w `~/.git-credentials`, więc kolejne pushe (przycisk, wyłączenie) pójdą same. Sprawdzenie: przycisk **Zapisz wyniki** pokazuje wyjście gita; historia prób w `~/adk_save.log`.
+
 ## Na co dzień
 - web.app → logowanie → **Na żywo** → **Włącz** maszynę → Uruchom / konsola / podgląd jak lokalnie.
-- Wyniki: przy każdym wyłączeniu maszyny (przycisk, bezczynność 30 min, limit 6 h) idą na `cloud-runs`, a po kilku minutach są w Historii na web.app (GitHub Actions). Lokalnie: `git fetch && git merge origin/cloud-runs`.
+- Wyniki: przycisk **Zapisz wyniki** (karta maszyny na Na żywo, „Wyniki na dysku” w Historii) i przy każdym wyłączeniu maszyny (przycisk, bezczynność 30 min, limit 6 h) idą na `cloud-runs`, a po kilku minutach są w Historii na web.app (GitHub Actions). Lokalnie: `git fetch && git merge origin/cloud-runs`.
 - Bez viewera: SSH, `tmux`, `bash scripts/cloud/run_and_stop.sh <zadanie>`.

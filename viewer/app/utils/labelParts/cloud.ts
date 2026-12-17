@@ -1,26 +1,9 @@
 import type { MachinePhase } from '#shared/types/machine'
+import { authLabels } from './auth'
 
 // The login and the cloud VM of the deployed viewer (ARCHITECTURE.md §13a).
 export const cloudLabels = {
-  auth: {
-    title: 'Zaloguj się',
-    subtitle: 'Konto zakłada właściciel viewera.',
-    email: 'E-mail',
-    password: 'Hasło',
-    login: 'Zaloguj',
-    forgot: 'Nie pamiętam hasła',
-    emailFirst: 'Wpisz najpierw swój e-mail — wyślemy na niego link do zmiany hasła.',
-    resetSent: 'Jeśli to konto istnieje, link do zmiany hasła jest już w skrzynce.',
-    logout: 'Wyloguj',
-    errors: {
-      'auth/invalid-credential': 'Zły e-mail albo hasło.',
-      'auth/invalid-email': 'To nie wygląda na adres e-mail.',
-      'auth/user-disabled': 'To konto jest wyłączone.',
-      'auth/too-many-requests': 'Za dużo prób. Spróbuj za kilka minut albo zmień hasło.',
-      'auth/network-request-failed': 'Brak połączenia z Firebase.',
-      'other': 'Nie udało się. Spróbuj ponownie.',
-    } as Record<string, string>,
-  },
+  auth: authLabels,
   machine: {
     title: 'Maszyna w chmurze',
     phases: {
@@ -33,5 +16,14 @@ export const cloudLabels = {
     start: 'Włącz',
     stop: 'Wyłącz',
     stopConfirm: 'Wyłączyć maszynę? Trwający przebieg zostanie przerwany; to, co zrobił, trafi na gałąź cloud-runs.',
+  },
+  save: {
+    button: 'Zapisz wyniki',
+    message: 'Nazwa commita',
+    cancel: 'Anuluj',
+    close: 'Zamknij',
+    hint: 'commit wyników z maszyny na gałąź cloud-runs i push',
+    ok: 'Zapisane na gałęzi cloud-runs — za kilka minut w Historii.',
+    failed: 'Zapis się nie udał — wyniki zostają na dysku maszyny. Wyjście gita:',
   },
 }

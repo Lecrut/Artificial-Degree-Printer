@@ -78,6 +78,8 @@ export interface ThesisComment {
   /** `3.2`, or `3` for the opening of chapter 3, from the heading above the passage; '' for a general comment. */
   section: string
   passage: string
+  /** Which occurrence of the passage in the rendered thesis was selected (0 = the first; none = the first, older drafts). */
+  occurrence?: number
   comment: string
   /** A change of the text: what replaces the passage ('' deletes it). */
   replacement?: string

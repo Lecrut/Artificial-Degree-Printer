@@ -3,7 +3,7 @@ import { mdiChevronLeft, mdiChevronRight, mdiClose } from '@mdi/js'
 import { labels } from '~/utils/labels'
 
 // The one dialog shape of the viewer: an item of a list, with ← → to its neighbours and Esc to close.
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   position: number
   total: number
   title?: string
@@ -13,11 +13,13 @@ withDefaults(defineProps<{
   loading?: boolean
   maxWidth?: number
   minHeight?: string
-}>(), { title: '', subtitle: '', icon: undefined, color: 'primary', loading: false, maxWidth: 980, minHeight: '50vh' })
+  /** ← → for this dialog; false while a dialog opened over it takes them. */
+  keys?: boolean
+}>(), { title: '', subtitle: '', icon: undefined, color: 'primary', loading: false, maxWidth: 980, minHeight: '50vh', keys: true })
 const open = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ move: [delta: number] }>()
 
-useArrowKeys(open, { left: () => emit('move', -1), right: () => emit('move', 1) })
+useArrowKeys(() => open.value && props.keys, { left: () => emit('move', -1), right: () => emit('move', 1) })
 </script>
 
 <template>

@@ -1,6 +1,7 @@
 // The deployed viewer (ARCHITECTURE.md §13) has no server of its own: `/api/*` is answered from the snapshot's static
 // packs, and what they lack goes to the cloud gateway when there is one (§13a). Locally this does nothing.
 import { gatewayFetch } from '~/utils/cloud/session'
+import { setIndexRefresh } from '~/utils/snapshot/refresh'
 
 export default defineNuxtPlugin(async () => {
   if (!useDeployed()) return
@@ -9,5 +10,7 @@ export default defineNuxtPlugin(async () => {
     import('~/utils/snapshot/packs'),
     import('~/utils/snapshot/fetchShim'),
   ])
-  installFetchShim(packReader(), gateway ? (path, init) => gatewayFetch(gateway, path, init) : null)
+  const packs = packReader()
+  setIndexRefresh(packs.refreshIndex)
+  installFetchShim(packs, gateway ? (path, init) => gatewayFetch(gateway, path, init) : null)
 })

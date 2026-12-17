@@ -19,5 +19,6 @@ function confirmStop() {
       <v-progress-circular v-else indeterminate size="20" width="2" />
     </template>
     <div v-if="error" class="text-error text-body-2 mt-2">{{ error }}</div>
+    <CloudSaveResults v-if="phase === 'ready'" class="mt-3" />
   </v-alert>
 </template>

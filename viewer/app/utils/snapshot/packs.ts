@@ -12,6 +12,17 @@ export function packReader() {
 
   const index = () => pack<IndexPack>(INDEX_PACK)
 
+  /** The index read again (a deploy after the page opened, e.g. results pushed from the cloud VM); true when its
+   *  commits changed, and then the pages read the new one. `no-cache` asks the server, which answers 304 unchanged. */
+  async function refreshIndex(): Promise<boolean> {
+    const res = await fetch(packUrl(INDEX_PACK), { cache: 'no-cache' }).catch(() => null)
+    const next = res?.ok ? await res.json().catch(() => null) as IndexPack | null : null
+    const shas = (i: IndexPack | null) => i?.history.map(c => c.sha).join() ?? ''
+    if (!next || shas(next) === shas(await index())) return false
+    cache.set(INDEX_PACK, Promise.resolve(next))
+    return true
+  }
+
   /** The full sha of a commit named by any prefix of it (the addresses carry what the history gave). */
   async function commit(ref: string) {
     return (await index())?.history.find(c => c.sha.startsWith(ref)) ?? null
@@ -22,7 +33,7 @@ export function packReader() {
     return found ? pack<RunPack>(runPackKey(found.sha, task)) : null
   }
 
-  return { index, commit, run }
+  return { index, refreshIndex, commit, run }
 }
 
 export type PackReader = ReturnType<typeof packReader>

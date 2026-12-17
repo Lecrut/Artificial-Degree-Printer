@@ -1,6 +1,12 @@
-import type { LaunchRequest, LaunchTask } from '../types/live'
+import type { LaunchProvider, LaunchRequest, LaunchTask } from '../types/live'
 
 export const LAUNCH_TASKS: readonly LaunchTask[] = ['1', '2', '3', '4']
+
+/** Model providers a run may use, the default first. The cloud machine (ARCHITECTURE.md §13a) has no local models and
+ *  no mocks: only the university proxy and Gemini. */
+export function launchProviders(cloud: boolean): readonly LaunchProvider[] {
+  return cloud ? ['cabbage', 'google'] : ['ollama', 'cabbage', 'google', 'mock']
+}
 
 /** The chosen tasks in suite order, without repeats and unknown keys. */
 export function normalizeTasks(tasks: readonly string[]): LaunchTask[] {

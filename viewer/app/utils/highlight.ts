@@ -8,6 +8,8 @@ const ADDED_ATTR = 'data-added' // the author's words, not the thesis's: taken o
 export interface Pinned {
   id: string
   passage: string
+  /** Which occurrence of the passage in the thesis was selected (0 = the first; none in older drafts). */
+  occurrence?: number
   /** A change of the text: what follows the struck passage ('' only strikes it). */
   replacement?: string
 }
@@ -21,8 +23,36 @@ export function clearMarks(root: HTMLElement): void {
 
 const isSpace = (code: number) => code === 32 || (code >= 9 && code <= 13) || code === 160 || code === 0x202F || code === 0x2009
 
-/** Places the first occurrence of each passage (white space as one space); the ids placed. Not placed: the other
- *  view of pointers/values, a thesis rewritten since, or a passage overlapping one placed before it. */
+/** The thesis text the way passages are looked up: each run of white space one space, none at the start. */
+export const flatText = (text: string) => text.replace(/\s+/g, ' ').replace(/^ /, '')
+
+/** Where `passage` stands the `n`-th time in `text` (0 = the first), or -1. */
+export function nthIndex(text: string, passage: string, n: number): number {
+  let at = -1
+  for (let k = 0; k <= n; k++) {
+    at = text.indexOf(passage, at + 1)
+    if (at < 0) return -1
+  }
+  return at
+}
+
+/** Which occurrence of `passage` a selection starting `before` characters into the (flat) text is: the one at or
+ *  after that point. A passage repeated in the thesis was marked at its first occurrence, wherever it was selected. */
+export function occurrenceAt(text: string, passage: string, before: number): number {
+  let n = 0
+  for (let at = text.indexOf(passage); at >= 0 && at < before; at = text.indexOf(passage, at + 1)) n++
+  return n
+}
+
+/** The rendered thesis as text, without the author's added words (`<ins>`): what `markPassages` searches. */
+export function cleanText(root: Node): string {
+  const copy = root.cloneNode(true) as Element | DocumentFragment
+  copy.querySelectorAll(`[${ADDED_ATTR}]`).forEach(el => el.remove())
+  return copy.textContent ?? ''
+}
+
+/** Places each passage at the occurrence that was selected (white space as one space); the ids placed. Not placed: the
+ *  other view of pointers/values, a thesis rewritten since, or a passage overlapping one placed before it. */
 export function markPassages(root: HTMLElement, pinned: readonly Pinned[]): string[] {
   // The text of the thesis with each run of white space as one space, and where each of its characters came from.
   const nodes: Text[] = []
@@ -48,7 +78,7 @@ export function markPassages(root: HTMLElement, pinned: readonly Pinned[]): stri
   const found: { start: number, end: number, p: Pinned }[] = []
   for (const p of pinned) {
     const wanted = p.passage.replace(/\s+/g, ' ').trim()
-    const at = wanted ? text.indexOf(wanted) : -1
+    const at = wanted ? nthIndex(text, wanted, p.occurrence ?? 0) : -1
     if (at >= 0) found.push({ start: at, end: at + wanted.length - 1, p })
   }
   found.sort((a, b) => a.start - b.start)

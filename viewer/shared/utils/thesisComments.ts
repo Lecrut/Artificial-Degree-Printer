@@ -38,17 +38,19 @@ export function checkComments(raw: unknown): ThesisComment[] | null {
   return raw.flatMap((item) => {
     const c = item as Partial<ThesisComment> | null
     const section = String(c?.section ?? '').trim()
+    const n = c?.occurrence
+    const occurrence = Number.isInteger(n) && n! > 0 && n! < MAX_COMMENTS * 100 ? { occurrence: n } : {}
     if (typeof c?.replacement === 'string') {
       const passage = String(c.passage ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_CHANGE_CHARS)
       if (!/^\d+(?:\.\d+)?$/.test(section) || !passage) return []
       const replacement = c.replacement.replace(/\s+/g, ' ').trim().slice(0, MAX_CHANGE_CHARS)
       const source = c.source === 'latex' || c.source === 'markup' ? { source: c.source } : {}
-      return [{ id: String(c.id ?? '') || crypto.randomUUID(), section, passage, comment: '', replacement, ...source }]
+      return [{ id: String(c.id ?? '') || crypto.randomUUID(), section, passage, ...occurrence, comment: '', replacement, ...source }]
     }
     const comment = String(c?.comment ?? '').trim().slice(0, MAX_COMMENT_CHARS)
     if (!/^(?:\d+(?:\.\d+)?)?$/.test(section) || !comment) return []
     const passage = section ? String(c?.passage ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_PASSAGE_CHARS) : ''
-    return [{ id: String(c?.id ?? '') || crypto.randomUUID(), section, passage, comment }]
+    return [{ id: String(c?.id ?? '') || crypto.randomUUID(), section, passage, ...(passage ? occurrence : {}), comment }]
   }).slice(0, MAX_COMMENTS)
 }
 
