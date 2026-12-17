@@ -34,7 +34,7 @@ function open(index: number) {
     </v-card-item>
     <v-card-text>
       <div v-if="points.length > 1" class="d-flex align-end ga-6">
-        <CommonChart :option="option" :height="220" class="flex-grow-1" @pick="open" />
+        <LazyCommonChart :option="option" :height="220" class="flex-grow-1" @pick="open" />
         <div class="text-end">
           <CommonCountUp :value="last" :format="format" class="text-h3 font-weight-bold text-primary d-block" />
           <div class="text-caption text-medium-emphasis">{{ labels.history.latest }}</div>

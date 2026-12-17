@@ -8,4 +8,7 @@ export const navLabels = {
   noResults: 'Nic nie pasuje.',
   hint: '↑ ↓ wybór · Enter otwiera · Esc zamyka',
   compareThis: 'Porównaj',
+  offline: 'Brak internetu — pokazuję to, co już wczytane.',
+  online: 'Znowu online.',
+  gatewayDown: 'Serwer w chmurze nie odpowiada (przeciążony albo restartuje) — ponawiam w tle.',
 }

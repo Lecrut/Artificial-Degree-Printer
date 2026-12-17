@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultSaveMessage, gatewayUrl, machinePhase, saveMessage } from './machine'
+import { defaultSaveMessage, gatewayFailing, gatewayUrl, machinePhase, saveMessage } from './machine'
 
 describe('machinePhase', () => {
   it('tells off, starting, ready and stopping apart', () => {
@@ -30,5 +30,16 @@ describe('the commit name of „Zapisz wyniki”', () => {
     expect(saveMessage('   ')).toBeNull()
     expect(saveMessage(42)).toBeNull()
     expect(saveMessage('x'.repeat(201))).toBeNull()
+  })
+})
+
+describe('gatewayFailing', () => {
+  it('flags overload, server errors and no answer, not a machine that is off', () => {
+    expect(gatewayFailing(null)).toBe(true)
+    expect(gatewayFailing(429)).toBe(true)
+    expect(gatewayFailing(502)).toBe(true)
+    expect(gatewayFailing(503)).toBe(false)
+    expect(gatewayFailing(200)).toBe(false)
+    expect(gatewayFailing(401)).toBe(false)
   })
 })

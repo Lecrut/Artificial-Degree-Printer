@@ -1,4 +1,5 @@
-import { BENCHMARKS_DIR, git, gitBuffer } from '../repo'
+import { EXPERIMENT_NAME } from '#shared/utils/experiment'
+import { BENCHMARKS_DIR, EXPERIMENTS_DIR, git, gitBuffer } from '../repo'
 import { TASK_NAME, type RunSource } from './types'
 
 // A commit never changes: whatever was read from it is kept.
@@ -15,14 +16,18 @@ async function listTree(sha: string, path: string): Promise<string[]> {
   return out ? out.split('\n').filter(Boolean).sort() : []
 }
 
-/** The benchmark results as a commit recorded them. */
+/** The results as a commit recorded them: the benchmark tasks and the theses pasted in the viewer (experiments, told
+ *  apart by name as on disk), so a day's commit shows both. */
 export function gitSource(sha: string): RunSource {
-  const taskPath = (task: string, rel: string) => `${BENCHMARKS_DIR}/${task}/${rel}`.replace(/\/+$/, '')
+  const rootOf = (task: string) => (EXPERIMENT_NAME.test(task) ? EXPERIMENTS_DIR : BENCHMARKS_DIR)
+  const taskPath = (task: string, rel: string) => `${rootOf(task)}/${task}/${rel}`.replace(/\/+$/, '')
   return {
     kind: 'git',
     ref: sha,
     async listTasks() {
-      return (await listTree(sha, BENCHMARKS_DIR)).filter(name => TASK_NAME.test(name))
+      const tasks = (await listTree(sha, BENCHMARKS_DIR)).filter(name => TASK_NAME.test(name) && !EXPERIMENT_NAME.test(name))
+      const own = (await listTree(sha, EXPERIMENTS_DIR)).filter(name => EXPERIMENT_NAME.test(name))
+      return [...tasks, ...own]
     },
     readBytes: (task, rel) => read(sha, taskPath(task, rel)),
     async readText(task, rel) {

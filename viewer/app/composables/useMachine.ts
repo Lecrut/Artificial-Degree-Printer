@@ -1,6 +1,7 @@
 import type { MachineState } from '#shared/types/machine'
 import { machinePhase } from '#shared/utils/machine'
 import { gatewayFetch } from '~/utils/cloud/session'
+import { visibleInterval } from '~/utils/visibleInterval'
 
 const POLL_MS = 5000
 
@@ -9,7 +10,7 @@ async function failure(res: Response): Promise<string> {
   return body.statusMessage ?? `${res.status} ${res.statusText}`
 }
 
-/** The cloud VM through the gateway (ARCHITECTURE.md §13a): its phase, read every few seconds, and start / stop. */
+/** The cloud VM through the gateway (ARCHITECTURE.md §13a): its phase, read every few seconds while the tab is visible, and start / stop. */
 export function useMachine() {
   const gateway = useRuntimeConfig().public.gateway
   const state = ref<MachineState | null>(null)
@@ -38,12 +39,12 @@ export function useMachine() {
     busy.value = false
   }
 
-  let timer: ReturnType<typeof setInterval> | undefined
+  let stop: (() => void) | undefined
   onMounted(() => {
     void read()
-    timer = setInterval(read, POLL_MS)
+    stop = visibleInterval(() => void read(), POLL_MS)
   })
-  onBeforeUnmount(() => clearInterval(timer))
+  onBeforeUnmount(() => stop?.())
 
   return { state, phase, busy, error, start: () => act('start'), stop: () => act('stop') }
 }

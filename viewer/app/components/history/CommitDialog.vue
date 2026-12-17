@@ -40,11 +40,7 @@ const openedAudit = ref<number | null>(null)
     </template>
     <v-fade-transition mode="out-in">
       <div v-if="commit" :key="commit.sha" class="d-flex flex-column ga-6 py-2">
-        <v-row>
-          <v-col v-for="summary in commit.tasks" :key="summary.task" cols="12" md="6">
-            <HistoryCommitTask :summary="summary" :at="{ source: 'git', ref: commit.sha, task: summary.task }" />
-          </v-col>
-        </v-row>
+        <HistoryTaskCards :tasks="commit.tasks" source="git" :at="commit.sha" />
         <div v-if="entries.length">
           <div class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold mb-2">
             <v-icon :icon="mdiBookOpenPageVariantOutline" color="secondary" />{{ labels.history.auditAt }}

@@ -15,3 +15,9 @@ export function experimentName(title: string, now: Date): string {
   return `${now.toISOString().slice(0, 10)}_${words.join('-') || 'eksperyment'}`
 }
 
+
+/** The tasks of a commit or of the results on disk: the benchmarks first, then the theses pasted in the viewer — a
+ *  subsection of each history card (a day's commit holds both). */
+export function splitTasks<T extends { task: string }>(tasks: readonly T[]): { benchmarks: T[], own: T[] } {
+  return { benchmarks: tasks.filter(t => !EXPERIMENT_NAME.test(t.task)), own: tasks.filter(t => EXPERIMENT_NAME.test(t.task)) }
+}

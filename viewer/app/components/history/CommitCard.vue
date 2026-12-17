@@ -4,13 +4,11 @@ import type { AuditEntry, CommitInfo } from '#shared/types/changelog'
 import type { CommitSummary } from '#shared/types/run'
 import { formatDate } from '#shared/utils/format'
 import { labels } from '~/utils/labels'
-import { runPage } from '~/utils/runUrls'
 
 // A click on the card opens it larger (`HistoryCommitDialog`); a task row still goes straight to its run.
-const props = defineProps<{ commit: CommitSummary, info?: CommitInfo, audit: AuditEntry[] }>()
+defineProps<{ commit: CommitSummary, info?: CommitInfo, audit: AuditEntry[] }>()
 const emit = defineEmits<{ open: [] }>()
 const opened = ref<number | null>(null)
-const link = (task: string) => runPage({ source: 'git', ref: props.commit.sha, task })
 </script>
 
 <template>
@@ -24,9 +22,7 @@ const link = (task: string) => runPage({ source: 'git', ref: props.commit.sha, t
         </div>
       </template>
     </v-card-item>
-    <v-list density="compact" class="py-0 bg-transparent" @click.stop>
-      <HistoryTaskStatusRow v-for="summary in commit.tasks" :key="summary.task" :summary="summary" :to="link(summary.task)" />
-    </v-list>
+    <HistoryTaskRows :tasks="commit.tasks" source="git" :at="commit.sha" @click.stop />
     <template v-if="audit.length">
       <v-divider />
       <v-card-text class="d-flex flex-wrap align-center ga-1 py-3" @click.stop>

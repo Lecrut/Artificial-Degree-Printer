@@ -44,7 +44,7 @@ const charts = computed(() => CHARTS.map(chart => ({
       <v-col v-for="chart in charts" :key="chart.measure" cols="12" lg="6">
         <v-card>
           <v-card-item :title="chart.title" :prepend-icon="chart.icon" />
-          <v-card-text><CommonChart :option="chart.option" /></v-card-text>
+          <v-card-text><LazyCommonChart :option="chart.option" /></v-card-text>
         </v-card>
       </v-col>
     </v-row>

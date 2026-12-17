@@ -25,11 +25,7 @@ const open = defineModel<boolean>({ required: true })
       </v-card-item>
       <v-divider />
       <v-card-text>
-        <v-row>
-          <v-col v-for="summary in tasks" :key="summary.task" cols="12" md="6">
-            <HistoryCommitTask :summary="summary" :at="{ source: 'results', ref: 'current', task: summary.task }" />
-          </v-col>
-        </v-row>
+        <HistoryTaskCards :tasks="tasks" source="results" at="current" />
       </v-card-text>
     </v-card>
   </v-dialog>

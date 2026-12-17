@@ -23,4 +23,5 @@ export const historyLabels = {
   commits: 'Commity z wynikami benchmarków',
   empty: 'Brak commitów z wynikami benchmarków.',
   dialog: { open: 'Otwórz przebieg' },
+  own: 'Prace własne',
 }

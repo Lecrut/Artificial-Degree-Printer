@@ -69,7 +69,10 @@ async function proxy(req, res, url) {
   url.searchParams.delete('token')
   const headers = Object.fromEntries(PASSED_HEADERS.filter(h => req.headers[h]).map(h => [h, req.headers[h]]))
   const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : Readable.toWeb(req)
-  const upstream = await fetch(`http://${ip}:${VM_PORT}${url.pathname}${url.search}`, { method: req.method, headers, body, duplex: 'half' })
+  // a closed tab ends the upstream request too: an event stream would stay open on the VM otherwise
+  const abort = new AbortController()
+  res.on('close', () => abort.abort())
+  const upstream = await fetch(`http://${ip}:${VM_PORT}${url.pathname}${url.search}`, { method: req.method, headers, body, duplex: 'half', signal: abort.signal })
   // fetch has already decoded the body: its length and encoding no longer hold
   const out = Object.fromEntries([...upstream.headers].filter(([k]) => k !== 'content-encoding' && k !== 'content-length'))
   res.writeHead(upstream.status, out)

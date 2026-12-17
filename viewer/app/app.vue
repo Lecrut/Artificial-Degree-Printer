@@ -48,6 +48,7 @@ const bare = computed(() => isPublicPath(route.path))
       <NavBottomNav v-else />
       <NavCommandPalette />
     </template>
+    <NavConnectionSnackbar />
     <v-main>
       <v-container class="py-8 px-4 px-md-6" max-width="1680">
         <NuxtPage />
