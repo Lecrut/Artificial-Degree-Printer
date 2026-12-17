@@ -277,15 +277,15 @@ def compile_latex_to_pdf(tex_path: Path, output_pdf: Path | None = None) -> bool
     except OSError:
         pass
 
-    # 1. Primary: Tectonic (bundled in adk/bin/tectonic.exe or on PATH)
+    # 1. Primary: Tectonic (bundled adk/bin/tectonic.exe on Windows, else on PATH).
+    # The bundled .exe is in git, so on Linux it exists but cannot run: picking it there skipped PATH and every
+    # cloud PDF failed with no LaTeX error (17.12).
     repo_root = Path(__file__).resolve().parent.parent.parent
-    tectonic_bin = repo_root / "bin" / "tectonic.exe"
-    if not tectonic_bin.exists():
-        sys_tectonic = shutil.which("tectonic")
-        if sys_tectonic:
-            tectonic_bin = Path(sys_tectonic)
+    bundled = repo_root / "bin" / "tectonic.exe"
+    found = str(bundled) if os.name == "nt" and bundled.exists() else shutil.which("tectonic")
+    tectonic_bin = Path(found) if found else None
 
-    if tectonic_bin.exists():
+    if tectonic_bin:
         cache_dir = repo_root / "cache" / "tectonic"
         if not cache_dir.exists() and (repo_root.parent / "adk" / "cache" / "tectonic").exists():
             cache_dir = repo_root.parent / "adk" / "cache" / "tectonic"
@@ -339,7 +339,7 @@ def compile_latex_to_pdf(tex_path: Path, output_pdf: Path | None = None) -> bool
             except (subprocess.SubprocessError, OSError) as exc:
                 engine_log.append(f"{engine} invocation failed: {exc}")
 
-    if not tectonic_bin.exists() and not any(shutil.which(engine) for engine in ("xelatex", "pdflatex")):
+    if not tectonic_bin and not any(shutil.which(engine) for engine in ("xelatex", "pdflatex")):
         engine_log.append("No tectonic, xelatex, or pdflatex executable was found.")
     return _finish(False)
 
