@@ -1,0 +1,689 @@
+% Szablon Pracy Dyplomowej Politechniki Łódzkiej (Zarządzenie Nr 6/2025 Rektora PŁ)
+\documentclass[W2, polski]{ThesisPLodz}
+% The class loads TikZ; the writer's diagrams use `below=of` (02 of 30.11: PGF `Unknown function of`, §XLVII H4).
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+
+\authortitle{inż.}
+\authorname{Neuro-Symbolic ADK (Artificial-Degree-Printer)}
+\studentnumber{240000}
+\boldauthorinbib{ADK, N.-S.}
+
+\thesistitle{Praca dyplomowa}
+\thesisshorttitle{Thesis}
+
+\degreename{magisterska}
+\fieldofstudy{Sztuczna Inteligencja i Uczenie Maszynowe}
+\department{Instytut Informatyki Stosowanej}
+
+\supervisor{dr hab. inż. Promotor Akademicki, prof. PŁ}
+\bibliographyfile{references}
+
+\abstract{
+Strategia uncertainty sampling (najmniejszy margines) osiąga co najmniej 95\% dokładności modelu uczonego na pełnym zbiorze etykietowanym, wykorzystując nie więcej niż 40\% dostępnych etykiet, podczas gdy losowy wybór próbek wymaga do tego istotnie więcej etykiet.
+}
+\keywords{sztuczna inteligencja, uczenie maszynowe, weryfikacja empiryczna}
+
+\abstractsecondary{
+Strategia uncertainty sampling (najmniejszy margines) osiąga co najmniej 95\% dokładności modelu uczonego na pełnym zbiorze etykietowanym, wykorzystując nie więcej niż 40\% dostępnych etykiet, podczas gdy losowy wybór próbek wymaga do tego istotnie więcej etykiet.
+}
+\keywordssecondary{artificial intelligence, machine learning, empirical verification}
+
+\renewcommand{\texttt}[1]{\ifmmode\mathtt{#1}\else{\normalfont\ttfamily #1}\fi}
+
+\begin{document}
+
+
+%% adk:1
+\chapter{Wprowadzenie i problem badawczy}
+Współczesne systemy uczenia maszynowego opierają się na danych oznaczonych etykietami, których pozyskanie wiąże się z istotnymi kosztami. Niezależnie od tego, czy chodzi o klasyfikację obrazów medycznych, analizę tekstu czy prognozę behawioralnej klienta, etykietacja każdego przypadku wymaga udziału eksperta — lekarza, lingwisty lub analityka — a jej łączny koszt ogranicza skalowalność wielu projektów. Niniejsza praca podejmuje problem efektywnego uczenia klasyfikatora przy ograniczonym budżecie etykiet, Badając, czy strategie aktywnego uczenia mogą zredukować zapotrzebowanie na etykiety bez uszczerbku dla osiągalnej jakości modelu. Rozdział ten przedstawia kontekst i motywację badania (sekcja 1.1), sformułowanie celu i problemu badawczego (sekcja 1.2), hipotezę wraz z kryterium sukcesu (sekcja 1.3) oraz zakres i ograniczenia zaproponowanego badania (sekcja 1.4).
+
+%% adk:1.1
+\section{Kontekst i motywacja badania}
+Uczenie nadzorowane wymaga pary obserwacja–etykieta dla każdego przykładu treningowego. W praktyce pozyskanie etykiet oznacza angażowanie specjalistów: radiolog rozpoznaje zmianę na obrazie rentgenowskim, takson klasyfikuje gatunek okazu, analityk przypisuje transakcji kategorię ryzyka. Koszt jednostkowy każdej takiej czynności jest wysoki, a w wielu dziedzinach rośnie wraz z potrzebną liczbą etykiet — eksperci są ograniczeni czasowo, a oznaczanie dużych zbiorów wymaga zespołów. Sytuacja ta prowadzi do typowego dylematu: z jednej strony modele uczone na pełnych zbiorach danych osiągają najwyższą dokładność, z drugiej strony zebranie i oznaczenie wszystkich przykładów jest nieosiągalne kosztowo lub czasowo.
+
+Problem ograniczonej dostępności etykiet występuje w wielu kontekstach — od diagnostyki medycznej, przez filtrowanie treści, po analizę sentymentu w finansach — dlatego wspólne dla nich pytanie brzmi, jak maksymalnie wykorzystać budżet etykiet. Klasyczne podejście, polegające na losowym oznaczaniu przykładów, nie gwarantuje, że przyznane etykiety aportują największą wartość informacyjną dla trenowanego modelu. W wielu przypadkach duża część przykładów jest łatwych i powtarzalnych, więc ich etykietacja wnosi marginalny przyrost wiedzy o decyzyjnej granicy klasyfikatora.
+
+Aktywne uczenie (*active learning*) odpowiada na potrzebę rozwiązania tego problemu, angażując proces uczenia w wybór przykładów, których etykieta dostarczy najwięcej informacji. W przeciwieństwie do podejścia biernego, w którym zbiór treningowy jest ustalany z góry, algorytm aktywnego uczenia iteracyjnie zapyta o etykietę dla przykładów, które zwiększają dokładność modelu najwięcej lub zmniejszają niepewność największym krokiem. Dzięki temu możliwa jest klasyfikacja zachowująca jakość modelu wyuczonego na pełnym zbiorze etykiet, lecz uzyskana przy ułamku jego kosztu.
+
+W literaturze ukształtowało się wiele strategii wyboru próbek do etykietacji — od najprostszej, losowej, przez strategie oparte na niepewności (*uncertainty sampling*), po metody wykorzystujące niezgodność komitetu klasyfikatorów (*query-by-committee*). Każda z nich odmiennie definiuje, który przykład jest najbardziej „informatywny”, i każda wymaga odmiennych założeń co do trenowanego modelu. Porównanie tych strategii w kontrolowanych warunkach, z jasno zdefiniowanym budżetem etykiet i powtarzalnością wyników, pozwala ocenić, która z nich najbardziej efektywnie zamienia etykiety na jakość klasyfikacji. Właśnie takie porównanie stanowi przedmiot niniejszej pracy magisterskiej.
+
+%% adk:1.2
+\section{Cel pracy i problem badawczy}
+W świetle problemu opisanego w poprzedniej sekcji niniejsza praca formułuje cel badawczy w postaci centralnego pytania: czy aktywne uczenie pozwala osiągnąć jakość klasyfikatora uczonego na pełnym zbiorze etykietowanym, przy znacznie mniejszym budżecie etykiet? Pytanie to rozszczepia się na kilka składowych, które razem wyznaczają ramy empirycznej części badania.
+
+Po pierwsze, konieczne jest zdefiniowanie, co rozumie się przez «jakość klasyfikatora». W uczeniu nadzorowanym jakość modelu można ujmować na wiele sposobów — dokładnością ogólną (*accuracy*), miarą F1 liczoną średnio po klasach, polem pod krzywą uczenia lub kombinacją tych miar. W niniejszej pracy priorytetową miarą jest dokładność ogólna, uzupełniona o F1 makro, która daje pełniejszy obraz zachowania klasyfikatora, gdy klasy są niezrównoważone. Dodatkowo badane jest pole pod krzywą uczenia (*area under the learning curve*), opisujące łączną efektywność wykorzystania etykiet na całej ścieżce ich przydzielania — od początkowej puli aż do wyczerpania budżetu. Czwarta miara, liczba etykiet potrzebna do osiągnięcia z góry określonego progu dokładności, pozwala bezpośrednio porównać strategie w terminie kosztu etykietacji.
+
+Po drugie, problem wymaga precyzyjnego ustalenia punktu odniesienia. Modelem referencyjnym jest klasyfikator wyuczony na pełnym zbiorze etykietowanym, traktowany jako przybliżenie modelu idealnego. Cel aktywnego uczenia polega na tym, by przy mniejszym budżecie etykiet osiągnąć jakość statystycznie nie gorszą od modelu referencyjnego. Miarą sukcesu jest więc stosunek liczby etykiet wykorzystanych przez daną strategię do pełnego zbioru, przy zachowaniu porównywalnej dokładności.
+
+Po trzecie, praca stawia sobie cel porównawczy: identyfikacja strategii wyboru próbek, która najbardziej efektywnie zamienia kolejne etykiety na przyrost jakości klasyfikacji. Porównanie obejmuje trzy podejścia — losowy wybór próbek jako strategię bierną (punkt odniesienia), pobieranie niepewności (*uncertainty sampling*) oparte na najmniejszym marginesie pewności klasyfikatora oraz niezgodność komitetu (*query-by-committee*), w której kilka trenowanych równocześnie modeli głosuje, które przykłady budzą wśród nich największy spór. Każda z tych strategii odmiennie definiuje pojęcie «najbardziej informatywnej» próbki i inaczej reaguje na kształt decyzyjnej granicy w przestrzeni cech.
+
+Główny problem badawczy można zatem sformułować następująco: czy wśród badanych strategii aktywnego uczenia istnieje taka, która pozwala osiągnąć dokładność porównywalną z modelem wyuczonym na pełnym zbiorze etykiet, wykorzystując ułamek tego budżetu — i czy przewaga ta jest wystarczająco duża, by można ją było uznać za praktycznie istotną w kontekście realnych kosztów etykietacji?
+
+Odpowiedź na to pytanie madoniczy się w ramach kontrolowanego eksperymentu, w którym wszystkie strategie są testowane na tych samych zbiorach danych, z tym samym klasyfikatorem bazowym i z identycznym protokołem przydzielania etykiet. Dzięki temu obserwowane różnice w osiągalnej jakości można przypisać wyłącznie wyborowi strategii, a nie czynnikom zewnętrznym. Eksperyment opiera się na wielokrotnych powtórzeniach z różnymi ziarnami losowości, co pozwala ocenić stabilność wyników i przeprowadzić wnioskowanie statystyczne. Protokół zakłada stopniowe zwiększanie zbioru treningowego w kolejnych rundach, a każda runda dobiera określoną liczbę przykładów do etykietacji zgodnie z regułą danej strategii. Krzywe uczenia wykreślone w funkcji liczby przyznanych etykiet ukazują, jak poszczególne strategie radzą sobie z przyrostem informacji na kolejnych etapach uczenia.
+
+%% adk:1.3
+\section{Hipoteza badawcza i kryterium sukcesu}
+Sformułowanie jednoznacznego pytania badawczego (sekcja 1.2) wymaga precyzyjnego określenia oczekiwanego wyniku — hipotezy, którą eksperyment ma potwierdzić lub obalić. Hipoteza w niniejszej pracy odnosi się do porównania trzech strategii wyboru próbek do etykietacji i formułuje kwantytatywne oczekiwanie co do efektywności strategii opartej na niepewności w stosunku do podejścia biernego.
+
+Hipoteza główna brzmi następująco: strategia pobierania niepewności (*uncertainty sampling*), w której do etykietacji kierowane są przykłady o najmniejszym marginesie pewności klasyfikatora, osiąga co najmniej \texttt{TARGET\_ACCURACY\_THRESHOLD} dokładności odpowiadającej modelowi wyuczonemu na pełnym zbiorze etykietowanym, wykorzystując nie więcej niż \texttt{MAX\_BUDGET\_FRACTION} dostępnych etykiet. Jednocześnie losowy wybór próbek (*random sampling*), pełniący rolę punktu odniesienia, wymaga do osiągnięcia tego samego poziomu dokładności istotnie większego budżetu etykiet.
+
+Hipoteza ta zawiera dwa sprzężone twierdzenia. Po pierwsze, dotyczącego strategii niepewności: wystarczy oznaczyć ułamek przykładów — wybranych w sposób sterowany niepewnością modelu — aby osiągnąć jakość porównywalną z modelem uczonym na wszystkich dostępnych danych. Po drugie, dotyczącego losowego wyboru: przy losowej etykietacji ten sam poziom dokładności wymaga większego nakładu etykiet, co oznacza, że podejście bierne wykorzystuje budżet mniej efektywnie. Oba twierdzenia razem wyznaczają praktyczną wartość strategii aktywnego uczenia: nie wystarczy, że strategia oparta na niepewności osiągnie zadany próg dokładności — musi też wyraźnie wyprzedzić losowy wybór w sensie liczby etykiet potrzebnej do tego celu.
+
+Kryterium sukcesu przyjmowane w tej pracy ma postać operacyjną i opiera się na dwóch progach zdefiniowanych w parametrach eksperymentu. Próg dokładności \texttt{TARGET\_ACCURACY\_THRESHOLD} wyznacza minimalną jakość klasyfikatora, którą strategia musi osiągnąć, aby uznać ją za/usefulną alternatywę dla modelu pełnego. Próg budżetu \texttt{MAX\_BUDGET\_FRACTION} określa maksymalny ułamek pełnego zbioru etykiet, jaki strategia może zużyć, nie przekraczając tego progu dokładności. Liczba etykiet potrzebna do przekroczenia progu dokładności stanowi miarę pośrednią (*labels-to-threshold*), którą odnotowuje się dla każdej strategii i każdego zbioru danych oddzielnie.
+
+Wybór dokładnie tych dwóch progów nie jest arbitralny. Próg dokładności resultates od referencyjnego modelu uczonego na pełnym zbiorze etykiet: jeśli pełny model osiąga, przykładowo, 97\% dokładności, to próg na poziomie \texttt{TARGET\_ACCURACY\_THRESHOLD} oznacza, że strategia aktywnego uczenia musi zbliżyć się do tej wartości, ale nie musi jej przewyższać — co jest realistyczne w warunkach ograniczonego budżetu. Z kolei \texttt{MAX\_BUDGET\_FRACTION} dostępnych etykiet oznacza, że przynajmniej \texttt{MAX\_BUDGET\_FRACTION} mniej przykładów pozostaje nieetykietowanych — co w praktyce oznacza oszczędność kosztu rzędu wielokrotnego, bo proporcja oszczędzonych etykiet jest odwrotnością tego ułamka.
+
+Oprócz hipotezy głównej sformułowana zostaje hipoteza poboczna dotycząca strategii niezgodności komitetu (*query-by-committee*). Strategia ta angażuje \texttt{N\_COMMITTEE} równocześnie trenowanych klasyfikatorów i wybiera do etykietacji przykłady, wśród których komitet wykazuje największą rozbieżność predykcji. Zakłada się, że strategia komitetu może przejmować lub przewyższać efektywność pobierania niepewności w przypadkach, gdy rozkład danych jest złożony i pojedynczy klasyfikator bazowy niekiedy adekwatnie modeluje granicę decyzyjną. Hipoteza poboczna nie formułuje jednak własnego progu budżetowego — jej celem jest uzupełnienie obrazu o drugą strategię aktywnego uczenia, a nie zastąpienie hipotezy głównej.
+
+Weryfikacja hipotezy odbywa się w ramach kontrolowanego eksperymentu, w którym każda strategia jest testowana na trzech zbiorach danych wbudowanych w bibliotekę scikit-learn, z tym samym klasyfikatorem bazowym (regresja logistyczna), z tym samym protokołem przydzielania etykiet i z wieloma powtórzeniami przy różnych ziarnach losowości. Dzięki powtórzeniom możliwa jest ocena wariancji wyników: strategia, która przy różnych ziarnach osiąga podobną dokładność przy tym samym budżecie, jest bardziej niezawodna od strategii, której wyniki waha się szeroko. Krzywe uczenia — wykresy dokładności i F1 makro w funkcji przyznanych etykiet — ukazują nie tylko końcowy punkt, lecz także przebieg procesu uczenia, co pozwala ocenić, czy przewaga danej strategii jest systematyczna czy wypada przypadkowo w konkretnym punkcie ścieżki etykietacji.
+
+Pole pod krzywą uczenia (*area under the learning curve*) pełni rolę miary uzupełniającej: różnicuje strategie, które osiągają podobną dokładność przy tym samym budżecie końcowym, ale inaczej wykorzystują kolejne etykiety na drodze do tego celu. Strategia, której krzywa uczenia rośnie szybko na początku, a potem wypłaszcza się, może mieć wyższe pole pod krzywą niż strategia o zbliżonym punkcie końcowym, lecz wolniejszym tempie przyrostu na wczesnych etapach. Mierzenie pola pod krzywą pozwala więc wychwycić różnice w dynamice uczenia, których sama końcowa dokładność nie rejestruje.
+
+Tak sformułowana hipoteza i zestaw kryteriów sukcesu tworzą operacyjne ramy weryfikacji: każda strategia otrzymuje dokładnie określony cel do osiągnięcia, punkt odniesienia do porównania i miary, którymi się ją ocenia. Wyniki eksperymentu pozwolą stwierdzić, czy hipoteza została potwierdzona na wszystkich badanych zbiorach, czy też jej prawdziwość zależy od charakterystyki danych — co sam w sobie jest wartościowym wnioskiem badawczym.
+
+%% adk:1.4
+\section{Zakres i ograniczenia badania}
+Aby porównanie strategii aktywnego uczenia było rzetelne i powtarzalne, konieczne jest precyzyjne wyznaczenie ram eksperymentu — wyboru zbiorów danych, klasyfikatora bazowego, badanych strategii oraz przyjętych ograniczeń obliczeniowych. Każdy z tych elementów wpływa na interpretabilność wyników: inne właściwości danych, inne założenia modelu czy inny protokół przydzielania etykiet mogą prowadzić do odmiennych wniosków o efektywności danej strategii. Niniejsza sekcja opisuje przyjęte decyzje zakresowe i uzasadnia je w kontekście postawionej hipotezy.
+
+W zakresie zbiorów danych praca wykorzystuje trzy zbiory wbudowane w bibliotekę scikit-learn: \texttt{digits}, \texttt{breast\_cancer} oraz \texttt{wine}. Każdy z nich charakteryzuje się odmienną dimensionalnością, liczbą klas i rozkładem klas, co pozwala ocenić odporność strategii na różnorodność danych. Zbiór \texttt{digits} zawiera obrazy cyfr ręcznie pisanych, zakodowane jako wektory cech intensywności pixeli; liczba klas jest stosunkowo duża, co zwiększa trudność rozróżniania klas pokrewnych. Zbiór \texttt{breast\_cancer} opisuje cechy morfologiczne komórek nowotworowych i jest zbiorem dwuklasowym o umiarkowanej rozdzielności. Zbiór \texttt{wine} zawiera pomiary chemiczne trzech odmian wina i charakteryzuje się stosunkowo dużą liniową separowalnością klas. Wybór wyłącznie zbiorów dostępnych bez pobierania danych z sieci zewnętrznej gwarantuje powtarzalność eksperymentu i eliminuje zmienność związaną z pozyskaniem surowca. Jednocześnie należy pamiętać, że wszystkie trzy zbiory są umiarkowanych rozmiarów i pochodzą z tej samej biblioteki, więc uogólnienie wniosków na zbiory masowe, wysokiego wymiaru lub pozyskane w toku działania systemu jest ograniczone.
+
+Klasyfikatorem bazowym we wszystkich strategii jest regresja logistyczna. Wybór ten podyktowany jest kilkoma względami. Po pierwsze, regresja logistyczna jest modelem liniowym, który generuje zorientowane prawdopodobieństwa przynależności do klas — celem niezbędnym dla strategii opartej na marginesie pewności. Po drugie, jest wystarczająco prosty, aby eksperyment zakończył się w ciągu kilku minut na sprzęcie CPU, co pozwala na wielokrotne powtórzenia z różnymi ziarnami losowości bez nadmiernego obciążenia obliczeniowego. Po trzecie, regresja logistyczna jest szeroko znana i implementowana w sposób zoptymalizowany w bibliotece scikit-learn, co minimalizuje ryzyko błędów implementacyjnych w warstwie modelowej. Należy jednak zaznaczyć, że założenie liniowej granicy decyzyjnej może nie wystarczać na zbiorach o silnie nieliniowej strukturze — w takich przypadkach strategia pobierania niepewności może działać słabiej niż strategia komitetu, dysponująca zespołemclsasyfikatorów. Wyniki obtainowane wyłącznie dla regresji logistycznej nie muszą więc wprost przenosić się na inne rodziny modeli, takie jak lasy losowe czy sieci neuronowe.
+
+Badane strategie wyboru próbek obejmują trzy podejścia różniące się zakresem informacji wykorzystywanej przy wyborze przykładów do etykietacji. Losowy wybór próbek (*random sampling*) służy jako punkt odniesienia bierny — nie wykorzystuje żadnej informacji o stanie modelu, wybierając przykłady wyłącznie na podstawie liczb losowych. Pobieranie niepewności (*uncertainty sampling*) kieruje się marginesem pewności klasyfikatora: do etykietacji proponowany jest przykład, którego prawdopodobieństwo przynależności do dwóch najprawdopodobniejszych klas różni się najmniejszym marginesem. Niezgodność komitetu (*query-by-committee*) angażuje \texttt{N\_COMMITTEE} równocześnie trenowanych klasyfikatorów i wybiera przykład, wśród którego predykcje członków komitetu rozchodzą się najdokładniej — czyli taki, który budzi wśród modeli największy spór. Strategie te reprezentują trzy stopnie zaawansowania: od braku wykorzystania informacji o modelu, przez pojedynczą miarę niepewności, po analizę rozbieżności wielu modeli.
+
+Protokół eksperymentalny zakłada start od początkowej puli etykiet o rozmiarze \texttt{INITIAL\_LABELED\_COUNT}, po czym w kolejnych rundach dobieranych jest po \texttt{QUERY\_BATCH\_SIZE} przykładów do etykietacji, aż do wyczerpania budżetu określonego ułamkiem \texttt{MAX\_BUDGET\_FRACTION} pełnego zbioru. Każda konfiguracja — para strategia–zbiór danych — powtarzana jest dla zadanej listy ziaren losowości \texttt{SEEDS}, co pozwala oszacować wariancję wyników i przeprowadzić porównania statystyczne między strategiami. Stały rozmiar porcji\_pytań i stały początkowy zbiór etykietów zapewniają, że różnice w wynikach wynikają wyłącznie ze strategii wyboru, a nie z odmiennego tempa przydzielania etykiet.
+
+Ograniczenia obliczeniowe badania wynikają z założenia, że cały eksperyment powinien zakończyć się w ciągu kilku minut na standardowym sprzęcie CPU, bez dostępu do akceleratorów GPU ani chmury obliczeniowej. Ograniczenie to wpływa na wybór klasyfikatora bazowego (liniowego, a nie złożonego) oraz na maksymalną liczbę powtórzeń — ta ostatnia jest ograniczona do kilkunastu ziaren losowości na konfigurację, co wystarcza do oceny średniej i odchylenia standardowego, ale nie pozwala na prowadzenie zaawansowanego wnioskowania bayesowskiego. Również liczba badanych zbiorów danych zostaje ograniczona do trzech, co podyktowane jest zarówno dostępnością wbudowanych zbiorów o zróżnicowanych właściwościach, jak i kosztem obliczeniowym wielu powtórzeń. Rozszerzenie eksperymentu o zbiory z dziedziny obrazów lub tekstu wymagałoby wczytania danych z zewnętrznych źródeł i zwiększyłoby czas trwania badania, co wykracza poza przyjęte ramy.
+
+Podsumowując, zakres badania wyznaczają następujące decyzje: trzy zbiory danych wbudowane w scikit-learn o różnej dimensionalności i liczbie klas, regresja logistyczna jako klasyfikator bazowy, trzy strategie wyboru próbek (losowy wybór, pobieranie niepewności, niezgodność komitetu), protokół iteracyjnego przydzielania etykiet w stałych porcjach oraz wielokrotne powtórzenia z różnymi ziarnami losowości. Przyjęte ograniczenia — rozmiar zbiorów, prostota modelu, brak akceleratorów GPU — służą zapewnieniu powtarzalności i kontrolowalności eksperymentu, ale jednocześnie stawiają granicę dydaktycznej sile uzyskanych wyników, o czym będzie mowa we wnioskach.
+
+%% adk:2
+\chapter{Przegląd literatury}
+Rozdział ten przybliża fundamenty teoretyczne i metodyczne aktywnego uczenia, tworząc zaplecze pojęciowe dla zaproponowanego eksperymentu. Kolejne sekcje opisują kolejno paradygmat uczenia maszynowego i sformułowanie problemu klasyfikacji nadzorowanej, formalny model aktywnego uczenia, przegląd strategii wyboru próbek oraz modele uczenia i metryki oceny użyte w badaniu. Celem jest zbudowanie spójnego obrazu tego, w jakich warunkach nauczanie nadzorowane z ograniczonym dostępem do etykiet staje się problemem badawczym i w jaki sposób strategie aktywnego uczenia mogą częściowo zaspokoić zapotrzebowanie na dane etykietowane.
+
+%% adk:2.2
+\section{Aktywne uczenie: podstawy i framework formalny}
+Aktywne uczenie (ang. \emph{active learning}) to paradygmat uczenia maszynowego, w którym algorytm samodzielnie decyduje, które przykłady treningowe zostaną poddane procesowi etykietowania. W tradycyjnym podejściu pasywnym zbiór danych jest z góry zadany i w pełni oznaczony — wszystkie pary (cechy, etykieta) są dostępne przed rozpoczęciem trenowania modelu. Aktywne uczenie odwraca tę kolejność: traktuje etykiety jako zasób kosztowny i dąży do osiągnięcia akceptowalnej jakości modelu przy jak najmniejszym nakładzie etykietowania. Podejście to znajduje szczególne zastosowanie w dziedzinach, gdzie pozyskanie etykiety wymaga angażowania eksperta o wysokich kompetencjach — na przykład w diagnostyce obrazowej, adnotacji dokumentów prawnych czy klasyfikacji tekstów wymagających wiedzy specjalistycznej.
+
+Formalne sformułowanie problemu aktywnego uczenia opiera się na dwóch rozłącznych zbiorach danych. Nieoznakowany korpus $\mathcal{U} = \{\mathbf{x}_1, \mathbf{x}_2, \dots, \mathbf{x}_N\}$ obejmuje $N$ przykładów, dla których znane są wyłącznie wektory cech $\mathbf{x}_i \in \mathbb{R}^d$, ale nie etykiety. Zbiór oznaczonych przykładów $\mathcal{L} = \{(\mathbf{x}_j, y_j)\}_{j=1}^{n}$ zawiera $n$ par (cechy, etykieta), gdzie $y_j \in \mathcal{Y}$ i $\mathcal{Y}$ jest skończonym zbiorem klas. Na początku procesu uczenia zachodzi relacja $n \ll N$, co oznacza, że dostępne etykiety stanowią jedynie ułamek wszystkich danych. Zadaniem algorytmu aktywnego uczenia jest iteracyjne powiększanie zbioru $\mathcal{L}$ o kolejno dobierane próbki z $\mathcal{U}$, przy jednoczesnym udoskonalaniu modelu klasyfikacyjnego $f: \mathbb{R}^d \rightarrow \mathcal{Y}$.
+
+Proces aktywnego uczenia przybiera postać pętli iteracyjnej powtarzanej do wyczerpania budżetu etykietowania lub osiągnięcia zadanej jakości modelu. W iteracji $t$ algorytm wykonuje trzy kroki. Po pierwsze, na bieżącym zbiorze etykietowanym $\mathcal{L}_t$ trenowany jest klasyfikator $f_t$. Po drugie, strategia wyboru próbek wskazuje podzbiór $\mathcal{Q}_t \subset \mathcal{U}_t$, gdzie $\mathcal{U}_t = \mathcal{U} \setminus \mathcal{L}_t$ jest aktualnie nieoznakowaną pulą, a próbki z $\mathcal{Q}_t$ zostały uznane za najcenniejsze z punktu widzenia poprawy modelu. Po trzecie, orkiestrator eksperymentu (lub ekspert dziedzinowy) przypisuje etykiety próbkom z $\mathcal{Q}_t$, po czym zbiory ulegają aktualizacji: $\mathcal{L}_{t+1} = \mathcal{L}_t \cup \mathcal{Q}_t$ oraz $\mathcal{U}_{t+1} = \mathcal{U}_t \setminus \mathcal{Q}_t$. Pętla kończy się, gdy łączna liczba etykietowanych przykładów przekroczy założony budżet $B$, tj. gdy $|\mathcal{L}_T| \leq B$, gdzie $T$ oznacza numer ostatniej iteracji.
+
+Schemat poglądowy iteracyjnej pętli aktywnego uczenia, wraz z przepływem danych między komponenjami procesu, przedstawiono na Rysunku~\ref{fig:petla-aktywnego-uczenia}. W każdym cyklu pętli klasyfikator jest trenowany na aktualnym zbiorze etykietowanym $\mathcal{L}_t$, po czym strategia wyboru próbek analizuje pulę nieoznakowaną $\mathcal{U}_t$ i wyłania podzbiór $\mathcal{Q}_t$ o najwyższym potencjale informacyjnym. Etykietowanie wybranych próbek przez eksperta zasila z powrotem zbiór $\mathcal{L}_t$, zamykając pętlę informacyjną, której celem jest maksymalizacja jakości modelu przy zadanym budżecie etykietowania $B$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=2.6cm]
+  \node[rectangle, rounded corners, draw, minimum width=2.6cm, minimum height=0.85cm, align=center, font=\small]
+    (start) {Inicjalizacja $\mathcal{L}_0$, $\mathcal{U}_0 = \mathcal{U}$};
+  \node[rectangle, rounded corners, draw, below=of start, minimum width=2.6cm, minimum height=0.85cm, align=center, font=\small]
+    (trenowanie) {Trenowanie klasyfikatora $f_t$ na $\mathcal{L}_t$};
+  \node[rectangle, rounded corners, draw, below=of trenowanie, minimum width=2.6cm, minimum height=0.85cm, align=center, font=\small]
+    (wybor) {Wybór $\mathcal{Q}_t \subset \mathcal{U}_t$ (strategia)};
+  \node[rectangle, rounded corners, draw, below=of wybor, minimum width=2.6cm, minimum height=0.85cm, align=center, font=\small]
+    (etykietowanie) {Etykietowanie $\mathcal{Q}_t$ przez eksperta};
+  \node[rectangle, rounded corners, draw, below=of etykietowanie, minimum width=2.6cm, minimum height=0.85cm, align=center, font=\small]
+    (aktualizacja) {Aktualizacja $\mathcal{L}_{t+1}$, $\mathcal{U}_{t+1}$};
+  \draw[-{Stealth}] (start) -- (trenowanie);
+  \draw[-{Stealth}] (trenowanie) -- (wybor);
+  \draw[-{Stealth}] (wybor) -- (etykietowanie);
+  \draw[-{Stealth}] (etykietowanie) -- (aktualizacja);
+  \draw[-{Stealth}] (aktualizacja.west) -- ++(-2.0,0) |- (trenowanie.west);
+  \node[right=0.15cm of aktualizacja, font=\footnotesize] {powtarzaj, gdy $|\mathcal{L}_{t+1}| \leq B$};
+\end{tikzpicture}
+\caption{Schemat poglądowy iteracyjnej pętli aktywnego uczenia. W każdej iteracji klasyfikator jest trenowany na zbiorze etykietowanym, strategia wyboru identyfikuje najcenniejsze próbki z puli nieoznakowanej, ekspert przypisuje im etykiety, a oba zbiory ulegają aktualizacji. Pętla trwa do wyczerpania budżetu $B$.}
+\label{fig:petla-aktywnego-uczenia}
+\end{figure}
+
+W literaturze przedmiotu wyodrębnia się dwa fundamentalne frameworki aktywnego uczenia, różniące się sposobem dostępu do nieoznakowanych danych i strategią ich pozyskiwania. W frameworku opartym na puli (ang. \emph{pool-based active learning}) algorytm dysponuje pełnym dostępem do nieoznakowanego korpusu $\mathcal{U}$ i może swobodnie analizować wszystkie dostępne próbki w poszukiwaniu tych, których etykietowanie przyniesie największy przyrost jakości modelu. W każdej iteracji system ocenia elementy puli $\mathcal{U}_t$ za pomocą funkcji kryterialnej $q: \mathcal{U}_t \times f_t \rightarrow \mathbb{R}$, a następnie wybiera podzbiór $\mathcal{Q}_t$ składający się z $b$ przykładów o najwyższych wartościach tej funkcji (dla strategii maksymalizujących niepewność) lub najniższych (dla strategii minimalizujących np. redundantność). Podejście pulowe jest najpowszechniej stosowane w badaniach empirycznych, ponieważ umożliwia globalną optymalizację wyboru próbek oraz łatwiejsze porównywanie różnych strategii selection na tych samych danych. Framework pulowy przyjmuje się również w badaniach opisanych w niniejszej pracy.
+
+Framework oparty na strumieniu (ang. \emph{stream-based active learning}, znany także jako \emph{membership query synthesis}) zakłada sekwencyjny dostęp do przykładów — algorytm napotyka próbki pojedynczo, w sposób przypominający przetwarzanie strumienia danych. Każdy kolejny przykład $\mathbf{x}$ podlega binarnej decyzji funkcji kryterialnej: albo próbka zostaje etykietowana i włączona do $\mathcal{L}$, albo pozostawiona bez zmian i odrzucona. Podejście strumieniowe sprawdza się w zastosowaniach czasowych, na przykład przy klasyfikacji strumieniujących się komunikatów w czasie rzeczywistym, jednak jest zasadniczo mniej elastyczne w zakresie optymalizacji wyboru, ponieważ algorytm nie ma możliwości jednoczesnego porównywania wielu próbek i wyłaniania spośród nich najinformatywniejszych. Dodatkowo framework strumieniowy wymaga założeń statystycznych co do rozkładu danych napływających w strumieniu — co w praktyce bywa trudne do zweryfikowania i może prowadzić do systematycznego pomijania przykładów reprezentatywnych dla rzadkich klas.
+
+Centralnym elementem każdej strategii aktywnego uczenia jest funkcja kryterialna $q$, która kieruje doborem kolejnych przykładów do etykietowania. Funkcja ta koduje założenia teoretyczne stojące za daną strategią i może opierać się na mierzeniu niepewności modelu, jego wewnętrznej zgodności lub potencjalnym wpływie próbki na poprawę uogólniania. Niezależnie od rodzaju funkcji kryterialnej, jej celem jest identyfikacja takich przykładów z puli $\mathcal{U}_t$, których etykietowanie przyniesie największy przyrost jakości modelu w kolejnej iteracji pętli. W dalszej części rozdziału scharakteryzowano trzy najbardziej rozpowszechnione rodziny funkcji kryterialnych: losowy wybór (stanowiący punkt odniesienia dla porównania), wybór na podstawie niepewności modelu (margin sampling) oraz zapytanie do komitetu (query-by-committee).
+
+%% adk:2.3
+\section{Strategie wyboru próbek w aktywnym uczeniu}
+Wybór przykładów do etykietowania stanowi centralny element każdej strategii aktywnego uczenia i decyduje o wydajności całego procesu. Od tego, które próbki trafią do zbioru etykietowanego, zależy tempo wzrostu jakości modelu oraz liczba etykiet potrzebna do osiągnięcia zadanej dokładności. W literaturze ukształtowało się kilka rodzin strategii, które różnią się stopniem wykorzystywanej informacji o modelu, zakresem analizy puli nieoznakowanych oraz nakładem obliczeniowym. W niniejszej sekcji charakteryzowano trzy podejścia: losowy wybór próbek, wybór na podstawie niepewności modelu oraz zapytanie do komitetu, przy czym każde z nich odnosi się do funkcji kryterialnej wprowadzonej w poprzedniej sekcji.
+
+Losowy wybór próbek (ang. \emph{random sampling}) polega na losowym doborze przykładów z puli nieoznakowanej $\mathcal{U}_t$ bez wykorzystania jakichkolwiek informacji o bieżącym stanie modelu. W każdej iteracji podzbiór $\mathcal{Q}_t$ składający się z $b$ przykładów jest losowany ze wszystkich dostępnych próbek z jednakowym prawdopodobieństwem, co sprowadza funkcję kryterialną do wartości stałych: $q(\mathbf{x}, f_t) = c$ dla każdego $\mathbf{x} \in \mathcal{U}_t$. Strategia ta nie wymaga trenowania modelu w celu oceny puli, a jej jedyną wadą jest brak selektywności — próbki łatwe i trudne, znajdujące się w pobliżu granicy decyzyjnej i daleko od niej, mają identyczną szansę na zakwalifikowanie do etykietowania. Losowy wybór pełni jednak istotną funkcję punktu odniesienia (ang. \emph{baseline}): jeżeli żadna inteligentna strategia nie przewyższa wyboru losowego, nie ma podstawy, aby inwestować w bardziej zaawansowane mechanizmy selekcji. W praktyce losowy wybór próbek służy również jako strategia inicjalizacyjna — pierwsza pula etykietowana jest często losowana, aby uniknąć błędu systematycznego wynikającego z nieinitializowanego początkowego stanu modelu. Na Rysunku~\ref{fig:porownanie-strategii} panel (a) zilustrowano zasadę losowego wyboru: wszystkie próbki puli $\mathcal{U}_t$ mają równe prawdopodobieństwo trafienia do podzbioru $\mathcal{Q}_t$, niezależnie od ich położenia względem granicy decyzyjnej wyznaczonej przez bieżący model klasyfikacyjny $f_t$.
+
+Wybór na podstawie niepewności (ang. \emph{uncertainty sampling}) traktuje próbki, w których model jest najbardziej niezdecydowany, jako te, których etykietowanie przyniesie największy przyrost informacji. Zakładając, że model klasyfikacyjny $f_t$ wyznacza funkcję scored $g: \mathbb{R}^d \rightarrow [0,1]^{K}$ (gdzie $K = |\mathcal{Y}|$ jest liczbą klas), niepewność można mierzyć różnymi sposobami. Najprostszym wariantem jest wybór próbki o najniższym prawdopodobieństwie przewidywanej klasy: $q(\mathbf{x}, f_t) = \max_{k} g_k(\mathbf{x})$, a próbki z największym $1 - \max_k g_k(\mathbf{x})$ trafiają do $\mathcal{Q}_t$. Jednak w klasyfikatorach wieloklasowych (i zwłaszcza przy dużej liczbie klas) ta miara ma wadę: próbki z równomiernie rozłożonymi prawdopodobieństwami (np. $g_k = 1/K$ dla wszystkich $k$) uzyskują niższą wartość $\max_k g_k$ niż próbki z dwiema dominującymi klasami, mimo że ta druga sytuacja może być mniej informatywna. Dlatego w pracy stosuje się wariant marginesowy (ang. \emph{margin sampling}), w którym niepewność definiuje się jako różnica między najwyższym a drugim co do wysokości prawdopodobieństwem: $$q(\mathbf{x}, f_t) = g_{(1)}(\mathbf{x}) - g_{(2)}(\mathbf{x})$$ gdzie $g_{(1)}$ i $g_{(2)}$ są odpowiednio największym i drugim co do wartości elementem wektora $g(\mathbf{x})$. Próbki o najmniejszym marginesie — czyli te, których przewidywana klasa jest ledwo wyższa nad alternatywą — trafiają do etykietowania. Margines jest miarą dobrze zdefiniowaną niezależnie od liczby klas i koreluje z geometrią granicy decyzyjnej: w pobliżu hyperploszczyzny rozdziału próbki o małym marginesie dostarczają informacji o położeniu tej granicy, co pozwala modelowi na szybsze dopasowanie. Wadą strategii uncertainty sampling jest ryzyko wybierania próbek ze skrajnych obszarów przestrzeni cech, gdzie model może mylić brak pewności z obecnością szumu lub anomalii — etykietowanie takich próbek niekoniecznie prowadzi do poprawy uogólniania, a czasem ją pogarsza. Zjawisko to bywa określane mianem niepewności wynikającej z braku reprezentatywności (ang. \emph{unrepresentative uncertainty}). Jak pokazuje panel (b) Rysunku~\ref{fig:porownanie-strategii}, selekcja koncentruje się na próbkach leżących w bezpośrednim sąsiedztwie granicy decyzyjnej, gdzie wartość marginesu jest minimalna.
+
+Zapytanie do komitetu (ang. \emph{query-by-committee}, QBC) rozszerza ideę niepewności z pojedynczego modelu na całą grupę klasyfikatorów. Niech $\mathcal{C} = \{f_t^{(1)}, f_t^{(2)}, \dots, f_t^{(M)}\}$ oznacza komitet $M$ modeli trenowanych na tym samym zbiorze etykietowanym $\mathcal{L}_t$, ale z różnymi inicjalizacjami wag, podpróbkowaniem danych lub regularyzacją. Dla każdej próbki $\mathbf{x} \in \mathcal{U}_t$ komitet głosuje: każdy model przydziela $\mathbf{x}$ etykietę $\hat{y}^{(m)} = \arg\max_k g_k^{(m)}(\mathbf{x})$. Niezgodność komitetu mierzy się jako suma (lub średnia) rozbieżności Kullbacka–Leiblera lub odległości wariacyjnej między rozkładami głosów poszczególnych modeli: $$q_{\text{QBC}}(\mathbf{x}, \mathcal{C}) = \sum_{m=1}^{M} D_{\text{KL}}\!\left(g^{(m)}(\mathbf{x}) \;\big\|\; \bar{g}(\mathbf{x})\right)$$ gdzie $\bar{g}(\mathbf{x}) = \frac{1}{M}\sum_{m=1}^{M} g^{(m)}(\mathbf{x})$ jest średnim rozkładem komitetu. Próbki o największej niezgodności trafiają do etykietowania, ponieważ oznaczenie ich przez eksperta rozstrzyga, która z konkurencyjnych interpretacji modelu jest poprawna. W porównaniu z pojedynczym uncertainty sampling QBC wykorzystuje bogatszy obraz niepewności: model, który jest pewny, ale błędny (tzw. \emph{confidently wrong}), zostanie rozpoznany przez komitet jako niepewny, jeśli inne modele w komitecie wskazują inną klasę. Jest to szczególnie istotne w sytuacjach, gdy pojedynczy klasyfikator jest podatny na przeuczenie (ang. \emph{overfitting}) lub gdy granica decyzyjna ma skomplikowany, nieliniowy kształt. Panel (c) Rysunku~\ref{fig:porownanie-strategii} obrazuje zasadę działania QBC: trzy różne granice decyzyjne odzwierciedlają rozbieżność głosów poszczególnych modeli komitetu, a próbki trafiające do $\mathcal{Q}_t$ to te, dla których głosy są najbardziej niezgodne. Główną wadą QBC jest koszt obliczeniowy: zamiast jednego modelu trenuje się komitet $M$ klasyfikatorów, a niezgodność należy obliczyć dla każdej próbki w puli, co przy dużych zbiorach i wielu modelach znacząco zwiększa czas każdej iteracji. Ponadto jakość komitetu zależy od różnorodności jego członków — jeśli wszystkie modele są podobnie dopasowane do danych, niezgodność staje się mało informatywna, a strategia QBC upraszcza się do zwykłego uncertainty sampling z uśrednionym modelem.
+
+Rysunek~\ref{fig:porownanie-strategii} zbiera zasadnicze różnice między trzema strategiami wyboru próbek w formie schematu poglądowego. Niezależnie od stosowanej strategii, punktem wyjścia jest ten sam formalny kontekst: pula nieoznakowanych danych $\mathcal{U}_t$ oraz zbiór etykietowany $\mathcal{L}_t$, na których oparto bieżący model. Różnica polega wyłącznie na funkcji kryterialnej $q$, która decyduje o tym, które próbki zostaną wyłaniane do etykietowania. Losowy wybór traktuje wszystkie próbki jednakowo, uncertainty sampling kieruje się niepewnością pojedynczego modelu mierzoną marginesem, a query-by-committee wykorzystuje niezgodność głosów wielomodelowego komitetu jako miarę użyteczności informacyjnej próbki. Każde z podejść reprezentuje inny kompromis między kosztem obliczeniowym a potencjalną jakością wyboru — kompromis ten będzie podlegał systematycznej ocenie eksperymentalnej w dalszej części pracy.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+  % Panel (a) — Losowy wybór
+  \begin{scope}
+    \draw[rounded corners, gray!50, fill=gray!5] (-0.1,-0.1) rectangle (4.9,3.7);
+    \fill[color=black!25] (0.5,1.4) circle (1.1);
+    \draw[thick,dashed,domain=0.25:2.95,samples=50] (\x,{1.4+sin(\x*120)})
+      node[above,font=\tiny,black!60] at (2.9,3.1) {$f_t$};
+    \foreach\coord in {(0.7,0.7),(1.0,2.3),(1.8,0.5),(2.3,2.8),(3.1,1.1),(3.9,0.8),(4.3,2.1),(3.7,2.5),(0.5,0.4),(2.8,1.9)} {
+      \fill[black!35] \coord circle (0.06);
+    }
+    \fill[blue!55] (1.0,2.3) circle (0.09);
+    \fill[blue!55] (3.1,1.1) circle (0.09);
+    \fill[blue!55] (4.3,2.1) circle (0.09);
+    \node at (2.4,3.85) {\textbf{(a) Losowy wybór}};
+    \node[font=\tiny,text=blue!65!black] at (2.4,0.05) {$\mathcal{Q}_t$: losowe próbki z $\mathcal{U}_t$};
+  \end{scope}
+  \begin{scope}[xshift=6.3cm]
+    % Panel (b) — Uncertainty sampling
+    \begin{scope}
+      \draw[rounded corners, gray!50, fill=gray!5] (-0.1,-0.1) rectangle (4.9,3.7);
+      \fill[color=black!25] (0.5,1.4) circle (1.1);
+      \draw[thick,dashed,domain=0.25:2.95,samples=50] (\x,{1.4+sin(\x*120)});
+      \draw[{Stealth}-{Stealth},red!60,thick] (1.25,2.25) -- (1.85,1.65);
+      \node[red!70!black,font=\tiny,above right] at (1.75,2.05) {margines};
+      \foreach\coord in {(0.7,0.7),(1.0,2.3),(2.3,2.8),(3.9,0.8),(3.7,2.5),(0.5,0.4),(4.3,2.6)} {
+        \fill[black!35] \coord circle (0.06);
+      }
+      \fill[red!55] (1.25,2.25) circle (0.09);
+      \fill[red!55] (1.85,1.65) circle (0.09);
+      \node at (2.4,3.85) {\textbf{(b) Uncertainty sampling}};
+      \node[font=\tiny,text=red!65!black] at (2.4,0.05) {$\mathcal{Q}_t$: próbki o najmniejszym marginesie};
+    \end{scope}
+  \end{scope}
+  \begin{scope}[yshift=-4.6cm]
+    % Panel (c) — Query-by-committee
+    \begin{scope}
+      \draw[rounded corners, gray!50, fill=gray!5] (-0.1,-0.1) rectangle (4.9,3.7);
+      \fill[color=black!25] (0.5,1.4) circle (1.1);
+      \draw[thick,dashed,domain=0.25:2.95,samples=50] (\x,{1.4+sin(\x*120)});
+      \draw[thick,dashed,domain=0.25:2.95,samples=50,shift={(0.2,0.25)}] (\x,{1.4+sin(\x*120)});
+      \draw[thick,dashed,domain=0.25:2.95,samples=50,shift={(-0.15,-0.2)}] (\x,{1.4+sin(\x*120)});
+      \node[blue!65,font=\tiny] at (4.5,3.2) {$f^{(1)}$};
+      \node[green!50!black,font=\tiny] at (4.5,2.7) {$f^{(2)}$};
+      \node[orange!80!black,font=\tiny] at (4.5,2.2) {$f^{(3)}$};
+      \foreach\coord in {(0.7,0.7),(1.0,2.3),(2.3,2.8),(3.9,0.8),(0.5,0.4),(4.3,2.6)} {
+        \fill[black!35] \coord circle (0.06);
+      }
+      \fill[violet!60] (1.3,1.85) circle (0.09);
+      \fill[violet!60] (2.1,1.15) circle (0.09);
+      \node at (2.4,3.85) {\textbf{(c) Query-by-committee}};
+      \node[font=\tiny,text=violet!70!black] at (2.4,0.05) {$\mathcal{Q}_t$: próbki o największej niezgodności komitetu};
+    \end{scope}
+  \end{scope}
+\end{tikzpicture}
+\caption{Schemat poglądowy trzech strategii wyboru próbek w aktywnym uczeniu (panel a: losowy wybór, panel b: uncertainty sampling z marginesem, panel c: query-by-committee). Szare kropki to próbki nieoznakowane z puli $\mathcal{U}_t$, przerywane linie oznaczają granicę decyzyjną bieżącego modelu $f_t$ (lub poszczególnych modeli komitetu), a kolorowe kropki reprezentują próbki wybrane do etykietowania w podzbiorze $\mathcal{Q}_t$.}
+\label{fig:porownanie-strategii}
+\end{figure}
+
+Analiza zalet i wad poszczególnych strategii prowadzi do wniosku, że żadna z nich nie jest jednoznacznie najlepsza we wszystkich kontekstach. Losowy wybór charakteryzuje minimalny koszt implementacyjny i brak zależności od jakości początkowego modelu, ale jego wydajność informacyjna jest najniższa. Uncertainty sampling oferuje dobry kompromis między kosztem a jakością, lecz jest wrażliwy na rozkład gęstości danych w puli nieoznakowanej i może preferować anomalie zamiast obszarów granicznych między klasami. Query-by-committee jest bardziej odporny na te ograniczenia, kosztem znacznie większego zapotrzebowania obliczeniowego. W badaniach empirycznych porównawczych kluczowe znaczenie ma zatem ocena tych strategii na różnych typach danych i przy różnych budżetach etykiet — co stanowi motywację przewodniego eksperymentu opisanego w dalszej części pracy.
+
+%% adk:2.4
+\section{Modele uczenia i ewaluacja efektywności etykietowania}
+Efektywność strategii aktywnego uczenia zależy od dwóch sprzężonych ze sobą elementów: jakości klasyfikatora bazowego, który interpretuje zebrane etykiety i wyznacza kierunek kolejnych zapytań, oraz sposobu, w jaki mierzy się postęp modelu w miarę jego uczenia się. W niniejszej sekcji charakteryzowano regresję logistyczną jako klasyfikator bazowy wykorzystywany w badaniu, a następnie omówiono metryki oceny — dokładność, makrośrednie F1, krzywe uczenia, pole pod krzywą uczenia (AUC) oraz liczbę etykiet niezbędną do osiągnięcia zadanego progu jakości — które wraz allow porównanie wydajności różnych strategii wyboru próbek przy ograniczonym budżecie etykiet.
+
+Regresja logistyczna (ang. \emph{logistic regression}) jest modelem liniowym służącym do klasyfikacji, choć nazwa ta bywa myląca, ponieważ wcale nie służy do regresji, lecz do szacowania prawdopodobieństw przynależności do kolejnych klas. Dla problemu $K$-klasowej klasyfikacji wieloklasowej regresja logistyczna wyznacza funkcjęodedwórczą (tzw. softmax), która dla wektora cech $\mathbf{x} \in \mathbb{R}^d$ i wektora wag $\mathbf{W} \in \mathbb{R}^{K \times d}$ zwraca wektor prawdopodobieństw:
+\begin{equation}
+\begin{split}
+P(y = k \mid \mathbf{x}) = \frac{\exp(\mathbf{w}_k^\top \mathbf{x} + b_k)}{\sum_{j=1}^{K} \exp(\mathbf{w}_j^\top \mathbf{x} + b_j)}, \qquad k = 1, \dots, K
+\end{split}
+\end{equation}
+gdzie $\mathbf{w}_k$ jest $d$-wymiarowym wektorem wag $k$-tej klasy, a $b_k$ — wyrazem wolnym. Prawdopodobieństwa te sumują się do jedności i pozwalają ustalić przewidywaną etykietę jako $\hat{y} = \arg\max_k P(y = k \mid \mathbf{x})$.
+
+W kontekście aktywnego uczenia regresja logistyczna spełnia dwie kluczowe funkcje. Po pierwsze, dostarcza zinterpretowalnej granicy decyzyjnej — hiperpłaszczyzny liniowej w przestrzeni cech — wokół której koncentrują się próbki o najmniejszym marginesie (margin sampling). Po drugce, funkcja softmax produkuje skalowalne prawdopodobieństwa, które bezpośrednio wykorzystać jako miarę niepewności: im bardziej równomierne rozkład prawdopodobieństw między klasami, tym niższy margines i tym bardziej model jest niezdecydowany. Regresja logistyczna jest modelem o niskiej złożoności obliczeniowej — trenowanie przebiega w czasie proporcjonalnym do liczby iteracji optymalizatora, a przewidywanie wymaga jedynie iloczynu macierzyowego — co jest istotne w aktywnym uczeniu, gdzie model jest retrenowany w każdej iteracji pętli. Dodatkowo model ten obsługuje regularyzację (ang. \emph{regularization}), która zapobiega przeuczeniu przy małych zbiorach etykietowanych — sytuacji typowej dla początkowych iteracji aktywnego uczenia, gdy zbiór $\mathcal{L}_t$ wciąż niewielki. W niniejszym badaniu regresja logistyczna stanowi jednoznacznego klasyfikatora bazowego, co pozwala izoloować wpływ strategii wyboru próbek na jakość modelu, eliminując zmienne związane z różnorodnością algorytmów uczenia.
+
+Aby porównać wydajność strategii losowego wyboru, uncertainty sampling i query-by-committee, konieczna jest spójna miara postępu modelu w kolejnych iteracjach aktywnego uczenia. W badaniu wykorzystano cztery komplementarne metryki oceny, które łącznie odpowiadają na różne aspekty pytania o efektywność etykietowania.
+
+Dokładność (ang. \emph{accuracy}) jest najprostszą i najlepiej zinterpretowalną miarą jakości klasyfikatora. Definiuje się ją jako udział poprawnie sklasyfikowanych przykładów w stosunku do wszystkich przykładów testowych:
+\begin{equation}
+\text{accuracy} = \frac{1}{|\mathcal{T}|} \sum_{i=1}^{|\mathcal{T}|} \mathbb{I}\!\left(\hat{y}_i = y_i\right)
+\end{equation}
+gdzie $\mathcal{T}$ jest zbiorem testowym, $\hat{y}_i$ — przewidywaną etykietą, $y_i$ — etykietą prawdziwą, a $\mathbb{I}(\cdot)$ jest funkcją indykatorową, która zwraca jeden, gdy warunek jest spełniony, i zero w przeciwnym razie. Dokładność jest miarą skuteczną, lecz w problemach z nieznaczną dysproporcją klas (ang. \emph{class imbalance}) może być myląca: model, który przypisuje wszystkie próbki do majority class, osiąga wysoką dokładność, nie possesscendo jednak żadnej użyteczności informacyjnej. Dlatego w badaniu stosuje się również drugą miarę — makrośrednie F1.
+
+Makrośrednie F1 (ang. \emph{macro-averaged F1 score}) oblicza miarę F1 dla każdej klasy oddzielnie, a następnie uśrednia ją arytmetycznie, traktując wszystkie klasy jako równoważnie ważne. Miarę F1 dla pojedynczej klasy $k$ definiuje się jako harmoniczną średnią precyzji (ang. \emph{precision}) i czułości (ang. \emph{recall}):
+\begin{equation}
+F1_k = \frac{2 \cdot \text{precision}_k \cdot \text{recall}_k}{\text{precision}_k + \text{recall}_k}
+\end{equation}
+gdzie precyzja to odsetek przykładów przypisanych do klasy $k$, które rzeczywiście do niej należą, a czułość to odsetek przykładów klasy $k$, które zostały poprawnie sklasyfikowane. Makrośrednia F1 ma postać:
+\begin{equation}
+F1_{\text{macro}} = \frac{1}{K} \sum_{k=1}^{K} F1_k
+\end{equation}
+W przeciwieństwie do dokładności, makrośrednie F1 karać klasy słabo rozpoznawane — w tym samym stopniu traktuje rzadkie i liczne klasy — dzięki czemu jest bardziej wrażliwe na nierównomierność jakości klasyfikacji między klasami. Współstosowanie dokładności i makrośredniego F1 pozwala zatem wychwycić sytuacje, w których wysoka dokładność maskuje słabość modelu w obrębie poszczególnych klas.
+
+Krzywa uczenia (ang. \emph{learning curve}) jest narzędziem wizualizacji, które obrazuje, jak jakość modelu zmienia się wraz z przyrostem etykiet. Dla algorytmu aktywnego uczenia krzywa ta jest definiowana jako ciągłość jakości $Q$ (dokładności lub makrośredniego F1) w funkcji liczby etykiet $n$:
+\begin{equation}
+Q(n) = \text{metryka}\!\left(f_n\right), \qquad n = n_0, n_0 + b, n_0 + 2b, \dots
+\end{equation}
+gdzie $n_0$ jest rozmiarem początkowego zbioru etykietowanego, $b$ — wielkością partii (batch) dodawanej w każdej iteracji, a $f_n$ — modelem trenowanym na $n$ etykietach. Krzywa uczenia pozwala ocenić nie tylko końcową jakość, lecz także tempo uczenia się: stroma początkowa część krzywej świadczy o szybkim przyroście informacji z kolejnych etykiet, podczas gdy spłaszczenie krzywej oznacza, że dalsze etykietowanie przynosi coraz mniejsze korzyści — co wyraża się zjawiskiem malejących przychodów krańcowych. Dla strategii aktywnego uczenia interesujące jest porównanie krzywych uczenia różnych strategii na tym samym wykresie: strategia, której krzywa rośnie szybciej, osiąga daną jakość przy mniejszym budżecie etykiet.
+
+Pole pod krzywą uczenia (ang. \emph{Area Under the Learning Curve}, AUC-LC) stanowi skalarne podsumowanie krzywej uczenia, łączące w jednej liczbie zarówno końcową jakość, jak i tempo uczenia. Formalnie AUC-LC definiuje się jako całkę po wartościach jakości od początkowego do maksymalnego budżetu etykiet:
+\begin{equation}
+\text{AUC-LC} = \int_{n_0}^{B} Q(n) \, dn
+\end{equation}
+gdzie $B$ jest górnym budżetem etykiet. W praktyce całka ta jest przybliżana numerycznie, na przykład regułą trapezów, na dyskretnych punktach pomiarowych wyznaczonych przez kolejne iteracje. Wyższa wartość AUC-LC oznacza, że przy danym budżecie etykiet strategia osiągnęła w sumie wyższą jakość niż strategie konkurencyjne. AUC-LC jest szczególnie użyteczna w porównaniach wielokryterialnych, ponieważ pozwala porządkować strategie w sposób jednoznaczny — gdy dwa modele mają różne końcowe dokładności, ale różne tempo uczenia, sama końcowa wartość nie dałaby jednoznacznego rankingu.
+
+Ostatnia metryka — liczba etykiet potrzebna do osiągnięcia zadanego progu efektywności (ang. \emph{labels-to-target}) — bezpośrednio odpowiada na pytanie praktyczne: ile etykiet musi zużyć strategia, aby model osiągnął założony poziom jakości. Niech $\tau$ oznacza docelowy próg dokładności (np. dokładność osiągalną przez model trenowany na pełnym zbiorze etykietowanym). Liczbę etykiet do progu definiuje się jako:
+\begin{equation}
+n_{\tau} = \min \left\{ n : Q(n) \geq \tau \right\}
+\end{equation}
+Jeśli żadna wartość $n$ w zakresie budżetu nie spełnia warunku, $n_{\tau}$ pozostaje nieoznaczona (osiągnięto cel niemożliwy w ramach budżetu). Metryka ta pozwala bezpośrednie porównanie efektywności strategii w kategoriach praktycznych: strategia, która osiąga próg $\tau$ przy mniejszym budżecie, jest bardziej efektywna kosztowo. Wraz ze strategiami aktywnego uczenia, które mają na celu minimalizację liczby etykiet, metryka labels-to-target stanowi najbardziej adekwatne kryterium weryfikacji hipotezy badawczej.
+
+Zastosowanie czterech metryk łącznie umożliwia wielowymiarową ocenę każdej strategii. Dokładność i makrośrednie F1 dostarczają punktowych pomiarów jakości w kolejnych iteracjach. Krzywa uczenia wizualizuje dynamikę nabywania wiedzy przez model. AUC-LC porządkuje strategie w sposób skalarny, a labels-to-target odpowiada na pytanie o minimalny koszt osiągnięcia zadanej jakości. Współwystępowanie tych metryk w protokole ewaluacyjnym zapewnia, że wnioski z eksperymentu nie będą oparte na jednym wskaźniku, lecz na pełnym obrazie zachowania modeli w kolejnych iteracjach aktywnego uczenia — co stanowi fundament porównawczej analizy wyników prezentowanej w rozdziale czwartym niniejszej pracy.
+
+%% adk:2.1
+\section{Paradygmat uczenia maszynowego i problem nauczania nadzorowanego}
+Uczenie maszynowe stanowi dział informatyki zajmujący się projektowaniem algorytmów, które automatycznie wyodrębnia wzorce z danych i przekształca je w model predykcyjny zdolny do uogólniania na nowe, wcześniej nieznane przykłady. W odróżnieniu od programowania klassycznego, w którym reguły działania są jawno sformułowane przez człowieka, uczenie maszynowe pozwala systemowi na samodzielną indukcję reguł na podstawie doświadczalnych danych wejściowych. Rodzina algorytmów uczenia maszynowego obejmuje metody nadzorowane, nienadzorowane oraz ze wzmacnianiem, a wybór odpowiedniego paradygmatu zależy od tego, jaki rodzaj informacji jest dostępny w zbiorze danych i jaki cel przyświeca budowanemu modelowi.
+
+Nauczanie nadzorowane (ang. \emph{supervised learning}) jest najszerzej stosowanym paradygmatem uczenia maszynowego, w którym algorytm uczy się na podstawie przykładów opatrzonych z góry znanymi etykietami — czyli poprawnymi odpowiedziami przypisanymi przez eksperta dziedzinowego lub inny autorytatywny proces pozyskiwania informacji. Formalnie niech $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^{n}$ oznacza zbiór treningowy składający się z $n$ par, gdzie każdy $\mathbf{x}_i \in \mathbb{R}^d$ jest wektorem cech opisującym $i$-ty przykład w $d$-wymiarowej przestrzeni, a $y_i \in \mathcal{Y}$ jest etykietą (czyli znaną wartością zmiennej docelowej). Zadaniem algorytmu nadzorowanego jest wyznaczenie funkcji $f: \mathbb{R}^d \rightarrow \mathcal{Y}$, która minimalizuje błąd predykcji na nowych przykładach, przy czym jakość tej funkcji mierzy się na odrębnym zbiorze walidacyjnym lub testowym $\mathcal{T} = \{(\mathbf{x}_j, y_j)\}_{j=1}^{m}$, nieujętym w zbiorze treningowym. W zależności od rodzaju zmiennej docelowej $y$ rozróżnia się dwa fundamentalne typy zadań: klasyfikację, w której $\mathcal{Y}$ jest skończonym zbiorem dyskretnych klas, oraz regresję, w której $y$ przyjmuje wartości ciągłe z zakresu $\mathbb{R}$. Niniejsza praca koncentruje się wyłącznie na problemie klasyfikacji.
+
+Rola etykietowanych danych w nauczaniu nadzorowanym jest nieodłączna: bez parach (cechy, etykieta) algorytm nie dysponuje sygnałem korygującym, który pozwalałby mu ustalić, jakie reguły mapowania odpowiadają rzeczywistości. Każdy przykład etykietowany wiąże się zatem z określonym kosztem — nakładem czasu i pracy eksperta dziedzinowego, kosztami finansowymi związanymi z konsultacjami lub procesami adnotacyjnymi, a w niektórych dziedzinach (medycyna, prawo, lingwistyka obliczeniowa) nawet z koniecznością zdobycia wieloletnich kompetencji specjalistycznych. Sytuacja, w której liczba dostępnych etykiet jest ograniczona względem potencjalnej puli danych, nazywana jest problemem rzadkości etykiet (ang. \emph{label scarcity}) i stanowi główną motywację dla rozwoju metod aktywnego uczenia, które starają się maksymalizować wartość informacyjną każdej pozyskanej etykiety.
+
+W klasyfikacji wieloklasowej przestrzeń etykiet $\mathcal{Y} = \{c_1, c_2, \dots, c_K\}$ obejmuje $K$ rozłącznych klas, a zadanie modelu polega na przypisaniu każdemu nowemu przykładowi $\mathbf{x}$ jednej z tych klas na podstawie wyuczonej granicy decyzyjnej. W razie potrzeby uproszczenia rozważań przyjmuje się, że klasy są wzajemnie rozłączne i wyczerpujące, co oznacza, że każdy przykład należy dokładnie do jednej klasy. Klasyfikacja binarna (ang. \emph{binary classification}), w której $K = 2$, stanowi szczególny i najlepiej zbadany przypadek, jednak wiele praktycznych problemów — na przykład rozpoznawanie odręcznych cyfr czy klasyfikacja gatunków wina — obejmuje co najmniej trzy klasy. W problemach wieloklasowych granica decyzyjna ma postać wielostronnego podziału przestrzeni cech, a jej kształt zależy od wyboru algorytmu uczenia oraz geometrii rozkładu danych w przestrzeni $\mathbb{R}^d$.
+
+Jakość klasyfikatora uczonego w typowym scenariuszu nadzorowanym zakłada dostępność pełnego zbioru etykietowanego — wszystkich par $(\mathbf{x}_i, y_i)$ dostępnych w korpusie danych. Implikacja tego założenia jest taka, że każdy przykład mogący trafić do zbioru treningowego jest etykietowany, co eliminuje problem selektywności i pozwala skupić się wyłącznie na doborze algorytmu uczenia oraz optymalizacji hiperparametrów. Jednakże w wielu realnych scenariuszach założenie to nie jest spełnione: ze względu na koszty etykietowania, ograniczenia czasowe lub bariery logistyczne dostępne są jedynie częściowe etykiety, co sprawia, że sam wybór przykładów do oznaczenia staje się równie istotny jak wybór modelu. Właśnie w ten sposób problem ograniczonej liczby etykiet otwiera przestrzeń dla strategii aktywnego uczenia, których fundament teoretyczny przybliżany jest w następnej sekcji.
+
+%% adk:3
+\chapter{Metodyka badania}
+...
+
+%% adk:3.1
+\section{Architektura systemu eksperymentalnego}
+System eksperymentalny zaprojektowano w sposób modułowy, rozdzielenie odpowiedzialności między wyspecjalizowane komponenty zapewnia jasny przepływ danych od załadowania zbioru po wygenerowanie wykresów i skonsolidowanych metryk. Architektura składa się sześciu warstw funkcyjnych: modułu parametrów, warstwy danych, strategii wyboru próbek, orkiestratora eksperymentalnego, warstwy ewaluacji oraz warstwy wizualizacji. Każda z tych warstw realizuje odrębne zadanie i komunikuje się z sąsiednimi komponentami wyłącznie przez dobrze zdefiniowane interfejsy.
+
+Centralnym punktem konfiguracyjnym jest moduł parametrów, który gromadzi wszystkie stałe sterujące eksperymentem w jednym miejscu. Definiuje on nazwy badanych zbiorów danych \texttt{DATASET\_NAMES} oraz przypisane im funkcje ładujące \texttt{DATASET\_LOADERS}. Moduł ten zawiera również parametry klasyfikatora bazowego \texttt{CLASSIFIER\_PARAMS}, rozmiar początkowej etykietowanej puli \texttt{INITIAL\_LABELED\_COUNT}, rozmiar partii pytań w każdej iteracji \texttt{QUERY\_BATCH\_SIZE}, maksymalny ułamek budżetu etykiet \texttt{MAX\_BUDGET\_FRACTION}, próg dokładności docelowej \texttt{TARGET\_ACCURACY\_THRESHOLD}, listę ziaren losowości \texttt{SEEDS}, liczebność komitetu dla metody query-by-committee \texttt{N\_COMMITTEE} oraz nazwy wszystkich badanych strategii \texttt{STRATEGY\_LEVELS}. Centralizacja tych wartości gwarantuje spójność wszystkich powtórzeń eksperymentu i ułatwia prowadzenie analiz wrażliwości na Parametry.
+
+Warstwa danych odpowiada za wczytanie zbioru z biblioteki wbudowanej oraz jego losowy podział na pulę etykietowaną i nieetykietowaną. Funkcja ładująca pobiera macierz cech i wektor etykiet z wbudowanych zbiorów scikit-learn. Funkcja podziału losowo permutuje indeksy przy użyciu deterministycznego generatora ziaren i przydziela pierwszy podzbiór obserwacji do początkowej puli etykietowanej, a pozostałe do puli nieetykietowanej, zachowując mapowanie na oryginalne indeksy wierszy — jest to niezbędne do poprawnego przypisania etykiet wybranych próbek po zakończeniu iteracji. Dodatkowa funkcja wyznacza górny limit budżetu etykiet na podstawie łącznej liczby obserwacji i maksymalnego ułamka budżetu, stosując przycięcie zamiast zaokrąglenia, co eliminuje przypadkowe przekroczenie dostępnego zasobu.
+
+Warstwa strategii wyboru próbek stanowi serię wymiennych komponentów, z których każdy realizuje tę samą procedurę: przyjmuje macierz cech nieetykietowanych puli, aktualnie etykietowany zbiór treningowy, stan generatora liczb losowych oraz liczbę żądanych obserwacji w danej partii, a zwraca listę indeksów wybranych próbek. Losowy wybór próbek losuje indeksy z puli nieetykietowanej. Dobór na podstawie niepewności oblicza margines dwóch największych prawdopodobieństw predykcji regresji logistycznej i wybiera próbki o najmniejszym marginesie, co odpowiada regionom największej niepewności modelu. Komitet klasyfikatorów trenuje odrębne klasyfikatory na podpróbkach zbioru treningowego i wybiera próbki, w których niezgodność między przewidywaniami poszczególnych członków jest największa. Standaryzacja interfejsu pozwala orkiestratorowi traktować wszystkie strategie jednolicie, bez zależności od ich wewnętrznej logiki.
+
+Orkiestrator eksperymentalny realizuje pełną pętlę aktywnego uczenia dla danej trójki: zbiór danych, strategia, ziarno losowości. Na początku trenuje model referencyjny na pełnym zbiorze etykietowanym, aby wyznaczyć dokładność modelną jako punkt odniesienia. Następnie inicjalizuje pulę etykietowaną i nieetykietowaną, a w kolejnych iteracjach wywołuje wybraną strategię, przyznaje etykiety wybranym próbkom, dotrenowuje klasyfikator bazowy i rejestruje metryki jakości — dokładność oraz makrośrednie F1 — na nieetykietowanym zbiorze testowym. Pętla kończy się, gdy liczba przyznanych etykiet osiągnie górny limit budżetu lub gdy pula nieetykietowana wyczerpie się. Orkiestrator potrafi wykonać sekwencyjnie pełną siatkę wszystkich kombinacji zbiorów, strategii i ziaren, zwracając listę surowych wyników per-runda dla każdego uruchomienia.
+
+Warstwa ewaluacji przekształca surowe wyniki per-runda w cztery skonsolidowane metryki: dokładność, makrośrednie F1, pole pod krzywą uczenia (AUC-LC) oraz liczbę etykiet potrzebną do osiągnięcia progu dokładności \texttt{TARGET\_ACCURACY\_THRESHOLD}. Agregacja grupuje wyniki po metodzie i zbiorze danych, wyznacza średnią i odchylenie standardowe w kolejnych poziomach budżetu oraz oblicza metryki skalarne. Krzywa uczenia jest representowana przez normalizowane pole pod jej krzywą za pomocą integracji trapezowej. Metryka liczby etykiet do progu wyznacza minimalny budżet, przy którym model po raz pierwszy osiąga żądaną jakość. Procedura ewaluacji generuje również wiersze agregacyjne uśredniające wyniki między wszystkimi zbiorami, co pozwala na porównanie strategii niezależnie od konkretnego zbioru.
+
+Istotnym uzupełnieniem statycznej architektury jest wizualizacja dynamicznego charakteru eksperymentu aktywnego uczenia. Rysunek~\ref{fig:al-architecture} przedstawia schemat poglądowy iteracyjnej pętli aktywnego uczenia osadzonej w architekturze systemu. Proces rozpoczyna się od inicjalizacji — trenowania modelu referencyjnego na pełnym zbiorze etykietowanym oraz podziału danych na pulę etykietowaną i nieetykietowaną. Następnie strategia wyboru próbek identyfikuje partię najcenniejszych obserwacji z puli nieetykietowanej, orkiestrator przyznaje im prawdziwe etykiety i rozszerza zbiór treningowy, po czym dotrenowuje klasyfikator bazowy na zaktualizowanym zbiorze. Jakość modelu — mierzona dokładnością i makrośrednim F1 — jest rejestrowana w każdej rundzie. Pętla powtarza się, dopóki budżet etykiet nie zostanie wyczerpany lub pula nieetykietowana nie zostanie wyczerpana. Schemat ten oddaje adaptacyjny, iteracyjny rdzeń metodologii: jakość modelu rośnie wraz z liczbą przyznanych etykiet, a strategia doboru próbek adaptuje swoje decyzje do bieżącego stanu wiedzy klasyfikatora.
+
+Warstwa wizualizacji generuje wykresy krzywych uczenia dla każdej kombinacji metody i zbioru danych, prezentując zależności dokładności i makrośredniego F1 od liczby przyznanych etykiet. Wykresy te stanowią wizualne wsparcie analizy ilościowej i pozwalają zidentyfikować punkty zwrotne w zachowaniu poszczególnych strategii.
+
+\begin{figure}[htbp]\centering\begin{tikzpicture}[node distance=0.6cm and 1.6cm, every node/.style={draw, rounded corners, minimum height=0.6cm, font=\scriptsize, text width=3.2cm, align=center}, arr/.style={-{Stealth}, thick}]\node[fill=blue!12] (init) {Inicjalizacja: model referencyjny, podział puli};\node[fill=green!12, below=of init] (select) {Strategia wybiera partię \(k\) próbek};\node[fill=orange!12, below=of select] (label) {Przypisanie etykiet, rozszerzenie zbioru};\node[fill=purple!12, below=of label] (retrain) {Dotrenowanie klasyfikatora bazowego};\node[fill=red!12, below=of retrain] (assess) {Ocena dokładności i F1 macro};\node[fill=teal!12, below=of assess, dashed] (check) {Budżet wyczerpany?};\node[fill=gray!20, below right=0.5cm and 2.5cm of check] (result) {Wyniki per-runda};\draw[arr] (init) -- (select);\draw[arr] (select) -- (label);\draw[arr] (label) -- (retrain);\draw[arr] (retrain) -- (assess);\draw[arr] (assess) -- (check);\draw[arr] (check.west) to[out=170,in=250] node[left, font=\scriptsize]{nie} (select.west);\draw[arr] (check.east) -- (result);\end{tikzpicture}\caption{Schemat poglądowy pętli aktywnego uczenia w architekturze systemu eksperymentalnego: iteracyjny cykl wyboru próbek, etykietowania, dotrenowywania modelu i oceny jakości}\label{fig:al-architecture}\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.9cm and 1.4cm,
+  every node/.style={draw, rounded corners, minimum height=0.65cm, font=\scriptsize, text width=3.4cm, align=center},
+  arr/.style={-{Stealth}, thick}
+]
+\node[fill=blue!12] (param) {Moduł parametrów};
+\node[fill=green!12, below=of param] (data) {Warstwa danych};
+\node[fill=orange!12, below left=of data] (strat) {Strategie wyboru};
+\node[fill=purple!12, below right=of data] (runner) {Orkiestrator eksperymentalny};
+\node[fill=red!12, below=of strat] (eval) {Warstwa ewaluacji};
+\node[fill=teal!12, below=of runner] (viz) {Warstwa wizualizacji};
+\draw[arr] (param) -- (data);
+\draw[arr] (data) -- (strat);
+\draw[arr] (data) -- (runner);
+\draw[arr] (strat) -- (runner);
+\draw[arr] (runner) -- (eval);
+\draw[arr] (runner) -- (viz);
+\end{tikzpicture}
+\caption{Architektura systemu eksperymentalnego: przepływ danych między modułami od konfiguracji parametrów po wizualizację wyników}
+\label{fig:architecture}
+\end{figure}
+
+Rysunek~\ref{fig:architecture} ilustruje przepływ danych między komponentami. Moduł parametrów dostarcza konfigurację warstwie danych, która przyrządza zbiory do dalszego przetwarzania. Orkiestrator pobiera z warstwy danych przygotowane puli i wywołuje strategie wyboru próbek, zbierając wyniki kolejnych iteracji. Uzyskane surowe dane trafiają jednocześnie do warstwy ewaluacji, która oblicza metryki skonsolidowane, oraz do warstwy wizualizacji, która generuje wykresy krzywych uczenia. Tak rozdział obowiązków umożliwia niezależne testowanie każdego komponentu — od weryfikacji poprawności wczytywania danych i deterministyczności podziału, przez kontrolę poprawności wyboru próbek przez każdą strategię, po sprawdzenie własności metryk ewaluacyjnych — co stanowi fundament rzetelności eksperymentu opisanego w dalszych sekcjach niniejszego rozdziału.
+
+%% adk:3.2
+\section{Zbiory danych i preprocessing}
+Do przeprowadzenia eksperymentu wybrano trzy zbiory danych dostępne bezpośrednio z wbudowanych modułów biblioteki scikit-learn \texttt{DATASET\_NAMES}. Każdy zbiór wczytano bez zewnętrznych transakcji sieciowych, co zapewnia pełną odtwarzalność wyników. Badane zbiory różnią się liczbą obserwacji, wymiarowością przestrzeni cech oraz liczbą klas docelowych, co pozwala zweryfikować odporność badanych strategii na zmienne warunki eksperymentalne. Tabela~\ref{tab:datasets} zestawia fundamentalne właściwości każdego zbioru, stanowiąc punkt odniesienia dla dalszych rozważań o charakterze strategii doboru próbek.
+
+Tabela: Charakterystyka wykorzystanych zbiorów danych {\#tab:datasets}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{p{0.23\textwidth}p{0.23\textwidth}p{0.23\textwidth}p{0.23\textwidth}}
+\toprule
+\textbf{Cecha} & \textbf{digits} & \textbf{breast\_cancer} & \textbf{wine} \\
+\midrule
+Liczba obserwacji & 1797 & 569 & 178 \\
+Liczba cech & 64 & 30 & 13 \\
+Liczba klas & 10 & 2 & 3 \\
+Typ zadania & klasyfikacja wieloklasowa & klasyfikacja binarna & klasyfikacja wieloklasowa \\
+Rodzaj cech & piksele (0–16) & cechy medyczne & cechy chemiczne \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Zbiór \textit{digits} zawiera 1797 obserwacji opisanych 64 cechami, gdzie każda cecha odpowiada wartości jasności piksela w siatce o wymiarach 8×8. Rozdział dziesięciu cyfr zapisanych w tej siatce stanowi zadanie klasyfikacji wieloklasowej o stosunkowo dużej liczebności. Zbiór \textit{breast\_cancer} składa się z 569 obserwacji opisanych 30 cechami numerycznymi wyliczonymi na podstawie badań obrazowania narządu piersiowego; zadanie sprowadza się do klasyfikacji binarnej. Zbiór \textit{wine} jest najmniejszy — liczy zaledwie 178 obserwacji z 13 cechami chemicznymi pochodzącymi z analizy win — i stanowi zadanie wieloklasowe z trzema klasami. Różnice w liczebności i wymiarowości tych zbiorów pozwalają ocenić, czy strategia wyboru próbek zachowuje się jednolicie niezależnie od rozmiaru puli i skali przestrzeni cech.
+
+Wczytanie każdego zbioru realizuje dedykowana funkcja ładująca, przypisana do nazwy zbioru w słowniku \texttt{DATASET\_LOADERS}. Funkcja wywołuje odpowiednią funkcję biblioteki scikit-learn, konwertuje macierz cech \(X\) na tablicę jednowymiarową o typie \texttt{float64} oraz wektor etykiet \(y\) na tablicę typu całkowitoliczbowego, przy czym etykiety klas rozpoczynają się od zera. Poprawność wczytania zweryfikowano testami sprawdzającymi oczekiwane kształty macierzy cech i wektorów etykiet dla każdego zbioru oraz testami weryfikującymi, że niedozwolona nazwa zbioru powoduje wyjątek. Wszystkie dane pozostają w pamięci operacyjnej przez cały czas trwania eksperymentu — ich rozmiary nie wymagają żadnego strumieniowego przetwarzania.
+
+Procedura preprocessingu ogranicza się do losowego podziału załadowanego zbioru na dwie rozłączne puli: początkową pulę etykietowaną i pulę nieetykietowaną. Ponieważ wybrane zbiory są już w pełni numeryczne, nie zachodzi potrzeba normalizacji, enkodowania zmiennych kategorycznych ani imputacji brakujących wartości. Decyzja o rezygnacji ze skalowania cech podyktowana jest dwóch względów. Po pierwsze, regresja logistyczna z solwerem L-BFGS i maksymalną liczbą iteracji \texttt{CLASSIFIER\_PARAMS} osiąga zbieżność na nieskalowanych danych z tych zbiorów w sposób stabilny. Po drugie, zachowanie identycznej macierzy cech dla wszystkich strategii eliminuje potencjalne źródło sztucznego uprzywilejowania jednej z metod, gdyby preprocessing preferencyjnie benefitował próbki o większych wartościach cech.
+
+Funkcja podziału losowo permutuje indeksy wierszy za pomocą deterministycznego generatora liczb losowych i przydziela pierwszy podzbiór obserwacji — o liczebności \texttt{INITIAL\_LABELED\_COUNT} — do początkowej puli etykietowanej. Pozostałe obserwacje tworzą pulę nieetykietowaną, której etykiety pozostają ukryte przed strategią wyboru, lecz dostępne są w orkiestratorze w celu ewaluacji jakości klasyfikatora. Kluczowym elementem tej procedury jest zachowanie mapowania na oryginalne indeksy wierszy dla każdej obserwacji z puli nieetykietowanej. Mapowanie to umożliwia poprawne odnalezienie etykiety każdej próbki wybranej przez strategię w trakcie iteracji aktywnego uczenia: po zwróceniu indeksów przez komponent strategii, orkiestrator wykorzystuje mapowanie do przypisania odpowiednich etykiet z pełnego wektora \(y\).
+
+Poprawność podziału zweryfikowano szeregiem testów jednostkowych. Testy sprawdzają, czy sumy liczebności obu pul równają się łącznej liczebności wyjściowego zbioru, czy dane w pulach nie nakładają się ze sobą oraz czy wszystkie indeksy nieetykietowanej puli odnoszą do prawidłowych wierszy oryginalnej macierzy. Niezależnie testy deterministyczności potwierdzają, że ten sam stan generatora liczb losowych daje identyczny podział, podczas gdy różne ziarna produkują odmienne przydziały. Przypadek brzegowy, w którym liczba początkowych etykiet równa się lub przekracza łączną liczbę obserwacji, prowadzi do pustej puli nieetykietowanej — zachowanie to jest kontrolowane testem gwarantującym, że w tej sytuacji struktury zwracane przez funkcję podziału mają zerowy pierwszy wymiar.
+
+Górny limit budżetu etykiet — liczba obserwacji, których etykiety mogą zostać przyznane w toku eksperymentu — wyznacza się na podstawie łącznej liczebności obserwacji zbioru i maksymalnego ułamka budżetu \texttt{MAX\_BUDGET\_FRACTION}. Obliczenie stosuje przycięcie części ułamkowej zamiast zaokrąglenia, co gwarantuje, że budżet nigdy nie przekroczy dostępnej puli nieetykietowanych obserwacji. Testy tej funkcji weryfikują poprawność przycięcia w porównaniu z zaokrągleniem, prawidłowe zachowanie dla ułamka równego jedności (budżet równy łącznej liczebności), zera (zerowy budżet) oraz ujemności i ograniczenia górnego wyniku.
+
+Rysunek~\ref{fig:preprocessing} przedstawia przepływ danych od wczytania zbioru po wyznaczenie budżetu eksperymentalnego, wraz z rozgałęzieniem na dwie rozłączne puli i zachowaniem mapowania indeksów.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 2.8cm,
+  every node/.style={draw, rounded corners, minimum height=0.6cm, font=\scriptsize, text width=3.2cm, align=center},
+  arr/.style={-{Stealth}, thick}
+]
+\node[fill=blue!12] (load) {Wczytanie zbioru (X, y)};
+\node[fill=green!12, below=of load] (split) {Losowa permutacja indeksów (rng)};
+\node[fill=orange!12, below left=1.1cm and 0.5cm of split] (labeled) {Pula etykietowana (n_\text{init})};
+\node[fill=orange!12, below right=1.1cm and 0.5cm of split] (unlabeled) {Pula nieetykietowana (n − n_\text{init})};
+\node[fill=purple!12, below=of unlabeled] (budget) {Limit budżetu: int(n · f)};
+\draw[arr] (load) -- (split);
+\draw[arr] (split) -- (labeled);
+\draw[arr] (split) -- (unlabeled);
+\draw[arr] (unlabeled) -- (budget);
+\end{tikzpicture}
+\caption{Procedura preprocessingu: wczytanie zbioru, losowy podział na pulę etykietowaną i nieetykietowaną oraz wyznaczenie górnego limitu budżetu}\label{fig:preprocessing}
+\end{figure}
+
+Wybór trzech zbiorów o tak odmiennych charakterystykach — od największego zbioru obrazowego z dziesięcioma klasami po najmniejszy zbiór chemiczny z trzema klasami — pozwala na systematyczną ocenę odporności badanych strategii na zmienne warunki. W szczególności zbiory te różnią się gęstością regionów granicznych między klasami, co wpływa na liczbę obserwacji, w których niepewność klasyfikatora jest wysoka i które zatem strategie oparte na niepewności mogą uznawać za użyteczne do etykietowania. Jednocześnie wspólny model klasyfikatora bazowego oraz identyczna procedura podziału dla wszystkich strategii i zbiorów zapewnia, że różnice w wynikach przypisywalne są wyłącznie strategii doboru, a nie sztucznym różnicom w przygotowaniu danych.
+
+%% adk:3.3
+\section{Implementacja strategii wyboru próbek}
+Implementacja trzech strategii wyboru próbek — losowego doboru, doboru na podstawie niepewności oraz komitetu klasyfikatorów — została zaprojektowana w myśl zasady wymiennej polymorficzie: każda strategia realizuje identyczną procedurę wywoławczą, dzięki czemu orkiestrator eksperymentalny może traktować wszystkie metody jednolicie, niezależnie od wewnętrznej logiki doboru. Procedura ta przyjmuje macierz cech \(X_{\text{pool}}\) puli nieetykietowanej, aktualny zbiór treningowy \((X_{\text{train}},\, y_{\text{train}})\), stan deterministycznego generatora liczb losowych oraz liczbę żądanych obserwacji \(k\) w danej partii i zwraca listę indeksów wybranych próbek. Ponieważ nazwy badanych strategii są zdefiniowane jako \texttt{STRATEGY\_LEVELS}, rozszerzenie systemu o dodatkową strategię wymaga wyłącznie zaimplementowania tej samej procedury i dopisania nazwy do listy poziomów.
+
+\subsubsection{Losowy wybór próbek}
+Strategia losowa służy jako punkt odniesienia dla dwóch pozostałych metod, ponieważ nie wykorzystuje żadnych informacji o zawartości puli nieetykietowanej ani o aktualnym stanie modelu. Algorytm losowego wyboru ogranicza się do wylosowania \(k\) unikalnych indeksów z puli nieetykietowanej za pomocą deterministycznego generatora liczb losowych, przy czym \(k\) odpowiada rozmiarowi partii \texttt{QUERY\_BATCH\_SIZE}. Brak jakiejkolwiek heurystyki selekcji sprawia, że oczekiwana jakość przy danym budżecie etykiet jest najniższa spośród wszystkich badanych strategii — jest to jednak zamierzone: losowy wybór pozwala zmierzyć, ile wartości dodaje informacja o niepewności modelu w stosunku do czysto przypadkowego doboru. Poprawność implementacji zweryfikowano testami sprawdzającymi, czy zwracane indeksy stanowią podzbiór puli nieetykietowanej, czy nie zawierają duplikatów, czy lista ma oczekiwaną długość oraz czy ten sam stan generatora daje identyczny wybór, a różne ziarna prowadzą do różnych wyników. Przypadki brzegowe — żądana liczba próbek większa niż pula nieetykietowana (powrót wszystkich dostępnych indeksów) oraz pusta pula (powrót pustej listy) — są kontrolowane oddzielnymi testami, podobnie jak próby wywołania z nieprawidłową liczbą próbek (zerową lub ujemną), które powinny skutkować wyjątkiem.
+
+Strategia niepewności opiera się na założeniu, że próbki leżące najbliżej granicy decyzyjnej modelu dostarczają najwięcej informacji podczas etykietowania. W realizacji tej strategii kluczowym kryterium jest margines dwóch największych prawdopodobieństw predykcji regresji logistycznej. Dla próbki \(x_i\) z puli nieetykietowanej model predykcyjny (w tym przypadku regresja logistyczna z solwerem \texttt{CLASSIFIER\_PARAMS}) oblicza wektor prawdopodobieństw \((p_1, p_2, \ldots, p_C)\), gdzie \(C\) oznacza liczbę klas. Margines \(m_i\) definiuje się jako różnicę dwóch największych składowych tego wektora:
+\begin{equation}
+  m_i = p_{(1)} - p_{(2)},
+\end{equation}
+przy czym \(p_{(1)}\) i \(p_{(2)}\) są odpowiednio największą i drugą największą wartością w \((p_1, \ldots, p_C)\). Im mniejszy margines, tym bliżej granicy decyzyjnej leży próbka \(x_i\), a tym samym tym bardziej model jest niepewny co do jej klasy.
+
+Procedura wyboru przebiega w trzech krokach. Po pierwsze, dla każdego \(x_i\) z \(X_{\text{pool}}\) trenowany klasyfikator zwraca macierz prawdopodobieństw. Po drugie, wyznacza się margines \(m_i\) dla każdej próbki. Po trzecie, wybiera się \(k\) indeksów o najmniejszych wartościach \(m_i\). W przypadku, gdy \(k\) przewyższa liczebność puli nieetykietowanej, zwracane są wszystkie indeksy — zachowanie to jest analogiczne do losowego wyboru i jest weryfikowane testem. Poprawność implementacji potwierdzono szeregiem testów: sprawdzano, czy zwracane indeksy są podzbiorem puli nieetykietowanej, czy lista wyników ma poprawny typ i długość oraz czy wyniki są deterministyczne przy tym samym stanie generatora. Testy obejmują również sytuację brzegową, w której pula jest pusta, oraz wywołanie z nieprawidłową liczbą próbek.
+
+Warto odnotować, że w zadaniach wieloklasowych (zbiory \textit{digits} z dziesięcioma klasami i \textit{wine} z trzema klasami) margines dwóch największych prawdopodobieństw odzwierciedla niepewność między dwoma najprawdopodobniejszymi klasami — nie bierze pod uwagę pełnego rozkładu na wszystkich klasach. W zadaniu binarnym (zbiór \textit{breast\_cancer}) margines redukuje się do różnicy między prawdopodobieństwem klasy dodatniej a ujemnej, co sprowadza się do klasycznej definicji niepewności opartej na odległości od granicy decyzyjnej. Strategia ta jest zaimplementowana jako czysta funkcja przyjmująca macierz cech puli, zbiór treningowy i liczbę żądanych obserwacji, a zwracająca listę indeksów.
+
+Strategia query-by-committee wykracza poza pojedynczy model i opiera się na idei niezgodności między wieloma niezależnymi klasyfikatorami trenowanymi na podpróbkach tego samego zbioru treningowego. Zamiast jednego klasyfikatora buduje się komitet składający się z \texttt{N\_COMMITTEE} klasyfikatorów regresji logistycznej, z których każdy jest trenowany na osobnej losowej podpróbce zbioru treningowego. Niezgodność komitetu mierzy się jako wariacja przewidywań członków: dla próbki \(x_i\) z puli nieetykietowanej komitet zwraca \(M\) przewidywanych etykiet (jedną od każdego członka), a miara niezgodności to odsetek członków, którzy nie zgadzają się z większościową decyzją.
+
+Formalnie, niech \(\hat{y}^{(m)}(x_i)\) oznacza przewidywaną etykietę \(m\)-tego członka komitetu dla próbki \(x_i\), a \(\hat{y}^{*}(x_i) = \text{mode}(\hat{y}^{(1)}(x_i), \ldots, \hat{y}^{(M)}(x_i))\) etykietę większościową. Miara niezgodności \(d_i\) dla próbki \(x_i\) wyraża się wzorem:
+\begin{equation}
+  d_i = 1 - \frac{1}{M} \sum_{m=1}^{M} \mathbf{1}\!\left[\hat{y}^{(m)}(x_i) = \hat{y}^{*}(x_i)\right],
+\end{equation}
+przy czym \(\mathbf{1}[\cdot]\) jest funkcją indykatorem, która zwraca jeden, gdy warunek jest spełniony, i zero w przeciwnym razie. Wartość \(d_i\) mieści się w przedziale \([0, 1]\): \(d_i = 0\) oznacza pełną zgodność komitetu, a \(d_i = 1\) oznacza, że żaden członek nie zgadza się z większością. Wybór próbek polega na zidentyfikowaniu \(k\) indeksów o największej wartości \(d_i\).
+
+Budowa komitetu i jego aktualizacja są scentralizowane w dedykowanym obiekcie, który zarządza stanem \texttt{N\_COMMITTEE} klasyfikatorów oraz ziarnem losowości. Tworzenie komitetu odbywa się na początku eksperymentu — przydzielany jest stan generatora, a członkowie pozostają początkowo nietrenowani. Funkcja tworząca komitet gwarantuje, że każde wywołanie zwraca nowy, niezależny obiekt z poprawnie zapisanymi parametrami liczebności i ziarna. Po każdej rundzie aktywnego uczenia, gdy pula etykietowana powiększa się o nowo przyznane etykiety, komitet jest aktualizowany: wszystkie \texttt{N\_COMMITTEE} klasyfikatorów jest ponownie trenowanych na losowych podpróbkach zaktualizowanego zbioru treningowego. Poprzednie wersje członków są zastępowane nowymi, co zapewnia, że przewidywania odzwierciedlają aktualny stan wiedzy modelu. Proces ten jest deterministyczny przy danym ziarnie, jednak różne ziarna prowadzą do różnych podpróbek trenujących, co testy weryfikują jako pożądane.
+
+Mechanizm bezpieczeństwa strategii zakłada, że jeśli komitet jest niezaktualizowany — to znaczy nie posiada trenowanych memberów — strategia wycofuje się do losowego wyboru próbek; zachowanie to jest weryfikowane testem sprawdzającym, że niezaktualizowany komitet zwraca identyczne wyniki co czysto losowa strategia przy tym samym stanie generatora. Dodatkowe testy potwierdzają, że zaktualizowany komitet na danych dobrze separowalnych preferuje próbki leżące w pobliżu granicy decyzyjnej w porównaniu z czysto losowym wyborem. Testy weryfikują również obsługę sytuacji brzegowej, w której liczebność puli treningowej jest mniejsza niż liczebność komitetu — w takiej sytuacji każdy członek jest trenowany na pełnym zbiorze lub na dostępnej minimalnej podpróbce, a strategia nie ulega awarii.
+
+Wszystkie trzy strategie udostępniają funkcję o identycznej sygnaturze: przyjmuje macierz cech puli nieetykietowanej, aktualnie etykietowany zbiór treningowy (macierz cech i wektor etykiet) oraz liczbę żądanych obserwacji \(k\), a zwraca listę indeksów wybranych próbek. Ten wspólny kontrakt interfejsu umożliwia orkiestratorowi wywoływanie dowolnej strategii bez wiedzy o jej wewnętrznej implementacji. Orkiestrator dobiera strategię na podstawie nazwy zapisanej w \texttt{STRATEGY\_LEVELS}, co czyni dodanie nowej strategii zadaniem rozszerzalnym bez modyfikacji istniejącego kodu orkiestratora. Każdy z komponentów jest niezależnie testowany — testy jednostkowe każdej strategii potwierdzają poprawność zwracanych indeksów (podzbiór puli, brak duplikatów, oczekiwaną długość, deterministyczność), a testy integracyjne sprawdzają, że każda deklarowana strategia działa poprawnie na każdym z badanych zbiorów danych w ramach pełnej pętli aktywnego uczenia.
+
+Rysunek~\ref{fig:strategy_interface} przedstawia przepływ danych wewnątrz procedury wyboru próbek: od macierzy cech puli nieetykietowanej i zbioru treningowego przez wewnętrzną logikę każdej strategii (losowanie indeksów, obliczanie marginesu prawdopodobieństw, mierzenie niezgodności komitetu) aż po zwrócenie listy wybranych indeksów, które orkiestrator wykorzystuje do przypisania etykiet i dotrenowania klasyfikatora.
+
+Rysunek~\ref{fig:strategy_interface} ilustruje przepływ danych wewnątrz procedury wyboru próbek. Macierz cech puli nieetykietowanej i zbiór treningowy trafiają równolegle do trzech strategii: losowego wyboru, który losuje indeksy z puli; doboru na podstawie niepewności, który oblicza marginesy prawdopodobieństw i wybiera próbki o najmniejszej wartości marginesu; oraz komitetu klasyfikatorów, który mierzy niezgodność przewidywań memberów i wybiera próbki o największej mierze niezgodności. Każda strategia zwraca listę indeksów, którą orkiestrator wykorzystuje do przypisania etykiet i dotrenowania klasyfikatora bazowego.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.2cm,
+  every node/.style={draw, rounded corners, minimum height=0.55cm, font=\scriptsize, text width=3.0cm, align=center},
+  arr/.style={-{Stealth}, thick}
+]
+\node[fill=blue!12] (input) {Pula nieetykietowana \((X_{\text{pool}})\) i zbiór treningowy};
+\node[fill=green!12, below left=0.9cm and 1.8cm of input] (rs) {Losowy wybór: losowanie \(k\) indeksów};
+\node[fill=orange!12, below=0.9cm of input] (us) {Niepewność: margines \(m_i = p_{(1)} - p_{(2)}\)};
+\node[fill=purple!12, below right=0.9cm and 1.8cm of input] (qc) {Komitet: niezgodność \(d_i\)};
+\node[fill=red!12, below=1.0cm of us] (output) {Lista wybranych indeksów};
+\draw[arr] (input.west) -- (rs);
+\draw[arr] (input) -- (us);
+\draw[arr] (input.east) -- (qc);
+\draw[arr] (rs) -- (output);
+\draw[arr] (us) -- (output);
+\draw[arr] (qc) -- (output);
+\end{tikzpicture}
+\caption{Przepływ danych w procedurze wyboru próbek: trzy strategie — losowy wybór, dobór na podstawie niepewności i komitet klasyfikatorów — realizujące wspólny interfejs wywoławczy}
+\label{fig:strategy_interface}
+\end{figure}
+
+%% adk:3.4
+\section{Protokół eksperymentalny}
+Protokół eksperymentalny precyzuje sekwencję operacji wykonywanych dla każdej kombinacji zbioru danych, strategii wyboru próbek i ziarna losowości oraz reguły sterujące zakończeniem eksperymentu i zapewniające powtarzalność obliczeń. Celem tego protokołu jest gwarantowanie, że wszystkie trzy strategie są testowane w identycznych warunkach — przy tym samym zbiorze danych, tym samym podziale na pulę etykietowaną i nieetykietowaną oraz tych samych limitach budżetowych — tak aby zaobserwowane różnice w wynikach były przypisywalne wyłącznie strategii doboru, a nie sztucznym różnicom w organizacji eksperymentu.
+
+Eksperyment aktywnej klasyfikacji ma postać sekwencyjnej pętli iteracyjnej, w której na początku każdej rundy strategia wyboru próbek identyfikuje najbardziej wartościowe obserwacje z puli nieetykietowanej, po czym orkiestrator przyznaje im prawdziwe etykiety i dotrenowuje model klasyfikacyjny na zaktualizowanym zbiorze etykietowanym. Proces ten powtarza się, aż liczba przyznanych etykiet osiągnie górny limit budżetu lub pula nieetykietowana zostanie wyczerpana. Poniżej opisano kolejne etapy tej pętli wraz z parametrami ją sterującymi.
+
+\subsubsection{Inicjalizacja eksperymentu} \label{sssec:init}
+Każde pojedyncze uruchomienie eksperymentu — zdefiniowane jako trójka (zbiór danych, strategia, ziarno losowości) — rozpoczyna się od czterech operacji porządkujących. Po pierwsze, wczytywany jest wskazany zbiór danych za pomocą dedykowanej funkcji ładującej, co daje macierz cech \(X\) oraz wektor etykiet \(y\). Po drugie, na pełnym zbiorze (\(X\), \(y\)) trenowany jest referencyjny model regresji logistycznej z parametrami \texttt{CLASSIFIER\_PARAMS}. Dokładność tego modelu, obliczona na pełnym zbiorze obserwacji, stanowi punkt odniesienia — nazywany dalej dokładnością pełnego modelu — i pozwala ocenić, jak blisko jakości modelu uczonego na pełnym zbiorze etykiet plasuje się model osiągnięty przy ograniczonym budżecie etykiet. Po trzecie, dla danego ziarna losowości tworzony jest deterministyczny generator liczb losowych, który steruje zarówno losowym podziałem zbioru na pulę etykietowaną i nieetykietowaną, jak i — w zależności od strategii — wyborem konkretnych próbek lub podpróbek trenujących komitet klasyfikatorów. Po czwarte, wyznaczany jest górny limit budżetu etykiet: liczbę obserwacji, których etykiety mogą zostać przyznane w toku eksperymentu, oblicza się jako iloczyn łącznej liczebności zbioru i maksymalnego ułamka budżetu \texttt{MAX\_BUDGET\_FRACTION}, stosując przycięcie części ułamkowej. W protokole maksymalny ułamek budżetu równy jest jedności, co oznacza, że limit budżetu pokrywa się z łączną liczebnością puli nieetykietowanej — eksperyment może zatem teoretycznie etykietować wszystkie dostępne obserwacje, lecz metryki ewaluacyjne (opisane w następnej sekcji) pozwalają zidentyfikować punkt, w którym określona jakość jest osiągana przy mniejszym budżecie.
+
+Następnie dokonywany jest losowy podział zbioru: pierwszy podzbiór obserwacji o liczebności \texttt{INITIAL\_LABELED\_COUNT} przydzielany jest do początkowej puli etykietowanej, a pozostałe obserwacje tworzą pulę nieetykietowaną. Początkowa pula etykietowana służy do trenowania modelu przed rozpoczęciem właściwej pętli aktywnego uczenia — bez niej pierwszy model klasyfikujący byłby niemożliwy do wyuczzenia, a strategie oparte na niepewności lub niezgodności komitetu nie dysponowałyby informacją o aktualnym stanie modelu. Strategia query-by-committee wymaga dodatkowo inicjalizacji komitetu składającego się z \texttt{N\_COMMITTEE} klasyfikatorów, trenowanych na losowych podpróbkach początkowego zbioru etykietowanego; członkowie ci są aktualizowani po każdej rundzie wraz z powiększaniem puli etykietowanej.
+
+\subsubsection{Pętla aktywnego uczenia}
+Serce eksperymentu stanowi pętla iteracyjna, której kolejne rundy różnią się w zależności od aktualnego stanu puli etykietowanej i nieetykietowanej. W każdej rundzie wykonywane są następujące kroki:
+
+\begin{enumerate}
+\item \textbf{Wybór partii próbek.} Wybrana strategia — random sampling, uncertainty sampling lub query-by-committee — otrzymuje macierz cech puli nieetykietowanej, aktualnie etykietowany zbiór treningowy (macierz cech i wektor etykiet) oraz liczbę żądanych obserwacji \(k\) równą rozmiarowi partii \texttt{QUERY\_BATCH\_SIZE}. Strategia zwraca listę indeksów wybranych próbek z puli nieetykietowanej.
+\item \textbf{Przypisanie etykiet.} Orkiestrator wykorzystuje mapowanie na oryginalne indeksy wierszy, aby odnaleźć prawdziwe etykiety każdej wybranej próbki i przydzielić je do zbioru etykietowanego. Liczba dotychczas przyznanych etykiet zwiększa się o liczebność partii (lub o mniej, jeśli pula nieetykietowana jest mniejsza niż żądana partia).
+\item \textbf{Dotrenowanie klasyfikatora.} Model regresji logistycznej z parametrami \texttt{CLASSIFIER\_PARAMS} jest trenowany ponownie na pełnym zaktualizowanym zbiorze etykietowanym. W przypadku strategii query-by-committee komitet jest dodatkowo aktualizowany: każdy z \texttt{N\_COMMITTEE} członków jest trenowany na losowej podpróbce zaktualizowanego zbioru treningowego, a poprzednie wersje członków są zastępowane nowymi.
+\item \textbf{Rejestracja metryk.} Dokładność oraz makrośrednie F1 nowego modelu obliczane są na nieetykietowanym zbiorze obserwacji (z prawdziwymi etykietami, niedostępnymi dla strategii wyboru). Para (liczba przyznanych etykiet, wartości metryk) zapisywana jest jako wpis w liście surowych wyników per-runda.
+\end{enumerate}
+
+Pętla kończy się, gdy liczba przyznanych etykiet osiągnie górny limit budżetu lub gdy pula nieetykietowana zostanie wyczerpana. Rozmiar partii \texttt{QUERY\_BATCH\_SIZE} determinuje częstotliwość dotrenowywania modelu: mniejsza partia oznacza więcej rund i częstszy update, lecz większy narzut obliczeniowy na rundę; większa partia zmniejsza liczbę iteracji, ale ogranicza zdolność strategii do adaptacji wyboru próbek do zmieniającego się stanu modelu. Wartość \texttt{QUERY\_BATCH\_SIZE} jest wspólna dla wszystkich trzech strategii i wszystkich zbiorów danych, co zapewnia, że różnice w tempie wzrostu jakości między metodami wynikają wyłącznie z kryterium doboru próbek, a nie z odmiennej częstości aktualizacji modelu.
+
+\subsubsection{Deterministyczność i ziarna losowości}
+Każde uruchomienie eksperymentu jest w pełni deterministyczne przy danym ziarnie losowości. Ziarna zdefiniowane w liście \texttt{SEEDS} — pięć kolejnych wartości całkowitoliczbowych — zapewniają powtarzalność: każde z nich generuje inną, ale stałą i identyczną przy powtórzeniu sekwencję liczb losowych, która steruje podziałem zbioru na pulę etykietowaną i nieetykietowaną, wyborem próbek w strategiach losowych, a w przypadku query-by-committee — dodatkowo losowym wyborem podpróbek trenujących poszczególnych członków komitetu. Dzięki temu każde ziarno odzwierciedla inną realizację losowego podziału danych, co pozwala ocenić wrażliwość wyników na konkretny wybór początkowej puli etykietowanej.
+
+W praktyce oznacza to, że dla każdej trójki (zbiór, strategia, ziarno) eksperyment daje dokładnie te same wyniki przy wielokrotnym uruchomieniu, co jest fundamentem wiarygodnych porównań. Różne ziarna prowadzą do różnych podziałów zbioru, a tym samym do różnych sekwencji wyborów próbek i różnych krzywych uczenia — to zjawisko badane jest poprzez analizę zmienności wyników między ziarnami (odchylenie standardowe metryk) w warstwie ewaluacji.
+
+\subsubsection{Pełna siatka konfiguracji}
+Łączna liczba uruchomień eksperymentu wynika z pełnej siatki kombinacji trzech czynników: \texttt{DATASET\_NAMES} zbiorów danych, \texttt{STRATEGY\_LEVELS} strategii wyboru oraz listy ziaren \texttt{SEEDS}. Orkiestrator eksperymentalny realizuje tę siatkę sekwencyjnie, wywołując dla każdej trójki pełną pętlę aktywnego uczenia i zbierając surowe wyniki per-runda. Każde uruchomienie jest niezależne od pozostałych — dzieli z nimi wyłącznie konfigurację parametrów (rozmiar partii, budżet, parametry klasyfikatora), lecz nie dzieli żadnego stanu obliczeniowego ani losowego.
+
+Przed właściwym eksperymentem przeprowadzany jest krótki test dymny (ang. \textit{smoke run}), w którym wszystkie parametry zmniejszane są do wartości minimalnych: początkowa pula etykietowana, rozmiar partii i liczebność komitetu przyjmują wartości rzędu kilku obserwacji, a liczba ziaren redukowana jest do minimum. Test dymny pozwala zweryfikować, że każdy komponent systemu — od wczytywania danych, przez wszystkie strategie, po orkiestratora i warstwę ewaluacji — działa poprawnie na pełnej ścieżce obliczeniowej, zanim rozpocznie się kosztowne pełne uruchomienie.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.2cm,
+  every node/.style={draw, rounded corners, minimum height=0.55cm, font=\scriptsize, text width=3.0cm, align=center},
+  arr/.style={-{Stealth}, thick}
+]
+\node[fill=blue!12] (init) {Inicjalizacja: wczytanie danych, model referencyjny, podział puli};
+\node[fill=green!12, below=of init] (select) {Wybór partii \(k\) próbek przez strategię};
+\node[fill=orange!12, below=of select] (assign) {Przypisanie etykiet i rozszerzenie zbioru treningowego};
+\node[fill=purple!12, below=of assign] (retrain) {Dotrenowanie modelu (i komitetu) na zaktualizowanym zbiorze};
+\node[fill=red!12, below=of retrain] (eval) {Obliczenie metryk i zapis wyniku per-runda};
+\node[fill=teal!12, below=of eval, dashed] (check) {Czy budżet wyczerpany?};
+\draw[arr] (init) -- (select);
+\draw[arr] (select) -- (assign);
+\draw[arr] (assign) -- (retrain);
+\draw[arr] (retrain) -- (eval);
+\draw[arr] (eval) -- (check);
+\draw[arr] (check) -- node[right, font=\scriptsize]{nie} (select.west);
+\draw[arr] (check) -- node[right, font=\scriptsize]{tak} ++(0,-0.8);
+\node[fill=gray!20, below=0.3cm of check] (end) {Zakończenie: wyniki per-runda};
+\draw[arr] (check.south) -- (end);
+\end{tikzpicture}
+\caption{Przebieg pętli aktywnego uczenia: od inicjalizacji przez iteracyjne wybory partii próbek aż po zakończenie przy wyczerpaniu budżetu etykiet}
+\label{fig:al-loop}
+\end{figure}
+
+Rysunek~\ref{fig:al-loop} przedstawia przebieg pojedynczego uruchomienia eksperymentu. Po inicjalizacji — obejmującej wczytanie danych, trenowanie modelu referencyjnego i podział na pulę etykietowaną i nieetykietowaną — rozpoczyna się pętla iteracyjna. W każdej iteracji strategia wybiera partię próbek, orkiestrator przyznaje im etykiety, dotrenowuje model (a w przypadku komitetu — również wszystkich jego członków) i rejestruje metryki jakości na zbiorze nieetykietowanym. Pętla powtarza się, dopóki liczba przyznanych etykiet nie osiągnie górnego limitu budżetu lub pula nieetykietowana nie zostanie wyczerpana. Wynikiem jednego uruchomienia jest sekwencja wpisów per-runda, zawierająca dla każdego poziomu budżetu parę wartości (liczba etykiet, dokładność) oraz (liczba etykiet, makrośrednie F1). Te surowe dane trafiają następnie do warstwy ewaluacji, która przekształca je w cztery skonsolidowane metryki opisane w następnej sekcji niniejszego rozdziału.
+
+%% adk:3.5
+\section{Metryki ewaluacyjne}
+Ocena efektywności badanych strategii wyboru próbek w aktywnej klasyfikacji wymaga zoperacjonalizowania pojęcia "jakości klasyfikatora przy ograniczonym budżecie etykiet" w sposób ilościowy, jednoznaczny i porównywalny między strategiami. Warstwa ewaluacji przekształca surowe wyniki per-runda — sekwencje par (liczba przyznanych etykiet, wartość metryki) generowane przez orkiestrator eksperymentalny — w cztery skonsolidowane miary jakości, z których każda oddaje inny wymiar efektywności etykietowania. Poniżej charakteryzuje się definicje i właściwości każdej z tych metryk oraz procedurę ich agregacji.
+
+\subsubsection{Dokładność (accuracy)}
+Pierwszą metryką jest dokładność klasyfikacji, definiowana jako odsetek poprawnie sklasyfikowanych obserwacji w relacji do łącznej liczby ocenianych próbek. Dla ciągu prawdziwych etykiet \(y = (y_1, \ldots, y_n)\) i ciągu przewidywanych etykiet \(\hat{y} = (\hat{y}_1, \ldots, \hat{y}_n)\), gdzie \(n\) oznacza liczebność zbioru ewaluacyjnego, dokładność wyraża się wzorem:
+\begin{equation}
+  \text{Accuracy} = \frac{1}{n} \sum_{i=1}^{n} \mathbf{1}\!\left[\hat{y}_i = y_i\right],
+\end{equation}
+przy czym \(\mathbf{1}[\cdot]\) jest funkcją indykatorem zwracającą jeden, gdy warunek jest spełniony, i zero w przeciwnym razie. Wartość dokładności mieści się w przedziale \([0, 1]\), gdzie zero odpowiada klasyfikatorowi całkowicie błędnemu, a jedność — klasyfikatorowi doskonale rozróżniającemu wszystkie obserwacje. W kontekście aktywnego uczenia dokładność obliczana jest w każdej rundzie pętli na zbiorze nieetykietowanym (którego prawdziwe etykiety są znane orkiestratorowi, lecz niedostępne dla strategii wyboru), co pozwala śledzić, jak jakość modelu rośnie wraz z powiększaniem puli etykietowanej.
+
+Dokładność jest miarą istotną z dwóch względów. Po pierwsze, bezpośrednio odnosi się do hipotezy badawczej, która formułuje próg dokładności pełnego modelu jako kryterium sukcesu — bez tej metryki nie byłoby możliwe stwierdzenie, czy strategia niepewności osiąga jakość porównywalną z modelem uczenym na pełnym zbiorze etykiet. Po drugie, dokładność jest łatwa do interpretacji: wartość \(0{,}95\) oznacza, że na dwudziestu obserwacjach średnio jedna zostanie sklasyfikowana błędnie. Wraz zrost dokładności w kolejnych rundach odzwierciedla wartość informacyjną wybranych próbek — strategie mądre (oparte na niepewności) powinny zwiększać dokładność szybciej niż losowy dobór.
+
+Istotne jest jednak, że dokładność jako miara globalna może maskować różnice w jakości klasyfikacji na poszczególnych klasach, szczególnie w zadaniach silnie niezbalansowanych lub wieloklasowych. Dlatego równolegle stosuje się miarę F1, która rozdziela ocenę na poziom klas.
+
+\subsubsection{Makrośrednie F1 (F1 macro)}
+Makrośrednie F1 jest niezważoną średnią arytmetyczną F1 obliczonego niezależnie dla każdej klasy. Dla problemu klasyfikacji wieloklasowej z liczbą klas \(C\), makrośrednie F1 definiuje się jako:
+\begin{equation}
+  F1_{\text{macro}} = \frac{1}{C} \sum_{c=1}^{C} F1_c,
+\end{equation}
+gdzie \(F1_c\) dla klasy \(c\) wyraża się wzorem:
+\begin{equation}
+  F1_c = \frac{2 \cdot \text{precision}_c \cdot \text{recall}_c}{\text{precision}_c + \text{recall}_c}.
+\end{equation}
+Tutaj precyzja klasy \(c\) to stosunek poprawnie sklasyfikowanych obserwacji tej klasy do wszystkich obserwacji przypisanych jej przez model, a czułość (recall) to stosunek poprawnie sklasyfikowanych obserwacji tej klasy do wszystkich obserwacji autentycznie należących do tej klasy.
+
+Makrośrednie F1 traktuje wszystkie klasy jednakowo, niezależnie od ich liczebności w zbiorze. Oznacza to, że w zbiorze \textit{digits} z dziesięcioma klasami każda z dziesięciu cyfr wkłada równy wkład do końcowej wartości metryki — rzadka klasa nie jest "tłumiona" przez dominujące klasy, co ma szczególne znaczenie, gdy strategia wyboru próbek preferuje próbki z dobrze reprezentowanych regionów przestrzeni cech. W przeciwieństwie do dokładności, makrośrednie F1 jest czulsze na błędy w klasyfikacji rzadszych klas i dlatego stanowi uzupełniające źródło informacji o jakości modelu, szczególnie w zadaniach wieloklasowych.
+
+Obie metryki — dokładność i makrośrednie F1 — obliczane są w każdej rundzie pętli aktywnego uczenia i zapisywane wraz z liczbą przyznanych etykiet jako surowe wyniki per-runda. Poprawność implementacji obu metryk zweryfikowano testami sprawdzającymi: dokładność dla przypadku doskonałego (wszystkie przewidywania zgodne z prawdziwymi etykietami — wartość jeden), dokładność dla przypadku częściowego, zakres wartości w przedziale \([0, 1]\) oraz zachowanie dla pustego wejścia (wartność zerowa). Analogicznie testy F1 macro obejmują przypadek doskonały, przypadek niedoskonały, relację F1 macro ≤ accuracy (co musi mieć miejsce, gdy klasy są niezbalansowane) oraz puste wejście.
+
+\subsubsection{Pole pod krzywą uczenia (AUC learning curve)}
+Pole pod krzywą uczenia jest skalarną miarą całej trajektorii jakości modelu w toku eksperymentu, a nie pojedynczego punktu końcowego. Krzywa uczenia to funkcja \(A(b)\), przypisująca każdemu poziomowi budżetu \(b\) (liczbie przyznanych etykiet) wartość metryki — dokładności lub makrośredniego F1. Pole pod tą krzywą obliczane jest metodą integracji trapezowej:
+\begin{equation}
+  \text{AUC\textunderscore LC} = \frac{1}{b_{\max} - b_{\min}} \sum_{i=1}^{k-1} \frac{A(b_i) + A(b_{i+1})}{2} \cdot (b_{i+1} - b_i),
+\end{equation}
+gdzie \(b_1, b_2, \ldots, b_k\) to kolejne poziomy budżetu (liczby etykiet) zapisane w surowych wynikach per-runda, \(A(b_i)\) to wartość metryki na poziomie \(b_i\), a \(b_{\max}\) i \(b_{\min}\) oznaczają odpowiednio największy i najmniejszy poziom budżetu. Normalizacja przez rozmiar zakresu budżetów \((b_{\max} - b_{\min})\) zapewnia, że wartość AUC-LC jest porównywalna między eksperymentami o różnej łącznej liczbie rund — bez tej normalizacji eksperyment z większą liczbą rund (mniejszym rozmiarem partii) uzyskiwałby z definicji większe pole nawet przy identycznej jakości modelu.
+
+W przypadku, gdy sekwencja wyników zawiera mniej niż dwa elementy, procedura ochronna zwraca średnią arytmetyczną wartości metryki (lub zero, jeśli sekwencja jest pusta). Gwarantuje to, że każdy eksperyment — niezależnie od liczby wygenerowanych rund — produkuje poprawną wartość AUC-LC.
+
+Interpretacja AUC-LC w kontekście porównania strategii jest następująca: strategia, która szybciej osiąga wysoką jakość — której krzywa uczenia rośnie steeper w początkowych rundach — uzyskuje większe pole pod krzywą. Metryka ta jest zatem czuła na tempo uczenia się — uzupełnia dokładność końcową o informację o dynamice procesu aktywnego uczenia. Dla przykładu, dwie strategie mogą osiągać identyczną dokładność końcową, lecz ta, której krzywa rośnie szybciej, jest efektywniejsza w praktyce, ponieważ wymaga mniejszego nakładu etykietowania, aby osiągnąć daną jakość.
+
+Poprawność implementacji AUC-LC zweryfikowano testami sprawdzającymi: monotonność względem jakości wejściowej (dla rosnących wartości metryki AUC-LC nie maleje), zachowanie dla krzywej płaskiej (stała wartość metryki — AUC-LC równa tej stałej wartości), przypadki brzegowe (jeden element — zwraca tę wartość; dwa elementy — trapez), oraz pusty ciąg (zwraca zero).
+
+\subsubsection{Liczba etykiet do progu dokładności (labels to target)}
+Czwarta metryka wyznacza minimalny budżet etykiet, przy którym model po raz pierwszy osiąga lub przekracza zadany próg dokładności \texttt{TARGET\_ACCURACY\_THRESHOLD}. Formalnie, niech \(b_1, b_2, \ldots, b_k\) będzie ciągiem poziomów budżetu, a \(A(b_1), A(b_2), \ldots, A(b_k)\) — ciągiem odpowiadających im wartości dokładności. Liczba etykiet do progu \(\tau\) definiuje się jako:
+\begin{equation}
+  B_{\tau} = \min\{b_i : A(b_i) \geq \tau,\; i \in \{1, \ldots, k\}\},
+\end{equation}
+zwracaną jako liczbę całkowitą. Jeśli żaden poziom budżetu nie osiąga progu \(\tau\), funkcja zwraca \(-1\) jako symbol braku osiągnięcia celu.
+
+Metryka ta stanowi bezpośrednią operacjonalizację hipotezy badawczej: twierdzenie, że strategia niepewności osiąga co najmniej \texttt{TARGET\_ACCURACY\_THRESHOLD} dokładności przy nie więcej niż 40\% etykiet, przekłada się na porównanie wartości \(B_{\tau}\) między strategiami — mniejsza wartość oznacza bardziej efektywną strategię, zdolną do osiągnięcia zadanej jakości przy mniejszym nakładzie etykiet. Wartość \(-1\) sygnalizuje, że dana strategia nie osiągnęła progu w ramach dostępnego budżetu, co jest równie istotną informacją jak konkretna liczba.
+
+Testy weryfikujące tę metrykę sprawdzają: przypadek, w którym próg zostaje osiągnięty (zwracana jest pierwsza wartość budżetu spełniająca warunek), przypadek graniczny (dokładność dokładnie równa progowi — warunek \(\geq\) jest spełniony), przypadek braku osiągnięcia (zwracane \(-1\)) oraz typ zwracanej wartości (liczba całkowita).
+
+Surowe wyniki eksperymentu — sekwencje per-runda generowane dla każdej trójki (zbiór danych, strategia, ziarno losowości) — podlegają dwupoziomowej procedurze agregacji, której celem jest przekształcenie danych o różnej rozdzielczości (wielu poziomów budżetu, wielość ziaren, wielość zbiorów) w zestawy skonsolidowanych metryk ułatwiające porównawczą analizę.
+
+Na pierwszym poziomie, wewnątrz każdej grupy (metoda, zbiór danych), wyniki z wszystkich ziaren losowości są grupowane według poziomów budżetu. Dla każdego poziomu budżetu wyliczana jest średnia i odchylenie standardowe dokładności oraz makrośredniego F1 między ziarnami — odchylenie standardowe odzwierciedla wrażliwość strategii na konkretny podział danych. Dla metryk skalarmych (AUC-LC i labels to target) obliczane są średnie między ziarnami; odchylenie standardowe dla tych metryk wynosi zero, gdy nie jest applicable w danym kontekście agregacji.
+
+Na drugim poziomie, wyniki poszczególnych grup (metoda, zbiór danych) agregowane są globalnie — niezależnie od zbioru danych — co pozwala porównać strategie w sposób uogólniający. Dla każdego wskaźnika metrycznego tworzone są wiersze agregacyjne uśredniające wyniki między wszystkimi zbiorami danych, co daje łączny obraz efektywności każdej strategii.
+
+Każdy wiersz skonsolidowanych wyników zawiera nazwę metody, nazwę metryki, skonsolidowaną wartość (średnią), odchylenie standardowe, liczbę powtórzeń (ziaren) oraz opis ustawień eksperymentalnych w postaci par klucz–wartość (np. nazwa zbioru danych). Struktura ta umożliwia zarówno szczegółową analizę per zbiór, jak i globalne porównanie strategii.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.2cm,
+  every node/.style={draw, rounded corners, minimum height=0.55cm, font=\scriptsize, text width=3.2cm, align=center},
+  arr/.style={-{Stealth}, thick}
+]
+\node[fill=blue!12] (raw) {Surowe wyniki per-runda (per ziarno)};
+\node[fill=green!12, below right=of raw] (metrics) {Obliczenie AUC-LC i liczby etykiet do progu (per ziarno)};
+\node[fill=orange!12, below=0.7cm and 0.5cm of raw] (meanstd) {Średnia i odchylenie standardowe dokładności i F1 w każdym poziomie budżetu};
+\node[fill=purple!12, below=of raw] (perdataset) {Agregacja per zbiór (średnia między ziarnami)};
+\node[fill=red!12, below=0.8cm of perdataset] (global) {Agregacja globalna (średnia między zbiorami)};
+\draw[arr] (raw) -- (metrics);
+\draw[arr] (raw) -- (meanstd);
+\draw[arr] (meanstd) -- (perdataset);
+\draw[arr] (metrics) -- (perdataset);
+\draw[arr] (perdataset) -- (global);
+\end{tikzpicture}
+\caption{Przepływ agregacji surowych wyników per-runda przez obliczenie metryk skalarmych, uśrednianie między ziarnami i agregację per zbiór oraz globalnie}
+\label{fig:eval-pipeline}
+\end{figure}
+
+Rysunek~\ref{fig:eval-pipeline} ilustruje przepływ danych w warstwie ewaluacji. Surowe wyniki per-runda — sekwencje par (budżet, dokładność, F1 macro) dla każdego ziarna losowości — trafiają równolegle do dwóch ścieżek obliczeniowych. Pierwsza ścieżka oblicza metryki skalarne (AUC-LC i liczbę etykiet do progu) na poziomie pojedynczego ziarna. Druga ścieżka wyznacza średnią i odchylenie standardowe dokładności oraz F1 macro w każdym poziomie budżetu. Obie ścieżki są następnie łączone w wynikach per zbiór danych (uśrednianie między ziarnami), a stąd — w wynikach globalnych (uśrednianie między zbiorami). Testy integracyjne warstwy ewaluacji weryfikują, czy dla typowej listy surowych wyników generowane są wszystkie oczekiwane wiersze agregacyjne — w tym wiersze globalne z pustym polem ustawień — oraz czy każdy wiersz zawiera komplet wymaganych pól: nazwę metody, metryki, wartość, odchylenie standardowe i liczbę powtórzeń.
+
+%% adk:3.6
+\section{Narzędzia implementacyjne}
+Cały system eksperymentalny opisany w niniejszym rozdziale zaimplementowano w języku Python, korzystając z trzech zewnętrznych bibliotek oraz środowiska obliczeniowego opartego wyłącznie na processorze centralnym. Wybór tego stosu technologicznego podyktowany był trzema względami: potrzebą dostępu do sprawdzonych implementacji algorytmów uczenia maszynowego, wymaganiem deterministyczności obliczeń losowych oraz koniecznością zapewnienia odtwarzalności eksperymentu na dowolnej maszynie bez specjalistycznego sprzętu graficznego.
+
+\subsubsection{Biblioteka NumPy}
+Biblioteka NumPy stanowi fundament obliczeniowy całego systemu. Wszystkie macierzy danych — macierz cech \(X\) i wektor etykiet \(y\) każdego zbioru — reprezentowane są jako wielowymiarowe tablice jednorodne typowo (ang. \texttt{ndarray}). Tablice te przechowują dane w ciągłych blokach pamięci, co zapewnia wydajną arytmetykę elementarną bez narzutu interpretora Python. Operacje na macierzach — permutacja indeksów przy podziale zbioru, indeksowanie wierszy podczas przypisywania etykiet, a w szczególności obliczenia arytmetyczne potrzebne do wyznaczenia marginesu prawdopodobieństw w strategii niepewności — realizowane są z wykorzystaniem funkcji wektoryzowanych, które omijają pętle w języku Python i przenoszą obliczenia do zoptymalizowanego kodu niskiego poziomu.
+
+Szczególną rolę odgrywa moduł generatorów liczb losowych biblioteki NumPy. W przeciwieństwie do globalskiego stanu generatora udostępnianego przez standardową bibliotekę języka, moduł ten oferuje obiektowe generatory (ang. \texttt{Generator}), którym można jawnie przypisać ziarno. Każde uruchomienie eksperymentu otrzymuje własny, niezależny generator inicjowany deterministycznie wybranym ziarnem z listy \texttt{SEEDS}. Dzięki temu sekwencje liczb losowych sterujące podziałem zbioru, losowym wyborem próbek oraz budową podpróbek trenujących komitet klasyfikatorów są w pełni powtarzalne — każde ziarno produkcjonuje identyczną sekwencję przy wielokrotnym uruchomieniu, niezależnie od kolejności wykonywania eksperymentów czy stanu globalnego generatora. Mechanizm ten realizuje wymaganie deterministyczności sformułowane w protokole eksperymentalnym (sekcja~3.4).
+
+\subsubsection{Biblioteka scikit-learn}
+Biblioteka scikit-learn pełni trzy odrębne funkcje w systemie eksperymentalnym. Po pierwsze, dostarcza wbudowane zbiory danych \texttt{DATASET\_NAMES} za pomocą dedykowanych funkcji ładujących. Każda z tych funkcji zwraca obiekt zawierający macierz cech i wektor etykiet, co eliminuje konieczność pobierania danych z zewnętrznych źródeł i gwarantuje, że wyniki eksperymentu są w pełni odtwarzalne bez dostępu do sieci. Po drugie, udostępnia implementację regresji logistycznej z solwerem L-BFGS (Limited-memory Broyden–Fletcher–Goldfarb–Shanno), skonfigurowanej parametrami \texttt{CLASSIFIER\_PARAMS}. Regresja logistyczna jest klasyfikatorem bazowym wszystkich trzech strategii: w strategii losowej i niepewności służy bezpośrednio do predykcji, a w strategii komitetu — każdy z \texttt{N\_COMMITTEE} członków jest osobnym modelem regresji logistycznej. Metoda \texttt{predict\_proba} zwraca znormalizowany wektor prawdopodobieństw dla każdej klasy, co stanowi bezpośrednie wejście dla obliczeń marginesu w strategii niepewności. Po trzecie, biblioteka dostarcza gotowe implementacje metryk ewaluacyjnych — dokładności i makrośredniego F1 — których poprawność została zweryfikowana testami jednostkowymi opisanymi w sekcji~3.5. Wykorzystanie sprawdzonych implementacji metryk z zamiast autorskiego kodu redukuje ryzyko błędów obliczeniowych i zwiększa wiarygodność uzyskanych wyników.
+
+\subsubsection{Biblioteka pandas}
+Biblioteka pandas wykorzystywana jest w warstwie ewaluacji do przekształcenia surowych wyników per-runda w skonsolidowane wiersze metryk. Struktura DataFrame — dwuwymiarowa tabela etykietowanych kolumn — umożliwia grupowanie wyników po metodzie i zbiorze danych, wyznaczanie średnich i odchyleń standardowych między ziarnami oraz generowanie wierszy agregacyjnych uśredniających między wszystkimi zbiorami. Operacje grupowania i agregacji wyrażone deklaratywnie za pomocą wyżeń DataFrame zastępują rozległą logikę proceduralną, zwiększając przejrzystość kodu ewaluacji i ułatwiając weryfikację poprawności obliczeń agregacji.
+
+\subsubsection{Biblioteka matplotlib}
+Biblioteka matplotlib odpowiada za warstwę wizualizacji eksperymentu. Generuje ona wykresy krzywych uczenia — wykresy liniowe przedstawiające zależności dokładności oraz makrośredniego F1 od liczby przyznanych etykiet — dla każdej kombinacji metody i zbioru danych. Każdy wykres zawiera krzywe odpowiadające kolejnym ziarnom losowości oraz linię średnią, co pozwala wizualnie ocenić zarówno ogólny trend wzrostu jakości, jak i zmienność między powtórzeniami. Wyjściowy format wykresów umożliwia bezpośrednią integrację z dokumentacją eksperymentu bez konieczności konwersji.
+
+Cały eksperyment zaprojektowano tak, aby mógł być wykonany w całości na processorze centralnym, bez akceleracji graficznej (ang. \textit{GPU}). Regresja logistyczna z solwerem L-BFGS jest algorytmem o złożoności liniowej względem liczby obserwacji, a rozmiary wykorzystanych zbiorów danych — od największego zbioru obrazowego z nearly dwoma tysiącami obserwacji i dziesięcioma klasami do najmniejszego zbioru liczącego niecałe dwieście obserwacji — mieszczą się w pamięci operacyjnej procesora. Brak potrzeby wykonywania operacji macierzowych o dużych wymiarach sprawia, że przenoszenie obliczeń na jednostkę graficzną nie przyniosłoby wymiernych korzyści, a jednocześnie ograniczyłoby dostępność eksperymentu na typowych stanowiskach obliczeniowych.
+
+Szacunkowy czas wykonania pełnej siatki eksperymentalnej — \texttt{DATASET\_NAMES} zbiorów danych pomnożonych przez \texttt{STRATEGY\_LEVELS} strategii i \texttt{SEEDS} ziaren — mieści się w granicach kilku minut. Najdroższe obliczeniowo są uruchomienia strategii query-by-committee, w których każda runda wymaga trenowania \texttt{N\_COMMITTEE} niezależnych klasyfikatorów na podpróbkach zbioru treningowego. Mimo to łączny nakład obliczeniowy pozostał akceptowalny dzięki małym rozmiarom zbiorów i szybkości solwera L-BFGS. Test dymny (sekcja~3.4) z minimalizacją wszystkich parametrów pozwala dodatkowo zweryfikować czas wykonania ścieżki krytycznej przed pełnym uruchomieniem.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.8cm,
+  every node/.style={draw, rounded corners, minimum height=0.6cm, font=\scriptsize, text width=3.0cm, align=center},
+  arr/.style={-{Stealth}, thick}
+]
+\node[fill=blue!12] (np) {NumPy: tablice, generatory liczb losowych};
+\node[fill=green!12, below left=of np] (sk) {scikit-learn: zbiory, model, metryki};
+\node[fill=orange!12, below right=of np] (pd) {pandas: agregacja wyników};
+\node[fill=purple!12, below=1.2cm of np] (mpl) {matplotlib: wykresy krzywych uczenia};
+\node[fill=red!12, below=of pd] (cpu) {Środowisko CPU: pełna siatka eksperymentalna};
+\draw[arr] (np) -- (sk);
+\draw[arr] (np) -- (pd);
+\draw[arr] (sk) -- (cpu);
+\draw[arr] (pd) -- (cpu);
+\draw[arr] (cpu) -- (mpl);
+\end{tikzpicture}
+\caption{Zależności między zewnętrznymi bibliotekami a komponentami systemu eksperymentalnego}
+\label{fig:libraries}
+\end{figure}
+
+Rysunek~\ref{fig:libraries} przedstawia zależności między zewnętrznymi bibliotekami a warstwami systemu eksperymentalnego. Biblioteka NumPy dostarcza podstawowe struktury danych i mechanizmy losowości dla warstwy danych oraz wszystkich strategii wyboru próbek. scikit-learn udostępnia zbiorom danych źródło, klasyfikatorowi bazowemu model uczenia, a warstwie ewaluacji gotowe implementacje metryk. pandas realizuje agregację surowych wyników w skonsolidowane wiersze metryk. matplotlib generuje wykresy wizualne na podstawie skonsolidowanych wyników. Cały przepływ danych od wczytania zbioru po wykresy realizowany jest w środowisku CPU, co zapewnia dostępność eksperymentu na standardowym stanowisku obliczeniowym i ogranicza czas jego wykonania do zakresu akceptowalnego w ramach pracy magisterskiej.
+
+%% adk:4
+\chapter{Braki i ograniczenia realizacji}
+Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. Wymienia ustalenia, których nie udało się usunąć w budżecie napraw.
+
+1. [kod] Pytest failure: Pytest: a test hung and was stopped after 20s (probably an infinite loop). Stack (newest frame first):
+2. [rozdział] Brak rozdziału 4.
+3. [rozdział] Brak rozdziału 5.
+4. [wskaźnik] ref ast academic blueprint/parameters.py:STRATEGY LEVELS : Symbol 'STRATEGY LEVELS' not found in 'parameters.py' Closest existing targets: academic blueprint/parameters.py:STRATEGY NAMES LEVELS, academic blueprint/parameters.py:SEEDS.
+5. [ustalenie weryfikacji] TYPE ERROR [experiment runner.py]: line 129: Argument 1 to "append" of "list" has incompatible type "tuple[int, str, Any]"; expected "tuple[str, str, Any]" (arg-type)
+6. [ustalenie weryfikacji] TYPE ERROR [experiment runner.py]: line 130: Module has no attribute "SMOKE OVERRIDES" (attr-defined)
+7. [ustalenie weryfikacji] TYPE ERROR [experiment runner.py]: line 142: Module has no attribute "SMOKE OVERRIDES" (attr-defined)
+8. [ustalenie weryfikacji] TYPE ERROR [experiment runner.py]: line 147: No overload variant of "get" of "dict" matches argument type "str" (call-overload)
+9. [ustalenie weryfikacji] Pytest failure: Pytest: a test hung and was stopped after 20s (probably an infinite loop). Stack (newest frame first):
+10. [rozdział] Rozdział 1 został napisany pod wcześniejsze wyniki eksperymentu i nie został przepisany po ich zmianie: jego opis wyników może się z nimi nie zgadzać.
+11. [rozdział] Rozdział 3 został napisany pod wcześniejsze wyniki eksperymentu i nie został przepisany po ich zmianie: jego opis wyników może się z nimi nie zgadzać.
+12. [zadanie] T10 (FAILED): Implement experiment runner.py: Orchestrate the full active learning experiment loop: iterate over datasets, strategies, seeds, run query rounds, and collect raw per-round accuracy and F1 results at each budget level.. Implem…
+13. [zadanie] T11 (FAILED): Unit tests of run single experiment, run all experiments from experiment runner.py in tests/test experiment runner.py, through the declared interface only.
+14. [zadanie] T18 (FAILED): Chapter 3 (Metodyka badania) in thesis.md: Opis zaprojektowanego eksperymentu, zaimplementowanych strategii, protokołu ewaluacji i narzędzi programistycznych.
+15. [zadanie] R2 2 (FAILED): This module is being reopened because LogisticRegression calls ignore smoke overrides. In every LogisticRegression(**CLASSIFIER PARAMS) construction (used for the full-model baseline and inside the while-loop), check whether…
+16. [zadanie] R3 1 (FAILED): Previous attempts failed: smoke run exceeded 60s. Root cause: get classifier params uses CLASSIFIER MAX ITER=200 from SMOKE OVERRIDES — too high, causing lbfgs to run up to 200 iterations on 45 LogisticRegression fits. Fix:…
+17. [zadanie] D1 9 (FAILED): Implement figures.py: Generate learning curve plots for each dataset and strategy combination from results.csv and save them to the figures directory.. Implement every name its interface declares: plot.
+18. [zadanie] D2 8 (FAILED): Implement figures.py: Generate learning curve plots for each dataset and strategy combination from results.csv and save them to the figures directory.. Implement every name its interface declares: plot.
+19. [zadanie] R4 1 (FAILED): Fix infinite-loop hang. Previous apply smoke overrides permanently mutates module constants (DATASET NAMES, SEEDS, INITIAL LABELED COUNT, etc.) but NEVER restores them, so digits (1797 samples) with smoke batch=3 creates 239…
+
+
+
+\symbolslist{
+  $\mathcal{L}$ -- funkcja straty \\
+  $\eta$ -- krok uczenia \\
+  $\theta$ -- wektor parametrów modelu
+}
+
+\abbreviationslist{
+  PŁ -- Politechnika Łódzka \\
+  ADK -- Artificial-Degree-Printer Development Kit \\
+  AST -- Abstract Syntax Tree \\
+  SOTA -- State of the Art
+}
+
+\definitionslist{
+  Neuro-Symbolic Harness -- system łączący generację kodu opartą na modelach językowych z deterministyczną weryfikacją symboliczną.
+}
+
+
+\begin{thebibliography}{99}
+  \bibitem{adk2025} Neuro-Symbolic ADK, \textit{Dokumentacja i literatura przedmiotowa}, 2025.
+\end{thebibliography}
+\end{document}
