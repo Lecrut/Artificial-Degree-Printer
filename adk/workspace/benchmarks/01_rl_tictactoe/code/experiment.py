@@ -1,74 +1,133 @@
-"""Punkt wejścia eksperymentu: przeprowadza siatkowe wyszukiwanie po hiperparametrach Q-Learningu z unikalnymi ziaren losowości na powtórzenie, zapisuje wiersze zarówno dla metody q_learning jak i baseline=random_agent oraz agreguje wyniki do results.csv z kolumną setting."""
-import itertools
-from pathlib import Path
-from typing import Any
+"""Entrypoint that sweeps each hyperparameter factor (learning_rate, epsilon, gamma) one-at-a-time around a shared near-optimal base configuration, trains and evaluates both the q_learning agent and the randomized_q baseline with equal training budgets, and writes tidy results.csv."""
 import numpy as np
 import pandas as pd
-from academic_blueprint.parameters import N_TEST_EPISODES, ALPHA_LEVELS, GAMMA_LEVELS, EPSILON_LEVELS, N_SEEDS, N_REPETITIONS
-from experiment_runner import run_single_experiment
-from tic_tac_toe_env import TicTacToeEnv
-from random_agent import RandomAgent
-_METRICS: list[str] = ['win_rate', 'draw_rate', 'loss_rate', 'avg_reward']
+from parameters import LEARNING_RATES_LEVELS, EPSILONS_LEVELS, GAMMAS_LEVELS, N_EPISODES, N_SEEDS, N_EVAL_GAMES, SEED_BASE, SMOKE_OVERRIDES
+from tic_tac_toe import TicTacToeEnv, RandomOpponent
+from baseline_agent import RandomizedQAgent
+from trainer import train_single_config
+from evaluator import evaluate_agent
+
+Q_LEARNING_METHOD: str = 'q_learning'
+RANDOMIZED_Q_METHOD: str = 'randomized_q'
+_METRICS: list[str] = ['win_rate', 'draw_rate', 'loss_rate']
+
+
+def _build_configs(base_lr: float, base_eps: float, base_gamma: float) -> list[tuple[float, float, float]]:
+    """Builds the one-at-a-time (OFAT) hyperparameter configurations for the experiment sweep."""
+    seen: set[tuple[float, float, float]] = set()
+    configs: list[tuple[float, float, float]] = []
+    base: tuple[float, float, float] = (base_lr, base_eps, base_gamma)
+    configs.append(base)
+    seen.add(base)
+    for v in LEARNING_RATES_LEVELS:
+        cfg = (v, base_eps, base_gamma)
+        if cfg not in seen:
+            configs.append(cfg)
+            seen.add(cfg)
+    for v in EPSILONS_LEVELS:
+        cfg = (base_lr, v, base_gamma)
+        if cfg not in seen:
+            configs.append(cfg)
+            seen.add(cfg)
+    for v in GAMMAS_LEVELS:
+        cfg = (base_lr, base_eps, v)
+        if cfg not in seen:
+            configs.append(cfg)
+            seen.add(cfg)
+    return configs
+
+
+def _train_baseline(env: TicTacToeEnv, agent: RandomizedQAgent, n_episodes: int, seed: int) -> None:
+    """Trains a RandomizedQAgent for n_episodes tic-tac-toe episodes against the TicTacToeEnv environment."""
+    for ep in range(n_episodes):
+        ep_seed: int = seed + ep
+        obs, _ = env.reset(seed=ep_seed)
+        current_obs: tuple[int, ...] = obs
+        done: bool = False
+        while not done:
+            valid_actions: list[int] = env.get_valid_actions(current_obs)
+            action: int = agent.select_action(current_obs, valid_actions)
+            next_obs, reward, terminated, truncated, _ = env.step(action)
+            done = terminated or truncated
+            agent.update(current_obs, action, reward, next_obs, done)
+            current_obs = next_obs
+
 
 def run_experiment() -> None:
-    """Entrypoint for the full grid-search experiment; writes results.csv in the workspace root."""
-    env = TicTacToeEnv()
-    n_states: int = env.n_states
-    n_actions: int = env.ACTION_SIZE
-    rows: list[dict[str, Any]] = []
-    combos = list(itertools.product(ALPHA_LEVELS, GAMMA_LEVELS, EPSILON_LEVELS))
-    all_ql: dict[str, list[float]] = {m: [] for m in _METRICS}
-    all_ra: dict[str, list[float]] = {m: [] for m in _METRICS}
-    for alpha, gamma, epsilon in combos:
-        setting = f'alpha={alpha};gamma={gamma};epsilon={epsilon}'
-        ql_mv: dict[str, list[float]] = {m: [] for m in _METRICS}
-        for rep in range(N_REPETITIONS):
-            for s in range(N_SEEDS):
-                seed = rep * N_SEEDS + s
-                result = run_single_experiment(n_states, n_actions, alpha, gamma, epsilon, seed)
-                test = result['test_results']
-                for metric in _METRICS:
-                    val = float(test[metric])
-                    ql_mv[metric].append(val)
-                    all_ql[metric].append(val)
-        n_ql_runs = len(next(iter(ql_mv.values())))
+    """Entrypoint for the full experiment. Sweeps all levels of each factor, trains/evaluates agents, writes results.csv."""
+    n_episodes: int = SMOKE_OVERRIDES.get('N_EPISODES', N_EPISODES)
+    n_seeds: int = SMOKE_OVERRIDES.get('N_SEEDS', N_SEEDS)
+    n_eval: int = SMOKE_OVERRIDES.get('N_EVAL_GAMES', N_EVAL_GAMES)
+
+    base_lr: float = LEARNING_RATES_LEVELS[1]
+    base_eps: float = EPSILONS_LEVELS[0]
+    base_gamma: float = GAMMAS_LEVELS[2]
+    configs: list[tuple[float, float, float]] = _build_configs(base_lr, base_eps, base_gamma)
+
+    all_rows: list[dict[str, object]] = []
+
+    for lr, eps, gamma in configs:
+        setting_str: str = f'learning_rate={lr};epsilon={eps};gamma={gamma}'
+        ql_values: dict[str, list[float]] = {m: [] for m in _METRICS}
+        rq_values: dict[str, list[float]] = {m: [] for m in _METRICS}
+
+        for seed_idx in range(n_seeds):
+            current_seed: int = SEED_BASE + seed_idx
+            _, trained_ql = train_single_config(lr, eps, gamma, n_episodes, current_seed)
+
+            baseline_env: TicTacToeEnv = TicTacToeEnv()
+            baseline_agent: RandomizedQAgent = RandomizedQAgent(
+                learning_rate=lr, gamma=gamma, seed=current_seed
+            )
+            baseline_agent.reset()
+            _train_baseline(baseline_env, baseline_agent, n_episodes, current_seed)
+
+            ql_eval: dict[str, float] = evaluate_agent(
+                TicTacToeEnv(), trained_ql.greedy_policy_fn(), RandomOpponent(), n_eval, current_seed
+            )
+            rq_eval: dict[str, float] = evaluate_agent(
+                TicTacToeEnv(), baseline_agent.greedy_policy_fn(), RandomOpponent(), n_eval, current_seed
+            )
+
+            for metric in _METRICS:
+                ql_values[metric].append(float(ql_eval[metric]))
+                rq_values[metric].append(float(rq_eval[metric]))
+
+        # Per-config aggregate rows (mean/std over seeds for this setting)
         for metric in _METRICS:
-            values = ql_mv[metric]
-            std_val = float(np.std(values, ddof=1)) if len(values) > 1 else float('nan')
-            rows.append({'method': 'q_learning', 'metric': metric, 'value': float(np.mean(values)), 'std_dev': std_val, 'n_runs': n_ql_runs, 'setting': setting})
-        combo_idx = combos.index((alpha, gamma, epsilon))
-        ra_rng = np.random.default_rng(combo_idx)
-        ra_metrics: dict[str, float] = {'win_rate': 0.0, 'draw_rate': 0.0, 'loss_rate': 0.0, 'total_reward': 0.0}
-        for _ep in range(N_TEST_EPISODES):
-            ep_seed: int = int(ra_rng.integers(0, 2 ** 31))
-            state, _ = env.reset(seed=ep_seed)
-            agent = RandomAgent(ra_rng)
-            done = False
-            total_ep_reward = 0.0
-            terminal_reward = 0.0
-            while not done:
-                action = agent.select_action(state)
-                state, reward, terminated, truncated, _info = env.step(action)
-                done = terminated or truncated
-                total_ep_reward += float(reward)
-                if done:
-                    terminal_reward = float(reward)
-            if terminal_reward > 0:
-                ra_metrics['win_rate'] += 1.0
-            elif terminal_reward == 0:
-                ra_metrics['draw_rate'] += 1.0
-            else:
-                ra_metrics['loss_rate'] += 1.0
-            ra_metrics['total_reward'] += total_ep_reward
-        ra_rates: dict[str, float] = {'win_rate': ra_metrics['win_rate'] / N_TEST_EPISODES, 'draw_rate': ra_metrics['draw_rate'] / N_TEST_EPISODES, 'loss_rate': ra_metrics['loss_rate'] / N_TEST_EPISODES, 'avg_reward': ra_metrics['total_reward'] / N_TEST_EPISODES}
+            ql_arr: np.ndarray = np.array(ql_values[metric], dtype=float)
+            rq_arr: np.ndarray = np.array(rq_values[metric], dtype=float)
+
+            all_rows.append({
+                'method': Q_LEARNING_METHOD, 'metric': metric,
+                'value': float(np.mean(ql_arr)),
+                'std_dev': float(np.std(ql_arr, ddof=0)),
+                'n_runs': int(n_seeds),
+                'setting': setting_str
+            })
+            all_rows.append({
+                'method': RANDOMIZED_Q_METHOD, 'metric': metric,
+                'value': float(np.mean(rq_arr)),
+                'std_dev': float(np.std(rq_arr, ddof=0)),
+                'n_runs': int(n_seeds),
+                'setting': setting_str
+            })
+
+    # Global aggregate rows (empty setting, aggregated over all configs and seeds)
+    for method in [Q_LEARNING_METHOD, RANDOMIZED_Q_METHOD]:
         for metric in _METRICS:
-            val = float(ra_rates[metric])
-            rows.append({'method': 'random_agent', 'metric': metric, 'value': val, 'std_dev': float('nan'), 'n_runs': 1, 'setting': setting})
-            all_ra[metric].append(val)
-    for metric in _METRICS:
-        ql_vals = all_ql[metric]
-        rows.append({'method': 'q_learning', 'metric': metric, 'value': float(np.mean(ql_vals)), 'std_dev': float('nan'), 'n_runs': len(ql_vals), 'setting': ''})
-        ra_vals = all_ra[metric]
-        rows.append({'method': 'random_agent', 'metric': metric, 'value': float(np.mean(ra_vals)), 'std_dev': float('nan'), 'n_runs': len(ra_vals), 'setting': ''})
-    df = pd.DataFrame(rows, columns=['method', 'metric', 'value', 'std_dev', 'n_runs', 'setting'])
-    df.to_csv(Path('results.csv'), index=False)
+            sub: pd.DataFrame = pd.DataFrame(all_rows)
+            mask: pd.Series = (sub['method'] == method) & (sub['metric'] == metric)
+            values: np.ndarray = sub.loc[mask, 'value'].to_numpy(dtype=float)
+            all_rows.append({
+                'method': method, 'metric': metric,
+                'value': float(np.mean(values)),
+                'std_dev': float(np.std(values, ddof=0)),
+                'n_runs': int(len(values)),
+                'setting': ''
+            })
+
+    out_df: pd.DataFrame = pd.DataFrame(
+        all_rows, columns=['method', 'metric', 'value', 'std_dev', 'n_runs', 'setting']
+    )
+    out_df.to_csv('results.csv', index=False)

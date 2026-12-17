@@ -49,6 +49,3 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When a state or observation variable is a vector, tuple, or other composite object returned by the environment, convert it to a flat integer index before using it as a table row; assert the table's first dimension against the number of distinct flat indices the state encoder can produce, not against a literal count of environment states, because the module's internal representation defines the true shape and the test must derive expected shapes from the same encoding logic the module uses.
