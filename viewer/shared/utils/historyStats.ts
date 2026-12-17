@@ -70,3 +70,15 @@ export function statusesOf(commits: CommitSummary[]): string[] {
 export function tasksOf(commits: CommitSummary[]): string[] {
   return [...new Set(commits.flatMap(c => c.tasks.map(t => t.task)))].sort()
 }
+
+const TASK_PATH = /^adk\/workspace\/(?:benchmarks|experiments)\/(?:_evolved_adk_state\/)?([^/]+)\//
+
+/** The tasks a commit touched, from the paths `git diff --name-only` gives (a task's sandbox state counts too). */
+export function changedTasks(paths: string[]): string[] {
+  return [...new Set(paths.map(path => TASK_PATH.exec(path)?.[1]).filter((task): task is string => !!task))]
+}
+
+/** The tasks a history card shows: only those the commit changed, so an unchanged rerun of yesterday stays out. */
+export function shownTasks(commit: CommitSummary): TaskSummary[] {
+  return commit.changed ? commit.tasks.filter(t => commit.changed!.includes(t.task)) : commit.tasks
+}

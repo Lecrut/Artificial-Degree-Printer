@@ -1,4 +1,5 @@
 import type { CommitSummary } from '#shared/types/run'
+import { changedTasks } from '#shared/utils/historyStats'
 import { BENCHMARKS_DIR, EXPERIMENTS_DIR, git } from './repo'
 import { loadTaskSummary } from './runBundle'
 import { gitSource } from './sources/gitSource'
@@ -30,7 +31,10 @@ async function benchmarkCommits(): Promise<CommitLine[]> {
 async function summarizeCommit(commit: CommitLine): Promise<CommitSummary> {
   const source = gitSource(commit.sha)
   const tasks = await Promise.all((await source.listTasks()).map(task => loadTaskSummary(source, task)))
-  return { sha: commit.sha, short: commit.sha.slice(0, 7), date: commit.date, message: commit.message, tasks }
+  // Against the first parent; the first commit has none (git fails): then every task counts as changed.
+  const diff = await git(['diff', '--name-only', `${commit.sha}^1`, commit.sha, '--', BENCHMARKS_DIR, EXPERIMENTS_DIR])
+  const changed = diff === null ? undefined : changedTasks(diff.split('\n'))
+  return { sha: commit.sha, short: commit.sha.slice(0, 7), date: commit.date, message: commit.message, tasks, changed }
 }
 
 /** Every commit that changed the results (benchmarks or own theses), newest first, with the summary of each task it holds. */

@@ -3,6 +3,7 @@ import { mdiBookOpenPageVariantOutline, mdiFileMultipleOutline, mdiSourceCommit 
 import type { AuditEntry, CommitInfo } from '#shared/types/changelog'
 import type { CommitSummary } from '#shared/types/run'
 import { formatDate } from '#shared/utils/format'
+import { shownTasks } from '#shared/utils/historyStats'
 import { labels } from '~/utils/labels'
 
 // A click on the card opens it larger (`HistoryCommitDialog`); a task row still goes straight to its run.
@@ -22,7 +23,7 @@ const opened = ref<number | null>(null)
         </div>
       </template>
     </v-card-item>
-    <HistoryTaskRows :tasks="commit.tasks" source="git" :at="commit.sha" @click.stop />
+    <HistoryTaskRows :tasks="shownTasks(commit)" source="git" :at="commit.sha" @click.stop />
     <template v-if="audit.length">
       <v-divider />
       <v-card-text class="d-flex flex-wrap align-center ga-1 py-3" @click.stop>

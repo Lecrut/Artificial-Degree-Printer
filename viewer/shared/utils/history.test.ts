@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { CommitSummary, TaskSummary } from '../types/run'
 import { entriesForCommit, parseAudit } from './audit'
 import { changelogDays } from './changelogDays'
-import { filterHistory, historyKpis, trend } from './historyStats'
+import { changedTasks, filterHistory, historyKpis, shownTasks, trend } from './historyStats'
 
 const AUDIT = [
   '# Audyt VII — 2026-11-17: przebieg na żywo', 'wstęp',
@@ -45,5 +45,17 @@ describe('audit and history', () => {
     expect(trend(HISTORY, '01_rl', 'tasksDone')[0]).toHaveProperty('sha')
     const days = changelogDays({ entries: parseAudit(AUDIT), commits: [] }, 'zrobione')
     expect(days.map(d => [d.day, d.entries.length])).toEqual([['2026-11-18', 1]])
+  })
+
+  it('shows on a card only the tasks the commit changed (17.12: one rerun, three unchanged)', () => {
+    const changed = changedTasks([
+      'adk/workspace/benchmarks/01_rl/logs/events.jsonl',
+      'adk/workspace/benchmarks/_evolved_adk_state/02_ml/workspace/core.py',
+      'adk/workspace/benchmarks/benchmark_summary.json',
+      '',
+    ])
+    expect(changed).toEqual(['01_rl', '02_ml'])
+    expect(shownTasks({ ...HISTORY[0]!, changed: ['02_ml'] }).map(t => t.task)).toEqual(['02_ml'])
+    expect(shownTasks(HISTORY[0]!).map(t => t.task)).toEqual(['01_rl', '02_ml'])
   })
 })
