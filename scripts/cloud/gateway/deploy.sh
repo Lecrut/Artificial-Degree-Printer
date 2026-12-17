@@ -18,6 +18,6 @@ gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$NUMB
 
 gcloud run deploy adk-gateway --source "$(dirname "$0")" --region "$REGION" --service-account "$SA" \
   --allow-unauthenticated --network default --subnet default --vpc-egress private-ranges-only \
-  --timeout 3600 --max-instances 1 --memory 512Mi --set-env-vars "FIREBASE_PROJECT=$FIREBASE_PROJECT"
+  --timeout 3600 --max-instances 3 --concurrency 1000 --memory 512Mi --set-env-vars "FIREBASE_PROJECT=$FIREBASE_PROJECT"
 
 echo "NUXT_PUBLIC_GATEWAY=$(gcloud run services describe adk-gateway --region "$REGION" --format='value(status.url)')"
