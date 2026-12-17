@@ -22,4 +22,5 @@ export const historyLabels = {
   currentHint: 'ostatnie wyniki w adk/workspace/benchmarks, także niezacommitowane',
   commits: 'Commity z wynikami benchmarków',
   empty: 'Brak commitów z wynikami benchmarków.',
+  dialog: { hint: 'kliknij, żeby otworzyć większe', open: 'Otwórz przebieg' },
 }

@@ -6,13 +6,15 @@ import { formatDate } from '#shared/utils/format'
 import { labels } from '~/utils/labels'
 import { runPage } from '~/utils/runUrls'
 
+// A click on the card opens it larger (`HistoryCommitDialog`); a task row still goes straight to its run.
 const props = defineProps<{ commit: CommitSummary, info?: CommitInfo, audit: AuditEntry[] }>()
+const emit = defineEmits<{ open: [] }>()
 const opened = ref<number | null>(null)
 const link = (task: string) => runPage({ source: 'git', ref: props.commit.sha, task })
 </script>
 
 <template>
-  <CommonHoverCard height="100%">
+  <CommonHoverCard height="100%" class="cursor-pointer" :title="labels.history.dialog.hint" @click="emit('open')">
     <v-card-item :prepend-icon="mdiSourceCommit" :title="commit.message" :subtitle="`${formatDate(commit.date)} · ${commit.short}`">
       <template #append>
         <div class="d-flex flex-wrap justify-end ga-1">
@@ -22,12 +24,12 @@ const link = (task: string) => runPage({ source: 'git', ref: props.commit.sha, t
         </div>
       </template>
     </v-card-item>
-    <v-list density="compact" class="py-0 bg-transparent">
+    <v-list density="compact" class="py-0 bg-transparent" @click.stop>
       <HistoryTaskStatusRow v-for="summary in commit.tasks" :key="summary.task" :summary="summary" :to="link(summary.task)" />
     </v-list>
     <template v-if="audit.length">
       <v-divider />
-      <v-card-text class="d-flex flex-wrap align-center ga-1 py-3">
+      <v-card-text class="d-flex flex-wrap align-center ga-1 py-3" @click.stop>
         <v-icon :icon="mdiBookOpenPageVariantOutline" size="18" color="secondary" class="me-1" />
         <span class="text-caption text-medium-emphasis me-1">{{ labels.history.auditAt }}</span>
         <v-chip

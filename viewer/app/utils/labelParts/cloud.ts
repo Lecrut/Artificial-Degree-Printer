@@ -17,4 +17,11 @@ export const cloudLabels = {
     stop: 'Wyłącz',
     stopConfirm: 'Wyłączyć maszynę? Trwający przebieg zostanie przerwany; to, co zrobił, trafi na gałąź cloud-runs.',
   },
+  save: {
+    button: 'Zapisz wyniki',
+    message: 'Nazwa commita',
+    hint: 'commit wyników z maszyny na gałąź cloud-runs i push',
+    ok: 'Zapisane na gałęzi cloud-runs — za kilka minut w Historii.',
+    failed: 'Zapis się nie udał — wyniki zostają na dysku maszyny. Wyjście gita:',
+  },
 }

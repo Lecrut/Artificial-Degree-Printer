@@ -1,8 +1,11 @@
 import { headingSection } from '#shared/utils/thesisComments'
+import { cleanText, flatText, occurrenceAt } from './highlight'
 
 export interface SelectedPassage {
   section: string
   passage: string
+  /** Which occurrence of the passage in the thesis this is (0 = the first): a repeated passage is marked where selected. */
+  occurrence: number
   /** Where to open the comment box: the middle of the selection's bottom edge (viewport coordinates). */
   at: [x: number, y: number]
 }
@@ -22,8 +25,15 @@ export function selectedPassage(root: HTMLElement): SelectedPassage | null {
     const section = heading ? headingSection(Number(heading[1]), el.textContent ?? '') : null
     if (section) {
       const box = range.getBoundingClientRect()
-      return { section, passage, at: [box.left + box.width / 2, box.bottom] }
+      return { section, passage, occurrence: occurrenceOf(root, range, passage), at: [box.left + box.width / 2, box.bottom] }
     }
   }
   return null
+}
+
+function occurrenceOf(root: HTMLElement, range: Range, passage: string): number {
+  const before = document.createRange()
+  before.setStart(root, 0)
+  before.setEnd(range.startContainer, range.startOffset)
+  return occurrenceAt(flatText(cleanText(root)), passage, flatText(cleanText(before.cloneContents())).length)
 }

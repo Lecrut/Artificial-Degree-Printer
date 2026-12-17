@@ -7,3 +7,9 @@ export interface MachineState {
 }
 
 export type MachinePhase = 'unknown' | 'off' | 'starting' | 'ready' | 'stopping'
+
+/** `POST /api/save` on the VM: commit + push of the results to `cloud-runs`, with git's output. */
+export interface SaveResult {
+  ok: boolean
+  output: string
+}

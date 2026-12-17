@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { gatewayUrl, machinePhase } from './machine'
+import { defaultSaveMessage, gatewayUrl, machinePhase, saveMessage } from './machine'
 
 describe('machinePhase', () => {
   it('tells off, starting, ready and stopping apart', () => {
@@ -17,5 +17,18 @@ describe('gatewayUrl', () => {
     expect(gatewayUrl('https://gw.run.app/', '/api/live/stream')).toBe('https://gw.run.app/api/live/stream')
     expect(gatewayUrl('https://gw.run.app', '/api/live/stream', 'a b')).toBe('https://gw.run.app/api/live/stream?token=a%20b')
     expect(gatewayUrl('https://gw.run.app', '/api/x?y=1', 't')).toBe('https://gw.run.app/api/x?y=1&token=t')
+  })
+})
+
+describe('the commit name of „Zapisz wyniki”', () => {
+  it('suggests the date like the results committed by hand', () => {
+    expect(defaultSaveMessage(new Date(2026, 11, 7))).toBe('benchmarks 07.12')
+  })
+
+  it('takes one trimmed line and refuses an empty or too long one', () => {
+    expect(saveMessage('  benchmarks 17.12\n po poprawkach ')).toBe('benchmarks 17.12 po poprawkach')
+    expect(saveMessage('   ')).toBeNull()
+    expect(saveMessage(42)).toBeNull()
+    expect(saveMessage('x'.repeat(201))).toBeNull()
   })
 })

@@ -6,6 +6,10 @@ const { commits, current } = useHistory()
 const { byCommit, info } = useChangelog()
 const dashboard = useHistoryDashboard(() => commits.data.value)
 const { preset, custom, tasks, statuses, filtered, kpis, trendTask, trendMetric, points, allTasks, allStatuses } = dashboard
+// „Wyniki na dysku” are the cloud VM's when the deployed viewer has one: they can be saved from here (§13a).
+const cloud = useDeployed() && useHasServer()
+const openedCommit = ref<number | null>(null)
+const auditOf = (sha: string) => byCommit.value.get(sha) ?? []
 </script>
 
 <template>
@@ -36,6 +40,7 @@ const { preset, custom, tasks, statuses, filtered, kpis, trendTask, trendMetric,
             at="current"
             :tasks="current.data.value"
           />
+          <CloudSaveResults v-if="cloud && current.data.value.length" class="mt-3" />
         </v-col>
       </v-row>
       <div class="d-flex align-center ga-3">
@@ -48,11 +53,12 @@ const { preset, custom, tasks, statuses, filtered, kpis, trendTask, trendMetric,
           <v-col v-for="commit in filtered" :key="commit.sha" cols="12" md="6" xl="4">
             <!-- Cards render as they scroll into view: twenty at once froze the page for a third of a second. -->
             <v-lazy min-height="320" :options="{ rootMargin: '400px' }" transition="fade-transition">
-              <HistoryCommitCard :commit="commit" :info="info(commit.sha)" :audit="byCommit.get(commit.sha) ?? []" />
+              <HistoryCommitCard :commit="commit" :info="info(commit.sha)" :audit="auditOf(commit.sha)" @open="openedCommit = filtered.indexOf(commit)" />
             </v-lazy>
           </v-col>
         </v-fade-transition>
       </v-row>
+      <HistoryCommitDialog v-model="openedCommit" :commits="filtered" :info="info" :audit="auditOf" />
     </template>
   </div>
 </template>

@@ -17,3 +17,17 @@ export function gatewayUrl(base: string, path: string, token?: string | null): s
   const url = `${base.replace(/\/+$/, '')}${path}`
   return token ? `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}` : url
 }
+
+export const MAX_SAVE_MESSAGE = 200
+
+/** The name „Zapisz wyniki” suggests for its commit: `benchmarks 17.12`, like the commits of results made by hand. */
+export function defaultSaveMessage(now: Date = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `benchmarks ${two(now.getDate())}.${two(now.getMonth() + 1)}`
+}
+
+/** The commit name the author typed, as one trimmed line; null when empty, too long or not text. */
+export function saveMessage(raw: unknown): string | null {
+  const text = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : ''
+  return text && text.length <= MAX_SAVE_MESSAGE ? text : null
+}

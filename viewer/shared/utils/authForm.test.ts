@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { isEmail, longEnough, resetCode, returnPath } from './authForm'
+import { isEmail, isPublicPath, longEnough, resetCode, returnPath } from './authForm'
 
 describe('isEmail', () => {
   it('takes an address and refuses anything else', () => {
@@ -29,8 +29,24 @@ describe('returnPath', () => {
     expect(returnPath(undefined)).toBe('/')
   })
 
+  it('never leads back to a login page (Firebase Hosting serves /auth/login/ with the slash)', () => {
+    expect(returnPath('/auth/login/')).toBe('/')
+    expect(returnPath('/auth/login?to=/live')).toBe('/')
+    expect(returnPath('/live/')).toBe('/live/')
+  })
+
   it('a password needs 12 characters', () => {
     expect(longEnough('12345678901')).toBe(false)
     expect(longEnough('123456789012')).toBe(true)
+  })
+})
+
+describe('isPublicPath', () => {
+  it('knows a login page with or without the trailing slash', () => {
+    expect(isPublicPath('/auth/login')).toBe(true)
+    expect(isPublicPath('/auth/login/')).toBe(true)
+    expect(isPublicPath('/auth/action/')).toBe(true)
+    expect(isPublicPath('/')).toBe(false)
+    expect(isPublicPath('/live/')).toBe(false)
   })
 })
