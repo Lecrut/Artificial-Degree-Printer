@@ -9,6 +9,7 @@ from typing import Any
 
 from adk.core.models import ModelTier
 from adk.hypergraph import Hypergraph, build_from_plan, save
+from adk.hypergraph.existing import add_existing_code, add_existing_files
 from adk.hypergraph.factors import MIN_LEVELS, SMOKE, SUFFIX, design_factors, distinct_levels, smoke_override_problems
 from adk.hypergraph.oracles import is_stub
 from adk.orchestration import agent_texts as texts
@@ -145,9 +146,12 @@ class PlanSpecMixin:
                     and not is_stub((self.workspace_dir / rel).read_text(encoding="utf-8", errors="replace"))}
         for rel in existing:
             h.vertices[rel].state = "impl" if rel in targeted else "verified"
+        own = add_existing_code(h, self.workspace_dir)  # the author's code the plan leaves alone is in H too (§LXXV)
+        own += add_existing_files(h, self._author_items())  # and their other files, as the auditor read them (§LXXVI)
         save(h, self.hypergraph_path)
         self.logger.log_event(
-            "H_BUILT", vertices=len(h.vertices), edges=len(h.edges), order=len(h.order), problems=[str(p) for p in problems]
+            "H_BUILT", vertices=len(h.vertices), edges=len(h.edges), order=len(h.order), problems=[str(p) for p in problems],
+            existing=own,
         )
         stubs = [{"filename": r, "content": s} for r, src in interfaces.items() if r not in existing and (s := stub_source(src))]
         if not stubs:

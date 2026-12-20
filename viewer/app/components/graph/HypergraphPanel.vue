@@ -13,6 +13,10 @@ const selected = ref<string | null>(null)
 const view = ref<'graph' | 'matrix'>(useDisplay().smAndDown.value ? 'matrix' : 'graph')
 const files = ref(false)
 const order = ref(false)
+// The author's own modules the plan leaves alone: shown, as in the files, with a switch to leave them out.
+const own = ref(true)
+const helperCount = computed(() => elements.value.nodes.filter(n => n.group === 'helper').length)
+const ownCount = computed(() => elements.value.nodes.filter(n => n.group === 'vertex' && n.own).length)
 const dialog = ref(false)
 // The last snapshot saved by the replayed moment: resuming from it brings the run back to what the graph shows.
 const snapshot = computed(() => snapshotAt(props.events, current.value?.ts ?? null))
@@ -30,8 +34,9 @@ const states = computed(() => Object.fromEntries(elements.value.nodes.filter(n =
           <v-btn value="graph" :prepend-icon="mdiGraphOutline" :text="labels.graph.viewGraph" />
           <v-btn value="matrix" :prepend-icon="mdiTableLarge" :text="labels.graph.viewMatrix" />
         </v-btn-toggle>
-        <v-switch v-if="view === 'graph'" v-model="files" :label="labels.graph.files" color="primary" density="compact" hide-details />
+        <v-switch v-if="view === 'graph' && helperCount" v-model="files" :label="labels.graph.files" color="primary" density="compact" hide-details />
         <v-switch v-if="view === 'graph'" v-model="order" :label="labels.graph.order" color="primary" density="compact" hide-details />
+        <v-switch v-if="view === 'graph' && ownCount" v-model="own" :label="labels.graph.own(ownCount)" color="primary" density="compact" hide-details />
         <GraphLegend />
         <LaunchResumeButton v-if="at" :at="at" :snapshot="snapshot" here />
       </div>
@@ -39,7 +44,7 @@ const states = computed(() => Object.fromEntries(elements.value.nodes.filter(n =
     <v-row>
       <v-col cols="12" lg="8">
         <v-fade-transition mode="out-in">
-          <GraphHypergraphCanvas v-if="view === 'graph'" v-model="selected" :elements="elements" :files="files" :order="order" />
+          <GraphHypergraphCanvas v-if="view === 'graph'" v-model="selected" :elements="elements" :files="files" :order="order" :own="own" />
           <GraphIncidenceMatrix v-else v-model="selected" :hypergraph="hypergraph" :states="states" />
         </v-fade-transition>
       </v-col>

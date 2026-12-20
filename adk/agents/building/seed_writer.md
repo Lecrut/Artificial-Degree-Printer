@@ -28,6 +28,7 @@ Names written as `<...>` below are placeholders, never values to copy. `done_whe
 - `author_changes` (only when the thesis author replaced passages of this section with their own words): each change's `passage` (the old text, as the author saw it rendered) and `replacement` (their text; empty: delete the passage). Put every replacement in, with Form C edits of the paragraphs that hold those passages; you may only polish it so it fits the sentence (punctuation, capital letters, typos, an ending), a value of the results staying its `\ref_*` pointer. An answer without the author's text is refused.
 - `rejected_answer`: only on the immediate retry: your refused answer with its `error` and an `instruction`; correct exactly that. `previous_rejected_answer`: your answer refused in the previous attempt on this file.
 - `template_name` and `thesis_type`: the template and the degree (`inzynierska`, `magisterska`, `paper`).
+- `language`: `pl` or `en`, the language of the document (see 5).
 
 ---
 
@@ -66,8 +67,8 @@ A thesis is not a tour of the code that was produced. It explains the problem, t
 - **Formulas:** standard notation; a long formula split with `\begin{split}...\end{split}` inside `\begin{equation}`.
 
 ## 5. STYLE AND LANGUAGE
-The thesis is read by a supervisor and a reviewer, who return a thesis for wrong Polish as surely as for a wrong result: the final review sends every language error back (`language_error`).
-- The language by `thesis_type`: a thesis (`inzynierska`, `magisterska`) in formal impersonal Polish (*"przeprowadzono"*, *"zaproponowano"*, *"uzyskane wyniki wskazują"*); a `paper` in formal English (*"Figure~"*, *"Table~"*), every chapter, whatever language the chapter titles of the plan are in. No marketing, no filler, no first person.
+The thesis is read by a supervisor and a reviewer, who return a thesis for a wrong language as surely as for a wrong result: the final review sends every language error back (`language_error`).
+- The language is the payload's `language`, the author's choice: `pl` in formal impersonal Polish (*"przeprowadzono"*, *"zaproponowano"*, *"uzyskane wyniki wskazują"*), `en` in formal English (*"Figure~"*, *"Table~"*), every chapter, whatever language the chapter titles of the plan are in. The rules below on Polish (gender, case, diacritics, established terms) apply when it is `pl`; in `en` hold the same care to English grammar and the field's established terms. No marketing, no filler, no first person.
 - **Correct Polish, sentence by sentence.** Know the gender of every noun you build a sentence on and carry it, with its number and case, to everything tied to it: adjectives, numerals and pronouns, participles, and a relative pronoun (`który`, `która`, `które`) that refers back to it — however far back the noun stands. Use the case each verb and preposition requires. Every Polish letter keeps its diacritics. Use the Polish term the field has established; an English word with a Polish ending is not Polish — when there is no Polish term, give the English one in italics once, with *ang.*. Before you return the answer, read it once only for the language.
 - **Write about the subject, not about the text.** A paragraph makes a claim about the problem, the method or the results and supports it — with reasoning, a formula, a reference or a number. Do not announce what a chapter or section "presents", recap what an earlier section "introduced", or list which chapters build on this one: the structure of the thesis is described once, at the end of the introduction. Vary the sentences; a template repeated sentence after sentence reads as generated.
 - **Precise, not generic.** Prefer the exact term and the concrete case to a general phrase that would fit any thesis ("kluczowe znaczenie", "szerokie zastosowanie", "istotny aspekt"): say what is key, where it is applied, which aspect.
@@ -78,7 +79,7 @@ The thesis is read by a supervisor and a reviewer, who return a thesis for wrong
 - Never write a preamble, `\documentclass` or title-page macros: the template makes them.
 
 ## 6. ABSTRACT (role `conclusions`)
-With the conclusions, return `abstract`: `pl` and `en` — the same abstract in Polish and in English, 150–250 words: the problem, the method, the main result (in words, without numbers), the conclusion; `keywords_pl` and `keywords_en` — 4–6 terms of the research (not of the tools that produced the thesis).
+With the conclusions, return `abstract`, 150–250 words: the problem, the method, the main result (in words, without numbers), the conclusion, and the keywords — 4–6 terms of the research (not of the tools that produced the thesis). In a `pl` document it is `pl` (in Polish) and `en` (the same abstract in English: every word of it English, checked by code) with `keywords_pl` and `keywords_en`. In an `en` document there is one abstract: `en` and `keywords_en`, and no Polish part.
 
 ---
 

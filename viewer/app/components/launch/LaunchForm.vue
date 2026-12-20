@@ -9,9 +9,13 @@ const request = defineModel<LaunchRequest>({ required: true })
 const thesis = defineModel<OwnThesis>('thesis', { required: true })
 // Either suite tasks or an own thesis (saved as an experiment).
 const own = defineModel<boolean>('own', { required: true })
-const emit = defineEmits<{ rename: [name: string], examples: [] }>()
+const emit = defineEmits<{ examples: [] }>()
 
 const s = labels.launch.sections
+const modes = [
+  { value: false, label: labels.experiment.modeBenchmark, icon: mdiFlask, color: 'primary' },
+  { value: true, label: labels.experiment.modeOwn, icon: mdiFileDocumentEditOutline, color: 'secondary' },
+] as const
 const tasks = Object.entries(labels.launch.tasks).map(([value, title]) => ({ value, title }))
 const { items: providers } = useProviders()
 const templates = [{ value: null, title: labels.launch.autoTemplate }, { value: 'thesis_plodz', title: 'thesis_plodz' }, { value: 'paper_ieee', title: 'paper_ieee' }]
@@ -20,10 +24,7 @@ const allSelected = computed(() => request.value.tasks.length === LAUNCH_TASKS.l
 
 <template>
   <CommonFormSection :title="s.what">
-    <v-btn-toggle v-model="own" mandatory color="primary" variant="tonal" divided class="w-100">
-      <v-btn :value="false" class="flex-grow-1" :prepend-icon="mdiFlask" :text="labels.experiment.modeBenchmark" />
-      <v-btn :value="true" class="flex-grow-1" :prepend-icon="mdiFileDocumentEditOutline" :text="labels.experiment.modeOwn" />
-    </v-btn-toggle>
+    <CommonSideSwitch v-model="own" :sides="modes" />
     <template v-if="!own">
       <div class="d-flex align-center ga-2">
         <span class="text-body-2 text-medium-emphasis me-auto">{{ labels.launch.task }}</span>
@@ -36,7 +37,7 @@ const allSelected = computed(() => request.value.tasks.length === LAUNCH_TASKS.l
       </v-chip-group>
     </template>
   </CommonFormSection>
-  <LaunchOwnThesisFields v-if="own" v-model="thesis" @rename="emit('rename', $event)" @examples="emit('examples')" />
+  <LaunchOwnThesisFields v-if="own" v-model="thesis" @examples="emit('examples')" />
   <CommonFormSection :title="s.settings">
     <v-select v-model="request.provider" :items="providers" :label="labels.launch.provider" hide-details />
     <v-select v-if="!own" v-model="request.template" :items="templates" :label="labels.launch.template" hide-details />

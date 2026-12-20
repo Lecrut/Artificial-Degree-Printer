@@ -7287,3 +7287,68 @@ Przyczyna (01 z 15.12): `EPSILON_FIXED_VALUES = [0.1]` i ocena co 200 epizodów 
 - **D. Skrypt `scripts/experiment_times.py`.** Czyta `logs/experiment_times.jsonl` (jedna linia na przebieg: tryb, sekundy, limit, wynik) i pokazuje medianę, p90, maksimum jako procent limitu, przekroczenia oraz proponowany limit.
 - **Mocki:** każdy moduł parametrów ma czynnik i `SMOKE_OVERRIDES`. Eksperymenty fikstur piszą wiersze dla każdego poziomu, a nagrane dokładają je przez `adk/mocks/level_rows.py` (wartość skalowana, nigdy płaska).
 - **Testy:** `tests/planning/test_experiment_design.py` (5), `tests/building/test_smoke_run.py`.
+
+# §LXXV. Własne repozytorium: cały projekt w H, wyniki z repo, język pracy, abstrakt (2026-12-19)
+
+## §LXXV.1. Zgłoszenie
+Przebieg własnej pracy (`2026-12-19_system-automatycznego-tworzenia-wprowadzania`, commit `b137898` na `cloud-runs`, `COMPLETED_WITH_GAPS`) dostał całe repo ADK, a w hipergrafie miał pięć nowych modułów planisty (`parameters`, `metrics`, `ablation`, `experiment`, `figures`) i żaden plik autora. Abstrakt, który ma być angielski, wrócił po polsku. Rysunki w wdrożonym viewerze miały puste kafelki.
+
+## §LXXV.2. Przyczyny
+- **Audyt zjadał limit.** `intake.project_files` liczył jeden limit 400 po wszystkich rodzajach plików, alfabetycznie; `adk/cache` (554 JSON jako „dane”) wyczerpał go tuż po `adk/benchmarks`, reszta repo poszła jako `too_many` bez słowa. Do workspace weszło tylko `adk/agents` i `adk/benchmarks`.
+- **H miał tylko to, co planista wpisał do szkicu.** Istniejący moduł, którego szkic nie wymienił, leżał w workspace poza H: żadna weryfikacja, winowajca ani kontekst agenta go nie widział.
+- **Abstrakt.** `_abstract_parts` brał `en = data["en"] or pl`, a nic nie sprawdzało języka pola `en`.
+- **Sprzeczność kontraktu.** Autor napisał „bez nowych eksperymentów”, a harness wymaga `results.csv` z uruchomienia; `experiment.py` padał 3 razy („measured nothing”), za nim `metrics.py` i `parameters.py` (4 przeplanowania, 2 przeprojektowania).
+
+## §LXXV.3. Wdrożone
+- **Limity audytu** (`intake.py`): osobno kod+testy+zależności (400), dane (100), notatki (100) i wyniki (100); `other`/`unreadable` nie liczą się. Raport ma `results` (plik + kształt: kolumny i wiersze, klucze JSON).
+- **Własny kod w H** (`hypergraph/existing.py`, `add_existing_code`, wołane w `_build_project_hypergraph`): każdy moduł `.py` z workspace, którego plan nie nazwał (bez testów, `logs`, plików niesparsowanych i pustych `__init__`), to wierzchołek `verified` z workiem I (σ z jego źródła, `uses` z importów, `C` u producenta, `≺` gdy nie zamyka cyklu). `spec["existing"]=True`: brak `interface`, więc `planned_interfaces` go nie widzi; `validate_test_on_stubs` go nie stubuje. Zdarzenie `H_BUILT` ma `existing`.
+- **Wyniki z repo** (`agent_texts.author_results`): gdy projekt ma wyniki, temat mówi „opisz, przeanalizuj, narysuj z tych plików; moduł eksperymentu je wczytuje i agreguje do `results.csv`, nie mierz od nowa”; gdy ich nie ma — „plan zawiera przebieg pomiarowy”. To wskazówka dla planisty, nie kontrola kodem.
+- **Język** (`core/language.py`: `resolve_language`, `document_language`): `language` (`pl`/`en`) z `experiment.json` → `BenchmarkTaskSpec.language` → `run(language=)` → `blueprint["language"]` → pisarz (`language` w ładunku), recenzent, planista (tytuł i rozdziały), `\documentclass[…, polski|english]`. Bez wyboru: artykuł po angielsku, praca po polsku.
+- **Abstrakt** (`thesis_checks.abstract_findings(…, language)`): praca po angielsku ma jeden abstrakt (`en`, `keywords_en`; pusta część `\abstract{}` nie drukuje „Streszczenia”); język abstraktu sprawdza `language_check` (niżej), a brakujące `en` nie jest już kopią polskiego.
+- **Viewer:** wspólny przełącznik dwustronny `CommonSideSwitch` (tryb benchmark/własna praca, język, „Bez plików/Mam projekt”, „Pliki/GitHub”); pole nazwy folderu usunięte (nazwa z tytułu, kolizja → `-2`, `-3`, `server/utils/experiments.freeName`); jedna karta „Pobieranie” (LaTeX i PDF) zamiast przycisków w pasku recenzji i nagłówku Rysunków; raport audytu pokazuje wyniki projektu i skraca listę pominiętych; `useFileUrls` pobiera rysunki po 4 i każdy osobno (jedno `Promise.all` zerowało całą galerię).
+
+- **Język tekstu kodem, bez Javy** (`tools/verification/language_check.py`, `lingua-language-detector`, tylko PL i EN, ~170 MB koło, ~0,2 s startu): (1) `language_findings` (obok `front_matter_findings` w `document_audit`) znajduje w prozie rozdziału zdania lub klauzule ≥6 słów w drugim języku (`LANGUAGE [thesis.md, Chapter N]` z cytatem); kod, matematyka, TikZ, tabele, wskaźniki, cytaty w „…”/`\emph` są wycięte przed analizą; (2) `abstract_findings` sprawdza oba abstrakty w obie strony (`ABSTRACT_LANGUAGE` dla `pl` i `en`) zamiast progu polskich liter. Sama próba LanguageTool (Java, ~260 MB, 18 s startu, słaby angielski) odrzucona. Prompt recenzenta (pkt 8) mówi, co kod łapie, a co zostaje jemu: pojedyncze obce słowo w zdaniu, zgoda rodzaju, przecinki. Mock pisarza daje `abstract.pl` po polsku, a fixture'y rozdziału z wynikami (4 scenariusze) są po polsku — wykrywacz znalazł w nich angielskie akapity.
+- **Słownik jako ostrzeżenie** (`language_check.misspelled_words`, `thesis_checks.spelling_warnings`, `SPELLING [thesis.md, Chapter N]` w `contract_warnings`, czyli tylko w raporcie, nigdy w naprawie): `spylls` (czysty Python; słowniki Hunspell `pl_PL` i `en_US` ~5 MB w `adk/resources/dictionaries` z licencjami; `phunspell` odpadł: sdist 205 MB, na Windows wymaga `PYTHONUTF8=1`, a do site-packages instaluje własny pakiet `tests`, który przesłania `tests/` repo i wywala zbieranie testów) poznaje polskie odmiany i lapie literówki, sklejone słowa i obce wtrącenia (`defniowanie`, `Szczegółydoboru`, `situation`). Zasada autor rozumuje „bez list wyjątków” (lista nie obejmie modelu, który autor wybierze później): słowo użyte w pracy ≥3 razy (`TERM_USES`) to termin autora; nazwy, skróty i identyfikatory (wielkie litery w środku, cyfry, `_`) nie są czytane. Na pracy z 19.12 (13,5 tys. słów): 193 słowa, część to odmiany żargonu (`hipergrafy`, `benchmarkowymi`), więc to wskazówka, nie wyrok. `pyspellchecker` nie ma polskiego słownika (jest en, de, es, fr, it, nl, pt, ru, ar, eu, fa, lv), nie użyty.
+
+## §LXXV.4. Otwarte
+- Przyczyna pustych rysunków online nie jest potwierdzona (PNG są w commicie, więc istnieją na VM); poprawka `useFileUrls` to hipoteza, trzeba sprawdzić zakładkę Network na wdrożonym viewerze.
+- Testy autora (`tests/` repo) nie są wierzchołkami H; same moduły tak.
+- „Nie mierz od nowa” nie jest wymuszane kodem; sprzeczność z `results.csv` z uruchomienia zostaje po stronie planisty i krytyka.
+- Nieuruchomione na prawdziwym przebiegu online: zmiany sprawdzono testami i mockami.
+
+
+# §LXXVI. Pliki autora, które nie są kodem: czyta je audytor, nie rozszerzenie (2026-12-20)
+
+## §LXXVI.1. Zgłoszenie
+Pliki `.md` autora mogą być promptami jego agentów, a `.json` nie musi zawierać wyników (może trzymać rozmiar planszy gry); klasyfikacja po rozszerzeniu i nazwie jest sztywna i się myli. Autor chciał użyć istniejących audytorów.
+
+## §LXXVI.2. Wdrożone
+- **`implementation_auditor` czyta też pliki niebędące kodem** (nowy agent odrzucony). Karta faktów liczona kodem (`planning/author_files.item_card`): liczba plików, próbka nazw, rozmiar, kształt (`core/workspace_files.file_shape`: klucze JSON, kolumny CSV) i `read_by`: moduły `.py`, w których źródle jest nazwa pliku (JSON czytany jako ustawienia to `parameters`, nie `results`). Odpowiedź `{role, summary}`; `role` ∈ `FILE_ROLES` (`prompt`, `parameters`, `results`, `input_data`, `documentation`, `generated`, `other`) wymusza kod, inna odpowiedź zostawia `other` i nic nie blokuje.
+- **Grupowanie:** `GROUP_AT`=8 plików jednego rozszerzenia w jednym folderze to jeden item `folder/*.ext` (próbka trzech plików), więc `adk/cache` z 554 JSON-ami to jedno wywołanie i jeden wierzchołek. Limit `MAX_DESCRIBED`=40 itemów na przebieg, reszta zostaje `other` bez opisu.
+- **Kiedy:** `AuthorFilesMixin._audit_author_files` w `_plan_phase`, przed planowaniem, raz (zapis `state/author_files.json`: lista plików i `items`); wznowienie i przeprojektowanie czytają zapis. Planista dostaje `author_files` (`role: summary`, ≤6000 znaków; opis w `plan_outline.md`).
+- **H:** wierzchołek `file` (`VERTEX_KINDS`), stan `verified`, własny worek `I:<item>` z `spec` `{existing, role, count, sample}` (`hypergraph/existing.add_existing_files`, wołane w `_build_project_hypergraph`). Opis audytora to `description` wierzchołka.
+- **Workspace:** `intake.workspace_files` kopiuje też notatki tekstowe autora (`.md .tex .txt .rst .bib`) poza `thesis.md` i `references.bib` (`HARNESS_FILES`), żeby były w H; PDF/DOCX zostają tylko w temacie.
+- **Viewer:** grupa „Pliki projektu autora” z rolą, opisem i licznikiem dla folderu (`isFolderItem`, nie do otwarcia); przełącznik Lista/Drzewo w Plikach (`shared/utils/fileTree.ts`, `v-treeview`).
+- **Podpowiedź przy metryce 0 w każdym przebiegu** (`tools/verification/missing_inputs.missing_inputs`, `texts.missing_inputs_hint`, w `common._degenerate_metrics`): z drzew składni modułów (bez testów) liczone ścieżki, które projekt czyta (stała `*_DIR/_PATH/_FILE/_ROOT/_FOLDER`, pierwszy argument `open` do odczytu, `Path`, `read_csv`…), a których nie ma w workspace'ie albo są pustym folderem; doklejone do istniejącego komunikatu „measures nothing” jako „possible cause”. Nie jest osobnym ustaleniem i niczego nie blokuje; limit 5, wynik wynika z kodu, nie z nazw projektu (19.12: `parameters.py` wskazywał katalog wyników, którego workspace nie miał).
+
+## §LXXVI.3. Otwarte
+- Moduły `.py` autora nie są opisywane audytorem (mają docstring i σ z kodu); opis słowny tylko dla plików niebędących kodem.
+- Rola wynika z jednego wywołania małego modelu: pomyłka jest widoczna w viewerze, ale nie ma jeszcze poprawki roli przez autora.
+- Niesprawdzone na prawdziwym przebiegu z prawdziwym modelem (tylko mock i testy).
+
+
+# §LXXVII. Wybór folderów przy wgraniu repo: system wskazuje szum, autor decyduje (2026-12-20)
+
+## §LXXVII.1. Zgłoszenie
+W repozytorium o całym harnessie 236 MB to kopie starych przebiegów (`_evolved_adk_state`, poza gitem), z czego 205 modułów weszło do H. System nie może wiedzieć, co jest istotą cudzego projektu, a skrypt pomijający konkretne nazwy folderów byłby pod jeden projekt. Autor: system sam łapie szum, a użytkownik w oknie wybiera, co zostaje.
+
+## §LXXVII.2. Wdrożone
+- **Znaki szumu liczone kodem, uniwersalnie** (`benchmarks/intake_folders.folder_report`): folder z własnego `.gitignore` projektu (`pathspec`), kopia (≥5 plików i ≥50% bajt w bajt jak plik płycej w drzewie: oryginał jest bliżej korzenia), ≥100 plików danych jednego rodzaju (`RECORD_EXTENSIONS`; kod i tekst się nie liczą), ≥20 MB. Foldery oceniane od najgłębszych, po odjęciu poddrzew już oznaczonych (rodzic nie dziedziczy szumu dziecka); folder oznaczony w całości (`.gitignore`/kopia) chowa swoje wnętrze. `needed_by`: pozostałe moduły, które importują coś, co daje tylko ten folder. Na tym repo: 30 pozycji zamiast 116, w tym `_evolved_adk_state`, `adk/logs`, `viewer/.snapshot` (~10 s przy 2,6 GB).
+- **Wybór** (`exclude` w `experiment.json`, `intake.is_excluded`, `project_files/audit/workspace_files(…, excluded)`): pominięty folder nie wchodzi do audytu, workspace'u ani tematu; nic nie jest kasowane z dysku. `experiment_spec` liczy raport od nowa, gdy jest `exclude`.
+- **Viewer:** po wgraniu repo otwiera się okno „Co wchodzi do pracy?” (`IntakeFolders.vue`): lista folderów z checkboxami, podejrzane domyślnie odznaczone, powody (chipy), rozmiar, ostrzeżenie „zaimportuje z niego: …” i sumę pomijanych plików i MB; serwer waliduje ścieżki (`isFolderPath`) i zapisuje wybór.
+
+## §LXXVII.3. Otwarte
+- `needed_by` liczy importy po nazwie modułu (nie rozwiązuje pakietów), więc to wskazówka.
+- Folder wielkości kilku GB wydłuża audyt (hashowanie plików o tym samym rozmiarze); nie sprawdzone, czy nie przekracza limitu czasu uploadu w viewerze.
+- Niesprawdzone w przeglądarce (okno, checkboxy) ani na prawdziwym repo wgranym przez viewer.
+

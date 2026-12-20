@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { mdiFilePdfBox, mdiImageMultipleOutline, mdiImageOutline } from '@mdi/js'
+import { mdiImageMultipleOutline, mdiImageOutline } from '@mdi/js'
 import { labels } from '~/utils/labels'
 
-const props = defineProps<{ figures: { path: string, url: string }[], pdf: string | null }>()
+const props = defineProps<{ figures: { path: string, url: string }[] }>()
 const zoomed = ref<number | null>(null)
 const { open, current: figure, move } = useListDialog(zoomed, () => props.figures)
 const name = (path: string) => path.split('/').at(-1)
@@ -10,11 +10,7 @@ const name = (path: string) => path.split('/').at(-1)
 
 <template>
   <v-card>
-    <v-card-item :title="labels.thesis.figures" :prepend-icon="mdiImageMultipleOutline">
-      <template #append>
-        <v-btn v-if="pdf" :href="pdf" target="_blank" :prepend-icon="mdiFilePdfBox" color="primary" variant="flat">PDF</v-btn>
-      </template>
-    </v-card-item>
+    <v-card-item :title="labels.thesis.figures" :prepend-icon="mdiImageMultipleOutline" />
     <v-card-text>
       <v-row v-if="figures.length" density="compact">
         <v-col v-for="(item, i) in figures" :key="item.path" cols="6">

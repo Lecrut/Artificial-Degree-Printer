@@ -112,6 +112,9 @@ def section_findings(rows: list[dict], grep: str | None) -> None:
 
 def section_harness_log(date: str, since: str, until: str) -> None:
     print("\n=== HARNESS EVENTS ===")
+    if not (LOGS_DIR / "harness_process.log").exists():  # a result folder committed without it (19.12)
+        print("(no harness_process.log in these logs)")
+        return
     head = re.compile(rf"^\[{date} (\d\d:\d\d:\d\d) UTC\] \[(\w+)\] ?(.*)")
     counts: collections.Counter[str] = collections.Counter()
     rejections: collections.Counter[str] = collections.Counter()

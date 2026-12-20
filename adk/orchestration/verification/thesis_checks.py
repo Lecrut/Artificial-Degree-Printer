@@ -13,6 +13,7 @@ from adk.orchestration.common import GAPS_SECTION_TITLE
 from adk.orchestration.verification.factual_audit import _chapter_number
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, FRONT_MATTER
 from adk.tools.verification.findings import TEXT, Finding
+from adk.tools.verification.language_check import is_in_language, misspelled_words, passages_in_other_language
 from adk.tools.verification.literal_numbers import literature_numbers_without_pointer, project_values, typed_project_numbers
 from adk.tools.verification.ref_compiler import (
     DOUBLED_BACKSLASH,
@@ -162,11 +163,52 @@ def diagram_findings(workspace: Path, h: Hypergraph | None, target_node: str) ->
     return [texts.diagram_missing(target_node)]
 
 
-def abstract_findings(workspace: Path, h: Hypergraph | None, target_node: str) -> list[str]:
-    """The conclusions chapter's task is done with the abstract in both languages and the keywords (B4)."""
+def language_findings(workspace: Path, target_node: str, language: str, whole_thesis: bool = False) -> list[str]:
+    """Clauses of the other language in the prose of the chapter (19.12: English words and whole clauses in a Polish
+    thesis); found by `language_check`, the writer rewrites them in the language of the document."""
+    thesis = workspace / THESIS_FILE
+    if not thesis.is_file():
+        return []
+    sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
+    _, _, anchor = target_node.partition("#ch")
+    wanted = sorted(sections) if whole_thesis else [int(anchor)] if anchor.isdigit() else []
+    return [
+        texts.language_mixed(number, language, passages)
+        for number in wanted
+        if number in sections and (passages := passages_in_other_language(sections[number], language))
+    ]
+
+
+def spelling_warnings(workspace: Path, target_node: str, language: str, whole_thesis: bool = False) -> list[str]:
+    """Words of the chapter the dictionary does not know: a warning in the report, never a repair (a term of the project
+    the dictionary lacks must not cost the writer a round). A word the thesis uses often is a term, not a slip."""
+    thesis = workspace / THESIS_FILE
+    if not thesis.is_file():
+        return []
+    text = thesis.read_text(encoding="utf-8", errors="replace")
+    sections = chapter_sections(text)
+    _, _, anchor = target_node.partition("#ch")
+    wanted = sorted(sections) if whole_thesis else [int(anchor)] if anchor.isdigit() else []
+    return [
+        texts.misspelled(number, words)
+        for number in wanted
+        if number in sections and (words := misspelled_words(sections[number], language, text))
+    ]
+
+
+def abstract_findings(workspace: Path, h: Hypergraph | None, target_node: str, language: str = "pl") -> list[str]:
+    """The conclusions chapter's task is done with the abstract and the keywords (B4): in both languages for a Polish
+    document, in English alone for an English one; the English abstract is English (19.12: it came back in Polish)."""
     edge = h.edges.get(f"N:{target_node}") if h is not None else None
     if edge is None or edge.spec.get("role") != "conclusions":
         return []
     data = read_json_or(workspace / ABSTRACT_FILE, {})
-    missing = [k for k in ("pl", "en", "keywords_pl", "keywords_en") if not (data.get(k) if isinstance(data, dict) else None)]
-    return [texts.abstract_missing(target_node, missing)] if missing else []
+    data = data if isinstance(data, dict) else {}
+    required = ("en", "keywords_en") if language == "en" else ("pl", "en", "keywords_pl", "keywords_en")
+    if missing := [k for k in required if not data.get(k)]:
+        return [texts.abstract_missing(target_node, missing, language)]
+    return [  # each abstract is in its own language, in both directions
+        texts.abstract_language(target_node, field)
+        for field in ("pl", "en")
+        if data.get(field) and not is_in_language(str(data[field]), field)
+    ]

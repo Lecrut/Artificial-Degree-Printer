@@ -19,13 +19,16 @@ import sys
 import tomllib
 import xml.etree.ElementTree as ET
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from adk.core.workspace_files import is_test_file
+from adk.core.workspace_files import THESIS_FILE, file_shape, is_test_file
+from adk.benchmarks.intake_folders import folder_report
+from adk.orchestration.agent_texts import author_results
 
 PROJECT_DIR = "project"
 REPORT_FILE = "report.json"
@@ -34,12 +37,20 @@ SKIP_DIRS = {".git", ".hg", ".svn", ".venv", "venv", "env", "node_modules", "__p
 CODE = {".py"}
 DATA = {".csv", ".tsv", ".json", ".jsonl", ".yaml", ".yml", ".xml", ".arff"}
 NOTES = {".md", ".tex", ".txt", ".rst", ".bib"}
+HARNESS_FILES = {THESIS_FILE, "references.bib"}  # written by the harness in the workspace root
 DOCUMENTS = {".pdf", ".docx", ".odt", ".pptx", ".ipynb"}  # notes too, read as text by `note_text`
 MANIFEST = re.compile(r"^(requirements.*\.txt|pyproject\.toml|setup\.cfg|environment\.ya?ml)$", re.IGNORECASE)
 UNREADABLE = {".doc"}  # material the harness cannot read as text (the old binary Word format)
 _SECRET = re.compile(r"(^\.env(\..*)?$|\.pem$|\.key$|^id_(rsa|ed25519|ecdsa)|credentials|secret|\.p12$|\.pfx$)", re.IGNORECASE)
 MAX_FILE_BYTES = 2_000_000
-MAX_FILES = 400
+MAX_FILES = 400  # of code, tests and manifests together: the project itself
+MAX_DATA_FILES = 100  # of data (a cache folder of thousands of JSON files must not take the room of the code)
+MAX_NOTES = 100
+MAX_RESULT_FILES = 100  # data that is the author's own measurements has a room of its own
+_GROUP = {"code": "code", "tests": "code", "config": "code", "data": "data", "notes": "notes"}  # kinds counted; the rest only listed
+_LIMIT = {"code": MAX_FILES, "data": MAX_DATA_FILES, "notes": MAX_NOTES, "results": MAX_RESULT_FILES}
+_RESULT = re.compile(r"result|benchmark|metric|wynik|ablation|scor|eval|summary", re.IGNORECASE)  # in a data file's path
+RESULT_LINES = 12  # the results the topic describes (path and shape); the files are all in the workspace
 MATERIAL_CHARS = 12_000  # of the author's notes in the topic
 _REQUIREMENT = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 
@@ -76,22 +87,32 @@ def _kind(rel: str) -> str:
     return "unreadable" if suffix in UNREADABLE else "other"
 
 
-def project_files(project: Path) -> tuple[dict[str, list[str]], list[dict[str, str]]]:
-    """({kind: [relative paths]}, [{path, why}] skipped), tool folders and secrets left out."""
+def is_excluded(rel: str, excluded: Iterable[str]) -> bool:
+    """Whether `rel` is a folder the author left out, or inside one (`exclude` of `experiment.json`)."""
+    return any(rel == e or rel.startswith(e.rstrip("/") + "/") for e in excluded)
+
+
+def project_files(project: Path, excluded: Iterable[str] = ()) -> tuple[dict[str, list[str]], list[dict[str, str]]]:
+    """({kind: [relative paths]}, [{path, why}] skipped), tool folders, secrets and the folders the author left out missing."""
     kinds: dict[str, list[str]] = {k: [] for k in ("code", "tests", "config", "data", "notes", "unreadable", "other")}
     skipped: list[dict[str, str]] = []
+    taken = dict.fromkeys(_LIMIT, 0)
     for path in sorted(project.rglob("*")):
         rel = path.relative_to(project).as_posix()
-        if any(part in SKIP_DIRS for part in path.relative_to(project).parts[:-1]) or not path.is_file():
+        if any(part in SKIP_DIRS for part in path.relative_to(project).parts[:-1]) or not path.is_file() or is_excluded(rel, excluded):
             continue
+        kind = _kind(rel)
+        group = "results" if kind == "data" and _RESULT.search(rel) else _GROUP.get(kind)
         if _SECRET.search(path.name):
             skipped.append({"path": rel, "why": "secret"})
         elif path.stat().st_size > MAX_FILE_BYTES:
             skipped.append({"path": rel, "why": "too_large"})
-        elif sum(len(v) for v in kinds.values()) >= MAX_FILES:
+        elif group and taken[group] >= _LIMIT[group]:
             skipped.append({"path": rel, "why": "too_many"})
         else:
-            kinds[_kind(rel)].append(rel)
+            kinds[kind].append(rel)
+            if group:
+                taken[group] += 1
     return kinds, skipped
 
 
@@ -132,9 +153,11 @@ def _installed(distribution: str) -> bool:
     return True
 
 
-def audit(project: Path) -> dict[str, Any]:
-    """What the run gets and what it lacks (written to `report.json` beside the project)."""
-    kinds, skipped = project_files(project)
+def audit(project: Path, excluded: Iterable[str] = ()) -> dict[str, Any]:
+    """What the run gets and what it lacks (written to `report.json` beside the project), without the folders the author
+    left out; `folders` are the ones that look like noise, with the choice made."""
+    excluded = sorted(set(excluded))
+    kinds, skipped = project_files(project, excluded)
     local = {Path(rel).stem for rel in kinds["code"] + kinds["tests"]} | {Path(rel).parts[0] for rel in kinds["code"] + kinds["tests"]}
     imports: set[str] = set()
     syntax_errors: list[dict[str, Any]] = []
@@ -159,6 +182,9 @@ def audit(project: Path) -> dict[str, Any]:
         "missing_declared": [d for d in declared if not _installed(d)],
         "syntax_errors": syntax_errors,
         "entrypoints": entrypoints,
+        "results": [{"file": rel, "shape": file_shape(project / rel)} for rel in kinds["data"] if _RESULT.search(rel)],
+        "folders": folder_report(project, SKIP_DIRS, set(excluded)),
+        "exclude": excluded,
     }
     (project.parent / REPORT_FILE).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
@@ -200,10 +226,13 @@ def note_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def workspace_files(project: Path) -> dict[str, str]:
-    """The code, tests, manifests and data the run starts its workspace with (text files; the audit has left out the rest)."""
-    kinds, _ = project_files(project)
-    return {rel: (project / rel).read_text(encoding="utf-8", errors="replace") for rel in kinds["code"] + kinds["tests"] + kinds["config"] + kinds["data"]}
+def workspace_files(project: Path, excluded: Iterable[str] = ()) -> dict[str, str]:
+    """The code, tests, manifests, data and text notes (`NOTES`) the run starts its workspace with (text files; the audit
+    has left out the rest). The harness's own `thesis.md` and `references.bib` stay out: an author's file of that name
+    would be written over by the thesis."""
+    kinds, _ = project_files(project, excluded)
+    notes = [rel for rel in kinds["notes"] if Path(rel).suffix.lower() in NOTES and rel not in HARNESS_FILES]
+    return {rel: (project / rel).read_text(encoding="utf-8", errors="replace") for rel in kinds["code"] + kinds["tests"] + kinds["config"] + kinds["data"] + notes}
 
 
 def author_material(project: Path, report: dict[str, Any]) -> str:
@@ -217,6 +246,8 @@ def author_material(project: Path, report: dict[str, Any]) -> str:
     ]
     if report.get("entrypoints"):
         lines.append(f"- punkty wejścia: {', '.join(report['entrypoints'])}")
+    results = [f"{r['file']} ({r['shape']})" if r.get("shape") else r["file"] for r in report.get("results") or []]
+    lines.append(author_results(results[:RESULT_LINES] + ([f"... and {len(results) - RESULT_LINES} more"] if len(results) > RESULT_LINES else [])))
     missing = sorted(set(report.get("missing_imports") or []) | set(report.get("missing_declared") or []))
     if missing:
         lines.append(f"- paczki, których nie ma w środowisku (nie używaj ich, zastąp zainstalowanymi): {', '.join(missing)}")

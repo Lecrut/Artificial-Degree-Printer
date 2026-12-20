@@ -3,15 +3,18 @@ import { mdiFitToScreenOutline } from '@mdi/js'
 import type { GraphElements } from '#shared/utils/graph'
 import { labels } from '~/utils/labels'
 
-const props = defineProps<{ elements: GraphElements, files: boolean, order: boolean }>()
+const props = defineProps<{ elements: GraphElements, files: boolean, order: boolean, own: boolean }>()
 const selected = defineModel<string | null>({ default: null })
 
 const container = ref<HTMLElement | null>(null)
 // Files (extra nodes) and the order links between bags are hidden by default to keep the graph readable.
-const shown = computed<GraphElements>(() => ({
-  nodes: props.elements.nodes.filter(n => props.files || n.group !== 'helper'),
-  links: props.elements.links.filter(l => l.group === 'member' || (l.group === 'order' ? props.order : props.files)),
-}))
+// The author's own code (a repository: hundreds of modules) can be left out, with every link that touches it.
+const shown = computed<GraphElements>(() => {
+  const nodes = props.elements.nodes.filter(n => (props.files || n.group !== 'helper') && (props.own || !n.own))
+  const ids = new Set(nodes.map(n => n.id))
+  const links = props.elements.links.filter(l => ids.has(l.source) && ids.has(l.target) && (l.group === 'member' || (l.group === 'order' ? props.order : props.files)))
+  return { nodes, links }
+})
 const { fit } = useCytoscape(container, shown, selected)
 </script>
 

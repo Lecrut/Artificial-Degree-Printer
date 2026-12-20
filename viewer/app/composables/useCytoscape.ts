@@ -10,8 +10,11 @@ function definitions(elements: GraphElements): ElementDefinition[] {
 
 const LAYOUT_DELAY_MS = 320
 
+// The links count too: the switches „Kolejność” and „Pliki” change links only (or nodes and links), and a graph that compared
+// nodes alone took the new picture for the old one and drew nothing (19.12).
 const sameShape = (cy: Core, elements: GraphElements) =>
   cy.nodes().length === elements.nodes.length && elements.nodes.every(n => cy.getElementById(n.id).nonempty())
+  && cy.edges().length === elements.links.length && elements.links.every(l => cy.getElementById(l.id).nonempty())
 
 /** Fade everything but the selected element, its bags or members, and the links between them. */
 function highlight(cy: Core, id: string | null) {

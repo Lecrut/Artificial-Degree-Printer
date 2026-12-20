@@ -9,6 +9,7 @@ from typing import Any, Callable
 
 from adk.tools.building.literature_engine import LITERATURE_FILE, REVIEW_FILE, planner_view
 
+from adk.core.language import resolve_language
 from adk.core.models import read_json_state, write_json_state
 from adk.tools.building.template_manager import (
     detect_template_from_prompt,
@@ -17,6 +18,7 @@ from adk.tools.building.template_manager import (
 )
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S, SMOKE_TIMEOUT_S
 from adk.tools.planning import bibliography, scout_literature
+from adk.orchestration.planning.author_files import author_files_view
 from adk.orchestration.common import (
     _looks_like_workspace_path,
     available_package_imports,
@@ -67,6 +69,7 @@ class PlanningMixin:
         gate_approval_callback: Callable[[str, dict[str, Any]], bool] | None,
         template_name: str | None,
         thesis_type: str | None,
+        language: str | None = None,
     ) -> dict[str, Any]:
         """Layer 1: reconnaissance, task decomposition, blueprint and promotor gates 1-2.
 
@@ -95,6 +98,7 @@ class PlanningMixin:
             "template_name": detected_template,
             "template_certain": template_is_certain,
             "thesis_title": user_prompt,
+            "language": resolve_language(language, detected_thesis_type),
         })
         # What the experiment and so a direction of the work must fit.
         bounds = {"available_packages": sorted(available_package_imports().values()), "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S, "smoke_time_limit_s": SMOKE_TIMEOUT_S}
@@ -112,9 +116,11 @@ class PlanningMixin:
             "missing_agent_specialization": missing_agent_specialization,
             "domain_context": domain_summary,
             "detected_template": tpl_detection,
+            "language": resolve_language(language, detected_thesis_type),  # of the thesis: its title and chapter titles
             # What the planner cannot see otherwise (2026-11-20: 04 planned on torch, 03 never saw its baseline).
             **bounds,
             "existing_files": _existing_code(self.workspace_dir),
+            **({"author_files": view} if (view := author_files_view(self._audit_author_files())) else {}),  # what their other files are (§LXXVI)
             # The papers on the topic: the baseline is a method of one of them, reproduced on our data (§XLI.5 A2);
             # what the researchers made of them, and the direction the work takes (§LIX).
             **({"literature": planner_view(papers)} if papers else {}),
@@ -169,6 +175,7 @@ class PlanningMixin:
         if literature.get("direction"):
             blueprint_raw["research_direction"] = literature["direction"]
         blueprint_raw["thesis_type"] = planned_thesis_type
+        blueprint_raw["language"] = resolve_language(language, planned_thesis_type)
         blueprint_raw["template_name"] = planned_template
         blueprint_raw["template_certain"] = bool(template_is_certain or plan_out.get("template_name"))
         # The plan declares how the experiment is run (P14); a value that is not `path.py[:function]` is dropped

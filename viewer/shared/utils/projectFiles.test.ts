@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Hypergraph, Vertex } from '../types/hypergraph'
-import { codeDir, isSkeleton, projectFiles } from './projectFiles'
+import { codeDir, isFolderItem, isSkeleton, projectFiles } from './projectFiles'
 
 const vertex = (kind: string, state: string, files: string[] = []): Vertex => ({
   kind, state, files, owner: null, description: '', attempts: 0, history: [], last_writer: null,
@@ -27,6 +27,40 @@ describe('projectFiles', () => {
       ['tests/test_game.py', 'tests', 'failed', false],
     ])
     expect(projectFiles(null)).toEqual([])
+  })
+
+  test('a file of the author that the auditor read carries its role and summary, and a folder of many is one item', () => {
+    const h: Hypergraph = {
+      version: 1,
+      order: [],
+      vertices: {
+        'board.json': { ...vertex('file', 'verified'), description: 'Size of the board.' },
+        'adk/cache/*.json': vertex('file', 'verified'),
+      },
+      edges: {
+        'I:board.json': { type: 'I', members: { 'board.json': 'P' }, spec: { existing: true, role: 'parameters', count: 1 }, fingerprint: null, observed: [] },
+        'I:adk/cache/*.json': { type: 'I', members: { 'adk/cache/*.json': 'P' }, spec: { existing: true, role: 'generated', count: 554 }, fingerprint: null, observed: [] },
+      },
+    }
+    const [cache, board] = projectFiles(h)
+    expect(board).toMatchObject({ path: 'board.json', group: 'own', role: 'parameters', summary: 'Size of the board.', count: 1 })
+    expect(cache).toMatchObject({ path: 'adk/cache/*.json', group: 'own', role: 'generated', count: 554 })
+    expect(isFolderItem(cache!.path) && !isFolderItem(board!.path)).toBe(true)
+  })
+})
+
+describe('projectFiles — the author\'s own code', () => {
+  test('a module the plan leaves alone (`spec.existing`) is its own group, after the tests', () => {
+    const h: Hypergraph = {
+      version: 2,
+      order: [],
+      edges: {
+        'I:adk/core.py': { type: 'I', members: { 'adk/core.py': 'P' }, spec: { existing: true }, fingerprint: null, observed: [] },
+        'I:metrics.py': { type: 'I', members: { 'metrics.py': 'P' }, spec: {}, fingerprint: null, observed: [] },
+      },
+      vertices: { 'adk/core.py': vertex('code', 'verified'), 'metrics.py': vertex('code', 'stub'), 'tests/test_m.py': vertex('test', 'spec') },
+    }
+    expect(projectFiles(h).map(f => [f.path, f.group])).toEqual([['metrics.py', 'modules'], ['tests/test_m.py', 'tests'], ['adk/core.py', 'own']])
   })
 })
 

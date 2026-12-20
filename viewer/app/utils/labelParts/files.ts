@@ -1,7 +1,7 @@
 import type { ProjectFileGroup } from '#shared/utils/projectFiles'
 
 export const filesLabels = {
-  groups: { modules: 'Moduły', tests: 'Testy' } satisfies Record<ProjectFileGroup, string>,
+  groups: { modules: 'Moduły', tests: 'Testy', own: 'Pliki projektu autora' } satisfies Record<ProjectFileGroup, string>,
   states: {
     spec: 'w planie',
     stub: 'szkielet',
@@ -15,6 +15,19 @@ export const filesLabels = {
   entry: 'eksperyment',
   skeleton: 'tylko szkielet',
   missing: 'brak pliku',
+  ownFile: 'projekt autora',
+  showOwn: (n: number) => `Pokaż pliki projektu autora (${n})`,
+  view: { list: 'Lista', tree: 'Drzewo' },
+  folderItem: (n: number) => `${n} plików`,
+  roles: {
+    prompt: 'prompt',
+    parameters: 'parametry',
+    results: 'wyniki',
+    input_data: 'dane wejściowe',
+    documentation: 'dokumentacja',
+    generated: 'wygenerowane',
+    other: 'nierozpoznany',
+  } as Record<string, string>,
   lines: (n: number) => `${n} linii`,
   summary: (written: number, all: number) => `${written} z ${all} plików napisanych (poza szkieletem)`,
   empty: 'Plan tego przebiegu nie ma jeszcze plików kodu.',

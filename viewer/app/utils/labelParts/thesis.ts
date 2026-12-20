@@ -13,6 +13,7 @@ export const thesisLabels = {
   noResults: 'Brak results.csv.',
   figures: 'Rysunki',
   noFigures: 'Brak rysunków.',
+  downloads: { title: 'Pobieranie', latex: 'LaTeX', pdf: 'PDF' },
   review: {
     title: 'Recenzja pracy',
     summary: (onText: number, changes: number, general: number, file: boolean) =>
@@ -23,7 +24,6 @@ export const thesisLabels = {
       comment: 'Zaznacz fragment pracy — pojawi się pole na komentarz. Skomentowane miejsca są podświetlone; kliknij, żeby je zobaczyć.',
       replace: 'Zaznacz fragment pracy i wpisz, czym go zastąpić (puste pole go usuwa). Stary tekst jest przekreślony, Twój zielony. Agent musi przyjąć Twoje zmiany — poprawi w nich najwyżej interpunkcję, wielkość liter i literówki.',
     },
-    download: 'Pobierz LaTeX',
     drop: 'Upuść poprawioną pracę',
     dropHint: (ext: string) => `${ext} — pobrany LaTeX z Twoimi zmianami; pojawią się w tekście i na liście jako zmiany tekstu`,
     general: 'Uwagi ogólne',

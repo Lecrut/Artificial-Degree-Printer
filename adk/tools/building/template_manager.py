@@ -12,6 +12,7 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from adk.core.language import resolve_language
 from adk.core.workspace_files import RESULTS_FILE, THESIS_FILE, read_csv_rows
 from adk.tools.building.thesis_layout import (
     THESIS_LEVELS,
@@ -262,7 +263,9 @@ def render_template_latex(
     headers, rows = read_csv_rows(workspace_dir / RESULTS_FILE)
     chapters = _thesis_chapters(workspace_dir) or [("Rozdział 1", "")]
 
-    results_table_tex = _results_table(rows, english=chosen_template != "thesis_plodz") if headers else ""
+    language = resolve_language(getattr(spec, "language", ""), thesis_type or getattr(spec, "thesis_type", None))
+    class_language = "english" if language == "en" else "polski"  # the class loads babel in it
+    results_table_tex = _results_table(rows, english=chosen_template != "thesis_plodz" or language == "en") if headers else ""
     bib_text = bib_path.read_text(encoding="utf-8", errors="ignore") if bib_path.exists() else ""
     bib_keys = set(re.findall(r"@\w+\{([^,\s]+),", bib_text))
 
@@ -279,9 +282,18 @@ def render_template_latex(
     figures = _figure_files(workspace_dir)
     placed = _placed_figures("\n".join(body for _, body in chapters))
     unplaced_figures = [fig for fig in figures if Path(fig).stem not in placed]
-    parts = _abstract_parts(workspace_dir, abstract)
+    parts = _abstract_parts(workspace_dir, abstract, language)
     esc_abstract_pl, esc_abstract_en = _escape_latex_prose(parts["pl"]), _escape_latex_prose(parts["en"])
     esc_keywords_pl, esc_keywords_en = _escape_latex_prose(parts["keywords_pl"]), _escape_latex_prose(parts["keywords_en"])
+
+    def abstract_part(macro: str, text: str, keywords_macro: str, keywords: str) -> str:
+        """An empty part is `\\abstract{}`: the class prints a part only when it is not empty (a blank line would make it one)."""
+        return f"\\{macro}{{\n{text}\n}}\n\\{keywords_macro}{{{keywords}}}" if text else f"\\{macro}{{}}\n\\{keywords_macro}{{}}"
+
+    abstract_tex = (
+        abstract_part("abstract", esc_abstract_pl, "keywords", esc_keywords_pl) + "\n\n"
+        + abstract_part("abstractsecondary", esc_abstract_en, "keywordssecondary", esc_keywords_en)
+    )
 
     t_type = (thesis_type or getattr(spec, "thesis_type", "engineering")).strip().lower()
     if t_type in ("magisterska", "master", "msc"):
@@ -307,7 +319,7 @@ def render_template_latex(
         chapters_body_tex = "\n\n".join(rendered_chapters)
 
         tex_content = f"""% Szablon Pracy Dyplomowej Politechniki Łódzkiej (Zarządzenie Nr 6/2025 Rektora PŁ)
-\\documentclass[W2, polski]{{ThesisPLodz}}
+\\documentclass[W2, {class_language}]{{ThesisPLodz}}
 % The class loads TikZ; the writer's diagrams use `below=of` (02 of 30.11: PGF `Unknown function of`, §XLVII H4).
 \\usetikzlibrary{{positioning,arrows.meta,shapes.geometric}}
 
@@ -326,15 +338,7 @@ def render_template_latex(
 \\supervisor{{dr hab. inż. Promotor Akademicki, prof. PŁ}}
 \\bibliographyfile{{references}}
 
-\\abstract{{
-{esc_abstract_pl}
-}}
-\\keywords{{{esc_keywords_pl}}}
-
-\\abstractsecondary{{
-{esc_abstract_en}
-}}
-\\keywordssecondary{{{esc_keywords_en}}}
+{abstract_tex}
 
 \\renewcommand{{\\texttt}}[1]{{\\ifmmode\\mathtt{{#1}}\\else{{\\normalfont\\ttfamily #1}}\\fi}}
 

@@ -16,7 +16,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 PACKAGE_IMPORT_MAP = {
     "matplotlib": ["matplotlib", "matplotlib.pyplot", "matplotlib.backends.backend_pdf", "matplotlib.image"],
+    "lingua-language-detector": ["lingua"],
     "numpy": ["numpy"],
+    "spylls": ["spylls.hunspell"],
     "pillow": ["PIL", "PIL.Image"],
     "pytest": ["pytest"],
     "ruff": [],

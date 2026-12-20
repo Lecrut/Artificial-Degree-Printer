@@ -153,3 +153,43 @@ def test_a_pdf_of_the_author_is_read_as_a_note(tmp_path: Path) -> None:
 
     assert "Q-learning wins against the random baseline" in material
     assert "zepsuty.pdf ---\n(nie da się odczytać" in material
+
+
+def test_a_folder_of_data_does_not_take_the_room_of_the_code(tmp_path: Path) -> None:
+    """19.12: `adk/cache` (554 JSON files) came before the rest of the repository in the alphabet and used the one limit up."""
+    project = tmp_path / "project"
+    (project / "cache").mkdir(parents=True)
+    for i in range(150):
+        (project / "cache" / f"{i:03}.json").write_text("{}", encoding="utf-8")
+    (project / "zeta").mkdir()
+    (project / "zeta" / "core.py").write_text("X = 1\n", encoding="utf-8")
+    kinds, skipped = project_files(project)
+    assert kinds["code"] == ["zeta/core.py"]
+    assert len(kinds["data"]) == 100
+    assert {s["why"] for s in skipped} == {"too_many"} and len(skipped) == 50
+
+
+def test_results_of_the_project_are_found_with_their_shape_and_told_to_the_planner(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    (project / "benchmarks").mkdir(parents=True)
+    (project / "benchmarks" / "results.csv").write_text("method,metric,value\na,acc,0.9\nb,acc,0.8\n", encoding="utf-8")
+    (project / "benchmarks" / "summary.json").write_text('{"runs": 3, "best": "a"}', encoding="utf-8")
+    (project / "config.json").write_text("{}", encoding="utf-8")
+    (project / "run.py").write_text("X = 1\n", encoding="utf-8")
+    report = audit(project)
+    assert report["results"] == [
+        {"file": "benchmarks/results.csv", "shape": "2 rows; columns: method,metric,value"},
+        {"file": "benchmarks/summary.json", "shape": "object; keys: runs, best"},
+    ]  # `config.json` is data, not a measurement
+    material = author_material(project, report)
+    assert "benchmarks/results.csv (2 rows; columns: method,metric,value)" in material
+    assert "Do not measure again" in material
+
+
+def test_a_project_without_results_is_told_to_measure_its_own(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "run.py").write_text("X = 1\n", encoding="utf-8")
+    report = audit(project)
+    assert report["results"] == []
+    assert "a measurement run that produces them" in author_material(project, report)

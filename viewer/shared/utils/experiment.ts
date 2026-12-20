@@ -1,8 +1,9 @@
-import type { ExperimentDocument } from '../types/experiment'
+import type { ExperimentDocument, ExperimentLanguage } from '../types/experiment'
 
 /** The folder name of an experiment: a date, then words of the title (`2026-12-02_q-learning-kolko-krzyzyk`). */
 export const EXPERIMENT_NAME = /^\d{4}-\d{2}-\d{2}_[a-z0-9]+(-[a-z0-9]+)*$/
 export const EXPERIMENT_DOCUMENTS: readonly ExperimentDocument[] = ['inzynierska', 'magisterska', 'paper']
+export const EXPERIMENT_LANGUAGES: readonly ExperimentLanguage[] = ['pl', 'en']
 
 const MAX_WORDS = 4
 const MIN_WORD = 3

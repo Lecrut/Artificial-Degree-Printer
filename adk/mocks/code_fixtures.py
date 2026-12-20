@@ -163,12 +163,12 @@ TICTACTOE_INITIAL_CSV = (
 TICTACTOE_DOC_SECTION_TITLE = "Tic-Tac-Toe Q-Learning Evaluation"
 
 TICTACTOE_DOC_SECTION_CONTENT = (
-    "To verify the research hypothesis, comparative experiments were conducted contrasting the tabular Q-Learning "
-    "agent against a random baseline policy. The experiments executed \\ref_ast{config.py:EPISODES} episodes "
-    "with learning rate \\ref_ast{config.py:ALPHA} and exploration factor \\ref_ast{config.py:EPSILON}. "
-    "The reference baseline achieved a win rate of \\ref_csv{results.csv:baseline+win_rate:value}, whereas the proposed "
-    "agent reached a win rate of \\ref_csv{results.csv:proposed+win_rate:value} (\\ref_csv{results.csv:proposed+win_rate:value}) "
-    "and a draw rate of \\ref_csv{results.csv:proposed+draw_rate:value}."
+    "Aby zweryfikować hipotezę badawczą, przeprowadzono eksperymenty porównujące tabelaryczny agent Q-Learning "
+    "z losową polityką bazową. W eksperymentach wykonano \\ref_ast{config.py:EPISODES} epizodów "
+    "ze współczynnikiem uczenia \\ref_ast{config.py:ALPHA} i współczynnikiem eksploracji \\ref_ast{config.py:EPSILON}. "
+    "Polityka bazowa osiągnęła odsetek zwycięstw równy \\ref_csv{results.csv:baseline+win_rate:value}, natomiast proponowany "
+    "agent osiągnął odsetek zwycięstw równy \\ref_csv{results.csv:proposed+win_rate:value} (\\ref_csv{results.csv:proposed+win_rate:value}) "
+    "oraz odsetek remisów równy \\ref_csv{results.csv:proposed+draw_rate:value}."
 )
 
 
@@ -270,14 +270,14 @@ TICTACTOE_SOTA_CONTENT = (
     "przestrzeni planszy $3\\times 3$ gry Kółko i Krzyżyk z polityką eksploracji $\\epsilon$-zachłannej."
 )
 TICTACTOE_DOC_FULL_CONTENT = (
-    "To verify the research hypothesis, comparative experiments were conducted contrasting the tabular Q-Learning "
-    "agent against a random baseline policy \\cite{watkins1992qlearning,sutton2018reinforcement}. "
-    "The experiments executed \\ref_ast{config.py:EPISODES} episodes "
-    "with learning rate \\ref_ast{config.py:ALPHA}, discount factor \\ref_ast{config.py:GAMMA}, "
-    "and exploration factor \\ref_ast{config.py:EPSILON}. "
-    "The reference baseline achieved a win rate of \\ref_csv{results.csv:baseline+win_rate:value}, whereas the proposed "
-    "agent reached a win rate of \\ref_csv{results.csv:proposed+win_rate:value} (\\ref_csv{results.csv:proposed+win_rate:value}) "
-    "and a draw rate of \\ref_csv{results.csv:proposed+draw_rate:value}, as illustrated in \\ref_fig{figures/comparison_chart.pdf}."
+    "Aby zweryfikować hipotezę badawczą, przeprowadzono eksperymenty porównujące tabelaryczny agent Q-Learning "
+    "z losową polityką bazową \\cite{watkins1992qlearning,sutton2018reinforcement}. "
+    "W eksperymentach wykonano \\ref_ast{config.py:EPISODES} epizodów "
+    "ze współczynnikiem uczenia \\ref_ast{config.py:ALPHA}, współczynnikiem dyskontowania \\ref_ast{config.py:GAMMA} "
+    "i współczynnikiem eksploracji \\ref_ast{config.py:EPSILON}. "
+    "Polityka bazowa osiągnęła odsetek zwycięstw równy \\ref_csv{results.csv:baseline+win_rate:value}, natomiast proponowany "
+    "agent osiągnął odsetek zwycięstw równy \\ref_csv{results.csv:proposed+win_rate:value} (\\ref_csv{results.csv:proposed+win_rate:value}) "
+    "oraz odsetek remisów równy \\ref_csv{results.csv:proposed+draw_rate:value}, co przedstawiono na rysunku \\ref_fig{figures/comparison_chart.pdf}."
 )
 
 
@@ -553,14 +553,14 @@ ANOMALY_DISCOVERER_CONTENT = (
 
 ANOMALY_SOTA_CONTENT = ANOMALY_BACKGROUND_CONTENT + "\n\n" + ANOMALY_DISCOVERER_CONTENT
 ANOMALY_DOC_CONTENT = (
-    "In the empirical evaluation on \\ref_ast{config.py:N_SAMPLES} multi-channel physiological telemetry samples "
-    "with anomaly contamination ratio \\ref_ast{config.py:ANOMALY_RATIO}, the proposed Robust Subspace Ensemble "
-    "of \\ref_ast{config.py:ENSEMBLE_TREES} estimators (threshold \\ref_ast{config.py:Z_THRESHOLD}) was compared "
-    "against a univariate Z-score baseline \\cite{liu2008isolation,chandola2009anomaly}. "
-    "The baseline method achieved an F1-score of \\ref_csv{results.csv:baseline+f1_score:value} (recall \\ref_csv{results.csv:baseline+recall:value}), "
-    "whereas the proposed ensemble attained an F1-score of \\ref_csv{results.csv:proposed+f1_score:value} "
-    "with precision \\ref_csv{results.csv:proposed+precision:value}, recall \\ref_csv{results.csv:proposed+recall:value}, "
-    "and false alarm rate \\ref_csv{results.csv:proposed+false_alarm_rate:value}, as shown in \\ref_fig{figures/comparison_chart.pdf}."
+    "W ocenie empirycznej na \\ref_ast{config.py:N_SAMPLES} wielokanałowych próbkach telemetrii fizjologicznej "
+    "z odsetkiem anomalii \\ref_ast{config.py:ANOMALY_RATIO} proponowany odporny zespół podprzestrzeni "
+    "złożony z \\ref_ast{config.py:ENSEMBLE_TREES} estymatorów (próg \\ref_ast{config.py:Z_THRESHOLD}) porównano "
+    "z jednowymiarowym detektorem opartym na wartości Z \\cite{liu2008isolation,chandola2009anomaly}. "
+    "Metoda bazowa osiągnęła miarę F1 równą \\ref_csv{results.csv:baseline+f1_score:value} (czułość \\ref_csv{results.csv:baseline+recall:value}), "
+    "natomiast proponowany zespół uzyskał miarę F1 równą \\ref_csv{results.csv:proposed+f1_score:value} "
+    "przy precyzji \\ref_csv{results.csv:proposed+precision:value}, czułości \\ref_csv{results.csv:proposed+recall:value} "
+    "i odsetku fałszywych alarmów \\ref_csv{results.csv:proposed+false_alarm_rate:value}, jak pokazano na rysunku \\ref_fig{figures/comparison_chart.pdf}."
 )
 
 
@@ -809,15 +809,15 @@ PATHFINDING_SOTA_CONTENT = (
     "5-krotne przyspieszenie eksploracji przy zachowaniu optymalności trasy powyżej 0.995."
 )
 PATHFINDING_DOC_CONTENT = (
-    "To evaluate heuristic search efficiency on 8-connected obstacle grids of dimension "
-    "\\ref_ast{config.py:GRID_SIZE}x\\ref_ast{config.py:GRID_SIZE} with obstacle density "
-    "\\ref_ast{config.py:OBSTACLE_DENSITY}, \\ref_ast{config.py:TRIALS} randomized trials were executed "
-    "contrasting uninformed Dijkstra search \\cite{dijkstra1959note} against Weighted Octile A* "
+    "Aby ocenić wydajność przeszukiwania heurystycznego na ośmiosąsiedzkich siatkach z przeszkodami o wymiarze "
+    "\\ref_ast{config.py:GRID_SIZE}x\\ref_ast{config.py:GRID_SIZE} i gęstości przeszkód "
+    "\\ref_ast{config.py:OBSTACLE_DENSITY}, wykonano \\ref_ast{config.py:TRIALS} losowych prób "
+    "porównujących przeszukiwanie Dijkstry bez heurystyki \\cite{dijkstra1959note} z algorytmem Weighted Octile A* "
     "(\\ref_ast{config.py:HEURISTIC_WEIGHT}) \\cite{hart1968formal}. "
-    "The uninformed Dijkstra baseline expanded an average of \\ref_csv{results.csv:baseline+avg_expanded_nodes:value} nodes, "
-    "whereas the proposed Weighted Octile A* expanded only \\ref_csv{results.csv:proposed+avg_expanded_nodes:value} nodes, "
-    "achieving a speedup factor of \\ref_csv{results.csv:proposed+speedup_factor:value}x and path optimality ratio "
-    "\\ref_csv{results.csv:proposed+path_optimality:value}, as depicted in \\ref_fig{figures/comparison_chart.pdf}."
+    "Algorytm Dijkstry rozwinął średnio \\ref_csv{results.csv:baseline+avg_expanded_nodes:value} węzłów, "
+    "natomiast proponowany Weighted Octile A* rozwinął tylko \\ref_csv{results.csv:proposed+avg_expanded_nodes:value} węzłów, "
+    "co daje przyspieszenie \\ref_csv{results.csv:proposed+speedup_factor:value}x i współczynnik optymalności trasy "
+    "\\ref_csv{results.csv:proposed+path_optimality:value}, jak przedstawiono na rysunku \\ref_fig{figures/comparison_chart.pdf}."
 )
 
 

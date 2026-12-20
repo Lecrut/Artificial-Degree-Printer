@@ -17,7 +17,7 @@ from typing import Any
 
 EDGE_TYPES = ("I", "R", "N", "S")
 ROLES = ("P", "C", "T", "O", "X", "S")  # producer, consumer/source, test, output, citing chapter, section of the chapter
-VERTEX_KINDS = ("code", "entry", "test", "data", "figure", "chapter", "section", "bib")
+VERTEX_KINDS = ("code", "entry", "test", "data", "figure", "chapter", "section", "bib", "file")  # `file`: a file of the author, not code (§LXXVI)
 
 
 def section_id(chapter: str, k: int) -> str:

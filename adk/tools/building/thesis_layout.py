@@ -20,9 +20,11 @@ _TEMPLATE_KEYWORDS_PL = "sztuczna inteligencja, uczenie maszynowe, weryfikacja e
 _TEMPLATE_KEYWORDS_EN = "artificial intelligence, machine learning, empirical verification"
 
 
-def _abstract_parts(workspace_dir: Path, statement: str) -> dict[str, str]:
+def _abstract_parts(workspace_dir: Path, statement: str, language: str = "pl") -> dict[str, str]:
     """The writer's abstract and keywords; without them the thesis statement and neutral keywords (the English
-    abstract repeated the Polish text, and the keywords named the harness: "neuro-symbolic", "automated thesis synthesis")."""
+    abstract repeated the Polish text, and the keywords named the harness: "neuro-symbolic", "automated thesis synthesis").
+    A document in English has one abstract, the English one (`pl` empty: the template prints no Polish part); a Polish
+    one has both, and a missing English abstract stays empty rather than being the Polish text (19.12)."""
     data = read_json_or(workspace_dir / ABSTRACT_FILE, {})
     data = data if isinstance(data, dict) else {}
 
@@ -30,9 +32,10 @@ def _abstract_parts(workspace_dir: Path, statement: str) -> dict[str, str]:
         value = data.get(key)
         return ", ".join(str(v) for v in value) if isinstance(value, list) else str(value or default)
 
-    pl = str(data.get("pl") or statement)
+    if language == "en":
+        return {"pl": "", "en": str(data.get("en") or statement), "keywords_pl": "", "keywords_en": words("keywords_en", _TEMPLATE_KEYWORDS_EN)}
     return {
-        "pl": pl, "en": str(data.get("en") or pl),
+        "pl": str(data.get("pl") or statement), "en": str(data.get("en") or ""),
         "keywords_pl": words("keywords_pl", _TEMPLATE_KEYWORDS_PL), "keywords_en": words("keywords_en", _TEMPLATE_KEYWORDS_EN),
     }
 
