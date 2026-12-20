@@ -2,6 +2,9 @@ import type { ExperimentDocument } from '#shared/types/experiment'
 import type { ImportProblem } from '#shared/utils/authorImport'
 
 // The own thesis and the author in the loop: the launch panel and the question on the live page.
+/** "1 plik", "3 pliki", "5 plików". */
+const plural = (n: number) => `${n} ${n === 1 ? 'plik' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 > 20) ? 'pliki' : 'plików'}`
+
 export const experimentLabels = {
   modeBenchmark: 'benchmark',
   modeOwn: 'własna praca',
@@ -31,12 +34,12 @@ export const experimentLabels = {
   send: 'Wyślij',
   ownAnswerChip: (text: string) => `Twoja odpowiedź: ${text}`,
   intake: {
-    title: 'Twój projekt',
-    hint: 'Kod przebieg rozwinie zamiast pisać od nowa; dane trafią do przestrzeni roboczej, notatki i szkic pracy przeczyta agent.',
-    dropHere: 'Upuść tu zip projektu albo jego pliki, albo kliknij, by wybrać',
+    title: 'Twoje pliki',
+    hint: 'Projekt, wyniki (np. CSV) i niedokończona praca w LaTeX-u — jedno pole, razem albo osobno. Kod przebieg rozwinie, wyniki opisze, a pracę dokończy: Twój tekst zostaje, system dopisze brakujące części i może go poprawiać.',
+    dropHere: 'Upuść tu zip albo pliki: projekt, wyniki, pracę w LaTeX-u — albo kliknij, by wybrać',
     dropHint: 'Pomijam .git, .venv, node_modules i sekrety (.env, klucze); paczek nie instaluję, tylko raportuję',
     none: 'Bez plików',
-    some: 'Mam projekt',
+    some: 'Mam pliki',
     fromFiles: 'Pliki lub zip',
     fromGithub: 'GitHub',
     github: 'publiczne repozytorium GitHub',
@@ -54,17 +57,25 @@ export const experimentLabels = {
     skipped: 'Pominięte',
     skippedWhy: { secret: 'sekret', too_large: 'za duży', too_many: 'za dużo plików', unsafe_path: 'ścieżka poza projektem' },
     entrypoints: 'Punkty wejścia',
+    thesis: {
+      title: 'Wykryta praca',
+      continues: 'Przebieg ją kontynuuje, nie pisze od nowa.',
+      chapter: (title: string, words: number) => `${title} (${words} słów)`,
+      section: (title: string, words: number) => (words ? `${title} (${words} słów)` : `${title} — brak tekstu, zostanie dopisane`),
+      language: (language: string) => `Język pracy w pliku: ${language === 'pl' ? 'polski' : 'angielski'}`,
+    },
     results: 'Gotowe wyniki projektu (praca je opisze i zobrazuje)',
     noResults: 'Projekt nie ma własnych wyników — przebieg sam je wytworzy.',
     skippedMore: (n: number) => `…i ${n} więcej`,
     folders: {
       title: 'Co wchodzi do pracy?',
-      hint: 'Zaznaczone foldery trafiają do przebiegu. Odznaczyłem te, które wyglądają na śmieci (kopie, logi, cache), ale to Ty wiesz, co jest istotą projektu.',
+      hint: 'Zaznaczone foldery trafiają do przebiegu; odznaczony folder odpada razem z całą zawartością, a podfoldery wcięte pod nim można wyłączyć osobno. Odznaczyłem te, które wyglądają na śmieci (kopie, logi, cache), ale to Ty wiesz, co jest istotą projektu.',
       button: (n: number) => (n ? `Wybierz foldery (pomijam ${n})` : 'Wybierz foldery'),
-      summary: (files: number, mb: string) => `Pomijam ${files} plików (${mb} MB)`,
+      summary: (files: number, mb: string) => `Pomijam ${plural(files)} (${mb} MB)`,
       nothing: 'Nic nie jest pomijane.',
       confirm: 'Zatwierdź wybór',
-      size: (files: number, mb: string) => `${files} plików · ${mb} MB`,
+      size: (files: number, mb: string) => `${plural(files)} · ${mb} MB`,
+      lockedBy: 'pominięty razem z nadrzędnym folderem',
       needed: (files: string[]) => `Zaimportuje z niego: ${files.join(', ')} — bez niego tego zabraknie`,
       reasons: {
         gitignored: 'w .gitignore projektu',

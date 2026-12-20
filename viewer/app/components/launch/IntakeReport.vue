@@ -26,6 +26,13 @@ const missing = computed(() => [...new Set([...report.value.missing_imports, ...
         <span class="font-weight-medium">{{ text.kinds[kind] }} ({{ files.length }}):</span>
         <span class="text-medium-emphasis"> {{ files.slice(0, 12).join(', ') }}{{ files.length > 12 ? ', …' : '' }}</span>
       </div>
+      <v-alert v-if="report.thesis" type="info" variant="tonal" density="compact" :title="text.thesis.title">
+        <div class="text-caption text-medium-emphasis">{{ text.thesis.continues }} {{ text.thesis.language(report.thesis.language) }}</div>
+        <div v-for="chapter in report.thesis.chapters" :key="chapter.title" class="mt-1">
+          <div class="font-weight-medium">{{ text.thesis.chapter(chapter.title, chapter.words + chapter.sections.reduce((n, s) => n + s.words, 0)) }}</div>
+          <div v-for="section in chapter.sections" :key="section.title" class="text-caption ms-4" :class="section.words ? '' : 'text-warning'">{{ text.thesis.section(section.title, section.words) }}</div>
+        </div>
+      </v-alert>
       <div v-if="report.entrypoints.length">
         <span class="font-weight-medium">{{ text.entrypoints }}:</span> {{ report.entrypoints.join(', ') }}
       </div>

@@ -301,7 +301,10 @@ class BuildingMixin:
             plan = [
                 (k, texts.write_section_task(base, f"{chapter_no}.{k}", s["title"], s["focus"], k == 1, k == len(sections)))
                 for k, s in enumerate(sections, 1)
+                if not self._author_edited(str(node_id), k)  # the author's own written section is kept; a critic may still revise it (§LXXVIII)
             ]
+            if not plan:
+                return {"status": "ok", "output": {}}
         llm_res: dict[str, Any] = {}
         for k, description in plan:
             document = full_target.read_text(encoding="utf-8") if full_target.exists() else ""

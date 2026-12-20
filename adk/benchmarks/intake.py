@@ -26,7 +26,8 @@ from typing import Any
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from adk.core.workspace_files import THESIS_FILE, file_shape, is_test_file
+from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, THESIS_FILE, file_shape, is_test_file
+from adk.tools.building.author_thesis import author_thesis
 from adk.benchmarks.intake_folders import folder_report
 from adk.orchestration.agent_texts import author_results
 
@@ -185,6 +186,7 @@ def audit(project: Path, excluded: Iterable[str] = ()) -> dict[str, Any]:
         "results": [{"file": rel, "shape": file_shape(project / rel)} for rel in kinds["data"] if _RESULT.search(rel)],
         "folders": folder_report(project, SKIP_DIRS, set(excluded)),
         "exclude": excluded,
+        "thesis": {k: v for k, v in (author_thesis(project, kinds["notes"]) or {}).items() if k != "markdown"} or None,
     }
     (project.parent / REPORT_FILE).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
@@ -231,8 +233,14 @@ def workspace_files(project: Path, excluded: Iterable[str] = ()) -> dict[str, st
     has left out the rest). The harness's own `thesis.md` and `references.bib` stay out: an author's file of that name
     would be written over by the thesis."""
     kinds, _ = project_files(project, excluded)
-    notes = [rel for rel in kinds["notes"] if Path(rel).suffix.lower() in NOTES and rel not in HARNESS_FILES]
-    return {rel: (project / rel).read_text(encoding="utf-8", errors="replace") for rel in kinds["code"] + kinds["tests"] + kinds["config"] + kinds["data"] + notes}
+    thesis = author_thesis(project, kinds["notes"])  # the author's own LaTeX thesis is the run's thesis.md, not a note (§LXXVIII)
+    notes = [rel for rel in kinds["notes"] if Path(rel).suffix.lower() in NOTES and rel not in HARNESS_FILES and rel not in (thesis or {}).get("files", [])]
+    found = {rel: (project / rel).read_text(encoding="utf-8", errors="replace") for rel in kinds["code"] + kinds["tests"] + kinds["config"] + kinds["data"] + notes}
+    if thesis:
+        found[THESIS_FILE] = found[AUTHOR_THESIS_FILE] = thesis["markdown"]
+        if bib := next((rel for rel in notes if rel.lower().endswith(".bib")), None):
+            found[AUTHOR_BIB_FILE] = found.pop(bib)  # joined to the verified bibliography when the plan writes references.bib
+    return found
 
 
 def author_material(project: Path, report: dict[str, Any]) -> str:
@@ -244,6 +252,8 @@ def author_material(project: Path, report: dict[str, Any]) -> str:
         f"- testy: {', '.join(files.get('tests') or []) or 'brak'}",
         f"- dane: {', '.join(files.get('data') or []) or 'brak'}",
     ]
+    if thesis := report.get("thesis"):
+        lines.append(f"- własna, niedokończona praca autora (w thesis.md; ma {len(thesis['chapters'])} rozdz.): kontynuuj ją i uzupełnij braki, nie pisz od nowa")
     if report.get("entrypoints"):
         lines.append(f"- punkty wejścia: {', '.join(report['entrypoints'])}")
     results = [f"{r['file']} ({r['shape']})" if r.get("shape") else r["file"] for r in report.get("results") or []]

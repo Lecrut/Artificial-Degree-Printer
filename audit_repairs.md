@@ -7350,5 +7350,14 @@ W repozytorium o całym harnessie 236 MB to kopie starych przebiegów (`_evolved
 ## §LXXVII.3. Otwarte
 - `needed_by` liczy importy po nazwie modułu (nie rozwiązuje pakietów), więc to wskazówka.
 - Folder wielkości kilku GB wydłuża audyt (hashowanie plików o tym samym rozmiarze); nie sprawdzone, czy nie przekracza limitu czasu uploadu w viewerze.
-- Niesprawdzone w przeglądarce (okno, checkboxy) ani na prawdziwym repo wgranym przez viewer.
+- Okno sprawdzone w przeglądarce na zipie testowym (20.12); nie na prawdziwym repo wgranym przez viewer. Po uwadze autora lista jest drzewem: podfoldery pod rodzicem, odznaczony rodzic blokuje to, co pod nim (`folderRows`).
+
+## §LXXVIII. Własna, niedokończona praca w LaTeX-ie (20.12)
+**Problem.** Autor ma pracę (same wyniki + niedokończony LaTeX) i chce ją dokończyć; do tej pory `.tex` był tylko notatką, a przebieg pisał nową pracę.
+**Wdrożone.** Jedno pole „Twoje pliki” (projekt, wyniki, praca razem albo osobno).
+- `tools/building/author_thesis.py`: `.tex` z `\begin{document}` i największą liczbą nagłówków to praca (`\input` sklejone); `\chapter`/`\section` → `## Rozdział N:` / `### N.M`, tekst autora bez zmian (thesis.md przenosi LaTeX), komentarze i polecenia szablonu wycięte; artykuł bez `\chapter` bierze `\section` jako rozdziały.
+- `intake.audit` → `report.thesis`; `workspace_files`: `thesis.md` + oryginał `author_thesis.md` (znacznik i punkt odniesienia), `.tex` pracy nie jest notatką, `.bib` → `author_references.bib` (dołączany do `references.bib` w planowaniu, klucze wchodzą do `available_citation_keys`).
+- Planista dostaje `author_thesis` (rozdziały, sekcje, słowa) i ma zachować numery i tytuły; `hypergraph/existing.add_author_thesis` oznacza sekcje z tekstem jako `drafted` + `author_edited` (dopasowanie po numerze i tytule), rozdział bez sekcji do napisania też; `builder` nie pisze takiej sekcji od nowa, krytyk może ją poprawić (rewizja). Zmienione lub przesunięte przez plan jest pisane od nowa.
+- Viewer: przełącznik „Mam pliki”, w raporcie ramka „Wykryta praca” (rozdziały, słowa, sekcje bez tekstu).
+**Otwarte.** Rysunki z `\includegraphics` autora nie są kopiowane do przestrzeni roboczej (system odtwarza je z wyników); tabele i środowiska LaTeX przechodzą jako tekst; język pracy w pliku zgadywany z liter (≥20 polskich liter); nic nie sprawdzone na prawdziwym modelu.
 

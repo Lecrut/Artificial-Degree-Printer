@@ -4,6 +4,7 @@ from __future__ import annotations
 
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Callable
 
@@ -11,6 +12,7 @@ from adk.tools.building.literature_engine import LITERATURE_FILE, REVIEW_FILE, p
 
 from adk.core.language import resolve_language
 from adk.core.models import read_json_state, write_json_state
+from adk.core.workspace_files import AUTHOR_BIB_FILE
 from adk.tools.building.template_manager import (
     detect_template_from_prompt,
     prompt_user_for_template,
@@ -19,6 +21,7 @@ from adk.tools.building.template_manager import (
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S, SMOKE_TIMEOUT_S
 from adk.tools.planning import bibliography, scout_literature
 from adk.orchestration.planning.author_files import author_files_view
+from adk.tools.building.author_thesis import outline_of
 from adk.orchestration.common import (
     _looks_like_workspace_path,
     available_package_imports,
@@ -121,6 +124,7 @@ class PlanningMixin:
             **bounds,
             "existing_files": _existing_code(self.workspace_dir),
             **({"author_files": view} if (view := author_files_view(self._audit_author_files())) else {}),  # what their other files are (§LXXVI)
+            **({"author_thesis": outline_of(thesis)} if (thesis := self._author_thesis()) else {}),  # the thesis they brought, to continue (§LXXVIII)
             # The papers on the topic: the baseline is a method of one of them, reproduced on our data (§XLI.5 A2);
             # what the researchers made of them, and the direction the work takes (§LIX).
             **({"literature": planner_view(papers)} if papers else {}),
@@ -163,15 +167,17 @@ class PlanningMixin:
         blueprint_raw = dict(plan_out.get("academic_blueprint") or {})
         blueprint_raw["interfaces"] = interfaces
         # The verified bibliography and the cards go to disk, not into every prompt; the blueprint keeps only the keys.
-        if papers:
+        author_bib = self.workspace_dir / AUTHOR_BIB_FILE  # the entries of the author's own thesis keep their keys (§LXXVIII)
+        own_entries = author_bib.read_text(encoding="utf-8", errors="replace").strip() if author_bib.is_file() else ""
+        if papers or own_entries:
             self.workspace_dir.mkdir(parents=True, exist_ok=True)
-            (self.workspace_dir / "references.bib").write_text(bibliography(papers).strip() + "\n", encoding="utf-8")
+            (self.workspace_dir / "references.bib").write_text((bibliography(papers).strip() + "\n\n" + own_entries).strip() + "\n", encoding="utf-8")
             (self.workspace_dir / LITERATURE_FILE).write_text(json.dumps(papers, ensure_ascii=False, indent=1), encoding="utf-8")
             print(f"  [LITERATURA] {source}: {len(papers)} zweryfikowanych pozycji zapisanych w references.bib.", flush=True)
         if literature.get("state_of_the_art"):  # what the literature chapter is written from (`writer_context.papers_view`)
             review = {k: literature[k] for k in ("state_of_the_art", "directions", "direction")}
             (self.workspace_dir / REVIEW_FILE).write_text(json.dumps(review, ensure_ascii=False, indent=1), encoding="utf-8")
-        blueprint_raw["literature_recon"] = {"citation_source": source, "available_citation_keys": [str(p["key"]) for p in papers]}
+        blueprint_raw["literature_recon"] = {"citation_source": source, "available_citation_keys": [*(str(p["key"]) for p in papers), *re.findall(r"@\w+\s*\{\s*([^,\s]+)\s*,", own_entries)]}
         if literature.get("direction"):
             blueprint_raw["research_direction"] = literature["direction"]
         blueprint_raw["thesis_type"] = planned_thesis_type

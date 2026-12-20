@@ -43,6 +43,14 @@ export interface IntakeReport {
   results: { file: string, shape: string }[]
   /** The folders with a sign of noise and the project's top folders, the suspicious ones first. */
   folders?: IntakeFolder[]
+  /** The author's own thesis found in the files (a `.tex` with chapters): what it holds, so the run continues it. */
+  thesis?: IntakeThesis | null
+}
+
+export interface IntakeThesis {
+  files: string[]
+  language: 'pl' | 'en'
+  chapters: { title: string, words: number, sections: { title: string, words: number }[] }[]
 }
 
 /** A project taken in: its id (goes with the launch), where it came from, and its audit. */
