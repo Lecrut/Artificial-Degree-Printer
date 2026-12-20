@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { IntakeFolder } from '../types/experiment'
-import { leftOut, neededBy, suggestedFolders } from './intakeFolders'
+import { folderRows, leftOut, neededBy, suggestedFolders } from './intakeFolders'
 
 const folder = (path: string, files: number, bytes: number, extra: Partial<IntakeFolder> = {}): IntakeFolder => (
   { path, files, bytes, reasons: [], suggested: false, excluded: false, needed_by: [], ...extra }
@@ -24,5 +24,15 @@ describe('intakeFolders', () => {
     const f = folder('lib', 3, 3, { needed_by: ['main.py'] })
     expect(neededBy(f, ['lib'])).toEqual(['main.py'])
     expect(neededBy(f, [])).toEqual([])
+  })
+
+  test('the folders form a tree, and what is inside a left-out folder is locked', () => {
+    const folders = [folder('a/b/c', 1, 1), folder('z', 1, 1), folder('a', 9, 9), folder('a/b', 5, 5), folder('a/x', 2, 2)]
+    expect(folderRows(folders, []).map(r => [r.folder.path, r.depth, r.locked])).toEqual([
+      ['a', 0, false], ['a/b', 1, false], ['a/b/c', 2, false], ['a/x', 1, false], ['z', 0, false],
+    ])
+    expect(folderRows(folders, []).map(r => r.name)).toEqual(['a', 'b', 'c', 'x', 'z'])
+    expect(folderRows(folders, ['a/b']).map(r => r.locked)).toEqual([false, false, true, false, false])
+    expect(folderRows(folders, ['a']).filter(r => r.locked).length).toBe(3)
   })
 })

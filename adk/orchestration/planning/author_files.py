@@ -14,12 +14,13 @@ from pathlib import Path
 from typing import Any
 
 from adk.core.models import read_json_state, write_json_state
-from adk.core.workspace_files import file_shape
+from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, THESIS_FILE, file_shape
 from adk.hypergraph.existing import FILE_ROLES, SKIP_PARTS, author_items
 
 AUTHOR_FILES = "author_files.json"
 MAX_DESCRIBED = 40  # items read per run; a folder is one item
 HEAD_CHARS = 3000  # of a file, for its description; a folder shows the head of three of its files
+THESIS_PARTS = {THESIS_FILE, AUTHOR_THESIS_FILE, AUTHOR_BIB_FILE}  # the thesis the author brought is H's chapters, not a file to describe
 MAX_BYTES = 500_000  # a bigger file is listed, not read
 READERS = 8  # modules named as readers of an item
 PLANNER_CHARS = 6000  # of the answers the planner reads
@@ -34,7 +35,7 @@ def author_text_files(workspace: Path) -> list[str]:
     found: list[str] = []
     for path in sorted(workspace.rglob("*")) if workspace.is_dir() else []:
         rel = path.relative_to(workspace)
-        if path.is_file() and path.suffix != ".py" and not SKIP_PARTS & set(rel.parts) and path.stat().st_size <= MAX_BYTES:
+        if path.is_file() and path.suffix != ".py" and rel.as_posix() not in THESIS_PARTS and not SKIP_PARTS & set(rel.parts) and path.stat().st_size <= MAX_BYTES:
             try:
                 path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
@@ -104,6 +105,11 @@ class AuthorFilesMixin:
         write_json_state(self.author_files_path, {"files": files, "items": items})
         self.logger.log_event("AUTHOR_FILES_AUDITED", items=len(items), described=described, unread=len(items) - described)
         return items
+
+    def _author_thesis(self) -> str:
+        """The author's own thesis as it came in (`author_thesis.md`), or an empty text (§LXXVIII)."""
+        path = self.workspace_dir / AUTHOR_THESIS_FILE
+        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
     def _describe_item(self, item: str, card: dict[str, Any], head: str) -> dict[str, str]:
         """One call of the small model: what the file or folder is, in its role and in words (the only place it is read)."""

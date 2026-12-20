@@ -10,9 +10,11 @@ planned, it is never stubbed and nothing re-verifies it unless a task targets it
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 from typing import Any
 
+from adk.tools.building.author_thesis import MIN_WORDS, outline_of, written_sections
 from adk.core.workspace_files import is_test_file
 from adk.hypergraph.build import spec_from_stub
 from adk.hypergraph.model import Edge, Hypergraph, Vertex, module_import_path
@@ -100,3 +102,34 @@ def add_existing_files(h: Hypergraph, items: dict[str, dict[str, Any]]) -> list[
         })
         added.append(item)
     return added
+
+
+def _same_title(a: str, b: str) -> bool:
+    return re.sub(r"\W+", "", a).casefold() == re.sub(r"\W+", "", b).casefold()
+
+
+def add_author_thesis(h: Hypergraph, markdown: str) -> list[str]:
+    """The text of the author's own thesis (§LXXVIII) is in H as written: a planned section whose title is the author's
+    section of that number, and that has text, is `drafted` and marked the author's words, so a writer task skips it
+    (`builder`) and a critic may still send it back as a revision. A chapter is `drafted` when it has no section left to
+    write. What the plan renamed or moved is not matched: it is written as planned. Returns the vertices marked."""
+    marked: list[str] = []
+    done = {(n, k) for (n, k) in written_sections(markdown)}
+    by_index = {c["index"]: c for c in outline_of(markdown)}
+    for cid, chapter in list(h.vertices.items()):
+        number = re.fullmatch(r"thesis\.md#ch(\d+)", cid)
+        theirs = by_index.get(int(number.group(1))) if number else None
+        if chapter.kind != "chapter" or theirs is None or not _same_title(str(h.edges[f"N:{cid}"].spec.get("title") or ""), theirs["title"]):
+            continue
+        sections = h.sections_of(cid)
+        for k, sid in enumerate(sections, 1):
+            if (theirs["index"], k) in done and k <= len(theirs["sections"]) and _same_title(
+                str(h.edges[f"N:{cid}"].spec["sections"][k - 1]["title"]), theirs["sections"][k - 1]["title"],
+            ):
+                h.vertices[sid].state, h.vertices[sid].last_writer = "drafted", {"agent": "author", "author_edited": True}
+                marked.append(sid)
+        written = bool(sections) and all(s in marked for s in sections) or (not sections and theirs["words"] >= MIN_WORDS)
+        if written:
+            chapter.state, chapter.last_writer = "drafted", {"agent": "author", "author_edited": True}
+            marked.append(cid)
+    return marked

@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 THESIS_FILE = "thesis.md"
+AUTHOR_THESIS_FILE = "author_thesis.md"  # the author's own thesis as it came in (§LXXVIII); thesis.md starts as a copy
+AUTHOR_BIB_FILE = "author_references.bib"  # the author's bibliography, joined to references.bib when the plan writes it
 RESULTS_FILE = "results.csv"  # the harness contract: the entrypoint writes it in the workspace root (§XIII.6)
 BLUEPRINT_FILE = "academic_blueprint.json"
 
