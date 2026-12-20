@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { LaunchRequest, QueuedRun, RunQueueState } from '#shared/types/live'
 import { parseJson } from '#shared/utils/json'
-import { experimentExists } from './experiments'
+import { freeName } from './experiments'
 import { launchStatus, onLaunchEnd } from './launcher'
 import { runLaunch } from './launchRequest'
 import { REPO_ROOT } from './repo'
@@ -74,9 +74,9 @@ onLaunchEnd(({ exitCode, stopped, startedAt, tail }) => {
 /** `first`: ahead of the waiting runs (finishing a stopped run goes before the next new one). */
 export async function enqueue(request: LaunchRequest, first = false): Promise<RunQueueState> {
   const q = await load()
-  const name = request.thesis?.name
-  if (name && (await experimentExists(name) || q.items.some(i => i.request.thesis?.name === name) || q.current?.request.thesis?.name === name)) {
-    throw createError({ statusCode: 409, statusMessage: 'An experiment with this name already exists or is queued' })
+  if (request.thesis) {
+    const queued = (candidate: string) => q.items.some(i => i.request.thesis?.name === candidate) || q.current?.request.thesis?.name === candidate
+    request.thesis.name = await freeName(request.thesis.name, queued)
   }
   const item: QueuedRun = { id: randomUUID().slice(0, 8), request, addedAt: new Date().toISOString() }
   if (first) q.items.unshift(item)

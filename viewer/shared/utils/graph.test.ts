@@ -29,6 +29,16 @@ describe('hypergraph view', () => {
     expect(vertexLabel('thesis.md#ch2.3')).toBe('podrozdz. 2.3')
   })
 
+  it('marks the author\'s own module and its bag, so the picture can leave them out', () => {
+    const own: Hypergraph = {
+      ...H,
+      vertices: { ...H.vertices, 'adk/core.py': vertex('code', 'verified') },
+      edges: { ...H.edges, 'I:adk/core.py': { type: 'I', members: { 'adk/core.py': 'P' }, spec: { existing: true }, fingerprint: null, observed: [] } },
+    }
+    const { nodes } = graphElements(own, {})
+    expect(nodes.filter(n => n.own).map(n => n.id)).toEqual(['v:adk/core.py', 'e:I:adk/core.py'])
+  })
+
   it('replays the state changes from the states after planning to the saved graph', () => {
     const events: RunEvent[] = [
       { ts: '1', event: 'VERTEX_STATE', vertex: 'core.py', state: 'impl' },

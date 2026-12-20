@@ -13,6 +13,7 @@ from typing import Any
 from adk.benchmarks.intake import REPORT_FILE, audit, author_material, workspace_files
 from adk.benchmarks.tasks import BenchmarkTaskSpec
 from adk.core.human import ask_human
+from adk.core.language import LANGUAGES
 from adk.core.llm import call_agent
 from adk.core.models import read_json_state
 from adk.core.workspace_files import read_json_or
@@ -39,8 +40,9 @@ def experiment_spec(name: str, root: Path = EXPERIMENTS_DIR) -> BenchmarkTaskSpe
     files: dict[str, str] = {}
     project = root / name / str(definition["input"]) if definition.get("input") else None
     if project is not None and project.is_dir():
-        report = read_json_or(project.parent / REPORT_FILE, None) or audit(project)
-        files = workspace_files(project)
+        excluded = [str(e) for e in definition.get("exclude") or [] if isinstance(e, str)]  # folders the author left out (§LXXVII)
+        report = (None if excluded else read_json_or(project.parent / REPORT_FILE, None)) or audit(project, excluded)
+        files = workspace_files(project, excluded)
         prompt += author_material(project, report)
     return BenchmarkTaskSpec(
         task_id=name,
@@ -53,6 +55,7 @@ def experiment_spec(name: str, root: Path = EXPERIMENTS_DIR) -> BenchmarkTaskSpe
         template_name=template,
         task_type="evolution" if files else "greenfield",
         initial_workspace_files=files,
+        language=str(definition.get("language")) if definition.get("language") in LANGUAGES else "",
     )
 
 

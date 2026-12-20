@@ -37,6 +37,8 @@ export interface CommitSummary {
   date: string
   message: string
   tasks: TaskSummary[]
+  /** The tasks whose files this commit changed against its parent; absent = unknown (first commit): all count. */
+  changed?: string[]
 }
 
 export interface RunFiles {

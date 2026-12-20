@@ -232,8 +232,9 @@ def validate_test_on_stubs(workspace: str | Path, test_rel: str, h: Hypergraph, 
             target.parent.mkdir(parents=True, exist_ok=True)
             vertex = h.vertices.get(rel)
             source = path.read_text(encoding="utf-8")
-            if vertex is not None and vertex.kind in ("code", "entry"):
-                source = stub_source(source) or source
+            owned = h.edges.get(f"I:{rel}")
+            if vertex is not None and vertex.kind in ("code", "entry") and not (owned is not None and owned.spec.get("existing")):
+                source = stub_source(source) or source  # the author's code the plan does not touch stays as it is
             target.write_text(source, encoding="utf-8")
         for extra in ("conftest.py", "pytest.ini", "pyproject.toml"):
             if (root / extra).is_file() and not (sandbox / extra).exists():

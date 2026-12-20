@@ -30,6 +30,7 @@ class BenchmarkTaskSpec:
     initial_workspace_files: dict[str, str] = field(default_factory=dict)
     thesis_type: str = "inzynierska"
     template_name: str | None = None
+    language: str = ""  # "pl" or "en" (the author's choice at launch); empty = by the document type (`core.language`)
 
 
 BENCHMARK_TASKS: dict[str, BenchmarkTaskSpec] = {
@@ -67,6 +68,7 @@ BENCHMARK_TASKS: dict[str, BenchmarkTaskSpec] = {
         },
         thesis_type="paper",
         template_name="paper_ieee",
+        language="pl",  # the title and the text of this benchmark are Polish
     ),
     "04_federated_learning": BenchmarkTaskSpec(
         task_id="04_federated_learning",
@@ -77,6 +79,7 @@ BENCHMARK_TASKS: dict[str, BenchmarkTaskSpec] = {
         prompt=FEDERATED_BENCHMARK_PROMPT,
         thesis_type="paper",
         template_name="paper_ieee",
+        language="pl",
     ),
 }
 

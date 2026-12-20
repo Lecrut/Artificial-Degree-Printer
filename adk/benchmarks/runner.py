@@ -341,6 +341,7 @@ def run_benchmark_suite(
                     multi_cycle_waves=True,
                     template_name=effective_template,
                     thesis_type=effective_thesis_type,
+                    language=spec.language or None,
                     resume=Path(resume_from).name if staged_resume is not None else None,
                     author_feedback=Path(author_feedback) if author_feedback and staged_resume is not None else None,
                 )

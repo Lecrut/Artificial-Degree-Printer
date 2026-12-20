@@ -305,7 +305,7 @@ class ThesisReviewMixin:
             "results": (self.workspace_dir / RESULTS_FILE).read_text(encoding="utf-8") if (self.workspace_dir / RESULTS_FILE).is_file() else "",
             "abstract": (self.workspace_dir / ABSTRACT_FILE).read_text(encoding="utf-8") if (self.workspace_dir / ABSTRACT_FILE).is_file() else "",
             "figures": sorted(p.name for p in (self.workspace_dir / "figures").glob("*")) if (self.workspace_dir / "figures").is_dir() else [],
-            **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "baseline_source", "metrics", "thesis_type") if blueprint.get(k)},
+            **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "baseline_source", "metrics", "thesis_type", "language") if blueprint.get(k)},
             **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE)) else {}),
             **({"literature": planner_view(papers)} if papers else {}),
             "modules": sorted(v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")),

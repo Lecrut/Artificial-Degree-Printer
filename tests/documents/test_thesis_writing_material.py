@@ -121,6 +121,24 @@ def test_the_chapter_of_the_task_is_checked_and_the_conclusions_need_the_abstrac
     assert parts["en"] == "Abstract." and parts["keywords_pl"] == "detekcja"
 
 
+def test_the_english_abstract_must_be_english_and_an_english_document_has_only_that_one(tmp_path: Path):
+    """19.12: the abstract that must be English came back in Polish; and a document in English needs no Polish one."""
+    orch, h = _project(tmp_path)
+    abstract_file = orch.workspace_dir / "abstract.json"
+    polish_as_english = {"pl": "Streszczenie.", "en": "Celem pracy jest zbudowanie systemu, który działa już dziś.", "keywords_pl": ["a"], "keywords_en": ["b"]}
+    abstract_file.write_text(json.dumps(polish_as_english, ensure_ascii=False), encoding="utf-8")
+    assert "ABSTRACT_LANGUAGE" in abstract_findings(orch.workspace_dir, h, "thesis.md#ch4")[0]
+    abstract_file.write_text(json.dumps({**polish_as_english, "en": "The aim is a system that works today, built and tested in Poland. " * 12 + "One city is Łódź."}), encoding="utf-8")
+    assert abstract_findings(orch.workspace_dir, h, "thesis.md#ch4") == []  # a name with a Polish letter is not Polish text
+    abstract_file.write_text(json.dumps({"en": "One abstract.", "keywords_en": ["detection"]}), encoding="utf-8")
+    assert abstract_findings(orch.workspace_dir, h, "thesis.md#ch4", "en") == []
+    assert "ABSTRACT_MISSING" in abstract_findings(orch.workspace_dir, h, "thesis.md#ch4")[0]  # a Polish document needs both
+    assert _abstract_parts(orch.workspace_dir, "teza", "en")["pl"] == ""
+    assert _abstract_parts(orch.workspace_dir, "teza")["en"] == "One abstract."
+    abstract_file.write_text(json.dumps({"pl": "Tylko polskie."}), encoding="utf-8")
+    assert _abstract_parts(orch.workspace_dir, "teza")["en"] == ""  # never the Polish text under "Abstract"
+
+
 def test_a_placed_figure_and_a_markdown_table_are_typeset_where_the_text_puts_them():
     body = _inline_figures("Tekst.\n![AUC obu metod w kolejnych powtórzeniach](figures/auc.png)\nDalej.", ["figures/auc.pdf"], "\\textwidth")
     assert "\\includegraphics[width=\\textwidth,keepaspectratio]{figures/auc.pdf}" in body

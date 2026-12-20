@@ -364,7 +364,10 @@ class SimulatedAgents:
 
     def _described(self, payload: dict[str, Any]) -> dict[str, Any]:
         """The auditor: every function of the card does what its signature says."""
-        functions = (payload.get("card") or {}).get("functions") or []
+        card = payload.get("card") or {}
+        if "files" in card and "functions" not in card:  # a file of the author that is no code
+            return {"role": "parameters" if str(payload.get("file")).endswith(".json") else "documentation", "summary": f"Holds {card.get('files')} file(s): {card.get('shape') or 'text'}."}
+        functions = card.get("functions") or []
         return {"functions": {f["name"]: f"Does what its signature says: {f['signature']}." for f in functions}, "matches_interface": True, "suspicious": []}
 
     def _replan(self, dossier: dict[str, Any]) -> dict[str, Any]:
@@ -559,7 +562,8 @@ class SimulatedAgents:
             }
         if (payload.get("chapter") or {}).get("role") == "conclusions":  # the conclusions carry the abstract (§XLI.5 B4)
             answer["abstract"] = {
-                "pl": sc.thesis_statement, "en": sc.thesis_statement,
+                "pl": "Praca porównuje proponowaną metodę z metodą bazową i opisuje wyniki przeprowadzonego eksperymentu.",
+                "en": sc.thesis_statement,
                 "keywords_pl": ["eksperyment", "metoda bazowa"], "keywords_en": ["experiment", "baseline"],
             }
         return answer

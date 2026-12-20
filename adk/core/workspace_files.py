@@ -26,6 +26,26 @@ def read_json_or(path: Path, default: Any) -> Any:
         return default
 
 
+def file_shape(path: Path) -> str:
+    """What a data file holds, in a few words: the columns and rows of a table, the keys or the length of a JSON."""
+    suffix = path.suffix.lower()
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if suffix in (".csv", ".tsv"):
+            lines = [line for line in text.splitlines() if line.strip()]
+            return f"{len(lines) - 1} rows; columns: {lines[0][:200]}" if lines else "empty"
+        if suffix == ".jsonl":
+            return f"{len([line for line in text.splitlines() if line.strip()])} records"
+        if suffix == ".json":
+            data = json.loads(text)
+            if isinstance(data, dict):
+                return "object; keys: " + ", ".join(list(data)[:15])
+            return f"list of {len(data)}" if isinstance(data, list) else type(data).__name__
+    except (OSError, ValueError):
+        return "unreadable"
+    return ""
+
+
 def read_csv_rows(csv_path: Path) -> tuple[list[str], list[dict[str, str]]]:
     """Header and rows of a CSV file; empty for a missing file."""
     if not csv_path.exists():

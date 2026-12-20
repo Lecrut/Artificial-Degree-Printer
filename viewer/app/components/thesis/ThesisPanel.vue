@@ -49,7 +49,8 @@ const documentView = ref<{ focus: (id: string) => void } | null>(null)
       </v-col>
       <v-col cols="12" lg="4" class="d-flex flex-column ga-4">
         <ThesisComments v-if="showComments" :general="generalComments" :on-text="textComments" :changes="textChanges" :placed="placed" @focus="id => documentView?.focus(id)" @remove="remove" />
-        <ThesisFigureGallery :figures="figures" :pdf="pdf" />
+        <ThesisDownloads :at="at" :latex="files.latex" :pdf="pdf" />
+        <ThesisFigureGallery :figures="figures" />
         <ThesisResultsTable :headers="results.headers" :rows="results.rows" :loading="pending" />
       </v-col>
     </v-row>

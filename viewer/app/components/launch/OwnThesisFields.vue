@@ -1,20 +1,37 @@
 <script setup lang="ts">
-import { mdiFileHidden, mdiFolderZipOutline, mdiGithub, mdiLightbulbOnOutline, mdiPackageVariantClosed } from '@mdi/js'
+import { mdiFileHidden, mdiFolderZipOutline, mdiGithub, mdiLightbulbOnOutline, mdiPackageVariantClosed, mdiTranslate } from '@mdi/js'
 import type { OwnThesis } from '#shared/types/experiment'
-import { EXPERIMENT_NAME } from '#shared/utils/experiment'
+import { suggestedFolders } from '#shared/utils/intakeFolders'
 import { labels } from '~/utils/labels'
 
 const thesis = defineModel<OwnThesis>({ required: true })
-const emit = defineEmits<{ rename: [name: string], examples: [] }>()
+const emit = defineEmits<{ examples: [] }>()
 const s = labels.launch.sections
+const languages = [
+  { value: 'pl', label: labels.experiment.languages.pl, icon: mdiTranslate, color: 'primary' },
+  { value: 'en', label: labels.experiment.languages.en, icon: mdiTranslate, color: 'secondary' },
+] as const
+const projects = [
+  { value: false, label: labels.experiment.intake.none, icon: mdiFileHidden, color: 'primary' },
+  { value: true, label: labels.experiment.intake.some, icon: mdiPackageVariantClosed, color: 'secondary' },
+] as const
+const sources = [
+  { value: 'files', label: labels.experiment.intake.fromFiles, icon: mdiFolderZipOutline, color: 'primary' },
+  { value: 'github', label: labels.experiment.intake.fromGithub, icon: mdiGithub, color: 'secondary' },
+] as const
 const documents = Object.entries(labels.experiment.documents).map(([value, title]) => ({ value, title }))
 const { intake, busy, error, upload, clone, remove } = useProjectIntake()
 const repository = ref('')
 // Whether the thesis builds on the author's project, and where it comes from: dropped files (a zip) or a GitHub repository.
 const withProject = ref(false)
 const from = ref<'files' | 'github'>('files')
+// The folders that look like noise start left out; the dialog opens when there are any, so the author chooses what is the essence.
+const choosing = ref(false)
+const folders = computed(() => intake.value?.report.folders ?? [])
 watch(intake, (taken) => {
   thesis.value.intake = taken?.id ?? null
+  thesis.value.exclude = suggestedFolders(taken?.report)
+  choosing.value = thesis.value.exclude.length > 0
 })
 watch(withProject, (on) => {
   if (!on) remove()
@@ -27,26 +44,17 @@ watch(withProject, (on) => {
     <v-text-field v-model="thesis.title" :label="labels.experiment.titleField" hide-details />
     <v-textarea v-model="thesis.topic" :label="labels.experiment.topicField" rows="5" max-rows="12" auto-grow hide-details />
     <v-select v-model="thesis.document" :items="documents" :label="labels.experiment.document" hide-details />
-    <v-text-field
-      :model-value="thesis.name"
-      :label="labels.experiment.name"
-      :hint="labels.experiment.nameHint"
-      :error="Boolean(thesis.name) && !EXPERIMENT_NAME.test(thesis.name)"
-      persistent-hint
-      @update:model-value="emit('rename', $event)"
-    />
+    <div class="d-flex flex-column ga-1">
+      <span class="text-caption text-medium-emphasis">{{ labels.experiment.language }}</span>
+      <CommonSideSwitch v-model="thesis.language" :sides="languages" />
+    </div>
   </CommonFormSection>
   <CommonFormSection :title="labels.experiment.intake.title" :hint="labels.experiment.intake.hint">
-    <v-btn-toggle v-model="withProject" mandatory color="primary" variant="tonal" divided class="w-100">
-      <v-btn :value="false" class="flex-grow-1" :prepend-icon="mdiFileHidden" :text="labels.experiment.intake.none" />
-      <v-btn :value="true" class="flex-grow-1" :prepend-icon="mdiPackageVariantClosed" :text="labels.experiment.intake.some" />
-    </v-btn-toggle>
+    <CommonSideSwitch v-model="withProject" :sides="projects" />
     <LaunchIntakeReport v-if="withProject && intake" :intake="intake" @remove="remove" />
+    <LaunchIntakeFolders v-if="withProject && intake && folders.length" v-model="thesis.exclude" v-model:open="choosing" :folders="folders" />
     <template v-else-if="withProject">
-      <v-btn-toggle v-model="from" mandatory color="secondary" variant="outlined" divided density="comfortable" class="w-100">
-        <v-btn value="files" class="flex-grow-1" :prepend-icon="mdiFolderZipOutline" :text="labels.experiment.intake.fromFiles" />
-        <v-btn value="github" class="flex-grow-1" :prepend-icon="mdiGithub" :text="labels.experiment.intake.fromGithub" />
-      </v-btn-toggle>
+      <CommonSideSwitch v-model="from" :sides="sources" />
       <CommonFileDrop
         v-if="from === 'files'"
         :accept="[]"

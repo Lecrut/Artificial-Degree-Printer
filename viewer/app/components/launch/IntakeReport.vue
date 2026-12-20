@@ -29,6 +29,11 @@ const missing = computed(() => [...new Set([...report.value.missing_imports, ...
       <div v-if="report.entrypoints.length">
         <span class="font-weight-medium">{{ text.entrypoints }}:</span> {{ report.entrypoints.join(', ') }}
       </div>
+      <v-alert v-if="report.results.length" type="success" variant="tonal" density="compact" :title="text.results">
+        <div v-for="r in report.results.slice(0, 8)" :key="r.file" class="text-caption">{{ r.file }}<span v-if="r.shape" class="text-medium-emphasis"> — {{ r.shape }}</span></div>
+        <div v-if="report.results.length > 8" class="text-caption text-medium-emphasis">{{ text.skippedMore(report.results.length - 8) }}</div>
+      </v-alert>
+      <div v-else class="text-caption text-medium-emphasis">{{ text.noResults }}</div>
       <v-alert v-if="missing.length" type="warning" variant="tonal" density="compact" :icon="mdiAlertOutline" :title="text.missing">
         <v-chip v-for="name in missing" :key="name" size="small" class="mr-1 mt-1" :text="name" />
       </v-alert>
@@ -39,7 +44,7 @@ const missing = computed(() => [...new Set([...report.value.missing_imports, ...
         {{ report.syntax_errors.map(e => `${e.file}:${e.line ?? '?'} ${e.message}`).join('; ') }}
       </v-alert>
       <div v-if="report.skipped.length" class="text-caption text-medium-emphasis">
-        {{ text.skipped }}: {{ report.skipped.map(s => `${s.path} (${text.skippedWhy[s.why]})`).join(', ') }}
+        {{ text.skipped }}: {{ report.skipped.slice(0, 6).map(s => `${s.path} (${text.skippedWhy[s.why]})`).join(', ') }}{{ report.skipped.length > 6 ? `, ${text.skippedMore(report.skipped.length - 6)}` : '' }}
       </div>
     </v-card-text>
   </v-card>

@@ -12,6 +12,7 @@ from typing import Any
 from adk.core.workspace_files import THESIS_FILE, is_test_file  # noqa: F401 - THESIS_FILE is re-exported
 from adk.orchestration import agent_texts as texts
 from adk.tools.verification.hypothesis import hypothesis_methods
+from adk.tools.verification.missing_inputs import missing_inputs
 from adk.tools.verification.results_format import aggregate_rows
 
 
@@ -147,12 +148,13 @@ def _degenerate_metrics(workspace_dir: Path) -> list[str]:
         # Only a declared single run is exempt: without `n_runs` (02 of 1.12) every 0.0 ± 0 passed unseen (§LIII).
         if value == 0.0 and spread == 0.0 and runs != 1:
             zero.setdefault(metric, set()).add(method)
-    found = [texts.metric_degenerate(m) for m, methods in zero.items() if methods == reported[m]]
+    hint = texts.missing_inputs_hint(missing_inputs(workspace_dir)) if zero else ""  # where the data of a 0 may be missing
+    found = [texts.metric_degenerate(m, hint) for m, methods in zero.items() if methods == reported[m]]
     by_method: dict[str, list[str]] = {}
     for metric, methods in zero.items():
         for method in sorted(methods) if methods != reported[metric] else []:
             by_method.setdefault(method, []).append(metric)
-    found += [texts.method_degenerate(method, metrics) for method, metrics in by_method.items() if len(metrics) >= 2]
+    found += [texts.method_degenerate(method, metrics, hint) for method, metrics in by_method.items() if len(metrics) >= 2]
     return found
 
 

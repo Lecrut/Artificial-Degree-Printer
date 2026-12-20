@@ -197,7 +197,7 @@ def done_when_document(has_results: bool, role: str | None = None) -> list[str]:
         "No value of the project is typed into the text: a number equal to a constant of the code or a cell of the "
         "results is written as its pointer (checked against every constant and result).",
         "A number from a paper is \\ref_lit{<key>:<claim id>} of a claim in 'papers'; a sentence with \\cite types no number.",
-        "Correct Polish (English for a paper) in every sentence, about the subject, not about the text: the final review "
+        "Correct language of the document (`language` in the payload: Polish for `pl`, English for `en`) in every sentence, about the subject, not about the text: the final review "
         "sends back each error of agreement, inflection or spelling, each calque and each passage narrating the thesis "
         "itself (`language_error`).",
     ]
@@ -331,19 +331,27 @@ def metric_not_measured(metric: str) -> str:
     return f"Metric '{metric}' declared in the plan was not measured."
 
 
-def metric_degenerate(metric: str) -> str:
+def missing_inputs_hint(missing: list[str]) -> str:
+    """A hint, counted by the harness from the code, never a finding: where the data of a 0 may have gone missing."""
     return (
-        f"Metric '{metric}' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in "
-        "the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never "
-        "updated) and fix it there, not by changing how the number is written."
+        " A possible cause (counted from the code, check it): the modules read paths that are not in the workspace or are empty "
+        f"folders: {'; '.join(missing)}." if missing else ""
     )
 
 
-def method_degenerate(method: str, metrics: list[str]) -> str:
+def metric_degenerate(metric: str, hint: str = "") -> str:
+    return (
+        f"Metric '{metric}' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in "
+        "the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never "
+        f"updated) and fix it there, not by changing how the number is written.{hint}"
+    )
+
+
+def method_degenerate(method: str, metrics: list[str], hint: str = "") -> str:
     return (
         f"Method '{method}' is exactly 0 in every run (std_dev 0) for {', '.join(metrics)}: it measures nothing. Find "
         "the cause in the module of this method (a detector that never flags, a model that never predicts) and fix it "
-        "there, not by changing how the number is written."
+        f"there, not by changing how the number is written.{hint}"
     )
 
 
@@ -533,11 +541,41 @@ def diagram_missing(target: str) -> str:
     )
 
 
-def abstract_missing(target: str, missing: list[str]) -> str:
+def abstract_missing(target: str, missing: list[str], language: str = "pl") -> str:
+    if language == "en":
+        return (
+            f"ABSTRACT_MISSING [{target}]: the conclusions chapter also returns `abstract` with {', '.join(missing)}: "
+            "`en` (the abstract of this English document, 150–250 words: problem, method, main result, conclusion) and "
+            "`keywords_en` (4–6 terms of the research, not of the tooling). There is no Polish abstract."
+        )
     return (
         f"ABSTRACT_MISSING [{target}]: the conclusions chapter also returns `abstract` with {', '.join(missing)}: "
-        "`pl` and `en` (the same abstract in Polish and in English, 150–250 words: problem, method, main result, "
+        "`pl` (in Polish) and `en` (the same abstract in English), each 150–250 words: problem, method, main result, "
         "conclusion), `keywords_pl` and `keywords_en` (4–6 terms of the research, not of the tooling)."
+    )
+
+
+def abstract_language(target: str, field: str = "en") -> str:
+    wrong, right = ("Polish", "English") if field == "en" else ("English", "Polish")
+    return (
+        f"ABSTRACT_LANGUAGE [{target}]: `abstract.{field}` is written in {wrong}. The {right} abstract is the {right}-language "
+        f"one: translate it, with the same content as the other abstract."
+    )
+
+
+def misspelled(chapter: int, words: list[str]) -> str:
+    return (
+        f"SPELLING [thesis.md, Chapter {chapter}]: the dictionary of the document's language does not know {', '.join(words[:12])}"
+        f"{' …' if len(words) > 12 else ''} (a typo, two words written as one, a word of the other language, or a term of the project)."
+    )
+
+
+def language_mixed(chapter: int, language: str, passages: list[str]) -> str:
+    name = "Polish" if language == "pl" else "English"
+    quoted = "; ".join(f"«{p}»" for p in passages[:3])
+    return (
+        f"LANGUAGE [thesis.md, Chapter {chapter}]: the document is in {name} (`language` in the payload) and these passages "
+        f"are not: {quoted}. Write them in {name}; a title or a term kept in its original language goes in quotes or `\\emph{{}}`."
     )
 
 
@@ -971,6 +1009,23 @@ def author_decisions(answers: list[tuple[str, str]]) -> str:
     """The author's answers to the interviewer's questions, appended to the topic the planner reads."""
     lines = "\n".join(f"- {question} -> {choice}" for question, choice in answers)
     return f"\n\nDecisions of the thesis author (answers to questions before planning; follow them):\n{lines}"
+
+
+def author_results(found: list[str]) -> str:
+    """What the author's project says about its results, appended to the topic the planner reads: results it has are
+    described, analysed and drawn from the files, results it lacks are measured by the project's own run."""
+    if not found:
+        return (
+            "- results: the project has none of its own. The plan includes a measurement run that produces them "
+            "(the entrypoint writes `results.csv`)."
+        )
+    return (
+        "- results the project already has (its own measurements; the thesis describes, analyses and draws these):\n"
+        + "\n".join(f"  - {line}" for line in found)
+        + "\n  Do not measure again what they already show: the experiment module loads and aggregates these files into "
+        "`results.csv` (the declared metrics are computed from them), and the thesis cites that table. Measure anew only "
+        "what they lack, and only when the topic asks for it."
+    )
 
 
 def author_decision_during_run(question: str, choice: str) -> str:

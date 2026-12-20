@@ -42,7 +42,7 @@ describe('launch', () => {
   test('asking the author is one flag, for a benchmark and for an own thesis', () => {
     expect(launchArgs({ tasks: ['1'], provider: 'mock', template: null, askHuman: true }))
       .toEqual(['main.py', '--provider', 'mock', '--benchmark-task', '1', '--ask-human'])
-    const thesis = { name: '2026-12-02_x', title: 'X', topic: '', document: 'paper' as const }
+    const thesis = { name: '2026-12-02_x', title: 'X', topic: '', document: 'paper' as const, language: 'pl' as const, exclude: [] }
     expect(launchArgs({ tasks: ['1'], provider: 'mock', template: 'paper_ieee', askHuman: true, thesis }))
       .toEqual(['main.py', '--provider', 'mock', '--experiment', '2026-12-02_x', '--ask-human'])
   })
@@ -56,7 +56,7 @@ describe('splitRuns', () => {
   })
 
   test('keeps an own thesis and a resumed run whole', () => {
-    const thesis = { tasks: [], provider: 'mock' as const, template: null, thesis: { name: '2026-12-04_x', title: 'X', topic: 't', document: 'inzynierska' as const } }
+    const thesis = { tasks: [], provider: 'mock' as const, template: null, thesis: { name: '2026-12-04_x', title: 'X', topic: 't', document: 'inzynierska' as const, language: 'pl' as const, exclude: [] } }
     expect(splitRuns(thesis)).toEqual([thesis])
     const resumed = { tasks: ['2' as const], provider: 'mock' as const, template: null, resume: { source: 'results' as const, ref: 'current' } }
     expect(splitRuns(resumed)).toEqual([resumed])
@@ -75,7 +75,7 @@ describe('resuming an own thesis and the author\'s edits', () => {
 
 describe('finishRequest', () => {
   test('a stopped own thesis is resumed as its experiment, a suite task as itself', () => {
-    const thesis = { name: '2026-12-02_x', title: 'X', topic: 'T', document: 'paper' as const }
+    const thesis = { name: '2026-12-02_x', title: 'X', topic: 'T', document: 'paper' as const, language: 'pl' as const, exclude: [] }
     expect(finishRequest({ tasks: [], provider: 'mock', template: null, thesis }))
       .toEqual({ tasks: [], provider: 'mock', template: null, thesis: null, experiment: '2026-12-02_x', resume: { source: 'live', ref: 'current' } })
     expect(finishRequest({ tasks: ['2'], provider: 'mock', template: null }).resume).toEqual({ source: 'live', ref: 'current' })

@@ -2,6 +2,7 @@ export const graphLabels = {
   fit: 'Dopasuj widok',
   files: 'Pliki',
   order: 'Kolejność',
+  own: (n: number) => `Pliki projektu autora (${n})`,
   start: 'Początek',
   end: 'Stan końcowy',
   play: 'Odtwórz',

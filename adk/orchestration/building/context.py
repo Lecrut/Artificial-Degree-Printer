@@ -11,6 +11,7 @@ from typing import Any
 
 from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.workspace_files import RESULTS_FILE, is_test_file
+from adk.core.language import document_language
 from adk.core.models import read_json_state
 from adk.hypergraph import Hypergraph
 from adk.hypergraph.observe import drawn_figures, planned_module_for_test
@@ -158,6 +159,7 @@ class ContextMixin:
         ]
         return {
             "thesis_type": blueprint.get("thesis_type", "inzynierska"),
+            "language": document_language(blueprint),
             "available_citation_keys": keys,
             **({"references": references} if references else {}),
         }

@@ -1,14 +1,32 @@
 /** The kind of document, as `main.py` reads it (`template_manager.parse_template_flag`). */
 export type ExperimentDocument = 'inzynierska' | 'magisterska' | 'paper'
 
+/** The language the thesis is written in, as `adk/core/language.py` reads it. */
+export type ExperimentLanguage = 'pl' | 'en'
+
 /** An own thesis started from the launch panel: `adk/workspace/experiments/<name>/experiment.json`. */
 export interface OwnThesis {
   name: string
   title: string
   topic: string
   document: ExperimentDocument
+  language: ExperimentLanguage
   /** The author's own project dropped or cloned before the start (`adk/workspace/intake/<id>`), copied to `<name>/input`. */
   intake?: string | null
+  /** Folders of that project the author left out (`exclude` of `experiment.json`); the audit suggests the ones that look like noise. */
+  exclude: string[]
+}
+
+/** A folder of the author's project, for the choice of what goes into the thesis (`adk/benchmarks/intake_folders.py`). */
+export type IntakeFolderSign = 'gitignored' | 'copy' | 'many_files' | 'big'
+export interface IntakeFolder {
+  path: string
+  files: number
+  bytes: number
+  reasons: IntakeFolderSign[]
+  suggested: boolean // it has a sign of being noise
+  excluded: boolean // left out in the audit that produced this report
+  needed_by: string[] // kept modules that import something only this folder provides
 }
 
 /** The audit of the author's project (`adk/benchmarks/intake.py`): a report, nothing is installed. */
@@ -21,6 +39,10 @@ export interface IntakeReport {
   missing_declared: string[]
   syntax_errors: { file: string, line: number | null, message: string }[]
   entrypoints: string[]
+  /** Data files that are the project's own measurements, with their shape (columns and rows, keys). */
+  results: { file: string, shape: string }[]
+  /** The folders with a sign of noise and the project's top folders, the suspicious ones first. */
+  folders?: IntakeFolder[]
 }
 
 /** A project taken in: its id (goes with the launch), where it came from, and its audit. */

@@ -9,6 +9,7 @@ from typing import Any
 
 from adk.orchestration.building.plan_facts import plan_setting
 from adk.hypergraph import Hypergraph, save
+from adk.core.language import document_language
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import THESIS_FILE
 from adk.orchestration.verification.factual_audit import thesis_missing_chapters
@@ -17,6 +18,8 @@ from adk.orchestration.verification.thesis_checks import (
     chapter_sections,
     diagram_findings,
     front_matter_findings,
+    language_findings,
+    spelling_warnings,
     text_problem_findings,
     typed_number_findings,
 )
@@ -187,9 +190,11 @@ class DocumentAuditMixin:
                 typed, small_numbers = typed_number_findings(self.workspace_dir, str(target_node), is_final_gate, parameters or None)
                 ref_errors.extend(typed)
                 contract_warnings += small_numbers
-                ref_errors.extend(abstract_findings(self.workspace_dir, h, str(target_node)))
+                ref_errors.extend(abstract_findings(self.workspace_dir, h, str(target_node), document_language(blueprint_now)))
                 ref_errors.extend(diagram_findings(self.workspace_dir, h, str(target_node)))
                 ref_errors.extend(front_matter_findings(self.workspace_dir, str(target_node), is_final_gate))
+                ref_errors.extend(language_findings(self.workspace_dir, str(target_node), document_language(blueprint_now), is_final_gate))
+                contract_warnings += spelling_warnings(self.workspace_dir, str(target_node), document_language(blueprint_now), is_final_gate)
                 # B3: a chapter that passed the cheap checks is compiled on its own; the final gate builds the whole PDF.
                 _, _, own_anchor = str(target_node).partition("#ch")
                 if not is_final_gate and not ref_errors and own_anchor.isdigit():

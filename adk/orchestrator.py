@@ -35,6 +35,7 @@ from adk.orchestration.verification.step import VerificationMixin
 from adk.orchestration.verification.factual_audit import FactualAuditMixin
 from adk.orchestration.recovery.replan import FragmentReplanMixin
 from adk.orchestration.recovery.implementation_audit import ImplementationAuditMixin
+from adk.orchestration.planning.author_files import AuthorFilesMixin
 from adk.orchestration.recovery.redesign import RedesignMixin
 from adk.orchestration.evolution.evolution import EvolutionMixin
 from adk.orchestration.planning.literature import LiteratureStageMixin
@@ -75,6 +76,7 @@ class NeuroSymbolicOrchestrator(
     RecoveryMixin,
     FragmentReplanMixin,
     ImplementationAuditMixin,
+    AuthorFilesMixin,
     RedesignMixin,
     RoutingMixin,
     PauseMixin,
@@ -174,6 +176,7 @@ class NeuroSymbolicOrchestrator(
         multi_cycle_waves: bool = False,
         template_name: str | None = None,
         thesis_type: str | None = None,
+        language: str | None = None,
         resume: str | None = None,
         author_feedback: Path | None = None,
     ) -> dict[str, Any]:
@@ -204,6 +207,7 @@ class NeuroSymbolicOrchestrator(
             gate_approval_callback=gate_approval_callback,
             template_name=template_name,
             thesis_type=thesis_type,
+            language=language,
         )
         if "stop" in planned:
             return planned["stop"]

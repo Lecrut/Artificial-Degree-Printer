@@ -7,7 +7,7 @@ const open = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ started: [] }>()
 const { status, error, request, start } = useLauncher()
 const { error: queueError, enqueue, setPaused } = useRunQueue()
-const { thesis, ready, rename, applyExample } = useOwnThesis()
+const { thesis, ready, applyExample } = useOwnThesis()
 const { examples, pending, load } = useExperimentExamples()
 const running = computed(() => status.value?.running ?? false)
 const own = ref(false)
@@ -35,7 +35,7 @@ function openExamples() {
   <CommonSidePanel v-model="open" :icon="mdiRocketLaunchOutline" :title="labels.launch.panel" :hint="labels.launch.hint">
     <v-alert v-if="error" type="error" variant="tonal" density="compact" closable :text="error" @click:close="error = null" />
     <v-alert v-if="queueError" type="error" variant="tonal" density="compact" closable :text="queueError" @click:close="queueError = null" />
-    <LaunchForm v-model="request" v-model:thesis="thesis" v-model:own="own" @rename="rename" @examples="openExamples" />
+    <LaunchForm v-model="request" v-model:thesis="thesis" v-model:own="own" @examples="openExamples" />
     <LaunchExamplesDialog v-model="examplesOpen" :examples="examples" :pending="pending" @pick="applyExample" />
     <template #actions>
       <!-- The fields stay editable while a run goes on: the next one is put together for the queue meanwhile. -->

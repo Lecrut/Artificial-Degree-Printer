@@ -30,3 +30,10 @@ Return strictly one JSON object, no text outside it:
   "suspicious": ["<function>: <what would break a caller>"]
 }
 ```
+
+## A FILE THAT IS NOT CODE
+The author's project also has files that are not Python: prompts of their agents, parameters of their program, the results of a run, input data, documents. When `card` has no `functions` but `files`, `sample` and `read_by`, you are given such a file, or a folder of many files of one kind (`file` is then `folder/*.ext`, `source` is the head of three of them, `card.files` counts them). Say what it is; the extension does not tell (a JSON may hold results or the size of a board).
+- `card`: counted by the harness, exact: `files` (how many), `sample` (some names), `bytes`, `shape` (keys of a JSON, columns of a table, of the first file), `read_by` (the Python modules whose source names this file: a file that a module opens as settings is `parameters`, not `results`).
+- `role`, exactly one of: `prompt` (instructions for a model), `parameters` (settings that steer a program), `results` (what a run produced: tables, metrics, logs of an experiment), `input_data` (what a program reads and learns from or processes), `documentation` (text for people: notes, a README, a paper, a bibliography), `generated` (a cache, a copy of an earlier run, build output), `other` (you cannot tell).
+- `summary`: one or two sentences: what the file holds and what it steers or is made from, saying what you saw in `source` and `card`, not what the name suggests.
+Return strictly one JSON object, no text outside it: `{"role": "<role>", "summary": "<one or two sentences>"}`.
