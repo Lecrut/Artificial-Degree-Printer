@@ -204,7 +204,7 @@ class RedesignMixin:
             # in round 2, and both were built.
             revision["earlier_rounds"] = earlier[-EARLIER_ROUNDS:]
         readable = {rel for rel, card in audit["files"].items() if card["implemented"]}
-        workspace = set(_existing_code(self.workspace_dir, limit=None))
+        workspace = set(_existing_code(self.workspace_dir))
         feedback: list[str] = []
         asked, attempt, previous = False, 0, None
         while attempt < REDESIGN_ANSWERS:

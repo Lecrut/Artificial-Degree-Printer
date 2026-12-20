@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from adk.mocks.staged import outline_from_plan
 from adk.orchestration.common import available_package_imports
 from adk.orchestration.building.interface_view import interface_view
 from adk.orchestration.planning.sketch import source_to_sketch
-from adk.orchestration.planning.phase import _existing_code
+from adk.orchestration.planning.phase import _existing_code, existing_code_cards
 from tests.support.staged_planning import (
     _DESIGN,
     _MOD_A,
@@ -26,6 +27,27 @@ def test_the_planner_sees_the_environment_and_existing_code(tmp_path: Path) -> N
     (tmp_path / "logs" / "noise.py").write_text("x = 1\n", encoding="utf-8")
     assert _existing_code(tmp_path) == {"core.py": "def search() -> int:\n    return 1\n"}
     assert "np" in available_package_imports()
+
+
+def test_the_outline_reads_a_card_per_module_not_the_sources() -> None:
+    """20.12: every source of a whole repository in one outline prompt, 464k tokens for a 262k model, PLAN_REJECTED.
+    The outline reads what each module is and declares; a source goes only to the stage that plans that module."""
+    body = "    x = 1\n" * 800  # ~8k characters of body per module
+    source = f'"""Search the grid.\n\nMore."""\n\nLIMIT = 3\n\n\ndef search(grid, start):\n{body}    return x\n\n\nclass Agent:\n    def __init__(self, eps):\n{body.replace("    ", "        ")}\n    def act(self):\n        return 0\n\n    def _hidden(self):\n        return 1\n'
+    existing = {f"pkg/mod_{i}.py": source for i in range(300)} | {"tests/test_mod.py": source, "broken.py": "def ("}
+    cards = existing_code_cards(existing)
+    assert cards["pkg/mod_0.py"] == "Search the grid.\nsearch(grid, start)\nclass Agent\nAgent.__init__(self, eps)\nAgent.act(self)"
+    assert cards["broken.py"] == "(does not parse)" and "tests/test_mod.py" not in cards
+    assert len(json.dumps(cards)) < 50_000 < len(json.dumps(existing)) // 100
+
+
+def test_an_outline_over_the_model_window_stops_with_the_models_error(tmp_path: Path) -> None:
+    """20.12: the same overflowing prompt was sent three times and the run ended on "lists no code modules"."""
+    orch = _make_orch(tmp_path)
+    overflow = OSError("Cabbage proxy error: This model's maximum context length is 262144 tokens. However, your prompt contains 464108 input tokens")
+    (_, _, blockers), calls = _run(orch, _base_plan(), {"plan_outline": lambda _p, _n: overflow})
+    assert [a for a, _ in calls] == ["plan_outline"]
+    assert len(blockers) == 1 and "maximum context length" in blockers[0] and "no code modules" not in blockers[0]
 
 
 def test_existing_code_is_kept_instead_of_its_stub(tmp_path: Path) -> None:

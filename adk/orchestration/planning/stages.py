@@ -52,6 +52,7 @@ ESCALATIONS = 1  # a module that cannot converge sends its evidence to the outli
 _PLACE = re.compile(r"\[([^\]]+)\]")
 _MODULE_KEYS = ("user_prompt", "available_packages", "experiment_time_limit_s", "smoke_time_limit_s")
 _CRITIC_KEYS = ("available_packages", "experiment_time_limit_s", "smoke_time_limit_s")  # what the author is bound by, so the critic does not ask for what cannot be
+_CONTEXT_FULL = "maximum context length"  # the provider's refusal of a prompt over the model's window (cabbage, 20.12)
 
 
 def _route(findings: list[str], files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
@@ -74,7 +75,7 @@ class PlanStagesMixin:
 
     def _staged_plan(self, plan_payload: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str], list[str]]:
         """(plan, its interfaces, blockers): the plan built stage by stage; blockers only when it cannot be built."""
-        existing = _existing_code(self.workspace_dir, limit=None)
+        existing = _existing_code(self.workspace_dir)
         outline, problems = self._outline_stage(plan_payload, existing, None, [])
         if outline is None:
             return {}, {}, problems
@@ -189,6 +190,13 @@ class PlanStagesMixin:
         for attempt in range(1, OUTLINE_ROUNDS + 1):
             payload = {**plan_payload, **({"current_outline": outline_view(outline)} if outline else {}), **({"feedback": fb} if fb else {})}
             answer = self._call_planning_agent(self.agents_dir / "planning" / "plan_outline.md", payload)
+            if answer.get("status") == "error":
+                failed = texts.outline_call_failed(str(answer.get("error") or ""))
+                self.logger.log_event("PLAN_OUTLINE_CHECKED", attempt=attempt, modules=[], problems=[failed], critic=[])
+                if _CONTEXT_FULL in failed.lower():  # the same payload cannot fit the next time either
+                    return None, [failed]
+                fb = [failed]
+                continue
             candidate = outline_of(answer.get("output") if answer.get("status") == "ok" else None)
             if candidate is None:
                 fb = [texts.OUTLINE_NO_MODULES]

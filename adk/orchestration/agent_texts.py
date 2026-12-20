@@ -461,6 +461,14 @@ def critic_finding(where: str, problem: str, fix: str, affects: list[str] | None
 
 # Planning in stages (§XVI): what the author of each stage is told. `[place]` routes a finding to the stage it is about.
 OUTLINE_NO_MODULES = "OUTLINE [modules]: the outline lists no code modules; list every module with `file`, `purpose`, `depends_on`, `provides`."
+
+
+def outline_call_failed(error: str) -> str:
+    """The outline call itself failed (no answer to judge): the model's error, not "no modules" (20.12: a prompt over
+    the model's window read as an outline without modules)."""
+    return f"OUTLINE [call]: the planner's call failed, no outline was returned: {error}"
+
+
 OUTLINE_NO_METRICS = "OUTLINE [academic_blueprint.metrics]: declare the metrics the experiment reports in results.csv."
 OUTLINE_NO_CHAPTERS = (
     "OUTLINE [academic_blueprint.planned_chapters]: the thesis has the chapters you plan, with `index`, `title`, "
