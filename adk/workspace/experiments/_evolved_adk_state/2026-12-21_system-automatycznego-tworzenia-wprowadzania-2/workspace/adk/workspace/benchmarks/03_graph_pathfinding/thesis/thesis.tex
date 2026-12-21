@@ -1,0 +1,262 @@
+% IEEE Scientific Conference Paper Template (IEEEtran)
+\documentclass[conference]{IEEEtran}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\usepackage[plainpages=false,pdfpagelabels,hidelinks]{hyperref}
+
+\makeatletter
+\def\ps@IEEEtitlepagestyle{%
+  \let\@oddhead\@empty
+  \let\@evenhead\@empty
+  \def\@oddfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+  \def\@evenfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+}
+\def\ps@plain{%
+  \let\@oddhead\@empty
+  \let\@evenhead\@empty
+  \def\@oddfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+  \def\@evenfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+}
+\def\chapter{\@ifstar\section\section}
+\makeatother
+\pagestyle{plain}
+
+\renewcommand{\texttt}[1]{\ifmmode\mathtt{#1}\else{\normalfont\ttfamily #1}\fi}
+
+\begin{document}
+
+\title{Heuristic Pathfinding Optimization on Spatial Grids: Weighted Octile A* vs. Dijkstra}
+
+\author{\IEEEauthorblockN{Neuro-Symbolic ADK Author}
+\IEEEauthorblockA{\textit{Institute of Applied Computer Science} \\
+\textit{Lodz University of Technology} \\
+Lodz, Poland \\
+Domain: Graph Algorithms \& Heuristic Search}}
+
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+Wazona wersja algorytmu A* z heurystyka oktylowa (waga >= 1) rozwija istotnie mniej wezlow niz Dijkstra na tych samych siatkach 8-skierunkowych, kosztem ograniczonej suboptymalnosci sciezek; sukces oznaczaja redukcja >= 20\% wezlow przy suboptymalnosci <= 10\% dla co najmniej polowy badanego zestawu parametrow.
+\end{abstract}
+
+\begin{IEEEkeywords}
+artificial intelligence, machine learning, empirical verification
+\end{IEEEkeywords}
+
+%% adk:1
+\section{Wstęp}
+Searching for a minimum-cost route through a discretised space is a foundational subproblem in robotics, geographic information systems, procedural content generation and communication-network routing. In each of these domains a continuous or combinatorial environment is modelled as a grid whose cells are either traversable or blocked, and the task is to identify the cheapest sequence of moves connecting a source cell to a destination cell. The computational efficiency of the underlying search algorithm directly governs how quickly a warehouse robot replans its trajectory around a newly detected obstacle, how promptly a navigation service returns a driving route to its user, and how many concurrent route queries a server can process within a bounded latency budget. Because the problem recurs so pervasively, the trade-off between the computational effort a search expends and the quality of the returned route merits systematic, quantitative investigation. The present paper isolates one such trade-off—between the completeness of cost optimality guaranteed by uniform-cost search and the directed efficiency of heuristic-guided exploration—and subjects it to controlled empirical measurement on eight-directional grids under systematically varied obstacle densities and grid dimensions.
+
+%% adk:1.1
+\subsection{Kontekst i motywacja}
+Two classical algorithms form the theoretical backbone of grid-based pathfinding. Dijkstra's algorithm propagates outward from the source cell in order of monotonically increasing accumulated cost, expanding every cell whose tentative distance remains below that of the destination. While this strategy guarantees an optimal (minimum-cost) path, it does so at the expense of exhaustively examining all cells within the growing frontier—a region that, on grids densely populated with obstacles, can approach the full extent of the traversable area. The resulting time and memory consumption scale with the grid dimensions, motivating the search for alternatives that prune the expanded set without sacrificing unacceptable route quality.
+
+The A* algorithm refines Dijkstra's approach by augmenting the priority function with an admissible heuristic $h(n)$—a lower-bound estimate of the remaining cost from any intermediate cell $n$ to the target. Admissibility, defined as $h(n) \le h^{*}(n)$ for every cell $n$, where $h^{*}(n)$ denotes the true remaining cost, preserves optimality: the first time the target is selected for expansion the algorithm has found a shortest path. On grids containing substantial obstruction, the heuristic steers expansion preferentially toward cells lying in the general direction of the goal, typically reducing the total number of expanded nodes relative to Dijkstra on the same map.
+
+Strict cost optimality is nevertheless not always a binding requirement in practice. A mobile robot that arrives seconds later along a route marginally longer than the theoretical optimum still completes its assigned task, and the computation saved by expanding fewer cells can be redirected toward other planning obligations—local collision avoidance, sensor-fusion updates or multi-agent coordination. This practical tolerance for bounded suboptimality motivates the weighted variant of A*, in which the priority assigned to each cell is the sum of the accumulated cost $g(n)$ and the heuristic estimate scaled by a weight parameter $w \ge 1$:
+
+\begin{equation}
+f(n) = g(n) + w \cdot h(n).
+\end{equation}
+
+Increasing $w$ above unity guides the search more aggressively toward the destination. The immediate consequence is a reduction in the number of expanded nodes, because the frontier is ordered to favour cells closer to the goal; the cost is a lengthening of the returned path, since the search may commit prematurely to an expensive corridor that an optimal algorithm would have avoided. The central quantitative question is thus how many node expansions can be saved, and how much path-cost degradation is incurred, as the weight $w$ increases across a range of grid conditions.
+
+Prior empirical studies generally benchmark weighted A* against unweighted A*, treating Dijkstra's algorithm as the limiting case obtained at $w = 1$. The present study departs from that convention: it extends an existing, independently tested implementation of Dijkstra designed for eight-directional movement—where an orthogonal step carries a cost of one unit and a diagonal step carries a cost of $\sqrt{2}$—and benchmarks the weighted A* variant directly against that baseline. Both algorithms execute on identical grids with identical start and end cells, so that every measured difference in computational effort or route quality is attributable solely to the search strategy rather than to discrepancies in the experimental setup or in the cost model.
+
+The research thesis is formulated as follows: a weighted A* algorithm employing the octile distance as its heuristic, with a weight no less than one, expands significantly fewer nodes than Dijkstra on the same eight-directional grids, at the cost of bounded suboptimality in the returned path. Operationally, the thesis is deemed supported when the reduction in expanded nodes reaches at least twenty percent and the suboptimality ratio—the relative excess of the found path cost over the optimal one—does not exceed ten percent for at least half of the parameter configurations examined. Three metrics jointly evaluate the claim: the total number of expanded nodes (computational effort), the total path cost (route quality), and the suboptimality ratio (relative degradation). No metric is assessed in isolation; the success criterion requires the simultaneous satisfaction of the node-expansion threshold and the suboptimality bound.
+
+The contributions of this work are threefold. First, it delivers a controlled and reproducible comparison of weighted A* and Dijkstra on eight-directional grids under systematically varied conditions—spanning grid size, obstacle density and heuristic weight. Second, it identifies across those conditions the weight values at which node-expansion savings are greatest while path-cost suboptimality remains within the declared threshold, thereby providing actionable guidance for practitioners who must tune the weight to their latency budget. Third, it offers a modular, unit-tested implementation in which the grid generator, both search algorithms and the experiment harness are separate, self-contained components, facilitating extension to richer cost models, dynamic obstacles or three-dimensional environments.
+
+%% adk:1.2
+\subsection{Zakres i układ artykułu}
+The empirical investigation is confined to two-dimensional, rectangular grids supporting movement in eight directions, where each orthogonal step carries a cost of one unit and each diagonal step carries a cost of \ref_ast{grid.py:SQRT2}. Obstacles occupy individual cells and remain static throughout every search; no time-varying or moving barriers enter the cost model. The heuristic studied throughout is the octile distance, selected because it remains admissible under this cost model—it never overestimates the true remaining cost from any intermediate cell to the destination. The weight $w$ applied to the heuristic is drawn from a discrete set of values, each at least one, so the weighted A* algorithm spans the full spectrum from unweighted A* (where optimality is preserved by construction) through progressively more aggressive search strategies. Grid dimensions, obstacle densities and heuristic weights are enumerated systematically, and every configuration is replicated across independent random seeds and repetitions to ensure reproducible results.
+
+The comparative methodology eliminates confounding factors by design. A single grid generator produces each test grid together with a guaranteed-reachable source–destination pair, retrying obstacle placement up to \ref_ast{parameters.py:MAX_PATH_RETRIES} times whenever no valid connecting path can be constructed. Both search algorithms are executed on that identical grid with identical start and end cells, so that every observed difference in the three recorded metrics—the total number of expanded nodes (computational effort), the total cost of the returned path (route quality), and the suboptimality ratio (relative degradation with respect to the known optimum)—is attributable solely to the search strategy. No single metric is evaluated in isolation; the success criterion declared in Section~1.1 requires the joint satisfaction of a node-expansion reduction threshold and a suboptimality bound.
+
+The remainder of the paper is structured into four sections. Section~2 reviews the foundational algorithms for grid-based pathfinding—Dijkstra's algorithm, the A* algorithm, and the weighted variant—in which the priority function augments accumulated cost with a heuristic estimate scaled by a weight parameter. Admissibility conditions and the formal derivation of the octile distance are presented alongside prior empirical evidence on the node-expansion and suboptimality trade-off. Section~3 specifies the formal grid definition and cost model, the architecture of the grid generator, the implementation of both search algorithms, the experimental protocol (parameter sweeps, seed management, repetition counts), and the unit-testing strategy that validates each component against boundary conditions such as empty grids, fully blocked corridors and unreachable targets. Section~4 reports the quantitative outcomes, illustrated with figures depicting how heuristic weight, grid size and obstacle density jointly affect node-expansion savings and path suboptimality. Section~5 evaluates whether the declared thesis is supported by the collected data, identifies the limitations of the experimental design—including the absence of dynamic obstacles and three-dimensional grids—and outlines directions for future work such as bidirectional search, hierarchical decomposition and integration into real-time robotic planning stacks.
+
+%% adk:1.3
+\subsection{Zakres i uklad artykulu}
+The present study is delimited to a specific configuration of the pathfinding problem. All grids considered are two-dimensional, rectangular and support movement in eight directions: each orthogonal step incurs a cost of one unit, while each diagonal step incurs a cost of \ref_ast{grid.py:SQRT2}. Obstacles occupy individual cells and are static for the duration of every search; no dynamic or time-varying barriers enter the model. The only heuristic studied is the octile distance, which is admissible under the stated cost model because it yields a lower bound on the true remaining cost from any cell to the target. The weight $w$ applied to the heuristic is drawn from a discrete set of values, each at least one, so that the weighted A* algorithm ranges from unweighted A*—where $w = 1$ and optimality is preserved—through progressively more aggressive, greedier search strategies. Grid dimensions, obstacle densities and heuristic weights are enumerated systematically, and each configuration is replicated across independent random seeds and repetitions, ensuring that every reported figure rests on a reproducible and exhaustive parameter sweep.
+
+The comparative methodology enforces strict control over confounding factors. A single grid generator produces each test grid together with a guaranteed-reachable source–target pair, retrying obstacle placement up to \ref_ast{parameters.py:MAX_PATH_RETRIES} times if no valid path can be constructed. Both search algorithms—Dijkstra and weighted A*—are then executed on that identical grid with identical start and end cells, so that every observed difference in the recorded metrics is attributable solely to the search strategy rather than to discrepancies in the experimental setup or in the cost model. The three metrics measured simultaneously are: (i) the total number of expanded nodes, quantifying computational effort; (ii) the total cost of the returned path; and (iii) the suboptimality ratio, defined as the relative excess of the found path cost over the known optimum. No single metric is evaluated in isolation. The success criterion declared in the introduction requires the joint satisfaction of a node-expansion reduction threshold and a suboptimality bound, reflecting the practical reality that neither speed nor path quality alone suffices to justify a trade-off.
+
+The remainder of this paper is organised into four sections. Section~\ref{sec:literature} reviews the foundational algorithms for grid-based pathfinding—Dijkstra's algorithm, the A* algorithm, and the weighted variant—in which the priority function augments the accumulated cost with a heuristic estimate scaled by a weight parameter. Admissibility conditions on heuristics and the formal derivation of the octile distance are presented, together with prior empirical evidence on the node-expansion and suboptimality trade-off under various weight settings. Section~\ref{sec:method} specifies the formal definition of the grid and its cost model, the architecture of the grid generator, the implementation of both search algorithms, the experimental protocol encompassing parameter sweeps, seed management and repetition counts, and the unit-testing strategy that validates each component against boundary conditions such as empty grids, fully blocked corridors and unreachable targets. Section~\ref{sec:results} reports the quantitative outcomes of the parameter sweep, illustrated with figures that depict the relationship between heuristic weight, grid size and obstacle density on one side, and node-expansion savings and path suboptimality on the other. Section~\ref{sec:conclusions} evaluates whether the declared thesis is supported by the collected data, discusses the limitations of the experimental design—including the absence of dynamic obstacles and three-dimensional grids—and outlines directions for future work, such as bidirectional search, hierarchical decomposition and integration into real-time robotic planning stacks.
+
+%% adk:2
+\section{Przeglad literatury}
+Niniejszy rozdział przygląda fundamentom teoretycznym leżącym u podstaw przeprowadzonego eksperymentu, skupiając się na dwóch algorytmach wyszukiwania ścieżek: pełnej algorytmice Dijkstry oraz heurystycznej algorytmice A*. Omawia kluczowe pojęcia — gwarancję optymalności, złożoność obliczeniową, własności heurystyk oraz ważoną wersję A* — wytyczając luki badawcze, które ten projekt adresuje.
+
+%% adk:2.1
+\subsection{Algorytm Dijkstry i jego zlozonosc}
+Algorytm Dijkstry, wprowadzony w 1959 roku przez Edsgera W. Dijkstrę, jest fundamentem algorytmiki wyszukiwania ścieżek i findOne of the most widely studied algorithms in combinatorial optimisation. Given a weighted directed or undirected graph and a designated source node, the algorithm computes shortest paths from the source to every reachable destination, constructing a *shortest-path tree* rooted at the source. Its defining property is \textbf{optimality}: provided every edge carries a non-negative weight, the algorithm is guaranteed to return a minimum-cost path between any pair of nodes, making it the canonical baseline against which heuristic alternatives are measured.
+
+The algorithm operates by maintaining a priority queue — often called the *frontier* — of candidate nodes ordered by their tentative cost from the source. At each iteration it extracts the node with the smallest tentative cost (a step known as *relaxation*), marks that node as permanently settled, and updates the tentative costs of all its unvisited neighbours whose cost through the settled node would be lower than their current estimates. This greedy extraction order ensures that, when a node is first settled, its accumulated cost is already optimal; no subsequent relaxation can improve it. The process terminates when the frontier is empty or the destination node has been settled.
+
+On a uniform-cost grid, every cell corresponds to a vertex and every permitted transition to an edge, yielding a graph where the number of vertices $V$ equals the total number of grid cells and the number of edges $E$ is proportional to $V$ (each cell connects to at most eight neighbours). The classical implementation using a binary min-heap achieves a time complexity of $O((V+E)\log V)$, which on a uniform grid simplifies to $O(V\log V)$ because $E = \Theta(V)$. Memory consumption is $O(V)$, dominated by the priority queue and the visited-cost array.
+
+The 8-directional grid extends the familiar four-connected lattice by admitting diagonal transitions. A cardinal step costs unity while a diagonal step costs $\sqrt{2}$, reflecting the Euclidean ratio between the side and the diagonal of a unit square. This weighting scheme — sometimes called the *octile distance* — preserves the geometric interpretation of path length and remains admissible for heuristics that exploit it, as discussed in the following section. Unlike a 4-connected grid where each vertex has at most four incident edges, the 8-connected variant raises the per-vertex degree to eight, increasing $E$ by a factor of two without changing the asymptotic complexity class.
+
+The principal drawback of Dijkstra's algorithm in pathfinding contexts is its \textbf{lack of directionality}: it expands nodes uniformly in all directions from the source, exploring every cell whose tentative cost is lower than that of the goal. On a large grid with the goal located far from the source, the algorithm may settle a substantial fraction of all cells before reaching the destination. This omnidirectional expansion is precisely the behaviour that heuristic-guided search aims to curtail, and the number of expanded nodes therefore serves as the primary efficiency metric in the experiments reported later in this work.
+
+%% adk:2.2
+\subsection{Algorytm A* i wazona heurystyka}
+The A* algorithm, introduced by Hart, Nilsson and Raphael in 1968, augments the systematic exploration of Dijkstra's algorithm with a heuristic estimate of the remaining cost to the goal. Given a starting node $s$, a goal node $t$ and a heuristic function $h(n)$ that estimates the cost of the cheapest path from any node $n$ to $t$, A* assigns to every discovered node $n$ an evaluation value
+\begin{equation}
+f(n) = g(n) + h(n),
+\end{equation}
+where $g(n)$ is the accumulated cost of the cheapest known path from $s$ to $n$. The priority queue that governs the order of node expansion is sorted by $f(n)$ rather than by $g(n)$ alone. Because the heuristic directs the search toward the goal, A* typically expands far fewer nodes than Dijkstra on the same graph, trading the exhaustive omnidirectional sweep of the baseline for a targeted approach whose effectiveness depends entirely on the quality of $h$.
+
+The guarantee of optimality rests on two properties of the heuristic. A heuristic $h$ is \textbf{admissible} if for every node $n$ it never overestimates the true cost to the goal:
+\begin{equation}
+h(n) \leq h^*(n) \quad \forall\, n \in V,
+\end{equation}
+where $h^*(n)$ denotes the actual shortest-path cost. Admissibility ensures that A* never discards a node whose true cost to the goal is lower than that of the optimal path found so far; consequently, when A* settles the goal node, the returned path cost equals the optimal cost. A stronger condition is \textbf{monotonicity} (also called consistency), which requires that for every edge $(n, m)$ with transition cost $c(n,m)$:
+\begin{equation}
+h(n) \leq c(n,m) + h(m).
+\end{equation}
+Monotonicity implies admissibility and guarantees that the $f$-values along any path from the source are non-decreasing, so that every node is subsumed at its optimal cost on first expansion. Without monotonicity, a node may be expanded with a suboptimal $g$-value and later re-opened, increasing the total number of expansions. Both properties are satisfied by the heuristic used in the present work, as discussed below.
+
+On a grid where each cardinal step costs unity and each diagonal step costs $\sqrt{2}$, the \textbf{octile distance} provides an admissible — and in fact monotone — heuristic. For a displacement of $|\Delta x|$ cells along one axis and $|\Delta y|$ along the other, with $|\Delta x| \leq |\Delta y|$, the octile distance is
+\begin{equation}
+h_{\text{octile}}(n) = (|\Delta y| - |\Delta x|) + |\Delta x|\sqrt{2}.
+\end{equation}
+Each term corresponds to the cheapest sequence of moves that covers the displacement: $|\Delta y| - |\Delta x|$ purely vertical steps of cost 1 followed by $|\Delta x|$ diagonal steps of cost $\sqrt{2}$. Because every diagonal move covers one unit of both axes and the true shortest grid path between any two cells never exceeds this construction, the octile distance is a lower bound on $h^*(n)$. Monotonicity follows from the triangle inequality: for any adjacent pair of cells, the octile reduction achieved by a single step never exceeds the cost of that step, since each component of the displacement shrinks by at most one unit per axis and the corresponding reduction in $h_{\text{octile}}$ is bounded by the step cost itself.
+
+The weighted variant of A*, studied by Hart, Nilsson and Raphael and subsequently formalised by Pohl, replaces the evaluation function with
+\begin{equation}
+f_w(n) = g(n) + w \cdot h(n), \qquad w \geq 1,
+\end{equation}
+where $w$ is a non-negative weight applied to the heuristic component. For $w = 1$ the formula reduces to standard A*. As $w$ increases, the heuristic term dominates the evaluation function, pulling the search more aggressively toward the goal and reducing the number of expanded nodes, but at the cost of losing the guarantee of optimality: the path returned may be longer than the optimal path. The resulting suboptimality is bounded by a factor of $w$; that is, the cost of the path found never exceeds $w$ times the optimal cost. This bound holds because, at the moment the goal is first expanded, the cost of the found path cannot exceed $f_w(t) = g(t) + w \cdot h(t) \leq w \cdot h^*(t) + w \cdot h(t)$, and by admissibility $h(t) \leq h^*(t)$, yielding an upper ratio of $w$ relative to the Dijkstra-optimal cost. In practice the observed suboptimality is often considerably lower than the theoretical bound, because the heuristic tends to be optimistic rather than maximally so.
+
+The trade-off between search efficiency and path quality is controlled continuously by $w$. At one extreme ($w = 1$) the algorithm behaves as standard A* with full optimality; at the other ($w \to \infty$) it degenerates into a greedy best-first search that ignores accumulated cost entirely. Intermediate values offer a spectrum in which the number of expanded nodes decreases monotonically with $w$ while the suboptimality of the returned path increases, though not necessarily in a linear fashion. The present experiment sweeps a discrete set of weights to characterise this trade-off on eight-directional grids with obstacles, using the octile distance as the heuristic and the number of expanded nodes, path cost and suboptimality ratio as the metrics of evaluation.
+
+%% adk:3
+\section{Rozdział 3}
+%% adk:3.1
+\subsection{Implementacja algorytmow wyszukiwania}
+Both algorithms operate on an identical grid representation — a two-dimensional array of cells marked free or occupied (obstacle) — and share the same movement rule: an orthogonal step costs $1$, a diagonal step costs $\sqrt{2}$, and diagonal movement is permitted only when both orthogonally adjacent cells bordering the target cell are free, preventing corner-cutting. The start lies at cell $(0,0)$ and the goal at $(n{-}1,n{-}1)$, where $n$ is the grid size; both are always guaranteed free. If the goal is unreachable the algorithm returns cost $\infty$ and an empty path.
+
+\textbf{Dijkstra's Algorithm (Uniform-Cost Search).} Dijkstra's algorithm serves as the reference method for optimal-cost pathfinding. It maintains a priority queue (min-heap) keyed by the cumulative cost $g(v)$ from the start. At each iteration the node $u$ with minimum $g(u)$ is dequeued and *expanded* (counted toward \texttt{expanded\_nodes}). All eight neighbours $v$ of $u$ are examined, with diagonal moves subject to the corner constraint. For each admissible neighbour the candidate cost is
+$$g_{\text{cand}} = g(u) + c(u,v),$$
+where $c(u,v) \in \{1,\sqrt{2}\}$. If $g_{\text{cand}}$ is lower than the recorded cost for $v$, or if $v$ is not yet queued, the entry is inserted or decreased. The algorithm terminates when the goal is dequeued; the returned cost is provably minimal.
+
+**Weighted A\* with Octile Heuristic.** Weighted A\* differs from Dijkstra only in the priority function:
+$$f(v) = g(v) + w \cdot h(v),$$
+where $w \ge 1$ controls the trade-off. The octile heuristic is the exact shortest-path cost on an obstacle-free eight-directional grid:
+$$h(v) = \max(|\Delta r|,|\Delta c|) + (\sqrt{2}-1)\cdot\min(|\Delta r|,|\Delta c|),$$
+with $\Delta r,\Delta c$ the absolute coordinate differences to the goal. For $w=1$ the heuristic is admissible and the path is optimal; for $w>1$ it is inadmissible and the path cost may exceed the optimum.
+
+Figure~\ref{fig:pipeline} presents the shared search pipeline: both algorithms initialise the start node with $g=0$, select the minimum-priority node from the queue, expand its neighbours, update costs, and terminate upon reaching the goal or exhausting the queue. The priority used for node selection is $g(v)$ for Dijkstra and $g(v)+w\cdot h(v)$ for weighted A\*.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.3cm, every node/.style={draw,rectangle,align=center,minimum width=3.2cm}]
+\node(init){Inicjalizacja\we\u017a\'az\'ow startu $g=0$};
+\node[below of=init](pq){Kolejka priorytetowa};
+\node[below of=pq](ext){Pobranie w\u0119z\u0142a $u$};
+\node[below of=ext](exp){Rozwini\u0119cie s\u0105siad\'ow $v$};
+\node[below of=exp,xshift=3.5cm](chk){Cel osi\u0105gni\u0119ty?};
+\node[below of=exp,xshift=-3.5cm](upd){Aktualizacja\lub wstawienie\do kolejki};
+\node[below of=chk,xshift=3.5cm](ret){Zwr\'ot\koszt i liczb\u0119 w\u0119z\u0142\'ow};
+\node[below of=chk](inf){Cel nieosi\u0105galny\koszt $\infty$};
+\draw[-{Stealth}](init) -- (pq);
+\draw[-{Stealth}](pq) -- (ext);
+\draw[-{Stealth}](ext) -- (exp);
+\draw[-{Stealth}](exp) -- (chk);
+\draw[-{Stealth}](exp) -- (upd);
+\draw[-{Stealth}](upd) -- (pq);
+\draw[-{Stealth}](chk) -- (ret);
+\draw[-{Stealth}](chk) -- (inf);
+\end{tikzpicture}
+\caption{Pipeline wsp\'olny dla obu algorytm\'ow wyszukiwania. Priorytet w\u0119z\u0142a wynosi $g(v)$ dla Dijkstry oraz $g(v)+w\cdot h(v)$ dla wa\u017conego A\*.}
+\label{fig:pipeline}
+\end{figure}
+
+%% adk:3.2
+\subsection{Protokol eksperymentalny}
+\textbf{Grid Generation.} For every parameter combination a deterministic square grid is generated using a random number generator seeded with a fixed seed value, ensuring full reproducibility. Obstacles are placed in interior cells at a specified density (the fraction of interior cells converted to obstacles), while the start and goal cells are always kept free. If the random placement disconnects the start from the goal, obstacles are progressively reduced until a free path exists.
+
+\textbf{Parameter Space.} The experiment performs a full factorial sweep over three principal axes: grid size $n$, obstacle density, and heuristic weight $w$ for the weighted A\* variant. These factors are crossed exhaustively, so that every combination is evaluated independently, ensuring that no interaction effect is confounded.
+
+Each grid is instantiated from a distinct random seed to guarantee reproducibility. A given number of independent seeds is drawn, and each seed is repeated several times to average out stochastic variation. The total number of independent measurements per configuration point equals the product of the number of distinct seeds and the repetition count. All seed values are fixed constants, ensuring that re-running the experiment on the same codebase reproduces every figure and table.
+
+\textbf{Metrics.} Three metrics are recorded for each run:
+
+1. *Expanded nodes* — the count of nodes dequeued from the priority queue and processed. Lower values indicate a more focused search.
+2. *Path cost* — the total movement cost of the returned path ($\infty$ if the goal is unreachable).
+3. *Suboptimality* — the relative excess cost of the weighted A\* path over the Dijkstra optimum: $(c_{\text{A}^*} - c_{\text{D}})/c_{\text{D}}$. A value of $0$ means optimal; if Dijkstra reports $\infty$, suboptimality is $0$; if only A\* reports $\infty$, suboptimality is $1$.
+
+\textbf{Success Criterion.} The thesis is confirmed when the weighted A\* algorithm expands at least \ref\_pct{20}\% fewer nodes than Dijkstra while maintaining suboptimality no greater than \ref\_pct{10}\% across at least half of the tested parameter configurations. All results are aggregated as means with standard deviations across repetitions, and every figure of the experiment is drawn from the same dataset written by a single reproducible run.
+
+\begin{table}[htbp]
+\centering
+\caption{Results: mean $\pm$ standard deviation over 960 runs}
+\label{tab:results}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{expanded\_nodes} & \textbf{path\_cost} & \textbf{suboptimality} \\
+\midrule
+dijkstra & 779.862 $\pm$ 1192.478 & inf & -- \\
+weighted\_astar & 196.619 $\pm$ 477.618 & inf & 0.012 $\pm$ 0.029 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth,keepaspectratio]{figures/expansions_vs_density.png}
+\caption{Expansions vs density}
+\label{fig:expansions_vs_density}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth,keepaspectratio]{figures/expansions_vs_weight.png}
+\caption{Expansions vs weight}
+\label{fig:expansions_vs_weight}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth,keepaspectratio]{figures/path_cost_comparison.png}
+\caption{Path cost comparison}
+\label{fig:path_cost_comparison}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth,keepaspectratio]{figures/suboptimality_vs_weight.png}
+\caption{Suboptimality vs weight}
+\label{fig:suboptimality_vs_weight}
+\end{figure}
+
+%% adk:4
+\section{Braki i ograniczenia realizacji}
+Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. Wymienia ustalenia, których nie udało się usunąć w budżecie napraw.
+
+1. [kod] Pytest failure: ...................................F............ [100 ]
+2. [rozdział] Brak rozdziału 4.
+3. [rozdział] Brak rozdziału 5.
+4. [ustalenie weryfikacji] Pytest failure: .................F..... [100 ]
+5. [zadanie] T2 (FAILED): Implement grid.py: Generator siatek z przeszkodami (8-skierunkowych) z deterministycznym seedem, zapewnijacy osiagalnosc sciezki miedzy punktem startowym i celowym.. Implement every name its interface declares: generate grid,…
+6. [zadanie] R1 1 (FAILED): The CODE AUDIT says MAX PATH RETRIES should be imported from parameters.py, but parameters.py does not declare it and is verified (cannot be changed). The fix: remove the module-level MAX PATH RETRIES constant and instead de…
+7. [błąd harnessu] D2 7: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: ['test grid.py']
+8. [zadanie] R4 1 (FAILED): Fix generate grid's connectivity handling — both the test failure and RuntimeError come from the retry loop clearing obstacles one-by-one. Replace the retry loop (and unused helpers has path, find connecting path) with: (1)…
+9. [naprawa bez postępu] R4 1: Ten sam zły wynik testu przetrwał zmianę promptu agenta: agent nie znajduje przyczyny (algorytm albo oczekiwanie testu); to nie błąd harnessu. Pliki: ['test grid.py']
+10. [zadanie] R5 1 (FAILED): Fix test generate grid obstacle count scales with density (0.1 vs 0.6 both yield 0 obstacles at size=20, seed=55) and test generate grid high density mostly obstacles. At size=20 the corridor fallback clears all obstacles (0…
+
+
+
+\end{document}

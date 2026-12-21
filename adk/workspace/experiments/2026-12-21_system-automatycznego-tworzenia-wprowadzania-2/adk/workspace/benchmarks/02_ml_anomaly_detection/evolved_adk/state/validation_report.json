@@ -1,0 +1,72 @@
+{
+  "status": "FAIL",
+  "failed_task_id": "R4_1",
+  "failed_node": "experiment_runner.py",
+  "failed_file": "experiment_runner.py",
+  "failed_agent": "seed_coder",
+  "supervisors": {
+    "code_auditor": {
+      "status": "FAIL",
+      "issues": [
+        "The experiment did not measure every planned level (`anomaly_ratio` = 0.05, 0.15; `smoke_anomaly_ratio` = 0.01, 0.1, 0.2; `smoke_anomaly_type` = point, drift, correlation). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+      ]
+    },
+    "pointer_compiler": {
+      "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "verdict": "PASS",
+      "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "issues": []
+    },
+    "metric_registration": {
+      "status": "PASS",
+      "issues": []
+    }
+  },
+  "summary": "Zakończono z brakami: 11 nierozwiązanych ustaleń.",
+  "gaps": [
+    {
+      "kind": "rozdział",
+      "detail": "Brak rozdziału 4."
+    },
+    {
+      "kind": "rozdział",
+      "detail": "Brak rozdziału 5."
+    },
+    {
+      "kind": "ustalenie weryfikacji",
+      "detail": "The experiment did not measure every planned level (`anomaly_ratio` = 0.05, 0.15; `smoke_anomaly_ratio` = 0.01, 0.1, 0.2; `smoke_anomaly_type` = point, drift, correlation). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "T13 (FAILED): Implement experiment_runner.py: Orchestrates the full experiment: iterates over conditions, repetitions, and methods, evaluates each detector, and writes aggregated results to CSV.. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R1_1 (FAILED): Rewrite run_experiment(). Previous attempts failed because anomaly_ratio levels 0.05 and 0.15 were missing from results.csv — likely due to reading parameters via `_params` inside the function body instead of using the top-level imported constants. Fix: use the already-imported constants directly (ANOMALY_RATIO_LEVELS, ANOMALY_TYPE_LEVELS, N_CHANNELS, etc.) — never `import parameters as _params` or access `_params.X`. Also fix the reshape issue: detectors expect shape (n_samples, n_channels), but generate_dataset returns (n_samples, n_channels, n_time_steps). Compute per-channel mean over time steps: features = data.mean(axis=2) giving (n_samples, n_channels). Use these features for fitting and scoring all three detectors. For RandomSubspaceIF, negate scores (more-negative = more-anomalous convention) before passing to compute_metrics. Iterate ALL levels of ANOMALY_RATIO_LEVELS and ANOMALY_TYPE_LEVELS. Write tidy CSV with columns method,metric,value,std_dev,n_runs,setting plus aggregate rows with empty setting.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`anomaly_ratio` = 0.05, 0.15; `smoke_anomaly_ratio` = 0.01, 0.1, 0.2; `smoke_anomaly_type` = point, drift, correlation). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R2_1 (FAILED): The previous attempts passed combined settings (anomaly_ratio AND anomaly_type together) to detectors and wrote composite setting strings. The checker requires each individual factor level to appear independently. REWRITE the triple-loop logic: iterate anomaly_ratio over ALL values from parameters.ANOMALY_RATIO_LEVELS individually (other params fixed to defaults, e.g. first anomaly_type), then iterate anomaly_type over ALL values from parameters.ANOMALY_TYPE_LEVELS individually (other params fixed to defaults, e.g. first anomaly_ratio). For each single-factor sweep, set setting='anomaly_ratio=X' or 'anomaly_type=Y' respectively (single key=value pair, not combined). Keep the same detectors, trials, and metrics per setting. Also write aggregate rows (setting='') as before.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`anomaly_ratio` = 0.05, 0.15; `smoke_anomaly_ratio` = 0.01, 0.1, 0.2; `smoke_anomaly_type` = point, drift, correlation). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D1_4 (FAILED): Implement experiment_runner.py: Orchestrates the full experiment: iterates over the full Cartesian product of all factor levels (anomaly_ratio × anomaly_type), repetitions, and seeds, evaluates each detector, and writes aggregated results to CSV with semicolon-separated multi-factor setting strings.. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D2_5 (FAILED): Implement experiment_runner.py: Orchestrates the full experiment: iterates over the full Cartesian product of all factor levels (anomaly_ratio × anomaly_type), repetitions, and seeds, evaluates each detector, and writes aggregated results to CSV with semicolon-separated multi-factor setting strings.. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R3_1 (FAILED): Rewrite the per-trial loop to eliminate the Cartesian product and fragile string-matching aggregation. Instead of iterating product(anomaly_ratio_levels, anomaly_type_levels), collect raw trial results per (ratio, type, method, metric). Then build results.csv rows: (1) for each individual factor level, e.g. 'anomaly_ratio=0.05' or 'anomaly_type=point', pool all trials with that level across other factors and compute median/IQR/n_runs; (2) for each (method, metric) pair, pool ALL trials for the grand aggregate with empty setting. Do NOT produce rows with semicolon-separated composite settings — only single-key 'name=level' settings and empty-string aggregate rows. This guarantees every level from ANOMALY_RATIO_LEVELS and ANOMALY_TYPE_LEVELS appears as its own row. Remove all per-factor subset aggregation loops; compute aggregates directly from the collected trial data.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`anomaly_ratio` = 0.05, 0.15; `smoke_anomaly_ratio` = 0.01, 0.1, 0.2; `smoke_anomaly_type` = point, drift, correlation). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R4_1 (FAILED): The current code emits per-factor rows ('anomaly_ratio=X', 'anomaly_type=Y') instead of per-combination rows, so not every condition is measured. FIX THE AGGREGATION ONLY (keep the trial loop unchanged). After the trial loop, for each (method, metric): (1) build a set of unique (ratio, atype) combinations from the trial entries; (2) for each combination, filter entries matching that exact pair, compute median/IQR/count via _aggregate, and append a row with setting='anomaly_ratio={ratio};anomaly_type={atype}' (keys sorted alphabetically by key name, semicolon-separated); (3) append a grand-aggregate row with empty setting pooling all trials. REMOVE the per-factor-only loops entirely. Each combination must produce exactly one row per method per metric. This ensures all 15 combinations (5 ratios x 3 types) appear in results.csv with correct compound setting strings.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`anomaly_ratio` = 0.05, 0.15; `smoke_anomaly_ratio` = 0.01, 0.1, 0.2; `smoke_anomaly_type` = point, drift, correlation). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "pdf",
+      "detail": "PDF compilation failed.\ntectonic invocation failed: [Errno 13] Permission denied: '/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/bin/tectonic.exe'\ntectonic invocation failed: [Errno 13] Permission denied: '/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/bin/tectonic.exe'\ntectonic bibliography retry failed: [Errno 13] Permission denied: '/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/bin/tectonic.exe'"
+    }
+  ]
+}
