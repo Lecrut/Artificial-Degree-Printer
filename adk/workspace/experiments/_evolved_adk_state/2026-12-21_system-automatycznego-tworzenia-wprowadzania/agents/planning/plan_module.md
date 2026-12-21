@@ -63,3 +63,7 @@ Return strictly one JSON object, no text outside it:
   "needs": {}
 }
 ```
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When a function or method's stated purpose involves performing an action (re-executing, calling back, disabling a sub-process), the signature must accept the mechanism needed to perform that action (a callable, a flag, a reference) and the docstring must state that the function performs the action itself rather than returning data the caller must act on, because a module whose interface defers the core behaviour to the consumer is non-functional as designed.
+- **RULE**: When a class holds mutable per-instance state, declare every such attribute inside the constructor rather than as a class-level default, because a class-level mutable default is shared across all instances and causes cross-contamination between independent consumers; and when a dependency is extended to accept an additional parameter, update every method whose purpose is to interact with that dependency so its signature reflects the new parameter, because a signature that omits a parameter the dependency requires will produce a TypeError at runtime.

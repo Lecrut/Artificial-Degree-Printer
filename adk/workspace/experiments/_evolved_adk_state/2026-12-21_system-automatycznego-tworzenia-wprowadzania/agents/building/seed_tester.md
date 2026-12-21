@@ -49,3 +49,8 @@ Return strictly a valid JSON object, for example:
 For several files at once, use `"files": [{"filename": "tests/test_<module>.py", "content": "..."}]`.
 For a change to an existing file: `"ast_edits": [{"symbol": "<TestClass>.<test_method>", "file": "tests/test_<module>.py", "code": "def <test_method>(self) -> None:\n    ...\n"}]`.
 Do not output conversational text or markdown wrappers outside the JSON.
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When writing tests that assert on the set or values of keys in a returned dictionary, derive the expected keys and their relationships directly from the return type annotation and docstring in the interface specification, never from inferred usage patterns or assumed output fields, because a mismatch between the test's expected shape and the actual contract causes cascading KeyErrors and assertion failures that persist through repair cycles.
+- **RULE**: When a test asserts that a container is non-empty or has a certain minimum length, trace through the implementation logic described in the interface to verify the asserted condition actually holds given the inputs the test provides, because a test asserting a property that the documented behaviour does not guarantee will always fail regardless of implementation correctness and will survive repair cycles as a false expectation.
+- **RULE**: When a test references a method name, attribute name, or constant from the module under test, verify that the exact name appears in the specification's interface definition (symbol list or interface source) before writing it into the test, because tests that call methods or import constants not declared in the specification raise AttributeError at runtime and validate nothing the module actually provides.

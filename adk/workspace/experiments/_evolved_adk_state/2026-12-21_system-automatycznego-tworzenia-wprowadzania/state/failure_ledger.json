@@ -1,31 +1,1049 @@
 {
   "failures": [
     {
-      "agent": "plan_outline",
-      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:0\", \"outline:1\"], \"examples\": [\"PLAN_CRITIC [academic_blueprint.planned_chapters]: Chapters 2, 3 and 4 describe a Q-Learning tic-tac-toe project (MDP theory, Q-Learning implementation, hyperparameter sweeps for α/ε/γ, comparison with RandomizedQ) rather than the ADK system that is the declared thesis subject. The thesis_statement, baseline_comparison, metrics, and experiment modules are all about ADK evaluation across benchmarks, yet the chapters are entirely misaligned with them. Fix: Replace chapters 2–4 content to match the ADK system topic: Chapter 2 (literature review) should cover prompt engineering, context engineering, harness engineering, multi-agent orchestration and automated thesis generation — not MDP/Q-Learning. Chapter 3 (method) should describe the ADK architecture: hypergraph task model, orchestration pipeline, verification mechanisms, ablation components (self-evolution, harness engineering), benchmark integration. Chapter 4 (experiments) should describe the evaluation protocol across the four ADK benchmarks, the metrics (test_pass_rate, code_quality_score, text_consistency, overall_quality), ablation analysis, and comparison of ADK output against manually created reference projects. Change together: [academic_blueprint.planned_chapters[1].title] Replace 'Podstawy teoretyczne uczenia ze wzmocnieniem' with a title about foundations of automated project generation, prompt/context engineering and harness engineering.; [academic_blueprint.planned_chapters[1].sections] Replace MDP, Q-Learning, \", \"PLAN_CRITIC [academic_blueprint.metrics]: The hypothesis declares method='adk_system' vs baseline='manual_reference' with metric='overall_quality', but no module computes metrics for the 'manual_reference' condition. metrics.py only loads and scores ADK benchmark outputs (via load_task_results/compute_overall_quality for ADK-generated results). Without quantitative scores for the manual reference projects, the declared comparison cannot be computed and the hypothesis cannot be evaluated. Fix: Extend metrics.py to also compute the same four metrics (test_pass_rate, code_quality_score, text_consistency, overall_quality) for the manually created reference projects stored in adk/workspace/benchmarks/*/code/. Each benchmark directory already contains hand-written code, tests and results (results.csv). Add a function such as compute_reference_scores(task_id) that runs the same metric computations on the reference implementation's test results and code quality indicators, and a function evaluate_comparison() that returns a side-by-side comparison table for results.csv. Ensure experiment.py includes both ADK and reference rows in results.csv so the hypothesis can be decided. Change together: [experiments/2026-12-19_system-automatycznego-tworzenia-wprowadzania/code/metrics.py] Add compute_reference_scores(task_id) and evaluate_comparison() to provides list; update purpose to mention computing metrics for both ADK output and manual reference projects.; [experiments/2026-12-19_system-au\", \"PLAN_CRITIC [academic_blueprint.metrics]: The declared metrics (test_pass_rate, code_quality_score, text_consistency, overall_quality) are computed solely for the ADK system by metrics.py, but the baseline_comparison promises a comparison with manually created reference projects (ADK vs. manual_reference). Without baseline metric values, the declared metrics cannot decide the hypothesis (method: adk_system, baseline: manual_reference, metric: overall_quality, better: higher). Fix: Extend metrics.py to also compute the same four metrics for each manual-reference benchmark (using their pre-existing results.csv files and code/test artefacts, e.g. adk/workspace/benchmarks/01_rl_tictactoe/results/results.csv), so that results.csv contains rows for both 'adk_system' and 'manual_reference' per benchmark and metric. Add a constant MANUAL_REFERENCE_DATA_PATHS (or extend BENCHMARK_DATA_PATHS with manual-reference entries) in parameters.py and promise a load_manual_reference_results(task_id) -> dict function in metrics.py. Change together: [experiments/2026-12-19_system-automatycznego-tworzenia-wprowadzania/code/parameters.py] Add MANUAL_REFERENCE_DATA_PATHS (paths to each benchmark's pre-existing results.csv and test artefacts for manual-reference scoring).; [experiments/2026-12-19_system-automatycznego-tworzenia-wprowadzania/code/metrics.py] Add load_manual_reference_results(task_id) -> dict and ensure evaluate_all produces rows for both adk_system and manual_reference methods.; [expe\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
-      "injected_rule": "When you plan chapters, modules, or metrics, derive every title, focus description, and provided function from the thesis statement, research direction, and declared metrics in the current payload, because the payload is the single source of truth for the project's subject and scope — never fill in content from a different or generic project that may share structural patterns with yours."
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"error_handler.py\", \"pipeline.py\"], \"examples\": [\"PLAN_CRITIC [error_handler.py:ErrorHandler.retry_or_escalate]: retry_or_escalate returns only a decision dict ('retry'/'escalate', strategy, delay, etc.) but never actually re-executes the failed operation. The pipeline consumer receives a dict and must itself perform retry logic, yet the module's stated purpose is 'retrying operations within bounds'. The module provides no mechanism to call back into the pipeline or re-run the operation, making the retry path non-functional as designed. Fix: Change the `operation` parameter from `str` to `Callable` so that `retry_or_escalate` can invoke the operation itself when it decides to retry. Update the docstring and return dict to include a `'result'` key (populated on successful retry, `None` otherwise) so the caller receives the retried result rather than having to re-invoke. This keeps the method name and all other return keys unchanged. Change together: [error_handler.py:ErrorHandler.retry_or_escalate] Change signature from `retry_or_escalate(self, operation: str, error: Exception, attempt: int) -> dict` to `retry_or_escalate(self, operation: Callable, error: Exception, attempt: int) -> dict`; update docstring so that on status='retry' the method calls `operation()` and includes the result under a new `'result'` key; on exception during retry, re-classify and decide again or escalate..\", \"PLAN_CRITIC [pipeline.py:Pipeline.execute]: Pipeline.execute accepts only tasks/requirements; there is no parameter or mechanism to disable feedback re-insertion. The experiment docstring states 'for linear_pipeline … no feedback re-insertion capability, simulating the baseline', but the only pipeline class (Pipeline) always uses TaskGraph with feedback. If the experiment re-inserts feedback nodes for linear_pipeline too, the two methods become identical and the hypothesis (graph pipeline > linear baseline on verification_pass_rate) cannot be distinguished. Conversely, if the experiment simply skips process_feedback calls for linear_pipeline, the FEEDBACK_LEVELS factor is meaningless for that method and the factorial design is confounded. Fix: Add an optional keyword argument `enable_feedback: bool = True` to both `Pipeline.__init__` (store it as `self.enable_feedback`) and `Pipeline.execute` (forward it or rely on the instance attribute). Inside `_execute_graph` and `process_feedback`, guard all feedback-node insertion and target-node resetting behind `if self.enable_feedback`. In `experiment.py`, instantiate the baseline Pipeline with `enable_feedback=False` and the proposed-method Pipeline with `enable_feedback=True`, so that the FEEDBACK_LEVELS factor controls how many feedback rounds the graph pipeline receives while the linear pipeline deterministically never processes feedback. Change together: [pipeline.py:Pipeline.process_feedback] At the top of the method body, if s\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function or method's stated purpose involves performing an action (re-executing, calling back, disabling a sub-process), the signature must accept the mechanism needed to perform that action (a callable, a flag, a reference) and the docstring must state that the function performs the action itself rather than returning data the caller must act on, because a module whose interface defers the core behaviour to the consumer is non-functional as designed."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T2\", \"T4\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [task_graph.py > TaskGraph.add_node]: Cycle detection checks is_directed_acyclic_graph after already adding the node and all edges, then the rollback block (`for dep in depends_on: if self.graph.has_node(dep) and self.graph.in_degree(node_id) > 0: pass`) contains an empty body, so any predecessor edges remain in the graph after a cycle is detected, corrupting grap\", \"CODE_AUDIT not_the_planned_method [prompt_engineering.py > PromptBuilder.apply_context_window]: The budget parameter is documented as a token budget but the docstring promises the total character count must not exceed it; the code computes effective_char_budget = budget * CHARS_PER_TOKEN and then enforces that character budget, meaning the output can contain up to budget*CHARS_PER_TOKEN characters\"], \"roles\": {\"T2\": \"module\", \"T4\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"prompt_engineering.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [prompt_engineering.py > PromptBuilder.apply_context_window]: The budget parameter is documented as a token budget but the docstring promises the total character count must not exceed it; the code computes effective_char_budget = budget * CHARS_PER_TOKEN and then enforces that character budget, meaning the output can contain up to budget*CHARS_PER_TOKEN characters — orders of magnitude more than the budget value itself when interpreted as characters as the docstring states. Fix: Either correct the docstring to explicitly state the parameter is a token budget and the method converts to characters, or (if the docstring is authoritative) treat the budget as a character limit and remove the CHARS_PER_TOKEN multiplication. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 7, \"cycle_index\": 8, \"task_id\": \"T4\", \"target_node\": \"prompt_engineering.py\"}",
+      "injected_rule": "When a planned docstring describes what a function guarantees or computes, verify that the implementation's logic produces exactly that guarantee before finalising the body — trace the parameter through every transformation and confirm the end result matches the docstring's stated contract, because tests often check only partial behaviour and a silent mismatch between what a docstring promises and what the code delivers passes every test yet violates the planned interface."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"T12\", \"T4\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [prompt_engineering.py > PromptBuilder.apply_context_window]: The constant 4 (_CHARS_PER_TOKEN) on line 48 is a heuristic approximation ratio for token-to-character conversion that directly controls how many tokens fit in the context window, yet it is a hardcoded local constant rather than read from the parameters module, so the effective budget cannot be tune\", \"CODE_AUDIT setting_outside_parameters [figure_generator.py > create_figure]: The `groups` key in `data` is documented as controlling grouping for seaborn-hue plots, but it is never extracted or passed to any chart-creation function (`_create_chart_figure` and its sub-functions all use `labels` instead), so a caller providing `groups` for hue grouping will have it silently ignored. Fix: Either pass\"], \"roles\": {\"T4\": \"module\", \"T12\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 2, \"after_repair\": 3, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"figure_generator.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [figure_generator.py > create_figure]: The `groups` key in `data` is documented as controlling grouping for seaborn-hue plots, but it is never extracted or passed to any chart-creation function (`_create_chart_figure` and its sub-functions all use `labels` instead), so a caller providing `groups` for hue grouping will have it silently ignored. Fix: Either pass `data['groups']` through `_create_chart_figure` to the relevant plot functions (bar, scatter, etc.) where seaborn hue should be applied, or remove the `groups` key from the documented data contract if `labels` is the sole grouping mechanism. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 14, \"cycle_index\": 21, \"task_id\": \"T12\", \"target_node\": \"figure_generator.py\"}",
+      "injected_rule": "When a data-contract dictionary, configuration dict, or keyword-based input accepts named keys that control specific behaviour, verify that every documented key is extracted and forwarded through every internal call chain to the logic that governs that behaviour, because a key that is accepted at the public interface but never threaded through to the function that acts on it is silently ignored by callers and breaks the documented contract without triggering any test failure."
+    },
+    {
+      "agent": "seed_coder_module_and_figure_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:ValueError\", \"occurrences\": 2, \"tasks\": [\"D1_4\", \"T3\"], \"examples\": [\"Pytest failure: ..FFF....FF.FFF..F.FFFFFFFFF.FFFF.FFFFFF.FF..                                                                                                                                                                                                                                                        [100%]\\n====================================================================================\", \"Pytest failure: ......FFFFF.FFFFFFFFFFF...FFFFFFFFFFFFFFFF                                                                                                                                                                                                                                                           [100%]\\n====================================================================================\"], \"roles\": {\"T3\": \"test\", \"D1_4\": \"test\"}, \"role_record\": {\"module\": {\"first_try\": 3, \"after_repair\": 6, \"failed\": 0}, \"figures\": {\"first_try\": 1, \"after_repair\": 0, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"prompt_engineering.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: ......FFFFF.FFFFFFFFFFF...FFFFFFFFFFFFFFFF                                                                                                                                                                                                                                                           [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n_______________________________________________________________________________________________________________________________ test_generate_code_returns_all_expected_keys _______________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:192: in test_generate_code_returns_all_expected_keys\\n    result = generate_code('Implement a math utility module', {'task': 'utility'}, ['use type hints'])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n______________________________________________________________________________________________________________________________________ test_generate_code_value_types ______________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:202: in test_generate_code_value_types\\n    result = generate_code('Create a sorting algorithm', {'task': 'sorting'}, ['efficient'])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n________________________________________________________________________________________________________________________________ test_generate_code_quality_score_in_range _________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:215: in test_generate_code_quality_score_in_range\\n    result = generate_code('Any task', {'task': 'test'}, ['fast'])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_________________________________________________________________________________________________________________________________ test_generate_code_attempts_minimum_one __________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:221: in test_generate_code_attempts_minimum_one\\n    result = generate_code('Simple task', {'task': 'simple'}, ['basic'])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_______________________________________________________________________________________________________________________ test_generate_code_passed_quality_consistent_with_threshold ________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:227: in test_generate_code_passed_quality_consistent_with_threshold\\n    result = generate_code('Good task', {'task': 'good'}, ['clean'])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_____________________________________________________________________________________________________________________________________ test_generate_code_deterministic _____________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:246: in test_generate_code_deterministic\\n    r1 = generate_code(*args)\\n         ^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n________________________________________________________________________________________________________________________________ test_generate_code_prompt_used_is_nonempty ________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:256: in test_generate_code_prompt_used_is_nonempty\\n    result = generate_code('Complex task', {'task': 'complex'}, ['no deps'])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n________________________________________________________________________________________________________________________________ test_generate_code_metadata_has_timestamp _________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:262: in test_generate_code_metadata_has_timestamp\\n    result = generate_code('Task with metadata', {'task': 'meta'}, [])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_______________________________________________________________________________________________________________________________ test_generate_code_language_reflects_context _______________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:269: in test_generate_code_language_reflects_context\\n    result = generate_code('Generate JS code', ctx, [])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n__________________________________________________________________________________________________________________________ test_generate_code_quality_issues_are_list_of_strings ___________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:275: in test_generate_code_quality_issues_are_list_of_strings\\n    result = generate_code('Bad task', {'task': 'bad'}, ['improve'])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:23: in generate_code\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_______________________________________________________________________________________________________________________________ test_generate_text_returns_all_expected_keys _______________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:284: in test_generate_text_returns_all_expected_keys\\n    result = generate_text('introduction', 'AI systems', {'task': 'paper'}, 'formal')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n______________________________________________________________________________________________________________________________________ test_generate_text_value_types ______________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:294: in test_generate_text_value_types\\n    result = generate_text('methodology', 'Testing methods', {'task': 'study'}, 'technical')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_____________________________________________________________________________________________________________________________ test_generate_text_echoes_section_type_and_style _____________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:307: in test_generate_text_echoes_section_type_and_style\\n    result = generate_text('conclusion', 'Summary', {'task': 'conclude'}, 'concise')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n________________________________________________________________________________________________________________________________ test_generate_text_word_count_non_negative ________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:313: in test_generate_text_word_count_non_negative\\n    result = generate_text('results', 'Experiment results', {'task': 'results'}, 'formal')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n______________________________________________________________________________________________________________________________ test_generate_text_doc_consistency_score_range ______________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:318: in test_generate_text_doc_consistency_score_range\\n    result = generate_text('abstract', 'Brief overview', {'task': 'abstract'}, 'formal')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_________________________________________________________________________________________________________________________________ test_generate_text_attempts_minimum_one __________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:323: in test_generate_text_attempts_minimum_one\\n    result = generate_text('introduction', 'Overview', {'task': 'intro'}, 'formal')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_____________________________________________________________________________________________________________________________________ test_generate_text_deterministic _____________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:346: in test_generate_text_deterministic\\n    r1 = generate_text(*args)\\n         ^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_________________________________________________________________________________________________________________________ test_generate_text_no_code_context_gives_consistency_one _________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:355: in test_generate_text_no_code_context_gives_consistency_one\\n    result = generate_text('introduction', 'Topic', {'task': 'no code'}, 'formal')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_______________________________________________________________________________________________________________________ test_generate_text_with_code_context_uses_consistency_check ________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:361: in test_generate_text_with_code_context_uses_consistency_check\\n    result = generate_text('methodology', 'Topic', {'task': 'with code', 'code': _GOOD_CODE}, 'technical')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_________________________________________________________________________________________________________________________________ test_generate_text_prompt_used_nonempty __________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:366: in test_generate_text_prompt_used_nonempty\\n    result = generate_text('evaluation', 'Metrics', {'task': 'eval'}, 'formal')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n________________________________________________________________________________________________________________________________ test_generate_text_metadata_has_timestamp _________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:371: in test_generate_text_metadata_has_timestamp\\n    result = generate_text('introduction', 'Intro', {'task': 't'}, 'formal')\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:69: in generate_text\\n    prompt_used = builder.build('content_generation', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n______________________________________________________________________________________________________________________________ test_refine_content_returns_all_expected_keys _______________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:380: in test_refine_content_returns_all_expected_keys\\n    result = refine_content('x = 1', {'issues': ['bug'], 'suggestions': ['refactor'], 'priority': 'high', 'target': 'code'}, ['clean'])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_____________________________________________________________________________________________________________________________________ test_refine_content_value_types ______________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:390: in test_refine_content_value_types\\n    result = refine_content(\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_____________________________________________________________________________________________________________________________________ test_refine_content_score_range ______________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:407: in test_refine_content_score_range\\n    result = refine_content(\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n________________________________________________________________________________________________________________________________ test_refine_content_attempts_within_limit _________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:418: in test_refine_content_attempts_within_limit\\n    result = refine_content(\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_____________________________________________________________________________________________________________________________ test_refine_content_remaining_issues_are_strings _____________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:428: in test_refine_content_remaining_issues_are_strings\\n    result = refine_content(\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n___________________________________________________________________________________________________________________________ test_refine_content_with_verification_result_passing ___________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:439: in test_refine_content_with_verification_result_passing\\n    result = refine_content(\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n______________________________________________________________________________________________________________________ test_refine_content_with_verification_result_failing_exhausts _______________________________________________________________________________________________________________________\\ntests/test_content_generator.py:456: in test_refine_content_with_verification_result_failing_exhausts\\n    result = refine_content(\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n________________________________________________________________________________________________________________________________ test_refine_content_metadata_has_timestamp ________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:472: in test_refine_content_metadata_has_timestamp\\n    result = refine_content('code', {'issues': ['bug'], 'suggestions': ['fix']}, [])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_________________________________________________________________________________________________________________________________ test_refine_content_prompt_used_nonempty _________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:478: in test_refine_content_prompt_used_nonempty\\n    result = refine_content('code', {'issues': ['a'], 'suggestions': ['b']}, [])\\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n_____________________________________________________________________________________________________________________________________ test_refine_content_text_target ______________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:484: in test_refine_content_text_target\\n    result = refine_content(\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n___________________________________________________________________________________________________________________________ test_refine_content_improved_consistent_with_scores ____________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:495: in test_refine_content_improved_consistent_with_scores\\n    result = refine_content(\\ncontent_generator.py:121: in refine_content\\n    prompt_used = builder.build('feedback_integration', prompt_context, constraints)\\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nprompt_engineering.py:21: in build\\n    raise ValueError(f'Unknown stage_type: {stage_type!r}. Must be one of {STAGES}.')\\nE   ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_content_generator.py::test_generate_code_returns_all_expected_keys - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_code_value_types - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_code_quality_score_in_range - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_code_attempts_minimum_one - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_code_passed_quality_consistent_with_threshold - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_code_deterministic - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_code_prompt_used_is_nonempty - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_code_metadata_has_timestamp - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_code_language_reflects_context - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_code_quality_issues_are_list_of_strings - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_returns_all_expected_keys - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_value_types - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_echoes_section_type_and_style - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_word_count_non_negative - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_doc_consistency_score_range - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_attempts_minimum_one - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_deterministic - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_no_code_context_gives_consistency_one - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_with_code_context_uses_consistency_check - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_prompt_used_nonempty - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_generate_text_metadata_has_timestamp - ValueError: Unknown stage_type: 'content_generation'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_returns_all_expected_keys - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_value_types - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_score_range - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_attempts_within_limit - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_remaining_issues_are_strings - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_with_verification_result_passing - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_with_verification_result_failing_exhausts - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_metadata_has_timestamp - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_prompt_used_nonempty - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_text_target - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\nFAILED tests/test_content_generator.py::test_refine_content_improved_consistent_with_scores - ValueError: Unknown stage_type: 'feedback_integration'. Must be one of ['planning', 'generation', 'verification', 'revision', 'finalisation'].\\n32 failed, 10 passed in 0.87s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 27, \"cycle_index\": 43, \"task_id\": \"D1_4\", \"target_node\": \"tests/test_content_generator.py\"}",
+      "injected_rule": "When a called module validates an argument against a declared set of allowed values, read that module's interface or constant definition in the specification to confirm the value is a member before passing it, because inventing a plausible name that is not in the allowed set raises a validation error that propagates identically to every caller of the calling function, causing all tests for that function to fail from a single incorrect literal."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:KeyError\", \"occurrences\": 2, \"tasks\": [\"D1_4\", \"T5\"], \"examples\": [\"Pytest failure: ......F.FFFFFFFFFF.....F.....                                                                                                                                                                                                                                                                        [100%]\\n====================================================================================\", \"Pytest failure: ...............................FF......F.F                                                                                                                                                                                                                                                           [100%]\\n====================================================================================\"], \"roles\": {\"T5\": \"test\", \"D1_4\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 3, \"after_repair\": 3, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_content_generator.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ...............................FF......F.F                                                                                                                                                                                                                                                           [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n______________________________________________________________________________________________________________________________ test_refine_content_returns_all_expected_keys _______________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:433: in test_refine_content_returns_all_expected_keys\\n    assert expected_keys == set(result.keys())\\nE   AssertionError: assert {'attempts_us...refined', ...} == {'attempts_us...refined', ...}\\nE     \\nE     Extra items in the left set:\\nE     'prompt_used'\\nE     Extra items in the right set:\\nE     'verification_after'\\nE     'constraints_satisfied'\\nE     Use -v to get more diff\\n_____________________________________________________________________________________________________________________________________ test_refine_content_value_types ______________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:450: in test_refine_content_value_types\\n    assert isinstance(result['prompt_used'], dict)\\n                      ^^^^^^^^^^^^^^^^^^^^^\\nE   KeyError: 'prompt_used'\\n_________________________________________________________________________________________________________________________________ test_refine_content_prompt_used_nonempty _________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:535: in test_refine_content_prompt_used_nonempty\\n    assert len(result['prompt_used']) > 0\\n               ^^^^^^^^^^^^^^^^^^^^^\\nE   KeyError: 'prompt_used'\\n___________________________________________________________________________________________________________________________ test_refine_content_improved_consistent_with_scores ____________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:558: in test_refine_content_improved_consistent_with_scores\\n    assert result['improved'] == (result['refined_score'] >= result['original_score'])\\nE   assert False == (1.0 >= 1.0)\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_content_generator.py::test_refine_content_returns_all_expected_keys - AssertionError: assert {'attempts_us...refined', ...} == {'attempts_us...refined', ...}\\nFAILED tests/test_content_generator.py::test_refine_content_value_types - KeyError: 'prompt_used'\\nFAILED tests/test_content_generator.py::test_refine_content_prompt_used_nonempty - KeyError: 'prompt_used'\\nFAILED tests/test_content_generator.py::test_refine_content_improved_consistent_with_scores - assert False == (1.0 >= 1.0)\\n4 failed, 38 passed in 0.22s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 12, \"cycle_index\": 44, \"task_id\": \"D1_4\", \"target_node\": \"tests/test_content_generator.py\"}",
+      "injected_rule": "When writing tests that assert on the set or values of keys in a returned dictionary, derive the expected keys and their relationships directly from the return type annotation and docstring in the interface specification, never from inferred usage patterns or assumed output fields, because a mismatch between the test's expected shape and the actual contract causes cascading KeyErrors and assertion failures that persist through repair cycles."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"D1_4\", \"T9\"], \"examples\": [\"Pytest failure: ....FF..F...........................                                                                                                                                                                                                                                                                 [100%]\\n====================================================================================\", \"Pytest failure: .......................................F..                                                                                                                                                                                                                                                           [100%]\\n====================================================================================\"], \"roles\": {\"D1_4\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 3, \"after_repair\": 3, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_content_generator.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: .......................................F..                                                                                                                                                                                                                                                           [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n_________________________________________________________________________________________________________________________________ test_refine_content_prompt_used_nonempty _________________________________________________________________________________________________________________________________\\ntests/test_content_generator.py:262: in test_refine_content_prompt_used_nonempty\\n    assert len(result['verification_after']) > 0\\nE   assert 0 > 0\\nE    +  where 0 = len({})\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_content_generator.py::test_refine_content_prompt_used_nonempty - assert 0 > 0\\n1 failed, 41 passed in 0.19s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 13, \"cycle_index\": 45, \"task_id\": \"D1_4\", \"target_node\": \"tests/test_content_generator.py\"}",
+      "injected_rule": "When a test asserts that a container is non-empty or has a certain minimum length, trace through the implementation logic described in the interface to verify the asserted condition actually holds given the inputs the test provides, because a test asserting a property that the documented behaviour does not guarantee will always fail regardless of implementation correctness and will survive repair cycles as a false expectation."
+    },
+    {
+      "agent": "seed_coder_test_repair_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"D1_1\", \"D1_5\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [verification.py > verify_pipeline_output]: The function is declared in the planned interface with a full signature and docstring, but its body is not present in the provided source (the source is truncated at _extract_doc_identifiers); yet the tests import and call verify_pipeline_output and assert on its return dict, meaning the actual implementation exists outs\", \"CODE_AUDIT not_the_planned_method [pipeline.py > Pipeline._execute_node]: The docstring promises 'If recovery succeeds, self.errors_recovered is incremented', but the success path (the try-block returning early) and the retry-loop success path after error_handler.retry_or_escalate returns a non-escalate result never increment self.errors_recovered; the counter is always left at 0. Fix: After retry\"], \"roles\": {\"D1_1\": \"module\", \"D1_5\": \"module\"}, \"role_record\": {}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"pipeline.py\", \"failed_agent\": \"seed_coder_test_repair_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [pipeline.py > Pipeline._execute_node]: The docstring promises 'If recovery succeeds, self.errors_recovered is incremented', but the success path (the try-block returning early) and the retry-loop success path after error_handler.retry_or_escalate returns a non-escalate result never increment self.errors_recovered; the counter is always left at 0. Fix: After retry_or_escalate returns a non-escalate result on a subsequent attempt, increment self.errors_recovered before retrying; also increment it when a node ultimately succeeds on a later attempt. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT hardcoded_result [pipeline.py > Pipeline._execute_node]: The retry_or_escalate call on line (inside the except block) is invoked as `self.error_handler.retry_or_escalate(lambda: {}, e, attempt)`, passing a lambda that always returns an empty dict as the retry callable. Even if error_handler decides to retry, it would 'execute' a no-op returning {}, not the original node logic; the retry is meaningless. Fix: Pass a callable that re-invokes the actual node-execution logic (the body of the try block) so that a retry attempt performs real work instead of returning an empty dict. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder_test_repair_coder\", \"agent_failure_count\": 4, \"cycle_index\": 47, \"task_id\": \"D1_5\", \"target_node\": \"pipeline.py\"}",
+      "injected_rule": "When a repair task presents an error handler or recovery mechanism with a callable argument, verify that the callable encapsulates the actual original operation being recovered, not a placeholder or simplified substitute, because a retry wrapper that does not re-invoke the real logic turns recovery into a no-op that passes tests without performing any meaningful work."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"pipeline.py\", \"state_manager.py\"], \"examples\": [\"PLAN_CRITIC [pipeline.py:Pipeline]: Class-level mutable attributes `stage_results: dict = {}` and `errors_encountered: int = 0` / `errors_recovered: int = 0` are shared across all Pipeline instances. When experiment.py creates multiple Pipeline instances (method vs. baseline), the second instance starts with the first instance's accumulated stage_results, causing incorrect metrics and cross-contamination between experimental conditions. Fix: Initialise `self.stage_results = {}`, `self.errors_encountered = 0`, and `self.errors_recovered = 0` inside `__init__` instead of declaring them as class-level default mutable values. The class-level declarations should use type annotations only (e.g. `stage_results: dict` without `= {}`). Change together: [pipeline.py:Pipeline.__init__] Add `self.stage_results = {}`, `self.errors_encountered = 0`, `self.errors_recovered = 0` (and any other per-instance mutable state such as `self.task_graph`, `self.prompt_builder`, etc.) inside `__init__`. Remove `= {}` / `= 0` defaults from the class-level attribute declarations..\", \"PLAN_CRITIC [state_manager.py:StateManager.log_operation]: The outline declares `log_operation(operation_type, details) -> None` (2 parameters), but the source signature is `log_operation(self, pipeline_id: str, operation_type: str, details: dict)` (3 parameters). A consumer such as pipeline.py that reads the outline will call the function with 2 arguments and get a TypeError. Fix: Remove `pipeline_id` from `log_operation`'s signature and use an internal pipeline-id tracking mechanism (e.g., set via a dedicated setter or inferred from the most recently loaded pipeline context) so the signature matches the outline. Alternatively, the outline's `provides` entry must be updated to include `pipeline_id` as the first parameter. Change together: [state_manager.py:StateManager.log_operation] Change signature to `log_operation(self, operation_type: str, details: dict) -> None` (dropping `pipeline_id`), or update the outline to `StateManager.log_operation(pipeline_id, operation_type, details)`..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a class holds mutable per-instance state, declare every such attribute inside the constructor rather than as a class-level default, because a class-level mutable default is shared across all instances and causes cross-contamination between independent consumers; and when a dependency is extended to accept an additional parameter, update every method whose purpose is to interact with that dependency so its signature reflects the new parameter, because a signature that omits a parameter the dependency requires will produce a TypeError at runtime."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"D2_3\", \"D2_5\"], \"examples\": [\"CODE_AUDIT test_fits_code [tests/test_prompt_engineering.py > TestPromptBuilderAttributes.test_default_coverage_matches_parameter]: The test asserts `builder.default_coverage == DEFAULT_COVERAGE_RATIO` but the `PromptBuilder` class does not define a `default_coverage` attribute; this test will fail with an AttributeError, meaning it does not actually pass. Fix: Add a `default_coverage` class attri\", \"CODE_AUDIT test_fits_code [tests/test_state_manager.py > TestLogOperation.test_log_operation_creates_entry]: The test calls sm.set_current_pipeline('pipe1') but the planned interface and implementation define set_active_pipeline; the test imports STATE_FILE_EXTENSION from parameters instead of _STATE_FILE_EXTENSION. These mismatches cause AttributeError at runtime, making the test unable to valida\"], \"roles\": {\"D2_3\": \"module\", \"D2_5\": \"module\"}, \"role_record\": {\"test\": {\"first_try\": 4, \"after_repair\": 4, \"failed\": 5}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_state_manager.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"CODE_AUDIT test_fits_code [tests/test_state_manager.py > TestLogOperation.test_log_operation_creates_entry]: The test calls sm.set_current_pipeline('pipe1') but the planned interface and implementation define set_active_pipeline; the test imports STATE_FILE_EXTENSION from parameters instead of _STATE_FILE_EXTENSION. These mismatches cause AttributeError at runtime, making the test unable to validate the logging behavior described in the docstring. Fix: The test must call sm.set_active_pipeline (matching the planned interface method name) and import or use the correct file extension constant; alternatively the implementation should provide set_current_pipeline as an alias if that is the intended public API. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT test_fits_code [tests/test_state_manager.py > TestSetCurrentPipeline.test_switch_pipeline_routing]: The entire test class targets a method named set_current_pipeline which does not exist in the planned interface or implementation (which defines set_active_pipeline); the tests will raise AttributeError and never exercise the actual logging routing logic. Fix: All calls to set_current_pipeline in the test suite must be replaced with set_active_pipeline to match the declared interface, or the implementation must expose set_current_pipeline if it is the intended API name. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [state_manager.py > StateManager.__init__]: The default directory paths _STORAGE_DIR = '.pipeline_state' and _LOG_DIR = '.pipeline_logs' are experiment configuration settings (where persistent state and logs are stored) defined as module-level constants in state_manager.py instead of being read from parameters.py, so the experiment's storage locations cannot be centrally controlled or audited. Fix: Move the default storage and log directory path values into parameters.py and import them in state_manager.py, or read them from parameters at __init__ time. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 28, \"cycle_index\": 111, \"task_id\": \"D2_5\", \"target_node\": \"state_manager.py\"}",
+      "injected_rule": "When a test references a method name, attribute name, or constant from the module under test, verify that the exact name appears in the specification's interface definition (symbol list or interface source) before writing it into the test, because tests that call methods or import constants not declared in the specification raise AttributeError at runtime and validate nothing the module actually provides."
+    },
+    {
+      "agent": "seed_coder_module_and_figure_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"D2_9\", \"R8_1\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [figure_generator.py > create_figure]: Lines 13–15 define DEFAULT_FIGURE_WIDTH, DEFAULT_FIGURE_HEIGHT, and DEFAULT_FIGURE_DPI as local constants (8.0, 6.0, 150), and line 57 uses DEFAULT_FIGURE_FORMAT ('png') instead of reading parameters.FIGURE_FORMAT. The tests assert metadata['dpi'] equals parameters.FIGURE_DPI (test_metadata_dpi_defaults_to_figures_dpi) an\", \"CODE_AUDIT swallowed_error [experiment.py > run]: The except block sets err = 0.0 on failure, but _compute_err also returns 1.0 when errors_encountered is 0 (meaning perfect recovery). A pipeline that encountered zero errors and failed for another reason would record error_recovery_rate = 1.0 (perfect) instead of being marked as a failure, inflating the reported metric. Fix: On exception, record e\"], \"roles\": {\"D2_9\": \"module\", \"R8_1\": \"experiment\"}, \"role_record\": {\"module\": {\"first_try\": 2, \"after_repair\": 4, \"failed\": 8}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 7}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"experiment.py\", \"failed_agent\": \"seed_coder_module_and_figure_coder\", \"issues\": [\"CODE_AUDIT swallowed_error [experiment.py > run]: The except block sets err = 0.0 on failure, but _compute_err also returns 1.0 when errors_encountered is 0 (meaning perfect recovery). A pipeline that encountered zero errors and failed for another reason would record error_recovery_rate = 1.0 (perfect) instead of being marked as a failure, inflating the reported metric. Fix: On exception, record error_recovery_rate as NaN (or a sentinel that aggregation can exclude) rather than 0.0, to avoid conflating a hard failure with the semantics of _compute_err. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [experiment.py > _compute_task_graph_pipeline_results]: The function duplicates every graph_pipeline row under the additional method name 'task_graph_pipeline', so results.csv contains both 'graph_pipeline' and 'task_graph_pipeline' rows with identical values, inflating aggregate statistics and deviating from the planned interface which specifies only METHOD_GRAPH_PIPELINE ('graph_pipeline') and METHOD_LINEAR_PIPELINE ('linear_pipeline') as method values in the output. Fix: Remove _compute_task_graph_pipeline_results entirely, or if the 'task_graph_pipeline' label is needed for the thesis hypothesis, replace the graph_pipeline rows rather than adding duplicates. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [experiment.py > _generate_tasks]: The cross-edge threshold (complexity >= 2), the node index guard (i >= 2), the modular condition (i % 3 == 0), and the node-count formula (complexity * 2) are hardcoded local constants that define the structural complexity of the experimental task graphs; these control the experiment's conditions and are not read from parameters_module, so the thesis cannot cite a controlled value the experiment did not use. Fix: Move the complexity-to-graph-structure mapping (node multiplier, cross-edge density and thresholds) into parameters_module as named settings and read them from there. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder_module_and_figure_coder\", \"agent_failure_count\": 16, \"cycle_index\": 145, \"task_id\": \"R8_1\", \"target_node\": \"experiment.py\"}",
+      "injected_rule": "When an exception handler catches a failure, choose a sentinel value that is unambiguously distinct from every valid output the downstream consumer interprets, because conflating a hard failure with a legitimate result inflates or defrauds reported metrics without triggering any test failure."
     }
   ],
   "category_log": [
     {
       "cycle": 1,
-      "agent": "plan_outline",
+      "agent": "plan_module",
       "category": "critic",
-      "task_id": "outline:0"
+      "task_id": "error_handler.py"
     },
     {
       "cycle": 2,
-      "agent": "plan_outline",
+      "agent": "plan_module",
       "category": "critic",
-      "task_id": "outline:1"
+      "task_id": "pipeline.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "pipeline.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "pytest:networkx",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "pytest:networkx",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_tester",
+      "category": "pytest:KeyError",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_coder",
+      "category": "pytest:AttributeError",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_2"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "R1_4"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_5"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "harness",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_tester",
+      "category": "pytest:KeyError",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "harness",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder",
+      "category": "pytest:AttributeError",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "generic",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_8"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_8"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_9"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_12"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_12"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_13"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_13"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_14"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "harness",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "harness",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 74,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 75,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 76,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 77,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 78,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_4"
+    },
+    {
+      "cycle": 79,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R4_4"
+    },
+    {
+      "cycle": 80,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_6"
+    },
+    {
+      "cycle": 81,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_6"
+    },
+    {
+      "cycle": 82,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_6"
+    },
+    {
+      "cycle": 83,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "R4_7"
+    },
+    {
+      "cycle": 84,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 85,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_3"
+    },
+    {
+      "cycle": 86,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_10"
+    },
+    {
+      "cycle": 87,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_10"
+    },
+    {
+      "cycle": 88,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_11"
+    },
+    {
+      "cycle": 89,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R4_11"
+    },
+    {
+      "cycle": 90,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "harness",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 91,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "harness",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 92,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 93,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 94,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 95,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 96,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_13"
+    },
+    {
+      "cycle": 97,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_13"
+    },
+    {
+      "cycle": 98,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_13"
+    },
+    {
+      "cycle": 99,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_14"
+    },
+    {
+      "cycle": 100,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_14"
+    },
+    {
+      "cycle": 101,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D1_14"
+    },
+    {
+      "cycle": 102,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "harness",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 103,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "harness",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 104,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 105,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 106,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 107,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "state_manager.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 108,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 109,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 110,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 111,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 112,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 113,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 114,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 115,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "harness",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 116,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 117,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_11"
+    },
+    {
+      "cycle": 118,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_11"
+    },
+    {
+      "cycle": 119,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "harness",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 120,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "harness",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 121,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "pytest:RuntimeError",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 122,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "pytest:RuntimeError",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 123,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "pytest:Failed",
+      "task_id": "D2_13"
+    },
+    {
+      "cycle": 124,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "generic",
+      "task_id": "D2_14"
+    },
+    {
+      "cycle": 125,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "D2_14"
+    },
+    {
+      "cycle": 126,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "D2_14"
+    },
+    {
+      "cycle": 127,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_15"
+    },
+    {
+      "cycle": 128,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "D2_17"
+    },
+    {
+      "cycle": 129,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_17"
+    },
+    {
+      "cycle": 130,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_17"
+    },
+    {
+      "cycle": 131,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_18"
+    },
+    {
+      "cycle": 132,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_18"
+    },
+    {
+      "cycle": 133,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_19"
+    },
+    {
+      "cycle": 134,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_19"
+    },
+    {
+      "cycle": 135,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_19"
+    },
+    {
+      "cycle": 136,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "generic",
+      "task_id": "R7_1"
+    },
+    {
+      "cycle": 137,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "R7_1"
+    },
+    {
+      "cycle": 138,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "spec",
+      "task_id": "R7_1"
+    },
+    {
+      "cycle": 139,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "generic",
+      "task_id": "R7_2"
+    },
+    {
+      "cycle": 140,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "R7_2"
+    },
+    {
+      "cycle": 141,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "R7_2"
+    },
+    {
+      "cycle": 142,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "generic",
+      "task_id": "R7_3"
+    },
+    {
+      "cycle": 143,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "R7_3"
+    },
+    {
+      "cycle": 144,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "R7_3"
+    },
+    {
+      "cycle": 145,
+      "agent": "seed_coder_module_and_figure_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R8_1"
+    },
+    {
+      "cycle": 146,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "generic",
+      "task_id": "R8_1"
+    },
+    {
+      "cycle": 147,
+      "agent": "seed_coder_test_repair_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R8_1"
     }
   ],
   "rules": [
     {
-      "agent": "plan_outline",
-      "rule": "When you plan chapters, modules, or metrics, derive every title, focus description, and provided function from the thesis statement, research direction, and declared metrics in the current payload, because the payload is the single source of truth for the project's subject and scope — never fill in content from a different or generic project that may share structural patterns with yours.",
+      "agent": "plan_module",
+      "rule": "When a function or method's stated purpose involves performing an action (re-executing, calling back, disabling a sub-process), the signature must accept the mechanism needed to perform that action (a callable, a flag, a reference) and the docstring must state that the function performs the action itself rather than returning data the caller must act on, because a module whose interface defers the core behaviour to the consumer is non-functional as designed.",
       "category": "critic",
       "cycle": 2
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a planned docstring describes what a function guarantees or computes, verify that the implementation's logic produces exactly that guarantee before finalising the body — trace the parameter through every transformation and confirm the end result matches the docstring's stated contract, because tests often check only partial behaviour and a silent mismatch between what a docstring promises and what the code delivers passes every test yet violates the planned interface.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 8
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a data-contract dictionary, configuration dict, or keyword-based input accepts named keys that control specific behaviour, verify that every documented key is extracted and forwarded through every internal call chain to the logic that governs that behaviour, because a key that is accepted at the public interface but never threaded through to the function that acts on it is silently ignored by callers and breaks the documented contract without triggering any test failure.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 21
+    },
+    {
+      "agent": "seed_coder_module_and_figure_coder",
+      "rule": "When a called module validates an argument against a declared set of allowed values, read that module's interface or constant definition in the specification to confirm the value is a member before passing it, because inventing a plausible name that is not in the allowed set raises a validation error that propagates identically to every caller of the calling function, causing all tests for that function to fail from a single incorrect literal.",
+      "category": "pytest:ValueError",
+      "cycle": 43
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When writing tests that assert on the set or values of keys in a returned dictionary, derive the expected keys and their relationships directly from the return type annotation and docstring in the interface specification, never from inferred usage patterns or assumed output fields, because a mismatch between the test's expected shape and the actual contract causes cascading KeyErrors and assertion failures that persist through repair cycles.",
+      "category": "pytest:KeyError",
+      "cycle": 44
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When a test asserts that a container is non-empty or has a certain minimum length, trace through the implementation logic described in the interface to verify the asserted condition actually holds given the inputs the test provides, because a test asserting a property that the documented behaviour does not guarantee will always fail regardless of implementation correctness and will survive repair cycles as a false expectation.",
+      "category": "pytest:assert",
+      "cycle": 45
+    },
+    {
+      "agent": "seed_coder_test_repair_coder",
+      "rule": "When a repair task presents an error handler or recovery mechanism with a callable argument, verify that the callable encapsulates the actual original operation being recovered, not a placeholder or simplified substitute, because a retry wrapper that does not re-invoke the real logic turns recovery into a no-op that passes tests without performing any meaningful work.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 47
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a class holds mutable per-instance state, declare every such attribute inside the constructor rather than as a class-level default, because a class-level mutable default is shared across all instances and causes cross-contamination between independent consumers; and when a dependency is extended to accept an additional parameter, update every method whose purpose is to interact with that dependency so its signature reflects the new parameter, because a signature that omits a parameter the dependency requires will produce a TypeError at runtime.",
+      "category": "critic",
+      "cycle": 4
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When a test references a method name, attribute name, or constant from the module under test, verify that the exact name appears in the specification's interface definition (symbol list or interface source) before writing it into the test, because tests that call methods or import constants not declared in the specification raise AttributeError at runtime and validate nothing the module actually provides.",
+      "category": "audit:test_fits_code",
+      "cycle": 111
+    },
+    {
+      "agent": "seed_coder_module_and_figure_coder",
+      "rule": "When an exception handler catches a failure, choose a sentinel value that is unambiguously distinct from every valid output the downstream consumer interprets, because conflating a hard failure with a legitimate result inflates or defrauds reported metrics without triggering any test failure.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 145
+    }
+  ],
+  "compactions": [
+    {
+      "agent": "seed_coder_module_and_figure_coder",
+      "cycle": 1,
+      "rules_consolidated_count": 4,
+      "consolidated_rules": [
+        "When a planned docstring describes what a function guarantees or computes, verify that the implementation's logic produces exactly that guarantee before finalising the body — trace the parameter through every transformation and confirm the end result matches the docstring's stated contract, because tests often check only partial behaviour and a silent mismatch between what a docstring promises and what the code delivers passes every test yet violates the planned interface.",
+        "When a data-contract dictionary, configuration dict, or keyword-based input accepts named keys that control specific behaviour, verify that every documented key is extracted and forwarded through every internal call chain to the logic that governs that behaviour, because a key that is accepted at the public interface but never threaded through to the function that acts on it is silently ignored by callers and breaks the documented contract without triggering any test failure.",
+        "When a called module validates an argument against a declared set of allowed values, read that module's interface or constant definition in the specification to confirm the value is a member before passing it, because inventing a plausible name that is not in the allowed set raises a validation error that propagates identically to every caller of the calling function, causing all tests for that function to fail from a single incorrect literal.",
+        "When an exception handler catches a failure, choose a sentinel value that is unambiguously distinct from every valid output the downstream consumer interprets, because conflating a hard failure with a legitimate result inflates or defrauds reported metrics without triggering any test failure."
+      ],
+      "dropped_ineffective": [],
+      "invariants": [
+        "When a public interface accepts named keys, options, or configuration arguments that control behaviour, verify that every key is extracted and forwarded through the full internal call chain to the logic that acts on it, because a key accepted at the boundary but never threaded through is silently ignored and breaks the documented contract without any test detecting the gap.",
+        "When passing a value to a called module that validates it against a declared set of allowed members, confirm membership by reading that module's interface or constants in the specification before using the value, because a single incorrect literal raises a validation error that propagates identically to every caller and fails all downstream tests.",
+        "When an exception handler needs a sentinel or fallback value, choose one unambiguously distinct from every valid output the downstream consumer interprets, because conflating a failure with a legitimate result silently corrupts reported metrics without triggering any test failure."
+      ]
     }
   ]
 }

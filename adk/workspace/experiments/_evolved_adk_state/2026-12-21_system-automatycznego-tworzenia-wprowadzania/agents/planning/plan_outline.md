@@ -119,6 +119,3 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
 }
 ```
 To read code instead of answering, return only `{"revision": {"need_source": ["<path>.py"]}}` (the single exception to the whole-object rule).
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When you plan chapters, modules, or metrics, derive every title, focus description, and provided function from the thesis statement, research direction, and declared metrics in the current payload, because the payload is the single source of truth for the project's subject and scope — never fill in content from a different or generic project that may share structural patterns with yours.
