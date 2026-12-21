@@ -18,6 +18,7 @@ from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE, BLUEPRINT_FILE, 
 from adk.benchmarks.llm_logging import export_task_llm_interactions  # noqa: E402
 from adk.benchmarks.experiment import DEFINITION_FILE, interview  # noqa: E402
 from adk.benchmarks.resume import discard_staged, restore_run_state, stage_source  # noqa: E402
+from adk.orchestration.run.snapshots import SNAPSHOT_SUFFIXES  # noqa: E402
 from adk.benchmarks.tasks import BENCHMARK_TASKS, BenchmarkTaskSpec, get_benchmark_task  # noqa: E402
 from adk.core.connection import LLMConnectionManager  # noqa: E402
 from adk.core.human import author_channel  # noqa: E402
@@ -333,8 +334,12 @@ def run_benchmark_suite(
             print(f"    Logi zadania (na żywo): {task_logger.text_log_path}", flush=True)
 
             # Seed brownfield initial workspace files if task_type == "evolution"
-            for rel_f, init_content in ((spec.initial_workspace_files or {}) if staged_resume is None else {}).items():
+            # On a resume only the author's files a snapshot cannot hold (`SNAPSHOT_SUFFIXES`: their .yaml, .toml…) and
+            # the restored state lacks: what it holds is the run's own version of them.
+            for rel_f, init_content in (spec.initial_workspace_files or {}).items():
                 init_p = sandbox_ws / rel_f
+                if staged_resume is not None and (init_p.exists() or init_p.suffix in SNAPSHOT_SUFFIXES):
+                    continue
                 init_p.parent.mkdir(parents=True, exist_ok=True)
                 init_p.write_text(init_content, encoding="utf-8")
             seed_large_data(sandbox_ws, spec.initial_workspace_copies or {})

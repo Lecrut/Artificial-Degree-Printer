@@ -118,6 +118,27 @@ def test_resume_keeps_verified_work_and_reopens_the_rest(tmp_path: Path):
     assert all(v.attempts == 0 for v in h.vertices.values() if v.state != "verified")
 
 
+def test_a_resume_puts_the_authors_code_and_files_its_source_lacks_into_h(tmp_path: Path):
+    """21.12: the author's files left the files tab and the graph after resumes. A resume skips planning, which adds
+    them, and the auditor's record was in no snapshot, so a source without them in H never got them back."""
+    from adk.orchestration.planning.author_files import AUTHOR_FILES
+    from adk.orchestration.run.snapshots import STATE_FILES
+
+    root = _sandbox(tmp_path)
+    restore_run_state(stage_source(small_result_folder(tmp_path)), root)
+    (root / "workspace" / "legacy").mkdir()
+    (root / "workspace" / "legacy" / "tool.py").write_text("def run() -> int:\n    return 1\n", encoding="utf-8")
+    (root / "state" / AUTHOR_FILES).write_text('{"items": {"config.yaml": {"role": "parameters", "summary": "S."}}}', encoding="utf-8")
+    orch = NeuroSymbolicOrchestrator(adk_root=root, provider="mock")
+
+    orch._resume_phase()
+
+    edges = orch._project_h().edges
+    assert edges["I:legacy/tool.py"].spec["existing"] is True
+    assert edges["I:config.yaml"].spec["existing"] is True
+    assert AUTHOR_FILES in STATE_FILES  # kept by every snapshot and restored with the state
+
+
 def test_resume_without_state_stops_instead_of_planning(tmp_path: Path):
     root = _sandbox(tmp_path)
     orch = NeuroSymbolicOrchestrator(adk_root=root, provider="mock")

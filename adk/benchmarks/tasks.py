@@ -108,3 +108,35 @@ def get_benchmark_task(task_key: str) -> BenchmarkTaskSpec:
             f"Unknown benchmark task '{task_key}'. Available: {list(BENCHMARK_TASKS.keys())}"
         )
     return BENCHMARK_TASKS[resolved_key]
+
+
+# The author's own thesis topic (Karta tematu SIUM_s2_26/27Z-15): offered with the benchmark topics as an example in
+# the viewer's own-work form, so it need not be pasted each time. Not a benchmark: `--experiment` never runs it.
+AUTHOR_THESIS_EXAMPLE = {
+    "task_id": "own_thesis",
+    "title": (
+        "System automatycznego tworzenia i wprowadzania zmian do projektów, prac dyplomowych oraz artykułów naukowych "
+        "z dziedziny informatyki"
+    ),
+    "topic": (
+        "Celem pracy jest opracowanie systemu automatyzującego tworzenie i modyfikowanie projektów informatycznych, "
+        "obejmujących część praktyczną, kod źródłowy, dokumentację oraz treść pracy dyplomowej lub artykułu naukowego, "
+        "z wykorzystaniem współczesnych modeli sztucznej inteligencji (lokalnych lub chmurowych). System będzie oparty "
+        "na inżynierii promptów, inżynierii kontekstu oraz harness engineering, obejmującej zarządzanie stanem "
+        "i pamięcią, dobór narzędzi, kontrolę przebiegu zadań, obsługę błędów, weryfikację wyników i rejestrowanie "
+        "wykonanych operacji.\n"
+        "System powinien działać przy minimalnym udziale użytkownika, pozostawiając mu przede wszystkim określenie "
+        "wymagań, przekazywanie uwag oraz zatwierdzanie rezultatów. Poprawność wyników powinna być sprawdzana za pomocą "
+        "opracowanych mechanizmów weryfikacji (np. testy jednostkowe czy metryki).\n"
+        "W ramach pracy powstanie modularny, wieloetapowy pipeline łączący modele, źródła wiedzy i narzędzia "
+        "wykonawcze za pomocą łańcuchów oraz grafów zadań, co umożliwi planowanie pracy, wyszukiwanie informacji, "
+        "generowanie kodu i tekstu, uruchamianie testów, ocenę rezultatów oraz ponawianie wybranych etapów. System "
+        "powinien reagować na uwagi (np. promotora czy recenzenta), identyfikować fragmenty wymagające zmiany, "
+        "zachowywać spójność między kodem i dokumentacją oraz wprowadzać kontrolowane poprawki do treści, struktury, "
+        "formatowania i części praktycznej.\n"
+        "Dodatkowym zadaniem systemu będzie również odpowiednie przygotowanie (wyszukiwanie lub generowanie) "
+        "ilustracji, diagramów czy wykresów wraz z opisami i informacją o ich pochodzeniu. Opracowane ilustracje "
+        "powinny podlegać kontroli zgodności z treścią."
+    ),
+    "document": "magisterska",
+}

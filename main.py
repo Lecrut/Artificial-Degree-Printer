@@ -10,7 +10,7 @@ from adk.benchmarks.experiment import EXPERIMENTS_DIR, experiment_spec
 from adk.benchmarks.llm_logging import export_task_llm_interactions
 from adk.benchmarks.runner import run_benchmark_suite
 from adk.benchmarks.inputs import TICTACTOE_BENCHMARK_PROMPT
-from adk.benchmarks.tasks import BENCHMARK_TASKS
+from adk.benchmarks.tasks import AUTHOR_THESIS_EXAMPLE, BENCHMARK_TASKS
 from adk.core.connection import LLMConnectionManager
 from adk.core.console import survive_lost_console
 from adk.core.llm_trace import get_llm_telemetry, reset_llm_telemetry
@@ -295,7 +295,7 @@ def main() -> None:
             {"task_id": t.task_id, "title": t.title_pl, "topic": t.prompt, "document": t.thesis_type}
             for t in BENCHMARK_TASKS.values()
         ]
-        print(json.dumps(examples, ensure_ascii=False))
+        print(json.dumps([AUTHOR_THESIS_EXAMPLE, *examples], ensure_ascii=False))
         return
 
     if args.experiment:

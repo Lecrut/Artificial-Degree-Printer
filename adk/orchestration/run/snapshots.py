@@ -11,6 +11,7 @@ from typing import Any
 
 from adk.core.workspace_files import LARGE_FILE_BYTES
 from adk.hypergraph import Hypergraph
+from adk.orchestration.planning.author_files import AUTHOR_FILES
 
 # The topic the run works from: the prompt, the author's interview answers and decisions during the run. A resumed
 # run reads it instead of asking again (a resume skips the interview; 9.12 it lost the answers).
@@ -27,9 +28,12 @@ STATE_FILES = (
     "plan_outline.json",
     "implementation_audit.json",
     "author_guidance.json",  # the author's standing preferences (`run/author_requests.GUIDANCE_FILE`)
+    # What the auditor read the author's files to be: a redesign rebuilds H from it, and without it a resumed run's
+    # redesign dropped every author file from H (21.12: the files and graph lost the author's switch after resumes).
+    AUTHOR_FILES,
 )
 # Sources and data only: rendered documents, figures and class files are made again by the run.
-_KEEP = (".py", ".md", ".bib", ".csv", ".json", ".txt")
+SNAPSHOT_SUFFIXES = (".py", ".md", ".bib", ".csv", ".json", ".txt")
 _SKIP_DIRS = {"logs", "__pycache__", ".ruff_cache", ".pytest_cache", "figures"}
 _DERIVED = {"thesis.compiled.md"}
 # What a rollback restores of the state: the project. The agents' evolution (registry, history, ledger) is what the
@@ -46,7 +50,7 @@ def all_code_verified(h: Hypergraph) -> bool:
 def _source(path: Path, rel: Path) -> bool:
     """A source the snapshot keeps; the author's large data stays out of every zip and so out of a rollback (it is
     copied once, whole, from their project: `benchmarks/runner`)."""
-    return rel.suffix in _KEEP and not _SKIP_DIRS & set(rel.parts) and rel.name not in _DERIVED and path.stat().st_size <= LARGE_FILE_BYTES
+    return rel.suffix in SNAPSHOT_SUFFIXES and not _SKIP_DIRS & set(rel.parts) and rel.name not in _DERIVED and path.stat().st_size <= LARGE_FILE_BYTES
 
 
 class SnapshotMixin:
