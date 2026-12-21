@@ -1,0 +1,2136 @@
+{
+  "failures": [
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"baseline_runner.py\", \"evaluator.py\"], \"examples\": [\"PLAN_CRITIC [baseline_runner.py:process_task_linear]: The outline declares `process_task_linear(task) -> dict` (single argument), but the source signature is `process_task_linear(task: dict, rng: random.Random) -> dict` (two arguments). The harness verifies that functions match their declared arity; the evaluator consumer cannot call this function with the outline-guaranteed single argument. Fix: Remove the `rng` parameter from `process_task_linear` so it matches the outline signature `process_task_linear(task) -> dict`. Inside the implementation body, derive a local RNG from the task's `spec_id` (or another deterministic field already present in the task dict) to satisfy the docstring's reproducibility guarantee without requiring an external rng. Change together: [baseline_runner.py:process_task_linear] Change signature from `process_task_linear(task: dict, rng: random.Random) -> dict` to `process_task_linear(task: dict) -> dict`. Update the docstring accordingly: replace \\\"using rng to decide success\\\" with a deterministic strategy derived from task fields (e.g. `spec_id`-seeded `random.Random` created internally)..\", \"PLAN_CRITIC [evaluator.py:run_experiment]: The docstring states that after writing results.csv the function 'calls figures.create_figures to generate comparison plots'. Since create_figures reads results.csv from the workspace root, the file must already be written — but this creates an unnecessary coupling from the entrypoint module to the plots module. The harness calls the plots function after the experiment, so the entrypoint must not call it. Fix: Remove the last sentence of run_experiment's docstring ('After writing results.csv it calls figures.create_figures to generate comparison plots.') — the harness invokes the plots function independently after the experiment finishes.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function's contract requires randomness or reproducibility, derive any needed state (e.g. an RNG) internally from a deterministic value already present in its inputs rather than accepting it as an extra parameter beyond what the outline declares, because the outline fixes arity and adding parameters breaks consumers; when describing a function's behaviour in its docstring, restrict the description to what the function itself does and its direct outputs, never orchestrating calls to other modules that the harness or a consumer invokes independently, because coupling an entrypoint or utility function to downstream steps violates separation of concerns and misleads the coder into unnecessary imports."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"T2\", \"T4\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [task_generator.py > generate_tasks]: The function computes token_budget using the local constant COMPLEXITY_TO_MULTIPLIER (line 20) instead of the unread parameter COMPLEXITY_FACTOR from parameters.py, so the experiment uses a multiplier that the thesis plan does not control via parameters. Fix: Read COMPLEXITY_FACTOR from the parameters module and use it (or\", \"CODE_AUDIT setting_outside_parameters [baseline_runner.py > process_task_linear]: BASELINE_BASE_SUCCESS_RATE (0.9, line 4), BASELINE_COMPLEXITY_PENALTY (0.15, line 5), and BASELINE_QUALITY_BASE (0.85, line 6) are hardcoded as module-level constants and used directly in success/quality calculations rather than read from parameters_module, so the experiment's reported success_rate and quality_score \"], \"roles\": {\"T2\": \"module\", \"T4\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"baseline_runner.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [baseline_runner.py > process_task_linear]: BASELINE_BASE_SUCCESS_RATE (0.9, line 4), BASELINE_COMPLEXITY_PENALTY (0.15, line 5), and BASELINE_QUALITY_BASE (0.85, line 6) are hardcoded as module-level constants and used directly in success/quality calculations rather than read from parameters_module, so the experiment's reported success_rate and quality_score depend on values the thesis cannot control via the central parameter file. Fix: Read the base success rate, complexity penalty, and quality base from the parameters module instead of defining them as local constants in this file. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 6, \"cycle_index\": 8, \"task_id\": \"T4\", \"target_node\": \"baseline_runner.py\"}",
+      "injected_rule": "When implementing a function or module, check the parameters module's interface in the specification for every setting, rate, multiplier, or threshold the code needs, and import and read those values by name instead of defining a module-level constant with a numeric literal as a substitute; a constant you define in the implementing module is invisible to the thesis and will be flagged by the code auditor."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T4\", \"T8\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [baseline_runner.py > run_baseline]: The `seed` parameter is declared in the signature but never used anywhere in the function body; per-task reproducibility relies solely on `spec_id` inside `process_task_linear`. The docstring states 'Two calls with the same tasks list and same seed produce the same result dict', which is technically true but misleading — differ\", \"CODE_AUDIT not_the_planned_method [figures.py > create_figures]: The planned interface specifies that rows with an empty setting key must be treated as aggregate rows and plotted under the label 'overall', but the implementation contains no such logic; rows with an empty or missing setting are simply dropped by pivot_table or left unhandled. Fix: Before grouping, replace empty or NaN values in the\"], \"roles\": {\"T4\": \"module\", \"T8\": \"figures\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 2}, \"figures\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"figures.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [figures.py > create_figures]: The planned interface specifies that rows with an empty setting key must be treated as aggregate rows and plotted under the label 'overall', but the implementation contains no such logic; rows with an empty or missing setting are simply dropped by pivot_table or left unhandled. Fix: Before grouping, replace empty or NaN values in the 'setting' column with the string 'overall' so that aggregate rows appear as a distinct labelled group in the grouped bar chart. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [figures.py > _plot_metric]: In the else-branch (when there is no 'setting' column), the code accesses df[\\\"metric\\\"] and df[\\\"value\\\"] columns which are never referenced anywhere else in the module and are not part of any documented schema; this path will raise a KeyError on a DataFrame that only has the columns the rest of the code expects (method, setting, and metric-named columns). Fix: Either ensure the else-branch operates on the correct columns consistent with the DataFrame structure used elsewhere, or remove the dead branch if the has_setting condition is always expected to be true. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [figures.py > _plot_metric]: The figure dimensions and resolution are hardcoded as local constants (_FIG_WIDTH = 10.0, _FIG_HEIGHT = 6.0, _DPI = 150) at module level instead of being read from the parameters module, which already declares FIGURE_WIDTH, FIGURE_HEIGHT, and FIGURE_DPI as unread parameters. Fix: Read FIGURE_WIDTH, FIGURE_HEIGHT, and FIGURE_DPI from the parameters module and use those values for figsize and dpi instead of the local constants. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 10, \"cycle_index\": 12, \"task_id\": \"T8\", \"target_node\": \"figures.py\"}",
+      "injected_rule": "When implementing a function or filling in a stub, treat the planned interface's docstring and specification as the authoritative source of behaviour: before writing code, identify every behaviour the specification promises (aggregation rules, special-case handling, column conventions) and implement each one explicitly; after writing, re-read the specification line by line and verify that every promised behaviour has a corresponding code path, because the tests verify what they check and the code auditor verifies what the plan promised — passing tests do not mean the plan is fulfilled."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"document\", \"occurrences\": 2, \"tasks\": [\"T10\", \"T11\"], \"examples\": [\"\\\\ref_ast{file:symbol}: File 'file' does not exist This is a placeholder copied from the instructions, not a pointer: choose a real target from 'available_ast_symbols'.\", \"\\\\ref_ast{file:symbol}: File 'file' does not exist This is a placeholder copied from the instructions, not a pointer: choose a real target from 'available_ast_symbols'.\"], \"roles\": {\"T10\": \"introduction\", \"T11\": \"literature\"}, \"role_record\": {\"introduction\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}, \"literature\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"adk/workspace/thesis.md\", \"failed_agent\": \"seed_writer\", \"issues\": [\"\\\\ref_ast{file:symbol}: File 'file' does not exist This is a placeholder copied from the instructions, not a pointer: choose a real target from 'available_ast_symbols'.\", \"\\\\ref_ast{config.py:...}: File 'config.py' does not exist\", \"\\\\ref_ast{config.py:CONST}: File 'config.py' does not exist Closest existing targets: adk/workspace/config.py:EPSILON.\"]}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 4, \"cycle_index\": 24, \"task_id\": \"T11\", \"target_node\": \"adk/workspace/thesis.md\"}",
+      "injected_rule": "When you write a pointer, copy its target verbatim from a target listed in the payload, because the payload is the only source of valid names; a name that appears in an example or template inside your instructions is a shape to follow, never a value to type."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"baseline_runner.py\", \"task_generator.py\"], \"examples\": [\"PLAN_CRITIC [baseline_runner.py:process_task_linear]: The docstring references 'COMPLEXITY_TO_MULTIPLIER[task[\\\"complexity\\\"]]' but the interface only imports 'random' and 'parameters'. No import or module-level constant provides COMPLEXITY_TO_MULTIPLIER in baseline_runner.py. The constant lives in task_generator.py, so the body would raise NameError. Moreover, importing from task_generator would violate the stated dependency direction for a helper constant. Fix: Add a module-level constant COMPLEXITY_TO_MULTIPLIER: dict[str, int] = {'low': 1, 'medium': 2, 'high': 3} to baseline_runner.py, mirroring the same mapping already present in task_generator.py.\", \"PLAN_CRITIC [task_generator.py:COMPLEXITY_TO_MULTIPLIER]: COMPLEXITY_TO_MULTIPLIER is initialized as an empty dict (`_complexity_multiplier_map: dict[str, int] = {}`) and never populated with keys from COMPLEXITY_LEVELS. The docstring of generate_tasks and generate_task both specify `token_budget = int(BASE_TOKEN_BUDGET * COMPLEXITY_TO_MULTIPLIER[complexity] * …)` — any lookup with a complexity string (e.g. 'low') raises KeyError at runtime, making the entire experiment impossible. Fix: Populate COMPLEXITY_TO_MULTIPLIER with integer values mapping each level in COMPLEXITY_LEVELS ('low', 'medium', 'high') to an appropriate multiplier (e.g. 1, 2, 3) consistent with the task-size multiplier pattern already used in TASK_SIZE_TO_MULTIPLIER, before it is referenced by generate_tasks or generate_task.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module declares a constant that its docstrings reference in a formula or lookup, verify that the constant is either fully populated with all required keys at declaration or is explicitly imported from a dependency that owns it, and when the same conceptual mapping is needed by multiple modules, define it in the module that logically owns it and have others import it rather than duplicating it, because docstrings that describe a computation depending on an unpopulated or missing constant are a contract gap that propagates NameError or KeyError to every consumer."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"author\", \"occurrences\": 8, \"tasks\": [\"thesis.md#ch1\", \"thesis.md#ch2\", \"thesis.md#ch3\", \"thesis.md#ch4\", \"thesis.md#ch4.2\", \"thesis.md#ch5\", \"thesis.md#ch5.1\", \"thesis.md#ch6\"], \"examples\": [\"Autor wskazuje na brak odniesień do hipergrafu i samoewolucji: \\\"nie zauważyłeś że ten super projekt jest o zastosowaniu hipergrafu i samoewolucji? nie pomyślałeś o tym, że nigdzie za bardzo nic o tym nie ma\\\".\", \"Autor: \\\"nie zauważyłeś że ten super projekt jest o zastosowaniu hipergrafu i samoewolucji?\\\" — hypergraf i samoewolucja są zbyt pobieżnie wprowadzone we wstępie.\", \"Autor: \\\"nie zauważyłeś że ten super projekt jest o zastosowaniu hipergrafu i samoewolucji?\\\" — podsumowanie nie odnosi się dostatecznie do tych dwóch wątków.\"], \"roles\": {\"thesis.md#ch2\": \"literature\", \"thesis.md#ch3\": \"method\", \"thesis.md#ch1\": \"introduction\", \"thesis.md#ch6\": \"conclusions\", \"thesis.md#ch4\": \"method\", \"thesis.md#ch5\": \"experiments\", \"thesis.md#ch4.2\": \"method\", \"thesis.md#ch5.1\": \"experiments\"}, \"role_record\": {\"introduction\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 6}, \"literature\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 6}, \"method\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 12}, \"experiments\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 6}, \"conclusions\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 5}}}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 8, \"cycle_index\": 8, \"source\": \"author_review\"}",
+      "injected_rule": "When the project's user prompt or research direction names specific core concepts or mechanisms, develop and elaborate them substantively in every chapter, because the thesis as a whole must make those concepts a recognisable through-line — introduction, literature review, method, experiments and conclusions — rather than treating them as background or mentioning them only in passing."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"author\", \"occurrences\": 4, \"tasks\": [\"thesis.md#ch1\", \"thesis.md#ch2\", \"thesis.md#ch3\", \"thesis.md#ch5\"], \"examples\": [\"Autor pisze: «nie widzę nigdzie żadnych odwołań oraz porównania się do istniejących projektów, boli mnie to». Rozdział 2 (Prace pokrewne) nie zawiera odwołań do konkretnych istniejących projektów ani porównania z nimi.\", \"Autor pisze: «nie widzę nigdzie żadnych odwołań oraz porównania się do istniejących projektów, boli mnie to». Rozdział 1 (Wprowadzenie) nie odnosi się do istniejących projektów w kontekście i motywacji.\", \"Autor pisze: «nie widzę nigdzie żadnych odwołań oraz porównania się do istniejących projektów, boli mnie to». Architektura opisana w rozdziale 3 nie jest osadzona w kontekście istniejących rozwiązań ani nie odnosi się do nich.\"], \"roles\": {\"thesis.md#ch2\": \"literature\", \"thesis.md#ch1\": \"introduction\", \"thesis.md#ch3\": \"method\", \"thesis.md#ch5\": \"experiments\"}, \"role_record\": {\"introduction\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 8}, \"literature\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 8}, \"method\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 17}, \"experiments\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 6}, \"conclusions\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 5}}}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"author_review\"}",
+      "injected_rule": "When writing any chapter, consistently cite existing projects and solutions from the supplied papers and state-of-the-art inputs to build comparisons and context, because every chapter must be anchored to the existing body of work, not only the literature chapter."
+    },
+    {
+      "agent": "seed_writer",
+      "context": "{\"pattern\": {\"category\": \"author\", \"occurrences\": 4, \"tasks\": [\"thesis.md#ch2\", \"thesis.md#ch3\", \"thesis.md#ch4\", \"thesis.md#ch5\"], \"examples\": [\"Autor: \\\"po co piszesz runner benchmarku jak masz ich wyniki w workspace? wystarczy napisać sobie jakieś rzeczy do analizy i tyle\\\" — sekcja 5.1 (Protokół eksperymentu) opisuje uruchamianie benchmarków zamiast analizy gotowych danych.\", \"Autor: \\\"nie ma pdf, nie wiem czemu piszemy skrypty do uruchamiania skoro mamy logi i wyniki benchmarków w workspace\\\" — sekcja 5.1/5.2 opisuje uruchamianie zamiast analizy istniejących danych i brak PDF-a.\", \"Autor: \\\"po co piszesz runner benchmarku jak masz ich wyniki w workspace? wystarczy napisać sobie jakieś rzeczy do analizy i tyle\\\" — rozdział 4 (Implementacja algorytmiczna) prawdopodobnie opisuje moduły runnerów benchmarkowych zamiast koncentrować się na tym, co jest w workspace.\"], \"roles\": {\"thesis.md#ch5\": \"experiments\", \"thesis.md#ch4\": \"method\", \"thesis.md#ch3\": \"method\", \"thesis.md#ch2\": \"literature\"}, \"role_record\": {\"introduction\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 10}, \"literature\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 10}, \"method\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 22}, \"experiments\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 12}, \"conclusions\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 8}}}, \"failed_agent\": \"seed_writer\", \"agent_failure_count\": 8, \"cycle_index\": 8, \"source\": \"author_review\"}",
+      "injected_rule": "When benchmark results, logs, or measurement data already exist in the workspace, describe the analysis of those existing results and their interpretation, never the process of running or re-running the benchmarks, because the thesis presents what was measured and what the numbers show, not the tooling used to execute the experiments."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "baseline_runner.py"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluator.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "baseline_runner.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "task_generator.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "task_generator.py"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_coder",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_6"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_7"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_8"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_8"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_8"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_9"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_9"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_9"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_10"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D1_11"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 74,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_2"
+    },
+    {
+      "cycle": 75,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 76,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 77,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 78,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 79,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 80,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 81,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 82,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 83,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 84,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 85,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 86,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 87,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 88,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 89,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_7"
+    },
+    {
+      "cycle": 90,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 91,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 92,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 93,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 94,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 95,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 96,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 97,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 98,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_1_AGAIN"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_1_AGAIN"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_1_AGAIN"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_2"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_2"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_2"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_2_AGAIN"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_2_AGAIN"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_2_AGAIN"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_3"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_3"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_3"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_3_AGAIN"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_3_AGAIN"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_3_AGAIN"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_4"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_4"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_4"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_4_AGAIN"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_4_AGAIN"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_4_AGAIN"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_5"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_5"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_5"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_5_AGAIN"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_5_AGAIN"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_6"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_6"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_6"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_6_AGAIN"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_6_AGAIN"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_6_AGAIN"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R5_2"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_3"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_3"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_4"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_4"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_4"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_5"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_5"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_5"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_6"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_6"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_6"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_7"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_7"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_7"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch3"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch1"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch6"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch4"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch5"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch4.2"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch5.1"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_1"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_1"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_1_AGAIN"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_1_AGAIN"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P2_2"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_2"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_2"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_2_AGAIN"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_2_AGAIN"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_3"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_3"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_3"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_3_AGAIN"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_3_AGAIN"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_3_AGAIN"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4_AGAIN"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4_AGAIN"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_5"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_5"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_5"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch1"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch3"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch5"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_1"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_1_AGAIN"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_1_AGAIN"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_2"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_2"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_2"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_2_AGAIN"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_2_AGAIN"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_2_AGAIN"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_3"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_3"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_3"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_3_AGAIN"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_3_AGAIN"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_3_AGAIN"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P1_4"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_4"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P1_4"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_4_AGAIN"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_4_AGAIN"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P1_4_AGAIN"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_5_AGAIN"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_5_AGAIN"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_5_AGAIN"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6_AGAIN"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6_AGAIN"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_7"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_7"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_7_AGAIN"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_7_AGAIN"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_8"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_8"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_8"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_8_AGAIN"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_8_AGAIN"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_9"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_9"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_9_AGAIN"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_9_AGAIN"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_9_AGAIN"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_8"
+    },
+    {
+      "cycle": 67,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R5_8"
+    },
+    {
+      "cycle": 68,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "R6_2"
+    },
+    {
+      "cycle": 69,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 70,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 71,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 72,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R6_4"
+    },
+    {
+      "cycle": 73,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R6_4"
+    },
+    {
+      "cycle": 74,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R6_4"
+    },
+    {
+      "cycle": 75,
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "R6_5"
+    },
+    {
+      "cycle": 76,
+      "agent": "seed_coder",
+      "category": "audit:swallowed_error",
+      "task_id": "R6_5"
+    },
+    {
+      "cycle": 77,
+      "agent": "seed_coder",
+      "category": "audit:swallowed_error",
+      "task_id": "R6_5"
+    },
+    {
+      "cycle": 78,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_7"
+    },
+    {
+      "cycle": 79,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_7"
+    },
+    {
+      "cycle": 80,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_7"
+    },
+    {
+      "cycle": 81,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R6_8"
+    },
+    {
+      "cycle": 82,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R6_8"
+    },
+    {
+      "cycle": 83,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "R6_8"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch5"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch4"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch3"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_writer",
+      "category": "author",
+      "task_id": "thesis.md#ch2"
+    },
+    {
+      "cycle": 84,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_1"
+    },
+    {
+      "cycle": 85,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_1"
+    },
+    {
+      "cycle": 86,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_1_AGAIN"
+    },
+    {
+      "cycle": 87,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_1_AGAIN"
+    },
+    {
+      "cycle": 88,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_2"
+    },
+    {
+      "cycle": 89,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P2_2"
+    },
+    {
+      "cycle": 90,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_2"
+    },
+    {
+      "cycle": 91,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "P2_2_AGAIN"
+    },
+    {
+      "cycle": 92,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_2_AGAIN"
+    },
+    {
+      "cycle": 93,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_2_AGAIN"
+    },
+    {
+      "cycle": 94,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_3"
+    },
+    {
+      "cycle": 95,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_3"
+    },
+    {
+      "cycle": 96,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_3"
+    },
+    {
+      "cycle": 97,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "P2_3_AGAIN"
+    },
+    {
+      "cycle": 98,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_3_AGAIN"
+    },
+    {
+      "cycle": 99,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_3_AGAIN"
+    },
+    {
+      "cycle": 100,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4"
+    },
+    {
+      "cycle": 101,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4"
+    },
+    {
+      "cycle": 102,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4_AGAIN"
+    },
+    {
+      "cycle": 103,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4_AGAIN"
+    },
+    {
+      "cycle": 104,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_4_AGAIN"
+    },
+    {
+      "cycle": 105,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_5"
+    },
+    {
+      "cycle": 106,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_5"
+    },
+    {
+      "cycle": 107,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_5_AGAIN"
+    },
+    {
+      "cycle": 108,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_5_AGAIN"
+    },
+    {
+      "cycle": 109,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6"
+    },
+    {
+      "cycle": 110,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6"
+    },
+    {
+      "cycle": 111,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6"
+    },
+    {
+      "cycle": 112,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6_AGAIN"
+    },
+    {
+      "cycle": 113,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6_AGAIN"
+    },
+    {
+      "cycle": 114,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_6_AGAIN"
+    },
+    {
+      "cycle": 115,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_7"
+    },
+    {
+      "cycle": 116,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_7"
+    },
+    {
+      "cycle": 117,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_7_AGAIN"
+    },
+    {
+      "cycle": 118,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "P2_7_AGAIN"
+    },
+    {
+      "cycle": 119,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_9"
+    },
+    {
+      "cycle": 120,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_9"
+    },
+    {
+      "cycle": 121,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_9"
+    },
+    {
+      "cycle": 122,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_10"
+    },
+    {
+      "cycle": 123,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_10"
+    },
+    {
+      "cycle": 124,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_10"
+    },
+    {
+      "cycle": 125,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_11"
+    },
+    {
+      "cycle": 126,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_11"
+    },
+    {
+      "cycle": 127,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_11"
+    },
+    {
+      "cycle": 128,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_12"
+    },
+    {
+      "cycle": 129,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_12"
+    },
+    {
+      "cycle": 130,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_12"
+    },
+    {
+      "cycle": 131,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_13"
+    },
+    {
+      "cycle": 132,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_13"
+    },
+    {
+      "cycle": 133,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_14"
+    },
+    {
+      "cycle": 134,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_14"
+    },
+    {
+      "cycle": 135,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_15"
+    },
+    {
+      "cycle": 136,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_15"
+    },
+    {
+      "cycle": 137,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_15"
+    },
+    {
+      "cycle": 138,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_16"
+    },
+    {
+      "cycle": 139,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_16"
+    },
+    {
+      "cycle": 140,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_16"
+    },
+    {
+      "cycle": 141,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_17"
+    },
+    {
+      "cycle": 142,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_17"
+    },
+    {
+      "cycle": 143,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_17"
+    },
+    {
+      "cycle": 144,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_18"
+    },
+    {
+      "cycle": 145,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_18"
+    },
+    {
+      "cycle": 146,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_18"
+    },
+    {
+      "cycle": 147,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_19"
+    },
+    {
+      "cycle": 148,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_19"
+    },
+    {
+      "cycle": 149,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_20"
+    },
+    {
+      "cycle": 150,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_20"
+    },
+    {
+      "cycle": 151,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_20"
+    },
+    {
+      "cycle": 152,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_21"
+    },
+    {
+      "cycle": 153,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_21"
+    },
+    {
+      "cycle": 154,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_21"
+    },
+    {
+      "cycle": 155,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_22"
+    },
+    {
+      "cycle": 156,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_22"
+    },
+    {
+      "cycle": 157,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_23"
+    },
+    {
+      "cycle": 158,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_23"
+    },
+    {
+      "cycle": 159,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_23"
+    },
+    {
+      "cycle": 160,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_24"
+    },
+    {
+      "cycle": 161,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_24"
+    },
+    {
+      "cycle": 162,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_25"
+    },
+    {
+      "cycle": 163,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_25"
+    },
+    {
+      "cycle": 164,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "R6_25"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "plan_module",
+      "rule": "When a function's contract requires randomness or reproducibility, derive any needed state (e.g. an RNG) internally from a deterministic value already present in its inputs rather than accepting it as an extra parameter beyond what the outline declares, because the outline fixes arity and adding parameters breaks consumers; when describing a function's behaviour in its docstring, restrict the description to what the function itself does and its direct outputs, never orchestrating calls to other modules that the harness or a consumer invokes independently, because coupling an entrypoint or utility function to downstream steps violates separation of concerns and misleads the coder into unnecessary imports.",
+      "category": "critic",
+      "cycle": 2
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When implementing a function or module, check the parameters module's interface in the specification for every setting, rate, multiplier, or threshold the code needs, and import and read those values by name instead of defining a module-level constant with a numeric literal as a substitute; a constant you define in the implementing module is invisible to the thesis and will be flagged by the code auditor.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 8
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When implementing a function or filling in a stub, treat the planned interface's docstring and specification as the authoritative source of behaviour: before writing code, identify every behaviour the specification promises (aggregation rules, special-case handling, column conventions) and implement each one explicitly; after writing, re-read the specification line by line and verify that every promised behaviour has a corresponding code path, because the tests verify what they check and the code auditor verifies what the plan promised — passing tests do not mean the plan is fulfilled.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 12
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When you write a pointer, copy its target verbatim from a target listed in the payload, because the payload is the only source of valid names; a name that appears in an example or template inside your instructions is a shape to follow, never a value to type.",
+      "category": "document",
+      "cycle": 24
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a module declares a constant that its docstrings reference in a formula or lookup, verify that the constant is either fully populated with all required keys at declaration or is explicitly imported from a dependency that owns it, and when the same conceptual mapping is needed by multiple modules, define it in the module that logically owns it and have others import it rather than duplicating it, because docstrings that describe a computation depending on an unpopulated or missing constant are a contract gap that propagates NameError or KeyError to every consumer.",
+      "category": "critic",
+      "cycle": 4
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When the project's user prompt or research direction names specific core concepts or mechanisms, develop and elaborate them substantively in every chapter, because the thesis as a whole must make those concepts a recognisable through-line — introduction, literature review, method, experiments and conclusions — rather than treating them as background or mentioning them only in passing.",
+      "category": "author",
+      "cycle": 8
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When writing any chapter, consistently cite existing projects and solutions from the supplied papers and state-of-the-art inputs to build comparisons and context, because every chapter must be anchored to the existing body of work, not only the literature chapter.",
+      "category": "author",
+      "cycle": 4
+    },
+    {
+      "agent": "seed_writer",
+      "rule": "When benchmark results, logs, or measurement data already exist in the workspace, describe the analysis of those existing results and their interpretation, never the process of running or re-running the benchmarks, because the thesis presents what was measured and what the numbers show, not the tooling used to execute the experiments.",
+      "category": "author",
+      "cycle": 8
+    }
+  ]
+}
