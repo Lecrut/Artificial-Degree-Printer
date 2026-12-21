@@ -160,7 +160,15 @@ def public_api(source: str) -> dict[str, list[str]] | None:
     return api
 
 
-_STUB_KEPT = (ast.Import, ast.ImportFrom, ast.Assign, ast.AnnAssign, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+_STUB_KEPT = (ast.Import, ast.ImportFrom, ast.Assign, ast.AnnAssign, ast.AugAssign, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+# Top-level blocks that build constants (`for level in LEVELS: TABLE[level] = ...`): dropped, they left a constant that
+# reads them failing at import, and so every test on the stubs (2026-12-20: `KeyError: 'low'`, 31 rejected tests).
+_STUB_KEPT_BLOCKS = (ast.For, ast.If, ast.Try, ast.With)
+
+
+def _main_guard(node: ast.stmt) -> bool:
+    """`if __name__ == "__main__":` — runs the program, never part of the interface."""
+    return isinstance(node, ast.If) and "__name__" in {n.id for n in ast.walk(node.test) if isinstance(n, ast.Name)}
 
 
 def _stub_body(func: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
@@ -200,7 +208,8 @@ def stub_source(source: str) -> str | None:
     """The interface of a module with every function and method body replaced by its docstring and
     `raise NotImplementedError` (U2, 2026-11-15: the "skeleton" of a small model had 0 such bodies and 9 half
     implementations with bugs, which then became the code every later task patched). Imports, constants and
-    class attributes stay; other top-level statements are dropped. None when the source does not parse."""
+    class attributes stay, and so do the top-level blocks that build them (`_STUB_KEPT_BLOCKS`); other top-level
+    statements (a call, the `__main__` guard) are dropped. None when the source does not parse."""
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
@@ -208,6 +217,9 @@ def stub_source(source: str) -> str | None:
     doc = ast.get_docstring(tree, clean=False)
     body: list[ast.stmt] = [ast.Expr(ast.Constant(doc))] if doc is not None else []
     for node in tree.body:
+        if isinstance(node, _STUB_KEPT_BLOCKS) and not _main_guard(node):
+            body.append(node)
+            continue
         if not isinstance(node, _STUB_KEPT):
             continue
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import json
 import os
 import shutil
 import tempfile
@@ -35,14 +37,49 @@ from adk.tools.verification.test_runner import BUILTIN_VERIFICATION_MODULES  # n
 
 matplotlib.use("Agg")
 
-
+SUMMARY_FILE: str = "benchmark_summary.json"
+SUMMARY_PDF_FILE: str = "adk_benchmark_summary.pdf"
 
 
 def _declared_entrypoint(blueprint_path: Path, key: str = "entrypoint") -> str | None:
-    """The plan's `path.py:function` under `key` (`entrypoint`, `plots`), or None when the run stopped before a plan
-    was written or the plan declares none."""
+    """The plan's `path.py:function` under `key`, or None when the run stopped before a plan was written."""
     blueprint = read_json_state(blueprint_path) if blueprint_path.exists() else {}
     return str(blueprint.get(key) or "") or None if isinstance(blueprint, dict) else None
+
+
+def load_workspace_results(workspace_dir: str | Path) -> list[dict[str, str]]:
+    """Read rows from results.csv in the given workspace directory."""
+    csv_path = Path(workspace_dir) / RESULTS_FILE
+    if not csv_path.exists():
+        return []
+    with open(csv_path, encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def load_benchmark_summary(benchmarks_dir: str | Path) -> dict[str, Any]:
+    """Read benchmark_summary.json from the benchmarks directory."""
+    path = Path(benchmarks_dir) / SUMMARY_FILE
+    if not path.exists():
+        return {}
+    return read_json_or(path, {})
+
+
+def read_existing_task_results(benchmarks_dir: str | Path, task_slug: str) -> dict[str, Any]:
+    """Read the summary entry and results.csv for one already-completed benchmark task."""
+    task_dir = Path(benchmarks_dir) / task_slug
+    summary = load_benchmark_summary(benchmarks_dir)
+    tasks: list[dict[str, Any]] = summary.get("tasks", []) if isinstance(summary, dict) else []
+    task_entry: dict[str, Any] | None = None
+    for t in tasks:
+        if isinstance(t, dict) and t.get("task_id") == task_slug:
+            task_entry = t
+            break
+    return {
+        "task_id": task_slug,
+        "summary_entry": task_entry,
+        "results": load_workspace_results(task_dir),
+        "task_dir_exists": task_dir.exists(),
+    }
 
 
 def _prepare_evolved_adk_sandbox(base_adk_root: Path, sandbox_root: Path, reset: bool = False) -> Path:
@@ -53,13 +90,10 @@ def _prepare_evolved_adk_sandbox(base_adk_root: Path, sandbox_root: Path, reset:
     sandbox_root.mkdir(parents=True, exist_ok=True)
     if not (sandbox_root / "state").exists():
         shutil.copytree(base_adk_root / "state", sandbox_root / "state")
-        # Run logs start empty: the repository copies of these files carry entries from earlier runs and tests.
         reset_runtime_state(sandbox_root / "state")
     if not (sandbox_root / "agents").exists():
         shutil.copytree(base_adk_root / "agents", sandbox_root / "agents")
-    
-    # Always refresh tools from base_adk_root so fixes in publishers/templates are never stale
-    # Over the existing folder, not instead of it: a validator the run promoted (CREATE_TOOL) lives there (§XXXVIII.6).
+
     shutil.copytree(base_adk_root / "tools", sandbox_root / "tools", dirs_exist_ok=True)
     (sandbox_root / "workspace").mkdir(parents=True, exist_ok=True)
     return sandbox_root
@@ -99,7 +133,6 @@ def _render_master_benchmark_summary_pdf(summary_data: dict[str, Any], output_pd
             ha="center",
         )
 
-        # Summary Table
         if tasks_res:
             tbl_ax = fig.add_axes([0.06, 0.64, 0.88, 0.22])
             tbl_ax.axis("off")
@@ -144,7 +177,6 @@ def _render_master_benchmark_summary_pdf(summary_data: dict[str, Any], output_pd
                 else:
                     cell.set_facecolor("#f8fafc" if r_idx % 2 == 1 else "#eff6ff")
 
-            # Bar chart of timings & agent expansion
             chart_ax1 = fig.add_axes([0.10, 0.34, 0.36, 0.24])
             labels = [r["task_id"].split("_", 1)[1] for r in tasks_res]
             adk_times = [r["timings_ms"]["adk_orchestrator_ms"] for r in tasks_res]
@@ -169,7 +201,6 @@ def _render_master_benchmark_summary_pdf(summary_data: dict[str, Any], output_pd
             chart_ax2.legend(fontsize=7)
             chart_ax2.grid(True, linestyle="--", alpha=0.4)
 
-        # Instructions box at bottom
         ax.add_patch(plt.Rectangle((0.06, 0.05), 0.88, 0.23, facecolor="#f1f5f9", edgecolor="#94a3b8", linewidth=1.0))
         ax.text(
             0.08,
@@ -182,7 +213,7 @@ def _render_master_benchmark_summary_pdf(summary_data: dict[str, Any], output_pd
             va="top",
         )
         cmd_lines = [
-            f"• [{r['task_id']}]:\n"
+            f"• [{r['task_id']}]\n"
             f"    Kod + testy:  python {r['artifacts'].get('runner_script', '(brak — publikacja nieudana)')}\n"
             f"    Plik PDF:     {r['artifacts'].get('pdf_path', '(brak — publikacja nieudana)')}"
             for r in tasks_res
@@ -196,8 +227,7 @@ def _render_master_benchmark_summary_pdf(summary_data: dict[str, Any], output_pd
 
 
 def _earlier_tasks(summary_path: Path) -> list[dict[str, Any]]:
-    """The tasks of the summary already on disk: a run of one task (a resume) wrote a summary of that task alone, and
-    the other tasks of the benchmark vanished from it (7.12: 01 was gone after 02 was resumed)."""
+    """The tasks of the summary already on disk."""
     summary = read_json_or(summary_path, {})
     tasks = summary.get("tasks") if isinstance(summary, dict) else None
     return [t for t in tasks or [] if isinstance(t, dict) and t.get("task_id")]
@@ -217,16 +247,14 @@ def run_benchmark_suite(
 ) -> dict[str, Any]:
     """Run the self-expanding ADK benchmark suite, producing runnable code, LaTeX, HTML, and PDFs per task.
 
-    `simulate_agents(task_id)` (e.g. `adk.mocks.install_simulated_agents`) installs simulated agents before each task;
-    without it the provider's model answers. The suite itself never knows which.
+    Tasks whose results already exist in the workspace (benchmark_summary.json + results.csv)
+    are skipped unless resume_from is set. New tasks are orchestrated normally.
 
-    `resume_from` (one task only): a sandbox or result folder of an earlier run (`adk.benchmarks.resume`); the task
-    continues from its state instead of planning from scratch. `author_feedback` (with `resume_from`): a folder with the
-    author's edited LaTeX and notes (`run/pause.FEEDBACK_*`), taken in as the run resumes.
-
-    `specs` replaces `task_keys` with tasks that are not in the suite (an experiment, `benchmarks/experiment`).
-    `ask_human`: the author answers in the viewer: the interviewer's questions before planning, the research direction,
-    a contradiction the evolution architect finds, and the promotor gates."""
+    `simulate_agents(task_id)` installs simulated agents before each task.
+    `resume_from`: a sandbox or result folder of an earlier run; the task continues from its state.
+    `author_feedback` (with `resume_from`): folder with the author's edited LaTeX and notes.
+    `specs` replaces `task_keys` with tasks that are not in the suite.
+    `ask_human`: the author answers in the viewer."""
     base_adk = Path(adk_root).resolve() if adk_root else Path(__file__).resolve().parent.parent
     bench_out_root = (
         Path(output_root).resolve()
@@ -244,8 +272,8 @@ def run_benchmark_suite(
     staged_resume: Path | None = None
     if resume_from is not None:
         if len(specs or task_keys or []) != 1:
-            raise ValueError("resume_from needs exactly one task (a benchmark task or an experiment)")
-        staged_resume = stage_source(resume_from)  # the sandbox is wiped below, and the source may be it
+            raise ValueError("resume_from needs exactly one task")
+        staged_resume = stage_source(resume_from)
 
     selected_specs: list[BenchmarkTaskSpec] = specs or (
         [get_benchmark_task(k) for k in task_keys]
@@ -255,16 +283,39 @@ def run_benchmark_suite(
 
     suite_start = time.perf_counter()
     results_per_task: list[dict[str, Any]] = []
-    earlier = _earlier_tasks(bench_out_root / "benchmark_summary.json")
+    earlier = _earlier_tasks(bench_out_root / SUMMARY_FILE)
 
     def summary_tasks() -> list[dict[str, Any]]:
         ran = {t["task_id"] for t in results_per_task}
         return [t for t in earlier if t["task_id"] not in ran] + results_per_task
+
     override_tpl, override_type = parse_template_flag(template_override)
     interrupted = False
 
     try:
         for spec in selected_specs:
+            # Skip tasks whose results are already in the workspace
+            existing_task_dir = bench_out_root / spec.slug
+            existing_summary = read_json_or(bench_out_root / SUMMARY_FILE, {})
+            existing_tasks: list[dict[str, Any]] = existing_summary.get("tasks", []) if isinstance(existing_summary, dict) else []
+            already_done = any(
+                t.get("task_id") == spec.task_id
+                and t.get("orchestrator_status") == "COMPLETED"
+                and (existing_task_dir / RESULTS_FILE).exists()
+                for t in existing_tasks
+                if isinstance(t, dict)
+            )
+            if already_done and resume_from is None:
+                print(
+                    f"--- POMIJANIE [{spec.task_id}]: wyniki już istnieją w {existing_task_dir}",
+                    flush=True,
+                )
+                for t in existing_tasks:
+                    if isinstance(t, dict) and t.get("task_id") == spec.task_id:
+                        results_per_task.append(t)
+                        break
+                continue
+
             t_start = time.perf_counter()
             reset_llm_telemetry()
 
@@ -290,7 +341,6 @@ def run_benchmark_suite(
             )
             print("=" * 80, flush=True)
 
-            # A fresh, isolated sandbox per task: workspace, hypergraph, agents, failure ledger and evolution history.
             evolved_adk_dir = _prepare_evolved_adk_sandbox(
                 base_adk_root=base_adk,
                 sandbox_root=sandbox_parent / spec.task_id,
@@ -300,18 +350,12 @@ def run_benchmark_suite(
                 restored = restore_run_state(staged_resume, evolved_adk_dir)
                 continue_llm_steps_after(int(restored["last_step"]))
                 print(f"    WZNOWIENIE ze stanu ({restored['kind']}): {restored['files']} plików w przestrzeni roboczej", flush=True)
-            # Who runs this sandbox, before the interview: a run waiting on the author's answer writes nothing for
-            # minutes, and without its PID the viewer took it for dead (`runEndMarker.markDeadRun`) once it lost the
-            # process (a viewer restart) and wrote it a false RUN_END STOPPED.
             (evolved_adk_dir / "state").mkdir(parents=True, exist_ok=True)
             (evolved_adk_dir / "state" / "harness.pid").write_text(str(os.getpid()), encoding="utf-8")
             sandbox_ws = evolved_adk_dir / "workspace"
-            # Live per-task logs (harness_process.log, agent_trace.jsonl) in the task's own logs/ folder; it is
-            # copied to benchmarks/<slug>/logs/ with the workspace and survives a run that dies mid-task.
             task_logger = set_process_log_dir(sandbox_ws / "logs")
             print(f"    Logi zadania (na żywo): {task_logger.text_log_path}", flush=True)
 
-            # Seed brownfield initial workspace files if task_type == "evolution"
             for rel_f, init_content in ((spec.initial_workspace_files or {}) if staged_resume is None else {}).items():
                 init_p = sandbox_ws / rel_f
                 init_p.parent.mkdir(parents=True, exist_ok=True)
@@ -345,22 +389,18 @@ def run_benchmark_suite(
                     resume=Path(resume_from).name if staged_resume is not None else None,
                     author_feedback=Path(author_feedback) if author_feedback and staged_resume is not None else None,
                 )
-            except Exception as exc:  # noqa: BLE001 - a crashed run must still leave a status and its artifacts
+            except Exception as exc:  # noqa: BLE001
                 import traceback
-
                 crash = traceback.format_exc()
                 orch.logger.log_step("ORCHESTRATOR_CRASHED", f"Przebieg przerwany wyjątkiem: {exc}", {"traceback": crash})
                 print(f"  [PRZEBIEG PRZERWANY] {type(exc).__name__}: {exc}", flush=True)
                 orch_res = {"status": "CRASHED", "error": f"{type(exc).__name__}: {exc}", "traceback": crash}
             except ProviderUnavailable as exc:
-                # The model's provider is down: the run stops where it is, with its state, to be resumed later; the
-                # remaining tasks would only wait for the same provider.
                 orch.logger.log_step("ORCHESTRATOR_STOPPED", f"Dostawca modelu niedostępny: {exc}", {})
                 print(f"  [PRZEBIEG WSTRZYMANY] {exc}. Wznów go z tego stanu, gdy dostawca wróci.", flush=True)
                 orch_res = {"status": "STOPPED", "error": f"ProviderUnavailable: {exc}"}
                 interrupted = True
             except KeyboardInterrupt:
-                # Ctrl+C is not an Exception: the 2026-11-13 run ended this way with no status and no summary.
                 orch.logger.log_step("ORCHESTRATOR_INTERRUPTED", "Przebieg przerwany przez użytkownika (Ctrl+C)", {})
                 print("  [PRZEBIEG PRZERWANY PRZEZ UŻYTKOWNIKA] Zapisuję status i artefakty tego zadania...", flush=True)
                 orch_res = {"status": "INTERRUPTED", "error": "KeyboardInterrupt"}
@@ -370,7 +410,6 @@ def run_benchmark_suite(
             adk_elapsed_ms = (time.perf_counter() - adk_t0) * 1000.0
             llm_stats = get_llm_telemetry()
 
-            # Export task-specific LLM prompts and decisions to Markdown and JSONL directly in workspace before copying
             task_interactions = llm_stats.get("interactions", [])
             export_task_llm_interactions(
                 output_dir=sandbox_ws,
@@ -383,14 +422,11 @@ def run_benchmark_suite(
                 sml_model=sml_model,
             )
 
-            # Copy academic_blueprint.json (with literature_recon and table_of_contents) into workspace
             blueprint_src = evolved_adk_dir / "state" / BLUEPRINT_FILE
             if blueprint_src.exists():
                 shutil.copy2(blueprint_src, sandbox_ws / BLUEPRINT_FILE)
 
-            # Copy materialized workspace to its dedicated permanent directory: benchmarks/<slug>/
             task_dest_dir = bench_out_root / spec.slug
-            # An experiment's definition lives in its result folder (`benchmarks/experiment`) and outlasts the copy.
             definition = task_dest_dir / DEFINITION_FILE
             kept_definition = definition.read_bytes() if definition.exists() else None
             if task_dest_dir.exists():
@@ -399,13 +435,11 @@ def run_benchmark_suite(
             if kept_definition is not None:
                 definition.write_bytes(kept_definition)
 
-            # Snapshot the exact evolved ADK state (agents + state) for THIS specific benchmark
             task_adk_dest = task_dest_dir / "evolved_adk"
             task_adk_dest.mkdir(parents=True, exist_ok=True)
             shutil.copytree(evolved_adk_dir / "agents", task_adk_dest / "agents", dirs_exist_ok=True)
             shutil.copytree(evolved_adk_dir / "state", task_adk_dest / "state", dirs_exist_ok=True)
 
-            # Inspect ADK evolution state after this task
             evo_hist = read_json_state(evolved_adk_dir / "state" / "evolution_history.json").get("events", [])
             new_events = [e.get("type", "UNKNOWN") for e in evo_hist]
 
@@ -434,11 +468,8 @@ def run_benchmark_suite(
                     entrypoint=_declared_entrypoint(evolved_adk_dir / "state" / BLUEPRINT_FILE),
                     plots=_declared_entrypoint(evolved_adk_dir / "state" / BLUEPRINT_FILE, "plots"),
                 )
-            except Exception as exc:  # noqa: BLE001 - one task's publishing must not end the whole suite
-                # 2026-11-15: a malformed thesis pointer crashed publishing and took the whole suite with it,
-                # without a summary. The task gets the error in its result; the next task still runs.
+            except Exception as exc:  # noqa: BLE001
                 import traceback
-
                 pub_res = {"publish_error": f"{type(exc).__name__}: {exc}", "publish_traceback": traceback.format_exc()}
                 print(f"  [PUBLIKACJA NIEUDANA] {type(exc).__name__}: {exc}", flush=True)
                 if orch_res.get("status") == "COMPLETED":
@@ -458,7 +489,6 @@ def run_benchmark_suite(
                     "orchestrator_status": orch_res["status"],
                     "orchestrator_error": orch_res.get("error"),
                     "finished_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                    # A resumed task's numbers cover this run only: the run it continued was not counted here.
                     "resumed_from": str(resume_from) if staged_resume is not None else None,
                     "replan_count": orch_res.get("replan_count", 0),
                     "architecture_cycles": arch_cycles,
@@ -494,10 +524,8 @@ def run_benchmark_suite(
                     },
                 }
             )
-            # A partial summary after every task: on 2026-11-14 the third task hung, the process was ended and the
-            # finished results of the first two were lost because the summary was written only at the very end.
             write_json_state(
-                bench_out_root / "benchmark_summary.json",
+                bench_out_root / SUMMARY_FILE,
                 {"status": "IN_PROGRESS", "provider": resolved_provider, "sml_model": sml_model,
                  "lrm_model": lrm_model, "tasks": summary_tasks()},
             )
@@ -528,12 +556,12 @@ def run_benchmark_suite(
         "tasks": tasks,
     }
 
-    summary_json_path = bench_out_root / "benchmark_summary.json"
+    summary_json_path = bench_out_root / SUMMARY_FILE
     write_json_state(summary_json_path, summary_payload)
 
     master_pdf_path = _render_master_benchmark_summary_pdf(
         summary_payload,
-        bench_out_root / "adk_benchmark_summary.pdf",
+        bench_out_root / SUMMARY_PDF_FILE,
     )
     summary_payload["master_summary_pdf"] = str(master_pdf_path)
     summary_payload["summary_json"] = str(summary_json_path)

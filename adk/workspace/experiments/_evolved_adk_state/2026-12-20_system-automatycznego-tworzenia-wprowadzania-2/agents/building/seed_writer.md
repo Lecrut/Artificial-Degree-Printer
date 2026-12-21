@@ -130,5 +130,3 @@ For role `conclusions` the answer also carries `abstract` — inside the same ob
 ```
 
 ## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When writing any chapter, consistently cite existing projects and solutions from the supplied papers and state-of-the-art inputs to build comparisons and context, because every chapter must be anchored to the existing body of work, not only the literature chapter.
-- **RULE**: When benchmark results, logs, or measurement data already exist in the workspace, describe the analysis of those existing results and their interpretation, never the process of running or re-running the benchmarks, because the thesis presents what was measured and what the numbers show, not the tooling used to execute the experiments.

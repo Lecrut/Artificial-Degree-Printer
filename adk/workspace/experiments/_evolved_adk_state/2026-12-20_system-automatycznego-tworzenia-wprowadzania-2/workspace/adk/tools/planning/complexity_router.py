@@ -1,9 +1,16 @@
 from __future__ import annotations
 from adk.core.models import ModelTier, forced_tier
 BENCHMARK_FORCE_TIER_DOC = 'Documentation: HARNESS_FORCE_TIER defaults to LRM, so in benchmark runs all calls go to one model and tier routing is effectively disabled. The routing logic is preserved for future use when multi-tier execution is re-enabled.'
-ESCALATE_TO_LRM_AFTER: int = 2
-DOC_ESCALATE_TO_LRM_AFTER: int = 3
-MECHANICAL_ESCALATE_TO_LRM_AFTER: int = 4
+
+_ESCALATE_TO_LRM_AFTER: int = 2
+_DOC_ESCALATE_TO_LRM_AFTER: int = 3
+_MECHANICAL_ESCALATE_TO_LRM_AFTER: int = 4
+
+# Public aliases retained for specification compatibility
+ESCALATE_TO_LRM_AFTER: int = _ESCALATE_TO_LRM_AFTER
+DOC_ESCALATE_TO_LRM_AFTER: int = _DOC_ESCALATE_TO_LRM_AFTER
+MECHANICAL_ESCALATE_TO_LRM_AFTER: int = _MECHANICAL_ESCALATE_TO_LRM_AFTER
+
 DOCUMENT_KINDS = ('chapter', 'bib')
 
 def select_model_tier(failures: int=0, *, kind: str | None=None, mechanical: bool=False) -> ModelTier:
@@ -19,8 +26,8 @@ def select_model_tier(failures: int=0, *, kind: str | None=None, mechanical: boo
         return forced
     failures = int(failures)
     if mechanical:
-        return 'LRM' if failures >= MECHANICAL_ESCALATE_TO_LRM_AFTER else 'SML'
-    limit = DOC_ESCALATE_TO_LRM_AFTER if kind in DOCUMENT_KINDS else ESCALATE_TO_LRM_AFTER
+        return 'LRM' if failures >= _MECHANICAL_ESCALATE_TO_LRM_AFTER else 'SML'
+    limit = _DOC_ESCALATE_TO_LRM_AFTER if kind in DOCUMENT_KINDS else _ESCALATE_TO_LRM_AFTER
     return 'LRM' if failures >= limit else 'SML'
 
 def select_planning_tier(agent: str, *, attempt: int=1, has_feedback: bool=False) -> ModelTier:
