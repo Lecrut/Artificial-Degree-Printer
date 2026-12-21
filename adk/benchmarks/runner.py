@@ -200,7 +200,16 @@ def _earlier_tasks(summary_path: Path) -> list[dict[str, Any]]:
     the other tasks of the benchmark vanished from it (7.12: 01 was gone after 02 was resumed)."""
     summary = read_json_or(summary_path, {})
     tasks = summary.get("tasks") if isinstance(summary, dict) else None
-    return [t for t in tasks or [] if isinstance(t, dict) and t.get("task_id")]
+    tasks = [t for t in tasks or [] if isinstance(t, dict) and t.get("task_id")]
+    for t in tasks:  # summaries written before 21.12 still carry every prompt (see _telemetry_counts)
+        (t.get("llm_telemetry") or {}).pop("interactions", None)
+    return tasks
+
+
+def _telemetry_counts(llm_stats: dict[str, Any]) -> dict[str, Any]:
+    """The task's LLM telemetry without the prompts and answers: those are in its `logs/llm_interactions.jsonl`. With
+    them the summary of all experiments reached 109 MB and GitHub refused the save (21.12)."""
+    return {k: v for k, v in llm_stats.items() if k != "interactions"}
 
 
 def run_benchmark_suite(
@@ -462,7 +471,7 @@ def run_benchmark_suite(
                     "resumed_from": str(resume_from) if staged_resume is not None else None,
                     "replan_count": orch_res.get("replan_count", 0),
                     "architecture_cycles": arch_cycles,
-                    "llm_telemetry": llm_stats,
+                    "llm_telemetry": _telemetry_counts(llm_stats),
                     "decisions": [i.get("decision_summary", "") for i in task_interactions],
                     "timings_ms": {
                         "adk_orchestrator_ms": round(adk_elapsed_ms, 2),

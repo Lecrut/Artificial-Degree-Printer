@@ -12,7 +12,20 @@ exec > >(tee -a "$HOME/adk_save.log") 2>&1
 echo "== $(date -Is) save"
 export GIT_TERMINAL_PROMPT=0 # no credentials = a clear error, never a prompt nobody answers
 
+# Commits whose push failed are folded back into the index: one of them holding a file GitHub refuses blocked every
+# later save, since a push sends all of them (21.12: a 159 MB agent_trace.jsonl). Only when origin is behind HEAD.
+if git fetch -q origin cloud-runs && git merge-base --is-ancestor FETCH_HEAD HEAD; then
+  git reset -q --soft FETCH_HEAD
+fi
 git add adk/workspace/benchmarks adk/workspace/experiments || exit 1
+# GitHub refuses a file over 100 MB and with it the whole push: such a file stays on the VM's disk, the rest is saved.
+git diff --cached --name-only -z | while IFS= read -r -d '' f; do
+  size=$(git cat-file -s ":$f" 2>/dev/null) || continue # removed files have no blob
+  if [ "$size" -gt 100000000 ]; then
+    echo "POMINIĘTY ($((size / 1000000)) MB > 100 MB, GitHub go nie przyjmie; zostaje na dysku VM): $f"
+    git reset -q -- "$f"
+  fi
+done
 if ! git diff --cached --quiet; then
   # A fresh VM has no git identity: the commit failed there before anything was pushed.
   name=$(git config user.name || echo "adk-vm")
