@@ -1,0 +1,507 @@
+{
+  "failed": [
+    "metrics.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "ablation.py",
+        "experiment.py",
+        "metrics.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 10,
+      "fingerprint": "5e696621cf9107201e000f7509150e4b3874c7d87f8292c0558b8cabc3be5199",
+      "imports": [],
+      "constants": [
+        "TASK_IDS",
+        "ABLATION_VARIANTS",
+        "METRICS",
+        "EVALUATION_MODE_LEVELS",
+        "SMOKE_OVERRIDES",
+        "BENCHMARK_RESULTS_DIR",
+        "LOGS_DIR"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "metrics.py": {
+      "file": "metrics.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {
+        "parameters.py": [
+          "BENCHMARK_RESULTS_DIR",
+          "METRICS"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_metrics.py",
+          "state": "spec"
+        }
+      ],
+      "errors": [
+        "Metric 'test_pass_rate' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.",
+        "Metric 'code_quality' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written.",
+        "Metric 'text_consistency' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+      ],
+      "parses": true,
+      "lines": 108,
+      "fingerprint": "d694a93c9a9478efb6527032e2c81971829a680862faca2d58caf071c2f68fa0",
+      "imports": [
+        "from parameters import METRICS",
+        "from parameters import BENCHMARK_RESULTS_DIR",
+        "from pathlib import Path",
+        "import json"
+      ],
+      "constants": [
+        "_DEFAULT_METRIC_VALUE",
+        "_QUALITY_WEIGHT",
+        "_CONSISTENCY_WEIGHT"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "load_task_results",
+          "signature": "load_task_results(task_id: str) -> list[dict]",
+          "docstring": "Reads pre-existing benchmark result data for the given task_id from BENCHMARK_RESULTS_DIR.",
+          "calls": [
+            "Path",
+            "file_path.is_file",
+            "file_path.read_text",
+            "file_path.read_text(encoding='utf-8').splitlines",
+            "file_path.suffix.lower",
+            "isinstance",
+            "json.loads",
+            "line.strip",
+            "results.append",
+            "results.extend",
+            "sorted",
+            "task_dir.exists"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_test_pass_rate",
+          "signature": "compute_test_pass_rate(results: dict) -> float",
+          "docstring": "Returns the fraction of tests that passed, as a float in [0.0, 1.0].",
+          "calls": [
+            "float",
+            "isinstance",
+            "max",
+            "min",
+            "results.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_code_quality_score",
+          "signature": "compute_code_quality_score(results: dict) -> float",
+          "docstring": "Returns a code quality score as a float in [0.0, 1.0].",
+          "calls": [
+            "float",
+            "isinstance",
+            "max",
+            "min",
+            "results.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_text_consistency",
+          "signature": "compute_text_consistency(results: dict) -> float",
+          "docstring": "Returns a text consistency score as a float in [0.0, 1.0].",
+          "calls": [
+            "float",
+            "isinstance",
+            "max",
+            "min",
+            "results.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compute_overall_quality",
+          "signature": "compute_overall_quality(results: dict) -> float",
+          "docstring": "Returns a weighted overall quality score as a float in [0.0, 1.0].",
+          "calls": [
+            "compute_code_quality_score",
+            "compute_test_pass_rate",
+            "compute_text_consistency",
+            "max",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "evaluate_all",
+          "signature": "evaluate_all(task_results: dict) -> dict",
+          "docstring": "Evaluates all metrics listed in parameters.METRICS for a single task's results dict.",
+          "calls": [
+            "_computation_map[name]"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "load_task_results": "Takes a task_id string, constructs a path under BENCHMARK_RESULTS_DIR/task_id, and if that directory exists, recursively walks all files via sorted(task_dir.rglob('*')), filtering to files whose name contains the task_id. For .json files it parses the entire content with json.loads (accepting a list of dicts or a single dict); for .jsonl files it reads all lines, parses each non-empty line individ",
+          "compute_test_pass_rate": "Takes a results dict, extracts 'tests_total' and 'tests_passed' via results.get, returns 0.0 if either is missing, non-numeric, or tests_total is zero/negative. Otherwise computes tests_passed/tests_total and clamps the result to [0.0, 1.0].",
+          "compute_code_quality_score": "Takes a results dict, extracts the 'code_quality' key via results.get. If the value is missing or not an int/float, returns 0.0 (_DEFAULT_METRIC_VALUE); otherwise returns the float value clamped to [0.0, 1.0].",
+          "compute_text_consistency": "Takes a results dict, extracts the 'text_consistency' key via results.get. If the value is missing or not an int/float, returns 0.0 (_DEFAULT_METRIC_VALUE); otherwise returns the float value clamped to [0.0, 1.0].",
+          "compute_overall_quality": "Takes a results dict and calls compute_test_pass_rate, compute_code_quality_score, and compute_text_consistency on it. Combines the three with weights 0.3 for test_pass_rate, 0.4 for code_quality, and 0.3 for text_consistency, then clamps the weighted sum to [0.0, 1.0].",
+          "evaluate_all": "Takes a task_results dict and builds a local dispatch map from metric names to their compute functions. Iterates over the METRICS list imported from parameters.py, calling the matching function for each metric name (or returning 0.0 for unmapped names), and returns a dict of metric_name → float."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "compute_test_pass_rate / compute_code_quality_score / compute_text_consistency: all return 0.0 when expected keys ('tests_passed', 'tests_total', 'code_quality', 'text_consistency') are absent from the input dict; since the experiment errors report all three metrics as exactly 0 with zero variance, ",
+          "load_task_results: returns an empty list when BENCHMARK_RESULTS_DIR/task_id/ does not exist; the caller (experiment.py) would then have no data to feed to the compute functions, cascading to all-zero metrics.",
+          "evaluate_all: the _computation_map is rebuilt on every call rather than being a module-level constant, which is wasteful but not a correctness issue.",
+          "compute_test_pass_rate: the tests_passed value is never validated against tests_total before division (e.g., tests_passed could be negative or exceed tests_total), relying solely on the final clamp to mask bad input."
+        ]
+      }
+    },
+    "ablation.py": {
+      "file": "ablation.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "ABLATION_VARIANTS"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_ablation.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 46,
+      "fingerprint": "03811f3e6b339122baf4f426d03deaea92f5169e1d65b1925b8694af5a1c625e",
+      "imports": [
+        "from dataclasses import dataclass",
+        "from parameters import METRICS, ABLATION_VARIANTS"
+      ],
+      "constants": [
+        "_ROLE_DESCRIPTIONS",
+        "_IMPACT_AREAS",
+        "_AFFECTED_METRICS"
+      ],
+      "classes": [
+        {
+          "name": "AblationConfig",
+          "bases": [],
+          "attributes": [
+            "variants: list[str]",
+            "analyses: dict[str, dict]"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "analyze_ablation_documentation",
+          "signature": "analyze_ablation_documentation(variant_name: str) -> dict",
+          "docstring": "Returns a descriptive analysis dictionary for the named ablation variant based on existing ADK system documentation.",
+          "calls": [
+            "_IMPACT_AREAS.get",
+            "set"
+          ],
+          "raises": []
+        },
+        {
+          "name": "AblationConfig.__init__",
+          "signature": "__init__(self, variants: list[str]) -> None",
+          "docstring": "Initialises AblationConfig with the given list of variant names. Populates self.analyses by calling analyze_ablation_documentation for each ",
+          "calls": [
+            "ValueError",
+            "analyze_ablation_documentation"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "AblationConfig.get_analysis",
+          "signature": "get_analysis(self, variant_name: str) -> dict",
+          "docstring": "Returns the pre-computed analysis dictionary for the given variant_name. The dictionary has the same keys as the return value of analyze_abl",
+          "calls": [
+            "KeyError"
+          ],
+          "raises": [
+            "KeyError"
+          ]
+        },
+        {
+          "name": "AblationConfig.get_all_analyses",
+          "signature": "get_all_analyses(self) -> dict[str, dict]",
+          "docstring": "Returns the full mapping from variant name to analysis dictionary (same structure as self.analyses). Keys are variant names from the variant",
+          "calls": [],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "analyze_ablation_documentation": "Takes a variant name string and returns a dictionary with keys 'variant', 'exists', 'role', 'affected_areas', 'affected_metrics', and 'impact_direction'. If the variant is not found in ABLATION_VARIANTS it returns a stub dict with exists=False and empty lists. Otherwise it looks up the variant in module-level lookup tables (_ROLE_DESCRIPTIONS, _IMPACT_AREAS, _AFFECTED_METRICS), filters affected_me",
+          "AblationConfig.__init__": "Takes a list of variant name strings. Raises ValueError if the list is empty. Sets self.variants to the provided list and populates self.analyses by calling analyze_ablation_documentation for each variant in a dictionary comprehension, storing the resulting analysis dict keyed by variant name.",
+          "AblationConfig.get_analysis": "Takes a variant name string. Raises KeyError if the name is not in self.variants; otherwise returns the pre-computed analysis dictionary for that variant from self.analyses. Performs no further computation or lookup beyond a membership check and a single dict access.",
+          "AblationConfig.get_all_analyses": "Takes no arguments beyond self. Returns self.analyses directly (a reference, not a copy), mapping each variant name to its analysis dictionary as built during __init__."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "analyze_ablation_documentation: the planned_interface lists uses from parameters.py as only ABLATION_VARIANTS, but the source also imports METRICS and uses it to filter affected_metrics; a caller that modifies or relies on METRICS will see this function's output change.",
+          "analyze_ablation_documentation: impact_direction logic assumes 'enhanced' means the variant's areas are a superset of full_system's; in practice no defined variant introduces areas absent from full_system, so the 'enhanced' branch is unreachable with the current lookup tables.",
+          "AblationConfig.get_all_analyses: returns a mutable reference to the internal analyses dict, so callers can corrupt the object's state without going through any setter or validation."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "spec",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "ABLATION_VARIANTS",
+          "METRICS",
+          "TASK_IDS"
+        ],
+        "metrics.py": [
+          "evaluate_all",
+          "load_task_results"
+        ],
+        "ablation.py": [
+          "AblationConfig",
+          "analyze_ablation_documentation"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 81,
+      "fingerprint": "fa98fdadf97480fa88fb5aafc4dc7b7bed1a31007e5039222da287e5b599061b",
+      "imports": [
+        "import csv",
+        "import statistics",
+        "from parameters import TASK_IDS, METRICS, ABLATION_VARIANTS",
+        "from metrics import load_task_results, evaluate_all",
+        "from ablation import AblationConfig, analyze_ablation_documentation"
+      ],
+      "constants": [
+        "METHOD",
+        "RESULTS_CSV",
+        "_IMPACT_DEGRADED",
+        "_IMPACT_UNCHANGED",
+        "_IMPACT_ENHANCED"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Runs the full evaluation pipeline and writes results.csv in the workspace root.",
+          "calls": [
+            "AblationConfig",
+            "analyze_ablation_documentation",
+            "csv.writer",
+            "evaluate_all",
+            "len",
+            "load_task_results",
+            "open",
+            "per_task_scores[metric].append",
+            "rows.append",
+            "statistics.mean",
+            "statistics.stdev",
+            "str"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [
+        "ABLATION_METRIC_PREFIX"
+      ],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments and returns None. It iterates over every task_id in TASK_IDS, calls load_task_results(task_id) to get a list of result dicts, then calls evaluate_all on each dict to obtain per-metric score dicts. Per-task mean and standard deviation are computed for each metric in METRICS and appended as CSV rows with setting 'task_id=<task_id>'. If load_task_results returns an empty list, a ze"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: The plan specifies ablation supplementary rows should use metric name 'ablation_impact_<variant_name>' (e.g. 'ablation_impact_no_planner'), but the code uses the fixed string 'ablation_impact' for all variants, making the metric name in the CSV differ from the plan and making rows am",
+          "run_experiment: AblationConfig is constructed with the full ABLATION_VARIANTS list but the returned object is never used; it is unclear whether this construction is required for analyze_ablation_documentation to work or is a dead call.",
+          "run_experiment: All three reported metrics (test_pass_rate, code_quality, text_consistency) are exactly zero in every run; since this function delegates all score computation to evaluate_all and data retrieval to load_task_results, the root cause lies in those upstream modules returning zero-valued ",
+          "run_experiment: The plan states AblationConfig is imported but does not describe when or why it should be instantiated; the code instantiates it unconditionally (if ABLATION_VARIANTS is non-empty) before the loop, which may have side effects or may be a no-op depending on its constructor."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 205,
+      "fingerprint": "45f091708ee1e711c22b81de8b3c8a647bad508d26355487f578b2fda5cfd2e7",
+      "imports": [
+        "import os",
+        "import sys",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import pandas as pd",
+        "import numpy as np",
+        "import networkx as nx"
+      ],
+      "constants": [
+        "METRIC_LIST",
+        "RESULTS_CSV",
+        "FIGURES_DIR",
+        "FIG_DPI",
+        "FIG_WIDTH",
+        "FIG_HEIGHT",
+        "RANDOM_SEED",
+        "N_REPEATS",
+        "BAR_FIG_WIDTH",
+        "RADAR_FIG_SIZE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_plot_grouped_bar",
+          "signature": "_plot_grouped_bar(df: pd.DataFrame, metric: str, methods: list[str], has_setting: bool, by_setting: bool, path: str, title: str) -> None",
+          "docstring": "Save a grouped bar chart for one metric.",
+          "calls": [
+            "ax.bar",
+            "ax.legend",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "df[df['metric'] == metric].copy",
+            "enumerate",
+            "errs.append",
+            "fig.savefig",
+            "fig.tight_layout"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_radar",
+          "signature": "_plot_radar(df: pd.DataFrame, methods: list[str], metrics: list[str]) -> None",
+          "docstring": "Save a radar chart overlaying all metrics for each method.",
+          "calls": [
+            "ax.fill",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_title",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "df['setting'].isna",
+            "dict",
+            "enumerate",
+            "fig.savefig",
+            "fig.tight_layout",
+            "float"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_heatmap",
+          "signature": "_plot_heatmap(df: pd.DataFrame, methods: list[str], metrics: list[str]) -> None",
+          "docstring": "Save a heatmap of methods x metrics aggregate values.",
+          "calls": [
+            "ax.imshow",
+            "ax.set_title",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_yticklabels",
+            "ax.set_yticks",
+            "ax.text",
+            "df['setting'].isna",
+            "fig.colorbar",
+            "fig.savefig",
+            "fig.tight_layout",
+            "float"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Read results.csv and write comparison figures (bar, radar, heatmap) into FIGURES_DIR.",
+          "calls": [
+            "_plot_grouped_bar",
+            "_plot_heatmap",
+            "_plot_radar",
+            "df['method'].unique",
+            "df['method'].unique().tolist",
+            "df['metric'].unique",
+            "df['setting'].notna",
+            "df['setting'].notna().any",
+            "os.makedirs",
+            "os.path.isfile",
+            "os.path.join",
+            "pd.read_csv"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_plot_grouped_bar": "Takes a DataFrame, a metric name, a list of methods, flags for whether settings exist and whether to plot by setting, an output path, and a title; returns None after saving a PNG. In by_setting mode it creates grouped bars (one per method within each setting group) with error bars from std_dev, iterating over sorted settings and methods via nested loops; otherwise it aggregates across settings (fi",
+          "_plot_radar": "Takes a DataFrame, list of methods, and list of metrics; returns None after saving a radar (polar) chart. Returns immediately without saving if fewer than 3 metrics are provided. Aggregates data to non-setting rows (fallback to full df if that is empty), then loops over methods computing mean value per metric, plots each method as a filled polygon on a polar subplot, and saves to FIGURES_DIR/radar",
+          "_plot_heatmap": "Takes a DataFrame, list of methods, and list of metrics; returns None after saving a heatmap PNG. Aggregates to non-setting rows (with fallback), builds a 2D numpy array of mean values by looping over methods × metrics, renders it with imshow using the YlOrRd colormap, annotates each cell with its value (choosing white or black text based on midpoint threshold), adds a colorbar, and saves to FIGUR",
+          "generate_figures": "Takes no arguments and returns None. Checks for results.csv existence, reads it with pd.read_csv, and exits early with a stderr warning if missing, unreadable, or empty. Creates the figures directory, extracts sorted unique methods and the intersection of METRIC_LIST with metrics in the data, then calls _plot_grouped_bar for each metric in aggregate mode, calls it again in by_setting mode if setti"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "_plot_grouped_bar: in by_setting mode the color index colors[i] can raise IndexError because Set2 colormap has exactly 12 entries; if methods list exceeds 12, the chart crashes.",
+          "_plot_radar: returns silently (None) when fewer than 3 metrics are given, producing no output file, which a caller expecting a saved figure would not detect.",
+          "generate_figures: metrics are filtered to the intersection of METRIC_LIST and CSV values, so any metric in the CSV not listed in METRIC_LIST is silently excluded from all figures with no warning.",
+          "matches_interface: the planned interface declares networkx as imported and RANDOM_SEED/N_REPEATS constants, but neither is used anywhere in the code; networkx is imported but unused.",
+          "_plot_grouped_bar: in aggregate mode, the fallback 'if agg.empty: agg = metric_rows' silently mixes setting-level and aggregate rows when no explicit aggregate rows exist, potentially double-counting."
+        ]
+      }
+    }
+  }
+}

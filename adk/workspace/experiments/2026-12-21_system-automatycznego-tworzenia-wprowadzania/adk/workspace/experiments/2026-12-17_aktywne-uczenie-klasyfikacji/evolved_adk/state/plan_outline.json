@@ -1,0 +1,270 @@
+{
+  "modules": [
+    {
+      "file": "academic_blueprint/parameters.py",
+      "purpose": "Central repository for all research parameters, experiment constants, sweep factors, and smoke overrides used across the project.",
+      "depends_on": [],
+      "provides": [
+        "DATASET_NAMES = [\"digits\", \"breast_cancer\", \"wine\"]",
+        "DATASET_LOADERS: dict",
+        "CLASSIFIER_PARAMS: dict",
+        "INITIAL_LABELED_COUNT = int",
+        "QUERY_BATCH_SIZE = int",
+        "MAX_BUDGET_FRACTION = float",
+        "TARGET_ACCURACY_THRESHOLD = float",
+        "FULL_LABEL_FRACTION = float",
+        "N_SEEDS = int",
+        "SEEDS = list",
+        "STRATEGY_LEVELS = [\"random_sampling\", \"uncertainty_sampling\", \"query_by_committee\"]",
+        "N_COMMITTEE = int",
+        "SMOKE_OVERRIDES: dict"
+      ]
+    },
+    {
+      "file": "data_utils.py",
+      "purpose": "Load scikit-learn built-in datasets, partition them into labeled and unlabeled pools, and provide helper utilities for data management.",
+      "depends_on": [
+        "academic_blueprint/parameters.py"
+      ],
+      "provides": [
+        "load_dataset(name: str) -> tuple",
+        "split_initial_pool(X, y, n_labeled: int, rng) -> tuple",
+        "get_budget_indices(n_samples: int, max_fraction: float) -> int"
+      ]
+    },
+    {
+      "file": "strategies/random_sampling.py",
+      "purpose": "Implement random sampling strategy that selects unlabeled samples uniformly at random for labeling.",
+      "depends_on": [
+        "academic_blueprint/parameters.py"
+      ],
+      "provides": [
+        "query_samples(model, X_unlabeled, y_unlabeled_indices, n_query: int, rng) -> list"
+      ]
+    },
+    {
+      "file": "strategies/uncertainty_sampling.py",
+      "purpose": "Implement uncertainty sampling strategy that selects the unlabeled sample with the smallest prediction margin.",
+      "depends_on": [
+        "academic_blueprint/parameters.py"
+      ],
+      "provides": [
+        "query_samples(model, X_unlabeled, y_unlabeled_indices, n_query: int, rng) -> list"
+      ]
+    },
+    {
+      "file": "strategies/query_by_committee.py",
+      "purpose": "Implement query-by-committee strategy that maintains a committee of classifiers and selects samples with highest disagreement, using bounded convergence and reduced classifier complexity to prevent timeouts.",
+      "depends_on": [
+        "academic_blueprint/parameters.py"
+      ],
+      "provides": [
+        "QueryByCommittee",
+        "QueryByCommittee.__init__(n_committee: int, seed: int)",
+        "QueryByCommittee.update_committee(X_train, y_train) -> None",
+        "create_committee(n_committee: int, seed: int) -> QueryByCommittee",
+        "query_samples(committee, model, X_unlabeled, y_unlabeled_indices, n_query: int, rng) -> list"
+      ]
+    },
+    {
+      "file": "experiment_runner.py",
+      "purpose": "Orchestrate the full active learning experiment loop: iterate over datasets, strategies (read from overrides dict), seeds, run query rounds with correct post-training metric evaluation, and collect raw per-round results. Accepts an optional overrides dict for smoke testing instead of mutating global module state.",
+      "depends_on": [
+        "academic_blueprint/parameters.py",
+        "data_utils.py",
+        "strategies/random_sampling.py",
+        "strategies/uncertainty_sampling.py",
+        "strategies/query_by_committee.py"
+      ],
+      "provides": [
+        "run_single_experiment(dataset_name: str, strategy_name: str, seed: int, overrides: dict) -> dict",
+        "run_all_experiments(overrides: dict) -> list"
+      ]
+    },
+    {
+      "file": "evaluate.py",
+      "purpose": "Compute aggregated evaluation metrics (accuracy, F1 macro, AUC learning curve, labels to target) from raw per-round experiment results produced by experiment_runner.",
+      "depends_on": [
+        "academic_blueprint/parameters.py"
+      ],
+      "provides": [
+        "compute_accuracy(y_true, y_pred) -> float",
+        "compute_f1_macro(y_true, y_pred) -> float",
+        "compute_auc_learning_curve(budgets: list, scores: list) -> float",
+        "compute_labels_to_threshold(budgets: list, scores: list, threshold: float) -> int",
+        "evaluate_experiment_results(results: list) -> list"
+      ]
+    },
+    {
+      "file": "run_experiment.py",
+      "purpose": "Entrypoint that reads STRATEGY_LEVELS from the parameters module, passes them via overrides to run_all_experiments, then calls evaluate_experiment_results for aggregated metrics and detail rows, and writes results.csv with one row per method, metric, and dataset setting.",
+      "depends_on": [
+        "academic_blueprint/parameters.py",
+        "experiment_runner.py",
+        "evaluate.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Generate learning curve plots for each dataset and strategy combination from results.csv and save them to the figures directory.",
+      "depends_on": [],
+      "provides": [
+        "plot() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "run_experiment.py:run",
+  "plots": "figures.py:plot",
+  "academic_blueprint": {
+    "thesis_title": "Aktywne uczenie w klasyfikacji przy ograniczonym budżecie etykiet: porównanie strategii wyboru próbek",
+    "thesis_statement": "Strategia uncertainty sampling (najmniejszy margines) osiąga co najmniej 95% dokładności modelu uczonego na pełnym zbiorze etykietowanym, wykorzystując nie więcej niż 40% dostępnych etykiet, podczas gdy losowy wybór próbek wymaga do tego istotnie więcej etykiet.",
+    "baseline_comparison": "Losowy wybór próbek (random sampling) jako punkt odniesienia, porównywany na tych samych danych, metrykach i budżetach etykiet.",
+    "baseline_source": "none: brak listy literatury w wejściu; random sampling jest klasyczną metodą odniesienia w badaniach nad aktywnym uczeniem",
+    "parameters": "academic_blueprint/parameters.py",
+    "metrics": [
+      "accuracy",
+      "f1_macro",
+      "auc_learning_curve",
+      "labels_to_target"
+    ],
+    "hypothesis": {
+      "method": "uncertainty_sampling",
+      "baseline": "random_sampling",
+      "metric": "labels_to_target",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie i problem badawczy",
+        "focus": "Prezentacja problemu kosztownego oznaczania danych, celu pracy, postawionej hipotezy oraz zakresu badawczego.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja badania",
+            "focus": "Koszt zbierania i oznaczania danych w praktyce, potrzeba efektywnych strategii uczenia, miejsce aktywnego uczenia w maszynowym uczeniu."
+          },
+          {
+            "title": "Cel pracy i problem badawczy",
+            "focus": "Sformułowanie głównego pytania badawczego, czy aktywne uczenie pozwala osiągnąć jakość pełnego modelu przy mniejszym budżecie etykiet."
+          },
+          {
+            "title": "Hipoteza badawcza i kryterium sukcesu",
+            "focus": "Precyzyjne sformułowanie hipotezy o przewadze uncertainty sampling nad random sampling, kryterium 95% dokładności przy 40% etykiet."
+          },
+          {
+            "title": "Zakres i ograniczenia badania",
+            "focus": "Wybór zbiorów danych, klasyfikatora bazowego, badanych strategii, ograniczenia obliczeniowe."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Fundamenty teoretyczne aktywnego uczenia, przegląd strategii wyboru próbek i istniejących podejść do ograniczania kosztu etykietowania.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Paradygmat uczenia maszynowego i problem nauczania nadzorowanego",
+            "focus": "Podstawowe pojęcia uczenia nadzorowanego, rola etykietowanych danych, formulation problemu klasyfikacji."
+          },
+          {
+            "title": "Aktywne uczenie: podstawy i framework formalny",
+            "focus": "Definicja aktywnego uczenia, pętla selekcji próbek, framework pool-based i stream-based, korpus labeled/unlabeled."
+          },
+          {
+            "title": "Strategie wyboru próbek w aktywnym uczeniu",
+            "focus": "Charakterystyka random sampling, uncertainty sampling (margin sampling), query-by-committee, analiza zalet i wad każdej strategii."
+          },
+          {
+            "title": "Modele uczenia i ewaluacja efektywności etykietowania",
+            "focus": "Regresja logistyczna jako klasyfikator bazowy, metryki oceny: dokładność, F1, krzywe uczenia, AUC, próg efektywności."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badania",
+        "focus": "Opis zaprojektowanego eksperymentu, zaimplementowanych strategii, protokołu ewaluacji i narzędzi programistycznych.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Architektura systemu eksperymentalnego",
+            "focus": "Modułowa architektura implementacji: parametry, dane, strategie, runner eksperymentalny, ewaluacja, wizualizacja."
+          },
+          {
+            "title": "Zbiory danych i preprocessing",
+            "focus": "Charakterystyka zbiorów digits, breast_cancer, wine z scikit-learn, procedura podziału na pulę etykietowaną i nieetykietowaną."
+          },
+          {
+            "title": "Implementacja strategii wyboru próbek",
+            "focus": "Szczegóły algorytmiczne random sampling, uncertainty sampling z marginesem regresji logistycznej, query-by-committee z komitetem klasyfikatorów i jednolitym interfejsem wywoławczym."
+          },
+          {
+            "title": "Protokół eksperymentalny",
+            "focus": "Pętla aktywnego uczenia, rozmiar partii, budżet maksymalny, ziarna losowości, powtórzenia eksperymentów."
+          },
+          {
+            "title": "Metryki ewaluacyjne",
+            "focus": "Definicje metryk: accuracy, F1 macro, AUC krzywej uczenia, liczba etykiet do progu 95%, procedura agregacji wyników z danych surowych do metryk skonsolidowanych."
+          },
+          {
+            "title": "Narzędzia implementacyjne",
+            "focus": "Biblioteki Python: scikit-learn, numpy, matplotlib; środowisko obliczeniowe CPU, ograniczenia czasowe."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników eksperymentów na trzech zbiorach danych, porównanie strategii i weryfikacja hipotezy.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki dla zbioru digits",
+            "focus": "Krzywe uczenia, dokładność i F1 w funkcji budżetu, porównanie trzech strategii na zbiorze cyfr."
+          },
+          {
+            "title": "Wyniki dla zbioru breast_cancer",
+            "focus": "Krzywe uczenia i metryki dla binarnej klasyfikacji raka piersi, analiza zróżnicowania wyników między strategiami."
+          },
+          {
+            "title": "Wyniki dla zbioru wine",
+            "focus": "Krzywe uczenia i metryki dla wieloklasowej klasyfikacji win, wpływ liczby klas na skuteczność strategii."
+          },
+          {
+            "title": "Porównanie syntetyczne i analiza statystyczna",
+            "focus": "Zestawienie metryk across datasets, analiza wariancji między ziarnami, identyfikacja strategii najbardziej efektywnych."
+          },
+          {
+            "title": "Weryfikacja hipotezy badawczej",
+            "focus": "Ocena czy uncertainty sampling osiąga 95% dokładności przy 40% etykiet, porównanie z random sampling pod kątem liczby potrzebnych etykiet."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunku dalszych badań",
+        "focus": "Podsumowanie osiągnięć, weryfikacja hipotezy, ograniczenia badania i propozycje rozszerzeń.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie wyników i weryfikacja hipotezy",
+            "focus": "Odpowiedź na pytanie badawcze, stopień potwierdzenia hipotezy, kluczowe wnioski z porównania strategii."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Ograniczenia wyboru zbiorów danych, klasyfikatora bazowego, zakresu strategii, wpływ na uogólnialność wyników."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Propozycje rozszerzeń: inne klasyfikatory, strategie hybrydowe, większe zbiory danych, zastosowanie w domenach praktycznych."
+          }
+        ]
+      }
+    ]
+  }
+}
