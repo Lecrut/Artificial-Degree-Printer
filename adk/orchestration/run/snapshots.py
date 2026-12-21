@@ -9,6 +9,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import LARGE_FILE_BYTES
 from adk.hypergraph import Hypergraph
 
 # The topic the run works from: the prompt, the author's interview answers and decisions during the run. A resumed
@@ -42,8 +43,10 @@ def all_code_verified(h: Hypergraph) -> bool:
     return bool(checked) and all(x.state == "verified" for x in checked)
 
 
-def _source(rel: Path) -> bool:
-    return rel.suffix in _KEEP and not _SKIP_DIRS & set(rel.parts) and rel.name not in _DERIVED
+def _source(path: Path, rel: Path) -> bool:
+    """A source the snapshot keeps; the author's large data stays out of every zip and so out of a rollback (it is
+    copied once, whole, from their project: `benchmarks/runner`)."""
+    return rel.suffix in _KEEP and not _SKIP_DIRS & set(rel.parts) and rel.name not in _DERIVED and path.stat().st_size <= LARGE_FILE_BYTES
 
 
 class SnapshotMixin:
@@ -63,7 +66,7 @@ class SnapshotMixin:
                     archive.write(self.state_dir / state_file, f"state/{state_file}")
             for path in sorted(self.workspace_dir.rglob("*")):
                 rel = path.relative_to(self.workspace_dir)
-                if path.is_file() and _source(rel):
+                if path.is_file() and _source(path, rel):
                     archive.write(path, f"workspace/{rel.as_posix()}")
         if all_code_verified(h):
             self._last_green_snapshot = folder / name
@@ -93,7 +96,7 @@ class SnapshotMixin:
             kept = {n.removeprefix("workspace/") for n in names if n.startswith("workspace/")}
             for file in [f for f in self.workspace_dir.rglob("*") if f.is_file()]:
                 rel = file.relative_to(self.workspace_dir)
-                if _source(rel) and rel.as_posix() not in kept:  # what came after: the redesign's new modules
+                if _source(file, rel) and rel.as_posix() not in kept:  # what came after: the redesign's new modules
                     file.unlink()
             for name in names:
                 if name.startswith("workspace/"):

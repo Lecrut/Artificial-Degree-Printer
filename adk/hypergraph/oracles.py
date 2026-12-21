@@ -216,6 +216,19 @@ def is_stub(source: str) -> bool:
     return bool(stub_functions(source))
 
 
+def _failure_line(message: str, text: str) -> str:
+    """The line of a junit failure that says what went wrong. A file that does not collect has the message
+    "collection failure" and its exception only in the text (`E   KeyError: 'low'`): the tester was told 27 times that
+    the file did not collect, never why (2026-12-20)."""
+    lines = message.strip().splitlines()
+    if lines and lines[0].strip() not in ("collection failure", ""):
+        return lines[0]
+    raised = [line.removeprefix("E").strip() for line in text.splitlines() if line.startswith("E ")]
+    rest = [line.strip() for line in text.splitlines() if line.strip()]
+    found = raised[-1] if raised else rest[-1] if rest else "unknown failure"
+    return f"collection failure: {found}" if lines and lines[0].strip() == "collection failure" else found
+
+
 def validate_test_on_stubs(workspace: str | Path, test_rel: str, h: Hypergraph, timeout: int = 120) -> list[Violation]:
     """Φ_I.4: run a test file against the stubs of every planned module. Each test must fail only with
     `NotImplementedError` (or pass, e.g. on a declared constant). Anything else — a collection error, an
@@ -254,8 +267,7 @@ def validate_test_on_stubs(workspace: str | Path, test_rel: str, h: Hypergraph, 
         problems: list[str] = []
         for case in ET.parse(report).getroot().iter("testcase"):
             for outcome in [*case.findall("failure"), *case.findall("error")]:
-                message = (outcome.get("message") or outcome.text or "").strip().splitlines()
-                first = message[0] if message else "unknown failure"
+                first = _failure_line(outcome.get("message") or "", outcome.text or "")
                 if not any(first.startswith(ok) or f"E   {ok}" in (outcome.text or "") for ok in _ALLOWED_ON_STUBS):
                     problems.append(f"{case.get('name') or 'collection'}: {first[:200]}")
     if not problems:

@@ -60,6 +60,19 @@ def _paper_link(paper: dict[str, Any] | None, key: str) -> str:
     return f"[{label}]({paper['url']})" if paper.get("url") else label
 
 
+# Where a direction's metric comes from (`literature._metric_source`): with no data the author is asked for the
+# results once the direction is chosen (`literature._author_results`).
+_METRIC_SOURCES = {
+    "computed": "zmierzy je system w trakcie przebiegu",
+    "ask_author": "brak danych, a system ich tu nie zmierzy: po wyborze kierunku zapytam o wyniki",
+}
+
+
+def _author_file(source: Any) -> str:
+    item = str(source or "").removeprefix("author_file:")
+    return f"z Twojego pliku `{item}`" if item and item != str(source) else ""
+
+
 def directions_summary(directions: list[dict[str, Any]], state_of_the_art: list[dict[str, Any]], papers: list[dict[str, Any]]) -> str:
     """The research direction question: each direction with the gap it answers, what it proposes and the paper it
     builds on (a link to click), then the papers the researcher read, so the author sees why these directions."""
@@ -72,6 +85,7 @@ def directions_summary(directions: list[dict[str, Any]], state_of_the_art: list[
         lines += _line("Propozycja", d.get("proposal"))
         lines += _line("Hipoteza", d.get("hypothesis"))
         lines += _line("Metryka", d.get("metric"))
+        lines += _line("Skąd wartości metryki", _METRIC_SOURCES.get(str(d.get("metric_source") or ""), _author_file(d.get("metric_source"))))
         own = base.lower().startswith("none:")
         lines += _line("Opiera się na", f"brak pracy bazowej ({base[5:].strip()})" if own else _paper_link(cards.get(base), base))
     if state_of_the_art:

@@ -337,39 +337,6 @@ Każda ilustracja podlega wieloetapowej weryfikacji zgodności z treścią dokum
 
 Istniejące narzędzia do automatycznego generowania wykresów w przepływach pracy naukowych — takie jak systemy raportowe oparte na bibliotekach seaborn i plotly, frameworki do automatycznej analizy danych (np. ydata-profiling) czy integracje notebooków Jupyter z systemami publikacji — koncentrują się głównie na wygenerowaniu wizualizacji i nie oferują mechanizmów weryfikacji ich zgodności z treścią dokumentu. Proponowane rozwiązanie różni się tym, że weryfikacja ilustracji jest zintegrowana z ogólnym potokiem weryfikacji projektu: każda ilustracja jest wierzchołkiem hipergrafu z własnym cyklem życia stanu, a jej zgodność z resztą dokumentu jest sprawdzana automatycznie przy każdej modyfikacji tekstu lub danych. Dzięki temu ilustracje nie stają się nieaktualne po zmianie wyników eksperymentalnych lub restrukturyzacji kodu — system wykrywa rozbieżność i inicjuje odpowiednią korektę.
 
-## Rozdział 4: Implementacja algorytmiczna — naprawy wskaźników symbolicznych
-
-W wyniku audytu zautomatyzowanej weryfikacji w rozdziale czwartym stwierdzono szereg nieprawidłowości w użyciu wskaźników symbolicznych — odwołań do wartości liczbowych projektu zapisywanych za pomocą mechanizmu \ref_ast{} (symbole z modułów kodu) oraz \ref_csv{} (wyniki eksperymentalne z pliku wynikowego). Poniżej opisano naprawy wymagane w tekście rozdziału, pogrupowane według rodzaju naruszenia.
-
-### Naprawy niekompletnych wskaźników \ref_csv{}
-
-W rozdziale czwartym wystąpiły następujące formy nieprawidłowych odwołań do wyników eksperymentalnych:
-
-- \ref_csv{results.csv:<kolumna>} — w miejscu `<kolumna>` należy wstawić pełny cel z listy dostępnych kolumn, na przykład \texttt{method}, \texttt{metric}, \texttt{value}, \texttt{std\_dev}, \texttt{n\_runs} lub \texttt{setting}.
-- \ref_csv{<file>:<method>+F1:value} — należy zastąpić `<file>` i `<method>` pełnymi celami z listy dostępnych wierszy wyników.
-- \ref_csv{results.csv:<metoda>+<metryka>:value} — należy zastąpić `<metoda>` i `<metryka>` pełnymi celami z listy dostępnych wierszy.
-- \ref_csv{results.csv:<metoda>+<metryka>@<ustawienie>:value} — analogicznie, `<ustawienie>` powinno zawierać pełną etykietę ustawienia z listy dostępnych wierszy per-warunek.
-- \ref_csv{<file>} — odwołanie bez separatora `:` jest nieważne; należy podać pełny cel z listy dostępnych kolumn lub wierszy.
-- \ref_csv{file} — jw. forma bez separatora jest nieważna.
-- \ref_csv{…} i \ref_csv{...} — placeholder unicode i ASCII; należy zastąpić pełnym celem lub usunąć odwołanie, jeśli dany wynik nie jeszcze nie istnieje.
-- \ref_csv{results/final_results.json} — ten plik nie jest plikiem wyników projektu; jeśli tekst odnosi się do wyników, należy użyć pełnego celu z dostępnych wierszy lub kolumn plików wyników.
-
-### Naprawy niekompletnych wskaźników \ref_ast{}
-
-W tekście rozdziału znaleziono odwołania do stałych modułu parametrów z niekompletną ścieżką:
-
-- \ref_ast{parameters.py:SEEDS} — brak prefiksu ścieżki i separatora `:`; jeśli odwołanie dotyczy listy ziaren losowych eksperymentu, poprawny cel to \texttt{parameters.py:SEEDS}.
-- \ref_ast{parameters.py:NUM\_REPETITIONS} — brak prefiksu ścieżki i separatora `:`; jeśli odwołanie dotyczy liczby powtórzeń eksperymentu, poprawny cel to \texttt{parameters.py:NUM\_REPETITIONS}.
-- \ref_ast{…} i \ref_ast{...} — placeholdery unicode i ASCII; należy zastąpić pełnym celem z listy dostępnych symboli AST lub usunąć odwołanie.
-
-### Niezamknięty tag \ref_ast
-
-W rozdziale czwartym wystąpił niezamknięty tag \ref_ast{...}, w którym brakuje znaku zamykającego `}` na końcu wiersza. Niedomknięcie powoduje, że kompilator wskaźników pochłania kolejne akapity jako część celu odwołania, co uniemożliwia poprawne przekompilowanie dokumentu do formatu PDF. Należy zamknąć każdy tag \ref_ast{} znakiem `}` na końcu linii z odwołaniem.
-
-### Znak kontrolny \textbackslash x08 (backspace) w treści
-
-W linijce 44 pliku thesis.md wykryto znak kontrolny \textbackslash x08 (backspace), który uniemożliwia budowę pliku PDF. Źródłem błędu jest prawdopodobnie nieprawidłowe transfery sekwencji ucieczkowych LaTeX-a przez parser JSON: sekwencja `\bar` (odwołanie do akcentu matematycznego) została zinterpretowana jako `\b` + `ar`, przy czym `\b` w JSON odpowiada znakowi backspace (\textbackslash x08), a nie literze „b” z antyslashem. Naprawa polega na zapewnieniu, że w łańcuchu JSON każda składowa backslasha sekwencji LaTeX jest podwajana: `\bar` zamiast `\bar`. Analogiczny problem dotyczy CODEBASE\_MAP.md (linia 61), gdzie sekwencja `\bar` również sprowadziła się do znaku \textbackslash x08. Poprawka wymaga ponownego zapisania obu fragmentów tekstu z prawidłowo podwójonymi backslashami we wszystkich sekwencjach LaTeX (\textbackslash x08\bar, \textbackslash x08\\\$$\tau$$, \textbackslash x08\frac — wszystkie z prawidłowo escapowanym prefiksem).
-
 ## Rozdział 5: Ocena empiryczna i dyskusja
 Celem eksperymentu empirycznego jest zweryfikowanie tezy sformułowanej we Wprowadzeniu, zgodnie z którą zintegrowany pipeline automatycznego tworzenia i modyfikacji projektów informatycznych — wyposażony w kontekstowe zarządzanie stanem, dynamiczny routing zadań oparty na modelu hipergrafowym oraz wieloetapową weryfikację wyników — osiąga wyższy współczynnik sukcesu zadań i lepszą jakość generowanych artefaktów w porównaniu z sekwencyjnym procesem pozbawionym zarządzania stanem. Poniżej opisano projekt eksperymentu: czynniki i ich poziomy, strukturę zebranych danych pomiarowych, metryki oceny oraz kryteria analizy, którymi rozstrzygana jest teza badawcza.
 

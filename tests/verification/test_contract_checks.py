@@ -286,3 +286,25 @@ def test_mypy_finds_a_call_that_does_not_fit_the_declared_types(tmp_path: Path):
     found = check_types(tmp_path, ["agent.py", "game.py"])
     assert [v.vertex for v in found] == ["agent.py", "agent.py"]
     assert '"Game" has no attribute "state"' in found[0].detail and "operator" in found[1].detail
+
+
+def test_a_stub_keeps_the_blocks_that_build_its_constants_and_drops_the_main_guard() -> None:
+    """2026-12-20: the `for` that filled a table was dropped, the constant read from it failed at import
+    (`KeyError: 'low'`) and with it every test on the stubs."""
+    source = (
+        "LEVELS = ['low', 'high']\n_TABLE = {}\nfor i, level in enumerate(LEVELS):\n    _TABLE[level] = i + 1\n"
+        "TABLE = {level: _TABLE[level] for level in LEVELS}\n\n\ndef run() -> int:\n    return TABLE['low']\n\n\n"
+        "if __name__ == '__main__':\n    run()\n"
+    )
+    namespace: dict = {}
+    exec(compile(stub_source(source), "stub", "exec"), namespace)  # noqa: S102 - a stub of a test's own module
+    assert namespace["TABLE"] == {"low": 1, "high": 2}
+    assert "__main__" not in stub_source(source) and "raise NotImplementedError" in stub_source(source)
+
+
+def test_a_test_that_does_not_collect_is_told_why(tmp_path: Path):
+    """2026-12-20: 27 times only „collection failure”, never the exception."""
+    h, ws = _baseline_h(tmp_path)
+    (ws / "tests/test_baseline.py").write_text("from src.baseline import ZScoreBaseline\nLIMIT = {}['low']\n\n\ndef test_x():\n    assert ZScoreBaseline\n", encoding="utf-8")
+    [found] = validate_test_on_stubs(ws, "tests/test_baseline.py", h)
+    assert "collection failure: KeyError: 'low'" in found.detail

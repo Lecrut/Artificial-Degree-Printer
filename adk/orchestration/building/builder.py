@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from adk.orchestration.building.plan_facts import plan_setting
-from adk.core.workspace_files import RESULTS_FILE, is_test_file
+from adk.core.workspace_files import LARGE_FILE_BYTES, RESULTS_FILE, is_test_file, read_sample
 from adk.hypergraph import save
 from adk.hypergraph.model import module_import_path, section_id
 from adk.hypergraph.oracles import stub_functions
@@ -473,8 +473,8 @@ class BuildingMixin:
                 rel = p.relative_to(self.workspace_dir).as_posix()
                 if p.suffix == ".py":
                     code_files[rel] = p.read_text(encoding="utf-8", errors="ignore")
-                elif p.suffix == ".csv":
-                    csv_files[rel] = p.read_text(encoding="utf-8", errors="ignore")
+                elif p.suffix == ".csv":  # the author's large table: its head (2026-12-21)
+                    csv_files[rel] = read_sample(p) if p.stat().st_size > LARGE_FILE_BYTES else p.read_text(encoding="utf-8", errors="ignore")
         return {"code_files": code_files, "csv_files": csv_files}
 
     def _experiment_still_stubbed(self) -> bool:

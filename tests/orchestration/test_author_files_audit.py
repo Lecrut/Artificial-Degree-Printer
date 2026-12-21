@@ -11,7 +11,8 @@ from adk.benchmarks.intake import HARNESS_FILES, workspace_files
 from adk.hypergraph import check_invariants
 from adk.hypergraph.build import build_from_plan
 from adk.hypergraph.existing import GROUP_AT, add_existing_files, author_items
-from adk.orchestration.planning.author_files import author_files_view, item_card
+from adk.orchestration.planning import author_files
+from adk.orchestration.planning.author_files import author_files_view, item_card, measures_view
 from tests.support.orchestrator_sandbox import _orch
 
 
@@ -70,3 +71,39 @@ def test_the_authors_notes_come_into_the_workspace_but_not_the_harness_files(tmp
     kept = workspace_files(tmp_path)
     assert "prompts/agent.md" in kept and "notes.txt" in kept
     assert not set(kept) & HARNESS_FILES and "paper.pdf" not in kept
+
+
+def _audited(tmp_path: Path, files: dict[str, str], answer: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    orch = _orch(tmp_path)
+    _files(orch.workspace_dir, files)
+    read: list[str] = []
+    orch._call_agent = lambda _md, payload, **_k: read.append(payload["file"]) or {"status": "ok", "output": answer}  # type: ignore[method-assign]
+    return orch._audit_author_files(), read
+
+
+def test_what_a_file_lets_the_work_measure_is_kept_as_far_as_its_head_shows_it(tmp_path: Path) -> None:
+    answer = {"role": "results", "summary": "Win rates of two methods.", "measures": [
+        {"what": "win rate of each method", "how": "in_file", "key": "win_rate"},
+        {"what": "loss rate", "how": "in_file", "key": "loss_rate"},  # no such column: only countable
+        {"what": "games played", "how": "countable"},
+        {"what": "anything", "how": "guessed"},
+        {"what": "a fourth", "how": "countable"},
+    ]}
+    items, _ = _audited(tmp_path, {"results.csv": "method,win_rate\nq,0.8\n"}, answer)
+    assert items["results.csv"]["measures"] == [
+        {"what": "win rate of each method", "how": "in_file", "key": "win_rate"},
+        {"what": "loss rate", "how": "countable"}, {"what": "games played", "how": "countable"},
+    ]
+    assert measures_view(items) == [
+        "results.csv: win rate of each method (in_file: win_rate)", "results.csv: loss rate (countable)", "results.csv: games played (countable)",
+    ]
+    assert measures_view(items, budget=60) == ["results.csv: win rate of each method (in_file: win_rate)"]
+
+
+def test_the_logs_of_the_authors_project_are_read_and_the_harness_logs_are_not(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(author_files, "MAX_DESCRIBED", 1)  # the one item read is the data, not the notes before it
+    big = '{"event": "LLM_CALL_END", "prompt_tokens": 900}\n' * (author_files.MAX_BYTES // 40)
+    files = {"logs/events.jsonl": "{}\n", "experiments/run1/logs/events.jsonl": big, "A_NOTES.md": "# notes\n"}
+    items, read = _audited(tmp_path, files, {"role": "results", "summary": "Logged calls."})
+    assert read == ["experiments/run1/logs/events.jsonl"] and "logs/events.jsonl" not in items
+    assert items["A_NOTES.md"]["role"] == "other"  # listed, left unread

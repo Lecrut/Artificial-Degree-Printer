@@ -26,7 +26,7 @@ from typing import Any
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, THESIS_FILE, file_shape, is_test_file
+from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, LARGE_FILE_BYTES, THESIS_FILE, file_shape, is_test_file
 from adk.tools.building.author_thesis import author_thesis
 from adk.benchmarks.intake_folders import folder_report
 from adk.orchestration.agent_texts import author_results
@@ -43,7 +43,8 @@ DOCUMENTS = {".pdf", ".docx", ".odt", ".pptx", ".ipynb"}  # notes too, read as t
 MANIFEST = re.compile(r"^(requirements.*\.txt|pyproject\.toml|setup\.cfg|environment\.ya?ml)$", re.IGNORECASE)
 UNREADABLE = {".doc"}  # material the harness cannot read as text (the old binary Word format)
 _SECRET = re.compile(r"(^\.env(\..*)?$|\.pem$|\.key$|^id_(rsa|ed25519|ecdsa)|credentials|secret|\.p12$|\.pfx$)", re.IGNORECASE)
-MAX_FILE_BYTES = 2_000_000
+MAX_FILE_BYTES = LARGE_FILE_BYTES  # read as text into the workspace
+MAX_DATA_FILE_BYTES = 1_000_000_000  # a data file up to this size is taken: above MAX_FILE_BYTES copied whole (`large_data_files`)
 MAX_FILES = 400  # of code, tests and manifests together: the project itself
 MAX_DATA_FILES = 100  # of data (a cache folder of thousands of JSON files must not take the room of the code)
 MAX_NOTES = 100
@@ -106,7 +107,7 @@ def project_files(project: Path, excluded: Iterable[str] = ()) -> tuple[dict[str
         group = "results" if kind == "data" and _RESULT.search(rel) else _GROUP.get(kind)
         if _SECRET.search(path.name):
             skipped.append({"path": rel, "why": "secret"})
-        elif path.stat().st_size > MAX_FILE_BYTES:
+        elif path.stat().st_size > (MAX_DATA_FILE_BYTES if kind == "data" else MAX_FILE_BYTES):
             skipped.append({"path": rel, "why": "too_large"})
         elif group and taken[group] >= _LIMIT[group]:
             skipped.append({"path": rel, "why": "too_many"})
@@ -235,12 +236,20 @@ def workspace_files(project: Path, excluded: Iterable[str] = ()) -> dict[str, st
     kinds, _ = project_files(project, excluded)
     thesis = author_thesis(project, kinds["notes"])  # the author's own LaTeX thesis is the run's thesis.md, not a note (§LXXVIII)
     notes = [rel for rel in kinds["notes"] if Path(rel).suffix.lower() in NOTES and rel not in HARNESS_FILES and rel not in (thesis or {}).get("files", [])]
-    found = {rel: (project / rel).read_text(encoding="utf-8", errors="replace") for rel in kinds["code"] + kinds["tests"] + kinds["config"] + kinds["data"] + notes}
+    data = [rel for rel in kinds["data"] if (project / rel).stat().st_size <= MAX_FILE_BYTES]  # the rest: `large_data_files`
+    found = {rel: (project / rel).read_text(encoding="utf-8", errors="replace") for rel in kinds["code"] + kinds["tests"] + kinds["config"] + data + notes}
     if thesis:
         found[THESIS_FILE] = found[AUTHOR_THESIS_FILE] = thesis["markdown"]
         if bib := next((rel for rel in notes if rel.lower().endswith(".bib")), None):
             found[AUTHOR_BIB_FILE] = found.pop(bib)  # joined to the verified bibliography when the plan writes references.bib
     return found
+
+
+def large_data_files(project: Path, excluded: Iterable[str] = ()) -> dict[str, str]:
+    """`{workspace path: source path}` of the data files too large to read as text (a table of 200 MB): the run copies
+    them whole for the code, and agents read only their head (`workspace_files.read_sample`)."""
+    kinds, _ = project_files(project, excluded)
+    return {rel: str(project / rel) for rel in kinds["data"] if (project / rel).stat().st_size > MAX_FILE_BYTES}
 
 
 def author_material(project: Path, report: dict[str, Any]) -> str:

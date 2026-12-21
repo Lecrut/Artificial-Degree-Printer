@@ -22,7 +22,7 @@ from adk.tools.building.template_manager import (
 )
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S, SMOKE_TIMEOUT_S
 from adk.tools.planning import bibliography, scout_literature
-from adk.orchestration.planning.author_files import author_files_view
+from adk.orchestration.planning.author_files import author_files_view, measures_view
 from adk.tools.building.author_thesis import outline_of
 from adk.orchestration.common import (
     _looks_like_workspace_path,
@@ -129,7 +129,10 @@ class PlanningMixin:
         # Stage 0 (§LIX.2 pt 2): the papers for the topic, the state of the art and the direction of the work. A run
         # without a thesis cites nothing and needs none of it.
         source, found_papers = scout_literature(user_prompt) if self.include_docs else ("", [])
-        literature = self._literature_stage(user_prompt, found_papers, bounds)
+        # The author's files are read before the literature: the discoverer chooses the metric knowing what they let
+        # the work measure (2026-12-21).
+        author_items = self._audit_author_files()
+        literature = self._literature_stage(user_prompt, found_papers, bounds, measures_view(author_items))
         papers = literature["papers"]
 
         plan_payload: dict[str, Any] = {
@@ -143,7 +146,7 @@ class PlanningMixin:
             # What the planner cannot see otherwise (2026-11-20: 04 planned on torch, 03 never saw its baseline).
             **bounds,
             "existing_files": existing_code_cards(_existing_code(self.workspace_dir)),
-            **({"author_files": view} if (view := author_files_view(self._audit_author_files())) else {}),  # what their other files are (§LXXVI)
+            **({"author_files": view} if (view := author_files_view(author_items)) else {}),  # what their other files are (§LXXVI)
             **({"author_thesis": outline_of(thesis)} if (thesis := self._author_thesis()) else {}),  # the thesis they brought, to continue (§LXXVIII)
             # The papers on the topic: the baseline is a method of one of them, reproduced on our data (§XLI.5 A2);
             # what the researchers made of them, and the direction the work takes (§LIX).

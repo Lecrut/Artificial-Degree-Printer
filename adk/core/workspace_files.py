@@ -12,6 +12,19 @@ AUTHOR_THESIS_FILE = "author_thesis.md"  # the author's own thesis as it came in
 AUTHOR_BIB_FILE = "author_references.bib"  # the author's bibliography, joined to references.bib when the plan writes it
 RESULTS_FILE = "results.csv"  # the harness contract: the entrypoint writes it in the workspace root (§XIII.6)
 BLUEPRINT_FILE = "academic_blueprint.json"
+# A data file of the author above this size is copied whole into the workspace for the code, and no agent reads more
+# than its head (`read_sample`): a 200 MB table must reach the experiment, not a prompt (2026-12-21). The intake reads
+# smaller files as text; snapshots and the result folders in git leave the bigger ones out.
+LARGE_FILE_BYTES = 2_000_000
+SAMPLE_CHARS = 20_000  # of a large file, for an agent: a few hundred rows, far within any context window
+
+
+def read_sample(path: Path, chars: int = SAMPLE_CHARS) -> str:
+    """The head of a text file, read without loading the rest; a cut file says so on its last line."""
+    with path.open(encoding="utf-8", errors="replace") as f:
+        head = f.read(chars)
+        cut = bool(f.read(1))
+    return f"{head}\n[… sample: the first {chars} characters of {path.stat().st_size} bytes]" if cut else head
 
 
 def is_test_file(rel: str | Path) -> bool:
@@ -32,6 +45,13 @@ def file_shape(path: Path) -> str:
     """What a data file holds, in a few words: the columns and rows of a table, the keys or the length of a JSON."""
     suffix = path.suffix.lower()
     try:
+        if path.stat().st_size > LARGE_FILE_BYTES:  # counted line by line: a large file is never held whole
+            with path.open(encoding="utf-8", errors="replace") as f:
+                first = f.readline()
+                rows = sum(1 for line in f if line.strip())
+            if suffix in (".csv", ".tsv"):
+                return f"{rows} rows; columns: {first.strip()[:200]}"
+            return f"{rows + 1} records" if suffix == ".jsonl" else f"{path.stat().st_size // 1_000_000} MB"
         text = path.read_text(encoding="utf-8", errors="replace")
         if suffix in (".csv", ".tsv"):
             lines = [line for line in text.splitlines() if line.strip()]

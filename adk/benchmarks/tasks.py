@@ -28,6 +28,7 @@ class BenchmarkTaskSpec:
     prompt: str
     task_type: str = "greenfield"  # "greenfield" (from scratch) or "evolution" (starts from initial_workspace_files)
     initial_workspace_files: dict[str, str] = field(default_factory=dict)
+    initial_workspace_copies: dict[str, str] = field(default_factory=dict)  # workspace path -> source: large data, copied whole
     thesis_type: str = "inzynierska"
     template_name: str | None = None
     language: str = ""  # "pl" or "en" (the author's choice at launch); empty = by the document type (`core.language`)

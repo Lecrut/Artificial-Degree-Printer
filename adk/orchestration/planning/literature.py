@@ -50,7 +50,17 @@ def reviewed(output: Any, papers: list[dict[str, Any]]) -> tuple[list[dict[str, 
     return entries, off, queries
 
 
-def directions_of(output: Any, reviewed_keys: set[str]) -> list[dict[str, str]]:
+def _metric_source(raw: Any, author_measures: list[str]) -> str:
+    """Where the metric comes from, as far as code stands behind it: `author_file:<item>` of an item of
+    `author_measures`, `computed` (the run measures it) or `ask_author` (no data, too costly to measure here); else ''."""
+    source = str(raw or "").strip()
+    if source in ("computed", "ask_author"):
+        return source
+    item = source.removeprefix("author_file:").strip()
+    return source if source.startswith("author_file:") and any(line.startswith(f"{item}: ") for line in author_measures) else ""
+
+
+def directions_of(output: Any, reviewed_keys: set[str], author_measures: list[str] | None = None) -> list[dict[str, str]]:
     """The discoverer's directions code stands behind: a title, and the paper it builds on is one of the state of the
     art (or `none: <why>`)."""
     out = output if isinstance(output, dict) else {}
@@ -61,7 +71,8 @@ def directions_of(output: Any, reviewed_keys: set[str]) -> list[dict[str, str]]:
         title, builds_on = _clip(raw.get("title")), str(raw.get("builds_on") or "").strip()
         if not title or not (builds_on in reviewed_keys or builds_on.lower().startswith("none:")) or any(d["title"] == title for d in found):
             continue
-        found.append({"title": title, "builds_on": builds_on, **{k: _clip(raw.get(k)) for k in _DIRECTION_FIELDS}})
+        source = _metric_source(raw.get("metric_source"), author_measures or [])
+        found.append({"title": title, "builds_on": builds_on, **{k: _clip(raw.get(k)) for k in _DIRECTION_FIELDS}, **({"metric_source": source} if source else {})})
     return found[:DIRECTIONS]
 
 
@@ -74,10 +85,13 @@ def direction_paper(direction: dict[str, Any] | None) -> str | None:
 class LiteratureStageMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
-    def _literature_stage(self, user_prompt: str, papers: list[dict[str, Any]], bounds: dict[str, Any]) -> dict[str, Any]:
+    def _literature_stage(
+        self, user_prompt: str, papers: list[dict[str, Any]], bounds: dict[str, Any], author_measures: list[str] | None = None,
+    ) -> dict[str, Any]:
         """`{papers, state_of_the_art, directions, direction}`: the papers on the topic and what the researchers made of
         them; only `{papers}` when there is nothing to review or the review gave nothing code stands behind.
-        `bounds`: what a direction must fit (`available_packages`, `experiment_time_limit_s`)."""
+        `bounds`: what a direction must fit (`available_packages`, `experiment_time_limit_s`). `author_measures`: what
+        the author's files let the work measure (`author_files.measures_view`), for the discoverer only."""
         if not papers:
             return {"papers": papers}
         agents = self.agents_dir / "planning"
@@ -93,9 +107,9 @@ class LiteratureStageMixin:
         kept = [p for p in papers if p.get("key") not in off]
         titles = {str(p["key"]): {"title": p.get("title"), "year": p.get("year")} for p in kept}
         state = [{**titles.get(e["key"], {}), **e} for e in entries]
+        payload = {"user_prompt": user_prompt, "state_of_the_art": state, **bounds, **({"author_measures": author_measures} if author_measures else {})}
         directions = directions_of(
-            self._literature_answer(agents / "discoverer_researcher.md", {"user_prompt": user_prompt, "state_of_the_art": state, **bounds}),
-            {e["key"] for e in entries},
+            self._literature_answer(agents / "discoverer_researcher.md", payload), {e["key"] for e in entries}, author_measures,
         )
         direction, by_author = None, False
         if directions:
@@ -108,12 +122,28 @@ class LiteratureStageMixin:
             # The author's own direction in their words: no paper of the pool is its basis unless the outline finds one.
             own = {"title": choice, "proposal": choice, "builds_on": "none: kierunek wskazany przez autora"}
             direction = own if choice and choice not in labels else directions[labels.index(choice) if choice else 0]
+            if direction.get("metric_source") == "ask_author":
+                direction = self._author_results(direction)
         self.logger.log_event(
             "LITERATURE_REVIEWED", papers=len(kept), added=len(added), off_topic=sorted(off), reviewed=len(entries),
             directions=[d["title"] for d in directions], direction=(direction or {}).get("title"), by_author=by_author,
         )
         print(f"  [PLAN 0/4: STAN WIEDZY] {len(entries)} prac w stanie wiedzy, {len(off)} poza tematem; kierunek: {(direction or {}).get('title') or 'brak'}", flush=True)
         return {"papers": kept, "state_of_the_art": state, "directions": directions, "direction": direction}
+
+    def _author_results(self, direction: dict[str, Any]) -> dict[str, Any]:
+        """The results a chosen direction needs and nothing here holds or measures, asked of the author in a question of
+        its own: an answer in the direction question itself would be taken for the author's own direction (2026-12-21).
+        A path of the workspace becomes the metric's file; other words stay for the planner as `author_results`."""
+        answer = self._ask_author(
+            texts.author_results_question(str(direction.get("metric") or "")), [texts.NO_AUTHOR_RESULTS], "discoverer_researcher",
+            {"direction": direction.get("title")}, free_text=True,
+        )
+        if not answer:
+            return direction
+        if (self.workspace_dir / answer.strip()).is_file():
+            return {**direction, "metric_source": f"author_file:{answer.strip()}"}
+        return {**direction, "author_results": answer.strip()[:FIELD_CHARS * 4]}
 
     def _literature_answer(self, prompt: Any, payload: dict[str, Any]) -> Any:
         answer = self._call_planning_agent(prompt, payload)

@@ -213,6 +213,9 @@ class _RunState:
     seen_audit: list[str] = field(default_factory=list)
     seen_evo: set[tuple[str, str]] = field(default_factory=set)
     repeats_after_evolution: dict[tuple[str, str], int] = field(default_factory=dict)
+    # Signature of a failure reported as a defect of the harness -> the report: a later task failing the same way gets
+    # no repairs (2026-12-20: 15 reports of one defect, each after three repairs, and the re-plans made more tasks).
+    harness_bugs: dict[str, dict[str, Any]] = field(default_factory=dict)
     # (agent, failure category) -> {task_id: one clipped example}; evolution waits for a category to repeat
     # across tasks (a pattern), so the architect reasons about several incidents with different file names.
     category_hits: dict[tuple[str, str], dict[str, str]] = field(default_factory=dict)

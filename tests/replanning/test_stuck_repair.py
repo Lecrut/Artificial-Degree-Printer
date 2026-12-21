@@ -52,3 +52,40 @@ def test_the_same_error_twice_sends_the_next_repair_to_the_other_side(tmp_path: 
     assert "def play(" in built[1]["interface_sides"]["game.py:play"]
     assert "left exactly this error" in built[1]["description"]
     assert [e["target"] for e in _events(orch, seen) if e["event"] == "REPAIR_STUCK"][:1] == ["game.py"]
+
+
+def test_a_known_defect_of_the_harness_gets_no_repairs_in_a_later_task(tmp_path: Path) -> None:
+    """2026-12-20: one defect of the harness was reported 15 times, each task after three repairs of its own."""
+    orch, _h = _planned(tmp_path)
+    built: list[dict] = []
+    orch._execute_builder_step = lambda task, **_k: built.append(dict(task))
+    orch._refresh_experiment_after_code = lambda *_a, **_k: None
+    orch._amend_spec_if_wrong = lambda *_a, **_k: False
+    orch._arbitrate = lambda *_a, **_k: {"decision": "CODE"}
+    failing = {"status": "FAIL", "failed_file": "game.py", "failed_agent": "seed_coder", "issues": [_traceback(orch.workspace_dir)], "errors": []}
+    orch._run_verification_step = lambda *_a, **_k: dict(failing)
+    first = {"task_id": "T2", "target_node": "game.py", "description": "Implement game.py", "assigned_agent": "seed_coder"}
+    later = {**first, "task_id": "R1_1"}
+    state = _RunState(user_prompt="p", max_retries=repair.FAST_REPAIR_ATTEMPTS + 1, multi_cycle_waves=True, tasks=[first, later])
+    signature = repair._issue_signature({"issues": failing["issues"]})
+    report = {"source": "harness", "reason": "survived"}
+    orch._report_harness_bug = lambda *_a, **_k: dict(report)
+    orch.enable_layer4 = True  # the evolution that the failure survived
+    state.seen_evo.add(("seed_coder", repair._issue_category(failing["issues"])))
+    state.repeats_after_evolution[("seed_coder", repair._issue_category(failing["issues"]))] = 1
+    seen = _seen(orch)
+
+    orch._repair_task(state, first, dict(failing), "game.py", "game.py")
+    assert state.harness_bugs[signature]["task_id"] == "T2"
+    repairs_of_first = len(built)
+
+    orch._repair_task(state, later, dict(failing), "game.py", "game.py")
+    assert len(built) == repairs_of_first  # no repair of the later task
+    assert later["harness_bug"]["task_id"] == "T2"
+    assert [e["task_id"] for e in _events(orch, seen) if e["event"] == "HARNESS_BUG_KNOWN"] == ["R1_1"]
+
+
+def test_a_wrong_result_blamed_on_the_agent_does_not_stop_later_tasks() -> None:
+    state = _RunState(user_prompt="p", max_retries=3, multi_cycle_waves=True)
+    repair.RepairMixin._remember_harness_bug(state, "sig", {"source": "agent"}, "T1")
+    assert state.harness_bugs == {}
