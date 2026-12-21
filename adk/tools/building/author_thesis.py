@@ -1,6 +1,7 @@
 """The author's own, unfinished thesis in LaTeX (§LXXVIII): the run continues it instead of writing a new one.
 
-A `.tex` file with `\\begin{document}` and chapters or sections is the thesis (its `\\input`s are joined). It becomes the
+A `.tex` file with `\\begin{document}` and chapters or sections is a thesis (its `\\input`s are joined); the one the author
+chose in the viewer is theirs (a project can hold others: a run's output, a twin project's documentation). It becomes the
 workspace's `thesis.md`, the file every writer, critic and verification already works on: `\\chapter` -> `## Rozdział N:`,
 `\\section` -> `### N.M`; the text is kept as the author wrote it (thesis.md carries LaTeX: math, `\\cite`, `\\ref`,
 environments). Code only cuts the file into parts; what is missing, and what to improve, is for the planner and the
@@ -22,6 +23,7 @@ _ABSTRACT = re.compile(r"\\begin\{abstract\}.*?\\end\{abstract\}", re.DOTALL)
 _POLISH = re.compile("[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
 MIN_WORDS = 3  # of a section's text for it to count as written (a heading with a line under it is a stub)
 PL_LETTERS = 20  # Polish letters that make the thesis Polish
+MAX_CANDIDATES = 10  # theses offered to the author to choose from
 
 
 def _join_inputs(path: Path, seen: set[Path] | None = None) -> tuple[str, list[Path]]:
@@ -131,16 +133,30 @@ def written_sections(markdown: str) -> dict[tuple[int, int], int]:
     return found
 
 
-def author_thesis(project: Path, rels: list[str]) -> dict[str, Any] | None:
-    """The author's thesis in `rels` (the project's notes): `{markdown, files, language, report}`, or None."""
-    found = find_thesis(project, rels)
+def author_thesis(project: Path, rels: list[str], chosen: str | None) -> dict[str, Any] | None:
+    """The thesis the author chose (`chosen`, one of `rels`, the project's notes): `{markdown, files, language, report}`,
+    or None when none was chosen or it is no thesis. The code never picks one itself: 21.12 the `.tex` with the most
+    headings was a thesis an earlier run of the harness had written, and the plan continued it."""
+    found = find_thesis(project, [chosen]) if chosen in rels else None
     if found is None:
         return None
     chapters = chapters_of(found[0])
     if not chapters:
         return None
     language = language_of(chapters)
-    return {"markdown": thesis_markdown(chapters, language), "files": found[1], "language": language, **thesis_report(chapters)}
+    return {"markdown": thesis_markdown(chapters, language), "path": chosen, "files": found[1], "language": language, **thesis_report(chapters)}
+
+
+def thesis_candidates(project: Path, rels: list[str]) -> list[dict[str, Any]]:
+    """Every thesis among `rels` (as `author_thesis` reads it, without its text), from the root down: the author says
+    which one, if any, is theirs to continue (the viewer asks; `author_thesis` of `experiment.json`)."""
+    found: list[dict[str, Any]] = []
+    for rel in sorted((r for r in rels if r.lower().endswith(".tex")), key=lambda r: (r.count("/"), r)):
+        if len(found) >= MAX_CANDIDATES:
+            break
+        if thesis := author_thesis(project, rels, rel):
+            found.append({k: v for k, v in thesis.items() if k != "markdown"})
+    return found
 
 
 def outline_of(markdown: str) -> list[dict[str, Any]]:

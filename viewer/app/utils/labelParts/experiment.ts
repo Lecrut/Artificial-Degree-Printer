@@ -58,7 +58,11 @@ export const experimentLabels = {
     skippedWhy: { secret: 'sekret', too_large: 'za duży', too_many: 'za dużo plików', unsafe_path: 'ścieżka poza projektem' },
     entrypoints: 'Punkty wejścia',
     thesis: {
-      title: 'Wykryta praca',
+      title: 'Czy któraś z tych prac to Twoja praca do kontynuowania?',
+      question: 'W projekcie są pliki LaTeX z rozdziałami. Mogą to być też wyniki wcześniejszych przebiegów albo dokumentacja innego projektu — przebieg kontynuuje tylko pracę, którą tu wskażesz.',
+      candidate: (path: string, chapters: number) => `${path} (${chapters} rozdz.)`,
+      none: 'Żadna — nie kontynuuj żadnej z nich',
+      chosen: 'Twoja praca',
       continues: 'Przebieg ją kontynuuje, nie pisze od nowa.',
       chapter: (title: string, words: number) => `${title} (${words} słów)`,
       section: (title: string, words: number) => (words ? `${title} (${words} słów)` : `${title} — brak tekstu, zostanie dopisane`),

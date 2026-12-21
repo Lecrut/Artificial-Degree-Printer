@@ -193,3 +193,28 @@ def test_a_project_without_results_is_told_to_measure_its_own(tmp_path: Path) ->
     report = audit(project)
     assert report["results"] == []
     assert "a measurement run that produces them" in author_material(project, report)
+
+
+def test_the_planner_reads_the_readme_first_and_sees_the_projects_folders(tmp_path: Path) -> None:
+    """21.12: the notes went in the alphabet, three copies of coding guidelines used the room up and the README never
+    came; the files were flat lists, and the plan took a benchmark's code under `runs/` for the project."""
+    project = tmp_path / "project"
+    files = {
+        "README.md": "# Harness\nA system that writes theses.\n",
+        "AGENTS.md": "guidelines " * 2000,
+        "CLAUDE.md": "guidelines " * 2000,
+        "core/__init__.py": '"""The harness core."""\n',
+        "core/loop.py": "X = 1\n",
+        "runs/01/README.md": "Output of a run: tic-tac-toe.\n",
+        "runs/01/code/game.py": "X = 1\n",
+    }
+    for rel, text in files.items():
+        (project / rel).parent.mkdir(parents=True, exist_ok=True)
+        (project / rel).write_text(text, encoding="utf-8")
+
+    material = author_material(project, audit(project))
+
+    assert material.index("notatka autora: README.md") < material.index("notatka autora: AGENTS.md")
+    assert "notatka autora: CLAUDE.md" not in material  # the same text as AGENTS.md
+    assert "  core/ (kod 2): The harness core." in material
+    assert "  runs/ (kod 1, notatki 1)" in material and "    01/ (kod 1, notatki 1): Output of a run: tic-tac-toe." in material
