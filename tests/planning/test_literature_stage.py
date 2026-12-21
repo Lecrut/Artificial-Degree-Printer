@@ -122,9 +122,47 @@ def test_the_outline_builds_its_baseline_on_the_chosen_direction() -> None:
 
 def test_the_researchers_prompts_name_every_input_the_code_sends(tmp_path: Path) -> None:
     orch, calls, _ = _staged(tmp_path, _ANSWERS)
-    orch._literature_stage("Temat", list(_PAPERS), {"available_packages": [], "experiment_time_limit_s": 1})
+    orch._literature_stage("Temat", list(_PAPERS), {"available_packages": [], "experiment_time_limit_s": 1}, ["a.csv: wins (countable)"])
     agents = Path(__file__).resolve().parents[2] / "adk" / "agents" / "planning"
     keys = {stem: set(payload) for stem, payload in calls}
     keys["background_researcher"].add("previous_review")
     unnamed = {stem: [k for k in sorted(ks) if f"`{k}`" not in (agents / f"{stem}.md").read_text(encoding="utf-8")] for stem, ks in keys.items()}
     assert {s: m for s, m in unnamed.items() if m} == {}
+
+
+def test_the_discoverer_reads_what_the_authors_files_measure_and_code_checks_where_the_metric_comes_from(tmp_path: Path) -> None:
+    measures = ["runs/results.csv: win rate (in_file: win_rate)", "agents/*.md: prompt length (countable)"]
+    answers = {**_ANSWERS, "discoverer_researcher": {"directions": [
+        {**_direction("Z pliku", "smith2020"), "metric_source": "author_file:runs/results.csv"},
+        {**_direction("Nieznany plik", "smith2020"), "metric_source": "author_file:other.csv"},  # no such item: dropped
+        {**_direction("Trening 50 h", "lee2021"), "metric_source": "ask_author"},
+    ]}}
+    orch, calls, _ = _staged(tmp_path, answers)
+    asked: list[tuple[str, str]] = []
+    orch.ask_author = lambda q, options, _by, _ctx, details="", **_kw: asked.append((q, details)) or options[0]
+    out = orch._literature_stage("Temat", list(_PAPERS), {}, measures)
+    assert calls[1][1]["author_measures"] == measures
+    assert [d.get("metric_source") for d in out["directions"]] == ["author_file:runs/results.csv", None, "ask_author"]
+    assert "z Twojego pliku `runs/results.csv`" in asked[0][1] and "zapytam o wyniki" in asked[0][1]
+    assert len(asked) == 1  # the first direction has its data: no question about results
+    # Without the author's files the discoverer's payload is as before: `test_the_author_chooses_the_direction_...`.
+
+
+def _results_answer(tmp_path: Path, answer: str) -> dict[str, Any]:
+    answers = {**_ANSWERS, "discoverer_researcher": {"directions": [{**_direction("Trening 50 h", "lee2021"), "metric_source": "ask_author"}]}}
+    orch, _calls, _ = _staged(tmp_path, answers)
+    (orch.workspace_dir / "eval").mkdir()
+    (orch.workspace_dir / "eval" / "dice.csv").write_text("model,dice\nunet,0.9\n", encoding="utf-8")
+    questions: list[str] = []
+    replies = iter(["Trening 50 h", answer])
+    orch.ask_author = lambda q, _options, _by, _ctx, **_kw: questions.append(q) or next(replies)
+    direction = orch._literature_stage("Temat", list(_PAPERS), {}, ["x.csv: y (countable)"])["direction"]
+    assert len(questions) == 2 and "win_rate" in questions[1]  # the results are asked after the direction, apart
+    return direction
+
+
+def test_the_results_a_chosen_direction_lacks_are_asked_apart_and_never_taken_for_a_direction(tmp_path: Path) -> None:
+    by_path = _results_answer(tmp_path / "path", "eval/dice.csv")
+    assert by_path["title"] == "Trening 50 h" and by_path["metric_source"] == "author_file:eval/dice.csv"
+    in_words = _results_answer(tmp_path / "words", "Dice 0.91 na zbiorze testowym, 5 foldów")
+    assert in_words["title"] == "Trening 50 h" and in_words["author_results"] == "Dice 0.91 na zbiorze testowym, 5 foldów"

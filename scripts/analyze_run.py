@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import gzip
 import re
 import statistics
 import sys
@@ -33,6 +34,24 @@ LOGS_DIR = LOGS  # set from --logs in main()
 SANDBOXES = ROOT / "adk" / "workspace" / "benchmarks" / "_evolved_adk_state"
 
 
+def _log(name: str) -> Path:
+    """A log of the folder, or its packed copy (`<name>.gz`): the cloud save packs a log over GitHub's 100 MB."""
+    path = LOGS_DIR / name
+    return path if path.exists() or not (LOGS_DIR / f"{name}.gz").exists() else LOGS_DIR / f"{name}.gz"
+
+
+def _open_log(name: str, errors: str = "strict"):
+    path = _log(name)
+    return gzip.open(path, "rt", encoding="utf-8", errors=errors) if path.suffix == ".gz" else path.open(encoding="utf-8", errors=errors)
+
+
+def _log_lines(name: str) -> list[str]:
+    if not _log(name).exists():
+        return []
+    with _open_log(name) as f:
+        return f.read().splitlines()
+
+
 def _norm(text: str) -> str:
     text = re.sub(r"[\w/\\.-]+\.py", "<f>", text)
     text = re.sub(r"'[^']*'|\"[^\"]*\"", "<s>", text)
@@ -41,7 +60,7 @@ def _norm(text: str) -> str:
 
 def trace_rows(date: str, since: str, until: str):
     prefix = f'{{"timestamp": "{date}T'
-    with (LOGS_DIR / "agent_trace.jsonl").open(encoding="utf-8") as f:
+    with _open_log("agent_trace.jsonl") as f:
         for line in f:
             if not line.startswith(prefix):
                 continue
@@ -112,7 +131,7 @@ def section_findings(rows: list[dict], grep: str | None) -> None:
 
 def section_harness_log(date: str, since: str, until: str) -> None:
     print("\n=== HARNESS EVENTS ===")
-    if not (LOGS_DIR / "harness_process.log").exists():  # a result folder committed without it (19.12)
+    if not _log("harness_process.log").exists():  # a result folder committed without it (19.12)
         print("(no harness_process.log in these logs)")
         return
     head = re.compile(rf"^\[{date} (\d\d:\d\d:\d\d) UTC\] \[(\w+)\] ?(.*)")
@@ -121,7 +140,7 @@ def section_harness_log(date: str, since: str, until: str) -> None:
     notable: list[str] = []
     pending_call: str | None = None
     current: str | None = None
-    with (LOGS_DIR / "harness_process.log").open(encoding="utf-8", errors="replace") as f:
+    with _open_log("harness_process.log", errors="replace") as f:
         for line in f:
             m = head.match(line)
             if m:
@@ -182,12 +201,11 @@ def _work_kind(agent: str, task_id: str) -> str:
 
 def section_events() -> None:
     """Outcomes from `events.jsonl` (written since 2026-11-16, Audit VI A1): the only source with verdicts."""
-    path = LOGS_DIR / "events.jsonl"
     print("\n=== OUTCOMES (events.jsonl) ===")
-    if not path.exists():
+    if not _log("events.jsonl").exists():
         print("  no events.jsonl in this log folder (run older than 2026-11-16)")
         return
-    events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    events = [json.loads(line) for line in _log_lines("events.jsonl") if line.strip()]
     kinds = collections.Counter(e["event"] for e in events)
     print("  events:", dict(kinds.most_common()))
     final: dict[str, str] = {}
@@ -234,8 +252,7 @@ def section_result() -> None:
 
 def section_checks(rows: list[dict]) -> None:
     """Signals of the mechanisms added in §LVII.9: evolution, spec-gate pressure, text edits, hypothesis status."""
-    path = LOGS_DIR / "events.jsonl"
-    events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if path.exists() else []
+    events = [json.loads(line) for line in _log_lines("events.jsonl") if line.strip()]
     print("\n=== MECHANISM CHECKS ===")
     for e in events:
         if e["event"] == "AGENT_MUTATED":

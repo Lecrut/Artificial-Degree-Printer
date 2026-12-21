@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from adk.benchmarks.intake import REPORT_FILE, audit, author_material, workspace_files
+from adk.benchmarks.intake import REPORT_FILE, audit, author_material, large_data_files, workspace_files
 from adk.benchmarks.tasks import BenchmarkTaskSpec
 from adk.core.human import ask_human
 from adk.core.language import LANGUAGES
@@ -38,11 +38,13 @@ def experiment_spec(name: str, root: Path = EXPERIMENTS_DIR) -> BenchmarkTaskSpe
     title = str(definition.get("title") or name)
     prompt = f"{title}\n\n{definition.get('topic') or ''}".strip()
     files: dict[str, str] = {}
+    copies: dict[str, str] = {}
     project = root / name / str(definition["input"]) if definition.get("input") else None
     if project is not None and project.is_dir():
         excluded = [str(e) for e in definition.get("exclude") or [] if isinstance(e, str)]  # folders the author left out (§LXXVII)
         report = (None if excluded else read_json_or(project.parent / REPORT_FILE, None)) or audit(project, excluded)
         files = workspace_files(project, excluded)
+        copies = large_data_files(project, excluded)
         prompt += author_material(project, report)
     return BenchmarkTaskSpec(
         task_id=name,
@@ -55,6 +57,7 @@ def experiment_spec(name: str, root: Path = EXPERIMENTS_DIR) -> BenchmarkTaskSpe
         template_name=template,
         task_type="evolution" if files else "greenfield",
         initial_workspace_files=files,
+        initial_workspace_copies=copies,
         language=str(definition.get("language")) if definition.get("language") in LANGUAGES else "",
     )
 

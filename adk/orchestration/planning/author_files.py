@@ -4,7 +4,9 @@ results of a run, input data, a document. The extension does not say (a JSON may
 facts it is given (the shape, which modules open the file) are counted by code.
 
 The audit runs once, before planning, on the files the author brought: the planner reads the answers, and H gets a
-`file` vertex per item (`hypergraph/existing.add_existing_files`).
+`file` vertex per item (`hypergraph/existing.add_existing_files`). The auditor also says what can be measured from an
+item (`measures`: a value in the file, or one countable from it, like the length of a prompt); the discoverer reads that
+list (`measures_view`) when it chooses how the work shows its result, since it never sees the files (2026-12-21).
 Nothing here blocks a run: an answer that fails the schema leaves the item `other`, and past `MAX_DESCRIBED` items the
 rest stay unread."""
 
@@ -14,20 +16,32 @@ from pathlib import Path
 from typing import Any
 
 from adk.core.models import read_json_state, write_json_state
-from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, THESIS_FILE, file_shape
+from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, THESIS_FILE, file_shape, read_sample
 from adk.hypergraph.existing import FILE_ROLES, SKIP_PARTS, author_items
 
 AUTHOR_FILES = "author_files.json"
 MAX_DESCRIBED = 40  # items read per run; a folder is one item
 HEAD_CHARS = 3000  # of a file, for its description; a folder shows the head of three of its files
 THESIS_PARTS = {THESIS_FILE, AUTHOR_THESIS_FILE, AUTHOR_BIB_FILE}  # the thesis the author brought is H's chapters, not a file to describe
-MAX_BYTES = 500_000  # a bigger file is listed, not read
+MAX_BYTES = 500_000  # a bigger file is listed, not read; a data file is read from its head (`DATA_SUFFIXES`)
 READERS = 8  # modules named as readers of an item
 PLANNER_CHARS = 6000  # of the answers the planner reads
+# Data is described before notes and prompts: past `MAX_DESCRIBED` items the rest stay unread, and 82 items of 20.12
+# left the folders (the logs with the tokens of every call) unread.
+DATA_SUFFIXES = {".csv", ".tsv", ".json", ".jsonl"}
+MEASURE_HOWS = ("in_file", "countable")
+MAX_MEASURES = 3  # per item
+MEASURES_CHARS = 1500  # of the list the discoverer reads
 
 
 def _clip(text: Any, limit: int) -> str:
     return " ".join(str(text).split())[:limit]
+
+
+def _skipped(rel: Path) -> bool:
+    """A tool folder, or the harness's own `logs/`, `figures/` and `.gitignore` (of the large data, `benchmarks/runner`)
+    at the workspace root; a `logs/` of the author's project deeper down holds their measurements and is read."""
+    return bool((SKIP_PARTS - {"logs", "figures"}) & set(rel.parts)) or rel.parts[0] in ("logs", "figures", ".gitignore")
 
 
 def author_text_files(workspace: Path) -> list[str]:
@@ -35,9 +49,13 @@ def author_text_files(workspace: Path) -> list[str]:
     found: list[str] = []
     for path in sorted(workspace.rglob("*")) if workspace.is_dir() else []:
         rel = path.relative_to(workspace)
-        if path.is_file() and path.suffix != ".py" and rel.as_posix() not in THESIS_PARTS and not SKIP_PARTS & set(rel.parts) and path.stat().st_size <= MAX_BYTES:
-            try:
-                path.read_text(encoding="utf-8")
+        if (
+            path.is_file() and path.suffix != ".py" and rel.as_posix() not in THESIS_PARTS and not _skipped(rel)
+            and (path.stat().st_size <= MAX_BYTES or path.suffix.lower() in DATA_SUFFIXES)
+        ):
+            try:  # a text file by its head: a data file may be hundreds of MB
+                with path.open(encoding="utf-8") as f:
+                    f.read(HEAD_CHARS)
             except (UnicodeDecodeError, OSError):
                 continue
             found.append(rel.as_posix())
@@ -47,7 +65,7 @@ def author_text_files(workspace: Path) -> list[str]:
 def _head(workspace: Path, members: list[str]) -> str:
     """The text the auditor reads: the head of the file, or of three files of a folder."""
     shown = members[:3]
-    parts = [(workspace / rel).read_text(encoding="utf-8", errors="replace")[:HEAD_CHARS // len(shown)] for rel in shown]
+    parts = [read_sample(workspace / rel, HEAD_CHARS // len(shown)) for rel in shown]
     return "\n".join(parts) if len(shown) == 1 else "\n".join(f"--- {rel} ---\n{part}" for rel, part in zip(shown, parts, strict=True))
 
 
@@ -61,11 +79,26 @@ def item_card(workspace: Path, members: list[str], sources: dict[str, str]) -> d
     }
 
 
-def _answer(output: Any) -> dict[str, str]:
+def _measures(raw: Any, seen: str) -> list[dict[str, str]]:
+    """What can be measured from an item, as far as code stands behind it: a value `in_file` names its `key` (a column,
+    a JSON key) and that key is in what the auditor was shown (`seen`), or it is only `countable`."""
+    found: list[dict[str, str]] = []
+    for m in raw if isinstance(raw, list) else []:
+        what = _clip(m.get("what") or "", 120) if isinstance(m, dict) else ""
+        if not what or m.get("how") not in MEASURE_HOWS:
+            continue
+        key = str(m.get("key") or "").strip()
+        in_file = m["how"] == "in_file" and bool(key) and key in seen
+        found.append({"what": what, "how": "in_file", "key": key} if in_file else {"what": what, "how": "countable"})
+    return found[:MAX_MEASURES]
+
+
+def _answer(output: Any, seen: str = "") -> dict[str, Any]:
     """What the auditor said, in the shape the audit keeps; `{}` when the role is no known one or the summary is empty."""
     if not isinstance(output, dict) or output.get("role") not in FILE_ROLES or not str(output.get("summary") or "").strip():
         return {}
-    return {"role": str(output["role"]), "summary": _clip(output["summary"], 400)}
+    measures = _measures(output.get("measures"), seen)
+    return {"role": str(output["role"]), "summary": _clip(output["summary"], 400), **({"measures": measures} if measures else {})}
 
 
 class AuthorFilesMixin:
@@ -92,18 +125,20 @@ class AuthorFilesMixin:
             p.relative_to(self.workspace_dir).as_posix(): p.read_text(encoding="utf-8", errors="replace")
             for p in self.workspace_dir.rglob("*.py") if not SKIP_PARTS & set(p.relative_to(self.workspace_dir).parts)
         }
+        grouped = sorted(author_items(files).items(), key=lambda kv: (len(kv[1]) > 1, kv[0]))
+        read = {item for item, _ in sorted(grouped, key=lambda kv: Path(kv[0]).suffix.lower() not in DATA_SUFFIXES)[:MAX_DESCRIBED]}
         items: dict[str, dict[str, Any]] = {}
-        described = 0
-        for item, members in sorted(author_items(files).items(), key=lambda kv: (len(kv[1]) > 1, kv[0])):
-            card = item_card(self.workspace_dir, members, sources)
+        for item, members in grouped:
             entry: dict[str, Any] = {"role": "other", "summary": "", "count": len(members), "sample": members[:5]}
-            if described < MAX_DESCRIBED:
-                described += 1
-                head = _head(self.workspace_dir, members)
-                entry.update(self._describe_item(item, card, head))
+            if item in read:
+                entry.update(self._describe_item(item, item_card(self.workspace_dir, members, sources), _head(self.workspace_dir, members)))
             items[item] = entry
+        described = len(read)
         write_json_state(self.author_files_path, {"files": files, "items": items})
-        self.logger.log_event("AUTHOR_FILES_AUDITED", items=len(items), described=described, unread=len(items) - described)
+        self.logger.log_event(
+            "AUTHOR_FILES_AUDITED", items=len(items), described=described, unread=len(items) - described,
+            measures=sum(len(i.get("measures") or []) for i in items.values()),
+        )
         return items
 
     def _author_thesis(self) -> str:
@@ -111,7 +146,7 @@ class AuthorFilesMixin:
         path = self.workspace_dir / AUTHOR_THESIS_FILE
         return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
-    def _describe_item(self, item: str, card: dict[str, Any], head: str) -> dict[str, str]:
+    def _describe_item(self, item: str, card: dict[str, Any], head: str) -> dict[str, Any]:
         """One call of the small model: what the file or folder is, in its role and in words (the only place it is read)."""
         answer = self._call_agent(
             self.agents_dir / "verification" / "implementation_auditor.md",
@@ -119,7 +154,7 @@ class AuthorFilesMixin:
             model_tier="SML",
             provider=self.provider,
         )
-        said = _answer(answer.get("output") if answer.get("status") == "ok" else None)
+        said = _answer(answer.get("output") if answer.get("status") == "ok" else None, f"{card.get('shape') or ''}\n{head}")
         if not said:
             self.logger.log_event("AUTHOR_FILE_AUDIT_FAILED", file=item, status=answer.get("status"))
         return said
@@ -135,3 +170,16 @@ def author_files_view(items: dict[str, dict[str, Any]], budget: int = PLANNER_CH
                 break
             view[item] = line
     return view
+
+
+def measures_view(items: dict[str, dict[str, Any]], budget: int = MEASURES_CHARS) -> list[str]:
+    """What the author's files let the work measure, one line each (`item: what (in_file: key)` or `(countable)`), as
+    the discoverer reads it: the cards themselves would crowd its payload (capped)."""
+    lines: list[str] = []
+    for item, info in items.items():
+        for m in info.get("measures") or []:
+            line = f"{item}: {m['what']} ({'in_file: ' + m['key'] if m.get('how') == 'in_file' else 'countable'})"
+            if sum(len(x) for x in lines) + len(line) > budget:
+                return lines
+            lines.append(line)
+    return lines

@@ -84,13 +84,23 @@ def _canonical(level: Any) -> str:
         return str(level).strip()
 
 
+def _factor_name(name: str) -> str:
+    """One spelling per factor name: `TASK_SIZES_LEVELS` gives `task_sizes`, and the code labels its rows with the
+    plan's `TASK_SIZE_FACTOR = 'task_size'`; both are one factor (2026-12-20: every level was measured, the check
+    found none, and a literal `task_sizes` would have broken the rule that settings come from the parameters)."""
+    name = name.strip().lower()
+    if name.endswith("ies"):
+        return name[:-3] + "y"
+    return name[:-1] if name.endswith("s") and not name.endswith("ss") else name
+
+
 def _setting_values(rows: list[dict[str, Any]], key: str) -> dict[str, list[dict[str, Any]]]:
     """The rows of each level of `key` that appear in `setting`."""
     found: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
         for part in str(row.get("setting") or "").split(";"):
             name, _, value = part.partition("=")
-            if name.strip().lower() == key:
+            if _factor_name(name) == _factor_name(key):
                 found.setdefault(_canonical(value), []).append(row)
     return found
 

@@ -98,6 +98,15 @@ class RepairMixin:
             hits = state.category_hits.setdefault((failed_agent, category), {})
             hits.setdefault(t_id, (issues_list[0] if issues_list else issues_summary)[:400])
             self._log_failure_category(state.replan_count, failed_agent, category, t_id)
+            signature = _issue_signature({"issues": issues_list})
+            if signature and (known := state.harness_bugs.get(signature)) is not None:
+                # The same defect of the harness, reported already: no prompt and no repair of this task changes it.
+                task["harness_bug"] = known
+                self.logger.log_event("HARNESS_BUG_KNOWN", task_id=t_id, node=node_id, reported_by=known.get("task_id"))
+                print(f"  [ZNANY BŁĄD HARNESSU] {t_id}: ten sam błąd zgłoszono już w {known.get('task_id')}; bez napraw.", flush=True)
+                cycle_trace["w4_action"] = "KNOWN_HARNESS_BUG"
+                state.architecture_cycles.append(cycle_trace)
+                break
             h = self._project_h()
             produced_by = self._repair_target(failed_file)
             review = (
@@ -112,7 +121,7 @@ class RepairMixin:
                 print(f"  [WARSTWA 4: WZORZEC PRZY SZYBKIEJ NAPRAWIE] {failed_agent}: '{category}' w {len(hits)} zadaniach", flush=True)
                 evo_res = self._evolve_on_pattern(state, task, node_id, failed_agent, failed_file, category, hits, issues_list)
                 if evo_res.get("action") == "REPORT_HARNESS_BUG":
-                    task["harness_bug"] = evo_res.get("details", {})
+                    task["harness_bug"] = self._remember_harness_bug(state, signature, evo_res.get("details", {}), t_id)
             if fast:
                 # Fast path: the findings are deterministic and self-describing (syntax, import, ruff, pytest,
                 # contracts), so the author of the failed file gets them verbatim, right away, with no planner
@@ -256,7 +265,7 @@ class RepairMixin:
                 if state.repeats_after_evolution[evo_key] >= 2:
                     # The prompt was already changed for exactly this kind of failure and it is still here: the
                     # defect is not in the agent. Stop spending retries on it and say where to look instead.
-                    task["harness_bug"] = self._report_harness_bug(_issue_signature({"issues": issues_list}), t_id)
+                    task["harness_bug"] = self._remember_harness_bug(state, signature, self._report_harness_bug(signature, t_id), t_id)
                     cycle_trace["w4_action"] = "REPORT_HARNESS_BUG"
                     state.architecture_cycles.append(cycle_trace)
                     break
@@ -281,7 +290,7 @@ class RepairMixin:
                 evo_res = self._evolve_on_pattern(state, task, node_id, failed_agent, failed_file, category, hits, issues_list)
                 cycle_trace["w4_action"] = str(evo_res.get("action") or evo_res.get("decision") or "MUTATE_AGENT")
                 if evo_res.get("action") == "REPORT_HARNESS_BUG":
-                    task["harness_bug"] = evo_res.get("details", {})
+                    task["harness_bug"] = self._remember_harness_bug(state, signature, evo_res.get("details", {}), t_id)
                     state.architecture_cycles.append(cycle_trace)
                     break
                 print(f"  [WARSTWA 4 -> DECYZJA] Wykonano akcje ewolucyjna: {cycle_trace['w4_action']}", flush=True)
@@ -293,6 +302,15 @@ class RepairMixin:
             state.architecture_cycles.append(cycle_trace)
             break
         return report
+
+    @staticmethod
+    def _remember_harness_bug(state: _RunState, signature: str, details: dict[str, Any], task_id: str) -> dict[str, Any]:
+        """The report, kept for the run under the failure's signature unless it blames the agent (a wrong result that
+        survived evolution is the agent's code: a later task may still get it right)."""
+        details = {**details, "task_id": details.get("task_id") or task_id}
+        if signature and details.get("source") != "agent":
+            state.harness_bugs.setdefault(signature, details)
+        return details
 
     def _new_pattern(self, state: _RunState, failed_agent: str, category: str, hits: dict[str, str]) -> bool:
         """A failure category of one agent in at least two different tasks, not yet evolved in this run, of a kind a

@@ -18,12 +18,20 @@ if git fetch -q origin cloud-runs && git merge-base --is-ancestor FETCH_HEAD HEA
   git reset -q --soft FETCH_HEAD
 fi
 git add adk/workspace/benchmarks adk/workspace/experiments || exit 1
-# GitHub refuses a file over 100 MB and with it the whole push: such a file stays on the VM's disk, the rest is saved.
+# GitHub refuses a file over 100 MB and with it the whole push: such a file stays on the VM's disk and goes as
+# `<file>.gz` instead (a log of 159 MB packs to a tenth of it); only a file still too large packed is left out.
 git diff --cached --name-only -z | while IFS= read -r -d '' f; do
   size=$(git cat-file -s ":$f" 2>/dev/null) || continue # removed files have no blob
   if [ "$size" -gt 100000000 ]; then
-    echo "POMINIĘTY ($((size / 1000000)) MB > 100 MB, GitHub go nie przyjmie; zostaje na dysku VM): $f"
     git reset -q -- "$f"
+    if gzip -c "$f" > "$f.gz" && [ "$(stat -c %s "$f.gz")" -le 100000000 ]; then
+      git rm -q --cached --ignore-unmatch -- "$f" # an older, smaller version of it must not stay beside the .gz
+      git add -- "$f.gz"
+      echo "SPAKOWANY ($((size / 1000000)) MB > 100 MB; w gicie jako $f.gz, oryginał na dysku VM): $f"
+    else
+      rm -f "$f.gz"
+      echo "POMINIĘTY ($((size / 1000000)) MB > 100 MB nawet spakowany; zostaje na dysku VM): $f"
+    fi
   fi
 done
 if ! git diff --cached --quiet; then

@@ -28,21 +28,36 @@ from adk.tools.verification.document_chars import control_characters
 from adk.tools.verification.findings import MISSING_CHAPTER, Finding
 from adk.tools.verification.ref_compiler import TEXT_PROBLEMS
 
-_POINTER_AT_START = re.compile(r"^\s*(?:\\ref_\w+\{[^}\n]*\}|!\[[^\]\n]*\]\([^)\n]*\))")
+_POINTER = r"(?:\\ref_\w+\{[^}\n]*\}|!\[[^\]\n]*\]\([^)\n]*\))"
+_POINTER_AT_START = re.compile(rf"^\s*{_POINTER}")
+# The pointer a finding is about, wherever the message names it: „Placeholder in symbolic pointer \ref_csv{…}” and
+# „Malformed symbolic tag …: \ref_ast{file}” start with words, and were failed in every chapter, the one holding them
+# or not (2026-12-20 own thesis: 93 chapter tasks failed, none passed).
+_POINTER_IN = re.compile(_POINTER)
+# The documents of the thesis: the workspace of an own thesis holds the author's project, whose notes on the pointer
+# syntax (`\ref_ast{file:symbol}` in CODEBASE_MAP.md, audit_repairs.md) failed every chapter (2026-12-20).
+_THESIS_DOCUMENTS = (THESIS_FILE, "thesis.tex")
+
+
+def _chapter_number(target_node: str) -> int | None:
+    """The chapter a task writes: `thesis.md#ch3` and its section `thesis.md#ch3.2` are chapter 3."""
+    _, _, anchor = target_node.partition("#ch")
+    number = anchor.split(".")[0]
+    return int(number) if number.isdigit() else None
 
 
 def _own_chapter(workspace: Path, target_node: str) -> str | None:
     """The text of the chapter a task writes (`thesis.md#chN`), or None for any other task."""
-    _, _, anchor = target_node.partition("#ch")
+    number = _chapter_number(target_node)
     thesis = workspace / THESIS_FILE
-    if not anchor.isdigit() or not thesis.is_file():
+    if number is None or not thesis.is_file():
         return None
-    return chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(int(anchor), "")
+    return chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(number, "")
 
 
 def _chapter_of_pointer(workspace: Path, finding: str) -> int | None:
-    """The chapter whose text holds the pointer a finding starts with."""
-    pointer = _POINTER_AT_START.match(finding)
+    """The chapter whose text holds the pointer a finding is about."""
+    pointer = _POINTER_IN.search(finding)
     thesis = workspace / THESIS_FILE
     if pointer is None or not thesis.is_file():
         return None
@@ -143,10 +158,8 @@ class DocumentAuditMixin:
         if is_doc_scope:
             if effective_include_docs:
                 self._ensure_fresh_results()  # Φ_R: the thesis cites results of the current code, not of an older one
-                doc_files = list(self.workspace_dir.glob("*.md")) + list(self.workspace_dir.glob("*.tex"))
+                doc_files = [self.workspace_dir / name for name in _THESIS_DOCUMENTS if (self.workspace_dir / name).is_file()]
                 for doc_file in doc_files:
-                    if ".compiled." in doc_file.name:
-                        continue
                     # Freshness was settled by the fingerprint just above; a CSV older than some `.py` is not the
                     # writer's to fix (02 of 9.12: V1_3 and V2_3 failed on it while the experiment module was failed).
                     comp = compile_symbolic_references(doc_file, self.workspace_dir, check_freshness=False)
@@ -159,7 +172,10 @@ class DocumentAuditMixin:
                 # could not remove it (the mock of 02, 30.11: four chapters re-planned three times, run stopped). The
                 # others stay warnings; the defense reads the whole thesis.
                 if not is_final_gate and (own := _own_chapter(self.workspace_dir, str(target_node))) is not None:
-                    elsewhere = [e for e in ref_errors if (p := _POINTER_AT_START.match(e)) and p.group(0) not in own]
+                    elsewhere = [
+                        e for e in ref_errors
+                        if not e.startswith(TEXT_PROBLEMS) and (p := _POINTER_IN.search(e)) and p.group(0) not in own
+                    ]
                     ref_errors = [e for e in ref_errors if e not in elsewhere]
                     contract_warnings += elsewhere
                     # What waits for a later task in the own chapter waits in another one too: chapters 1 and 2 of 01
@@ -173,12 +189,12 @@ class DocumentAuditMixin:
                 if thesis_md.is_file() and any(e.startswith(TEXT_PROBLEMS) for e in ref_errors):
                     placed = text_problem_findings(thesis_md.read_text(encoding="utf-8", errors="replace"))
                     ref_errors = [e for e in ref_errors if not e.startswith(TEXT_PROBLEMS)]
-                    _, _, anchor = str(target_node).partition("#ch")
-                    if is_final_gate or not anchor.isdigit():
+                    number = _chapter_number(str(target_node))
+                    if is_final_gate or number is None:
                         own_text_problems = [f for found in placed.values() for f in found]
                     else:
-                        own_text_problems = placed.get(int(anchor), [])
-                        others = {(n, f) for n, found in placed.items() if n != int(anchor) for f in found}
+                        own_text_problems = placed.get(number, [])
+                        others = {(n, f) for n, found in placed.items() if n != number for f in found}
                         contract_warnings += [f for _, f in sorted(others)]
                         self._send_back_chapters(others, h)
                 pointer_errors = len(ref_errors)  # those may wait for a file a later task writes (filtered below)

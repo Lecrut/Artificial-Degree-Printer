@@ -195,6 +195,18 @@ def _render_master_benchmark_summary_pdf(summary_data: dict[str, Any], output_pd
     return output_pdf
 
 
+def seed_large_data(workspace: Path, copies: dict[str, str]) -> None:
+    """The author's large data (`intake.large_data_files`), copied whole for the code; a `.gitignore` beside them keeps
+    them out of the sandbox and the result folder in git (the author's project in `input/` is the copy kept). A resume
+    from a commit has no copy of them, so a missing one is copied then too."""
+    for rel, source in copies.items():
+        if not (workspace / rel).is_file():
+            (workspace / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, workspace / rel)
+    if copies:
+        (workspace / ".gitignore").write_text("".join(f"/{rel}\n" for rel in sorted(copies)), encoding="utf-8")
+
+
 def _earlier_tasks(summary_path: Path) -> list[dict[str, Any]]:
     """The tasks of the summary already on disk: a run of one task (a resume) wrote a summary of that task alone, and
     the other tasks of the benchmark vanished from it (7.12: 01 was gone after 02 was resumed)."""
@@ -325,6 +337,7 @@ def run_benchmark_suite(
                 init_p = sandbox_ws / rel_f
                 init_p.parent.mkdir(parents=True, exist_ok=True)
                 init_p.write_text(init_content, encoding="utf-8")
+            seed_large_data(sandbox_ws, spec.initial_workspace_copies or {})
 
             if simulate_agents is not None:
                 simulate_agents(spec.task_id)

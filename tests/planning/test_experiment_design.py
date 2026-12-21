@@ -46,3 +46,11 @@ def test_flat_results_name_the_metric_and_the_numbers():
     assert {"metric": "episodes_to_threshold", "value": 200.0, "methods": ["decay", "fixed"]} in flat
     assert any(f.get("factor") == "epsilon" and f["metric"] == "win_rate" for f in flat)
     assert len(flat) == 2
+
+
+def test_a_factor_is_one_whether_its_name_is_singular_or_plural() -> None:
+    """2026-12-20: `TASK_SIZES_LEVELS` and rows labelled by the plan's `TASK_SIZE_FACTOR = 'task_size'`: every level
+    was measured, and the check found none (21 failed verdicts)."""
+    rows = [{"setting": f"task_size={s};complexity={c}"} for s in ("small", "large") for c in ("low", "high")]
+    factors = {"task_sizes": ["small", "large"], "complexities": ["low", "high"], "loss": ["l1"]}
+    assert missing_levels(factors, rows) == {"loss": ["l1"]}

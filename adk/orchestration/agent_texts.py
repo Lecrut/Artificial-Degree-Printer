@@ -1198,3 +1198,13 @@ def architect_question_details(failed_agent: str, rationale: str) -> str:
 
 def research_direction_question(count: int) -> str:
     return f"Kierunek pracy: badacz literatury proponuje {count} kierunki na podstawie stanu wiedzy. Który wybierasz?"
+
+
+NO_AUTHOR_RESULTS = "Nie mam tych wyników: pomiń tę metrykę"
+
+
+def author_results_question(metric: str) -> str:
+    return (
+        f"Wybrany kierunek mierzy „{metric}”, a w Twoich plikach tych wyników nie ma, a system ich tu nie zmierzy. "
+        "Podaj ścieżkę pliku z wynikami w projekcie albo same wyniki."
+    )
