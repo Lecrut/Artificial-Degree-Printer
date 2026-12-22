@@ -17,11 +17,12 @@ export async function readEvents(source: RunSource, task: string): Promise<RunEv
   return text ? parseJsonl(text) : []
 }
 
+/** Until the plan names the thesis, `thesis_title` is the whole prompt (topic, the author's material): its first line is the title. */
 async function readTitle(source: RunSource, task: string): Promise<string | null> {
   const blueprint = (await readJson<Record<string, unknown>>(source, task, 'blueprintRoot'))
     ?? (await readJson<Record<string, unknown>>(source, task, 'blueprint'))
   const title = blueprint?.thesis_title ?? blueprint?.thesis_statement
-  return typeof title === 'string' ? title : null
+  return typeof title === 'string' ? title.trim().split('\n', 1)[0]! : null
 }
 
 export async function loadTaskSummary(source: RunSource, task: string): Promise<TaskSummary> {

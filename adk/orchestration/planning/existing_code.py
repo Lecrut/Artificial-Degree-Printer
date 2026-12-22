@@ -24,7 +24,9 @@ def _with_existing(plan_out: dict[str, Any], existing: dict[str, str] | None) ->
     if not existing:
         return plan_out
     interfaces = dict(_plan_interfaces(plan_out))
-    names = {module_import_path(rel): rel for rel in existing} | {Path(rel).stem: rel for rel in existing}
+    # A bare file name is only a fallback: a planned module is what its import names, however many files of the author
+    # share the name (22.12: `parameters` was taken for the one of an old benchmark, and every plan was rejected).
+    names = {Path(rel).stem: rel for rel in existing} | {module_import_path(rel): rel for rel in [*existing, *interfaces]}
     frontier, added = list(interfaces.values()), False
     while frontier:
         for dotted, plain in _IMPORT_LINE.findall(frontier.pop()):

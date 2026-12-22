@@ -81,6 +81,16 @@ def test_an_imported_existing_module_joins_the_plan_with_its_own_source() -> Non
     assert _with_existing(plan, {}) is plan
 
 
+def test_a_planned_module_is_not_mistaken_for_an_existing_file_of_the_same_name() -> None:
+    """22.12: the author's repository held `parameters.py` of an old benchmark; the import of the planned one pulled it
+    into the plan, and the entrypoint was refused three times for not using it (PLAN_REJECTED)."""
+    from adk.orchestration.planning.existing_code import _with_existing
+
+    existing = {"old/code/parameters.py": "N = 1\n", "old/code/tools.py": "M = 2\n", "tools.py": "M = 1\n"}
+    plan = {"interfaces": {"parameters.py": "K: int = 3\n", "run.py": "from parameters import K\nfrom tools import M\n"}}
+    assert set(_with_existing(plan, existing)["interfaces"]) == {"parameters.py", "run.py", "tools.py"}
+
+
 def test_the_author_sees_an_existing_dependency_the_outline_does_not_plan(tmp_path: Path) -> None:
     orch = _make_orch(tmp_path)
     (orch.workspace_dir / "src").mkdir()
