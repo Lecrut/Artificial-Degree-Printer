@@ -78,9 +78,9 @@ def test_an_unfinished_thesis_is_the_workspaces_thesis_and_its_written_sections_
     project = project_files_of(tmp_path / "p")
     (project / "refs.bib").write_text("@book{kowalski, title={X}}", encoding="utf-8")
     (project / "results.csv").write_text("method,metric,value\na,f1,0.5\n", encoding="utf-8")
-    report = audit(project)
+    report = audit(project, thesis="main.tex")
     assert [c["title"] for c in report["thesis"]["chapters"]] == ["Wprowadzenie", "Metody"] and "markdown" not in report["thesis"]
-    files = workspace_files(project)
+    files = workspace_files(project, thesis="main.tex")
     assert files[THESIS_FILE] == files[AUTHOR_THESIS_FILE] and "main.tex" not in files and "zakres.tex" not in files
     assert AUTHOR_BIB_FILE in files and "results.csv" in files
     chapters = [
@@ -93,3 +93,21 @@ def test_an_unfinished_thesis_is_the_workspaces_thesis_and_its_written_sections_
     assert marked == ["thesis.md#ch1.1", "thesis.md#ch1.2"]  # not 1.3 (the author has none), not 2.1 (no text yet), no chapter is complete
     assert h.vertices["thesis.md#ch1.1"].state == "drafted" and h.vertices["thesis.md#ch1.1"].last_writer["author_edited"]
     assert h.vertices["thesis.md#ch1"].state == "spec" and h.vertices["thesis.md#ch3"].state == "spec"
+
+
+def test_a_thesis_is_continued_only_when_the_author_chose_it(tmp_path):
+    """21.12: the `.tex` with the most headings was a thesis an earlier run had written (a benchmark's), and the plan of
+    the author's own thesis continued it. Every thesis found is offered; none is taken unless the author chooses it."""
+    from adk.benchmarks.intake import audit, workspace_files
+    from adk.core.workspace_files import AUTHOR_THESIS_FILE
+
+    project = project_files_of(tmp_path / "p")
+    (project / "runs" / "01").mkdir(parents=True)
+    (project / "runs" / "01" / "thesis.tex").write_text(MAIN.replace("Wprowadzenie", "Q-learning"), encoding="utf-8")
+
+    report = audit(project)
+
+    assert [t["path"] for t in report["theses"]] == ["main.tex", "runs/01/thesis.tex"]  # from the root down
+    assert report["thesis"] is None and AUTHOR_THESIS_FILE not in workspace_files(project)
+    chosen = workspace_files(project, thesis="runs/01/thesis.tex")[AUTHOR_THESIS_FILE]
+    assert "Q-learning" in chosen

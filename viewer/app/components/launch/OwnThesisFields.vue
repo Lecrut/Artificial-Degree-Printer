@@ -31,6 +31,7 @@ const folders = computed(() => intake.value?.report.folders ?? [])
 watch(intake, (taken) => {
   thesis.value.intake = taken?.id ?? null
   thesis.value.exclude = suggestedFolders(taken?.report)
+  thesis.value.authorThesis = null // a thesis found is continued only when the author says it is theirs
   choosing.value = thesis.value.exclude.length > 0
 })
 watch(withProject, (on) => {
@@ -51,7 +52,7 @@ watch(withProject, (on) => {
   </CommonFormSection>
   <CommonFormSection :title="labels.experiment.intake.title" :hint="labels.experiment.intake.hint">
     <CommonSideSwitch v-model="withProject" :sides="projects" />
-    <LaunchIntakeReport v-if="withProject && intake" :intake="intake" @remove="remove" />
+    <LaunchIntakeReport v-if="withProject && intake" v-model:thesis="thesis.authorThesis" :intake="intake" @remove="remove" />
     <LaunchIntakeFolders v-if="withProject && intake && folders.length" v-model="thesis.exclude" v-model:open="choosing" :folders="folders" />
     <template v-else-if="withProject">
       <CommonSideSwitch v-model="from" :sides="sources" />

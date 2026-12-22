@@ -42,8 +42,10 @@ def experiment_spec(name: str, root: Path = EXPERIMENTS_DIR) -> BenchmarkTaskSpe
     project = root / name / str(definition["input"]) if definition.get("input") else None
     if project is not None and project.is_dir():
         excluded = [str(e) for e in definition.get("exclude") or [] if isinstance(e, str)]  # folders the author left out (§LXXVII)
-        report = (None if excluded else read_json_or(project.parent / REPORT_FILE, None)) or audit(project, excluded)
-        files = workspace_files(project, excluded)
+        # The LaTeX thesis the author said is theirs to continue; none chosen, none continued (§LXXVIII).
+        thesis = definition["author_thesis"] if isinstance(definition.get("author_thesis"), str) else None
+        report = (None if excluded or thesis else read_json_or(project.parent / REPORT_FILE, None)) or audit(project, excluded, thesis)
+        files = workspace_files(project, excluded, thesis)
         copies = large_data_files(project, excluded)
         prompt += author_material(project, report)
     return BenchmarkTaskSpec(

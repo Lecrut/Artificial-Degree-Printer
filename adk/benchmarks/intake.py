@@ -27,7 +27,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, LARGE_FILE_BYTES, THESIS_FILE, file_shape, is_test_file
-from adk.tools.building.author_thesis import author_thesis
+from adk.tools.building.author_thesis import author_thesis, thesis_candidates
 from adk.benchmarks.intake_folders import folder_report
 from adk.orchestration.agent_texts import author_results
 
@@ -54,6 +54,11 @@ _LIMIT = {"code": MAX_FILES, "data": MAX_DATA_FILES, "notes": MAX_NOTES, "result
 _RESULT = re.compile(r"result|benchmark|metric|wynik|ablation|scor|eval|summary", re.IGNORECASE)  # in a data file's path
 RESULT_LINES = 12  # the results the topic describes (path and shape); the files are all in the workspace
 MATERIAL_CHARS = 12_000  # of the author's notes in the topic
+TREE_DEPTH = 3  # folder levels the structure shows (fewer when they do not fit `TREE_LINES`)
+TREE_LINES = 60
+ABOUT_CHARS = 160  # of a folder's description in the structure
+_README = re.compile(r"^readme(\.\w+)?$", re.IGNORECASE)
+_TREE_KINDS = {"code": "kod", "tests": "testy", "data": "dane", "notes": "notatki", "other": "inne"}
 _REQUIREMENT = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 
 
@@ -99,7 +104,9 @@ def project_files(project: Path, excluded: Iterable[str] = ()) -> tuple[dict[str
     kinds: dict[str, list[str]] = {k: [] for k in ("code", "tests", "config", "data", "notes", "unreadable", "other")}
     skipped: list[dict[str, str]] = []
     taken = dict.fromkeys(_LIMIT, 0)
-    for path in sorted(project.rglob("*")):
+    # From the root down: a limit drops the deepest files, not the project's top (21.12: in the alphabet `.agents/` and
+    # `adk/` used up the code and the notes, and the root README, `main.py` and `viewer/` were never read).
+    for path in sorted(project.rglob("*"), key=lambda p: (len(p.relative_to(project).parts), p.as_posix())):
         rel = path.relative_to(project).as_posix()
         if any(part in SKIP_DIRS for part in path.relative_to(project).parts[:-1]) or not path.is_file() or is_excluded(rel, excluded):
             continue
@@ -155,9 +162,10 @@ def _installed(distribution: str) -> bool:
     return True
 
 
-def audit(project: Path, excluded: Iterable[str] = ()) -> dict[str, Any]:
+def audit(project: Path, excluded: Iterable[str] = (), thesis: str | None = None) -> dict[str, Any]:
     """What the run gets and what it lacks (written to `report.json` beside the project), without the folders the author
-    left out; `folders` are the ones that look like noise, with the choice made."""
+    left out; `folders` are the ones that look like noise, with the choice made; `theses` the LaTeX theses found, for
+    the author to say which one is theirs (`thesis`, the one chosen, or None)."""
     excluded = sorted(set(excluded))
     kinds, skipped = project_files(project, excluded)
     local = {Path(rel).stem for rel in kinds["code"] + kinds["tests"]} | {Path(rel).parts[0] for rel in kinds["code"] + kinds["tests"]}
@@ -187,7 +195,8 @@ def audit(project: Path, excluded: Iterable[str] = ()) -> dict[str, Any]:
         "results": [{"file": rel, "shape": file_shape(project / rel)} for rel in kinds["data"] if _RESULT.search(rel)],
         "folders": folder_report(project, SKIP_DIRS, set(excluded)),
         "exclude": excluded,
-        "thesis": {k: v for k, v in (author_thesis(project, kinds["notes"]) or {}).items() if k != "markdown"} or None,
+        "theses": thesis_candidates(project, kinds["notes"]),
+        "thesis": {k: v for k, v in (author_thesis(project, kinds["notes"], thesis) or {}).items() if k != "markdown"} or None,
     }
     (project.parent / REPORT_FILE).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
@@ -229,17 +238,17 @@ def note_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def workspace_files(project: Path, excluded: Iterable[str] = ()) -> dict[str, str]:
+def workspace_files(project: Path, excluded: Iterable[str] = (), thesis: str | None = None) -> dict[str, str]:
     """The code, tests, manifests, data and text notes (`NOTES`) the run starts its workspace with (text files; the audit
     has left out the rest). The harness's own `thesis.md` and `references.bib` stay out: an author's file of that name
     would be written over by the thesis."""
     kinds, _ = project_files(project, excluded)
-    thesis = author_thesis(project, kinds["notes"])  # the author's own LaTeX thesis is the run's thesis.md, not a note (§LXXVIII)
-    notes = [rel for rel in kinds["notes"] if Path(rel).suffix.lower() in NOTES and rel not in HARNESS_FILES and rel not in (thesis or {}).get("files", [])]
+    theirs = author_thesis(project, kinds["notes"], thesis)  # the thesis the author chose is the run's thesis.md, not a note (§LXXVIII)
+    notes = [rel for rel in kinds["notes"] if Path(rel).suffix.lower() in NOTES and rel not in HARNESS_FILES and rel not in (theirs or {}).get("files", [])]
     data = [rel for rel in kinds["data"] if (project / rel).stat().st_size <= MAX_FILE_BYTES]  # the rest: `large_data_files`
     found = {rel: (project / rel).read_text(encoding="utf-8", errors="replace") for rel in kinds["code"] + kinds["tests"] + kinds["config"] + data + notes}
-    if thesis:
-        found[THESIS_FILE] = found[AUTHOR_THESIS_FILE] = thesis["markdown"]
+    if theirs:
+        found[THESIS_FILE] = found[AUTHOR_THESIS_FILE] = theirs["markdown"]
         if bib := next((rel for rel in notes if rel.lower().endswith(".bib")), None):
             found[AUTHOR_BIB_FILE] = found.pop(bib)  # joined to the verified bibliography when the plan writes references.bib
     return found
@@ -252,14 +261,62 @@ def large_data_files(project: Path, excluded: Iterable[str] = ()) -> dict[str, s
     return {rel: str(project / rel) for rel in kinds["data"] if (project / rel).stat().st_size > MAX_FILE_BYTES}
 
 
+def _about(folder: Path) -> str:
+    """What a folder is, in its own words: the first line of its README, or of its package's docstring; "" without."""
+    readme = next((p for p in sorted(folder.glob("*")) if p.is_file() and _README.match(p.name)), None)
+    if readme is not None:
+        for line in readme.read_text(encoding="utf-8", errors="replace").splitlines():
+            if (text := line.strip().lstrip("#").strip()) and not text.startswith(("[!", "<", "![")):
+                return text[:ABOUT_CHARS]
+    init = folder / "__init__.py"
+    if init.is_file():
+        try:
+            doc = ast.get_docstring(ast.parse(init.read_text(encoding="utf-8", errors="replace"))) or ""
+        except (SyntaxError, ValueError):
+            doc = ""
+        return doc.strip().partition("\n")[0][:ABOUT_CHARS]
+    return ""
+
+
+def project_tree(project: Path, files: dict[str, list[str]]) -> list[str]:
+    """The project's folders with how many files of each kind they hold and what they are (`_about`), as deep as fits
+    `TREE_LINES`: the planner sees the project's parts (its core, its tools, the outputs of earlier runs) where flat lists
+    of files showed none (21.12: hundreds of paths in a row, and the plan took a benchmark's code for the project)."""
+    counts: dict[str, dict[str, int]] = {}
+    for kind in _TREE_KINDS:
+        for rel in files.get(kind) or []:
+            parts = Path(rel).parts[:-1]
+            for depth in range(1, min(len(parts), TREE_DEPTH) + 1):
+                counts.setdefault("/".join(parts[:depth]), dict.fromkeys(_TREE_KINDS, 0))[kind] += 1
+    depth = TREE_DEPTH
+    while depth > 1 and sum(1 for f in counts if f.count("/") < depth) > TREE_LINES:
+        depth -= 1
+    shown = sorted((f for f in counts if f.count("/") < depth), key=lambda f: f.split("/"))
+    lines = ["- struktura projektu (folder: ile plików kodu, testów, danych, notatek, innych; czym jest, z jego README albo docstringu pakietu):"]
+    root = sorted(rel for kind in _TREE_KINDS for rel in files.get(kind) or [] if "/" not in rel)
+    if root:
+        lines.append(f"  ./ {', '.join(root)}")
+    for folder in shown[:TREE_LINES]:
+        held = ", ".join(f"{word} {counts[folder][kind]}" for kind, word in _TREE_KINDS.items() if counts[folder][kind])
+        about = _about(project / folder)
+        lines.append(f"  {'  ' * folder.count('/')}{folder.rsplit('/', 1)[-1]}/ ({held})" + (f": {about}" if about else ""))
+    if len(shown) > TREE_LINES:
+        lines.append(f"  … i {len(shown) - TREE_LINES} folderów więcej")
+    return lines
+
+
+def _note_order(rel: str) -> tuple[int, bool, str]:
+    """From the root down, a folder's README before its other notes: the project says what it is before any note deep
+    inside it (21.12: in the alphabet, three copies of coding guidelines used the room up and the README never came)."""
+    return rel.count("/"), not _README.match(Path(rel).name), rel
+
+
 def author_material(project: Path, report: dict[str, Any]) -> str:
     """The author's project as the topic tells it: what is there, what is missing, and their notes (capped)."""
     files = report.get("files") or {}
     lines = [
         "\n\nMateriał autora (jego projekt jest w przestrzeni roboczej; plan buduje na nim, nie pisze go od nowa):",
-        f"- kod: {', '.join(files.get('code') or []) or 'brak'}",
-        f"- testy: {', '.join(files.get('tests') or []) or 'brak'}",
-        f"- dane: {', '.join(files.get('data') or []) or 'brak'}",
+        *project_tree(project, files),
     ]
     if thesis := report.get("thesis"):
         lines.append(f"- własna, niedokończona praca autora (w thesis.md; ma {len(thesis['chapters'])} rozdz.): kontynuuj ją i uzupełnij braki, nie pisz od nowa")
@@ -273,12 +330,16 @@ def author_material(project: Path, report: dict[str, Any]) -> str:
     if report.get("syntax_errors"):
         lines.append("- pliki, które się nie parsują: " + ", ".join(f"{e['file']}:{e['line']}" for e in report["syntax_errors"]))
     budget = MATERIAL_CHARS
-    for rel in files.get("notes") or []:
+    seen: set[str] = set()
+    for rel in sorted(files.get("notes") or [], key=_note_order):
         if budget <= 0:
             break
-        text = note_text(project / rel).strip()[:budget]
-        lines.append(f"\n--- notatka autora: {rel} ---\n{text}")
-        budget -= len(text)
+        text = note_text(project / rel).strip()
+        if text in seen:  # the same text under another name (AGENTS.md and a copy of it) is read once
+            continue
+        seen.add(text)
+        lines.append(f"\n--- notatka autora: {rel} ---\n{text[:budget]}")
+        budget -= len(text[:budget])
     return "\n".join(lines)
 
 

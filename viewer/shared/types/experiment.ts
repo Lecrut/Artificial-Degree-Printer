@@ -15,6 +15,9 @@ export interface OwnThesis {
   intake?: string | null
   /** Folders of that project the author left out (`exclude` of `experiment.json`); the audit suggests the ones that look like noise. */
   exclude: string[]
+  /** The LaTeX thesis of that project the author said is theirs to continue (`author_thesis` of `experiment.json`, a
+   * path from `IntakeReport.theses`); none chosen, none continued: a project may hold others (a run's output). */
+  authorThesis?: string | null
 }
 
 /** A folder of the author's project, for the choice of what goes into the thesis (`adk/benchmarks/intake_folders.py`). */
@@ -43,11 +46,12 @@ export interface IntakeReport {
   results: { file: string, shape: string }[]
   /** The folders with a sign of noise and the project's top folders, the suspicious ones first. */
   folders?: IntakeFolder[]
-  /** The author's own thesis found in the files (a `.tex` with chapters): what it holds, so the run continues it. */
-  thesis?: IntakeThesis | null
+  /** The LaTeX theses found in the files (a `.tex` with chapters), from the root down: the author says which one is theirs. */
+  theses?: IntakeThesis[]
 }
 
 export interface IntakeThesis {
+  path: string
   files: string[]
   language: 'pl' | 'en'
   chapters: { title: string, words: number, sections: { title: string, words: number }[] }[]

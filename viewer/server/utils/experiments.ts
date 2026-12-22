@@ -27,9 +27,10 @@ export function ownThesis(body: Partial<OwnThesis> | null | undefined): OwnThesi
   const language = EXPERIMENT_LANGUAGES.includes(body?.language as OwnThesis['language']) ? body!.language! : 'pl'
   const intake = body?.intake ? String(body.intake) : null
   const exclude = Array.isArray(body?.exclude) ? body.exclude.filter(isFolderPath).slice(0, MAX_EXCLUDED) : []
+  const authorThesis = intake && isFolderPath(body?.authorThesis) ? body.authorThesis : null
   const valid = EXPERIMENT_NAME.test(String(body?.name)) && title && topic.length <= MAX_TOPIC && EXPERIMENT_DOCUMENTS.includes(document)
     && (!intake || INTAKE_ID.test(intake))
-  return valid ? { name: String(body!.name), title, topic, document, language, intake, exclude } : null
+  return valid ? { name: String(body!.name), title, topic, document, language, intake, exclude, authorThesis } : null
 }
 
 export const experimentExists = (name: string) => readFile(join(REPO_ROOT, EXPERIMENTS_DIR, name, DEFINITION)).then(() => true, () => false)
@@ -51,7 +52,7 @@ export async function saveThesis(thesis: OwnThesis): Promise<void> {
   await mkdir(folder, { recursive: true })
   if (thesis.intake) await copyIntake(thesis.intake, folder)
   const definition = {
-    title: thesis.title, topic: thesis.topic, document: thesis.document, language: thesis.language, ...(thesis.intake ? { input: 'input' } : {}), ...(thesis.exclude?.length ? { exclude: thesis.exclude } : {}), created_at: new Date().toISOString(),
+    title: thesis.title, topic: thesis.topic, document: thesis.document, language: thesis.language, ...(thesis.intake ? { input: 'input' } : {}), ...(thesis.exclude?.length ? { exclude: thesis.exclude } : {}), ...(thesis.authorThesis ? { author_thesis: thesis.authorThesis } : {}), created_at: new Date().toISOString(),
   }
   await writeFile(join(folder, DEFINITION), JSON.stringify(definition, null, 2), 'utf-8')
 }
