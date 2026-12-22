@@ -1,0 +1,72 @@
+{
+  "failures": [
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"baseline.py\", \"evaluator.py\"], \"examples\": [\"PLAN_CRITIC [baseline.py:BaselinePipeline.run]: The docstring says \\\"each task's output is verified via the internal Verifier.check method\\\" with a plain dict output, but Verifier.check declares its second parameter as `task_spec: dict`. The baseline's input tasks are `list[TaskSpec]` (dataclass instances), not dicts. Passing TaskSpec instances directly would violate the type contract declared by the dependency; converting them is not documented. Fix: Add to the `run` docstring that each TaskSpec is converted to a dict (e.g. via `dataclasses.asdict` or a manual mapping) before being passed as the `task_spec` argument to `Verifier.check`. Change together: [baseline.py:BaselinePipeline.run] In the run docstring, before mentioning the call to Verifier.check, state that each TaskSpec is converted to a dict representation prior to verification..\", \"PLAN_CRITIC [evaluator.py:run_experiment]: TASK_COMPLETION_LEVELS is declared in parameters.py and listed as a primary experimental factor (used in the Cartesian product of conditions and in the CSV `setting` column), yet neither the DAG pipeline path nor the baseline path uses it to influence results. The docstring says a task count is derived from it but does not describe how it affects execution quality, success rates, or any computation that produces the two declared metrics. A factor that never changes any output is not a valid experimental condition. Fix: In the per-run logic described by run_experiment, pass the current task_completion value to generate_tasks as an additional argument so it influences task properties (e.g., higher task_completion increases failure_probability or expected_duration_s), ensuring the metric outputs vary meaningfully across all levels of the factor. Change together: [task_generator.py:generate_tasks] Add a task_completion: float parameter to the generate_tasks signature and incorporate it into task property generation (e.g., modulating failure_probability) so that varying task_completion produces measurably different task characteristics..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function calls a dependency, verify that the argument types it will pass match the dependency's declared parameter types exactly, and document the conversion (e.g. dataclass to dict) in the caller's docstring, because an undocumented implicit conversion is a contract violation that the implementer must guess. When the module imports a research parameter from the parameters module, every public function that belongs to the experimental pipeline must either accept it as a parameter and describe in its docstring how it influences a computed result, or explicitly justify why it is not used in computation, because a factor that never changes any output invalidates the experimental design."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluator.py\", \"pipeline.py\"], \"examples\": [\"PLAN_CRITIC [pipeline.py:Pipeline.run]: PipelineResult reports success_rate as the fraction of nodes reaching NODE_STATUS_DONE (execution outcome) and error_recovery_rate as the fraction of initially-failed nodes recovered. It never calls Verifier.check. The baseline, however, computes verification_success_rate via Verifier.check. The experiment's primary metric `verification_success_rate` is therefore measured through two fundamentally different mechanisms for the two methods, invalidating the comparison. Fix: Import Verifier in pipeline.py, instantiate it per run using the provided seed, and call Verifier.check for each completed node's simulated output (same dict format the baseline produces: keys 'code', 'documentation', 'tests'). Redefine PipelineResult.success_rate as the fraction of nodes whose VerificationResult.success is True, matching the baseline's verification_success_rate definition. Change together: [pipeline.py:PipelineResult] Add a verification_success_rate field (float) computed as the fraction of verified-successful nodes, or repurpose the existing success_rate field to hold this verification-based metric.; [evaluator.py:run_experiment] When reading the dag_pipeline result, use the verification-based success rate field (e.g., PipelineResult.success_rate after the fix) as verification_success_rate, consistent with how BaselineResult.verification_success_rate is used for the baseline..\", \"PLAN_CRITIC [evaluator.py:run_experiment]: The DAG pipeline path creates one TaskNode per TaskSpec but never adds edges from TaskSpec.dependencies to the graph, so every node is independent and the DAG degenerates to parallel execution. Meanwhile the sequential baseline processes the same tasks in list order with no dependency awareness. The two methods then differ only in parallelism vs. sequentiality of independent tasks, not in dependency handling — the core claim of the thesis. The docstring says 'adding dependency edges from each predecessor task_id to its successor via TaskGraph.add_edge' but never specifies that the edge source/target are derived from TaskSpec.dependencies. Fix: In the per-run logic, after adding all TaskNodes, iterate over every TaskSpec's dependencies list and call TaskGraph.add_edge(dep_id, task_spec.task_id) for each predecessor, so the graph structure mirrors the dependency relationships encoded in the tasks. Tasks with no dependencies become independent root nodes that can execute in parallel; tasks with dependencies must wait for their predecessors, exercising the DAG scheduling.\", \"PLAN_CRITIC [evaluator.py:run_experiment]: COMPLEXITY_LEVELS spans [1, 3, 5, 8] but generate_tasks is documented to clamp complexity above the maximum defined in COMPLEXITY_LEVELS and to scale failure_probability and dependency structure with complexity. If the pipeline correctly adds DAG edges from TaskSpec.dependencies (per the first fix), higher complexity tasks will have more dependencies, which the DAG pipeline handles via topological ordering but the sequential baseline ignores entirely. However, if the baseline processes tasks in list order and dependencies are not represented as ordering constraints in the task list, the baseline may execute a task before its predecessors complete — which is actually the intended difference. The real concern is that at complexity=1 the generate_tasks docstring says dependencies are empty ('empty when complexity is the lowest level'), meaning both methods operate on independent tasks and will produce identical metrics. The factor level COMPLEXITY_LEVELS=[1, 3, 5, 8] includes a level (1) where the methods must give the same result, which weakens but does not invalidate the experiment. On closer inspection this is acceptable as a baseline/no-effect condition — downgrade to warning. Fix: Replace complexity level 1 with 2 in COMPLEXITY_LEVELS so that every level has at least some dependency structure, ensuring the DAG pipeline's dependency handling is exercised at all experimental conditions. Change together: [parameters.py:COMPLEXITY_LEVE\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module runs an experiment comparing methods, define the primary metrics in a shared location (the parameters module or the outline's metric definitions) so that every method's module computes them through the same mechanism, and in its docstrings state which dependency calls or data structures produce the metric, because two methods measured by different mechanisms cannot be validly compared. When designing a module that builds a data structure encoding a relationship described in the task specification (e.g. dependency edges from a dependencies list), the docstring must explicitly name the source field and the target field of the derivation (e.g. edge source from predecessor task_id, edge target from successor task_id), because the implementer must reconstruct the relationship from the docstring alone and a vague description invites a degenerate structure that silently disables the feature under test."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "baseline.py"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluator.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "pipeline.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:3"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluator.py"
+    },
+    {
+      "cycle": 6,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "pipeline.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T2"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "plan_module",
+      "rule": "When a function calls a dependency, verify that the argument types it will pass match the dependency's declared parameter types exactly, and document the conversion (e.g. dataclass to dict) in the caller's docstring, because an undocumented implicit conversion is a contract violation that the implementer must guess. When the module imports a research parameter from the parameters module, every public function that belongs to the experimental pipeline must either accept it as a parameter and describe in its docstring how it influences a computed result, or explicitly justify why it is not used in computation, because a factor that never changes any output invalidates the experimental design.",
+      "category": "critic",
+      "cycle": 2
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a module runs an experiment comparing methods, define the primary metrics in a shared location (the parameters module or the outline's metric definitions) so that every method's module computes them through the same mechanism, and in its docstrings state which dependency calls or data structures produce the metric, because two methods measured by different mechanisms cannot be validly compared. When designing a module that builds a data structure encoding a relationship described in the task specification (e.g. dependency edges from a dependencies list), the docstring must explicitly name the source field and the target field of the derivation (e.g. edge source from predecessor task_id, edge target from successor task_id), because the implementer must reconstruct the relationship from the docstring alone and a vague description invites a degenerate structure that silently disables the feature under test.",
+      "category": "critic",
+      "cycle": 5
+    }
+  ]
+}

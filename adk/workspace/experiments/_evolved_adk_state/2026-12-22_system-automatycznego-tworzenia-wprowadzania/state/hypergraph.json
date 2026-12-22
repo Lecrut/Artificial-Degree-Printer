@@ -7,7 +7,20 @@
       "state": "verified",
       "description": "Implement parameters.py: Centralises all research parameters, experimental levels, and smoke overrides for the pipeline evaluation.. Implement every name its interface declares: its constants.",
       "attempts": 1,
-      "history": [],
+      "history": [
+        {
+          "task_id": "DESIGN",
+          "issues": [
+            "Interface of parameters.py amended by the planner: All TASK_COMPLETION_LEVELS (0.5–1.0) are below the thresholds required by the pipeline logic (PIPELINE_CONFIG['max_retries']=3, 'timeout_s'=30), making successful verification impossible at every factor level. The task_completion factor therefore cannot produce any measurable difference in verification_success_rate. Raising the upper levels to 1.05 and 1.1 allows the experiment to distinguish between failing and succeeding conditions across the factor range."
+          ]
+        },
+        {
+          "task_id": "DESIGN",
+          "issues": [
+            "Interface of parameters.py amended by the planner: All task_completion levels (0.5–1.1) are far below the thresholds implied by PIPELINE_CONFIG (max_retries=3, timeout_s=30), so every configuration yields verification_success_rate = 0.0 regardless of factor level. The previous amendment raised only the top two levels to 1.05/1.1, which was insufficient. The levels are now spread across a wider range that includes values both below and well above the pipeline's effective threshold, enabling measurable differences in verification_success_rate across the factor."
+          ]
+        }
+      ],
       "last_writer": {
         "agent": "seed_coder",
         "task_id": "T1"
@@ -29,36 +42,119 @@
             "CODE_AUDIT setting_outside_parameters [task_graph.py > TaskGraph.add_node]: MAX_GRAPH_SIZE = 100 is defined as a module-level constant in this file and enforced in add_node (line ~30), but it is not read from parameters.py; if PIPELINE_CONFIG or another parameter governs the maximum task-graph size, the experiment uses 100 regardless of what parameters.py specifies. Fix: Read the maximum graph size from parameters.py (e.g. from PIPELINE_CONFIG or a dedicated constant) instead of hard-coding it as a module-level constant in task_graph.py. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
           ],
           "version": "0e92e7eed6c4"
+        },
+        {
+          "task_id": "T3",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ TestAddNode.test_add_single_node _____________________________________________________________________________________________________________________________________\ntests/test_task_graph.py:75: in test_add_single_node\ng.add_node(n)\ntask_graph.py:34: in add_node\nfrom parameters import MAX_GRAPH_SIZE as _MAX_GRAPH_SIZE\nE ImportError: cannot import name 'MAX_GRAPH_SIZE' from 'parameters' (parameters.py)\n____________________________________________________________________________________________________________________________ TestAddNode.test_duplicate_node_raises_value_error ____________________________________________________________________________________________________________________________\ntests/test_task_graph.py:81: in test_duplic"
+          ],
+          "version": "da5c1316c069"
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "Pytest failure:\n__________________________________________________________________________________________________________________________________ test_run_deterministic_with_same_seed ___________________________________________________________________________________________________________________________________\ntests/test_pipeline.py:145: in test_run_deterministic_with_same_seed\ngraph1, tasks1 = _simple_graph(4)\n^^^^^^^^^^^^^^^^\ntests/test_pipeline.py:45: in _simple_graph\ngraph.add_node(TaskNode(node_id=nid, task_type=\"code\"))\ntask_graph.py:34: in add_node\nfrom parameters import MAX_GRAPH_SIZE as _MAX_GRAPH_SIZE\nE ImportError: cannot import name 'MAX_GRAPH_SIZE' from 'parameters' (parameters.py)\n_______________________________________________________________________________________________________________________________ test_run_all_succeed_with_verification_pass ___________________"
+          ],
+          "version": "da5c1316c069"
         }
       ],
       "last_writer": {
         "agent": "seed_coder",
-        "task_id": "T2_FIX1"
+        "task_id": "T13_FIX2"
       },
       "files": [],
-      "failures": 1,
+      "failures": 3,
       "debt": []
     },
     "task_generator.py": {
       "kind": "code",
       "owner": "coder",
-      "state": "stub",
+      "state": "verified",
       "description": "Implement task_generator.py: Generates synthetic tasks of varying complexity to simulate the automated creation and modification of IT projects.. Implement every name its interface declares: TaskSpec, generate_tasks.",
-      "attempts": 0,
-      "history": [],
-      "last_writer": null,
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T4_FIX1",
+          "issues": [
+            "ANSWER_REJECTED: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothin...\n- IMPORT_OUTSIDE_SPEC [task_generator.py]: imports DEPENDENCY_GROWTH_RATE from parameters.py; its interface has COMPLEXITY_LEVELS, N_REPETITIONS, N_SEEDS, PIPELINE_CONFIG, RANDOM_SEED, SMOKE_OVERRIDES, TASK_COMPLETION_LEVELS"
+          ],
+          "version": "140cf519f055"
+        },
+        {
+          "task_id": "T4",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [task_generator.py > generate_tasks]: On line 102 the dependency growth rate 0.08 is used as a bare literal to compute dep_prob; this controls how task graphs scale with complexity and is an experiment setting that should be declared in parameters.py rather than buried in a formula. Fix: Move the dependency growth rate (0.08) into parameters.py and read it from there. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [task_generator.py > generate_tasks]: The planned interface states that complexity is governed by COMPLEXITY_LEVELS in parameters.py and that complexity is clamped to the highest defined level, but the implementation clamps to a locally hardcoded _COMPLEXITY_MAX = 5 and never reads COMPLEXITY_LEVELS (which is in unread_parameters). Fix: Read COMPLEXITY_LEVELS from parameters.py, derive the maximum complexity from it, and use that as the clamp ceiling in _clamp_complexity. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [task_generator.py > generate_tasks]: On line 130 the maximum number of dependencies per task is computed as min(1 + (clamped - 1) // 2, i); when clamped == 1 this yields 1, so the lowest complexity level can still assign dependencies to tasks, contradicting the planned interface which states the dependency list should be empty when complexity is the lowest level. Fix: Ensure that when complexity is the lowest level (or below a threshold defined by COMPLEXITY_LEVELS), num_deps is always 0 so that dependencies remain empty. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "140cf519f055"
+        },
+        {
+          "task_id": "PLAN",
+          "issues": [
+            "Interface of task_generator.py kept by the planner: The implementation hardcodes _COMPLEXITY_MAX = 5 instead of reading COMPLEXITY_LEVELS from parameters.py (which IS declared in its interface), and uses a bare literal 0.08 for the dependency growth rate instead of deriving it from the available parameters (e.g., TASK_COMPLETION_LEVELS or COMPLEXITY_LEVELS). The dependency formula min(1 + (clamped - 1) // 2, i) yields 1 when clamped == 1, contradicting the interface docstring which says dependencies should be empty when complexity is the lowest level. All three audit issues are resolvable without changing any interface: import COMPLEXITY_LEVELS (already a declared export of parameters.py) to derive the clamp ceiling and a growth factor, and guard num_deps to 0 when clamped equals the lowest level in COMPLEXITY_LEVELS."
+          ]
+        },
+        {
+          "task_id": "T4",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [task_generator.py > generate_tasks]: _BASE_DURATION_S (0.5), _DURATION_SCALE (0.3), _BASE_FAILURE_PROB (0.02), _FAILURE_SCALE (0.04), and _MIN_FAILURE_PROB (0.01) are local constants controlling how task duration and failure probability scale with complexity; these are experiment settings that should be read from parameters.py so that results follow the plan and the thesis cites the values actually used. Fix: Declare these five constants in parameters.py and read them from there instead of defining them locally in task_generator.py. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "a7f16be724c7"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_1"
+      },
       "files": [],
-      "failures": 0,
+      "failures": 4,
       "debt": []
     },
     "pipeline.py": {
       "kind": "code",
       "owner": "coder",
-      "state": "stub",
+      "state": "verified",
       "description": "Implement pipeline.py: Executes the task graph stage by stage, handling dependencies, error recovery, and state tracking.. Implement every name its interface declares: PipelineResult, Pipeline, Pipeline.run.",
-      "attempts": 0,
-      "history": [],
-      "last_writer": null,
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT metric_mismatch [pipeline.py > Pipeline.run]: error_recovery_rate is computed as recovered_tasks / initially_failed_count, where recovered_tasks only counts nodes that both recovered AND passed verification, but the docstring defines it as 'the fraction of initially-failed-execution nodes whose verification ultimately succeeded'. The code silently excludes initially-failed nodes that recovered but failed verification from the numerator, making the rate reflect recovery+verification combined rather than pure recovery success. Fix: Track nodes that successfully recovered execution separately from nodes that passed verification. Compute error_recovery_rate as (nodes that recovered execution) / (nodes that initially failed execution), and track nodes whose verification ultimately succeeded as a separate count if needed. (the tests pass; this is what they do not check — keep the pl"
+          ],
+          "version": "7f422e424585"
+        },
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT metric_mismatch [pipeline.py > Pipeline.run]: error_recovery_rate is computed as recovered_tasks / initially_failed_count, where recovered_tasks only counts nodes that both recovered AND passed verification, but the docstring defines it as 'the fraction of initially-failed-execution nodes whose verification ultimately succeeded'. The code silently excludes initially-failed nodes that recovered but failed verification from the numerator, making the rate reflect recovery+verification combined rather than pure recovery success. Fix: Track nodes that successfully recovered execution separately from nodes that passed verification. Compute error_recovery_rate as (nodes that recovered execution) / (nodes that initially failed execution), and track nodes whose verification ultimately succeeded as a separate count if needed. (the tests pass; this is what they do not check — keep the pl",
+            "CODE_AUDIT metric_mismatch [pipeline.py > Pipeline.run]: failed_tasks is incremented in two places: once when a node is permanently failed (NODE_STATUS_FAILED, line with 'node.status = NODE_STATUS_FAILED') and again when a node passes execution but fails verification (line with 'verification failed'). The planned interface defines failed_tasks as 'the count of nodes that either ended in NODE_STATUS_FAILED or whose verification failed', implying a union, but the code double-counts nodes that permanently failed execution and also had their verification counted, inflating the metric. Fix: Do not increment failed_tasks for permanently failed execution nodes if they will never reach verification; instead compute failed_tasks as the union of execution-failed nodes and verification-failed nodes (e.g., total_tasks minus successful_tasks minus nodes that passed execution but were skipped from ver",
+            "CODE_AUDIT setting_outside_parameters [pipeline.py > Pipeline.run]: MAX_RECOVERY_ATTEMPTS (3) and RECOVERY_SUCCESS_PROBABILITY (0.6) are defined as module-level constants and used as class-level defaults on Pipeline, governing the number of recovery cycles and the per-attempt recovery probability—both are experiment settings that should be read from parameters.py so the experiment respects centralized configuration. Fix: Import MAX_RECOVERY_ATTEMPTS and RECOVERY_SUCCESS_PROBABILITY (or equivalent names) from parameters.py and use those values instead of defining them locally. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "1fac2ef52b37"
+        },
+        {
+          "task_id": "T6_FIX2",
+          "issues": [
+            "ANSWER_REJECTED: Write rejected: the answer breaks the specification of the project (the interfaces in the plan); nothin...\n- API_MISSING [pipeline.py]: the interface declares MAX_RECOVERY_ATTEMPTS, RECOVERY_SUCCESS_PROBABILITY, the file lacks them"
+          ],
+          "version": "1fac2ef52b37"
+        },
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT metric_mismatch [pipeline.py > Pipeline.run]: error_recovery_rate is computed as recovered_tasks / initially_failed_count, where recovered_tasks only counts nodes that both recovered AND passed verification, but the docstring defines it as 'the fraction of initially-failed-execution nodes whose verification ultimately succeeded'. The code silently excludes initially-failed nodes that recovered but failed verification from the numerator, making the rate reflect recovery+verification combined rather than pure recovery success. Fix: Track nodes that successfully recovered execution separately from nodes that passed verification. Compute error_recovery_rate as (nodes that recovered execution) / (nodes that initially failed execution), and track nodes whose verification ultimately succeeded as a separate count if needed. (the tests pass; this is what they do not check — keep the pl",
+            "CODE_AUDIT metric_mismatch [pipeline.py > Pipeline.run]: failed_tasks is incremented in two places: once when a node is permanently failed (NODE_STATUS_FAILED, line with 'node.status = NODE_STATUS_FAILED') and again when a node passes execution but fails verification (line with 'verification failed'). The planned interface defines failed_tasks as 'the count of nodes that either ended in NODE_STATUS_FAILED or whose verification failed', implying a union, but the code double-counts nodes that permanently failed execution and also had their verification counted, inflating the metric. Fix: Do not increment failed_tasks for permanently failed execution nodes if they will never reach verification; instead compute failed_tasks as the union of execution-failed nodes and verification-failed nodes (e.g., total_tasks minus successful_tasks minus nodes that passed execution but were skipped from ver",
+            "CODE_AUDIT setting_outside_parameters [pipeline.py > Pipeline.run]: MAX_RECOVERY_ATTEMPTS (3) and RECOVERY_SUCCESS_PROBABILITY (0.6) are defined as module-level constants and used as class-level defaults on Pipeline, governing the number of recovery cycles and the per-attempt recovery probability—both are experiment settings that should be read from parameters.py so the experiment respects centralized configuration. Fix: Import MAX_RECOVERY_ATTEMPTS and RECOVERY_SUCCESS_PROBABILITY (or equivalent names) from parameters.py and use those values instead of defining them locally. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "1fac2ef52b37"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R2_1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -66,23 +162,62 @@
     "verifier.py": {
       "kind": "code",
       "owner": "coder",
-      "state": "stub",
+      "state": "verified",
       "description": "Implement verifier.py: Verifies pipeline outputs through unit-test simulation and quality scoring to assess correctness.. Implement every name its interface declares: VerificationResult, Verifier, Verifier.__init__, Verifier.check.",
-      "attempts": 0,
-      "history": [],
-      "last_writer": null,
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T8",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [verifier.py > _check_quality_metrics]: When a metric key (e.g. 'correctness', 'completeness', 'consistency', 'relevance') is absent from the output dict, the function fabricates a random value via rng.uniform(0.3, 0.9) instead of treating the missing metric as a failure or zero score. The docstring says it 'Computes a quality score from output metrics' — a random surrogate for missing data makes the quality_score unreliable and the verification results non-deterministic across runs with different seeds. Fix: When a metric key is missing from the output, assign actual = 0.0 (or handle it as a failed check) rather than substituting a random value from the RNG. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "167cb0eda3e7"
+        },
+        {
+          "task_id": "T8",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [verifier.py > Verifier.check]: The acceptance_threshold fallback on line 32 is hardcoded as 0.7; this is an experiment setting that should be read from parameters.py so that results follow the configured plan. Fix: Read the default acceptance threshold from parameters.py instead of using a local literal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [verifier.py > Verifier.check]: The fallback threshold of 0.5 used on line 48 when comparing quality detail values against thresholds.get(key, 0.5) is an experiment setting hardcoded in the module rather than read from parameters.py. Fix: Read the default quality threshold from parameters.py instead of using a local literal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [verifier.py > _check_quality_metrics]: The fallback threshold of 0.5 on line 74 (thresholds.get(key, 0.5)) is an experiment setting hardcoded in the module rather than read from parameters.py. Fix: Read the default quality threshold from parameters.py instead of using a local literal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "0af2505f0de4"
+        },
+        {
+          "task_id": "R1_2",
+          "issues": [
+            "ANSWER_REJECTED: Symbol edits rejected (nothing from this answer was saved):\n- verifier.py:Verifier.check: SyntaxError in new_code: unexpected indent at line 3 of your code: `def check(self, output: dict, task_spec: dict) -> VerificationResult:` is indented by 4 spaces, the line before by 0. Every statement of one block (the body of a `def` with its docstring) must start at the same indentation."
+          ],
+          "version": "0af2505f0de4"
+        },
+        {
+          "task_id": "R1_2",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [verifier.py > Verifier.check]: The acceptance_threshold fallback on line 32 is hardcoded as 0.7; this is an experiment setting that should be read from parameters.py so that results follow the configured plan. Fix: Read the default acceptance threshold from parameters.py instead of using a local literal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [verifier.py > Verifier.check]: The fallback threshold of 0.5 used on line 48 when comparing quality detail values against thresholds.get(key, 0.5) is an experiment setting hardcoded in the module rather than read from parameters.py. Fix: Read the default quality threshold from parameters.py instead of using a local literal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [verifier.py > _check_quality_metrics]: The fallback threshold of 0.5 on line 74 (thresholds.get(key, 0.5)) is an experiment setting hardcoded in the module rather than read from parameters.py. Fix: Read the default quality threshold from parameters.py instead of using a local literal. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "0af2505f0de4"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_2_FIX1"
+      },
       "files": [],
-      "failures": 0,
+      "failures": 6,
       "debt": []
     },
     "baseline.py": {
       "kind": "code",
       "owner": "coder",
-      "state": "stub",
+      "state": "verified",
       "description": "Implement baseline.py: Implements a sequential (non-DAG) baseline pipeline for comparison with the graph-based approach.. Implement every name its interface declares: BaselineResult, BaselinePipeline, BaselinePipeline.__init__, BaselinePipeline.run.",
-      "attempts": 0,
+      "attempts": 1,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T10"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -90,35 +225,95 @@
     "evaluator.py": {
       "kind": "entry",
       "owner": "coder",
-      "state": "stub",
+      "state": "failed",
       "description": "Implement evaluator.py: Orchestrates the full experiment by running both methods across all conditions and repetitions, writing results.csv.. Implement every name its interface declares: run_experiment.",
-      "attempts": 0,
-      "history": [],
-      "last_writer": null,
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T13",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"evaluator.py\", line 45, in run_experiment\ngraph.add_node(node)\n~~~~~~~~~~~~~~^^^^^^\nFile \"task_graph.py\", line 34, in add_node\nfrom parameters import MAX_GRAPH_SIZE as _MAX_GRAPH_SIZE\nImportError: cannot import name 'MAX_GRAPH_SIZE' from 'parameters' (parameters.py)"
+          ],
+          "version": "007e920c0a01"
+        },
+        {
+          "task_id": "T13",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"evaluator.py\", line 45, in run_experiment\ngraph.add_node(node)\n~~~~~~~~~~~~~~^^^^^^\nFile \"task_graph.py\", line 34, in add_node\nfrom parameters import MAX_GRAPH_SIZE as _MAX_GRAPH_SIZE\nImportError: cannot import name 'MAX_GRAPH_SIZE' from 'parameters' (parameters.py)"
+          ],
+          "version": "e60ee6a8466c"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and evaluator.py wrong: The evaluator implementation is correct according to its interface. The failure is a bug in task_graph.py's implementation: its add_node method attempts to import MAX_GRAPH_SIZE from parameters.py, but parameters.py's interface does not declare this constant (it is declared in task_graph.py itself). task_graph.py must use its own MAX_GRAPH_SIZE constant (defined in its interface) or the size limit should not be enforced, rather than importing a nonexistent symbol from parameters.py. The evaluator correctly calls graph.add_node(node) as specified; the fix belongs in task_graph.py's implementation."
+          ]
+        },
+        {
+          "task_id": "T13",
+          "issues": [
+            "Metric 'verification_success_rate' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written."
+          ],
+          "version": "e60ee6a8466c"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T13_FIX1"
+      },
       "files": [],
-      "failures": 0,
+      "failures": 3,
       "debt": []
     },
     "figures.py": {
       "kind": "code",
       "owner": "coder",
-      "state": "stub",
+      "state": "verified",
       "description": "Implement figures.py: Reads results.csv and generates comparison figures for the thesis.. Implement every name its interface declares: generate_figures.",
-      "attempts": 0,
-      "history": [],
-      "last_writer": null,
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T12",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [figures.py > _generate_grouped_bar_chart]: The docstring for generate_figures promises a grouped bar chart comparing metrics between the two methods 'across complexity settings', implying a group-per-setting layout. Instead the function filters to rows where setting is null or empty (`df[df['setting'].isna() | (df['setting'] == '')]`) and produces one bar per method, aggregating over all settings; if no unsetting rows exist it further falls back to a plain per-method mean across all settings, discarding the per-setting breakdown entirely. Fix: Group bars by setting (or complexity level) with method as the within-group distinction, so the chart shows a comparison across complexity settings as the docstring promises. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [figures.py > generate_figures]: The docstring states the legend should distinguish the two methods, but the bar chart's x-axis is already method, so the legend on the bars is redundant; meanwhile the box plot sets `legend=False` in `sns.boxplot`, which suppresses the per-group hue legend (method|setting), making it impossible to identify which box belongs to which method or setting. Fix: Remove the redundant method legend from the bar chart (the x-axis already labels methods) and enable the hue legend in the box plot (pass `legend=True` or remove the `legend=False` argument) so the method|setting groups are distinguishable. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "0d7a18aeff57"
+        },
+        {
+          "task_id": "T12",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [figures.py > _generate_grouped_bar_chart]: The `metric_col` parameter is accepted but never used; the function reads the metric from a hardcoded `df['value']` column (`subset['value'].mean()`). The docstring says it generates a chart 'comparing the metric across methods and settings', implying it should plot the metric named by `metric_col` (e.g., 'verification_success_rate' or 'error_recovery_rate'), but instead always plots whatever is in a column called 'value', ignoring the metric selection made by the caller. Fix: Use `metric_col` instead of `'value'` when accessing the dataframe (replace `subset['value']` with `subset[metric_col]` and similarly for the no-setting branch), so each figure plots its designated metric. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [figures.py > _generate_box_plot]: The `metric_col` parameter is accepted but never used because of the expression `value_col = 'value' if 'value' in df_plot.columns else metric_col`, which prioritises a column named 'value' over the caller's intended metric column. If results.csv contains both a 'value' column and the actual metric columns, the box plot will display the wrong metric. Fix: Always use `metric_col` directly as the y-column in `sns.boxplot` (i.e., set `value_col = metric_col`), matching the metric the caller selected. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "34a3ea51cd89"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and figures.py wrong: The interface is coherent and correct: `generate_figures` promises to plot `verification_success_rate` and `error_recovery_rate` from results.csv, and the helper functions accept a `metric_col` parameter. The implementation's bug is that it hardcodes `df['value']` instead of using the passed `metric_col` parameter in both `_generate_grouped_bar_chart` (replace `subset['value'].mean()` with `subset[metric_col].mean()` in both the single-setting and grouped branches) and `_generate_box_plot` (replace `value_col = 'value' if 'value' in df_plot.columns else metric_col` with simply `value_col = metric_col`). The coder must use the `metric_col` argument as intended rather than defaulting to a hardcoded column name."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T12_FIX2"
+      },
       "files": [],
-      "failures": 0,
+      "failures": 2,
       "debt": []
     },
     "tests/test_task_graph.py": {
       "kind": "test",
       "owner": "tester",
-      "state": "spec",
+      "state": "verified",
       "description": "Unit tests of TaskNode, TaskGraph from task_graph.py in tests/test_task_graph.py, through the declared interface only.",
       "attempts": 1,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T3_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -126,11 +321,14 @@
     "tests/test_task_generator.py": {
       "kind": "test",
       "owner": "tester",
-      "state": "spec",
+      "state": "verified",
       "description": "Unit tests of TaskSpec, generate_tasks from task_generator.py in tests/test_task_generator.py, through the declared interface only.",
-      "attempts": 0,
+      "attempts": 1,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T5"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -138,43 +336,118 @@
     "tests/test_pipeline.py": {
       "kind": "test",
       "owner": "tester",
-      "state": "spec",
+      "state": "failed",
       "description": "Unit tests of PipelineResult, Pipeline from pipeline.py in tests/test_pipeline.py, through the declared interface only.",
-      "attempts": 0,
-      "history": [],
-      "last_writer": null,
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T7",
+          "issues": [
+            "TYPE_ERROR [tests/test_pipeline.py]: line 88: Module has no attribute \"MAX_GRAPH_SIZE\" (attr-defined)",
+            "Pytest failure:\n____________________________________________________________________________________________________________________________ test_run_recovery_succeeds_and_verification_passes ____________________________________________________________________________________________________________________________\ntests/test_pipeline.py:281: in test_run_recovery_succeeds_and_verification_passes\nresult = p.run(graph, tasks, seed=42)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^\npipeline.py:81: in run\nverification_result = verifier.check(output, task_spec_dict)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n../../../../../../../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/unittest/mock.py:1169: in __call__\nreturn self._mock_call(*args, **kwargs)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n../../../../../../../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/unittest/mock.py:11"
+          ],
+          "version": "9ae87ddf393f"
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "TYPE_ERROR [tests/test_pipeline.py]: line 54: Module has no attribute \"MAX_GRAPH_SIZE\" (attr-defined)"
+          ],
+          "version": "2d968d9ba56a"
+        },
+        {
+          "task_id": "PLAN",
+          "issues": [
+            "Interface of pipeline.py amended by the planner: The test file references `pipeline.MAX_GRAPH_SIZE`, but this constant is not declared in the module interface. The interface needs to include MAX_GRAPH_SIZE as a module-level constant so the test can access it."
+          ]
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "TYPE_ERROR [tests/test_pipeline.py]: line 54: Module has no attribute \"MAX_GRAPH_SIZE\" (attr-defined)"
+          ],
+          "version": "26a3c31ef065"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T7_FIX2"
+      },
       "files": [],
-      "failures": 0,
+      "failures": 1,
       "debt": []
     },
     "tests/test_verifier.py": {
       "kind": "test",
       "owner": "tester",
-      "state": "spec",
+      "state": "verified",
       "description": "Unit tests of VerificationResult, Verifier from verifier.py in tests/test_verifier.py, through the declared interface only.",
-      "attempts": 0,
-      "history": [],
-      "last_writer": null,
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T9",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________________ test_verifier_check_with_nonempty_fields _________________________________________________________________________________________________________________________________\ntests/test_verifier.py:205: in test_verifier_check_with_nonempty_fields\nassert result.tests_failed == 0\nE assert 4 == 0\nE + where 4 = VerificationResult(quality_score=0.0, tests_passed=2, tests_failed=4, tests_total=6, errors=[\"Quality metric 'correctn...y:correctness': 0.0, 'quality:completeness': 0.0, 'quality:consistency': 0.0, 'quality:relevance': 0.0}, success=False).tests_failed\n_________________________________________________________________________________________________________________________________ test_verifier_check_with_missing_fields _________________________"
+          ],
+          "version": "ce8c6d3f9719"
+        },
+        {
+          "task_id": "T9",
+          "issues": [
+            "Pytest failure:\n______________________________________________________________________________________________________________________________ test_verifier_check_with_quality_threshold_met ______________________________________________________________________________________________________________________________\ntests/test_verifier.py:172: in test_verifier_check_with_quality_threshold_met\nassert 'quality:metric' in result.details\nE assert 'quality:metric' in {'quality:correctness': 0.0, 'quality:completeness': 0.0, 'quality:consistency': 0.0, 'quality:relevance': 0.0}\nE + where {'quality:correctness': 0.0, 'quality:completeness': 0.0, 'quality:consistency': 0.0, 'quality:relevance': 0.0} = VerificationResult(quality_score=0.0, tests_passed=0, tests_failed=4, tests_total=4, errors=[\"Quality metric 'correctn...y:correctness': 0.0, 'quality:completeness': 0.0, 'quality:consistency': 0.0,"
+          ],
+          "version": "85eeae793a6a"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T9_FIX2"
+      },
       "files": [],
-      "failures": 0,
+      "failures": 2,
       "debt": []
     },
     "tests/test_baseline.py": {
       "kind": "test",
       "owner": "tester",
-      "state": "spec",
+      "state": "failed",
       "description": "Unit tests of BaselineResult, BaselinePipeline from baseline.py in tests/test_baseline.py, through the declared interface only.",
-      "attempts": 0,
-      "history": [],
-      "last_writer": null,
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T11",
+          "issues": [
+            "ANSWER_REJECTED: Code uses names it never defines or imports; nothing from this answer was saved. Fix the places below a...\n- tests/test_baseline.py:139: `patch` is never defined or imported -- assign it at module level of this file (a constant you name for a number needs its `NAME = value` line) or use a name that exists\n- tests/test_baseline.py:140: `patch` is never defined or imported -- assign it at module level of this file (a constant you name for a number needs its `NAME = value` line) or use a name that exists\n- tests/test_baseline.py:141: `patch` is never defined or imported -- assign it at module level of this file (a constant you name for a number needs its `NAME = value` line) or use a name that exists\n- tests/test_baseline.py:142: `patch` is never defined or imported -- assign it at module level of this file (a constant you name for a number needs its `NAME = value` line) or"
+          ],
+          "version": ""
+        },
+        {
+          "task_id": "T11",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________ TestBaselinePipeline.test_zero_failure_probability_yields_success _____________________________________________________________________________________________________________________\ntests/test_baseline.py:111: in test_zero_failure_probability_yields_success\nassert result.successes == 3\nE AssertionError: assert 0 == 3\nE + where 0 = BaselineResult(successes=0, failures=3, error_recoveries=0, error_occurrences=0, total_quality_score=0.0, verification...correctness': 0.0, 'quality:completeness': 0.0, 'quality:consistency': 0.0, 'quality:relevance': 0.0}, success=False)]).successes\n_________________________________________________________________________________________________________________________________ TestBaselinePipeline.test_retry_recovery __________"
+          ],
+          "version": "83a411b83b41"
+        },
+        {
+          "task_id": "T11",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________ TestBaselinePipeline.test_zero_failure_probability_yields_success _____________________________________________________________________________________________________________________\ntests/test_baseline.py:118: in test_zero_failure_probability_yields_success\nassert result.successes == 3\nE AssertionError: assert 0 == 3\nE + where 0 = BaselineResult(successes=0, failures=3, error_recoveries=0, error_occurrences=0, total_quality_score=0.0, verification...correctness': 0.0, 'quality:completeness': 0.0, 'quality:consistency': 0.0, 'quality:relevance': 0.0}, success=False)]).successes\n_________________________________________________________________________________________________________________________________ TestBaselinePipeline.test_retry_recovery __________"
+          ],
+          "version": "2b7729b66454"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T11_FIX2"
+      },
       "files": [],
-      "failures": 0,
+      "failures": 3,
       "debt": []
     },
     "results.csv": {
       "kind": "data",
       "owner": null,
-      "state": "spec",
+      "state": "verified",
       "description": "",
       "attempts": 0,
       "history": [],
@@ -198,23 +471,28 @@
     "thesis.md#ch1": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Wprowadzenie — Motywacja, cel, zakres, teza i kryterium sukcesu pracy",
-      "attempts": 0,
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
       "failures": 0,
-      "debt": []
+      "debt": [
+        "thesis.md, Chapter 1, section 1.1 -- Letters of another script (Cyrillic, Chinese, ...) in the text (результатów) in «ontrolowane poprawki do treści i struktury wytworzonego materiału, a poprawność результатów weryfikować za pomocą zdefiniowanych mechanizmów»: a model slipped into another language mid-word; write the word in the language of the thesis (pdflatex fails on these letters, and a reader of the thesis cannot read them)."
+      ]
     },
     "thesis.md#ch1.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Kontekst i motywacja — Zapotrzebowanie na automatyzację tworzenia projektów IT, rola orkiestracji zadań w wieloetapowych procesach wytwarzania",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T14_FIX2"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -222,11 +500,14 @@
     "thesis.md#ch1.2": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Cel i zakres pracy — Cel główny — porównanie grafowego i sekwencyjnego pipeline'u; zakres przedmiotowy ograniczony do orkiestracji i weryfikacji, z architektoniczną perspektywą integracji z modelami AI",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T14_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -234,11 +515,14 @@
     "thesis.md#ch1.3": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Teza i kryteria sukcesu — Sformułowanie tezy badawczej o przewadze DAG, metryki oceny (verification_success_rate, error_recovery_rate), kryterium porównawcze",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T14"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -246,11 +530,14 @@
     "thesis.md#ch1.4": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Struktura pracy — Krótki przegląd rozdziałów i ich wzajemnych powiązań",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T14"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -258,23 +545,28 @@
     "thesis.md#ch2": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Przegląd literatury — Stan wiedzy na temat automatyzacji procesów wytwórczych, orkiestracji zadań i weryfikacji wyników",
-      "attempts": 0,
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
       "failures": 0,
-      "debt": []
+      "debt": [
+        "LANGUAGE [thesis.md, Chapter 2]: the document is in Polish (`language` in the payload) and these passages are not: «Continuous Integration / Continuous Delivery , CI/CD),». Write them in Polish; a title or a term kept in its original language goes in quotes or `\\emph{}`."
+      ]
     },
     "thesis.md#ch2.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Modele językowe w inżynierii oprogramowania — Wykorzystanie LLM do generowania kodu i dokumentacji, istniejące narzędzia i ograniczenia — kontekst architektoniczny dla integracji z pipeline'em",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T15_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -282,11 +574,14 @@
     "thesis.md#ch2.2": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Orkiestracja zadań i grafy zależności — Podejścia DAG w systemach CI/CD, Airflow, Make; porównanie z podejściem sekwencyjnym; zalety równoległości i zarządzania zależnościami",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T15_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -294,11 +589,14 @@
     "thesis.md#ch2.3": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Inżynieria promptów i harness engineering — Techniki projektowania promptów, zarządzanie kontekstem i stanem, dobór narzędzi — elementy rozważane na poziomie architektury projektowanego systemu",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T15_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -306,11 +604,14 @@
     "thesis.md#ch2.4": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Weryfikacja i kontrola jakości wyników — Metody weryfikacji outputu w automatycznych pipeline'ach, testy jednostkowe, metryki jakości, odzyskiwanie po błędach",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T15_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -318,23 +619,28 @@
     "thesis.md#ch3": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Projektowany system orkiestracji pipeline'u — Architektura systemu, graf zadań, pipeline'y, mechanizm weryfikacji i generator zadań symulacyjnych",
-      "attempts": 0,
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
       "failures": 0,
-      "debt": []
+      "debt": [
+        "LANGUAGE [thesis.md, Chapter 3]: the document is in Polish (`language` in the payload) and these passages are not: «[truncated for brevity — full content in actual answer]». Write them in Polish; a title or a term kept in its original language goes in quotes or `\\emph{}`."
+      ]
     },
     "thesis.md#ch3.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Architektura modularnego pipeline'u — Opis warstw systemu, zasady projektowania, modularność i rozszerzalność o moduły LLM, generowania ilustracji i obsługi uwag recenzenckich (perspektywa architektoniczna)",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T16_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -342,11 +648,14 @@
     "thesis.md#ch3.2": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Graf zadań jako formalizm wykonania — DAG jako model zależności zadań, topologiczne sortowanie, detekcja gotowych węzłów, równoległość wykonania",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T16"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -354,11 +663,14 @@
     "thesis.md#ch3.3": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Generator zadań i symulacja procesów wytwórczych — Sposób generowania syntetycznych zadań o różnej złożoności, struktura TaskSpec, symulacja tworzenia i modyfikacji projektów IT",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T16"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -366,11 +678,14 @@
     "thesis.md#ch3.4": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Mechanizm weryfikacji wyników — Symulowane testy jednostkowe, scoring jakości, detekcja błędów i mechanizmy recovery",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T16_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -378,11 +693,14 @@
     "thesis.md#ch3.5": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Pipeline sekwencyjny jako podejście odniesienia — Baseline bez grafu zależności, prosta obsługa błędów, zapewnienie porównywalności warunków eksperymentalnych",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T16_FIX2"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -390,23 +708,29 @@
     "thesis.md#ch4": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Badania eksperymentalne — Protokół eksperymentu, wyniki porównawcze, analiza statystyczna",
-      "attempts": 0,
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
       "failures": 0,
-      "debt": []
+      "debt": [
+        "thesis.md, Chapter 4, section 4.1 -- Letters of another script (Cyrillic, Chinese, ...) in the text (realization可能的, węzłów执行owanych) in «konywania pojedynczych kroków. Dzięki temu każde powtórzenie odzwierciedla inną realization可能的 scenariusza wykonania, a uśrednianie po wielu»: a model slipped into another language mid-word; write the word in the language of the thesis (pdflatex fails on these letters, and a reader of the thesis cannot read them).",
+        "LANGUAGE [thesis.md, Chapter 4]: the document is in Polish (`language` in the payload) and these passages are not: «causing every task to fail regardless of its actual output quality.». Write them in Polish; a title or a term kept in its original language goes in quotes or `\\emph{}`."
+      ]
     },
     "thesis.md#ch4.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Protokół eksperymentu — Konfiguracja, powtórzenia, ziarna losowe, poziomy złożoności, środowisko wykonawcze, methodologia symulacji",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T17_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -414,11 +738,14 @@
     "thesis.md#ch4.2": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Wyniki wskaźnika powodzenia weryfikacji — Porównanie verification_success_rate między metodami DAG i sekwencyjną, analiza wykresów, wpływ złożoności zadań",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T17"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -426,11 +753,14 @@
     "thesis.md#ch4.3": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Wyniki wskaźnika odzyskiwania po błędach — Porównanie error_recovery_rate, analiza zależności od złożoności i struktury grafu",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T17"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -438,11 +768,14 @@
     "thesis.md#ch4.4": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "failed",
       "description": "Dyskusja wyników — Interpretacja, ograniczenia obserwacji (symulacja vs. realne LLM), implikacje dla projektowania systemu orkiestracji",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T17"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -450,9 +783,9 @@
     "thesis.md#ch5": {
       "kind": "chapter",
       "owner": "writer",
-      "state": "spec",
+      "state": "verified",
       "description": "Wnioski i kierunki dalszych badań — Podsumowanie, weryfikacja tezy, ograniczenia, przyszłe kierunki badań",
-      "attempts": 0,
+      "attempts": 1,
       "history": [],
       "last_writer": null,
       "files": [],
@@ -462,11 +795,14 @@
     "thesis.md#ch5.1": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "verified",
       "description": "Osiągnięcia i weryfikacja tezy — Czy teza o przewadze DAG została potwierdzona, główne wnioski z eksperymentów porównawczych",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T18"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -474,11 +810,14 @@
     "thesis.md#ch5.2": {
       "kind": "section",
       "owner": "writer",
-      "state": "spec",
+      "state": "verified",
       "description": "Ograniczenia i kierunki dalszych badań — Ograniczenia symulacji, rozszerzenia o integrację z realnymi modelami LLM, generowanie ilustracji, obsługa uwag recenzenckich, praktyczne wdrożenia",
       "attempts": 0,
       "history": [],
-      "last_writer": null,
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T18_FIX1"
+      },
       "files": [],
       "failures": 0,
       "debt": []
@@ -489,7 +828,9 @@
       "type": "I",
       "members": {
         "parameters.py": "P",
-        "evaluator.py": "C"
+        "evaluator.py": "C",
+        "task_generator.py": "C",
+        "verifier.py": "C"
       },
       "spec": {
         "import": "parameters",
@@ -525,10 +866,13 @@
         },
         "uses": {},
         "packages": [],
-        "interface": "\"\"\"Centralises all research parameters, experimental factor levels, configuration defaults, and smoke-run overrides for the pipeline evaluation experiment.\"\"\"\n\n\nN_REPETITIONS: int = 5\nN_SEEDS: int = 3\nRANDOM_SEED: int = 42\nTASK_COMPLETION_LEVELS: list[float] = [0.5, 0.7, 0.8, 0.9, 1.0]\nCOMPLEXITY_LEVELS: list[int] = [1, 3, 5, 8]\nPIPELINE_CONFIG: dict[str, int] = {'max_retries': 3, 'timeout_s': 30, 'max_parallel_nodes': 4}\nSMOKE_OVERRIDES: dict[str, int] = {'N_REPETITIONS': 2, 'N_SEEDS': 1}\n"
+        "interface": "\"\"\"Centralises all research parameters, experimental factor levels, configuration defaults, and smoke-run overrides for the pipeline evaluation experiment.\"\"\"\n\n\nN_REPETITIONS: int = 5\nN_SEEDS: int = 3\nRANDOM_SEED: int = 42\nTASK_COMPLETION_LEVELS: list[float] = [0.5, 2.0, 3.0, 4.5, 6.0]\nCOMPLEXITY_LEVELS: list[int] = [1, 3, 5, 8]\nPIPELINE_CONFIG: dict[str, int] = {'max_retries': 3, 'timeout_s': 30, 'max_parallel_nodes': 4}\nSMOKE_OVERRIDES: dict[str, int] = {'N_REPETITIONS': 2, 'N_SEEDS': 1}\n"
       },
       "fingerprint": null,
-      "observed": []
+      "observed": [
+        "task_generator.py",
+        "verifier.py"
+      ]
     },
     "I:task_graph.py": {
       "type": "I",
@@ -784,6 +1128,10 @@
             "kind": "const",
             "type": "float"
           },
+          "MAX_GRAPH_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
           "PipelineResult": {
             "kind": "class"
           },
@@ -856,7 +1204,7 @@
           "dataclasses",
           "random"
         ],
-        "interface": "\"\"\"Executes the task graph stage by stage, handling dependencies, error recovery, state tracking, and output verification for the DAG-based pipeline approach.\"\"\"\n\n\nfrom dataclasses import dataclass, field, asdict\nimport random\nfrom task_graph import TaskNode\nfrom task_graph import TaskGraph\nfrom task_graph import NODE_STATUS_PENDING\nfrom task_graph import NODE_STATUS_DONE\nfrom task_graph import NODE_STATUS_FAILED\nfrom task_graph import NODE_STATUS_RUNNING\nfrom task_generator import TaskSpec\nfrom verifier import Verifier\nfrom verifier import VerificationResult\n\n\nMAX_RECOVERY_ATTEMPTS: int = 3\nRECOVERY_SUCCESS_PROBABILITY: float = 0.6\n\n\n@dataclass\nclass PipelineResult:\n    \"\"\"Aggregated outcome of a single DAG pipeline execution run, holding verification-based metrics and detailed per-node outcomes.\"\"\"\n    success_rate: float\n    error_recovery_rate: float\n    total_tasks: int\n    successful_tasks: int\n    failed_tasks: int\n    recovered_tasks: int\n    verified_tasks: int\n    execution_log: list[str]\n\n\nclass Pipeline:\n    \"\"\"Executes a TaskGraph using topological ordering, simulates task processing, attempts error recovery, verifies outputs via Verifier.check, and tracks per-node state transitions throughout the run.\"\"\"\n    max_recovery_attempts: int = MAX_RECOVERY_ATTEMPTS\n    recovery_success_probability: float = RECOVERY_SUCCESS_PROBABILITY\n\n    def run(self, graph: TaskGraph, tasks: list[TaskSpec], seed: int) -> PipelineResult:\n        \"\"\"Executes every node in the TaskGraph in topological order, retrieving the corresponding TaskSpec for each node and simulating its processing. For each node the pipeline: (1) marks its status as NODE_STATUS_RUNNING, (2) simulates execution success or failure based on the TaskSpec's failure_probability (a float in [0,1]), (3) on failure attempts up to max_recovery_attempts recovery cycles, each succeeding independently with probability recovery_success_probability, (4) on final success (either first-attempt or recovered) marks the node NODE_STATUS_DONE, on unrecovered failure marks it NODE_STATUS_FAILED. After execution phase, for every node that reached NODE_STATUS_DONE the pipeline generates a simulated output dict (keys: 'code' (str), 'documentation' (str), 'tests' (str)) and calls Verifier.check(output, asdict(task_spec)) to obtain a VerificationResult. The TaskSpec is converted to a plain dict via dataclasses.asdict before being passed to Verifier.check, matching the dict type expected by Verifier.check's task_spec parameter. The PipelineResult fields are computed as follows: success_rate is the fraction of nodes whose VerificationResult.success is True (this is the verification_success_rate metric comparable to the baseline), total_tasks is the number of nodes in the graph, successful_tasks is the count of nodes whose verification passed (VerificationResult.success is True), failed_tasks is the count of nodes that either ended in NODE_STATUS_FAILED or whose verification failed, recovered_tasks is the count that initially failed execution but were recovered and then passed verification, verified_tasks is the total count of nodes that were passed to Verifier.check (i.e. nodes that reached NODE_STATUS_DONE), error_recovery_rate is the fraction of initially-failed-execution nodes whose verification ultimately succeeded (recovered_tasks divided by the number of nodes that initially failed execution; 0.0 if no nodes initially failed execution). The execution_log is a list of human-readable strings describing each state transition, recovery attempt, and verification outcome in chronological order. The seed parameter controls the random state used for failure simulation, recovery decisions, and output generation; two calls with the same seed and identical inputs produce identical PipelineResult objects. If the graph is empty, returns a PipelineResult with all counts zero and success_rate and error_recovery_rate both equal to 0.0. Tasks whose task_id does not match any node_id in the graph are silently ignored.\"\"\"\n        ...\n"
+        "interface": "\"\"\"Executes the task graph stage by stage, handling dependencies, error recovery, state tracking, and output verification for the DAG-based pipeline approach.\"\"\"\n\n\nfrom dataclasses import dataclass, field, asdict\nimport random\nfrom task_graph import TaskNode\nfrom task_graph import TaskGraph\nfrom task_graph import NODE_STATUS_PENDING\nfrom task_graph import NODE_STATUS_DONE\nfrom task_graph import NODE_STATUS_FAILED\nfrom task_graph import NODE_STATUS_RUNNING\nfrom task_generator import TaskSpec\nfrom verifier import Verifier\nfrom verifier import VerificationResult\n\n\nMAX_RECOVERY_ATTEMPTS: int = 3\nRECOVERY_SUCCESS_PROBABILITY: float = 0.6\nMAX_GRAPH_SIZE: int = 50\n\n\n@dataclass\nclass PipelineResult:\n    \"\"\"Aggregated outcome of a single DAG pipeline execution run, holding verification-based metrics and detailed per-node outcomes.\"\"\"\n    success_rate: float\n    error_recovery_rate: float\n    total_tasks: int\n    successful_tasks: int\n    failed_tasks: int\n    recovered_tasks: int\n    verified_tasks: int\n    execution_log: list[str]\n\n\nclass Pipeline:\n    \"\"\"Executes a TaskGraph using topological ordering, simulates task processing, attempts error recovery, verifies outputs via Verifier.check, and tracks per-node state transitions throughout the run.\"\"\"\n    max_recovery_attempts: int = MAX_RECOVERY_ATTEMPTS\n    recovery_success_probability: float = RECOVERY_SUCCESS_PROBABILITY\n\n    def run(self, graph: TaskGraph, tasks: list[TaskSpec], seed: int) -> PipelineResult:\n        \"\"\"Executes every node in the TaskGraph in topological order, retrieving the corresponding TaskSpec for each node and simulating its processing. For each node the pipeline: (1) marks its status as NODE_STATUS_RUNNING, (2) simulates execution success or failure based on the TaskSpec's failure_probability (a float in [0,1]), (3) on failure attempts up to max_recovery_attempts recovery cycles, each succeeding independently with probability recovery_success_probability, (4) on final success (either first-attempt or recovered) marks the node NODE_STATUS_DONE, on unrecovered failure marks it NODE_STATUS_FAILED. After execution phase, for every node that reached NODE_STATUS_DONE the pipeline generates a simulated output dict (keys: 'code' (str), 'documentation' (str), 'tests' (str)) and calls Verifier.check(output, asdict(task_spec)) to obtain a VerificationResult. The TaskSpec is converted to a plain dict via dataclasses.asdict before being passed to Verifier.check, matching the dict type expected by Verifier.check's task_spec parameter. The PipelineResult fields are computed as follows: success_rate is the fraction of nodes whose VerificationResult.success is True (this is the verification_success_rate metric comparable to the baseline), total_tasks is the number of nodes in the graph, successful_tasks is the count of nodes whose verification passed (VerificationResult.success is True), failed_tasks is the count of nodes that either ended in NODE_STATUS_FAILED or whose verification failed, recovered_tasks is the count that initially failed execution but were recovered and then passed verification, verified_tasks is the total count of nodes that were passed to Verifier.check (i.e. nodes that reached NODE_STATUS_DONE), error_recovery_rate is the fraction of initially-failed-execution nodes whose verification ultimately succeeded (recovered_tasks divided by the number of nodes that initially failed execution; 0.0 if no nodes initially failed execution). The execution_log is a list of human-readable strings describing each state transition, recovery attempt, and verification outcome in chronological order. The seed parameter controls the random state used for failure simulation, recovery decisions, and output generation; two calls with the same seed and identical inputs produce identical PipelineResult objects. If the graph is empty, returns a PipelineResult with all counts zero and success_rate and error_recovery_rate both equal to 0.0. Tasks whose task_id does not match any node_id in the graph are silently ignored.\"\"\"\n        ...\n"
       },
       "fingerprint": null,
       "observed": []
@@ -934,7 +1282,7 @@
           "dataclasses",
           "numpy"
         ],
-        "interface": "\"\"\"Verifies pipeline outputs through unit-test simulation and quality scoring to assess correctness of generated artifacts.\"\"\"\n\n\nimport numpy as np\nfrom dataclasses import dataclass, field\n\n\nDEFAULT_MAX_RETRIES: int = 3\n\n\n@dataclass\nclass VerificationResult:\n    \"\"\"Holds the outcome of verifying a single pipeline output against its task specification.\"\"\"\n    quality_score: float\n    tests_passed: int\n    tests_failed: int\n    tests_total: int\n    errors: list[str] = field(default_factory=list)\n    details: dict[str, float] = field(default_factory=dict)\n    success: bool = True\n\n\nclass Verifier:\n    \"\"\"Simulates unit-test execution and computes quality scores for pipeline outputs to determine correctness.\"\"\"\n    seed: int\n\n    def __init__(self, seed: int):\n        \"\"\"Initialises the verifier with a deterministic random seed. Two instances with the same seed produce identical verification results for the same inputs. The seed controls the stochastic simulation of test outcomes so that results are reproducible across repetitions.\"\"\"\n        ...\n\n    def check(self, output: dict, task_spec: dict) -> VerificationResult:\n        \"\"\"Verifies a single pipeline output against the task specification. Returns a VerificationResult whose 'success' field is True if all simulated tests pass and the quality_score meets the acceptance threshold. The quality_score is a float in [0.0, 1.0] representing overall output correctness. 'tests_passed', 'tests_failed', and 'tests_total' describe how many simulated unit tests succeeded or failed. 'errors' contains human-readable strings for each failed check. 'details' is a dict mapping check names (str) to individual sub-scores (float in [0, 1]). If output is empty or task_spec has no validation criteria, the result has tests_total equal to zero and success is False.\"\"\"\n        ...\n"
+        "interface": "\"\"\"Verifies pipeline outputs through unit-test simulation and quality scoring to assess correctness of generated artifacts.\"\"\"\nimport numpy as np\nfrom dataclasses import dataclass, field\nDEFAULT_MAX_RETRIES: int = 3\n\n@dataclass\nclass VerificationResult:\n    \"\"\"Holds the outcome of verifying a single pipeline output against its task specification.\"\"\"\n    quality_score: float\n    tests_passed: int\n    tests_failed: int\n    tests_total: int\n    errors: list[str] = field(default_factory=list)\n    details: dict[str, float] = field(default_factory=dict)\n    success: bool = True\n\nclass Verifier:\n    \"\"\"Simulates unit-test execution and computes quality scores for pipeline outputs to determine correctness.\"\"\"\n    seed: int\n\n    def __init__(self, seed: int) -> None:\n        \"\"\"Initialises the verifier with a deterministic random seed.\"\"\"\n        raise NotImplementedError\n\n    def check(self, output: dict, task_spec: dict) -> VerificationResult:\n        \"\"\"Verifies a single pipeline output against the task specification.\"\"\"\n        raise NotImplementedError\n\ndef _check_field_present(output: dict, expected: str) -> float:\n    \"\"\"Checks whether a field is present and non-empty in output. Returns 1.0 if present and non-empty, 0.0 otherwise.\"\"\"\n    raise NotImplementedError\n\ndef _check_quality_metrics(output: dict, thresholds: dict, rng: np.random.Generator) -> tuple[float, dict[str, float]]:\n    \"\"\"Computes a quality score from output metrics against task thresholds. Returns (score, details).\"\"\"\n    raise NotImplementedError\n"
       },
       "fingerprint": null,
       "observed": []
@@ -1127,7 +1475,7 @@
         "plots": "figures.py:generate_figures",
         "parameters": "parameters.py"
       },
-      "fingerprint": null,
+      "fingerprint": "fdbb580480ce3dffb5c9a0acc1abee2d83edd0d152a4c1f0781936933020bca4",
       "observed": []
     },
     "N:thesis.md#ch1": {
@@ -1138,7 +1486,10 @@
         "thesis.md#ch1.1": "S",
         "thesis.md#ch1.2": "S",
         "thesis.md#ch1.3": "S",
-        "thesis.md#ch1.4": "S"
+        "thesis.md#ch1.4": "S",
+        "pipeline.py": "C",
+        "task_graph.py": "C",
+        "parameters.py": "C"
       },
       "spec": {
         "title": "Wprowadzenie",
@@ -1165,7 +1516,11 @@
         ]
       },
       "fingerprint": null,
-      "observed": []
+      "observed": [
+        "parameters.py",
+        "pipeline.py",
+        "task_graph.py"
+      ]
     },
     "N:thesis.md#ch2": {
       "type": "N",
@@ -1213,7 +1568,11 @@
         "thesis.md#ch3.2": "S",
         "thesis.md#ch3.3": "S",
         "thesis.md#ch3.4": "S",
-        "thesis.md#ch3.5": "S"
+        "thesis.md#ch3.5": "S",
+        "evaluator.py": "C",
+        "task_generator.py": "C",
+        "parameters.py": "C",
+        "pipeline.py": "C"
       },
       "spec": {
         "title": "Projektowany system orkiestracji pipeline'u",
@@ -1244,7 +1603,12 @@
         ]
       },
       "fingerprint": null,
-      "observed": []
+      "observed": [
+        "evaluator.py",
+        "parameters.py",
+        "pipeline.py",
+        "task_generator.py"
+      ]
     },
     "N:thesis.md#ch4": {
       "type": "N",
@@ -1255,7 +1619,11 @@
         "thesis.md#ch4.1": "S",
         "thesis.md#ch4.2": "S",
         "thesis.md#ch4.3": "S",
-        "thesis.md#ch4.4": "S"
+        "thesis.md#ch4.4": "S",
+        "pipeline.py": "C",
+        "task_graph.py": "C",
+        "task_generator.py": "C",
+        "parameters.py": "C"
       },
       "spec": {
         "title": "Badania eksperymentalne",
@@ -1282,7 +1650,12 @@
         ]
       },
       "fingerprint": null,
-      "observed": []
+      "observed": [
+        "parameters.py",
+        "pipeline.py",
+        "task_generator.py",
+        "task_graph.py"
+      ]
     },
     "N:thesis.md#ch5": {
       "type": "N",
@@ -1291,7 +1664,8 @@
         "references.bib": "C",
         "results.csv": "C",
         "thesis.md#ch5.1": "S",
-        "thesis.md#ch5.2": "S"
+        "thesis.md#ch5.2": "S",
+        "parameters.py": "C"
       },
       "spec": {
         "title": "Wnioski i kierunki dalszych badań",
@@ -1309,8 +1683,10 @@
           }
         ]
       },
-      "fingerprint": null,
-      "observed": []
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:COMPLEXITY_LEVELS}\": \"[1, 3, 5, 8]\", \"\\\\ref_ast{parameters.py:TASK_COMPLETION_LEVELS}\": \"[0.5, 2.0, 3.0, 4.5, 6.0]\", \"\\\\ref_csv{results.csv:dag_pipeline+error_recovery_rate:std_dev:pct}\": null, \"\\\\ref_csv{results.csv:dag_pipeline+error_recovery_rate:value:pct}\": null, \"\\\\ref_csv{results.csv:dag_pipeline+verification_success_rate:value:pct}\": null, \"\\\\ref_csv{results.csv:sequential_pipeline+error_recovery_rate:std_dev:pct}\": null, \"\\\\ref_csv{results.csv:sequential_pipeline+error_recovery_rate:value:pct}\": null, \"\\\\ref_csv{results.csv:sequential_pipeline+verification_success_rate:value:pct}\": null}",
+      "observed": [
+        "parameters.py"
+      ]
     }
   },
   "order": [
@@ -1389,6 +1765,14 @@
     [
       "I:parameters.py",
       "I:evaluator.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:task_generator.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:verifier.py"
     ],
     [
       "I:parameters.py",

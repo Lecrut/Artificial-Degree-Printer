@@ -9,6 +9,11 @@
       "agent": "plan_module",
       "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluator.py\", \"pipeline.py\"], \"examples\": [\"PLAN_CRITIC [pipeline.py:Pipeline.run]: PipelineResult reports success_rate as the fraction of nodes reaching NODE_STATUS_DONE (execution outcome) and error_recovery_rate as the fraction of initially-failed nodes recovered. It never calls Verifier.check. The baseline, however, computes verification_success_rate via Verifier.check. The experiment's primary metric `verification_success_rate` is therefore measured through two fundamentally different mechanisms for the two methods, invalidating the comparison. Fix: Import Verifier in pipeline.py, instantiate it per run using the provided seed, and call Verifier.check for each completed node's simulated output (same dict format the baseline produces: keys 'code', 'documentation', 'tests'). Redefine PipelineResult.success_rate as the fraction of nodes whose VerificationResult.success is True, matching the baseline's verification_success_rate definition. Change together: [pipeline.py:PipelineResult] Add a verification_success_rate field (float) computed as the fraction of verified-successful nodes, or repurpose the existing success_rate field to hold this verification-based metric.; [evaluator.py:run_experiment] When reading the dag_pipeline result, use the verification-based success rate field (e.g., PipelineResult.success_rate after the fix) as verification_success_rate, consistent with how BaselineResult.verification_success_rate is used for the baseline..\", \"PLAN_CRITIC [evaluator.py:run_experiment]: The DAG pipeline path creates one TaskNode per TaskSpec but never adds edges from TaskSpec.dependencies to the graph, so every node is independent and the DAG degenerates to parallel execution. Meanwhile the sequential baseline processes the same tasks in list order with no dependency awareness. The two methods then differ only in parallelism vs. sequentiality of independent tasks, not in dependency handling — the core claim of the thesis. The docstring says 'adding dependency edges from each predecessor task_id to its successor via TaskGraph.add_edge' but never specifies that the edge source/target are derived from TaskSpec.dependencies. Fix: In the per-run logic, after adding all TaskNodes, iterate over every TaskSpec's dependencies list and call TaskGraph.add_edge(dep_id, task_spec.task_id) for each predecessor, so the graph structure mirrors the dependency relationships encoded in the tasks. Tasks with no dependencies become independent root nodes that can execute in parallel; tasks with dependencies must wait for their predecessors, exercising the DAG scheduling.\", \"PLAN_CRITIC [evaluator.py:run_experiment]: COMPLEXITY_LEVELS spans [1, 3, 5, 8] but generate_tasks is documented to clamp complexity above the maximum defined in COMPLEXITY_LEVELS and to scale failure_probability and dependency structure with complexity. If the pipeline correctly adds DAG edges from TaskSpec.dependencies (per the first fix), higher complexity tasks will have more dependencies, which the DAG pipeline handles via topological ordering but the sequential baseline ignores entirely. However, if the baseline processes tasks in list order and dependencies are not represented as ordering constraints in the task list, the baseline may execute a task before its predecessors complete — which is actually the intended difference. The real concern is that at complexity=1 the generate_tasks docstring says dependencies are empty ('empty when complexity is the lowest level'), meaning both methods operate on independent tasks and will produce identical metrics. The factor level COMPLEXITY_LEVELS=[1, 3, 5, 8] includes a level (1) where the methods must give the same result, which weakens but does not invalidate the experiment. On closer inspection this is acceptable as a baseline/no-effect condition — downgrade to warning. Fix: Replace complexity level 1 with 2 in COMPLEXITY_LEVELS so that every level has at least some dependency structure, ensuring the DAG pipeline's dependency handling is exercised at all experimental conditions. Change together: [parameters.py:COMPLEXITY_LEVE\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
       "injected_rule": "When a module runs an experiment comparing methods, define the primary metrics in a shared location (the parameters module or the outline's metric definitions) so that every method's module computes them through the same mechanism, and in its docstrings state which dependency calls or data structures produce the metric, because two methods measured by different mechanisms cannot be validly compared. When designing a module that builds a data structure encoding a relationship described in the task specification (e.g. dependency edges from a dependencies list), the docstring must explicitly name the source field and the target field of the derivation (e.g. edge source from predecessor task_id, edge target from successor task_id), because the implementer must reconstruct the relationship from the docstring alone and a vague description invites a degenerate structure that silently disables the feature under test."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"T2\", \"T4\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [task_graph.py > TaskGraph.add_node]: MAX_GRAPH_SIZE = 100 is defined as a module-level constant in this file and enforced in add_node (line ~30), but it is not read from parameters.py; if PIPELINE_CONFIG or another parameter governs the maximum task-graph size, the experiment uses 100 regardless of what parameters.py specifies. Fix: Read the maximum graph siz\", \"CODE_AUDIT setting_outside_parameters [task_generator.py > generate_tasks]: On line 102 the dependency growth rate 0.08 is used as a bare literal to compute dep_prob; this controls how task graphs scale with complexity and is an experiment setting that should be declared in parameters.py rather than buried in a formula. Fix: Move the dependency growth rate (0.08) into parameters.py and read it fro\"], \"roles\": {\"T2\": \"module\", \"T4\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"task_generator.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [task_generator.py > generate_tasks]: On line 102 the dependency growth rate 0.08 is used as a bare literal to compute dep_prob; this controls how task graphs scale with complexity and is an experiment setting that should be declared in parameters.py rather than buried in a formula. Fix: Move the dependency growth rate (0.08) into parameters.py and read it from there. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [task_generator.py > generate_tasks]: The planned interface states that complexity is governed by COMPLEXITY_LEVELS in parameters.py and that complexity is clamped to the highest defined level, but the implementation clamps to a locally hardcoded _COMPLEXITY_MAX = 5 and never reads COMPLEXITY_LEVELS (which is in unread_parameters). Fix: Read COMPLEXITY_LEVELS from parameters.py, derive the maximum complexity from it, and use that as the clamp ceiling in _clamp_complexity. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [task_generator.py > generate_tasks]: On line 130 the maximum number of dependencies per task is computed as min(1 + (clamped - 1) // 2, i); when clamped == 1 this yields 1, so the lowest complexity level can still assign dependencies to tasks, contradicting the planned interface which states the dependency list should be empty when complexity is the lowest level. Fix: Ensure that when complexity is the lowest level (or below a threshold defined by COMPLEXITY_LEVELS), num_deps is always 0 so that dependencies remain empty. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 3, \"cycle_index\": 3, \"task_id\": \"T4\", \"target_node\": \"task_generator.py\"}",
+      "injected_rule": "When a repair addresses a setting_outside_parameters or not_the_planned_method audit finding, re-read the planned interface in the specification before writing the fix: verify that every numeric value the specification attributes to the parameters module is read from there by name (not hardcoded or locally redefined), and that every conditional behaviour the specification promises (e.g. empty at the lowest level) is actually enforced in the code path, because the audit catches the gap between what the interface declares and what the code computes — tests alone do not check these."
     }
   ],
   "category_log": [
@@ -53,6 +58,234 @@
       "agent": "seed_coder",
       "category": "audit:setting_outside_parameters",
       "task_id": "T2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "pytest:ImportError",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_coder",
+      "category": "harness",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_2"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "pytest:ImportError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "run:ImportError",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "run:ImportError",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T17"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T17"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T18"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T18"
     }
   ],
   "rules": [
@@ -67,6 +300,12 @@
       "rule": "When a module runs an experiment comparing methods, define the primary metrics in a shared location (the parameters module or the outline's metric definitions) so that every method's module computes them through the same mechanism, and in its docstrings state which dependency calls or data structures produce the metric, because two methods measured by different mechanisms cannot be validly compared. When designing a module that builds a data structure encoding a relationship described in the task specification (e.g. dependency edges from a dependencies list), the docstring must explicitly name the source field and the target field of the derivation (e.g. edge source from predecessor task_id, edge target from successor task_id), because the implementer must reconstruct the relationship from the docstring alone and a vague description invites a degenerate structure that silently disables the feature under test.",
       "category": "critic",
       "cycle": 5
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a repair addresses a setting_outside_parameters or not_the_planned_method audit finding, re-read the planned interface in the specification before writing the fix: verify that every numeric value the specification attributes to the parameters module is read from there by name (not hardcoded or locally redefined), and that every conditional behaviour the specification promises (e.g. empty at the lowest level) is actually enforced in the code path, because the audit catches the gap between what the interface declares and what the code computes — tests alone do not check these.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 3
     }
   ]
 }

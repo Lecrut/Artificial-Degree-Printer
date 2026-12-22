@@ -85,3 +85,4 @@ Optional in any form: `"contract_change": {"reason": "<why a contracted signatur
 Do not include conversational filler or explanatory prose outside the JSON object.
 
 ## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When a repair addresses a setting_outside_parameters or not_the_planned_method audit finding, re-read the planned interface in the specification before writing the fix: verify that every numeric value the specification attributes to the parameters module is read from there by name (not hardcoded or locally redefined), and that every conditional behaviour the specification promises (e.g. empty at the lowest level) is actually enforced in the code path, because the audit catches the gap between what the interface declares and what the code computes — tests alone do not check these.

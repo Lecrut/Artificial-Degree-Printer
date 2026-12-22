@@ -1,0 +1,240 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Constants-only module holding all research parameters: factor levels for the experimental sweep (task complexity, task size), iteration and seed counts, verification and quality thresholds, smoke-test overrides, figure styling constants, and named file-system paths to benchmark result directories.",
+      "depends_on": [],
+      "provides": [
+        "COMPLEXITY_LEVELS",
+        "TASK_SIZE_LEVELS",
+        "TASK_COUNT",
+        "N_SEEDS",
+        "MAX_RETRIES_PER_TASK",
+        "VERIFICATION_THRESHOLD",
+        "FAILURE_INJECTION_RATE",
+        "TASK_GENERATION_SEED",
+        "SMOKE_OVERRIDES",
+        "FIGURE_DPI",
+        "FIGURE_FIGSIZE",
+        "COMPARISON_BAR_WIDTH"
+      ]
+    },
+    {
+      "file": "task_generator.py",
+      "purpose": "Generates deterministic synthetic task specifications of varying complexity to simulate automated IT project creation and modification tasks, with controllable module count, test requirement, documentation depth, revision complexity, and seeded failure injection for reproducible harness evaluation.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "TaskSpec",
+        "generate_tasks(n, complexity, seed) -> list",
+        "generate_task(spec_id, complexity, seed, task_size) -> TaskSpec",
+        "inject_failures(tasks, failure_rate, seed) -> list"
+      ]
+    },
+    {
+      "file": "graph_harness.py",
+      "purpose": "Implements the proposed graph-based neuro-symbolic harness that manages task state on a directed acyclic graph with hypergraph-backed state tracking, dependency resolution, dynamic routing, adaptive error recovery with pattern-gated evolution, and verification-gated execution for automated project generation.",
+      "depends_on": [
+        "parameters.py",
+        "task_generator.py"
+      ],
+      "provides": [
+        "TaskNode",
+        "TaskGraph",
+        "TaskGraph.add_node(node) -> None",
+        "TaskGraph.add_edge(from_id, to_id) -> None",
+        "TaskGraph.topological_order() -> list",
+        "TaskGraph.get_ready_nodes() -> list",
+        "TaskGraph.mark_done(node_id) -> None",
+        "TaskGraph.mark_failed(node_id, error) -> None",
+        "TaskGraph.node_count() -> int",
+        "HarnessState",
+        "HarnessResult",
+        "GraphHarness",
+        "GraphHarness.run(tasks, seed) -> HarnessResult",
+        "GraphHarness.route_task(task, state) -> str",
+        "GraphHarness.recover_from_failure(task, attempt) -> bool"
+      ]
+    },
+    {
+      "file": "linear_harness.py",
+      "purpose": "Implements the baseline sequential harness that processes tasks in linear order without dependency tracking, state management beyond a simple cursor, fixed retry limits, or adaptive error recovery, serving as the reference for comparison with the graph-based approach.",
+      "depends_on": [
+        "parameters.py",
+        "task_generator.py"
+      ],
+      "provides": [
+        "LinearResult",
+        "LinearHarness",
+        "LinearHarness.run(tasks, seed) -> LinearResult"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Sweeps all factor-level combinations (task complexity × task size), runs both the graph-based and linear harnesses on each generated task set across all seeds, computes the four evaluation metrics from harness results, and writes a tidy results.csv with per-setting and aggregate rows.",
+      "depends_on": [
+        "parameters.py",
+        "task_generator.py",
+        "graph_harness.py",
+        "linear_harness.py"
+      ],
+      "provides": [
+        "compute_task_completion_rate(result) -> float",
+        "compute_retry_efficiency(result) -> float",
+        "compute_verification_pass_rate(result) -> float",
+        "compute_throughput(result) -> float",
+        "evaluate_result(result, method) -> list",
+        "aggregate_results(all_results) -> pd.DataFrame",
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv from the workspace root and generates publication-quality comparison figures including completion rate bar charts, retry efficiency box plots, verification pass rate comparisons, and throughput analysis across experimental conditions, written into the figures/ directory.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "evaluator.py:run_experiment",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "System automatycznego tworzenia i wprowadzania zmian do projektów informatycznych z wykorzystaniem graficznego orkiestratora zadań i inżynierii promptów",
+    "thesis_statement": "System automatycznego tworzenia projektów informatycznych oparty na graficznym orkiestratorze zadań (DAG) z zarządzaniem stanem, adaptacyjną obsługą błędów i weryfikacją wyników osiąga wyższy wskaźnik ukończenia zadań przy niższym zapotrzebowaniu na ponowne próby w porównaniu z sekwencyjnym podejsciem bez grafu zależności, przy zachowaniu porównywalnej skuteczności weryfikacji.",
+    "baseline_comparison": "Sekwencyjny harness przetwarzający zadania liniowo bez grafu zależności, zarządzania stanem i adaptacyjnej obsługi błędów; porównanie na tych samych zadaniach i metrykach",
+    "baseline_source": "none: brak pasującego artykułu naukowego; baseline stanowi klasyczne sekwencyjne przetwarzanie zadań bez orkiestracji grafowej, jako odniesienie architektoniczne",
+    "parameters": "parameters.py",
+    "metrics": [
+      "task_completion_rate",
+      "retry_efficiency",
+      "verification_pass_rate",
+      "throughput"
+    ],
+    "hypothesis": {
+      "method": "graph_harness",
+      "baseline": "linear_harness",
+      "metric": "task_completion_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem automatyzacji tworzenia i modyfikacji projektów informatycznych, cel i teza pracy, zakres badawczy, struktura pracy",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Wzrost złożoności projektów informatycznych, zapotrzebowanie na automatyzację cyklu życiowego projektów i dokumentacji, ograniczenia istniejących podejść"
+          },
+          {
+            "title": "Cel i teza pracy",
+            "focus": "Sformułowanie tezy o przewadze graficznego orkiestratora nad sekwencyjnym przetwarzaniem, kryteria sukcesu, pytania badawcze"
+          },
+          {
+            "title": "Zakres i ograniczenia badawcze",
+            "focus": "Zakres pracy: zadania symulowane, modele językowe, ograniczenia środowiska, wyłączone aspekty (producencyjne wdrożenie, skalowanie)"
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Przegląd rozdziałów i ich wzajemne powiązania, mapowanie struktury na kolejne kroki badawcze"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z zakresu automatyzacji tworzenia projektów, orkiestracji zadań, inżynierii promptów i systemów wieloetapowych z wykorzystaniem modeli sztucznej inteligencji",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Automatyzacja tworzenia projektów software z wykorzystaniem AI",
+            "focus": "Istniejące podejścia do automatycznego generowania kodu i dokumentacji, narzędzia oparte na modelach językowych, analiza zdolności i ograniczeń"
+          },
+          {
+            "title": "Orkiestracja zadań i grafy zależności",
+            "focus": "Podejścia grafowe do planowania i wykonywania zadań (DAG, hypergraph), systemy orkiestracji pipeline'ów, porównanie z podejściem sekwencyjnym"
+          },
+          {
+            "title": "Inżynieria promptów i zarządzanie kontekstem",
+            "focus": "Techniki inżynierii promptów, inżynieria kontekstu, harness engineering, zarządzanie stanem i pamięcią w systemach wieloetapowych"
+          },
+          {
+            "title": "Weryfikacja i samoewolucja systemów",
+            "focus": "Mechanizmy weryfikacji wyników (testy jednostkowe, metryki), adaptacyjna obsługa błędów, ewolucja agentów, luki w badaniach"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badań",
+        "focus": "Metodyka ewaluacyjna: projekt eksperymentu, generator zadań, architektura obu harnessów, metryki ewaluacyjne i protokół porównawczy",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Projekt eksperymentu",
+            "focus": "Czynniki eksperymentalne (poziomy złożoności zadań, rozmiar zestawu zadań), powtarzalność (ziarna losowe), procedury ewaluacji, ograniczenia czasowe"
+          },
+          {
+            "title": "Generator zadań syntetycznych",
+            "focus": "Struktura specyfikacji zadania, parametry złożoności (liczba modułów, wymagania testów, dokumentacji), mechanizm iniekcji błędów"
+          },
+          {
+            "title": "Architektura graficznego harnessu",
+            "focus": "Graf zadań (DAG), zarządzanie stanem, dynamiczne routowanie, adaptacyjna obsługa błędów z ewolucją wzorców, weryfikacja gated execution"
+          },
+          {
+            "title": "Architektura sekwencyjnego harnessu bazowego",
+            "focus": "Sekwencyjne przetwarzanie zadań, brak grafu zależności, prosta obsługa błędów z limitem ponowień, porównanie architektoniczne z podejściem grafowym"
+          },
+          {
+            "title": "Metryki ewaluacyjne",
+            "focus": "Definicje metryk: wskaźnik ukończenia zadań, skuteczność ponowień, wskaźnik przejścia weryfikacji, przepustowość; sposób agregacji i interpretacji"
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki badań eksperymentalnych",
+        "focus": "Prezentacja i analiza wyników eksperymentu porównawczego, weryfikacja hipotezy, analiza wrażliwości na parametry",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki porównawcze completion rate i retry efficiency",
+            "focus": "Wyniki wskaźnika ukończenia zadań i skuteczności ponowień dla obu harnessów, wpływ poziomu złożoności zadań, interpretacja rozbiegu"
+          },
+          {
+            "title": "Wyniki weryfikacji i przepustowości",
+            "focus": "Wyniki wskaźnika przejścia weryfikacji i przepustowości, analiza zależności od rozmiaru zestawu zadań, porównanie rozkładów"
+          },
+          {
+            "title": "Analiza wrażliwości i weryfikacja hipotezy",
+            "focus": "Wpływ zmian parametrów na wyniki, status hipotezy (potwierdzona / obalona / nierozstrzygnięta), analiza anomalii i przypadków granicznych"
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia badań, praktyczne implikacje i kierunki dalszych prac badawczych",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie osiągnięć",
+            "focus": "Odpowiedzi na pytania badawcze, stopień realizacji celu pracy, wkład w dziedzinę automatyzacji tworzenia projektów informatycznych"
+          },
+          {
+            "title": "Ograniczenia badań",
+            "focus": "Ograniczenia symulowanego charakteru eksperymentu, skalowalność, ograniczenia modeli językowych, rozrzut wyników między ziarnami"
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Eksperymenty z rzeczywistymi modelami językowymi, rozszerzenie o obsługę dokumentacji LaTeX, integracja z systemami kontroli wersji, ewolucja promptów w praktyce"
+          }
+        ]
+      }
+    ]
+  }
+}

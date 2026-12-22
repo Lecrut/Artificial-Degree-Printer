@@ -1,0 +1,245 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Central repository of research parameters, experiment factors, levels and smoke overrides for the harness evaluation experiment.",
+      "depends_on": [],
+      "provides": [
+        "NUM_TASKS = 3",
+        "NUM_REPETITIONS = 3",
+        "SEEDS = [42, 43, 44]",
+        "TASK_SIZES_LEVELS = ['small', 'medium', 'large']",
+        "COMPLEXITY_LEVELS = ['low', 'medium', 'high']",
+        "TASK_SIZE_FACTOR = 'task_size'",
+        "COMPLEXITY_FACTOR = 'complexity'",
+        "SMOKE_OVERRIDES = {'NUM_TASKS': 1, 'NUM_REPETITIONS': 1, 'SEEDS': [42]}",
+        "EXPERIMENT_TIMEOUT_S = 300",
+        "MAX_TASK_COMPLEXITY = 10",
+        "NUM_COMPLEXITY_LEVELS = 3",
+        "BASE_TOKEN_BUDGET = 2000",
+        "TASK_SIZE_MULTIPLIER_SMALL = 1",
+        "TASK_SIZE_MULTIPLIER_MEDIUM = 2",
+        "TASK_SIZE_MULTIPLIER_LARGE = 3",
+        "VERIFICATION_STEPS = 3",
+        "MAX_REPAIR_ATTEMPTS = 3",
+        "FAILURE_RATE_LOW = 0.1",
+        "FAILURE_RATE_MEDIUM = 0.25",
+        "FAILURE_RATE_HIGH = 0.5",
+        "CONTEXT_WINDOW_TOKENS = 4096",
+        "TOKEN_BUDGET_FACTOR = 0.1",
+        "CONTEXT_THRESHOLD_FACTOR = 0.5",
+        "FIGURE_WIDTH = 10",
+        "FIGURE_HEIGHT = 6",
+        "FIGURE_DPI = 150"
+      ]
+    },
+    {
+      "file": "task_generator.py",
+      "purpose": "Generates deterministic benchmark task specifications with controllable size, complexity and seeded failure injection for reproducible harness evaluation.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_tasks(num_tasks, task_size, seed) -> list",
+        "generate_task(spec_id, complexity, seed) -> dict",
+        "inject_failures(tasks, failure_rate, seed) -> list"
+      ]
+    },
+    {
+      "file": "baseline_runner.py",
+      "purpose": "Simulates a baseline harness that processes tasks sequentially without state management, dynamic task routing, or adaptive error recovery.",
+      "depends_on": [
+        "parameters.py",
+        "task_generator.py"
+      ],
+      "provides": [
+        "run_baseline(tasks, seed) -> dict",
+        "process_task_linear(task) -> dict"
+      ]
+    },
+    {
+      "file": "proposed_runner.py",
+      "purpose": "Simulates the proposed harness that manages task state on a hypergraph, performs dynamic routing, adaptive error recovery and verification-gated execution.",
+      "depends_on": [
+        "parameters.py",
+        "task_generator.py"
+      ],
+      "provides": [
+        "run_proposed(tasks, seed) -> dict",
+        "route_task(task, state) -> dict",
+        "recover_from_failure(task, attempt) -> dict"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Orchestrates the full experiment by sweeping every combination of task_size and complexity factor levels, running both baseline and proposed harness on each configuration, aggregating metrics and writing results.csv with per-setting and aggregate rows.",
+      "depends_on": [
+        "parameters.py",
+        "baseline_runner.py",
+        "proposed_runner.py",
+        "task_generator.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and generates comparison figures showing harness performance across experimental conditions.",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "evaluator.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "System automatycznego tworzenia i wprowadzania zmian do projektów informatycznych z wykorzystaniem modeli sztucznej inteligencji",
+    "thesis_statement": "Zintegrowany pipeline automatycznego tworzenia i modyfikacji projektów informatycznych z kontekstowym zarządzaniem stanem, dynamicznym routingu zadań i weryfikacją wyników osiąga wyższy współczynnik sukcesu zadań i lepszą jakość generowanych artefaktów w porównaniu z sekwencyjnym procesem bez zarządzania stanem.",
+    "baseline_comparison": "Sekwencyjny harness bez zarządzania stanem, routingu i adaptacyjnej naprawy — proces zadań w kolejności liniowej z podstawową walidacją wyników.",
+    "baseline_source": "none: brak w literaturze pracy opisującej sekwencyjny harness jako punkt odniesienia dla systemów automatyzacji projektów; klasyczne podejście liniowe jest naturalnym baseline'em inżynierskim",
+    "parameters": "parameters.py",
+    "metrics": [
+      "success_rate",
+      "quality_score",
+      "recovery_rate"
+    ],
+    "hypothesis": {
+      "method": "proposed",
+      "baseline": "baseline",
+      "metric": "success_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem automatyzacji tworzenia i modyfikacji projektów informatycznych, cel pracy, zakres i teza badawcza.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Wzrost złożoności projektów informatycznych i potrzeba automatyzacji ich tworzenia oraz utrzymania przy wsparciu modeli AI."
+          },
+          {
+            "title": "Cel i zakres pracy",
+            "focus": "Sformułowanie celu badawczego — opracowanie modularnego pipeline'u łączącego modele AI, źródła wiedzy i narzędzia wykonawcze."
+          },
+          {
+            "title": "Teza i struktura pracy",
+            "focus": "Teza o przewadze zarządzanego nad sekwencyjnym procesem, kryterium sukcesu i przegląd rozdziałów."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Prace pokrewne",
+        "focus": "Stan wiedzy w dziedzinie automatyzacji projektów software'owych z wykorzystaniem LLM oraz systemów wieloetapowych.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Modele językowe w inżynierii oprogramowania",
+            "focus": "Przegląd zastosowań LLM do generowania kodu, dokumentacji i testów jednostkowych oraz ich ograniczenia."
+          },
+          {
+            "title": "Systemy wieloetapowe i zarządzanie kontekstem",
+            "focus": "Istniejące podejścia do budowy pipeline'ów taskowych z pamięcią, routingu i weryfikacją — w tym harness engineering."
+          },
+          {
+            "title": "Luki badawcze",
+            "focus": "Brak zintegrowanego systemu łączącego inżynierię promptów, zarządzanie stanem grafowym i adaptacyjną naprawę błędów w jednym pipeline."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Architektura systemu i metodologia formalna",
+        "focus": "Formalny model hipergrafowy projektu, architektura wielowarstwowego orchestratora i mechanizmy sterujące przebiegiem zadań.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Model hipergrafowy projektu",
+            "focus": "Definicja hipergrafu H jako jedynej struktury zapisu projektu: wierzchołki, krawędzie, stany, worki zadań."
+          },
+          {
+            "title": "Architektura wielowarstwowego orchestratora",
+            "focus": "Cztery warstwy planowania, budowania, weryfikacji i ewolucji — odpowiedzialności, interfejsy i przepływ sterowania."
+          },
+          {
+            "title": "Inżynieria promptów i zarządzanie kontekstem",
+            "focus": "Dobór i kompresja treści przekazywanych modelom, strumieniowanie kontekstu, zarządzanie oknem kontekstowym."
+          },
+          {
+            "title": "Mechanizmy weryfikacji i obsługi błędów",
+            "focus": "Bramy zapisu, testy kontraktowe, audyt kodu, klasyfikacja porażek i adaptacyjna naprawa."
+          },
+          {
+            "title": "Obsługa uwag i kontrolowane zmiany",
+            "focus": "Identyfikacja fragmentów wymagających zmiany, spójność kod–dokumentacja, edycje AST i tekstu."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Implementacja algorytmiczna",
+        "focus": "Realizacja systemu w języku Python — moduły, integracja modeli LLM, narzędzia i punkt wejścia.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Struktura modułów i zależności",
+            "focus": "Mapa modułów na warstwy orchestratora, zależności między nimi i zasady wstrzykiwania."
+          },
+          {
+            "title": "Integracja modeli językowych",
+            "focus": "Obsługa lokalnych i chmurowych modeli, przydzielanie tierów, logowanie zapytań i trace'y."
+          },
+          {
+            "title": "System testów i walidacji",
+            "focus": "Konfiguracja pytest, testy jednostkowe i e2e, walidacja kontraktów i typów między modułami."
+          },
+          {
+            "title": "Generowanie illustracji i dokumentacji",
+            "focus": "Przygotowanie wykresów, diagramów i opisów z kontrolą zgodności z treścią oraz informacją o pochodzeniu."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Ocena empiryczna i dyskusja",
+        "focus": "Protokół eksperymentu porównawczego, wyniki pomiarów i analiza wydajności obu wariantów harnessu.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Opis czynników eksperymentalnych (rozmiar zadań, złożoność), procedury powtórzeń i seedowanych oraz metryk oceny."
+          },
+          {
+            "title": "Wyniki porównawcze",
+            "focus": "Wyniki (success_rate, quality_score, recovery_rate) dla obu wariantów w poszczególnych warunkach — tabele i wykresy z results.csv."
+          },
+          {
+            "title": "Analiza i dyskusja wyników",
+            "focus": "Interpretacja wyników w świetle tezy, ograniczenia eksperymentu, analiza wrażliwości na czynniki."
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "title": "Podsumowanie i kierunki dalszych badań",
+        "focus": "Weryfikacja tezy badawczej, wkład pracy i propozycje rozwoju systemu.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy i wkład pracy",
+            "focus": "Podsumowanie tego, czy harness z zarządzaniem stanem przewyższa baseline, oraz wkład w stan wiedzy."
+          },
+          {
+            "title": "Ograniczenia i kierunki rozwoju",
+            "focus": "Ograniczenia obecnej implementacji oraz propozycje: wsparcie wielojęzyczne, rozproszone przebiegi, skalowanie na większe projekty."
+          }
+        ]
+      }
+    ]
+  }
+}

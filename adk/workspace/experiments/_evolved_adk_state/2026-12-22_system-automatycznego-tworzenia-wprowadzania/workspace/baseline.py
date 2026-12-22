@@ -1,4 +1,5 @@
 """Implements a sequential (non-DAG) baseline pipeline for comparison with the graph-based approach, processing tasks in linear order without dependency tracking."""
+import numpy as np
 from dataclasses import dataclass, field, asdict
 from task_generator import TaskSpec
 from verifier import Verifier, VerificationResult
@@ -20,10 +21,44 @@ class BaselinePipeline:
     """Executes tasks sequentially in linear order without dependency resolution, using simple retry-based error recovery, serving as the non-DAG comparison method."""
     max_retries: int = _MAX_RETRIES
 
-    def __init__(self, seed: int):
+    def __init__(self, seed: int) -> None:
         """Initialises the baseline pipeline with a deterministic random seed derived from the provided integer. Two instances with the same seed produce identical results for the same input tasks. Creates an internal Verifier instance using the same seed."""
-        raise NotImplementedError
+        self._seed: int = seed
+        self._rng: np.random.Generator = np.random.default_rng(seed)
+        self._verifier: Verifier = Verifier(seed=seed)
 
     def run(self, tasks: list[TaskSpec]) -> BaselineResult:
-        """Processes each task in the input list sequentially, in the order they appear (no topological sort or dependency tracking). For each task, the pipeline simulates execution, and upon encountering a simulated failure (determined by the task's failure_probability), retries up to max_retries times before marking the task as permanently failed. Before verification, each TaskSpec is converted to a plain dict representation (via dataclasses.asdict) so that the Verifier.check call receives a dict conforming to its declared parameter type. After execution, the simulated output dict (containing keys 'code' (str), 'documentation' (str), and 'tests' (str)) and the dict-converted task specification are passed to the internal Verifier.check method, producing a VerificationResult. Returns a BaselineResult aggregating: successes (count of tasks whose VerificationResult.success is True after all retries), failures (count of tasks whose VerificationResult.success is False), error_recoveries (count of tasks that initially failed but succeeded on retry), error_occurrences (total count of individual execution failures across all retries), total_quality_score (sum of quality_score from each task's final VerificationResult), verification_success_rate (successes divided by the total number of tasks, 0.0 when the input list is empty), and error_recovery_rate (error_recoveries divided by error_occurrences, 0.0 when error_occurrences is zero). The verification_results list contains the VerificationResult from each task's final verification attempt, in the same order as the input tasks. When the input list is empty, all counters are zero and both rates are 0.0."""
-        raise NotImplementedError
+        """Processes each task sequentially with retry-based error recovery, verifies outputs, and returns an aggregated BaselineResult."""
+        successes: int = 0
+        failures: int = 0
+        error_recoveries: int = 0
+        error_occurrences: int = 0
+        total_quality_score: float = 0.0
+        verification_results: list[VerificationResult] = []
+        for task in tasks:
+            task_dict: dict = asdict(task)
+            current_success: bool = False
+            had_initial_failure: bool = False
+            for attempt in range(self.max_retries):
+                if self._rng.random() < task.failure_probability:
+                    error_occurrences += 1
+                    had_initial_failure = True
+                else:
+                    if had_initial_failure:
+                        error_recoveries += 1
+                    current_success = True
+                    break
+            if not current_success:
+                error_occurrences += 1
+            simulated_output: dict[str, str] = {'code': f'# Generated code for {task.task_id}', 'documentation': f'# Documentation for {task.category}: {task.description}', 'tests': f'# Tests for {task.task_id}'}
+            verification_result: VerificationResult = self._verifier.check(simulated_output, task_dict)
+            verification_results.append(verification_result)
+            total_quality_score += verification_result.quality_score
+            if verification_result.success:
+                successes += 1
+            else:
+                failures += 1
+        n_tasks: int = len(tasks)
+        verification_success_rate: float = successes / n_tasks if n_tasks > 0 else 0.0
+        error_recovery_rate: float = error_recoveries / error_occurrences if error_occurrences > 0 else 0.0
+        return BaselineResult(successes=successes, failures=failures, error_recoveries=error_recoveries, error_occurrences=error_occurrences, total_quality_score=total_quality_score, verification_success_rate=verification_success_rate, error_recovery_rate=error_recovery_rate, verification_results=verification_results)

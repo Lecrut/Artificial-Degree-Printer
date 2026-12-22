@@ -1,0 +1,227 @@
+{
+  "failures": [
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluator.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [evaluator.py:run_experiment]: The harness always runs both GraphHarness and LinearHarness on every task set and uses HARNESS_MODE_LEVELS only as a setting string label. This means the 'linear' and 'graph_adaptive' harness modes are never independently executed—the graph harness runs under all three mode labels with identical code and identical seed, so all per-mode comparisons are degenerate or the same data is duplicated under different labels. Fix: Remove HARNESS_MODE_LEVELS from the sweep entirely. The two harnesses (graph_harness, linear_harness) are already fixed comparison methods; the experimental factors should be only COMPLEXITY_LEVELS and seed. Set the 'setting' string to encode only 'complexity=<value>'. If the author intended mode-specific configuration of the graph harness (e.g. adaptive on/off), graph_harness.py would need to expose that as a constructor or run() parameter, which it does not. The outline must drop HARNESS_MODE_LEVELS as a sweep factor since neither harness module supports mode selection. Change together: [evaluator.py:run_experiment] Sweep only over COMPLEXITY_LEVELS × N_SEEDS. For each (complexity, seed): generate tasks, inject failures, run GraphHarness.run() and LinearHarness.run() on the same task list. Tag results with method='graph_harness' or method='linear_harness' and setting='complexity=<value>'. Do not import or iterate over HARNESS_MODE_LEVELS..\", \"PLAN_CRITIC [parameters.py:HARNESS_MODE_LEVELS]: HARNESS_MODE_LEVELS contains \\\"graph_adaptive\\\", but the hypothesis declares only two methods (graph_harness vs. linear_harness) and the evaluator purpose states it runs \\\"both graph and linear harnesses\\\". No module produces \\\"graph_adaptive\\\" results, so the experiment sweep includes an impossible condition. Fix: Remove \\\"graph_adaptive\\\" from HARNESS_MODE_LEVELS so it contains only the two modes the hypothesis and evaluator cover: [\\\"graph\\\", \\\"linear\\\"]. Change together: [parameters.py:HARNESS_MODE_LEVELS] Change value to [\\\"graph\\\", \\\"linear\\\"].\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you declare a sweep factor (a constants list iterated over in an experiment), verify that each level corresponds to a distinct, independently executable code path among the module's dependencies—meaning some dependency accepts the level as a parameter or selects behaviour based on it—because a factor whose levels all exercise the same code produces degenerate or duplicated results."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluator.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [parameters.py:SMOKE_OVERRIDES]: SMOKE_OVERRIDES is typed as `dict[str, int]` but contains `'FAILURE_INJECTION_RATE': 0` alongside `'TASK_COUNT': 4` and `'N_SEEDS': 2`. FAILURE_INJECTION_RATE is a float in the main namespace (0.2). Mixing an int and a float in a dict annotated `dict[str, int]` is a type inconsistency; Python's static type checkers will flag this and downstream code reading `SMOKE_OVERRIDES['FAILURE_INJECTION_RATE']` will receive an int where a float is expected. Fix: Change the annotation to `dict[str, object]` (or use `typing.Union[int, float]`) so it can hold both integer and float override values, or keep `dict[str, int]` and cast FAILURE_INJECTION_RATE to `0` (which is fine since the consumer only needs falsy). The simplest fix is to widen the annotation to `dict[str, float | int]`. Change together: [SMOKE_OVERRIDES] Change type annotation from `dict[str, int]` to `dict[str, float | int]` to match the mixed value types (ints for TASK_COUNT/N_SEEDS/MAX_RETRIES_PER_TASK, int-or-float for FAILURE_INJECTION_RATE)..\", \"PLAN_CRITIC [evaluator.py:run_experiment]: The sweep is 3×3×5 = 45 triples × 2 harnesses = 90 runs, but no run is tagged with task_size in the setting string (specified as 'complexity=<value>;task_size=<value>'). aggregate_results only groups by (method, metric, setting), so all 3 task_size values are silently averaged together. The declared factor TASK_SIZE_LEVELS cannot be analysed in the results — the thesis Chapter 4 cannot show task-size sensitivity. Fix: Change the setting format to include the seed so that every run is individually identifiable before aggregation: 'complexity=<value>;task_size=<value>;seed=<value>'. This allows aggregate_results to compute per-(method, metric, setting) rows that distinguish task_size, and the aggregate (empty-setting) rows to cover all seeds. Change together: [evaluator.py:aggregate_results] No signature change needed, but the implementation must aggregate by unique (method, metric, setting) triples (which now include seed) into mean/std_dev/n_runs, and also produce an aggregate row per (method, metric) with empty setting. This is already what the docstring says — just ensure it works with the new 3-key setting format..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module declares a result-aggregation or experiment-running interface, verify that every factor listed in the outline's parameter levels appears as a distinct key in the setting string and is preserved through the aggregation grouping, because a factor that is swept but not tracked in the output rows cannot be analysed in the thesis results. When a constant's declared type annotation is narrower than the set of literal values it will hold (e.g. a dict typed for one numeric type but containing values of another), widen the annotation to cover every value the constant will actually carry, because the annotation is a contract that downstream consumers and static checkers rely on."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluator.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [parameters.py:COMPLEXITY_LEVELS]: COMPLEXITY_LEVELS = [0.1, 0.5, 0.9] are three neighbouring values in the middle of [0, 1], failing to cover the ends of the meaningful range. The hypothesis expects graph harness superiority to emerge at higher complexity; with a max of 0.9 the easy regime (0.0) where both harnesses converge is never measured, weakening the ability to show the complexity-dependent difference the thesis claims. Fix: Change COMPLEXITY_LEVELS to cover the full range including the trivial end, e.g. [0.0, 0.3, 0.6, 0.9]. The four levels span from trivial (where both harnesses should tie) to near-maximum (where the graph advantage should be most visible), matching the thesis's claim of a complexity-dependent gap. Change together: [parameters.py:COMPLEXITY_LEVELS] Replace `[0.1, 0.5, 0.9]` with `[0.0, 0.3, 0.6, 0.9]` (type annotation remains `list[float]`).\", \"PLAN_CRITIC [evaluator.py:run_experiment]: The per-run setting format 'complexity=<value>;task_size=<value>;seed=<value>' is attached to every individual run dict before aggregation. aggregate_results then groups by (method, metric, setting) — but every individual run has a unique seed, so no two runs share the same setting string. Each 'per-setting' group ends up containing exactly one observation, making std_dev always 0.0 and n_runs always 1 for every per-setting row. The per-setting aggregation is meaningless, and box plots in figures.py (which rely on per-setting distributions) cannot show any variance within a setting. Fix: Change the setting tag to include only the experimental factors: format it as 'complexity=<value>;task_size=<value>' (dropping seed). Each (complexity, task_size) pair will then aggregate across N_SEEDS runs, giving meaningful std_dev and n_runs. Individual seed-level detail is unnecessary for the declared figures and metrics. Change together: [evaluator.py:aggregate_results] No change needed — the implementation already groups by (method, metric, setting) and computes std_dev/n_runs across entries within each group; the fix only changes how many entries land in each group.; [figures.py:generate_figures] Box plots will now receive multiple rows per setting (one per seed), enabling meaningful distribution display. No interface change needed..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a parameter's levels represent an axis the hypothesis or thesis claims drives an effect, include at least one level at each end of that meaningful range (including zero or the neutral point) so the effect's emergence can be demonstrated; when a string tag is used to group results for aggregation, include only the factors the aggregation groups by and exclude any per-observation discriminator (such as a random seed), because a unique-per-observation tag makes every group a singleton and destroys the variance the analysis depends on."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluator.py"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluator.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "figures.py"
+    },
+    {
+      "cycle": 6,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluator.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T1"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T1"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 7,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:6"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 1,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluator.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluator.py"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "plan_module",
+      "rule": "When you declare a sweep factor (a constants list iterated over in an experiment), verify that each level corresponds to a distinct, independently executable code path among the module's dependencies—meaning some dependency accepts the level as a parameter or selects behaviour based on it—because a factor whose levels all exercise the same code produces degenerate or duplicated results.",
+      "category": "critic",
+      "cycle": 2
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a module declares a result-aggregation or experiment-running interface, verify that every factor listed in the outline's parameter levels appears as a distinct key in the setting string and is preserved through the aggregation grouping, because a factor that is swept but not tracked in the output rows cannot be analysed in the thesis results. When a constant's declared type annotation is narrower than the set of literal values it will hold (e.g. a dict typed for one numeric type but containing values of another), widen the annotation to cover every value the constant will actually carry, because the annotation is a contract that downstream consumers and static checkers rely on.",
+      "category": "critic",
+      "cycle": 2
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a parameter's levels represent an axis the hypothesis or thesis claims drives an effect, include at least one level at each end of that meaningful range (including zero or the neutral point) so the effect's emergence can be demonstrated; when a string tag is used to group results for aggregation, include only the factors the aggregation groups by and exclude any per-observation discriminator (such as a random seed), because a unique-per-observation tag makes every group a singleton and destroys the variance the analysis depends on.",
+      "category": "critic",
+      "cycle": 4
+    }
+  ]
+}

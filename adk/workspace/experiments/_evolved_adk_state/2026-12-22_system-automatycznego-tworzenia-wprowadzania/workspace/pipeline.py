@@ -31,5 +31,63 @@ class Pipeline:
     recovery_success_probability: float = RECOVERY_SUCCESS_PROBABILITY
 
     def run(self, graph: TaskGraph, tasks: list[TaskSpec], seed: int) -> PipelineResult:
-        """Executes every node in the TaskGraph in topological order, retrieving the corresponding TaskSpec for each node and simulating its processing. For each node the pipeline: (1) marks its status as NODE_STATUS_RUNNING, (2) simulates execution success or failure based on the TaskSpec's failure_probability (a float in [0,1]), (3) on failure attempts up to max_recovery_attempts recovery cycles, each succeeding independently with probability recovery_success_probability, (4) on final success (either first-attempt or recovered) marks the node NODE_STATUS_DONE, on unrecovered failure marks it NODE_STATUS_FAILED. After execution phase, for every node that reached NODE_STATUS_DONE the pipeline generates a simulated output dict (keys: 'code' (str), 'documentation' (str), 'tests' (str)) and calls Verifier.check(output, asdict(task_spec)) to obtain a VerificationResult. The TaskSpec is converted to a plain dict via dataclasses.asdict before being passed to Verifier.check, matching the dict type expected by Verifier.check's task_spec parameter. The PipelineResult fields are computed as follows: success_rate is the fraction of nodes whose VerificationResult.success is True (this is the verification_success_rate metric comparable to the baseline), total_tasks is the number of nodes in the graph, successful_tasks is the count of nodes whose verification passed (VerificationResult.success is True), failed_tasks is the count of nodes that either ended in NODE_STATUS_FAILED or whose verification failed, recovered_tasks is the count that initially failed execution but were recovered and then passed verification, verified_tasks is the total count of nodes that were passed to Verifier.check (i.e. nodes that reached NODE_STATUS_DONE), error_recovery_rate is the fraction of initially-failed-execution nodes whose verification ultimately succeeded (recovered_tasks divided by the number of nodes that initially failed execution; 0.0 if no nodes initially failed execution). The execution_log is a list of human-readable strings describing each state transition, recovery attempt, and verification outcome in chronological order. The seed parameter controls the random state used for failure simulation, recovery decisions, and output generation; two calls with the same seed and identical inputs produce identical PipelineResult objects. If the graph is empty, returns a PipelineResult with all counts zero and success_rate and error_recovery_rate both equal to 0.0. Tasks whose task_id does not match any node_id in the graph are silently ignored."""
-        raise NotImplementedError
+        """Execute every node in the TaskGraph in topological order with failure simulation, recovery, and verification."""
+        rng = random.Random(seed)
+        execution_log: list[str] = []
+        topological_ids = graph.topological_order()
+        total_tasks = len(topological_ids)
+        if total_tasks == 0:
+            return PipelineResult(success_rate=0.0, error_recovery_rate=0.0, total_tasks=0, successful_tasks=0, failed_tasks=0, recovered_tasks=0, verified_tasks=0, execution_log=execution_log)
+        task_map: dict[str, TaskSpec] = {t.task_id: t for t in tasks}
+        verifier = Verifier(seed)
+        initially_failed_count = 0
+        execution_recovered_count = 0
+        recovered_tasks = 0
+        successful_tasks = 0
+        verified_tasks = 0
+        for node_id in topological_ids:
+            node = graph.get_node(node_id)
+            spec = task_map.get(node_id)
+            if spec is None:
+                continue
+            node.status = NODE_STATUS_RUNNING
+            execution_log.append(f"Node '{node_id}' started execution.")
+            execution_failed = rng.random() < spec.failure_probability
+            if execution_failed:
+                initially_failed_count += 1
+                execution_log.append(f"Node '{node_id}' failed on first attempt.")
+                recovered = False
+                for attempt in range(1, self.max_recovery_attempts + 1):
+                    execution_log.append(f"Node '{node_id}' recovery attempt {attempt}/{self.max_recovery_attempts}.")
+                    if rng.random() < self.recovery_success_probability:
+                        recovered = True
+                        execution_log.append(f"Node '{node_id}' recovery succeeded on attempt {attempt}.")
+                        break
+                    else:
+                        execution_log.append(f"Node '{node_id}' recovery attempt {attempt} failed.")
+                if recovered:
+                    execution_recovered_count += 1
+                    node.status = NODE_STATUS_DONE
+                    execution_log.append(f"Node '{node_id}' completed after recovery.")
+                else:
+                    node.status = NODE_STATUS_FAILED
+                    execution_log.append(f"Node '{node_id}' failed permanently.")
+                    continue
+            else:
+                node.status = NODE_STATUS_DONE
+                execution_log.append(f"Node '{node_id}' completed successfully.")
+            output = {'code': f"# Generated code for task '{node_id}'", 'documentation': f"# Documentation for task '{node_id}'", 'tests': f"# Tests for task '{node_id}'"}
+            task_spec_dict = asdict(spec)
+            verification_result = verifier.check(output, task_spec_dict)
+            verified_tasks += 1
+            if verification_result.success:
+                successful_tasks += 1
+                if execution_failed and recovered:
+                    recovered_tasks += 1
+                execution_log.append(f"Node '{node_id}' verification passed (quality_score={verification_result.quality_score}).")
+            else:
+                execution_log.append(f"Node '{node_id}' verification failed (quality_score={verification_result.quality_score}).")
+        failed_tasks = total_tasks - successful_tasks
+        success_rate = successful_tasks / total_tasks if total_tasks > 0 else 0.0
+        error_recovery_rate = execution_recovered_count / initially_failed_count if initially_failed_count > 0 else 0.0
+        return PipelineResult(success_rate=success_rate, error_recovery_rate=error_recovery_rate, total_tasks=total_tasks, successful_tasks=successful_tasks, failed_tasks=failed_tasks, recovered_tasks=recovered_tasks, verified_tasks=verified_tasks, execution_log=execution_log)

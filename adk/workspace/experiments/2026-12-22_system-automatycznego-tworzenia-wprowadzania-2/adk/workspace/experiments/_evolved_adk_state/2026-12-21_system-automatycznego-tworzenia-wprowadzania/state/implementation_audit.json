@@ -1,0 +1,1920 @@
+{
+  "failed": [
+    "experiment.py",
+    "tests/test_pipeline.py",
+    "thesis.md#ch6",
+    "thesis.md#ch6.1",
+    "thesis.md#ch6.2",
+    "thesis.md#ch6.3",
+    "thesis.md#ch6.4",
+    "thesis.md#ch7",
+    "thesis.md#ch7.1",
+    "thesis.md#ch7.2"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "content_generator.py",
+        "error_handler.py",
+        "experiment.py",
+        "figure_generator.py",
+        "pipeline.py",
+        "prompt_engineering.py",
+        "state_manager.py",
+        "task_graph.py",
+        "verification.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 29,
+      "fingerprint": "e16e77995fb308ddda1ae795e123dc463ee67807dc53f6142e5e94c901b27280",
+      "imports": [],
+      "constants": [
+        "TASK_GRAPH_NODE_TYPES",
+        "MAX_RETRIES",
+        "STAGES",
+        "CONTEXT_WINDOW",
+        "MAX_PIPELINE_DEPTH",
+        "SMOKE_OVERRIDES",
+        "NUM_EXPERIMENT_RUNS",
+        "RANDOM_SEED",
+        "DEFAULT_STYLE",
+        "DEFAULT_COVERAGE_RATIO",
+        "CHARS_PER_TOKEN",
+        "ERROR_CLASSIFICATION_CATEGORIES",
+        "REPAIR_STRATEGIES",
+        "METHOD_GRAPH_PIPELINE",
+        "METHOD_LINEAR_PIPELINE",
+        "METRICS",
+        "FIGURE_DPI",
+        "FIGURE_FORMAT",
+        "PASS_RATE_THRESHOLD",
+        "STATE_FILE_EXTENSION",
+        "LOG_TIMESTAMP_FORMAT",
+        "RESULTS_FILENAME",
+        "FIGURES_DIR",
+        "FEEDBACK_LEVELS",
+        "FEEDBACK_ROUNDS",
+        "MAX_RETRIES_LEVELS",
+        "TASK_COMPLEXITY_LEVELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {}
+    },
+    "task_graph.py": {
+      "file": "task_graph.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 7,
+      "uses": {
+        "parameters.py": [
+          "MAX_PIPELINE_DEPTH",
+          "MAX_RETRIES",
+          "TASK_GRAPH_NODE_TYPES"
+        ]
+      },
+      "used_by": [
+        "pipeline.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_task_graph.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 168,
+      "fingerprint": "1682ff3e9f496b20abf88f35f7618bc2c304c73b71293aef85b302ee254d2161",
+      "imports": [
+        "import networkx as nx",
+        "from parameters import TASK_GRAPH_NODE_TYPES, MAX_PIPELINE_DEPTH, MAX_RETRIES"
+      ],
+      "constants": [
+        "NODE_PENDING",
+        "NODE_DONE",
+        "NODE_FAILED"
+      ],
+      "classes": [
+        {
+          "name": "TaskGraph",
+          "bases": [],
+          "attributes": [
+            "nodes: dict",
+            "graph: object",
+            "max_retries: int",
+            "max_depth: int"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "_compute_depth",
+          "signature": "_compute_depth(node_id: str, graph: object, memo: dict) -> int",
+          "docstring": "Recursively computes the longest path depth from a root node to node_id (inclusive).",
+          "calls": [
+            "_compute_depth",
+            "graph.predecessors",
+            "list",
+            "max"
+          ],
+          "raises": []
+        },
+        {
+          "name": "TaskGraph.__init__",
+          "signature": "__init__(self) -> None",
+          "docstring": "Initialises per-instance mutable state to prevent cross-instance leakage.",
+          "calls": [
+            "nx.DiGraph"
+          ],
+          "raises": []
+        },
+        {
+          "name": "TaskGraph.add_node",
+          "signature": "add_node(self, node_id: str, stage_type: str, depends_on: list=None) -> None",
+          "docstring": "Registers a new task node in the graph with a given unique node_id and stage_type.",
+          "calls": [
+            "TypeError",
+            "ValueError",
+            "_compute_depth",
+            "isinstance",
+            "len",
+            "list",
+            "nx.is_directed_acyclic_graph",
+            "self.graph.add_edge",
+            "self.graph.add_node",
+            "self.graph.remove_node"
+          ],
+          "raises": [
+            "TypeError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "TaskGraph.add_edge",
+          "signature": "add_edge(self, from_node: str, to_node: str) -> None",
+          "docstring": "Adds a directed dependency edge from from_node to to_node in the underlying graph, asserting that to_node depends on from_node completing fi",
+          "calls": [
+            "KeyError",
+            "TypeError",
+            "ValueError",
+            "isinstance",
+            "nx.is_directed_acyclic_graph",
+            "self.graph.add_edge",
+            "self.graph.has_node",
+            "self.graph.remove_edge",
+            "self.nodes[to_node]['depends_on'].append"
+          ],
+          "raises": [
+            "KeyError",
+            "TypeError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "TaskGraph.topological_order",
+          "signature": "topological_order(self) -> list",
+          "docstring": "Returns a list of node_id strings in a valid topological execution order consistent with all dependency edges. The order guarantees that eve",
+          "calls": [
+            "ValueError",
+            "list",
+            "nx.topological_sort",
+            "self.graph.number_of_nodes"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "TaskGraph.get_ready_nodes",
+          "signature": "get_ready_nodes(self) -> list",
+          "docstring": "Returns a list of node_id strings for all nodes whose status is 'pending' and whose all prerequisite nodes (all direct dependencies in the g",
+          "calls": [
+            "all",
+            "list",
+            "ready.append",
+            "self.graph.predecessors",
+            "self.topological_order"
+          ],
+          "raises": []
+        },
+        {
+          "name": "TaskGraph.mark_done",
+          "signature": "mark_done(self, node_id: str) -> None",
+          "docstring": "Sets the status of the node identified by node_id to 'done', indicating successful completion. Any downstream nodes that depended on this no",
+          "calls": [
+            "KeyError",
+            "ValueError"
+          ],
+          "raises": [
+            "KeyError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "TaskGraph.mark_failed",
+          "signature": "mark_failed(self, node_id: str, error: str) -> None",
+          "docstring": "Sets the status of the node identified by node_id to 'failed' and records the error string for diagnostics. If the number of failure attempt",
+          "calls": [
+            "KeyError",
+            "TypeError",
+            "isinstance",
+            "type"
+          ],
+          "raises": [
+            "KeyError",
+            "TypeError"
+          ]
+        },
+        {
+          "name": "TaskGraph.insert_feedback",
+          "signature": "insert_feedback(self, nodes: list, target_ids: list) -> None",
+          "docstring": "Inserts feedback-driven re-execution into the graph.",
+          "calls": [
+            "KeyError",
+            "ValueError",
+            "list",
+            "self.add_node"
+          ],
+          "raises": [
+            "KeyError",
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_compute_depth": "Takes a node_id, a networkx DiGraph, and a memoization dictionary; returns the integer depth (1-based) of the longest path from any root node to the given node inclusive. It recursively visits all predecessors with memoization, returning 1 for nodes with no predecessors and max(predecessor depths)+1 otherwise.",
+          "TaskGraph.__init__": "Takes no arguments beyond self; initialises self.nodes to an empty dict, self.graph to a new nx.DiGraph(), and sets self.max_retries and self.max_depth from the imported parameters MAX_RETRIES and MAX_PIPELINE_DEPTH.",
+          "TaskGraph.add_node": "Takes node_id (str), stage_type (str), and optional depends_on (list of str); returns None or raises TypeError/ValueError. It validates types, checks stage_type against TASK_GRAPH_NODE_TYPES and a dynamically imported STAGES constant, checks for duplicate node_id, validates dependencies exist, checks node count against max_depth, adds the node and edges to the graph, verifies acyclicity (rolling b",
+          "TaskGraph.add_edge": "Takes from_node (str) and to_node (str); returns None or raises KeyError, TypeError, or ValueError. It validates types, confirms both nodes exist in the graph, adds the edge, checks acyclicity (removing the edge on cycle), and appends from_node to the depends_on list of to_node in self.nodes.",
+          "TaskGraph.topological_order": "Takes no arguments; returns a list of node_id strings in topological order (empty list if graph is empty). It delegates to nx.topological_sort, converting NetworkXUnfeasible to a ValueError.",
+          "TaskGraph.get_ready_nodes": "Takes no arguments; returns a list of node_ids whose status is 'pending' and all of whose predecessors have status 'done', in topological order. It iterates through topological_order(), filtering by status and predecessor completion.",
+          "TaskGraph.mark_done": "Takes node_id (str); returns None or raises KeyError/ValueError. It checks existence, ensures the node is not already 'done', then sets status to 'done'.",
+          "TaskGraph.mark_failed": "Takes node_id (str) and error (str); returns None or raises KeyError/TypeError. It increments retry_count, records the error string, and sets status to 'failed' if retry_count >= max_retries, otherwise resets to 'pending' for re-execution.",
+          "TaskGraph.insert_feedback": "Takes nodes (list of dicts with 'node_id' and 'stage_type' keys) and target_ids (list of str); returns None or raises KeyError/ValueError. It validates inputs, resets target nodes (done/failed) to 'pending' with cleared retry/error, then for each new node either resets an existing node to 'pending' or calls add_node with dependencies on all target_ids."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "TaskGraph.add_node: imports STAGES from parameters at runtime (not declared in planned_interface), widening the set of accepted stage_types beyond TASK_GRAPH_NODE_TYPES; a caller relying on the plan's contract would not anticipate STAGES acceptance.",
+          "TaskGraph.add_node: checks `len(self.nodes) >= self.max_depth` as a node-count limit rather than a graph depth limit; the semantic mismatch means the constraint is on total nodes, not on longest path depth.",
+          "TaskGraph.add_edge: appends from_node to depends_on only when `from_node in self.nodes and to_node not in self.nodes[to_node]['depends_on']`; if to_node is not in self.nodes (though it is in graph), a KeyError would be raised instead of the documented errors.",
+          "TaskGraph.get_ready_nodes: nodes with no predecessors (roots) are immediately ready regardless of other graph state; combined with topological_order raising on cycles this is safe, but any graph inconsistency where a node_id is in graph but not in self.nodes would cause a KeyError in the loop.",
+          "TaskGraph.mark_failed: when retry_count reaches max_retries the node is set to 'failed', but get_ready_nodes does not exclude nodes with exhausted retries from appearing ready after a downstream reset via insert_feedback; this could allow a permanently failed node to block progress indefinitely."
+        ]
+      }
+    },
+    "prompt_engineering.py": {
+      "file": "prompt_engineering.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "parameters.py": [
+          "CHARS_PER_TOKEN",
+          "CONTEXT_WINDOW",
+          "DEFAULT_COVERAGE_RATIO",
+          "DEFAULT_STYLE",
+          "STAGES"
+        ]
+      },
+      "used_by": [
+        "content_generator.py",
+        "pipeline.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_prompt_engineering.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 87,
+      "fingerprint": "cf429d52c427b2f3e20b6bcc2b0664bade7969eb0e35b96c4cb0706997403efc",
+      "imports": [
+        "from datetime import datetime, timezone",
+        "from typing import Any",
+        "from parameters import CONTEXT_WINDOW, STAGES, DEFAULT_STYLE, DEFAULT_COVERAGE_RATIO, CHARS_PER_TOKEN"
+      ],
+      "constants": [
+        "DEFAULT_ROLE",
+        "DEFAULT_OUTPUT_FORMAT",
+        "STAGE_ROLE_TEMPLATES",
+        "STAGE_COT_TEMPLATES",
+        "STAGE_FORMAT_CONSTRAINTS"
+      ],
+      "classes": [
+        {
+          "name": "PromptBuilder",
+          "bases": [],
+          "attributes": [
+            "templates: dict[str, dict[str, str]]",
+            "default_role: str = DEFAULT_ROLE",
+            "default_format: str = DEFAULT_OUTPUT_FORMAT",
+            "default_coverage: float = DEFAULT_COVERAGE_RATIO"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "PromptBuilder.build",
+          "signature": "build(self, stage_type: str, context: dict[str, str], constraints: list[str]) -> dict[str, Any]",
+          "docstring": "Builds a structured prompt for the given pipeline stage. The result dict contains keys: messages (list of role/content dicts), stage_type, r",
+          "calls": [
+            "'\\n'.join",
+            "'\\n\\n'.join",
+            "STAGE_COT_TEMPLATES.get",
+            "STAGE_FORMAT_CONSTRAINTS.get",
+            "ValueError",
+            "context.get",
+            "datetime.now",
+            "datetime.now(timezone.utc).isoformat",
+            "dict",
+            "list",
+            "user_parts.append"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "PromptBuilder.apply_context_window",
+          "signature": "apply_context_window(self, raw_messages: list[dict[str, str]], budget: int=CONTEXT_WINDOW) -> list[dict[str, str]]",
+          "docstring": "Selects and trims messages so that the total character count of all message contents does not exceed the token budget multiplied by CHARS_PE",
+          "calls": [
+            "len",
+            "list",
+            "m.get",
+            "max",
+            "msg.get",
+            "reversed",
+            "selected_non_system.append",
+            "sum",
+            "truncated_system.append"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "PromptBuilder.build": "Accepts a stage_type string (must be one of STAGES or raises ValueError), a context dict with optional keys 'task', 'style', 'prior_output', and a list of constraint strings. It validates the stage type against STAGES, looks up the role template from STAGE_ROLE_TEMPLATES, then assembles user message parts in order: chain-of-thought preamble from STAGE_COT_TEMPLATES, task description, style directi",
+          "PromptBuilder.apply_context_window": "Accepts a list of role/content message dicts and a token budget (defaulting to CONTEXT_WINDOW). It converts the budget to a character limit by multiplying by CHARS_PER_TOKEN, partitions messages into system and non-system, and if system messages alone exceed the budget, truncates them in order and returns only the truncated system messages. Otherwise it retains all system messages intact and selec"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "apply_context_window: when system messages alone exceed the budget, the method returns only truncated system messages and silently discards all non-system messages, which may cause a caller expecting both roles to be represented to produce an incomplete prompt.",
+          "apply_context_window: non-system messages are selected in reverse order (last message first), so earlier context messages are dropped before later ones; this is an implicit recency preference not stated in the docstring and may surprise callers who expect first-message priority.",
+          "apply_context_window: message 'role' values are preserved via msg.get('role', ''), meaning a message dict missing the 'role' key would appear with an empty-string role in the output, which could cause downstream LLM API calls to fail."
+        ]
+      }
+    },
+    "state_manager.py": {
+      "file": "state_manager.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "LOG_TIMESTAMP_FORMAT",
+          "STATE_FILE_EXTENSION"
+        ]
+      },
+      "used_by": [
+        "pipeline.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_state_manager.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 74,
+      "fingerprint": "05dea843abebe42e9b48c0057f31254ccdcd8b49a580c596b916c01be78586a8",
+      "imports": [
+        "import json",
+        "import os",
+        "import copy",
+        "from datetime import datetime",
+        "from parameters import STATE_FILE_EXTENSION",
+        "from parameters import LOG_TIMESTAMP_FORMAT"
+      ],
+      "constants": [
+        "_STORAGE_DIR",
+        "_LOG_DIR"
+      ],
+      "classes": [
+        {
+          "name": "StateManager",
+          "bases": [],
+          "attributes": [
+            "storage_dir: str = _STORAGE_DIR",
+            "log_dir: str = _LOG_DIR"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "StateManager.__init__",
+          "signature": "__init__(self, storage_dir: str=_STORAGE_DIR, log_dir: str=_LOG_DIR) -> None",
+          "docstring": "Initialises the StateManager, creating the storage directory for persisted pipeline states and the log directory for operation histories if ",
+          "calls": [
+            "os.makedirs"
+          ],
+          "raises": []
+        },
+        {
+          "name": "StateManager.save_state",
+          "signature": "save_state(self, pipeline_id: str, state: dict) -> None",
+          "docstring": "Persists the given state dict to disk as a JSON file named '<pipeline_id><STATE_FILE_EXTENSION>' inside storage_dir. The state dict is deep-",
+          "calls": [
+            "copy.deepcopy",
+            "json.dump",
+            "open",
+            "os.path.join"
+          ],
+          "raises": []
+        },
+        {
+          "name": "StateManager.load_state",
+          "signature": "load_state(self, pipeline_id: str) -> dict",
+          "docstring": "Loads and returns the most recently saved state dict for the given pipeline_id by reading the corresponding JSON file from storage_dir. Retu",
+          "calls": [
+            "copy.deepcopy",
+            "json.load",
+            "open",
+            "os.path.join"
+          ],
+          "raises": []
+        },
+        {
+          "name": "StateManager.log_operation",
+          "signature": "log_operation(self, operation_type: str, details: dict) -> None",
+          "docstring": "Appends a timestamped log entry to the chronological operation log for the currently active pipeline. Each entry is a dict with keys: 'times",
+          "calls": [
+            "copy.deepcopy",
+            "datetime.now",
+            "datetime.now().strftime",
+            "json.dump",
+            "json.load",
+            "log_entries.append",
+            "open",
+            "os.path.exists",
+            "os.path.join"
+          ],
+          "raises": []
+        },
+        {
+          "name": "StateManager.get_history",
+          "signature": "get_history(self, pipeline_id: str) -> list",
+          "docstring": "Returns the full chronological list of log entries for the given pipeline_id. Each element is a dict with keys 'timestamp' (str), 'operation",
+          "calls": [
+            "copy.deepcopy",
+            "json.load",
+            "open",
+            "os.path.exists",
+            "os.path.join"
+          ],
+          "raises": []
+        },
+        {
+          "name": "StateManager.set_current_pipeline",
+          "signature": "set_current_pipeline(self, pipeline_id: str) -> None",
+          "docstring": "Sets the pipeline_id that subsequent calls to log_operation will associate with. This allows the StateManager to route log entries to the co",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "StateManager.reset",
+          "signature": "reset(self, pipeline_id: str) -> None",
+          "docstring": "Deletes all persisted state and log files for the given pipeline_id, effectively resetting the pipeline's memory. After this call, load_stat",
+          "calls": [
+            "os.path.exists",
+            "os.path.join",
+            "os.remove"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "StateManager.__init__": "Takes two optional directory path strings (defaulting to '.pipeline_state' and '.pipeline_logs'), assigns them to instance attributes, initialises an internal '_current_pipeline_id' to an empty string, and creates both directories on the filesystem via os.makedirs with exist_ok=True. No state files are read or written beyond directory creation.",
+          "StateManager.save_state": "Takes a pipeline_id string and a state dict, deep-copies the dict, constructs a file path as '<storage_dir>/<pipeline_id><STATE_FILE_EXTENSION>', and writes the copy as a pretty-printed JSON file (overwriting any previous file). The write uses utf-8 encoding with ensure_ascii=False and indent=2.",
+          "StateManager.load_state": "Takes a pipeline_id string, constructs a file path using STATE_FILE_EXTENSION, reads and deserialises the JSON file, then returns a deep copy of the parsed data. Raises FileNotFoundError if the file does not exist (via open). No validation of the file content is performed.",
+          "StateManager.log_operation": "Uses the previously set _current_pipeline_id to determine the log file path in log_dir. If the file exists it reads and deserialises the existing JSON array; otherwise it starts with an empty list. It appends a new dict (with 'timestamp' from datetime.now().strftime(LOG_TIMESTAMP_FORMAT), 'operation_type', and a deep-copied 'details'), then rewrites the entire array back to disk. This read-then-fu",
+          "StateManager.get_history": "Takes a pipeline_id string, checks if the log file exists in log_dir; returns an empty list if it does not or if the file contains an empty array. Otherwise reads, deserialises, and returns a deep copy of the full JSON array of log entry dicts.",
+          "StateManager.set_current_pipeline": "Takes a pipeline_id string and assigns it to the instance attribute _current_pipeline_id. No validation, no filesystem access; subsequent calls to log_operation will target this pipeline's log file.",
+          "StateManager.reset": "Takes a pipeline_id string, constructs the expected state and log file paths in storage_dir and log_dir respectively, and removes each file if it exists via os.remove. Both existence checks and removals are guarded, so calling reset on a non-existent pipeline is a silent no-op."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "log_operation: if called before set_current_pipeline (when _current_pipeline_id is still the default empty string), it writes to a file named '<STATE_FILE_EXTENSION>' (i.e. just the extension with no pipeline_id prefix), silently polluting the log directory without error.",
+          "log_operation: re-reads and rewrites the entire log file on every call, so total I/O cost is O(n²) in the number of log entries for a single pipeline.",
+          "get_history: the docstring says 'log file does not exist or is empty' returns an empty list, but if the file contains invalid JSON a json.JSONDecodeError will propagate unhandled.",
+          "save_state/load_state: uses STATE_FILE_EXTENSION (imported from parameters) for both state and log files in different directories, which works but means the two file kinds are only distinguishable by directory, not by naming convention.",
+          "reset: does not reset _current_pipeline_id, so if the caller resets the currently active pipeline, subsequent log_operation calls will still attempt to write to the deleted pipeline's log file (recreating it)."
+        ]
+      }
+    },
+    "verification.py": {
+      "file": "verification.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [
+          "MAX_RETRIES",
+          "PASS_RATE_THRESHOLD"
+        ]
+      },
+      "used_by": [
+        "content_generator.py",
+        "pipeline.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_verification.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 369,
+      "fingerprint": "b42294426a538fbcc95731dc5ba4a451a8bc93eda3858cc9f82a15703d47211a",
+      "imports": [
+        "import ast as _ast",
+        "import json",
+        "import os",
+        "import re",
+        "import subprocess",
+        "import sys",
+        "import tempfile",
+        "import parameters"
+      ],
+      "constants": [
+        "MAX_RETRIES",
+        "PASS_RATE_THRESHOLD",
+        "CONTEXT_WINDOW",
+        "MIN_DOCSTRING_COVERAGE",
+        "MAX_LINE_LENGTH",
+        "MIN_COMPLEXITY_SCORE",
+        "_TIMEOUT_S"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_run_pytest_via_json",
+          "signature": "_run_pytest_via_json(tmpdir: str, test_path: str, code_path: str, env: dict) -> tuple[bool, int, list[dict], float]",
+          "docstring": "Runs pytest using the json-report plugin and returns (passed, total, failures, pass_rate).",
+          "calls": [
+            "failures.append",
+            "json.load",
+            "len",
+            "m.group",
+            "open",
+            "os.path.join",
+            "proc.stdout.splitlines",
+            "re.match",
+            "report.get",
+            "str",
+            "subprocess.run",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_run_pytest_direct",
+          "signature": "_run_pytest_direct(tmpdir: str, test_path: str, code_path: str, env: dict) -> tuple[bool, int, list[dict], float]",
+          "docstring": "Runs pytest directly and parses stdout to determine pass/fail results.",
+          "calls": [
+            "'::'.join",
+            "error_count.group",
+            "failures.append",
+            "int",
+            "len",
+            "line.strip",
+            "line.strip().split",
+            "proc.stdout.splitlines",
+            "re.search",
+            "subprocess.run"
+          ],
+          "raises": []
+        },
+        {
+          "name": "run_unit_tests",
+          "signature": "run_unit_tests(code: str, test_code: str) -> dict",
+          "docstring": "Executes pytest on test_code against code in an isolated subprocess and returns results.",
+          "calls": [
+            "(tmpdir + os.pathsep + env.get('PYTHONPATH', '')).rstrip",
+            "_run_pytest_direct",
+            "_run_pytest_via_json",
+            "env.get",
+            "errors.append",
+            "f.write",
+            "open",
+            "os.environ.copy",
+            "os.path.join",
+            "tempfile.TemporaryDirectory"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_build_parent_map",
+          "signature": "_build_parent_map(tree: _ast.AST) -> dict",
+          "docstring": "Builds a mapping from every AST node to its parent node.",
+          "calls": [
+            "_ast.iter_child_nodes",
+            "_ast.walk",
+            "id"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_check_docstring_coverage",
+          "signature": "_check_docstring_coverage(tree: _ast.Module, issues: list[str]) -> bool",
+          "docstring": "Checks that every public function, class, and method has a docstring.",
+          "calls": [
+            "_ast.get_docstring",
+            "_ast.walk",
+            "_build_parent_map",
+            "documented.append",
+            "getattr",
+            "id",
+            "isinstance",
+            "issues.append",
+            "len",
+            "method_name.startswith",
+            "name.startswith",
+            "parent_map.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_check_line_lengths",
+          "signature": "_check_line_lengths(code: str, issues: list[str]) -> bool",
+          "docstring": "Checks that no line in code exceeds MAX_LINE_LENGTH characters.",
+          "calls": [
+            "code.splitlines",
+            "enumerate",
+            "getattr",
+            "issues.append",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_cyclomatic_complexity",
+          "signature": "_cyclomatic_complexity(node: _ast.AST) -> int",
+          "docstring": "Computes the cyclomatic complexity of an AST node by counting decision points.",
+          "calls": [
+            "_ast.walk",
+            "isinstance",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_check_complexity",
+          "signature": "_check_complexity(tree: _ast.Module, issues: list[str]) -> bool",
+          "docstring": "Checks that cyclomatic complexity per function does not exceed a configurable threshold.",
+          "calls": [
+            "_ast.walk",
+            "_cyclomatic_complexity",
+            "float",
+            "getattr",
+            "isinstance",
+            "issues.append",
+            "node.name.startswith",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "check_code_quality",
+          "signature": "check_code_quality(code: str) -> dict",
+          "docstring": "Performs static structural quality checks on code and returns quality metrics.",
+          "calls": [
+            "_ast.parse",
+            "_check_complexity",
+            "_check_docstring_coverage",
+            "_check_line_lengths",
+            "code.strip",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "check_doc_consistency",
+          "signature": "check_doc_consistency(doc: str, code: str) -> dict",
+          "docstring": "Checks whether doc references elements defined in code.",
+          "calls": [
+            "_extract_code_symbols",
+            "_extract_doc_identifiers",
+            "code.strip",
+            "doc.strip",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_extract_doc_identifiers",
+          "signature": "_extract_doc_identifiers(doc: str) -> list[str]",
+          "docstring": "Extracts backtick-quoted, CamelCase, snake_case, dotted-path, and simple lowercase identifiers from documentation text.",
+          "calls": [
+            "identifiers.append",
+            "len",
+            "match.group",
+            "name.isupper",
+            "raw.split",
+            "raw.split('(')[0].strip",
+            "re.finditer",
+            "seen.add",
+            "set"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_extract_code_symbols",
+          "signature": "_extract_code_symbols(code: str) -> list[str]",
+          "docstring": "Extracts public function and class names defined in code.",
+          "calls": [
+            "_ast.parse",
+            "_ast.walk",
+            "isinstance",
+            "node.name.startswith",
+            "symbols.append"
+          ],
+          "raises": []
+        },
+        {
+          "name": "verify_pipeline_output",
+          "signature": "verify_pipeline_output(output: dict) -> dict",
+          "docstring": "Aggregates verification results from all pipeline checks.",
+          "calls": [
+            "all",
+            "check_code_quality",
+            "check_doc_consistency",
+            "checks_executed.append",
+            "consistency_result.get",
+            "f.get",
+            "failure.get",
+            "failure_reasons.append",
+            "isinstance",
+            "len",
+            "output.get",
+            "pass_rates.append"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_run_pytest_via_json": "Takes a tmpdir, test path, code path, and env dict; runs pytest with the json-report plugin via subprocess and returns (passed: bool, total: int, failures: list of dicts with 'name' and 'message', pass_rate: float in [0.0, 1.0]). It attempts to load the JSON report file; if that fails, it falls back to parsing stdout lines for FAILED/PASSED markers. Returns (False, 0, [timeout failure], 0.0) on su",
+          "_run_pytest_direct": "Takes the same four parameters; runs pytest without the JSON plugin via subprocess and parses stdout line-by-line for PASSED, FAILED, and ERROR markers using regex. Returns (all_passed, total, failures, pass_rate) where pass_rate is passed_count/total. Falls back to searching for a collection error count if zero tests were matched.",
+          "run_unit_tests": "Takes code and test_code strings; returns a dict with keys 'passed', 'test_count', 'failures', 'pass_rate', and 'errors'. Writes both strings to temp files, attempts _run_pytest_via_json first, falls back to _run_pytest_direct if total is zero, all within a TemporaryDirectory. Returns early with passed=False if either input is empty.",
+          "_build_parent_map": "Takes an AST tree and returns a dict mapping id(child) to parent node by walking the tree and iterating child nodes of each parent.",
+          "_check_docstring_coverage": "Takes an AST module and an issues list; walks all ClassDef, FunctionDef, and AsyncFunctionDef nodes, identifies public (non-underscore-prefixed) items, and checks whether each has a docstring. Returns True if coverage >= MIN_DOCSTRING_COVERAGE, False otherwise, appending missing-docstring messages to issues.",
+          "_check_line_lengths": "Takes code string and issues list; splits into lines and checks each against MAX_LINE_LENGTH. Returns True if all lines pass, False otherwise, appending violations to issues.",
+          "_cyclomatic_complexity": "Takes a single AST node (function); starts at 1 and adds 1 for each If, While, For, AsyncFor, ExceptHandler, IfExp, plus extra for BoolOp operands and comprehension guards. Returns the integer complexity score.",
+          "_check_complexity": "Takes an AST module and issues list; for each public function computes cyclomatic complexity and the ratio complexity/stmt_count, then checks whether ratio exceeds (1.0 - MIN_COMPLEXITY_SCORE). Returns True if all pass, False otherwise, appending messages to issues.",
+          "check_code_quality": "Takes code string; parses it with ast, runs _check_docstring_coverage, _check_line_lengths, and _check_complexity. Returns a dict with 'score' (fraction of 3 checks passed), 'has_docstrings', 'line_length_ok', 'complexity_ok', and 'issues'. Returns score=0.0 for empty code or syntax errors.",
+          "check_doc_consistency": "Takes doc and code strings; extracts identifiers from doc and public symbols from code, computes overlap in both directions. Returns dict with 'consistent', 'score', 'missing_in_code', 'missing_in_doc'. Handles empty doc or code by returning consistent=False with appropriate missing lists.",
+          "_extract_doc_identifiers": "Takes doc string; uses regex to extract backtick-quoted names, CamelCase, snake_case, dotted paths, and simple lowercase words, deduplicating via a set. Returns a list of identifier strings.",
+          "_extract_code_symbols": "Takes code string; parses AST and collects public (non-underscore-prefixed) function and class names. Returns a list of symbol name strings.",
+          "verify_pipeline_output": "Takes an output dict with optional 'code', 'test_code', 'doc', 'figures' keys; triggers check_code_quality, check_doc_consistency, and run_unit_tests as applicable. Returns a dict with 'passed', 'verification_pass_rate', 'checks_executed', 'details', and 'failure_reasons'. Returns passed=False with 'no verifiable content provided' if no recognized keys are present."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "check_doc_consistency: source is truncated mid-expression (the 'found_in_doc = len(code_symbols)' line is incomplete), so the function body may be syntactically incomplete or the return statement is missing from what is shown.",
+          "_check_complexity: the threshold interpretation inverts MIN_COMPLEXITY_SCORE — a higher score (stricter) means a lower allowed ratio, which is counterintuitive given the name 'MIN_COMPLEXITY_SCORE' suggesting it is a minimum score to achieve.",
+          "run_unit_tests: _run_pytest_via_json is always tried first and _run_pytest_direct only if total==0; if the JSON plugin is installed but produces a malformed report, the fallback parsing in _run_pytest_via_json may still set total>0 and prevent _run_pytest_direct from running.",
+          "_run_pytest_via_json: the failure message extraction looks only inside test['crash'] dict for 'longrepr' or 'message' keys, which may not match the actual pytest-json-report schema (typically uses 'longrepr' at the test level, not nested under 'crash').",
+          "verify_pipeline_output: the 'details' key and full aggregation logic are not visible due to source truncation, making it unclear whether the return dict shape fully matches the planned interface."
+        ]
+      }
+    },
+    "content_generator.py": {
+      "file": "content_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "prompt_engineering.py": [
+          "PromptBuilder"
+        ],
+        "verification.py": [
+          "check_code_quality",
+          "check_doc_consistency",
+          "run_unit_tests"
+        ],
+        "parameters.py": [
+          "CONTEXT_WINDOW",
+          "MAX_RETRIES",
+          "STAGES"
+        ]
+      },
+      "used_by": [
+        "pipeline.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_content_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 323,
+      "fingerprint": "d9b9b0106cbe8bec6991e69df4155711a3b16e0195ee98daf2a420083649b9b6",
+      "imports": [
+        "from typing import Any",
+        "from prompt_engineering import PromptBuilder",
+        "from verification import run_unit_tests, check_code_quality, check_doc_consistency",
+        "from parameters import PASS_RATE_THRESHOLD, MAX_RETRIES"
+      ],
+      "constants": [
+        "MAX_REFINEMENT_ATTEMPTS",
+        "MIN_CODE_QUALITY_SCORE",
+        "DEFAULT_CODE_LANGUAGE",
+        "ACADEMIC_STYLE_FORMAL",
+        "ACADEMIC_STYLE_TECHNICAL",
+        "ACADEMIC_STYLE_CONCISE",
+        "SECTION_TYPES"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_code",
+          "signature": "generate_code(task_description: str, context: dict[str, str], constraints: list[str]) -> dict[str, Any]",
+          "docstring": "Generates source code by constructing a structured prompt via PromptBuilder for the 'content_generation' stage, simulates model synthesis, a",
+          "calls": [
+            "PromptBuilder",
+            "_check_passed",
+            "_deterministic_seed",
+            "_simulate_code_synthesis",
+            "builder.build",
+            "check_code_quality",
+            "context.get",
+            "datetime.now",
+            "datetime.now(timezone.utc).isoformat",
+            "dict",
+            "quality.get",
+            "range"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_text",
+          "signature": "generate_text(section_type: str, topic: str, context: dict[str, str], style: str) -> dict[str, Any]",
+          "docstring": "Generates academic text for a specified section of a thesis or article by constructing a structured prompt via PromptBuilder for the 'conten",
+          "calls": [
+            "PromptBuilder",
+            "ValueError",
+            "_check_coherence",
+            "_deterministic_text_seed",
+            "_simulate_text_synthesis",
+            "builder.build",
+            "check_doc_consistency",
+            "constraints.append",
+            "context.get",
+            "datetime.now",
+            "datetime.now(timezone.utc).isoformat",
+            "dict"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "refine_content",
+          "signature": "refine_content(draft: str, feedback: dict[str, Any], constraints: list[str]) -> dict[str, Any]",
+          "docstring": "Iteratively refines a draft (code or text) based on structured feedback from verification or reviewer input.",
+          "calls": [
+            "'; '.join",
+            "PromptBuilder",
+            "_check_constraints_satisfied",
+            "_compute_content_score",
+            "_determine_resolved_issues",
+            "_deterministic_refine_seed",
+            "_run_appropriate_verification",
+            "_simulate_refinement",
+            "_verification_passes",
+            "builder.build",
+            "datetime.now",
+            "datetime.now(timezone.utc).isoformat"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_deterministic_seed",
+          "signature": "_deterministic_seed(task_description: str, context: dict[str, str], constraints: list[str]) -> int",
+          "docstring": "Computes a deterministic hash from inputs for reproducible synthesis.",
+          "calls": [
+            "'\\x00'.join",
+            "'|'.join",
+            "context.get",
+            "hash"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_simulate_code_synthesis",
+          "signature": "_simulate_code_synthesis(task_description: str, prompt: dict[str, Any], context: dict[str, str], constraints: list[str], iteration: int, seed: int) -> str",
+          "docstring": "Simulates AI model code synthesis deterministically from prompt and inputs.",
+          "calls": [
+            "'; '.join",
+            "context.get",
+            "ord"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_check_passed",
+          "signature": "_check_passed(quality: dict[str, Any]) -> bool",
+          "docstring": "Determines if code passes quality checks based on score and critical issues.",
+          "calls": [
+            "any",
+            "issue.lower",
+            "quality.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_deterministic_text_seed",
+          "signature": "_deterministic_text_seed(section_type: str, topic: str, context: dict[str, str], style: str) -> int",
+          "docstring": "Computes a deterministic hash from text generation inputs for reproducible synthesis.",
+          "calls": [
+            "'\\x00'.join",
+            "context.get",
+            "hash"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_simulate_text_synthesis",
+          "signature": "_simulate_text_synthesis(section_type: str, topic: str, context: dict[str, str], style: str, prompt: dict[str, Any], constraints: list[str], iteration: int, seed: int) -> str",
+          "docstring": "Simulates AI model academic text synthesis deterministically from prompt and inputs.",
+          "calls": [
+            "'; '.join",
+            "context.get",
+            "k.strip",
+            "keywords.split",
+            "ord",
+            "r.strip",
+            "references.split",
+            "section_titles.get",
+            "section_type.capitalize",
+            "style_map.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_check_coherence",
+          "signature": "_check_coherence(text: str, references: str, keywords: str, requirements: str) -> bool",
+          "docstring": "Checks whether generated text references align with context requirements.",
+          "calls": [
+            "k.strip",
+            "keywords.split",
+            "kw.lower",
+            "r.strip",
+            "ref.lower",
+            "references.split",
+            "text.lower"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_deterministic_refine_seed",
+          "signature": "_deterministic_refine_seed(draft: str, feedback: dict[str, Any], constraints: list[str]) -> int",
+          "docstring": "Computes a deterministic hash from refinement inputs for reproducible output.",
+          "calls": [
+            "'\\x00'.join",
+            "'|'.join",
+            "feedback.get",
+            "hash"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_simulate_refinement",
+          "signature": "_simulate_refinement(draft: str, issues: list[str], suggestions: list[str], constraints: list[str], prompt: dict[str, Any], iteration: int, seed: int) -> str",
+          "docstring": "Simulates AI model refinement deterministically by applying structured improvements to the draft.",
+          "calls": [
+            "enumerate",
+            "len",
+            "max"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_compute_content_score",
+          "signature": "_compute_content_score(content: str, target: str) -> float",
+          "docstring": "Computes a quality score for the given content based on its target type.",
+          "calls": [
+            "check_code_quality",
+            "content.split",
+            "content.strip",
+            "len",
+            "min",
+            "quality.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_run_appropriate_verification",
+          "signature": "_run_appropriate_verification(refined: str, target: str, verification_result: dict[str, Any]) -> dict[str, Any]",
+          "docstring": "Runs the appropriate verification function on the refined content based on target type and prior verification result.",
+          "calls": [
+            "check_code_quality",
+            "check_doc_consistency",
+            "run_unit_tests",
+            "set",
+            "verification_result.get",
+            "verification_result.keys"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_verification_passes",
+          "signature": "_verification_passes(verification_result: dict[str, Any]) -> bool",
+          "docstring": "Checks whether a verification result meets the pass threshold from parameters.",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "_determine_resolved_issues",
+          "signature": "_determine_resolved_issues(refined: str, issues: list[str]) -> list[str]",
+          "docstring": "Identifies which issues from the original list have been addressed in the refined content.",
+          "calls": [
+            "issue.lower",
+            "refined.lower",
+            "resolved.append"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_check_constraints_satisfied",
+          "signature": "_check_constraints_satisfied(content: str, constraints: list[str], target: str) -> bool",
+          "docstring": "Checks whether all constraints are satisfied by the refined content.",
+          "calls": [
+            "check_code_quality",
+            "check_code_quality(content).get"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_code": "Takes a natural-language task description, a context dict, and a list of constraint strings, returning a dict with keys 'code', 'language', 'quality_score', 'quality_issues', 'passed_quality', 'attempts', 'prompt_used', and 'metadata'. On empty task_description it short-circuits with zeroed results and attempts=0. Otherwise it builds a prompt via PromptBuilder for the 'content_generation' stage, c",
+          "generate_text": "Takes a section_type (validated against SECTION_TYPES, raises ValueError if invalid), a topic, a context dict, and a style (validated against formal/technical/concise, raises ValueError if invalid), returning a dict with 'text', 'section_type', 'style', 'word_count', 'doc_consistency_score', 'coherence_check', 'attempts', 'prompt_used', and 'metadata'. On empty topic it returns zeroed results with",
+          "refine_content": "Takes a draft string, a feedback dict (with 'issues', 'suggestions', optional 'verification_result', 'target', 'priority'), and constraints, returning a dict with 'refined', 'improved', 'original_score', 'refined_score', 'attempts_used', 'remaining_issues', 'verification_after', 'constraints_satisfied', and 'metadata'. On empty draft or empty issues it returns early. Otherwise it loops up to MAX_R",
+          "_deterministic_seed": "Takes task_description, context dict, and constraints list, joining them with null bytes and pipe characters, then returns Python's built-in hash() of the resulting string. Used to produce a reproducible integer seed for code synthesis.",
+          "_simulate_code_synthesis": "Takes task_description, prompt dict, context, constraints, iteration index, and seed, returning a synthetic code string. Constructs pseudo-code by embedding fragments from the task description and context into a template, varying content by iteration and seed via ord()-based arithmetic.",
+          "_check_passed": "Takes a quality dict (output of check_code_quality), returning True if quality score >= MIN_CODE_QUALITY_SCORE (0.6) and no issue string contains 'critical' (case-insensitive). Returns False otherwise.",
+          "_deterministic_text_seed": "Takes section_type, topic, context dict, and style, joining them with null bytes and returning Python's built-in hash(). Used for reproducible text synthesis.",
+          "_simulate_text_synthesis": "Takes section_type, topic, context, style, prompt, constraints, iteration, and seed, returning a synthetic academic text string. Uses a style_map for tone adjustments, looks up section titles, and weaves in references, keywords, and constraints into a paragraph template varied by iteration and ord()-based seed arithmetic.",
+          "_check_coherence": "Takes generated text, references string, keywords string, and requirements string, returning True if at least one keyword (comma-split, lowercased) and one reference (comma-split, lowercased) appear in the lowercased text. Also returns True if both references and keywords are empty (vacuously coherent).",
+          "_deterministic_refine_seed": "Takes draft string, feedback dict, and constraints list, joins their string representations with null bytes and pipes, then returns Python's built-in hash(). Used for reproducible refinement.",
+          "_simulate_refinement": "Takes the current draft, issues list, suggestions list, constraints, prompt, iteration, and seed, returning a refined string. Applies cosmetic improvements to the draft text by appending resolution comments and suggestion notes, scaled by iteration and seed.",
+          "_compute_content_score": "Takes content string and target type ('code' or 'text'). For 'code', delegates to check_code_quality and returns its score. For 'text', computes a heuristic based on content length (word count), capping at 1.0 via min().",
+          "_run_appropriate_verification": "Takes refined content, target type, and a prior verification_result dict. If target is 'code', calls check_code_quality; if 'text', calls check_doc_consistency; also optionally calls run_unit_tests if the prior verification_result has test-related keys. Returns the combined verification result dict.",
+          "_verification_passes": "Takes a verification_result dict and returns True if its pass_rate meets or exceeds PASS_RATE_THRESHOLD (imported from parameters). If pass_rate is missing, returns False.",
+          "_determine_resolved_issues": "Takes refined content string and a list of issue strings. For each issue (lowercased), checks if the issue text appears in the lowercased refined content; collects matches into a 'resolved' list and returns it.",
+          "_check_constraints_satisfied": "Takes content, constraints list, and target type. For 'code' target, runs check_code_quality and checks if score meets threshold and no issues exist. For 'text', checks constraints differently. Returns a boolean."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "generate_code: on empty task_description, returns attempts=0 but the planned interface and docstring promise minimum 1; a caller checking 'attempts >= 1' would break.",
+          "generate_text: on empty topic, returns attempts=0 but docstring promises minimum 1; also returns doc_consistency_score=0.0 while docstring says it should be 1.0 when no code is in context.",
+          "refine_content: the file imports PASS_RATE_THRESHOLD from parameters but the planned interface specifies CONTEXT_WINDOW; the actual import differs from the plan (PASS_RATE_THRESHOLD is not listed in the card's 'uses' for parameters.py which lists CONTEXT_WINDOW, MAX_RETRIES, STAGES).",
+          "_determine_resolved_issues: considers an issue 'resolved' if the issue text substring appears anywhere in the refined content, which is a very loose check — a false positive where the issue description text is echoed but the actual problem is not fixed.",
+          "generate_code: the retry loop sets prompt_context['feedback'] on the same mutable dict used for builder.build initially, but builder.build is called only once before the loop, so the feedback never actually reaches the prompt in subsequent iterations."
+        ]
+      }
+    },
+    "figure_generator.py": {
+      "file": "figure_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 4,
+      "uses": {
+        "parameters.py": [
+          "FIGURES_DIR",
+          "FIGURE_DPI",
+          "FIGURE_FORMAT"
+        ]
+      },
+      "used_by": [
+        "pipeline.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_figure_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 241,
+      "fingerprint": "d2df33609d66c03ec308fddf23c2852509df751194cd772af6098601e562ecdc",
+      "imports": [
+        "from typing import Any",
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import seaborn as sns",
+        "import os",
+        "from parameters import FIGURE_DPI, FIGURE_FORMAT, FIGURES_DIR"
+      ],
+      "constants": [
+        "SUPPORTED_FIGURE_TYPES",
+        "DEFAULT_FIGURE_WIDTH",
+        "DEFAULT_FIGURE_HEIGHT",
+        "PALETTE_NAME",
+        "CAPTION_SEPARATOR"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "create_figure",
+          "signature": "create_figure(figure_type: str, data: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]",
+          "docstring": "Creates a visualisation of the requested type and saves it to disk.",
+          "calls": [
+            "ValueError",
+            "_create_chart_figure",
+            "_create_diagram_figure",
+            "_generate_caption",
+            "_generate_source",
+            "config.get",
+            "data.get",
+            "datetime.now",
+            "fig.axes[0].set_title",
+            "fig.axes[0].set_xlabel",
+            "fig.axes[0].set_ylabel",
+            "fig.savefig"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "add_caption",
+          "signature": "add_caption(figure_path: str, description: str, source: str) -> str",
+          "docstring": "Formats a caption string from the given components and writes a companion text file alongside the figure. The caption is constructed as: des",
+          "calls": [
+            "FileNotFoundError",
+            "f.write",
+            "open",
+            "os.path.exists",
+            "os.path.splitext"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        },
+        {
+          "name": "_create_chart_figure",
+          "signature": "_create_chart_figure(fig: matplotlib.figure.Figure, figure_type: str, data: dict[str, Any], config: dict[str, Any], palette: str, do_sort: bool, do_annotate: bool) -> None",
+          "docstring": "Renders a chart-type visualisation (bar, line, scatter, heatmap, pie, box) onto the given figure.",
+          "calls": [
+            "_plot_bar",
+            "_plot_box",
+            "_plot_heatmap",
+            "_plot_line",
+            "_plot_pie",
+            "_plot_scatter",
+            "data.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_bar",
+          "signature": "_plot_bar(fig: matplotlib.figure.Figure, x_data: list[Any], y_data: list[float], labels: list[str] | None, groups: list[str] | None, palette: str, do_sort: bool, do_annotate: bool) -> None",
+          "docstring": "Renders a bar chart onto the given figure using matplotlib or seaborn.",
+          "calls": [
+            "ax.annotate",
+            "fig.axes[0].bar",
+            "isinstance",
+            "len",
+            "np.isnan",
+            "patch.get_height",
+            "patch.get_width",
+            "patch.get_x",
+            "pd.Categorical",
+            "pd.DataFrame",
+            "plot_data.sort_values",
+            "sns.barplot"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_line",
+          "signature": "_plot_line(fig: matplotlib.figure.Figure, x_data: list[float], y_data: list[float], palette: str, do_annotate: bool) -> None",
+          "docstring": "Renders a line plot onto the given figure.",
+          "calls": [
+            "fig.axes[0].annotate",
+            "fig.axes[0].plot",
+            "len",
+            "max",
+            "sns.color_palette",
+            "zip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_scatter",
+          "signature": "_plot_scatter(fig: matplotlib.figure.Figure, x_data: list[float], y_data: list[float], labels: list[str] | None, groups: list[str] | None, palette: str, do_annotate: bool) -> None",
+          "docstring": "Renders a scatter plot onto the given figure, optionally coloured by group labels or seaborn-hue groups.",
+          "calls": [
+            "fig.axes[0].annotate",
+            "fig.axes[0].scatter",
+            "sns.color_palette",
+            "sns.scatterplot",
+            "zip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_heatmap",
+          "signature": "_plot_heatmap(fig: matplotlib.figure.Figure, x_data: list[Any], z_data: list[float] | None, labels: list[str] | None, palette: str, do_annotate: bool) -> None",
+          "docstring": "Renders a heatmap onto the given figure from z-data matrix or x-data frequency counts.",
+          "calls": [
+            "counts.get",
+            "counts.values",
+            "len",
+            "matrix.reshape",
+            "np.array",
+            "sns.heatmap",
+            "str"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_pie",
+          "signature": "_plot_pie(fig: matplotlib.figure.Figure, x_data: list[Any], y_data: list[float], labels: list[str] | None, palette: str) -> None",
+          "docstring": "Renders a pie chart onto the given figure.",
+          "calls": [
+            "fig.axes[0].pie",
+            "len",
+            "max",
+            "sns.color_palette",
+            "str"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_box",
+          "signature": "_plot_box(fig: matplotlib.figure.Figure, x_data: list[Any], y_data: list[float], palette: str, do_annotate: bool) -> None",
+          "docstring": "Renders a box plot onto the given figure using seaborn.",
+          "calls": [
+            "enumerate",
+            "fig.axes[0].annotate",
+            "pd.DataFrame",
+            "sns.boxplot",
+            "str"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_create_diagram_figure",
+          "signature": "_create_diagram_figure(fig: matplotlib.figure.Figure, figure_type: str, data: dict[str, Any], palette: str) -> None",
+          "docstring": "Renders a diagram-type visualisation (flowchart or architecture) onto the given figure.",
+          "calls": [
+            "data.get",
+            "dict",
+            "edge.get",
+            "enumerate",
+            "fig.axes[0].annotate",
+            "fig.axes[0].scatter",
+            "fig.axes[0].set_xlim",
+            "fig.axes[0].set_xticks",
+            "fig.axes[0].set_ylim",
+            "fig.axes[0].set_yticks",
+            "fig.axes[0].text",
+            "int"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_caption",
+          "signature": "_generate_caption(figure_type: str, data: dict[str, Any], title: str, n_data_points: int) -> str",
+          "docstring": "Generates an auto-generated descriptive caption based on figure type, data dimensions, and title.",
+          "calls": [
+            "figure_type.capitalize"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_source",
+          "signature": "_generate_source(timestamp: str) -> str",
+          "docstring": "Returns a provenance string identifying the generating function and creation timestamp.",
+          "calls": [],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "create_figure": "Validates figure_type against SUPPORTED_FIGURE_TYPES (raises ValueError otherwise), extracts width/height/dpi/palette/title/axis labels/style/sort/annotate/filename from config with defaults, creates FIGURES_DIR if absent, and saves the figure as '{filename}.{FIGURE_FORMAT}' under that directory. Dispatches to _create_chart_figure or _create_diagram_figure based on type, then applies title/label a",
+          "add_caption": "Concatenates description and source with CAPTION_SEPARATOR into a single string, then writes it to a sidecar .txt file (replacing the image extension) if figure_path is non-empty and the file exists on disk; raises FileNotFoundError if figure_path is non-empty but does not exist. If figure_path is empty/None, no sidecar is written and no error is raised. Returns the formatted caption string uncond",
+          "_create_chart_figure": "Extracts 'x', 'y', 'z', 'groups', and 'labels' from the data dict (using data['x'] which will raise KeyError if absent, and .get with defaults for the rest), then dispatches to the appropriate _plot_* function via an if/elif chain over the six chart types. Returns None; any rendering errors propagate from the called plot function.",
+          "_plot_bar": "Renders a grouped bar chart via seaborn when groups are provided, a labelled bar chart via matplotlib otherwise, with optional sorting by x-axis category. When do_annotate is True, iterates all axes patches, filters for Rectangle instances with positive non-NaN height, and annotates each with its height value formatted to two decimal places.",
+          "_plot_line": "Plots x_data against y_data as a single matplotlib line with circle markers using the first palette colour. When do_annotate is True, annotates every data point with its y-value formatted to two decimal places, offset 8 points above.",
+          "_plot_scatter": "Delegates to seaborn scatterplot with hue=groups or hue=labels when those are provided, otherwise uses matplotlib scatter with the first of three palette colours. When do_annotate is True, annotates every point with its (x, y) coordinate pair formatted to one decimal place.",
+          "_plot_heatmap": "When z_data is provided, converts it to a numpy array; otherwise builds a frequency-count dictionary from x_data and converts its values into a single-column matrix. If labels are provided and their count matches the matrix size, reshapes the matrix accordingly, then renders via seaborn heatmap with optional annotations in '.2g' format.",
+          "_plot_pie": "Uses y_data as slice values (or uniform 1.0 weights if y_data is empty), constructs string labels from the labels list or x_data values, and renders via matplotlib pie with automatic percentage labels and palette colours.",
+          "_plot_box": "Builds a pandas DataFrame from x_data (as strings) and y_data (or 0.0 if y_data is empty), renders a seaborn box plot, and when do_annotate is True annotates each data point value formatted to two decimal places at its row index and value position.",
+          "_create_diagram_figure": "Takes figure_type ('flowchart' or 'architecture'), extracts nodes and edges from data, and renders them as a matplotlib scatter-and-text diagram with manually placed axes (ticks hidden, custom xlim/ylim). Source was truncated so full implementation logic cannot be confirmed.",
+          "_generate_caption": "Takes figure_type, data dict, title, and n_data_points count, capitalizes the figure type, and returns a descriptive caption string incorporating the type, title, and data point count. Source was truncated.",
+          "_generate_source": "Takes a timestamp string and returns a provenance string identifying the generating function and creation time. Source was truncated; per the card it makes no external calls."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "create_figure: n_data_points falls through to len(data.get('y', [])) for chart types that only provide 'z' (heatmap), yielding 0 instead of the actual data dimension.",
+          "_plot_bar: when groups are provided, the sorting step converts 'x' to pd.Categorical without specifying categories, which may produce unexpected or alphabetical ordering rather than the original data order.",
+          "_plot_heatmap: when z_data is None and labels are provided, the frequency-count matrix has length equal to the number of distinct x_data items, not len(labels), so the reshape condition (n_rows * n_cols == matrix.size) may silently fail and the labels go unused.",
+          "_plot_box: when y_data is empty, all values are set to 0.0, producing a degenerate box plot at zero with no indication to the caller that the visualisation is meaningless.",
+          "_create_chart_figure: accesses data['x'] with bracket notation (KeyError on missing key) while all other fields use .get with defaults, creating inconsistent error behaviour."
+        ]
+      }
+    },
+    "error_handler.py": {
+      "file": "error_handler.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 7,
+      "uses": {
+        "parameters.py": [
+          "ERROR_CLASSIFICATION_CATEGORIES",
+          "MAX_RETRIES",
+          "REPAIR_STRATEGIES"
+        ]
+      },
+      "used_by": [
+        "pipeline.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_error_handler.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 65,
+      "fingerprint": "f49e586acb0fafe2931eae6cb420aedea20786a0ad7c0e57bd0c661192a7dee4",
+      "imports": [
+        "from parameters import MAX_RETRIES, ERROR_CLASSIFICATION_CATEGORIES, REPAIR_STRATEGIES",
+        "from typing import Callable"
+      ],
+      "constants": [
+        "RETRY_BACKOFF_BASE",
+        "MAX_RETRY_DELAY_S",
+        "ESCALATION_LOG_KEY",
+        "_SYNTAX_KEYWORDS",
+        "_SEMANTIC_KEYWORDS",
+        "_TIMEOUT_KEYWORDS",
+        "_RESOURCE_KEYWORDS",
+        "_VALIDATION_KEYWORDS",
+        "_CHECKS_BY_CATEGORY",
+        "_CLASSIFY_CHECKS"
+      ],
+      "classes": [
+        {
+          "name": "ErrorHandler",
+          "bases": [],
+          "attributes": [
+            "max_retries: int = MAX_RETRIES",
+            "escalation_log: list[dict]"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "_classify_by_type",
+          "signature": "_classify_by_type(exc_type_name: str, error_msg: str, keywords: list[str]) -> bool",
+          "docstring": "Returns True if any keyword matches the exception type name or message.",
+          "calls": [
+            "any"
+          ],
+          "raises": []
+        },
+        {
+          "name": "ErrorHandler.classify",
+          "signature": "classify(self, error: Exception) -> str",
+          "docstring": "Classifies an exception into one of the categories defined in ERROR_CLASSIFICATION_CATEGORIES. Returns 'unknown' if no category matches.",
+          "calls": [
+            "_classify_by_type",
+            "str",
+            "str(error).lower",
+            "type",
+            "type(error).__name__.lower"
+          ],
+          "raises": []
+        },
+        {
+          "name": "ErrorHandler.select_strategy",
+          "signature": "select_strategy(self, error_type: str) -> str",
+          "docstring": "Given an error category string, returns the corresponding repair strategy. Falls back to 'escalate' if not recognised.",
+          "calls": [
+            "REPAIR_STRATEGIES.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "ErrorHandler.retry_or_escalate",
+          "signature": "retry_or_escalate(self, operation: Callable[[], dict], error: Exception, attempt: int) -> dict",
+          "docstring": "Attempts to retry a failed operation or escalates if the retry budget is exhausted. Returns a status dict with result, strategy, delay, and ",
+          "calls": [
+            "min",
+            "operation",
+            "self.classify",
+            "self.escalation_log.append",
+            "self.select_strategy",
+            "str"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_classify_by_type": "Takes an exception type name, an error message, and a list of keyword strings. Returns True if any keyword appears as a substring in either the type name or the message, using a generator expression with `any`. Performs simple case-sensitive substring matching (callers are expected to pass lowercased inputs).",
+          "ErrorHandler.classify": "Takes an Exception and returns a category string. Lowercases the exception type name and message, then iterates through a pre-built list of (category, keywords) pairs derived from ERROR_CLASSIFICATION_CATEGORIES. Returns the first matching category, or 'unknown' if no keywords match any category.",
+          "ErrorHandler.select_strategy": "Takes an error category string and returns the corresponding repair strategy string by looking it up in the REPAIR_STRATEGIES dict. Falls back to 'escalate' if the category is not found.",
+          "ErrorHandler.retry_or_escalate": "Takes a callable operation, an Exception, and the current attempt number. Classifies the error, selects a strategy, then checks whether the attempt count has reached max_retries; if so it escalates, appends a summary to escalation_log, and returns a status dict with result=None. Otherwise it computes an exponential backoff delay (capped at MAX_RETRY_DELAY_S), invokes the operation, and returns a '"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "ErrorHandler: escalation_log is type-annotated as list[dict] but never initialized (no __init__ assigns it), so any call that reaches an escalation path will raise AttributeError unless the caller pre-initializes the attribute externally.",
+          "retry_or_escalate: on a successful retry (status='retry'), the returned dict does not include an 'escalation_reason' key with an empty string as the planned interface implies in all cases—actually it does set it to '', so this is fine; however the retry path does not append to escalation_log even if",
+          "retry_or_escalate: the method returns delay_s as a computed backoff value but never actually sleeps or applies the delay; the caller must honour it, which is not stated in the planned interface.",
+          "classify: the inner check `if category in ERROR_CLASSIFICATION_CATEGORIES` is redundant because _CLASSIFY_CHECKS is built exclusively from ERROR_CLASSIFICATION_CATEGORIES, making the 'unknown' fallback in that branch unreachable code.",
+          "retry_or_escalate: the operation's string representation is stored in escalation_log as the 'operation' key (via str(operation)), which yields something like '<function foo at 0x...>'—not a stable or meaningful identifier for later analysis."
+        ]
+      }
+    },
+    "pipeline.py": {
+      "file": "pipeline.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 4,
+      "uses": {
+        "task_graph.py": [
+          "TaskGraph"
+        ],
+        "prompt_engineering.py": [
+          "PromptBuilder"
+        ],
+        "content_generator.py": [
+          "generate_code",
+          "generate_text",
+          "refine_content"
+        ],
+        "verification.py": [
+          "verify_pipeline_output"
+        ],
+        "figure_generator.py": [
+          "create_figure"
+        ],
+        "error_handler.py": [
+          "ErrorHandler"
+        ],
+        "state_manager.py": [
+          "StateManager"
+        ],
+        "parameters.py": [
+          "MAX_RETRIES",
+          "STAGES"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_pipeline.py",
+          "state": "failed"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 348,
+      "fingerprint": "c290c04886cbcb09ba9798a9f25d236b34eaf9e535c12bdeeb1219cdd9749832",
+      "imports": [
+        "from typing import Any",
+        "import time",
+        "from task_graph import TaskGraph, NODE_PENDING, NODE_DONE, NODE_FAILED",
+        "from prompt_engineering import PromptBuilder",
+        "from content_generator import generate_code, generate_text, refine_content",
+        "from verification import verify_pipeline_output",
+        "from figure_generator import create_figure",
+        "from error_handler import ErrorHandler",
+        "from state_manager import StateManager",
+        "from parameters import STAGES, MAX_RETRIES, MAX_PIPELINE_DEPTH, DEFAULT_STYLE"
+      ],
+      "constants": [
+        "PIPELINE_STATUS_RUNNING",
+        "PIPELINE_STATUS_COMPLETED",
+        "PIPELINE_STATUS_FAILED",
+        "PIPELINE_STATUS_PARTIAL"
+      ],
+      "classes": [
+        {
+          "name": "Pipeline",
+          "bases": [],
+          "attributes": [
+            "task_graph: TaskGraph",
+            "prompt_builder: PromptBuilder",
+            "error_handler: ErrorHandler",
+            "state_manager: StateManager",
+            "pipeline_id: str",
+            "status: str",
+            "stage_results: dict",
+            "errors_encountered: int",
+            "errors_recovered: int",
+            "enable_feedback: bool"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "Pipeline.__init__",
+          "signature": "__init__(self, pipeline_id: str, storage_dir: str='.pipeline_state', log_dir: str='.pipeline_logs', enable_feedback: bool=True) -> None",
+          "docstring": "Initialises the Pipeline by creating fresh per-instance state: a new TaskGraph, a new PromptBuilder, a new ErrorHandler, a new StateManager,",
+          "calls": [
+            "ErrorHandler",
+            "PromptBuilder",
+            "StateManager",
+            "TaskGraph"
+          ],
+          "raises": []
+        },
+        {
+          "name": "Pipeline._build_task_graph",
+          "signature": "_build_task_graph(self, tasks: list[dict[str, Any]], requirements: list[str]) -> TaskGraph",
+          "docstring": "Constructs and returns a TaskGraph from the given task list and requirements.",
+          "calls": [
+            "ValueError",
+            "dict",
+            "list",
+            "seen_ids.add",
+            "self._compute_max_depth",
+            "self.task_graph.add_edge",
+            "self.task_graph.add_node",
+            "set",
+            "task.get"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "Pipeline._compute_max_depth",
+          "signature": "_compute_max_depth(self) -> int",
+          "docstring": "Computes the longest path depth in the task graph using memoized DFS.",
+          "calls": [
+            "max",
+            "memo.values",
+            "self._node_depth"
+          ],
+          "raises": []
+        },
+        {
+          "name": "Pipeline._node_depth",
+          "signature": "_node_depth(self, node_id: str, memo: dict[str, int]) -> int",
+          "docstring": "Recursively computes the depth of a node with memoization.",
+          "calls": [
+            "list",
+            "max",
+            "self._node_depth",
+            "self.task_graph.graph.predecessors"
+          ],
+          "raises": []
+        },
+        {
+          "name": "Pipeline._execute_node",
+          "signature": "_execute_node(self, node_id: str) -> dict[str, Any]",
+          "docstring": "Executes a single pipeline stage node and returns its result dict.",
+          "calls": [
+            "_run_stage",
+            "all_prereq_output.update",
+            "create_figure",
+            "feedback_items.extend",
+            "generate_code",
+            "generate_text",
+            "isinstance",
+            "list",
+            "pred_res.get",
+            "prereq_results.items",
+            "prereq_results.values",
+            "range"
+          ],
+          "raises": []
+        },
+        {
+          "name": "Pipeline._execute_graph",
+          "signature": "_execute_graph(self) -> dict[str, Any]",
+          "docstring": "Executes all nodes in the task graph in topological order with error handling and dependency tracking.",
+          "calls": [
+            "dict",
+            "failed_nodes.add",
+            "isinstance",
+            "len",
+            "list",
+            "node_data.get",
+            "r.get",
+            "range",
+            "self._execute_node",
+            "self.stage_results.values",
+            "self.state_manager.save_state",
+            "self.task_graph.get_ready_nodes"
+          ],
+          "raises": []
+        },
+        {
+          "name": "Pipeline._compute_metrics",
+          "signature": "_compute_metrics(self) -> dict[str, float]",
+          "docstring": "Computes the three experimental metrics from accumulated stage results and error counters.",
+          "calls": [
+            "float",
+            "isinstance",
+            "len",
+            "result.get",
+            "self.stage_results.items",
+            "self.stage_results.values",
+            "sum",
+            "verification_rates.append"
+          ],
+          "raises": []
+        },
+        {
+          "name": "Pipeline.execute",
+          "signature": "execute(self, tasks: list[dict[str, Any]], requirements: list[str]) -> dict[str, Any]",
+          "docstring": "Runs the full pipeline: builds the task graph, executes all stages, verifies outputs, and returns a comprehensive result.",
+          "calls": [
+            "TaskGraph",
+            "dict",
+            "len",
+            "self._build_task_graph",
+            "self._compute_metrics",
+            "self._execute_graph",
+            "self.state_manager.get_history",
+            "self.state_manager.log_operation",
+            "self.state_manager.save_state",
+            "self.state_manager.set_current_pipeline"
+          ],
+          "raises": []
+        },
+        {
+          "name": "Pipeline.process_feedback",
+          "signature": "process_feedback(self, feedback: dict[str, Any], current_state: dict[str, Any]) -> dict[str, Any]",
+          "docstring": "Processes external feedback by identifying affected nodes and re-executing them.",
+          "calls": [
+            "all_to_execute.remove",
+            "comment.get",
+            "dict",
+            "enumerate",
+            "feedback.get",
+            "feedback_nodes.append",
+            "isinstance",
+            "len",
+            "list",
+            "nodes_reexecuted.append",
+            "r.get",
+            "range"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "Pipeline.__init__": "Takes a pipeline_id string, optional storage_dir and log_dir filesystem paths, and an enable_feedback boolean (default True). Creates fresh per-instance TaskGraph, PromptBuilder, ErrorHandler, StateManager, and initializes mutable accumulators (stage_results, errors_encountered, errors_recovered) to empty/zero, along with internal bookkeeping dicts _pipeline_requirements and _task_specs. Sets stat",
+          "Pipeline._build_task_graph": "Takes a list of task dicts (requiring 'node_id' and 'stage_type' keys) and a list of requirement strings. Validates that the list is non-empty, that each node has required keys, that stage_type is in STAGES, that dependencies reference already-seen nodes, and that the resulting graph depth does not exceed MAX_PIPELINE_DEPTH. Populates self.task_graph with nodes and edges, stores task specs in self",
+          "Pipeline._compute_max_depth": "Iterates over all node IDs in self.task_graph, calling _node_depth with a shared memo dict for each, and returns the maximum depth value found (or 0 if the graph is empty).",
+          "Pipeline._node_depth": "Recursively computes the depth of a given node by looking at its predecessors in self.task_graph.graph; nodes with no predecessors get depth 1, others get 1 plus the maximum depth among their predecessors. Uses the provided memo dict to cache computed depths. Calls self.task_graph.graph.predecessors directly.",
+          "Pipeline._execute_node": "Looks up a node's stage_type and task_spec, then dispatches execution via an inner _run_stage closure covering six stage types: planning and prompt_building (delegate to PromptBuilder.build), content_generation (calls generate_code or generate_text based on content_type), verification (aggregates predecessor results and calls verify_pipeline_output), figure_creation (calls create_figure), and feed",
+          "Pipeline._execute_graph": "Iteratively calls self.task_graph.get_ready_nodes() in a loop bounded by the total number of nodes, executing each ready node via _execute_node. Tracks failed and skipped nodes; any node with a failed or skipped dependency is itself marked as skipped with error 'dependency_failed'. Persists state via self.state_manager.save_state after each node. Returns a summary dict with nodes_completed, nodes_",
+          "Pipeline._compute_metrics": "Iterates over self.stage_results to extract verification-pass results and compute three metrics: verification_pass_rate (average across verification stages, 0.0 if none), execution_time (total wall-clock in seconds), and error_recovery_rate (errors_recovered/errors_encountered, or 1.0 if no errors). Returns these as a dict with the exact metric key names specified in the plan.",
+          "Pipeline.execute": "Resets stage_results, errors_encountered, and errors_recovered, then builds the task graph via _build_task_graph, executes it via _execute_graph, computes metrics via _compute_metrics, and assembles a comprehensive result dict. Sets self.status to PIPELINE_STATUS_COMPLETED, PIPELINE_STATUS_FAILED, or PIPELINE_STATUS_PARTIAL depending on success/failure counts. Logs the pipeline_id in StateManager,",
+          "Pipeline.process_feedback": "If enable_feedback is False, returns current_state unchanged with feedback_applied=False and nodes_reexecuted=[]. When enabled, parses feedback comments to identify target nodes, inserts feedback nodes into the task graph, resets targeted nodes, and re-executes affected nodes. Returns a dict with the same structure as execute() plus 'feedback_applied' (bool) and 'nodes_reexecuted' (list of node_id"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_execute_node: had_prior_failure is set to True after the first exception and then errors_recovered is incremented on any subsequent successful attempt, even if the retry succeeded via ErrorHandler rather than a natural retry, potentially overcounting recoveries.",
+          "_execute_node: The inner _run_stage function mutates the nonlocal 'result' variable but the retry loop's success path uses this mutated result rather than the return value of retry_result['result'] when retry_result indicates recovery, which could lead to stale or incorrect results.",
+          "_execute_node: The retry loop calls _run_stage() directly first and then passes it again to error_handler.retry_or_escalate, meaning the stage function may be invoked multiple times depending on how the error handler works, potentially causing side effects.",
+          "_execute_graph: Source is truncated mid-line (ends with a single-quote opening), so the complete logic for marking skipped nodes and building the return summary dict cannot be fully verified from source alone.",
+          "process_feedback: Implementation details are not visible in the provided source (likely in the truncated portion), so the full feedback node insertion, graph reset, and re-execution logic cannot be confirmed from code."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 4,
+      "failures": 18,
+      "uses": {
+        "parameters.py": [
+          "FEEDBACK_LEVELS",
+          "MAX_RETRIES_LEVELS",
+          "METHOD_GRAPH_PIPELINE",
+          "METHOD_LINEAR_PIPELINE",
+          "METRICS",
+          "NUM_EXPERIMENT_RUNS",
+          "PASS_RATE_THRESHOLD",
+          "RANDOM_SEED",
+          "RESULTS_FILENAME",
+          "TASK_COMPLEXITY_LEVELS"
+        ],
+        "pipeline.py": [
+          "Pipeline"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "The experiment did not measure every planned level (`feedback` = 0, 1, 2, 3). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+      ],
+      "parses": true,
+      "lines": 119,
+      "fingerprint": "69c4902b8b2ebdc82f497b1cbbe73758fb471696facdfc05b701ad6af7221251",
+      "imports": [
+        "import pandas as pd",
+        "import os",
+        "import numpy as np",
+        "import time",
+        "from typing import Any",
+        "from parameters import NUM_EXPERIMENT_RUNS, RANDOM_SEED, TASK_COMPLEXITY_LEVELS, FEEDBACK_LEVELS, MAX_RETRIES_LEVELS, METHOD_LINEAR_PIPELINE, METRICS, RESULTS_FILENAME, PASS_RATE_THRESHOLD",
+        "from pipeline import Pipeline"
+      ],
+      "constants": [
+        "NUM_EXPERIMENT_RUNS",
+        "RANDOM_SEED",
+        "RESULTS_FILENAME",
+        "PASS_RATE_THRESHOLD",
+        "METRICS",
+        "METHOD_GRAPH_PIPELINE",
+        "METHOD_LINEAR_PIPELINE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run",
+          "signature": "run() -> None",
+          "docstring": "Entrypoint that orchestrates the full experiment across complexity, feedback, and retry conditions for both pipeline methods.",
+          "calls": [
+            "Pipeline",
+            "_generate_requirements",
+            "_generate_tasks",
+            "_logger.warning",
+            "agg_rows.append",
+            "df.groupby",
+            "df.groupby(['method', 'metric', 'setting'])['value'].agg",
+            "df.groupby(['method', 'metric', 'setting'])['value'].agg(val",
+            "fb_grp['value'].mean",
+            "fb_grp['value'].std",
+            "grp['setting'].apply",
+            "grp['value'].mean"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_tasks",
+          "signature": "_generate_tasks(complexity: int, max_retries: int) -> list[dict[str, Any]]",
+          "docstring": "Generates a deterministic list of pipeline tasks scaled by complexity level.",
+          "calls": [
+            "depends.append",
+            "len",
+            "max",
+            "range",
+            "tasks.append"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_requirements",
+          "signature": "_generate_requirements(complexity: int) -> list[str]",
+          "docstring": "Generates a list of pipeline requirements scaled by complexity level.",
+          "calls": [
+            "reqs.append"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run": "Takes no arguments and returns None; it iterates over the Cartesian product of TASK_COMPLEXITY_LEVELS × FEEDBACK_LEVELS × MAX_RETRIES_LEVELS from parameters, and for each condition and each method (task_graph_pipeline, linear_pipeline) runs the Pipeline NUM_EXPERIMENT_RUNS times, timing each run and collecting verification_pass_rate, execution_time, and error_recovery_rate into raw result dicts. A",
+          "_generate_tasks": "Takes a complexity integer and a max_retries integer and returns a list of task dicts. It creates max(complexity*2, 2) tasks, each with a node_id, a stage_type cycled from STAGES, a node_type cycled from TASK_GRAPH_NODE_TYPES, a depends_on list (always the previous task, plus the task two steps back every third task when complexity >= 2), and the given max_retries.",
+          "_generate_requirements": "Takes a complexity integer and returns a list of requirement strings. Always includes 'generate_source_code', 'generate_documentation', and 'create_illustrations'; appends a style requirement when complexity >= 2 and 'include_unit_tests' when complexity >= 3."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run: METHOD_GRAPH_PIPELINE is hardcoded as 'task_graph_pipeline' rather than imported from parameters, while the planned interface imports it from parameters; if the parameters value differs, the method label in results.csv will mismatch.",
+          "run: feedback processing occurs after the initial pipeline execution and its outcomes are not reflected in any recorded metric; feedback_rounds variation has no measurable effect on results.",
+          "run: the planned interface says the Pipeline should receive enable_feedback, but the source passes it as a keyword 'enable_feedback' to the constructor while the plan's signature for Pipeline may differ — this could cause a TypeError at runtime.",
+          "run: the `result` variable from pipeline.execute() is used in pipeline.process_feedback() but may be undefined if an exception occurs before its assignment (the except clause catches but does not guard against NameError on `result` being referenced in the feedback block — however the feedback block ",
+          "run: partial-aggregate rows use substring matching (e.g. 'feedback_rounds=0' in setting string), which could falsely match 'feedback_rounds=10' if such a level existed, though with current small integer levels this is unlikely."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 57,
+      "fingerprint": "f9d93066a6f55f0413a2688838ef1e3c648ba605c621b0326e47bf3530b8dfc2",
+      "imports": [
+        "import os",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import seaborn as sns"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Reads 'results.csv' from the workspace root (columns: method, metric, value, optionally std_dev, n_runs, setting) and writes PNG figures int",
+          "calls": [
+            "ax.get_legend_handles_labels",
+            "ax.legend",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "ax.tick_params",
+            "df['method'].unique",
+            "df['method'].unique().tolist",
+            "df['metric'].unique",
+            "df['metric'].unique().tolist",
+            "df['setting'].notna",
+            "fig.savefig"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_figures": "Reads 'results.csv' from the current working directory and, if it exists and is non-empty, iterates over every unique metric value to produce one grouped bar chart per metric using seaborn, saving each as a PNG in the 'figures/' directory at 150 DPI. For each metric it filters rows, aggregates by method (mean of value, optionally mean of std_dev), and plots with error bars if std_dev is present; i"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "generate_figures: The docstring lists four specific named output files (verification_pass_rate.png, execution_time.png, error_recovery_rate.png, verification_pass_rate_by_setting.png), but the implementation generates one chart for every unique metric found in the CSV, producing arbitrary filenames ",
+          "generate_figures: The module-level docstring promises a 'retry distribution' chart, but no such chart is produced anywhere in the code.",
+          "generate_figures: The aggregation path for non-setting rows uses groupby with mean, but the initial filter (metric_df['setting'].isna()) may return rows that already have one row per method without aggregation, leading to inconsistent aggregation semantics depending on data shape.",
+          "generate_figures: When 'std_dev' is present, the errorbar is set to 'sd' but pandas groupby aggregates std_dev by mean, not by recomputing standard deviation; the error bars therefore represent the mean of per-run standard deviations, not the standard deviation of the mean.",
+          "generate_figures: The per-setting chart uses the raw 'setting' column values on the x-axis; if settings contain long or many unique key=value strings the x-axis becomes unreadable, and there is no grouping or summarization beyond what is already in the CSV."
+        ]
+      }
+    }
+  }
+}

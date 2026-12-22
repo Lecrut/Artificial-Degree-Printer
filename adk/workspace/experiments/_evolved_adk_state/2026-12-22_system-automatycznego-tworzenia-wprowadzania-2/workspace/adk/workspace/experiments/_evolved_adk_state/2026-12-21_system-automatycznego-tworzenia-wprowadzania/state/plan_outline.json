@@ -1,0 +1,336 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Central repository for all configurable research constants, pipeline stage parameters, task graph thresholds, and experimental sweep settings.",
+      "depends_on": [],
+      "provides": [
+        "TASK_GRAPH_NODE_TYPES",
+        "MAX_RETRIES",
+        "STAGES",
+        "CONTEXT_WINDOW",
+        "MAX_PIPELINE_DEPTH",
+        "SMOKE_OVERRIDES",
+        "METHOD_GRAPH_PIPELINE",
+        "METHOD_LINEAR_PIPELINE",
+        "METRICS",
+        "NUM_EXPERIMENT_RUNS",
+        "PASS_RATE_THRESHOLD",
+        "RANDOM_SEED",
+        "RESULTS_FILENAME",
+        "TASK_COMPLEXITY_LEVELS",
+        "FEEDBACK_LEVELS",
+        "MAX_RETRIES_LEVELS"
+      ]
+    },
+    {
+      "file": "task_graph.py",
+      "purpose": "Implements the directed acyclic task graph data structure that orchestrates pipeline stages, dependency resolution, and stage re-execution on feedback.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "TaskGraph",
+        "TaskGraph.add_node(node_id, stage_type, depends_on)",
+        "TaskGraph.add_edge(from_node, to_node)",
+        "TaskGraph.topological_order() -> list",
+        "TaskGraph.get_ready_nodes() -> list",
+        "TaskGraph.mark_done(node_id)",
+        "TaskGraph.mark_failed(node_id, error)",
+        "TaskGraph.insert_feedback(nodes, target_ids)"
+      ]
+    },
+    {
+      "file": "prompt_engineering.py",
+      "purpose": "Builds structured prompts from templates, injects context windows, and applies engineering techniques such as role assignment, chain-of-thought scaffolding, and output format constraints.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "PromptBuilder",
+        "PromptBuilder.build(stage_type, context, constraints) -> dict",
+        "PromptBuilder.apply_context_window(raw_messages, budget) -> list"
+      ]
+    },
+    {
+      "file": "state_manager.py",
+      "purpose": "Manages pipeline execution state, persistent memory across stages, and a chronological log of all operations, decisions, and errors for auditability.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "StateManager",
+        "StateManager.save_state(pipeline_id, state) -> None",
+        "StateManager.load_state(pipeline_id) -> dict",
+        "StateManager.log_operation(operation_type, details) -> None",
+        "StateManager.get_history(pipeline_id) -> list"
+      ]
+    },
+    {
+      "file": "verification.py",
+      "purpose": "Executes unit tests and structural quality checks on generated code and documentation, returning pass/fail results with diagnostic metrics.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "run_unit_tests(code, test_code) -> dict",
+        "check_code_quality(code) -> dict",
+        "check_doc_consistency(doc, code) -> dict",
+        "verify_pipeline_output(output) -> dict"
+      ]
+    },
+    {
+      "file": "content_generator.py",
+      "purpose": "Generates source code and academic text (theses, articles) through structured prompt-driven synthesis with iterative refinement based on verification feedback.",
+      "depends_on": [
+        "prompt_engineering.py",
+        "verification.py"
+      ],
+      "provides": [
+        "generate_code(task_description, context, constraints) -> dict",
+        "generate_text(section_type, topic, context, style) -> dict",
+        "refine_content(draft, feedback, constraints) -> dict"
+      ]
+    },
+    {
+      "file": "figure_generator.py",
+      "purpose": "Creates illustrations, diagrams, and data-driven charts using matplotlib and seaborn, with automatic captions and source provenance metadata.",
+      "depends_on": [
+        "prompt_engineering.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "create_figure(figure_type, data, config) -> dict",
+        "add_caption(figure_path, description, source) -> str"
+      ]
+    },
+    {
+      "file": "error_handler.py",
+      "purpose": "Implements structured error recovery by classifying failures, selecting repair strategies, retrying operations within bounds, and escalating unrecoverable errors.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "ErrorHandler",
+        "ErrorHandler.classify(error) -> str",
+        "ErrorHandler.select_strategy(error_type) -> str",
+        "ErrorHandler.retry_or_escalate(operation, error, attempt) -> dict"
+      ]
+    },
+    {
+      "file": "pipeline.py",
+      "purpose": "Serves as the integration layer that wires the task graph, prompt engineering, content generation, verification, figure generation, error handling, and state management into a cohesive multi-stage automation pipeline with feedback loops.",
+      "depends_on": [
+        "task_graph.py",
+        "prompt_engineering.py",
+        "content_generator.py",
+        "verification.py",
+        "figure_generator.py",
+        "error_handler.py",
+        "state_manager.py"
+      ],
+      "provides": [
+        "Pipeline",
+        "Pipeline.execute(tasks, requirements) -> dict",
+        "Pipeline.process_feedback(feedback, current_state) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Entrypoint that defines experimental conditions, runs the automation pipeline under each condition, collects performance metrics, and writes results.csv.",
+      "depends_on": [
+        "parameters.py",
+        "pipeline.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv after the experiment and produces all thesis figures: pipeline execution time, verification pass rates, feedback response quality, and retry distribution charts.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "System automatycznego tworzenia i wprowadzania zmian do projektów informatycznych z wykorzystaniem modeli sztucznej inteligencji",
+    "thesis_statement": "Opracowany modularny system oparty na grafie zadań i inżynierii promptów osiągnie skuteczność powyżej 80% poprawnie zweryfikowanych wyników przy wieloetapowej automatyzacji tworzenia i modyfikacji projektów informatycznych, mierzoną jako odsetek wyników przechodzących automatyczną weryfikację bez udziału użytkownika.",
+    "baseline_comparison": "System porównywany jest z sekwencyjnym, liniowym pipeline bez grafu zależności, bez mechanizmu ponownego uruchamiania i adaptacji na podstawie informacji zwrotnych, przy tych samych zadaniach wejściowych i tych samych metrykach oceny.",
+    "baseline_source": "none: brak literatury w zbiorze; system jest innowacyjną integracją istniejących technik (prompt engineering, task orchestration) i wymaga własnej implementacji odniesienia",
+    "parameters": "parameters.py",
+    "metrics": [
+      "verification_pass_rate",
+      "execution_time",
+      "error_recovery_rate"
+    ],
+    "hypothesis": {
+      "method": "task_graph_pipeline",
+      "baseline": "linear_pipeline",
+      "metric": "verification_pass_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Prezentacja problemu automatyzacji tworzenia projektów informatycznych i dokumentacji naukowej, sformułowanie celu pracy, tezy, zakresu BADANIA oraz Estrategii BADAWCZEJ.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Wzrost złożoności projektów informatycznych i prac dyplomowych, zapotrzebowanie na automatyzację tworzenia kodu, dokumentacji i treści naukowych z minimalnym udziałem człowieka."
+          },
+          {
+            "title": "Cel pracy i teza",
+            "focus": "Sformułowanie celu BADAWCZEGO, tezy o skuteczności grafowo-zależnego pipeline z inżynierią promptów, kryteriów sukcesu (verification_pass_rate > 80%) i Estrategii BADAWCZEJ weryfikacji."
+          },
+          {
+            "title": "Zakres i ograniczenia",
+            "focus": "Okrelenie zakresu funkcjonalnego systemu, typów obsługiwanych projektów, ograniczeń technologicznych i założeń BADAWCZYCH dotyczących dostępnych modeli i narzędzi."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów pracy z opisem zawartości każdego z nich i związku między nimi."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury i technik pokrewnych",
+        "focus": "Prezentacja stanu wiedzy na temat automatyzacji tworzenia projektów i dokumentacji, inżynierii promptów, orchestracji zadań i systemów opartych na modelach językowych.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Automatyzacja tworzenia projektów software engineering",
+            "focus": "Istniejące podejścia do automatycznego generowania kodu i architektury systemów, w tym code generation z modeli językowych, automatyczne generowanie testów i weryfikacja poprawności."
+          },
+          {
+            "title": "Inżynieria promptów i inżynieria kontekstu",
+            "focus": "Techniki projektowania promptów, zarządzanie kontekstem w oknach modeli językowych, role systemowe, łańcuchy myślenia i ograniczenia formatu wyjścia."
+          },
+          {
+            "title": "Orkiestracja zadań i grafy zależności",
+            "focus": "Istniejące systemy orkiestracji zadań w potokach ML/data, grafy skierowane acykliczne jako model dependencji, planowanie i ponowne uruchamianie etapów."
+          },
+          {
+            "title": "Systemy wieloetapowe z informacją zwrotną",
+            "focus": "Podejścia do adaptacyjnej generacji treści z pętlami feedbackowymi, automatyczna ocena i poprawa wyników, role weryfikacji w potokach generatywnych."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Architektura systemowa",
+        "focus": "Prezentacja ogólnej architektury zaproponowanego systemu, podział na moduły, przepływy danych i integracja komponentów w spójny potok wykonawczy.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Model architektury wielomodułowej",
+            "focus": "Omówienie principle separation of concerns w architekturze systemu, podział na warstwy: orkiestracja, generacja, weryfikacja, stan i obsługa błędów."
+          },
+          {
+            "title": "Graf zadań jako rdzeń orkiestracji",
+            "focus": "Formalizacja grafu zadaów DAG jako struktury sterującej pipeline, typy węzłów, definicja dependencji, algorytmy topologicznego sortowania i wykrywania gotowych etapów."
+          },
+          {
+            "title": "Przepływ danych i kontrola przebiegu",
+            "focus": "Mapowanie danych między etapami, propagacja kontekstu, mechanizmy sterowania przebiegiem wykonania i warunki zakończenia."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Implementacja komponentów systemu",
+        "focus": "Szczegółowy opis implementacji kluczowych komponentów: zarządzanie stanem i pamięcią, inżynieria promptów, generacja treści i kodu, obsługa błędów.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Zarządzanie stanem i pamięcią operacji",
+            "focus": "Implementacja modułu state_manager: persystencja stanów potoku, historia operacji, mechanizm odtwarzania i audyt wykonanych zmian."
+          },
+          {
+            "title": "Inżynieria promptów i zarządzanie kontekstem",
+            "focus": "Implementacja modułu prompt_engineering: budowa promptów z szablonów, przydzielanie ról, okno kontekstowe, formaty wyjścia i techniki chain-of-thought."
+          },
+          {
+            "title": "Generowanie kodu i treści",
+            "focus": "Implementacja modułu content_generator: generowanie kodu źródłowego, generowanie tekstów naukowych, rafinacja na podstawie feedbacku weryfikacyjnego."
+          },
+          {
+            "title": "Obsługa błędów i mechanizm ponawiania",
+            "focus": "Implementacja modułu error_handler: klasyfikacja błędów, dobór strategii naprawy, ponowne uruchamianie operacji i eskalacja."
+          },
+          {
+            "title": "Generowanie i kontrola ilustracji",
+            "focus": "Implementacja modułu figure_generator: tworzenie wykresów i diagramów, automatyczne opisy, kontrola zgodności z treścią i informacja o pochodzeniu."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Metodyka ewaluacji",
+        "focus": "Prezentacja metodologii eksperymentu: definicja metryk, opis scenariuszy testowych i protokół pomiaru skuteczności systemu.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Definicja metryk oceny",
+            "focus": "Operacjonalizacja metryk verification_pass_rate, execution_time i error_recovery_rate, sposób pomiaru i kryteria interpretacji wyników."
+          },
+          {
+            "title": "Scenariusze eksperymentalne",
+            "focus": "Opis zadań testowych różnych stopni złożoności, konfiguracje porównawcze (pipeline grafowy vs. liniowy), parametry zmieniane w teście."
+          },
+          {
+            "title": "Protokół weryfikacji i powtórzeń",
+            "focus": "Procedura uruchamiania eksperymentów, liczba powtórzeń, obsługa losowości, warunki brzegowe i procedura zebrania wyników."
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza empirycznych wyników ewaluacji systemu wPorównaniu z metodą odniesienia, z interpretacją achieved metryk.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki skuteczności weryfikacji",
+            "focus": "Wyniki verification_pass_rate dla obu metod, analiza rozkładu, wpływ złożoności zadań i występowanie korelacji z innymi metrykami."
+          },
+          {
+            "title": "Wyniki wydajności czasowej",
+            "focus": "Wyniki execution_time, porównanie czasu wykonania, identyfikacja wąskich gardeł w pipeline i analiza efektu reinicjalizacji."
+          },
+          {
+            "title": "Skuteczność odzyskiwania po błędach",
+            "focus": "Wyniki error_recovery_rate, analiza strategii naprawy, częstość ponawiania i skuteczność adaptacji na feedbacku."
+          },
+          {
+            "title": "Dyskusja wyników",
+            "focus": "Porównanie z tezą BADAWCZĄ, interpretacja obtained wyników w kontekście celu pracy, analiza anomali i ograniczeń zaobserwowanych w teście."
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia systemu i propozycje rozszerzeń.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Zestawienie osiągnięć BADAWCZYCH z celami pracy, konkluzja dotycząca tezy o skuteczności (>80% verification_pass_rate), wkład w dziedzinę automatyzacji."
+          },
+          {
+            "title": "Ograniczenia i kierunki rozwoju",
+            "focus": "Identyfikacja ograniczeń systemu, propozycje rozszerzeń: obsługa wielu modeli, wsparcie dla współpracy zespołowej, integracja z systemami kontroli wersji."
+          }
+        ]
+      }
+    ]
+  }
+}

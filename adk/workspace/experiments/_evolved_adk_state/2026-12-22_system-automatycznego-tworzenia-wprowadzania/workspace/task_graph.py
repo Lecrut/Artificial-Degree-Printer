@@ -31,11 +31,10 @@ class TaskGraph:
 
     def add_node(self, node: TaskNode) -> None:
         """Adds a TaskNode to the graph, indexed by its node_id. Raises ValueError if a node with the same node_id already exists in the graph. After insertion the node is accessible via nodes[node.node_id]."""
-        from parameters import MAX_GRAPH_SIZE as _MAX_GRAPH_SIZE
         if node.node_id in self.nodes:
             raise ValueError(f"Node with node_id '{node.node_id}' already exists in the graph.")
-        if len(self.nodes) >= _MAX_GRAPH_SIZE:
-            raise ValueError(f'Cannot add node: graph has reached the maximum size of {_MAX_GRAPH_SIZE}.')
+        if len(self.nodes) >= MAX_GRAPH_SIZE:
+            raise ValueError(f'Cannot add node: graph has reached the maximum size of {MAX_GRAPH_SIZE}.')
         self.nodes[node.node_id] = node
 
     def add_edge(self, from_id: str, to_id: str) -> None:
