@@ -1,0 +1,37 @@
+{
+  "failures": [
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"metrics.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [parameters.py:COMPLEXITY_LEVELS]: COMPLEXITY_LEVELS = [1, 2, 3] covers only three tightly grouped integer levels with no meaningful endpoints of the task-difficulty range. The thesis statement expects a 15%+ difference in module_success_rate between harness and baseline, which requires a complexity sweep that spans easy tasks (where the harness overhead may not help) through to hard tasks (where its multi-layer verification clearly outperforms the raw baseline). Three near-neighbour values may not resolve that difference. Fix: Expand COMPLEXITY_LEVELS to a range that covers easy, medium, and genuinely hard complexity tiers — e.g. a list of task-difficulty labels or numeric levels spanning the full observed range in the existing benchmark data (e.g. [\\\"simple\\\", \\\"moderate\\\", \\\"complex\\\", \\\"advanced\\\"] or [1, 2, 3, 5, 8]) — so the experiment can show where the harness advantage grows. Change together: [parameters.py:COMPLEXITY_LEVELS] Replace the value [1, 2, 3] with a broader range of complexity levels that spans the ends of the meaningful difficulty range (add at least one easy end-point and one hard end-point with 1–2 intermediate levels)..\", \"PLAN_CRITIC [metrics.py:compute_task_stats]: The five metrics described in the docstring are ad-hoc heuristics over artifact availability (populated chapters ratio, literature entry proportion, stage-count division) that have no semantic relationship to actual harness behaviour; they cannot distinguish the ADK harness from the baseline because the baseline has access to the same static files and would produce the same values. Fix: Derive module_success_rate as the fraction of hypergraph nodes whose state is in _MODULE_STATES_PASSING relative to all nodes (from the blueprint's interfaces or planned modules), repair_success_rate as the fraction of tasks that transitioned through a failed→verified state (detectable from result fields or log artifacts that benchmark_loader exposes), verification_coverage as the fraction of provides entries covered by corresponding test declarations, and mean_tasks_completed from the blueprint's planned_chapters or stage markers — all from fields that the harness actually produces and that the baseline (raw pass/fail) cannot replicate, making the comparison meaningful. Change together: [compute_task_stats] Rewrite the docstring to define each metric in terms of fields available from load_benchmark_results output ('blueprint' dict containing 'interfaces', 'planned_chapters', 'parameters', and 'literature_count'), ensuring each metric reflects a harness-specific behaviour rather than a proxy for artifact existence..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
+      "injected_rule": "When designing constants for a factor whose levels the experiment will sweep, choose endpoints that span the full meaningful range of the variable (a clear low end and a clear high end with distinct intermediate tiers), not tightly clustered values near a middle, because the experiment must detect where the effect grows or shrinks across the range and a narrow spread cannot resolve a difference between conditions. When defining metrics in a docstring, derive each one from a data source or field that the compared methods structurally differ in producing, not from static or shared artifacts that both methods can access identically, because a metric that yields the same value for the method and the baseline is a proxy for artifact existence rather than a measure of the method's behaviour."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:0"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "metrics.py"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "plan_module",
+      "rule": "When designing constants for a factor whose levels the experiment will sweep, choose endpoints that span the full meaningful range of the variable (a clear low end and a clear high end with distinct intermediate tiers), not tightly clustered values near a middle, because the experiment must detect where the effect grows or shrinks across the range and a narrow spread cannot resolve a difference between conditions. When defining metrics in a docstring, derive each one from a data source or field that the compared methods structurally differ in producing, not from static or shared artifacts that both methods can access identically, because a metric that yields the same value for the method and the baseline is a proxy for artifact existence rather than a measure of the method's behaviour.",
+      "category": "critic",
+      "cycle": 3
+    }
+  ]
+}

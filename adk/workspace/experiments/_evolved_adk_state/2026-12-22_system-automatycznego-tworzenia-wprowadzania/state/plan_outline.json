@@ -1,0 +1,238 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Centralises all research parameters, experimental levels, and smoke overrides for the pipeline evaluation.",
+      "depends_on": [],
+      "provides": [
+        "N_REPETITIONS",
+        "N_SEEDS",
+        "TASK_COMPLETION_LEVELS",
+        "COMPLEXITY_LEVELS",
+        "SMOKE_OVERRIDES",
+        "RANDOM_SEED",
+        "PIPELINE_CONFIG"
+      ]
+    },
+    {
+      "file": "task_graph.py",
+      "purpose": "Defines the task DAG (directed acyclic graph) structure for multi-stage pipeline execution with nodes and edges.",
+      "depends_on": [],
+      "provides": [
+        "TaskNode",
+        "TaskGraph",
+        "TaskGraph.add_node(node)",
+        "TaskGraph.add_edge(from_id, to_id)",
+        "TaskGraph.topological_order() -> list",
+        "TaskGraph.get_ready_nodes() -> list"
+      ]
+    },
+    {
+      "file": "task_generator.py",
+      "purpose": "Generates synthetic tasks of varying complexity to simulate the automated creation and modification of IT projects.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_tasks(n, complexity, seed) -> list",
+        "TaskSpec"
+      ]
+    },
+    {
+      "file": "pipeline.py",
+      "purpose": "Executes the task graph stage by stage, handling dependencies, error recovery, and state tracking.",
+      "depends_on": [
+        "task_graph.py",
+        "task_generator.py"
+      ],
+      "provides": [
+        "Pipeline",
+        "Pipeline.run(graph, tasks) -> dict",
+        "PipelineResult"
+      ]
+    },
+    {
+      "file": "verifier.py",
+      "purpose": "Verifies pipeline outputs through unit-test simulation and quality scoring to assess correctness.",
+      "depends_on": [],
+      "provides": [
+        "Verifier",
+        "Verifier.check(output, task_spec) -> dict",
+        "VerificationResult"
+      ]
+    },
+    {
+      "file": "baseline.py",
+      "purpose": "Implements a sequential (non-DAG) baseline pipeline for comparison with the graph-based approach.",
+      "depends_on": [
+        "task_generator.py",
+        "verifier.py"
+      ],
+      "provides": [
+        "BaselinePipeline",
+        "BaselinePipeline.run(tasks) -> dict",
+        "BaselineResult"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Orchestrates the full experiment by running both methods across all conditions and repetitions, writing results.csv.",
+      "depends_on": [
+        "parameters.py",
+        "task_graph.py",
+        "task_generator.py",
+        "pipeline.py",
+        "verifier.py",
+        "baseline.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and generates comparison figures for the thesis.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "evaluator.py:run_experiment",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "Porównanie grafowego i sekwencyjnego pipeline'u do automatyzacji wieloetapowych procesów wytwarzania projektów informatycznych",
+    "thesis_statement": "Stosowanie grafowego (DAG) pipeline'u do zarządzania wieloetapowymi procesami wytwarzania projektów informatycznych zapewnia wyższy wskaźnik poprawności wyników (verification_success_rate) w porównaniu z sekwencyjnym podejściem bazowym, przy zrównanym nakładzie obliczeniowym.",
+    "baseline_comparison": "Sekwencyjny pipeline bez grafu zależności, realizujący zadania po kolei z prostą obsługą błędów",
+    "baseline_source": "none: brak pasujących publikacji w dostarczanej literaturze; baseline stanowi klasyczne sekwencyjne podejście do automatyzacji procesów",
+    "parameters": "parameters.py",
+    "metrics": [
+      "verification_success_rate",
+      "error_recovery_rate"
+    ],
+    "hypothesis": {
+      "method": "dag_pipeline",
+      "baseline": "sequential_pipeline",
+      "metric": "verification_success_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Motywacja, cel, zakres, teza i kryterium sukcesu pracy",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Zapotrzebowanie na automatyzację tworzenia projektów IT, rola orkiestracji zadań w wieloetapowych procesach wytwarzania"
+          },
+          {
+            "title": "Cel i zakres pracy",
+            "focus": "Cel główny — porównanie grafowego i sekwencyjnego pipeline'u; zakres przedmiotowy ograniczony do orkiestracji i weryfikacji, z architektoniczną perspektywą integracji z modelami AI"
+          },
+          {
+            "title": "Teza i kryteria sukcesu",
+            "focus": "Sformułowanie tezy badawczej o przewadze DAG, metryki oceny (verification_success_rate, error_recovery_rate), kryterium porównawcze"
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i ich wzajemnych powiązań"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy na temat automatyzacji procesów wytwórczych, orkiestracji zadań i weryfikacji wyników",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Modele językowe w inżynierii oprogramowania",
+            "focus": "Wykorzystanie LLM do generowania kodu i dokumentacji, istniejące narzędzia i ograniczenia — kontekst architektoniczny dla integracji z pipeline'em"
+          },
+          {
+            "title": "Orkiestracja zadań i grafy zależności",
+            "focus": "Podejścia DAG w systemach CI/CD, Airflow, Make; porównanie z podejściem sekwencyjnym; zalety równoległości i zarządzania zależnościami"
+          },
+          {
+            "title": "Inżynieria promptów i harness engineering",
+            "focus": "Techniki projektowania promptów, zarządzanie kontekstem i stanem, dobór narzędzi — elementy rozważane na poziomie architektury projektowanego systemu"
+          },
+          {
+            "title": "Weryfikacja i kontrola jakości wyników",
+            "focus": "Metody weryfikacji outputu w automatycznych pipeline'ach, testy jednostkowe, metryki jakości, odzyskiwanie po błędach"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Projektowany system orkiestracji pipeline'u",
+        "focus": "Architektura systemu, graf zadań, pipeline'y, mechanizm weryfikacji i generator zadań symulacyjnych",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Architektura modularnego pipeline'u",
+            "focus": "Opis warstw systemu, zasady projektowania, modularność i rozszerzalność o moduły LLM, generowania ilustracji i obsługi uwag recenzenckich (perspektywa architektoniczna)"
+          },
+          {
+            "title": "Graf zadań jako formalizm wykonania",
+            "focus": "DAG jako model zależności zadań, topologiczne sortowanie, detekcja gotowych węzłów, równoległość wykonania"
+          },
+          {
+            "title": "Generator zadań i symulacja procesów wytwórczych",
+            "focus": "Sposób generowania syntetycznych zadań o różnej złożoności, struktura TaskSpec, symulacja tworzenia i modyfikacji projektów IT"
+          },
+          {
+            "title": "Mechanizm weryfikacji wyników",
+            "focus": "Symulowane testy jednostkowe, scoring jakości, detekcja błędów i mechanizmy recovery"
+          },
+          {
+            "title": "Pipeline sekwencyjny jako podejście odniesienia",
+            "focus": "Baseline bez grafu zależności, prosta obsługa błędów, zapewnienie porównywalności warunków eksperymentalnych"
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Badania eksperymentalne",
+        "focus": "Protokół eksperymentu, wyniki porównawcze, analiza statystyczna",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Konfiguracja, powtórzenia, ziarna losowe, poziomy złożoności, środowisko wykonawcze, methodologia symulacji"
+          },
+          {
+            "title": "Wyniki wskaźnika powodzenia weryfikacji",
+            "focus": "Porównanie verification_success_rate między metodami DAG i sekwencyjną, analiza wykresów, wpływ złożoności zadań"
+          },
+          {
+            "title": "Wyniki wskaźnika odzyskiwania po błędach",
+            "focus": "Porównanie error_recovery_rate, analiza zależności od złożoności i struktury grafu"
+          },
+          {
+            "title": "Dyskusja wyników",
+            "focus": "Interpretacja, ograniczenia obserwacji (symulacja vs. realne LLM), implikacje dla projektowania systemu orkiestracji"
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie, weryfikacja tezy, ograniczenia, przyszłe kierunki badań",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Osiągnięcia i weryfikacja tezy",
+            "focus": "Czy teza o przewadze DAG została potwierdzona, główne wnioski z eksperymentów porównawczych"
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Ograniczenia symulacji, rozszerzenia o integrację z realnymi modelami LLM, generowanie ilustracji, obsługa uwag recenzenckich, praktyczne wdrożenia"
+          }
+        ]
+      }
+    ]
+  }
+}
