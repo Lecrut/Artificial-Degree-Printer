@@ -7,7 +7,7 @@ interface LegacyTask {
   title_pl?: string
   orchestrator_status?: string
   replan_count?: number
-  llm_telemetry?: { calls_count?: number }
+  llm_telemetry?: { calls_count?: number, total_tokens?: number }
   timings_ms?: { total_task_ms?: number }
 }
 
@@ -26,6 +26,7 @@ export function mergeLegacy(summary: TaskSummary, legacy: LegacyTask | null): Ta
     status: legacy.orchestrator_status ?? summary.status,
     title: summary.title ?? legacy.title_pl ?? null,
     llmCalls: legacy.llm_telemetry?.calls_count ?? 0,
+    tokens: legacy.llm_telemetry?.total_tokens || null,
     replans: legacy.replan_count ?? 0,
     durationSeconds: typeof ms === 'number' ? ms / 1000 : null,
   }

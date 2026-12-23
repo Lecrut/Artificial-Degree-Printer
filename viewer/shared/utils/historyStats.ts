@@ -1,4 +1,5 @@
 import type { CommitSummary, TaskSummary } from '../types/run'
+import { EXPERIMENT_NAME } from './experiment'
 
 export interface HistoryFilter {
   from: string | null
@@ -7,7 +8,7 @@ export interface HistoryFilter {
   statuses: string[]
 }
 
-export type TrendMetric = 'tasksDone' | 'llmCalls' | 'failedVerdicts' | 'rejectedWrites' | 'durationMinutes'
+export type TrendMetric = 'tokens' | 'tasksDone' | 'llmCalls' | 'failedVerdicts' | 'rejectedWrites' | 'durationMinutes'
 
 /** Commits in the date range, each with only the tasks and statuses the filter keeps; empty commits drop out. */
 export function filterHistory(commits: CommitSummary[], filter: HistoryFilter): CommitSummary[] {
@@ -26,27 +27,48 @@ export interface HistoryKpis {
   runs: number
   completed: number
   llmCalls: number
+  tokens: number
+  tokensEstimated: boolean
   hours: number
 }
 
+/** Every run once, newest first: a commit also holds the unchanged results of other tasks, and a run resumed later
+ *  comes back in the next commit with its whole log (same start), where only the last state counts. */
+export function distinctRuns(commits: CommitSummary[]): { commit: CommitSummary, run: TaskSummary }[] {
+  const seen = new Set<string>()
+  return commits.flatMap(commit => shownTasks(commit).map(run => ({ commit, run }))).filter(({ run }) => {
+    if (!run.started) return true
+    const key = `${run.task} ${run.started}`
+    return !seen.has(key) && !!seen.add(key)
+  })
+}
+
 export function historyKpis(commits: CommitSummary[]): HistoryKpis {
-  const runs = commits.flatMap(c => c.tasks)
+  const runs = distinctRuns(commits).map(r => r.run)
   return {
     commits: commits.length,
     runs: runs.length,
     completed: runs.filter(t => t.status === 'COMPLETED').length,
     llmCalls: runs.reduce((sum, t) => sum + t.llmCalls, 0),
+    tokens: runs.reduce((sum, t) => sum + (t.tokens ?? 0), 0),
+    tokensEstimated: runs.some(t => t.tokensEstimated),
     hours: runs.reduce((sum, t) => sum + (t.durationSeconds ?? 0), 0) / 3600,
   }
 }
 
-const value = (t: TaskSummary, metric: TrendMetric) => (metric === 'durationMinutes' ? (t.durationSeconds ?? 0) / 60 : t[metric])
+function value(t: TaskSummary, metric: TrendMetric): number | null {
+  const found = metric === 'durationMinutes' ? t.durationSeconds && t.durationSeconds / 60 : t[metric]
+  return found === null ? null : Math.round(found * 10) / 10
+}
 
-/** One task's metric across the commits, oldest first: the points of a trend line. */
-/** One commit on the trend line: its value, and enough of the commit to name it on hover and to open it. */
+/** One run on the trend: its value (null = the log does not know it), and enough to name it on hover and to open it. */
 export interface TrendPoint {
   label: string
-  value: number
+  task: string
+  /** An own thesis, not a benchmark. */
+  own: boolean
+  value: number | null
+  estimated: boolean
   date: string
   message: string
   sha: string
@@ -54,13 +76,21 @@ export interface TrendPoint {
   status: string
 }
 
-export function trend(commits: CommitSummary[], task: string, metric: TrendMetric): TrendPoint[] {
-  return [...commits].reverse().flatMap((c) => {
-    const run = c.tasks.find(t => t.task === task)
-    if (!run) return []
-    const point = { label: c.date.slice(5, 10), value: Math.round(value(run, metric) * 10) / 10 }
-    return [{ ...point, date: c.date, message: c.message, sha: c.sha, short: c.short, status: run.status }]
-  })
+/** The metric of every run of a task (of every run at all without one), oldest first. */
+export function trend(commits: CommitSummary[], task: string | null, metric: TrendMetric): TrendPoint[] {
+  const oldestFirst = distinctRuns(commits).sort((a, b) => Date.parse(a.commit.date) - Date.parse(b.commit.date))
+  return oldestFirst.filter(({ run }) => !task || run.task === task).map(({ commit: c, run }) => ({
+    label: c.date.slice(5, 10),
+    task: run.task,
+    own: EXPERIMENT_NAME.test(run.task),
+    value: value(run, metric),
+    estimated: metric === 'tokens' && run.tokensEstimated,
+    date: c.date,
+    message: c.message,
+    sha: c.sha,
+    short: c.short,
+    status: run.status,
+  }))
 }
 
 export function statusesOf(commits: CommitSummary[]): string[] {

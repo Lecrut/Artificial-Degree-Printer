@@ -25,6 +25,10 @@ export interface TaskSummary {
   tasksTotal: number
   tasksDone: number
   llmCalls: number
+  /** Tokens read and written by the models; null when the log says nothing about them. */
+  tokens: number | null
+  /** Part of `tokens` is estimated from the prompt's characters (the harness logs counts since 2026-12-22). */
+  tokensEstimated: boolean
   failedVerdicts: number
   rejectedWrites: number
   planVersions: number

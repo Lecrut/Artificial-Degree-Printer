@@ -20,6 +20,8 @@ export const summary: TaskSummary = {
   tasksTotal: 34,
   tasksDone: 21,
   llmCalls: 316,
+  tokens: 3_250_000,
+  tokensEstimated: true,
   failedVerdicts: 69,
   rejectedWrites: 66,
   planVersions: 3,

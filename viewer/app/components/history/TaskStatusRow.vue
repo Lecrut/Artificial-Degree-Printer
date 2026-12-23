@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { mdiCheckAll, mdiClockOutline, mdiMessageTextOutline } from '@mdi/js'
+import { mdiCheckAll, mdiClockOutline, mdiCounter, mdiMessageTextOutline } from '@mdi/js'
 import type { TaskSummary } from '#shared/types/run'
-import { formatDuration } from '#shared/utils/format'
+import { formatDuration, formatTokens } from '#shared/utils/format'
 import { labels } from '~/utils/labels'
 
 defineProps<{ summary: TaskSummary, to: string }>()
@@ -13,6 +13,7 @@ defineProps<{ summary: TaskSummary, to: string }>()
       <CommonStatusChip :status="summary.status" />
       <v-chip :title="labels.stats.tasks" :prepend-icon="mdiCheckAll">{{ summary.tasksDone }}/{{ summary.tasksTotal }}</v-chip>
       <v-chip :title="labels.stats.llmCalls" :prepend-icon="mdiMessageTextOutline">{{ summary.llmCalls }}</v-chip>
+      <v-chip :title="labels.stats.tokens" :prepend-icon="mdiCounter">{{ formatTokens(summary.tokens, summary.tokensEstimated) }}</v-chip>
       <v-chip :title="labels.stats.duration" :prepend-icon="mdiClockOutline">{{ formatDuration(summary.durationSeconds) }}</v-chip>
     </div>
   </v-list-item>

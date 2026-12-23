@@ -2,7 +2,7 @@
 import { mdiCompareHorizontal, mdiOpenInNew } from '@mdi/js'
 import type { RunRef, TaskSummary } from '#shared/types/run'
 import { runKey } from '#shared/utils/compare'
-import { formatDate, formatDuration } from '#shared/utils/format'
+import { formatDate, formatDuration, formatTokens } from '#shared/utils/format'
 import { labels } from '~/utils/labels'
 import { runPage } from '~/utils/runUrls'
 
@@ -13,6 +13,7 @@ const stats = computed(() => {
   return [
     [labels.stats.tasks, `${s.tasksDone}/${s.tasksTotal}`],
     [labels.stats.llmCalls, s.llmCalls],
+    [labels.stats.tokens, formatTokens(s.tokens, s.tokensEstimated)],
     [labels.stats.duration, formatDuration(s.durationSeconds)],
     [labels.stats.failedVerdicts, s.failedVerdicts],
     [labels.stats.rejectedWrites, s.rejectedWrites],

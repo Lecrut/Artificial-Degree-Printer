@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { mdiCheckDecagramOutline, mdiClockOutline, mdiMessageTextOutline, mdiPlaylistPlay, mdiSourceCommit } from '@mdi/js'
+import { mdiCheckDecagramOutline, mdiClockOutline, mdiCounter, mdiMessageTextOutline, mdiPlaylistPlay, mdiSourceCommit } from '@mdi/js'
+import { formatTokens } from '#shared/utils/format'
 import type { HistoryKpis } from '#shared/utils/historyStats'
 import { labels } from '~/utils/labels'
 
@@ -16,6 +17,7 @@ const tiles = computed(() => [
     color: 'success',
   },
   { icon: mdiMessageTextOutline, value: props.kpis.llmCalls, label: labels.history.kpi.llm, color: 'primary' },
+  { icon: mdiCounter, value: props.kpis.tokens || null, format: (n: number) => formatTokens(n, props.kpis.tokensEstimated), label: labels.history.kpi.tokens, color: 'primary' },
   { icon: mdiClockOutline, value: props.kpis.hours, format: (n: number) => `${n.toFixed(1)} h`, label: labels.history.kpi.hours, color: 'warning' },
 ])
 </script>

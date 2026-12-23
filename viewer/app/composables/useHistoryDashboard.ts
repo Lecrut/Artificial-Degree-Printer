@@ -26,10 +26,9 @@ export function useHistoryDashboard(commits: MaybeRefOrGetter<CommitSummary[]>) 
   const kpis = computed(() => historyKpis(filtered.value))
 
   const allTasks = computed(() => tasksOf(toValue(commits)))
-  // The trend follows the first task until the user picks another one.
-  const picked = ref<string | null>(null)
-  const trendTask = computed({ get: () => picked.value ?? allTasks.value[0] ?? '', set: (task: string) => { picked.value = task } })
-  const trendMetric = ref<TrendMetric>('tasksDone')
+  // No task picked: the trend shows every run.
+  const trendTask = ref<string | null>(null)
+  const trendMetric = ref<TrendMetric>('tokens')
   const points = computed(() => trend(filtered.value, trendTask.value, trendMetric.value))
 
   return {
