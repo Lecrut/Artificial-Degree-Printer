@@ -107,6 +107,11 @@ class Hypergraph:
         v = self.vertices[vertex]
         return [vertex.partition("#")[0], *v.files]
 
+    def planned_python(self) -> set[str]:
+        """The Python files of the plan (modules, their helpers, tests); the author's own code (`existing`) is not among them."""
+        own = {e.id.removeprefix("I:") for e in self.edges.values() if e.spec.get("existing")}
+        return {f for v in self.vertices if v not in own for f in self.files_of(v) if f.endswith(".py")}
+
     def tests_of(self, module: str) -> list[str]:
         """Test vertices of a module: the T members of its I bag."""
         edge = self.edges.get(f"I:{module}")

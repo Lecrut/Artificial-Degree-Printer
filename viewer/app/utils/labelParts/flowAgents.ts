@@ -78,6 +78,10 @@ export const flowAgents: Record<string, FlowText> = {
     label: 'author_feedback_triage',
     note: 'Po pauzie autora: umieszcza każdą jego uwagę w pracy — podrozdział do poprawy (pisarz), brak literatury albo metoda i kod (przeprojektowanie modułu). Nie ocenia, czy autor ma rację; niczego nie pomija. Poprawki wpisane przez autora w LaTeX-u idą do pisarza bez tego agenta.',
   },
+  author_request_critic: {
+    label: 'author_request_critic',
+    note: 'Tylko po poprawce tekstu, o którą prosił autor, gdy przeszła pozostałe sprawdzenia: ocenia, czy tekst robi teraz to, o co autor prosił. Nie ocenia, czy prośba jest słuszna. Gdy czegoś brakuje, mówi czego, i zadanie wraca do pisarza.',
+  },
   thesis_reviewer: {
     label: 'thesis_reviewer',
     note: 'Recenzja całej pracy po zbudowanym PDF: czyta pracę z wartościami wskaźników, jak promotor. Uwagi bez limitu: rozdział do poprawy (pisarz), brak literatury, nowy eksperyment albo zmiana metody (przeplanowanie modułu).',

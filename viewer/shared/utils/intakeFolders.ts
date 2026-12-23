@@ -1,8 +1,31 @@
-import type { IntakeFolder, IntakeReport } from '../types/experiment'
+import type { IntakeFolder, IntakeMark, IntakeReport, IntakeRole } from '../types/experiment'
 
-/** The folders the audit suggests leaving out (they have a sign of being noise): the author's choice starts from them. */
-export function suggestedFolders(report: IntakeReport | null | undefined): string[] {
-  return (report?.folders ?? []).filter(f => f.suggested).map(f => f.path)
+export const INTAKE_ROLES: IntakeRole[] = ['project', 'results', 'earlier_run', 'skip']
+
+/** The author's choice for the folders of their project: the ones left out and what the marked ones are. */
+export interface FolderChoice { exclude: string[], marks: Record<string, IntakeMark> }
+
+/** What the audit takes the folders for: the author's choice starts from it. The project itself needs no mark. */
+export function suggestedChoice(report: IntakeReport | null | undefined): FolderChoice {
+  const folders = report?.folders ?? []
+  return {
+    exclude: folders.filter(f => f.role === 'skip').map(f => f.path),
+    marks: Object.fromEntries(folders.flatMap(f => (f.role === 'results' || f.role === 'earlier_run' ? [[f.path, f.role]] : []))),
+  }
+}
+
+/** What a folder is now: left out with the folder that holds it, else the mark of the nearest marked folder. */
+export function roleOf(path: string, { exclude, marks }: FolderChoice): IntakeRole {
+  if (exclude.some(e => inside(path, e))) return 'skip'
+  const nearest = Object.keys(marks).filter(f => inside(path, f)).sort((a, b) => b.length - a.length)[0]
+  return nearest ? marks[nearest]! : 'project'
+}
+
+/** The choice after the author says what one folder is. */
+export function withRole({ exclude, marks }: FolderChoice, path: string, role: IntakeRole): FolderChoice {
+  const others = Object.fromEntries(Object.entries(marks).filter(([f]) => f !== path))
+  const kept = exclude.filter(e => e !== path)
+  return role === 'skip' ? { exclude: [...kept, path], marks: others } : { exclude: kept, marks: { ...others, [path]: role } }
 }
 
 const inside = (path: string, folder: string): boolean => path === folder || path.startsWith(`${folder}/`)

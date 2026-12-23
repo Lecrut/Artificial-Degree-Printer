@@ -124,11 +124,15 @@ def _module_diff(rel: str, planned: dict[str, Any], seen: dict[str, Any]) -> lis
 
 def _import_diff(rel: str, seen: dict[str, Any], h: Hypergraph, is_module: bool) -> list[Violation]:
     found: list[Violation] = []
+    # What the author's own code imported before the plan is no breach of the plan (22.12: an old `from parameters
+    # import ROUNDS`, meant for the file beside it, was held to the planned `parameters.py` and repaired to the end).
+    own = h.edges.get(f"I:{rel}")
+    before = own.spec.get("uses", {}) if own is not None and own.spec.get("existing") else {}
     for producer, names in seen.get("uses", {}).items():
         edge = h.edges.get(f"I:{producer}")
-        if edge is None:
+        if edge is None or edge.spec.get("existing"):  # the author's module: what it really defines is `check_import_contract`'s
             continue
-        outside = [n for n in names if n not in edge.spec.get("symbols", {}) and n != "*"]
+        outside = [n for n in names if n not in edge.spec.get("symbols", {}) and n != "*" and n not in before.get(producer, [])]
         if outside:
             found.append(Violation(
                 "IMPORT_OUTSIDE_SPEC",
@@ -146,7 +150,7 @@ def _test_diff(rel: str, seen: dict[str, Any], h: Hypergraph) -> list[Violation]
         for producer, cls, attr in seen.get("attrs_used", [])
         # only objects of a planned class: the result of a function (`mask = make_mask(); mask.shape`) is no API of
         # the plan (2026-11-21, 02: `get_ground_truth_mask.shape` rejected the tester four times)
-        if f"I:{producer}" in h.edges and h.edges[f"I:{producer}"].spec.get("symbols", {}).get(cls, {}).get("kind") == "class"
+        if f"I:{producer}" in h.edges and not h.edges[f"I:{producer}"].spec.get("existing") and h.edges[f"I:{producer}"].spec.get("symbols", {}).get(cls, {}).get("kind") == "class"
         and f"{cls}.{attr}" not in h.edges[f"I:{producer}"].spec.get("symbols", {})
     })
     if not outside:

@@ -7,13 +7,17 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from adk.orchestration.verification.code_audit import audit_findings
+from adk.orchestration.verification.code_audit import _usable_findings
 from adk.orchestration.verification.failure_kinds import _issue_category, error_signature
 from tests.support.planned_projects import set_plan_facts
 from tests.support.game_project import _planned
 
 _TEST = '"""Tests."""\nfrom game import play\n\n\ndef test_play() -> None:\n    assert play(4) == 1\n'
 _SOURCES = {"game.py": "def play(seed: int) -> int:\n    return 1\n", "tests/test_game.py": _TEST}
+
+
+def audit_findings(output: Any, module: str, sources: dict[str, str]) -> list[str]:
+    return [f["text"] for f in _usable_findings(output, module, sources)]
 
 
 def _finding(**kw: str) -> dict[str, str]:

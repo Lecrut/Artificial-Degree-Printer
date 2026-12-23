@@ -36,6 +36,8 @@ export const FLOW_EDGES: FlowEdge[] = [
   edge('seed_writer', 's_verify'),
   edge('s_verify', 'code_auditor'),
   edge('code_auditor', 'd_pass'),
+  edge('s_verify', 'author_request_critic'),
+  edge('author_request_critic', 'd_pass'),
   edge('d_pass', 'd_more', 'yes'),
   edge('d_pass', 's_fast', 'no'),
   edge('d_more', 'j_queue1', 'yes'),

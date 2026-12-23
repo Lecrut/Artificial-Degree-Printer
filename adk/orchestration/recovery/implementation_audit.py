@@ -174,18 +174,25 @@ class ImplementationAuditMixin:
         return self.state_dir / AUDIT_FILE
 
     def _implementation_audit(self, failed: list[str]) -> dict[str, Any]:
-        """The audit of every module of H now, saved in state/. Described files are reused while their fingerprint
-        holds; only a file that changed is described again."""
+        """The audit of the plan's modules and of the author's modules they use, saved in state/ (22.12: the author's whole
+        repository, 23 minutes and 700 thousand characters for the designer). Described files are reused while their
+        fingerprint holds; only a file that changed is described again."""
         h = self._project_h()
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         interfaces = planned_interfaces(h, blueprint)
         cards = audit_facts(h, self.workspace_dir, interfaces)
+        own = {rel for rel in cards if h.edges[f"I:{rel}"].spec.get("existing")}
+        used = {rel for name, card in cards.items() if name not in own for rel in card["uses"]}
+        cards = {rel: card for rel, card in cards.items() if rel not in own - used}
         before = read_json_state(self.implementation_audit_path) if self.implementation_audit_path.exists() else {}
         kept = before.get("files") if isinstance(before.get("files"), dict) else {}
         described = 0
         for rel, card in cards.items():
             if not card["implemented"] or not card.get("parses"):
                 card["behavior"] = {}
+                continue
+            if not card["functions"]:  # constants alone: the card says it all, and there is no function to describe
+                card["behavior"] = {"functions": {}, "matches_interface": None, "suspicious": []}
                 continue
             old = kept.get(rel) or {}
             if old.get("fingerprint") == card["fingerprint"] and old.get("behavior"):

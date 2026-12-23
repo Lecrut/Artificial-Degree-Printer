@@ -23,9 +23,12 @@ import re
 from pathlib import Path
 from typing import Any
 
+from adk.core.workspace_files import marked_results
 from adk.hypergraph.validate import code_violations
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.building.interface_view import interface_view
+from adk.orchestration.planning.author_code import ignores_project
+from adk.orchestration.planning.author_files import ignores_results, results_to_analyse
 from adk.orchestration.planning.existing_code import _with_existing
 from adk.orchestration.planning.literature import direction_paper
 from adk.orchestration.planning.outline import (
@@ -50,9 +53,13 @@ NEEDS_BUDGET = 2  # requests of a module for more from an accepted dependency, p
 ESCALATIONS = 1  # a module that cannot converge sends its evidence to the outline this many times
 
 _PLACE = re.compile(r"\[([^\]]+)\]")
-_MODULE_KEYS = ("user_prompt", "available_packages", "experiment_time_limit_s", "smoke_time_limit_s")
-_CRITIC_KEYS = ("available_packages", "experiment_time_limit_s", "smoke_time_limit_s")  # what the author is bound by, so the critic does not ask for what cannot be
+_MODULE_KEYS = ("user_prompt", "available_packages", "experiment_time_limit_s", "smoke_time_limit_s", "existing_results")
+_CRITIC_KEYS = ("available_packages", "experiment_time_limit_s", "smoke_time_limit_s", "existing_results")  # what the author is bound by, so the critic does not ask for what cannot be
 _CONTEXT_FULL = "maximum context length"  # the provider's refusal of a prompt over the model's window (cabbage, 20.12)
+
+
+def _taken(payload: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
+    return {k: payload[k] for k in keys if payload.get(k) is not None}
 
 
 def _route(findings: list[str], files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
@@ -133,7 +140,7 @@ class PlanStagesMixin:
             code = code_violations(
                 interfaces, outline["entrypoint"], outline["plots"], outline["academic_blueprint"].get("metrics"),
                 hypothesis_methods(outline["academic_blueprint"].get("hypothesis")),
-                kept={r for r in existing if interfaces.get(r) == existing[r]},
+                kept={r for r in existing if interfaces.get(r) == existing[r]}, own=existing,
             )[1]
             # A setting no module reads sends its module back like a critic's finding, but never rejects a plan that can
             # run: after FINAL_ROUNDS a code finding would (03 of 12.12 lost its whole run that way).
@@ -211,10 +218,14 @@ class PlanStagesMixin:
                     "user_prompt": plan_payload.get("user_prompt", ""), "outline": outline_view(candidate),
                     "structure": {**structure_facts(candidate), **section_facts(candidate, plan_payload.get("thesis_type"))},
                     "existing_files": sorted(existing), "review_history": history,
-                    **{k: plan_payload.get(k) for k in _CRITIC_KEYS},
+                    **_taken(plan_payload, _CRITIC_KEYS),
+                    **({"author_project": plan_payload["author_project"]} if plan_payload.get("author_project") else {}),
                     **({"literature": plan_payload["literature"]} if plan_payload.get("literature") else {}),  # judges the baseline
                 }, plan_targets(module_files(candidate)))
-                critic = verdict[0] if verdict else []
+                # A plan beside the author's project is one objection more, and like the critic's never rejects the run.
+                ignored = ignores_project(candidate, existing, self._author_items())
+                unread = ignores_results(candidate, results_to_analyse(self.workspace_dir))
+                critic = [*(o for o in (ignored, unread) if o), *(verdict[0] if verdict else [])]
                 if critic:
                     critic_left -= 1
                     history.append({"round": attempt, "blockers": critic})
@@ -307,7 +318,7 @@ class PlanStagesMixin:
         warned: list[str] = []  # the critic's last non-blocking notes: kept with the plan for the arbiter (§LXVII.9 N3)
         for attempt in range(1, MODULE_ROUNDS + 1):
             answer = self._call_planning_agent(self.agents_dir / "planning" / "plan_module.md", {
-                **{k: plan_payload.get(k) for k in _MODULE_KEYS}, "outline": outline_view(outline), "module": entry,
+                **_taken(plan_payload, _MODULE_KEYS), "outline": outline_view(outline), "module": entry,
                 "dependencies": deps, "consumers": consumers,
                 **({"previous_sketch": source_to_sketch(source)} if source else {}), **({"feedback": fb} if fb else {}),
             }, model_tier=select_planning_tier("plan_module", attempt=attempt, has_feedback=bool(fb)))
@@ -328,7 +339,7 @@ class PlanStagesMixin:
                 verdict = self._critic_review("module_critic_guard.md", {
                     "user_prompt": plan_payload.get("user_prompt", ""), "outline": outline_view(outline), "module": entry,
                     "source": source, "dependencies": deps, "consumers": consumers,
-                    **{k: plan_payload.get(k) for k in _CRITIC_KEYS},
+                    **_taken(plan_payload, _CRITIC_KEYS),
                 }, {rel, Path(rel).name})
                 critic = verdict[0] if verdict else []
                 warned = verdict[1] if verdict else warned
@@ -366,12 +377,12 @@ class PlanStagesMixin:
         # Findings about other modules (e.g. the entrypoint's module not designed yet) belong to their own stage.
         specs, found = code_violations(
             subset, outline["entrypoint"], outline["plots"], outline["academic_blueprint"].get("metrics"),
-            hypothesis_methods(outline["academic_blueprint"].get("hypothesis")),
+            hypothesis_methods(outline["academic_blueprint"].get("hypothesis")), own=existing,
         )
         # An unread setting is judged at fusion: its readers may not be designed yet.
         problems = [str(v) for v in found if (v.culprit or v.vertex) == rel and v.rule != "SETTING_UNREAD"]
         if rel == str(outline["academic_blueprint"].get("parameters") or "").strip() and source != existing.get(rel):
-            problems += factor_problems(source)  # the design of the experiment (§LXXIII.7)
+            problems += factor_problems(source, bool(marked_results(self.workspace_dir)))  # the design of the experiment (§LXXIII.7)
         symbols = specs.get(rel, {}).get("symbols", {})
         if rel in specs:
             missing = [n for p in module_entry(outline, rel)["provides"] if (n := provided_name(p)) and declarable(n, symbols) not in symbols]

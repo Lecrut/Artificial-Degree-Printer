@@ -315,3 +315,12 @@ def test_the_files_of_a_harness_bug_are_paths_not_the_head_of_a_traceback(tmp_pa
     orch, _h = _planned(tmp_path)
     signature = "Traceback (most recent call last):\n  File <id>, line #, in <module>\n  File tictactoe/qlearning.py, line #, in update\nTypeError: x"
     assert orch._report_harness_bug(signature, "D2_3")["files_in_error"] == ["tictactoe/qlearning.py"]
+
+
+def test_an_old_table_of_the_author_is_not_judged_as_the_results(tmp_path: Path):
+    """22.12: a zero in a CSV the author brought failed the new experiment as one that measures nothing."""
+    header = "method,metric,value,std_dev,n_runs\n"
+    (tmp_path / "results.csv").write_text(f"{header}adk,pass_rate,0.9,0.1,5\n", encoding="utf-8")
+    (tmp_path / "old").mkdir()
+    (tmp_path / "old" / "runs.csv").write_text(f"{header}x,errors,0,0,5\n", encoding="utf-8")
+    assert _degenerate_metrics(tmp_path) == []

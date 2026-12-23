@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from adk.tools.building.author_thesis import MIN_WORDS, outline_of, written_sections
-from adk.core.workspace_files import is_test_file
+from adk.core.workspace_files import PROJECT, folder_marks, is_test_file, mark_of
 from adk.hypergraph.build import spec_from_stub
 from adk.hypergraph.model import Edge, Hypergraph, Vertex, module_import_path
 
@@ -31,9 +31,10 @@ def existing_modules(workspace: Path, known: set[str]) -> dict[str, tuple[str, s
     """`{rel: (source, first line of its docstring)}` of the workspace's modules outside `known` (tests, tool folders,
     files that do not parse and empty ones left out)."""
     found: dict[str, tuple[str, str]] = {}
+    marks = folder_marks(workspace)
     for path in sorted(workspace.rglob("*.py")) if workspace.is_dir() else []:
         rel = path.relative_to(workspace).as_posix()
-        if rel in known or is_test_file(rel) or SKIP_PARTS & set(Path(rel).parts):
+        if rel in known or is_test_file(rel) or mark_of(rel, marks) != PROJECT or SKIP_PARTS & set(Path(rel).parts):
             continue
         source = path.read_text(encoding="utf-8", errors="replace")
         try:

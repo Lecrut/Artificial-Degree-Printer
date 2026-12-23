@@ -149,6 +149,13 @@ IMPORT_HINT = " -- add the import line `{}` at the top of the file"  # D2: the o
 EXPERIMENT_NO_RESULTS = "The experiment did not produce results.csv: the entrypoint must compute the declared metrics and write them to results.csv in the workspace root"
 
 
+FIGURES_BROKEN = "The figures function ended without an error, but it drew no valid image"
+
+
+def figures_broken(files: list[str]) -> str:
+    return f"{FIGURES_BROKEN}: {', '.join(files)}. Save every figure with matplotlib's `savefig`, under a name with the extension of its format."
+
+
 def experiment_metrics_missing(missing: list[str]) -> str:
     what = f"no row for the declared metric(s) {', '.join(missing)}" if missing else "no rows"
     return (
@@ -604,6 +611,24 @@ def outline_baseline_source(source: str, keys: list[str]) -> str:
     )
 
 
+def outline_ignores_project(modules: int) -> str:
+    return (
+        f"OUTLINE [modules]: the author brought a working project ({modules} modules, `author_project` and `existing_files`) and no "
+        "module of the outline is one of theirs, imports one or names one of their files: the plan simulates beside the "
+        "project instead of examining it. Build the experiment on it: put their modules it runs in `depends_on` (or list "
+        "them under their own path), and name in the `purpose` the paths of their result files it reads."
+    )
+
+
+def outline_ignores_results(files: list[str]) -> str:
+    return (
+        f"OUTLINE [modules]: the author marked these files as the results of this work ({', '.join(files)}; all in "
+        "`existing_results`) and no module's `purpose` names one of them: the plan would measure again what is already "
+        "measured. Plan an experiment that loads and compares them: name in the `purpose` of the module that loads them "
+        "the paths it reads."
+    )
+
+
 def outline_not_the_direction(source: str, key: str) -> str:
     return (
         f"OUTLINE [academic_blueprint.baseline_source]: the chosen direction of the work (`research_direction`) builds on "
@@ -982,7 +1007,8 @@ def redesign_task_constant(field: str) -> str:
     return (
         f"REVISION [academic_blueprint.{field}]: a fixed part of the task — the topic, the claim, the compared methods and "
         "the metrics stay as planned whatever the results; copy it unchanged. A hypothesis the results do not confirm is a "
-        "valid result of the thesis, not a reason to change the question."
+        "valid result of the thesis, not a reason to change the question. Only the author may ask for another: then quote "
+        "their words from `author_notes` in `revision.asked_by_author` under this field."
     )
 
 
@@ -1017,6 +1043,17 @@ def author_decisions(answers: list[tuple[str, str]]) -> str:
     """The author's answers to the interviewer's questions, appended to the topic the planner reads."""
     lines = "\n".join(f"- {question} -> {choice}" for question, choice in answers)
     return f"\n\nDecisions of the thesis author (answers to questions before planning; follow them):\n{lines}"
+
+
+def author_marks(marks: dict[str, str]) -> str:
+    """What the author said the folders of their project are, for the topic every agent reads."""
+    meaning = {
+        "project": "the project itself: the code the thesis is about",
+        "results": "results, measured already: read and compare them, never measure them again; code in them is not the project's",
+        "earlier_run": "earlier runs: old outputs, their code is not the project's",
+    }
+    lines = [f"  - {text}: {', '.join(f'{f}/' for f, m in sorted(marks.items()) if m == mark)}" for mark, text in meaning.items() if mark in marks.values()]
+    return "- what the author says the folders are (the nearest named folder decides):\n" + "\n".join(lines)
 
 
 def author_results(found: list[str]) -> str:

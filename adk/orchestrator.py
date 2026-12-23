@@ -35,6 +35,7 @@ from adk.orchestration.verification.step import VerificationMixin
 from adk.orchestration.verification.factual_audit import FactualAuditMixin
 from adk.orchestration.recovery.replan import FragmentReplanMixin
 from adk.orchestration.recovery.implementation_audit import ImplementationAuditMixin
+from adk.orchestration.planning.author_code import AuthorCodeMixin
 from adk.orchestration.planning.author_files import AuthorFilesMixin
 from adk.orchestration.recovery.redesign import RedesignMixin
 from adk.orchestration.evolution.evolution import EvolutionMixin
@@ -76,6 +77,7 @@ class NeuroSymbolicOrchestrator(
     RecoveryMixin,
     FragmentReplanMixin,
     ImplementationAuditMixin,
+    AuthorCodeMixin,
     AuthorFilesMixin,
     RedesignMixin,
     RoutingMixin,

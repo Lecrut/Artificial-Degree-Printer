@@ -7,6 +7,7 @@ round until it understands what the author wants, and at the promotor gates duri
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ from adk.core.human import ask_human
 from adk.core.language import LANGUAGES
 from adk.core.llm import call_agent
 from adk.core.models import read_json_state
-from adk.core.workspace_files import read_json_or
+from adk.core.workspace_files import MARKS, MARKS_FILE, RESULTS, mark_of, read_json_or
 from adk.orchestration.agent_texts import author_decisions
 from adk.tools.building.template_manager import parse_template_flag
 
@@ -44,9 +45,13 @@ def experiment_spec(name: str, root: Path = EXPERIMENTS_DIR) -> BenchmarkTaskSpe
         excluded = [str(e) for e in definition.get("exclude") or [] if isinstance(e, str)]  # folders the author left out (§LXXVII)
         # The LaTeX thesis the author said is theirs to continue; none chosen, none continued (§LXXVIII).
         thesis = definition["author_thesis"] if isinstance(definition.get("author_thesis"), str) else None
-        report = (None if excluded or thesis else read_json_or(project.parent / REPORT_FILE, None)) or audit(project, excluded, thesis)
-        files = workspace_files(project, excluded, thesis)
-        copies = large_data_files(project, excluded)
+        marks = {str(f).rstrip("/"): str(m) for f, m in (definition.get("marks") or {}).items() if m in MARKS}  # what the folders are, by the author
+        report = (None if excluded or thesis or marks else read_json_or(project.parent / REPORT_FILE, None)) or audit(project, excluded, thesis, marks)
+        files = workspace_files(project, excluded, thesis, marks)
+        copies = large_data_files(project, excluded, marks)
+        if files and marks:
+            measured = sorted(rel for rel in report["files"]["data"] if mark_of(rel, marks) == RESULTS)
+            files[MARKS_FILE] = json.dumps({"folders": marks, "results": measured}, ensure_ascii=False, indent=1)
         prompt += author_material(project, report)
     return BenchmarkTaskSpec(
         task_id=name,
@@ -57,7 +62,6 @@ def experiment_spec(name: str, root: Path = EXPERIMENTS_DIR) -> BenchmarkTaskSpe
         prompt=prompt,
         thesis_type=thesis_type or "inzynierska",
         template_name=template,
-        task_type="evolution" if files else "greenfield",
         initial_workspace_files=files,
         initial_workspace_copies=copies,
         language=str(definition.get("language")) if definition.get("language") in LANGUAGES else "",

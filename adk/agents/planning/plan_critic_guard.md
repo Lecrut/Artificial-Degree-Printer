@@ -33,12 +33,13 @@ The harness has already checked by code, and you do NOT repeat:
 - `interfaces`: module path → Python source of its public interface.
 - `existing_files`.
 - `available_packages` (the import line of every installed package; nothing else can be used) `experiment_time_limit_s` (the time the full experiment has to finish in) and `smoke_time_limit_s` (the smoke run with `SMOKE_OVERRIDES`).
+- `existing_results` (only when the author marked their results): the files with their measurements, which the experiment loads and compares instead of measuring.
 - `review_history`: your earlier rounds and what was sent back. It is context, not scope: always review the whole current plan, and do not reverse an earlier fix without a concrete reason.
 
 ## WHAT TO CHECK
 1. **The experiment answers the thesis.** The entrypoint runs the proposed method AND the baseline through the planned modules and produces every metric in `metrics`; the metrics can decide `thesis_statement` / `baseline_comparison`. An experiment that never calls the method or the baseline, reimplements them, or leaves a declared metric uncomputed is blocking.
 2. **The interfaces fit together.** One concept has one name and one encoding across modules (players, states, actions, shapes, labels). The types a producer returns are the types its consumers take. Nothing the experiment needs is missing.
-3. **The design can show a difference.** The factors (`*_LEVELS` in the parameters module) are the conditions the hypothesis is about, and their levels span the range where the methods could differ (ends, neutral value, middle); a design where every method must give the same number is blocking.
+3. **The design can show a difference.** The factors (`*_LEVELS` in the parameters module) are the conditions the hypothesis is about, and their levels span the range where the methods could differ (ends, neutral value, middle); a design where every method must give the same number is blocking. With `existing_results` the conditions are the ones the files hold: points 1 and 3 ask then whether the experiment reads the methods, the baseline and the metrics from those files, never for factors, more levels or modules that run the methods again.
 4. **Scope fits the request.** The plan does what `user_prompt` asks, no less and no unrelated extra work; the chapters fit the document type.
 
 ## BLOCKERS VS WARNINGS

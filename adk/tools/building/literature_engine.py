@@ -301,8 +301,8 @@ def search_arxiv_only(
                     req = urllib.request.Request(url, headers={"User-Agent": "Artificial-Degree-Printer-ADK/2.0"})
                     with urllib.request.urlopen(req, timeout=timeout) as resp:
                         _ARXIV_CACHE[url] = _parse_arxiv_atom_xml(resp.read(), stage=stage)
-                except Exception:
-                    _ARXIV_CACHE[url] = []
+                except Exception:  # not kept: the next query may find arXiv back
+                    continue
             cards = [dict(card) for card in _ARXIV_CACHE[url] if card.get("eprint")]
             if cards:
                 seen: dict[str, int] = {}

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from adk.orchestration.agent_texts import FIGURES_BROKEN
 from adk.orchestration.building.plan_facts import plan_setting
 from adk.core.models import read_json_state
 from adk.core.workspace_files import is_test_file
@@ -74,12 +75,15 @@ class VerdictMixin:
             if failed_file is None and self._last_experiment_error and governs_results:
                 # A run over the limit is not where its stack stood when the limit came: the workload is set in the
                 # parameters module (02 of 7.12: the module in the stack got "cut by 10x" and capped it with `_LOCAL`).
-                parameters = ""
+                # A broken figure leaves no traceback: the figures module drew it (the mock of an own project, 22.12).
+                module = ""
                 if self._last_experiment_error.startswith(EXPERIMENT_TIMED_OUT) and self.blueprint_path.exists():
                     blueprint = read_json_state(self.blueprint_path)
-                    parameters = str(plan_setting(h, blueprint, "parameters"))
-                in_workspace = parameters and (self.workspace_dir / parameters).is_file()
-                failed_file = parameters if in_workspace else _traceback_culprit(self._last_experiment_error, self.workspace_dir)
+                    module = str(plan_setting(h, blueprint, "parameters"))
+                elif self._last_experiment_error.startswith(FIGURES_BROKEN) and h is not None:
+                    module = h.plots() or ""
+                in_workspace = module and (self.workspace_dir / module).is_file()
+                failed_file = module if in_workspace else _traceback_culprit(self._last_experiment_error, self.workspace_dir)
                 # What the linter finds in the task's own file comes first: the run of the experiment may be failing in a
                 # neighbour because of this very file (§XXXVII.3: nine `F821` in `experiment.py` hid behind a `TypeError`
                 # in `trainer.py` and the repair went there).

@@ -87,19 +87,27 @@ class LiteratureStageMixin:
 
     def _literature_stage(
         self, user_prompt: str, papers: list[dict[str, Any]], bounds: dict[str, Any], author_measures: list[str] | None = None,
+        author_project: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         """`{papers, state_of_the_art, directions, direction}`: the papers on the topic and what the researchers made of
         them; only `{papers}` when there is nothing to review or the review gave nothing code stands behind.
         `bounds`: what a direction must fit (`available_packages`, `experiment_time_limit_s`). `author_measures`: what
-        the author's files let the work measure (`author_files.measures_view`), for the discoverer only."""
+        the author's files let the work measure (`author_files.measures_view`), for the discoverer only. `author_project`: what their code does,
+        for both researchers. A topic arXiv knows nothing by its words (a Polish title, 22.12: no experiment ever had a
+        paper) is searched by the researcher's own English queries."""
+        agents = self.agents_dir / "planning"
+        project = {"author_project": author_project} if author_project else {}
+        if not papers and self.include_docs:
+            asked = reviewed(self._literature_answer(agents / "background_researcher.md", {"user_prompt": user_prompt, "papers": [], **project}), [])[2]
+            papers = more_papers(asked, [])
+            self.logger.log_event("LITERATURE_SEARCHED_AGAIN", queries=asked, papers=len(papers))
         if not papers:
             return {"papers": papers}
-        agents = self.agents_dir / "planning"
-        entries, off, queries = reviewed(self._literature_answer(agents / "background_researcher.md", {"user_prompt": user_prompt, "papers": _cards(papers)}), papers)
+        entries, off, queries = reviewed(self._literature_answer(agents / "background_researcher.md", {"user_prompt": user_prompt, "papers": _cards(papers), **project}), papers)
         added = more_papers(queries, papers) if queries else []
         if added:
             papers = papers + added
-            payload = {"user_prompt": user_prompt, "papers": _cards(papers), "previous_review": entries}
+            payload = {"user_prompt": user_prompt, "papers": _cards(papers), "previous_review": entries, **project}
             entries, off, _ = reviewed(self._literature_answer(agents / "background_researcher.md", payload), papers)
         if not entries:
             self.logger.log_event("LITERATURE_REVIEW_EMPTY", papers=len(papers), queries=queries)
@@ -107,7 +115,7 @@ class LiteratureStageMixin:
         kept = [p for p in papers if p.get("key") not in off]
         titles = {str(p["key"]): {"title": p.get("title"), "year": p.get("year")} for p in kept}
         state = [{**titles.get(e["key"], {}), **e} for e in entries]
-        payload = {"user_prompt": user_prompt, "state_of_the_art": state, **bounds, **({"author_measures": author_measures} if author_measures else {})}
+        payload = {"user_prompt": user_prompt, "state_of_the_art": state, **bounds, **project, **({"author_measures": author_measures} if author_measures else {})}
         directions = directions_of(
             self._literature_answer(agents / "discoverer_researcher.md", payload), {e["key"] for e in entries}, author_measures,
         )

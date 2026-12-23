@@ -5,13 +5,14 @@ the same thing, otherwise the harness would build on a guess."""
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from pathlib import PurePosixPath
 from typing import Any
 
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.planning.outline import changed_modules
 from adk.orchestration.run.routing import _canonical_path
-from adk.tools.verification.hypothesis import changed_constants
+from adk.tools.verification.hypothesis import TASK_CONSTANTS, changed_constants
 
 STATUSES = ("keep", "change", "new", "remove")
 # A reason that orders work: the change verb leads it, or follows "must / should / needs to".
@@ -53,6 +54,19 @@ def decisions_of(output: Any) -> dict[str, dict[str, str]]:
     return found
 
 
+_QUOTE_CHARS = 12  # a shorter "quote" is a word any note holds
+
+
+def asked_by_author(output: Any, notes: list[str]) -> dict[str, str]:
+    """`{field: the author's words}` of `revision.asked_by_author`: the task constants the designer changes because the
+    author asked for it. A quote that is not in their notes counts for nothing, so results never reframe the question."""
+    revision = output.get("revision") if isinstance(output, dict) else None
+    raw = revision.get("asked_by_author") if isinstance(revision, dict) else None
+    said = " ".join(" ".join(notes).lower().split())
+    quotes = {str(k).removeprefix("academic_blueprint."): " ".join(str(v).lower().split()) for k, v in (raw.items() if isinstance(raw, dict) else [])}
+    return {k: q for k, q in quotes.items() if k in TASK_CONSTANTS and len(q) >= _QUOTE_CHARS and q in said}
+
+
 def diagnosis_of(output: Any) -> dict[str, dict[str, str]]:
     """`file -> {cause, why}` for the failed files: where the designer finds the cause (kept for the log and the viewer)."""
     revision = output.get("revision") if isinstance(output, dict) else None
@@ -91,8 +105,10 @@ def settled_decisions(
 
 def revision_violations(
     old: dict[str, Any], new: dict[str, Any], decisions: dict[str, dict[str, str]], workspace_files: set[str],
+    asked: Collection[str] = (),
 ) -> list[str]:
-    """Every way the statuses and the revised outline disagree, and an empty revision (each once)."""
+    """Every way the statuses and the revised outline disagree, and an empty revision (each once). `asked`: the
+    task constants the author wants changed (`asked_by_author`)."""
     before, after = {m["file"] for m in old["modules"]}, {m["file"] for m in new["modules"]}
     changed, removed = changed_modules(old, new)
     found: list[str] = []
@@ -114,8 +130,8 @@ def revision_violations(
             found.append(texts.redesign_keep_changed(rel))
     found += [texts.redesign_name_taken(rel) for rel in sorted(after - before) if rel in workspace_files]
     found += _kept_but_involved(decisions)
-    # F6 (§LVII.6): a redesign fixes the design of the code, never the research question it answers.
-    found += [texts.redesign_task_constant(k) for k in changed_constants(old.get("academic_blueprint") or {}, new.get("academic_blueprint") or {})]
+    # F6 (§LVII.6): a redesign fixes the design of the code, never the research question it answers; only the author may.
+    found += [texts.redesign_task_constant(k) for k in changed_constants(old.get("academic_blueprint") or {}, new.get("academic_blueprint") or {}) if k not in asked]
     redesigned = {rel for rel, d in decisions.items() if d.get("status") in ("change", "new", "remove")}
     if not (changed or removed or redesigned) and not found:
         found.append(texts.REDESIGN_NOTHING_CHANGES)

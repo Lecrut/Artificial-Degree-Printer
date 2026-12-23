@@ -337,6 +337,15 @@ class SimulatedAgents:
                     " Success: the proposed method beats the baseline on every declared metric."
                 )
                 fixed["academic_blueprint"] = blueprint
+            if any("author_project" in str(f) for f in payload.get("feedback") or []):
+                self._flaw("planner_ignores_project")  # the plan beside the author's project (22.12): now it uses their code
+                entry = str(fixed.get("entrypoint") or "").partition(":")[0]
+                theirs = getattr(self.rp, "AUTHOR_MODULES", [])
+                fixed["modules"] = [{**m, "depends_on": [*m["depends_on"], *theirs]} if m["file"] == entry else m for m in fixed["modules"]]
+            if any("existing_results" in str(f) for f in payload.get("feedback") or []):
+                self._flaw("planner_ignores_results")  # it planned to measure again what the author marked as measured
+                entry, read = str(fixed.get("entrypoint") or "").partition(":")[0], payload["existing_results"][0]
+                fixed["modules"] = [{**m, "purpose": f"{m['purpose']} Reads {read}."} if m["file"] == entry else m for m in fixed["modules"]]
             return fixed
         outline = outline_from_plan(self._plan(payload))
         if self._flaw("outline_promises_with_keywords"):
@@ -365,6 +374,8 @@ class SimulatedAgents:
     def _described(self, payload: dict[str, Any]) -> dict[str, Any]:
         """The auditor: every function of the card does what its signature says."""
         card = payload.get("card") or {}
+        if str(payload.get("file")).endswith("*.py"):  # a package of the author's code, read before the plan
+            return {"role": "code", "summary": f"Simulated: {card.get('files')} module(s) of the author.", "measures": [{"what": "result of one run", "how": "countable"}]}
         if "files" in card and "functions" not in card:  # a file of the author that is no code
             return {"role": "parameters" if str(payload.get("file")).endswith(".json") else "documentation", "summary": f"Holds {card.get('files')} file(s): {card.get('shape') or 'text'}."}
         functions = card.get("functions") or []
@@ -451,14 +462,14 @@ class SimulatedAgents:
     # --- building -----------------------------------------------------------------------------------------------
 
     def _state_of_the_art(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Every paper on the topic, with the first of its claims; no extra searches."""
+        """Every paper on the topic, with the first of its claims; its own searches only when the harness found nothing."""
         return {
             "state_of_the_art": [
                 {"key": p["key"], "approach": str(p.get("methodology") or p.get("title") or ""), "evaluated_on": str(p.get("dataset") or ""),
                  "reported": [c["id"] for c in (p.get("claims") or [])[:1]], "limits": str(p.get("limitation") or "")}
                 for p in payload.get("papers") or [] if p.get("key")
             ],
-            "off_topic": [], "more_queries": [],
+            "off_topic": [], "more_queries": [] if payload.get("papers") else ["tabular q-learning games"],
         }
 
     def _directions(self, payload: dict[str, Any]) -> dict[str, Any]:

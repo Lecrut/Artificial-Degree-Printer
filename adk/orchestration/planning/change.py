@@ -12,6 +12,7 @@ from typing import Any
 
 from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.models import read_json_state
+from adk.core.workspace_files import marked_results
 from adk.orchestration import agent_texts as texts
 from adk.hypergraph import code_violations, save
 from adk.hypergraph.build import spec_from_stub
@@ -264,7 +265,7 @@ class PlanChangeMixin:
         # 12.12: `math.sqrt(2.0)` in the benchmark's `core.py` would refuse every amendment of any module).
         violations = [str(v) for v in code_violations(
             candidate, str(blueprint.get("entrypoint") or ""), str(blueprint.get("plots") or ""), blueprint.get("metrics"),
-            hypothesis_methods(blueprint.get("hypothesis")), kept=set(candidate) - {module},
+            hypothesis_methods(blueprint.get("hypothesis")), kept=set(candidate) - {module}, own=self._author_sources(),
         )[1] if v.rule != "SETTING_UNREAD"]  # a plan-wide finding: the fusion of the plan judges it
         modules = {module_import_path(e.id.removeprefix("I:")): e.id.removeprefix("I:") for e in h.edges.values() if e.type == "I"}
         try:
@@ -278,7 +279,7 @@ class PlanChangeMixin:
             if name not in new["symbols"] and name != "*"
         ]
         if module == str(blueprint.get("parameters") or ""):
-            violations += factor_problems(source)  # an amendment keeps the design checkable (§LXXIII.7)
+            violations += factor_problems(source, bool(marked_results(self.workspace_dir)))  # an amendment keeps the design checkable (§LXXIII.7)
         if violations:
             return violations
         edge = h.edges[f"I:{module}"]

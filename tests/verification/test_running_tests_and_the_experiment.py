@@ -215,3 +215,23 @@ def test_a_clean_run_whose_results_lack_a_declared_metric_measured_nothing(tmp_p
             assert expected in orch._last_experiment_error and '"DATA_FAILED"' in events and '"DATA_PRODUCED"' not in events
         else:
             assert orch._last_experiment_error == "" and '"DATA_FAILED"' not in events
+
+
+def test_a_module_of_the_plan_is_checked_in_a_benchmarks_folder_too(tmp_path: Path):
+    """22.12: a module with a syntax error passed under `benchmarks/` and failed anywhere else."""
+    from adk.hypergraph.model import Edge, Hypergraph, Vertex
+
+    (tmp_path / "benchmarks").mkdir()
+    for name in ("planned.py", "old.py"):
+        (tmp_path / "benchmarks" / name).write_text("def f(:\n", encoding="utf-8")
+    planned, old = "benchmarks/planned.py", "benchmarks/old.py"
+    res = run_isolated_tests(tmp_path, verification_dir=tmp_path / "none", scope={"files": [planned], "tests": []})
+    assert res["status"] == "FAIL" and "planned.py" in res["errors"][0]
+
+    h = Hypergraph({}, {})
+    for rel, spec in ((planned, {}), (old, {"existing": True})):
+        h.vertices[rel] = Vertex(rel, "code", None, "impl")
+        h.edges[f"I:{rel}"] = Edge(f"I:{rel}", "I", {rel: "P"}, spec)
+    assert h.planned_python() == {planned}
+    syntax = [e for e in run_isolated_tests(tmp_path, verification_dir=tmp_path / "none", planned=h.planned_python())["errors"] if e.startswith("Syntax error")]
+    assert len(syntax) == 1 and "planned.py" in syntax[0]  # the author's old copy stays out of the final gate
