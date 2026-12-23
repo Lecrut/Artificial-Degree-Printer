@@ -34,6 +34,7 @@ export const compareLabels = {
     smlMinutes: 'w tym SML',
     lrmMinutes: 'w tym LRM',
     secondsPerCall: 'średnio na wywołanie',
+    tokens: 'suma tokenów',
     promptTokens: '≈ tokeny wejścia',
     failedVerdicts: 'porażki weryfikacji',
     rejectedWrites: 'odrzucone zapisy',

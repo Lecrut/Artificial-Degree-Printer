@@ -1,6 +1,6 @@
 import type { ComparedRun, RunProfile } from '#shared/types/compare'
 import { CHARS_PER_TOKEN } from '#shared/utils/compare'
-import { formatDuration } from '#shared/utils/format'
+import { formatDuration, formatTokens } from '#shared/utils/format'
 import { labels } from './labels'
 
 export interface MetricRow {
@@ -32,6 +32,7 @@ export const METRIC_ROWS: MetricRow[] = [
   { label: rows.smlMinutes, value: p => p.tierSeconds.SML ?? 0, format: minutes, better: 'lower', needsEvents: true },
   { label: rows.lrmMinutes, value: p => p.tierSeconds.LRM ?? 0, format: minutes, better: 'lower', needsEvents: true },
   { label: rows.secondsPerCall, value: p => (p.summary.llmCalls ? p.llmSeconds / p.summary.llmCalls : null), format: v => `${v.toFixed(1)} s`, better: 'lower', needsEvents: true },
+  { label: rows.tokens, value: p => p.summary.tokens, format: v => formatTokens(v), better: 'lower', needsEvents: true },
   { label: rows.promptTokens, value: p => (p.promptChars ? p.promptChars / CHARS_PER_TOKEN : null), format: thousands, better: 'lower', needsEvents: true },
   { label: rows.failedVerdicts, value: p => p.summary.failedVerdicts, format: integer, better: 'lower', needsEvents: true },
   { label: rows.rejectedWrites, value: p => p.summary.rejectedWrites, format: integer, better: 'lower', needsEvents: true },

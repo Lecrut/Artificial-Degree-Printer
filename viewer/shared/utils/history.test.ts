@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { CommitSummary, TaskSummary } from '../types/run'
 import { entriesForCommit, parseAudit } from './audit'
 import { changelogDays } from './changelogDays'
-import { changedTasks, filterHistory, historyKpis, shownTasks, trend } from './historyStats'
+import { changedTasks, distinctRuns, filterHistory, historyKpis, shownTasks, trend } from './historyStats'
 
 const AUDIT = [
   '# Audyt VII — 2026-11-17: przebieg na żywo', 'wstęp',
@@ -13,7 +13,7 @@ const AUDIT = [
 
 const task = (name: string, status: string, done: number): TaskSummary => ({
   task: name, status, title: null, started: null, ended: null, durationSeconds: 3600, tasksTotal: 10, tasksDone: done,
-  llmCalls: 100, failedVerdicts: 1, rejectedWrites: 0, planVersions: 1, replans: 0,
+  llmCalls: 100, tokens: 1_200_000, tokensEstimated: false, failedVerdicts: 1, rejectedWrites: 0, planVersions: 1, replans: 0,
 })
 const commit = (sha: string, date: string, tasks: TaskSummary[]): CommitSummary => ({ sha, short: sha, date, message: sha, tasks })
 const HISTORY = [
@@ -36,7 +36,7 @@ describe('audit and history', () => {
     const recent = filterHistory(HISTORY, { from: '2026-11-17', to: null, tasks: ['01_rl'], statuses: [] })
     expect(recent.map(c => c.sha)).toEqual(['c', 'b'])
     expect(recent.every(c => c.tasks.every(t => t.task === '01_rl'))).toBe(true)
-    expect(historyKpis(recent)).toEqual({ commits: 2, runs: 2, completed: 1, llmCalls: 200, hours: 2 })
+    expect(historyKpis(recent)).toEqual({ commits: 2, runs: 2, completed: 1, llmCalls: 200, tokens: 2_400_000, tokensEstimated: false, hours: 2 })
     expect(filterHistory(HISTORY, { from: null, to: null, tasks: [], statuses: ['CRASHED'] }).map(c => c.sha)).toEqual(['c'])
   })
 
@@ -45,6 +45,18 @@ describe('audit and history', () => {
     expect(trend(HISTORY, '01_rl', 'tasksDone')[0]).toHaveProperty('sha')
     const days = changelogDays({ entries: parseAudit(AUDIT), commits: [] }, 'zrobione')
     expect(days.map(d => [d.day, d.entries.length])).toEqual([['2026-11-18', 1]])
+  })
+
+  it('shows every run once without a task: copies in later commits and a resumed run do not count again', () => {
+    const run = (name: string, started: string, done: number) => ({ ...task(name, 'COMPLETED', done), started })
+    const own = '2026-12-17_praca'
+    const commits = [
+      { ...commit('c', '2026-12-18T20:00:00+01:00', [run('01_rl', 'd1', 5), run('02_ml', 'd2', 4), { ...run(own, 'd3', 1), tokens: null }]), changed: ['01_rl', own] },
+      { ...commit('b', '2026-12-17T20:00:00+01:00', [run('01_rl', 'd1', 3), run('02_ml', 'd2', 4)]), changed: ['01_rl', '02_ml'] },
+    ]
+    expect(distinctRuns(commits).map(r => [r.commit.sha, r.run.task])).toEqual([['c', '01_rl'], ['c', own], ['b', '02_ml']])
+    expect(historyKpis(commits)).toMatchObject({ runs: 3, tokens: 2_400_000 })
+    expect(trend(commits, null, 'tokens').map(p => [p.task, p.own, p.value])).toEqual([['02_ml', false, 1_200_000], ['01_rl', false, 1_200_000], [own, true, null]])
   })
 
   it('shows on a card only the tasks the commit changed (17.12: one rerun, three unchanged)', () => {

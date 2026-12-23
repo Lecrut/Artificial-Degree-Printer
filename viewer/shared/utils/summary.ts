@@ -1,5 +1,5 @@
 import type { RunEvent, TaskSummary } from '../types/run'
-import { count, str } from './events'
+import { count, num, str } from './events'
 
 const END_EVENTS = new Set(['RUN_END', 'RUN_STOPPED'])
 
@@ -26,6 +26,22 @@ export function workSeconds(events: RunEvent[]): number | null {
   return ms / 1000
 }
 
+/** Prompt characters per token of a whole call, answer included; within 6% of the counted tokens on the runs of December. */
+const CHARS_PER_CALL_TOKEN = 3.5
+
+/** Tokens of the answered calls: as counted, or estimated from the prompt where an older log has no count. */
+export function tokensOf(events: RunEvent[]): Pick<TaskSummary, 'tokens' | 'tokensEstimated'> {
+  const promptChars = new Map(events.filter(e => e.event === 'LLM_CALL_START').map(e => [num(e, 'step'), num(e, 'prompt_chars')]))
+  let counted = 0
+  let estimated = 0
+  for (const e of events) {
+    if (e.event !== 'LLM_CALL_END' || e.ok === false) continue
+    if (num(e, 'prompt_tokens')) counted += num(e, 'prompt_tokens') + num(e, 'completion_tokens')
+    else estimated += (promptChars.get(num(e, 'step')) ?? 0) / CHARS_PER_CALL_TOKEN
+  }
+  return { tokens: Math.round(counted + estimated) || null, tokensEstimated: estimated > 0 }
+}
+
 /** The headline numbers of one benchmark task, from its events. */
 export function summarizeRun(task: string, events: RunEvent[], title: string | null = null): TaskSummary {
   const end = runEnd(events)
@@ -41,6 +57,7 @@ export function summarizeRun(task: string, events: RunEvent[], title: string | n
     tasksTotal: started.size,
     tasksDone: done.size,
     llmCalls: count(events, 'LLM_CALL_END'),
+    ...tokensOf(events),
     failedVerdicts: events.filter(e => e.event === 'VERDICT' && str(e, 'status') === 'FAIL').length,
     rejectedWrites: count(events, 'SPEC_WRITE_REJECTED') + count(events, 'BUILDER_ANSWER_REJECTED'),
     planVersions: count(events, 'PLAN_CHECKED'),

@@ -1,8 +1,26 @@
 import { describe, expect, test } from 'bun:test'
 import type { RunEvent } from '../types/run'
-import { summarizeRun, workSeconds } from './summary'
+import { formatTokens } from './format'
+import { summarizeRun, tokensOf, workSeconds } from './summary'
 
 const at = (event: string, minute: number): RunEvent => ({ event, ts: new Date(Date.UTC(2026, 11, 12, 17, minute)).toISOString() } as RunEvent)
+
+describe('tokensOf', () => {
+  const start = (step: number) => ({ ...at('LLM_CALL_START', step), step, prompt_chars: 3500 })
+  const end = (step: number, more = {}) => ({ ...at('LLM_CALL_END', step), step, ok: true, ...more })
+
+  test('adds counted tokens, estimates calls without a count and leaves out failed ones', () => {
+    const counted = [start(1), end(1, { prompt_tokens: 900, completion_tokens: 50 })]
+    expect(tokensOf(counted)).toEqual({ tokens: 950, tokensEstimated: false })
+    expect(tokensOf([...counted, start(2), end(2, { prompt_tokens: 0 }), start(3), end(3, { ok: false })])).toEqual({ tokens: 1950, tokensEstimated: true })
+  })
+
+  test('is unknown, not zero, for a log without prompt sizes', () => {
+    expect(tokensOf([at('LLM_CALL_START', 0), end(1)])).toEqual({ tokens: null, tokensEstimated: false })
+    expect(formatTokens(null)).toBe('—')
+    expect([formatTokens(1_732_036), formatTokens(545_455, true), formatTokens(999_900)]).toEqual(['1,7 mln', '≈ 545 tys.', '1,0 mln'])
+  })
+})
 
 describe('workSeconds', () => {
   test('counts from the first event to the last when nothing stops', () => {

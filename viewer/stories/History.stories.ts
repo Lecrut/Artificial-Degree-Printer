@@ -11,7 +11,7 @@ export default meta
 export const Kpis: StoryObj = {
   render: () => ({
     components: { KpiTiles },
-    setup: () => ({ kpis: { commits: 20, runs: 65, completed: 20, llmCalls: 3448, hours: 19.2 } }),
+    setup: () => ({ kpis: { commits: 20, runs: 65, completed: 20, llmCalls: 3448, tokens: 61_400_000, tokensEstimated: true, hours: 19.2 } }),
     template: '<KpiTiles :kpis="kpis" />',
   }),
 }
