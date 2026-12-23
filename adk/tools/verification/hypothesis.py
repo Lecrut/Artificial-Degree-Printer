@@ -1,7 +1,8 @@
 """F6 (§LVII.6): the directional hypothesis of the plan is settled by code from `results.csv`, not by the writer.
 
 The blueprint keeps two kinds of fields. The task constants (`TASK_CONSTANTS`: the topic, the claim, the compared
-methods, the metrics) never change once planned, a redesign included. The hypothesis (`hypothesis`: the proposed method,
+methods, the metrics) never change once planned, a redesign included, unless the author asks for it in words the
+designer quotes (`redesign_rules.asked_by_author`): the question is theirs. The hypothesis (`hypothesis`: the proposed method,
 the baseline, the metric that decides, which direction is better) gets a status after the experiment: `potwierdzona`,
 `obalona` or `nierozstrzygnięta`. "The hypothesis did not hold" is a valid result of a thesis; reframing the question to
 fit the results is not."""

@@ -140,6 +140,16 @@ def chapter_without(field: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
     return change
 
 
+def broken_json(marker: str) -> Callable[[dict[str, Any]], str]:
+    """The raw answer with a slip in its second section (an opening quote left out, the outlines of 22.12): the first
+    section, which carries `marker`, was taken for the whole answer."""
+    def change(answer: dict[str, Any]) -> str:
+        first = {"section_title": answer["section_title"], "section_content": f"{marker} {answer['section_content']}"}
+        second = {"section_title": "Druga część", "section_content": "@@"}
+        return _present(json.dumps({"sections": [first, second]}, ensure_ascii=False), '"@@"').replace('"@@"', "12 gier")
+    return change
+
+
 def cut_off(marker: str) -> Callable[[dict[str, Any]], str]:
     """The raw answer of a model cut off at its output limit (02 of 4.12: a repair of five sections, 27k characters,
     stopped inside the second; the first section's object was saved as the whole answer, §LVI P1). The first section

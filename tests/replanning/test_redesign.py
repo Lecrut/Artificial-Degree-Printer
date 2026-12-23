@@ -16,7 +16,7 @@ from adk.orchestration.recovery.implementation_audit import (
     compact_audit,
     source_facts,
 )
-from adk.orchestration.recovery.redesign_rules import decisions_of, revision_violations, settled_decisions
+from adk.orchestration.recovery.redesign_rules import asked_by_author, decisions_of, revision_violations, settled_decisions
 from adk.orchestrator import NeuroSymbolicOrchestrator
 from tests.support.staged_planning import _MOD_A, _MOD_B, _base_plan, _make_orch, _run
 
@@ -342,8 +342,8 @@ def test_a_redesign_that_changes_nothing_hands_the_round_to_the_re_plan(tmp_path
 
     orch, state, result, calls = _redesign(tmp_path, all_keep)
     assert result is None and "_redesigns" not in orch.__dict__
-    assert [a for a, _p, _k in calls].count("plan_outline") == 2  # the first answer and one correction
-    assert "every module is `keep`" in next(p for a, p, _k in calls[::-1] if a == "plan_outline")["feedback"][0]
+    assert [a for a, _p, _k in calls].count("plan_outline") == 1  # `keep` for all is an answer: nobody asks for an invented change (22.12)
+    assert len(_events(orch, "REDESIGN_DESIGN_KEPT")) >= 1
     assert orch._project_h().vertices["src/mod_b.py"].state == "failed" and state.tasks[-1]["task_id"] == "T3"  # nothing was touched
 
 
@@ -430,8 +430,7 @@ def test_a_designer_that_never_gives_usable_guidelines_is_asked_a_limited_number
     plan_out["_plan"] = _base_plan()
     calls = _agents(orch, plan_out, all_keep)
     assert [orch._redesign_failed(state, ["src/mod_b.py"]) for _ in range(6)] == [None] * 6
-    assert [a for a, _p, _k in calls].count("plan_outline") == 2 * 4  # two answers in each of the four attempts, then no more
-    assert len(_events(orch, "REDESIGN_STARTED")) >= 4
+    assert [a for a, _p, _k in calls].count("plan_outline") == 1  # the same failure gets the same answer: asked once
 
 
 # --- the designer reads code when the descriptions are not enough ------------------------------------------------
@@ -667,3 +666,109 @@ def test_a_redesign_may_not_change_the_question_the_thesis_answers(tmp_path: Pat
     new["academic_blueprint"].update({"thesis_statement": "A matches B.", "metrics": ["latency"]})
     found = [v for v in revision_violations(old, new, decisions, set()) if "fixed part of the task" in v]
     assert [v.split("]")[0] for v in found] == ["REVISION [academic_blueprint.thesis_statement", "REVISION [academic_blueprint.metrics"]
+
+
+def test_what_the_author_asked_and_nobody_placed_reaches_the_designer(tmp_path: Path) -> None:
+    """22.12: "przeplanuj z innymi parametrami" was logged as unplaced and changed nothing."""
+    seen: list[dict] = []
+
+    def all_keep(payload: dict, _n: int) -> dict:
+        seen.append(payload)
+        current = payload["current_outline"]
+        return {**current, "revision": {"modules": {m["file"]: {"status": "keep", "why": "fine"} for m in current["modules"]}}}
+
+    orch, plan_out, state = _project(tmp_path)
+    plan_out["_plan"] = _base_plan()
+    _agents(orch, plan_out, all_keep)
+    orch._author_notes = ["przeplanuj z innymi parametrami"]
+    orch._redesign_failed(state, ["src/mod_b.py"])
+    assert seen[0]["revision"]["author_notes"] == ["przeplanuj z innymi parametrami"]
+    assert "every module is `keep`" in seen[1]["feedback"][0]  # with a request of the author, nothing changed is no answer
+
+
+def test_the_audit_reads_the_plan_and_only_what_it_uses_of_the_authors_code(tmp_path: Path) -> None:
+    """22.12: 253 modules of the author were described after one failure, and files of constants 82 times over."""
+    orch, plan_out, _state = _project(tmp_path)
+    calls = _agents(orch, plan_out, lambda payload, _n: payload["current_outline"])
+    for rel in ("src/mod_a.py", "src/figures.py"):  # as if both were the author's; the plan uses only the first
+        orch.hypergraph.edges[f"I:{rel}"].spec["existing"] = True
+    (orch.workspace_dir / "src/mod_b.py").write_text("from src.mod_a import helper_a\n\nROUNDS: int = 3\n", encoding="utf-8")
+    files = orch._implementation_audit(["src/mod_b.py"])["files"]
+    assert "src/mod_a.py" in files and "src/figures.py" not in files
+    described = [json.dumps(p) for a, p, _k in calls if a == "implementation_auditor"]
+    assert described and not any("ROUNDS" in p for p in described)  # nothing to describe in constants: no call
+
+
+def test_a_redesign_uses_the_authors_code_and_never_deletes_it(tmp_path: Path) -> None:
+    """The redesign was given no code of the author (their imports were "not installed"), and a module that left the
+    outline was deleted from the disk, theirs too."""
+    orch, plan_out, state = _project(tmp_path)
+    plan_out["_plan"] = _base_plan()
+    own = {"app/core.py": '"""Core."""\n\n\ndef load() -> int:\n    return 1\n', "app/old.py": '"""Old."""\n\n\ndef old() -> int:\n    return 2\n'}
+    for rel, source in own.items():
+        (orch.workspace_dir / rel).parent.mkdir(exist_ok=True)
+        (orch.workspace_dir / rel).write_text(source, encoding="utf-8")
+    orch._record_author_code(orch.hypergraph)
+    assert orch._author_sources() == own
+    outline = json.loads(orch.plan_outline_path.read_text(encoding="utf-8"))
+    outline["modules"].append({"file": "app/old.py", "purpose": "Old.", "depends_on": [], "provides": ["old() -> int"]})
+    orch.plan_outline_path.write_text(json.dumps(outline), encoding="utf-8")
+
+    def designer(payload: dict, _n: int) -> dict:
+        new = _split_outline(payload["current_outline"])
+        new["modules"] = [m for m in new["modules"] if m["file"] != "app/old.py"]
+        new["revision"]["modules"].pop("app/old.py", None)
+        new["revision"]["modules"]["app/old.py"] = {"status": "remove", "why": "not needed"}
+        next(m for m in new["modules"] if m["file"] == "src/mod_c.py")["depends_on"].append("app/core.py")
+        return new
+
+    calls = _agents(orch, plan_out, designer)
+    assert orch._redesign_failed(state, ["src/mod_b.py"]) is not None
+    assert set(next(p for a, p, _k in calls if a == "plan_outline")["existing_files"]) == set(own)
+    assert (orch.workspace_dir / "app/old.py").read_text(encoding="utf-8") == own["app/old.py"]
+
+
+_NOTE = "Zmień metrykę decydującą na accuracy, reszta zostaje."
+
+
+def _new_claim(payload: dict, quote: str) -> dict:
+    answer = _split_outline(payload["current_outline"])
+    answer["academic_blueprint"]["thesis_statement"] = "Another claim, decided on accuracy."
+    answer["revision"]["asked_by_author"] = {"thesis_statement": quote}
+    return answer
+
+
+def test_only_the_authors_own_words_change_the_question_the_thesis_answers(tmp_path: Path) -> None:
+    """23.12: the author decides what their thesis says, and the redesign copied the metric they asked to change."""
+    notes = [_NOTE]
+    said = {"revision": {"asked_by_author": {"metrics": "zmień metrykę  decydującą na accuracy", "hypothesis": "the results are better so", "modules": _NOTE, "thesis_title": "na"}}}
+    assert list(asked_by_author(said, notes)) == ["metrics"] and asked_by_author(said, []) == {} and asked_by_author(None, notes) == {}
+
+    orch, plan_out, state = _project(tmp_path)
+    plan_out["_plan"] = _base_plan()
+    _agents(orch, plan_out, lambda payload, n: _new_claim(payload, "wyniki są lepsze na accuracy" if n == 1 else "metrykę decydującą na accuracy"))
+    orch.__dict__["_author_method_requests"] = [_NOTE]
+    h = orch._project_h()
+    chapters = [v for v in h.vertices.values() if v.kind in ("chapter", "section")]
+    for vertex in chapters:
+        vertex.state = "verified"
+    assert orch._redesign_failed(state, ["src/mod_b.py"]) is not None
+    first, second = _events(orch, "REDESIGN_GUIDELINES")[-2:]  # the log is shared by the tests
+    assert "asked_by_author" in str(first["problems"]) and second["problems"] == []  # an invented quote counts for nothing
+    assert json.loads(orch.blueprint_path.read_text(encoding="utf-8"))["thesis_statement"] == "Another claim, decided on accuracy."
+    assert list(_events(orch, "TASK_CHANGED_BY_AUTHOR")[-1]["fields"]) == ["thesis_statement"]
+    assert chapters and not [v.id for v in orch._project_h().vertices.values() if v.kind == "chapter" and v.state == "verified"]
+
+
+def test_the_authors_request_about_the_method_goes_to_the_designer_at_once(tmp_path: Path) -> None:
+    orch, plan_out, state = _project(tmp_path)
+    plan_out["_plan"] = _base_plan()
+    calls = _agents(orch, plan_out, lambda payload, _n: _split_outline(payload["current_outline"]))
+    orch.max_redesigns, orch.__dict__["_redesigns"] = 1, 1  # past the budget: the author asked
+    finding = {"type": "change_method", "where": "src/mod_b.py", "problem": _NOTE, "fix": "f"}
+    orch._send_back(state, [finding], 1)
+    assert not orch.__dict__.get("_author_method_requests")  # a reviewer's finding waits for the local re-plan
+    orch._send_back(state, [finding], 1, by_author=True)
+    assert orch._replan_failed(state)["tasks"][0]["task_id"].startswith("D")
+    asked = [p for a, p, _k in calls if a == "plan_outline"]
+    assert asked[0]["revision"]["author_notes"] == [_NOTE] and "task_planner" not in [a for a, _p, _k in calls]

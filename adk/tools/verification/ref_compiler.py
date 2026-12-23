@@ -130,11 +130,11 @@ def _lookup_csv_value(csv_file: Path, column_spec: str) -> tuple[bool, Any]:
 
         if ":" in column_spec:
             row_selector, col_name = [part.strip() for part in column_spec.split(":", 1)]
-            target_row: dict[str, Any] | None = None
+            matches: list[dict[str, Any]] = []
             try:
                 row_idx = int(row_selector)
                 if -len(reader) <= row_idx < len(reader):
-                    target_row = reader[row_idx]
+                    matches = [reader[row_idx]]
             except ValueError:
                 pass
 
@@ -143,27 +143,20 @@ def _lookup_csv_value(csv_file: Path, column_spec: str) -> tuple[bool, Any]:
             has_settings = any(SETTING in r for r in reader)
             candidates = [r for r in reader if canonical_setting(r.get(SETTING)) == setting] if has_settings or setting else reader
 
-            if target_row is None and "+" in selector:
+            if not matches and "+" in selector:
                 # Tidy CSV (method, metric, value): `proposed+win_rate` selects the row matching every part.
                 wanted = [part.strip().lower() for part in selector.split("+") if part.strip()]
                 for row in candidates:
                     cells = {str(v).strip().lower() for k, v in row.items() if v is not None and k != SETTING}
                     if all(part in cells for part in wanted):
-                        target_row = row
-                        break
+                        matches.append(row)
 
-            if target_row is None:
-                for row in candidates:
-                    if any(str(v).strip() == selector for v in row.values() if v is not None):
-                        target_row = row
-                        break
-            if target_row is None:
-                for row in candidates:
-                    if any(str(v).strip().lower() == selector.lower() for v in row.values() if v is not None):
-                        target_row = row
-                        break
+            if not matches:
+                matches = [r for r in candidates if any(str(v).strip() == selector for v in r.values() if v is not None)]
+            if not matches:
+                matches = [r for r in candidates if any(str(v).strip().lower() == selector.lower() for v in r.values() if v is not None)]
 
-            if target_row is None:
+            if not matches:
                 # The advice: the rows the results have now (03 of 30.11: a re-plan renamed every method after the
                 # chapters were written, and the writer was told only which pointers broke).
                 rows = [row_key(r) for r in reader if r.get("method") and r.get("metric")]
@@ -174,12 +167,18 @@ def _lookup_csv_value(csv_file: Path, column_spec: str) -> tuple[bool, Any]:
                 close = list(dict.fromkeys([*named, *close]))[:4]
                 hint = f" Closest rows now: {', '.join(close)}." if close else (f" Rows now: {', '.join(rows[:6])}." if rows else "")
                 return False, f"Row selector '{row_selector}' not found in '{csv_file.name}'.{hint}"
+            target_row = matches[0]
             if col_name not in target_row:
                 match_col = next((k for k in target_row if k.strip().lower() == col_name.strip().lower()), None)
                 if match_col is not None:
                     col_name = match_col
                 else:
                     return False, f"Column '{col_name}' not found in '{csv_file.name}'"
+            # The first of several rows was taken without a word: `adk:value` gave the pass rate for the time (22.12).
+            if len({str(r.get(col_name)).strip() for r in matches}) > 1:
+                rows = list(dict.fromkeys(row_key(r) for r in matches if r.get("method") and r.get("metric")))
+                hint = f" Name one: {', '.join(rows[:6])}." if rows else ""
+                return False, f"Row selector '{row_selector}' matches {len(matches)} rows with different values in '{csv_file.name}'.{hint}"
             return True, target_row[col_name]
 
         last_row = reader[-1]

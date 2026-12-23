@@ -73,6 +73,9 @@ def set_llm_handler(handler: AgentSimulator | None) -> None:
     _CUSTOM_LLM_HANDLER = handler
 
 
+_JSON_START = re.compile(r"\{\s*[\"']|\[\s*[\[{\"']")  # an object with a key, a list of objects or strings
+
+
 def json_cut_off(text: str) -> bool:
     """The JSON that starts at the first `{`/`[` of `text` never closes: the answer was cut off (the provider's
     `done_reason` cannot be trusted for it — cabbage reported `stop` for cut-off answers, 02 of 4.12)."""
@@ -148,7 +151,10 @@ def _extract_json_from_text(text: str) -> dict[str, Any] | list[Any] | None:
                                 pass
                     return obj
             except json.JSONDecodeError:
-                continue
+                # The answer itself, broken: an object inside it is a part of the answer, not the answer (22.12, as for
+                # a cut-off one above). A brace of prose (`\frac{a}{b}`) is passed over.
+                if _JSON_START.match(cleaned, idx):
+                    return None
 
     return None
 
@@ -174,7 +180,7 @@ def _parse_model_answer(agent: str, raw_response_str: str) -> dict[str, Any]:
         if "writer" in stem:
             # Only accept raw response if it is actual markdown prose and not broken JSON
             stripped_raw = raw_response_str.strip()
-            if stripped_raw and not stripped_raw.startswith(("{", "[")):
+            if stripped_raw and not re.match(r"(?:```\w*\s*)?[{\[]", stripped_raw):
                 parsed_output["section_content"] = stripped_raw
                 parsed_output["content"] = stripped_raw
                 parsed_output["status"] = "PASS"

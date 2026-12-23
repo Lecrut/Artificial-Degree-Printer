@@ -15,6 +15,8 @@ export interface OwnThesis {
   intake?: string | null
   /** Folders of that project the author left out (`exclude` of `experiment.json`); the audit suggests the ones that look like noise. */
   exclude: string[]
+  /** What the author said the other folders are (`marks` of `experiment.json`); the nearest marked folder decides, unmarked is the project. */
+  marks: Record<string, IntakeMark>
   /** The LaTeX thesis of that project the author said is theirs to continue (`author_thesis` of `experiment.json`, a
    * path from `IntakeReport.theses`); none chosen, none continued: a project may hold others (a run's output). */
   authorThesis?: string | null
@@ -22,12 +24,15 @@ export interface OwnThesis {
 
 /** A folder of the author's project, for the choice of what goes into the thesis (`adk/benchmarks/intake_folders.py`). */
 export type IntakeFolderSign = 'gitignored' | 'copy' | 'many_files' | 'big'
+/** What a folder is for the thesis: its code, results already measured (analysed, never measured again), outputs of earlier runs, or left out. */
+export type IntakeMark = 'project' | 'results' | 'earlier_run'
+export type IntakeRole = IntakeMark | 'skip'
 export interface IntakeFolder {
   path: string
   files: number
   bytes: number
   reasons: IntakeFolderSign[]
-  suggested: boolean // it has a sign of being noise
+  role: IntakeRole // what it looks like; the author corrects it
   excluded: boolean // left out in the audit that produced this report
   needed_by: string[] // kept modules that import something only this folder provides
 }

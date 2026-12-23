@@ -369,9 +369,9 @@ SEQUENCES: dict[str, list[tuple[str, ...]]] = {
     "tests/test_qlearner.py": [("tester_reads_private_attribute",), ("tester_fits_the_code",)],
     "tests/test_environment.py": [("tester_no_assertions",)],
     "thesis.md#ch1": [("writer_types_project_value",)],
-    "thesis.md#ch2": [("writer_front_matter",)],
+    "thesis.md#ch2": [("writer_broken_json",), ("writer_front_matter",)],
     "thesis.md#ch3": [("writer_bad_pointer",)],
-    "thesis.md#ch4": [("writer_invents_result_row",)],
+    "thesis.md#ch4": [("writer_invents_result_row", "writer_ambiguous_pointer")],
 }
 WHOLE_RUN = (
     "planner_unrunnable_plan",
@@ -413,6 +413,10 @@ MISTAKES = {
     "writer_bad_pointer": m.chapter_appends(" Eksplorację zmniejsza \\ref_ast{qlearner.py:QLearningAgent.epsilon_decay}."),
     # 01 of 26.11: the thesis compared with a minimax baseline the experiment did not run.
     "writer_invents_result_row": m.chapter_appends(" Przeciw graczowi minimax agent wygrał \\ref_csv{results.csv:minimax+win_rate:value} gier."),
+    # 22.12: JSON with a slip inside; its first section was saved as the whole chapter.
+    "writer_broken_json": m.broken_json("OCALAŁA_CZĘŚĆ"),
+    # 22.12: a pointer that names a method and no metric took the first row of the method.
+    "writer_ambiguous_pointer": m.chapter_appends(" Wynik agenta to \\ref_csv{results.csv:qlearning:value}."),
 }
 
 EVIDENCE = {
@@ -431,6 +435,8 @@ EVIDENCE = {
     "writer_front_matter": [("verdict", "thesis.md#ch2", "FRONT_MATTER_IN_CHAPTER")],
     "writer_bad_pointer": [("verdict", "thesis.md#ch3", "epsilon_decay")],
     "writer_invents_result_row": [("verdict", "thesis.md#ch4", "minimax+win_rate")],
+    "writer_broken_json": [("answer_rejected", "it is not valid JSON"), ("not_in_thesis", "OCALAŁA_CZĘŚĆ")],
+    "writer_ambiguous_pointer": [("verdict", "thesis.md#ch4", "matches 3 rows with different values")],
 }
 EXPECTED_ROWS = {(method, metric) for method in ("qlearning", "random") for metric in METRICS}
 EXPECTED_VALUES = {("qlearning", "win_rate"): 0.8989, ("random", "win_rate"): 0.5656}  # the cleaned project

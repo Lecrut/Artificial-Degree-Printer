@@ -94,6 +94,8 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         written = set(self._written_since_verification)
         self._written_since_verification = set()
         code_checked = is_final_gate or not is_doc_scope
+        planned = h.planned_python() if h is not None else set()
+        theirs = self._untouched_author_code()  # judged only by a task on it
         scope = _task_scope(node_path, written, h) if not is_final_gate and code_checked else None
         scope_paths = None if scope is None else set(scope["files"]) | set(scope["tests"])
 
@@ -102,6 +104,8 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
                 self.workspace_dir,
                 verification_dir=self.adk_root / "tools" / "verification",
                 scope=scope,
+                planned=planned,
+                skip=theirs,
             )
         else:
             test_res = {
@@ -119,7 +123,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
             import_checked = (
                 scope["files"]
                 if scope is not None
-                else [p.relative_to(ws_root).as_posix() for p in iter_workspace_python_files(self.workspace_dir) if not is_test_file(p.name)]
+                else [p.relative_to(ws_root).as_posix() for p in iter_workspace_python_files(self.workspace_dir, planned, theirs) if not is_test_file(p.name)]
             )
             for rel in import_checked:
                 contract_violations += check_import_contract(self.workspace_dir, rel)
@@ -127,11 +131,11 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
                 contract_violations += check_entrypoint_parameters(self.workspace_dir, declared_entry or None)
         # Breaches of σ name their culprit exactly (Audit VI A5): they decide who repairs, before any heuristic.
         spec_found = (
-            self._spec_violations(scope_paths)
+            [v for v in self._spec_violations(scope_paths) if scope_paths is not None or v.culprit not in theirs]
             + self._unimplemented(None if is_final_gate else {node_path})
             # The modules against each other's annotations (B1, 7.12): what a name check cannot see.
             + check_types(self.workspace_dir, sorted(scope_paths) if scope_paths is not None else [
-                p.relative_to(self.workspace_dir.resolve()).as_posix() for p in iter_workspace_python_files(self.workspace_dir)
+                p.relative_to(self.workspace_dir.resolve()).as_posix() for p in iter_workspace_python_files(self.workspace_dir, planned, theirs)
             ])
         ) if code_checked else []
         contract_violations += [str(v) for v in spec_found]
@@ -142,7 +146,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         declared_metrics = [str(m) for m in plan_setting(h, blueprint_now, "metrics")]
         metric_findings = _declared_vs_measured_metrics(declared_metrics, self.workspace_dir)
         contract_warnings = (
-            check_parameter_closure(self.workspace_dir)
+            check_parameter_closure(self.workspace_dir, theirs)
             + list(test_res.get("lint_warnings") or [])
             + metric_findings
             + list(test_res.get("out_of_scope") or [])

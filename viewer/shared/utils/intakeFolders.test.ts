@@ -1,16 +1,29 @@
 import { describe, expect, test } from 'bun:test'
 import type { IntakeFolder } from '../types/experiment'
-import { folderRows, leftOut, neededBy, suggestedFolders } from './intakeFolders'
+import { folderRows, leftOut, neededBy, roleOf, suggestedChoice, withRole } from './intakeFolders'
 
 const folder = (path: string, files: number, bytes: number, extra: Partial<IntakeFolder> = {}): IntakeFolder => (
-  { path, files, bytes, reasons: [], suggested: false, excluded: false, needed_by: [], ...extra }
+  { path, files, bytes, reasons: [], role: 'project', excluded: false, needed_by: [], ...extra }
 )
 
 describe('intakeFolders', () => {
-  test('the suggestion is the folders with a sign of noise', () => {
-    const folders = [folder('cache', 500, 9, { suggested: true, reasons: ['gitignored'] }), folder('game', 20, 3)]
-    expect(suggestedFolders({ folders } as never)).toEqual(['cache'])
-    expect(suggestedFolders(null)).toEqual([])
+  test('the choice starts from what the folders look like, the project unmarked', () => {
+    const folders = [folder('cache', 500, 9, { role: 'skip' }), folder('game', 20, 3), folder('logs', 5, 3, { role: 'results' }), folder('runs', 5, 3, { role: 'earlier_run' })]
+    expect(suggestedChoice({ folders } as never)).toEqual({ exclude: ['cache'], marks: { logs: 'results', runs: 'earlier_run' } })
+    expect(suggestedChoice(null)).toEqual({ exclude: [], marks: {} })
+  })
+
+  test('the nearest marked folder says what a folder is, and a left-out parent takes everything', () => {
+    const choice = { exclude: ['cache'], marks: { runs: 'earlier_run', 'runs/logs': 'results' } as const }
+    expect(['game', 'runs/a', 'runs/logs/x', 'runsX', 'cache/logs'].map(p => roleOf(p, choice))).toEqual(['project', 'earlier_run', 'results', 'project', 'skip'])
+  })
+
+  test('the author changes what a folder is, also back to the project', () => {
+    const start = { exclude: ['logs'], marks: { runs: 'earlier_run' } as const }
+    const results = withRole(start, 'logs', 'results')
+    expect(results).toEqual({ exclude: [], marks: { runs: 'earlier_run', logs: 'results' } })
+    expect(withRole(results, 'logs', 'skip')).toEqual(start)
+    expect(withRole(start, 'runs', 'project').marks).toEqual({ runs: 'project' })
   })
 
   test('what is left out is counted once, a folder inside a left-out folder is not counted again', () => {

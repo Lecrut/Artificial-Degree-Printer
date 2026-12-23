@@ -49,19 +49,20 @@ print(json.dumps(out))
 """
 
 
-def _stub_problems(specs: dict[str, dict[str, Any]], interfaces: dict[str, str]) -> list[Violation]:
+def _stub_problems(specs: dict[str, dict[str, Any]], interfaces: dict[str, str], own: dict[str, str]) -> list[Violation]:
     """Import every stub in a scratch directory: a plan whose interfaces do not even import (a name used without
-    its import, a broken constant) used to become the skeleton and fail for an hour (Audit VI X2)."""
+    its import, a broken constant) used to become the skeleton and fail for an hour (Audit VI X2). The author's files
+    (`own`) lie beside the stubs as they are; an import that dies inside one of them is no fault of the plan."""
     found: list[Violation] = []
     with tempfile.TemporaryDirectory(prefix="adk_stub_probe_") as tmp:
         root = Path(tmp).resolve()
-        for rel, source in interfaces.items():
+        for rel, source in {**own, **{r: stub_source(s) or s for r, s in interfaces.items() if own.get(r) != s}}.items():
             target = root / rel
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(stub_source(source) or source, encoding="utf-8")
+            target.write_text(source, encoding="utf-8")
         plan = {
             rel: (spec["import"], {n: s.get("type") for n, s in spec["symbols"].items() if s["kind"] == "const"})
-            for rel, spec in specs.items()
+            for rel, spec in specs.items() if own.get(rel) != interfaces[rel]
         }
         try:
             proc = subprocess.run(
@@ -78,6 +79,8 @@ def _stub_problems(specs: dict[str, dict[str, Any]], interfaces: dict[str, str])
             if res.get("error"):
                 origin = res.get("origin")
                 culprit = Path(origin).resolve().relative_to(root).as_posix() if origin and str(origin).startswith(str(root)) else rel
+                if culprit in own and own[culprit] == interfaces.get(culprit, own[culprit]):
+                    continue
                 found.append(Violation("STUB_DOES_NOT_IMPORT", res["error"], rel, culprit))
             for mismatch in res.get("const_mismatch", []):
                 found.append(Violation("CONSTANT_TYPE_MISMATCH", mismatch, rel, rel))
@@ -282,18 +285,23 @@ def _unread_settings(specs: dict[str, dict[str, Any]], interfaces: dict[str, str
 
 def code_violations(
     interfaces: dict[str, str], entrypoint: str | None, plots: str | None = None, metrics: list[str] | None = None,
-    methods: list[str] | None = None, kept: set[str] | frozenset[str] = frozenset(),
+    methods: list[str] | None = None, kept: set[str] | frozenset[str] = frozenset(), own: dict[str, str] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[Violation]]:
     """σ of every planned module and every reason the code part of the plan cannot work as written
     (invariants 2–5, 7–9 of §VII.12.10). `plots` is the optional declared figures function (§XIII F2); `metrics`
     the declared metrics and `methods` the methods of the hypothesis, each of which the entrypoint's interface has to
     name (the plan delivers the data it promises). `kept`: existing files the plan leaves as they are — their numbers
     are not decisions of this plan, and no planner can change that code (03 of 12.12: `math.sqrt(2.0)` in the given
-    `core.py` rejected the whole plan three times)."""
+    `core.py` rejected the whole plan three times). `own`: the author's files (path -> source). Those the plan leaves as
+    they are only answer what the planned modules import: judged like a plan, `adk.orchestrator` of the author's project
+    brought 152 violations no planner could repair (22.12)."""
+    own = own or {}
+    theirs = {rel for rel, source in interfaces.items() if own.get(rel) == source}
+    kept = kept | theirs
     found: list[Violation] = []
     modules = {module_import_path(rel): rel for rel in interfaces}
     stems: dict[str, list[str]] = {}
-    for rel in interfaces:
+    for rel in interfaces.keys() - theirs if theirs else interfaces:
         stems.setdefault(Path(rel).stem, []).append(rel)
     for stem, rels in stems.items():
         if len(rels) > 1 and stem != "__init__":
@@ -304,6 +312,8 @@ def code_violations(
             specs[rel] = spec_from_stub(rel, source, modules)
         except SyntaxError as exc:
             found.append(Violation("INTERFACE_DOES_NOT_PARSE", str(exc), rel, rel))
+            continue
+        if rel in theirs:
             continue
         # §XLI.5 B2: a default value of a parameter is a decision too; it gets a constant in the interface.
         # The figures module is checked at the end of the run, not in its plan (§XLII.3.5).
@@ -331,11 +341,15 @@ def code_violations(
                 "gives (a state, the valid actions) and let the module that imports both wire them",
                 rel, rel,
             ))
-    planned_tops ={dotted.split(".")[0] for dotted in modules}
-    for rel in specs:
+    planned_tops = {dotted.split(".")[0] for dotted in [*modules, *map(module_import_path, own)]}
+    for rel in specs.keys() - theirs if theirs else specs:
         found += _docstring_references(rel, interfaces[rel], specs, modules, interfaces)
     for rel, spec in specs.items():
+        if rel in theirs:
+            continue
         for producer, names in spec["uses"].items():
+            if producer in theirs:  # its names, re-exported ones too, are tried by the import of the stubs
+                continue
             missing = [n for n in names if n not in specs.get(producer, {}).get("symbols", {}) and n != "*"]
             if missing:
                 found.append(Violation("USES_UNDECLARED", f"imports {', '.join(missing)} from {producer}, whose interface does not declare them", rel, rel))
@@ -374,7 +388,8 @@ def code_violations(
             f"{entry_file} never imports {module} (directly or through other modules, at module top level): the "
             "experiment must run the planned method and baseline through their modules, not reimplement them",
             entry_file, entry_file,
-        ) for module in _unused_by_entrypoint(specs, entry_file, plots_file)]
+        ) for module in _unused_by_entrypoint(specs, entry_file, plots_file)
+            if module not in theirs or module not in specs.get(plots_file, {}).get("uses", {})]
     if specs and not any(v.rule in ("INTERFACE_DOES_NOT_PARSE", "DUPLICATE_MODULE") for v in found):
-        found += _stub_problems(specs, interfaces)
+        found += _stub_problems(specs, interfaces, own)
     return specs, found

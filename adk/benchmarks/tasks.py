@@ -26,8 +26,7 @@ class BenchmarkTaskSpec:
     title_en: str
     domain: str
     prompt: str
-    task_type: str = "greenfield"  # "greenfield" (from scratch) or "evolution" (starts from initial_workspace_files)
-    initial_workspace_files: dict[str, str] = field(default_factory=dict)
+    initial_workspace_files: dict[str, str] = field(default_factory=dict)  # a brownfield task starts from them
     initial_workspace_copies: dict[str, str] = field(default_factory=dict)  # workspace path -> source: large data, copied whole
     thesis_type: str = "inzynierska"
     template_name: str | None = None
@@ -62,7 +61,6 @@ BENCHMARK_TASKS: dict[str, BenchmarkTaskSpec] = {
         title_en="Heuristic Pathfinding Optimization on Spatial Grids: Weighted Octile A* vs. Dijkstra",
         domain="Graph Algorithms & Heuristic Search",
         prompt=PATHFINDING_EVOLUTION_PROMPT,
-        task_type="evolution",
         initial_workspace_files={
             "config.py": PATHFINDING_BASELINE_CONFIG_CODE,
             "core.py": PATHFINDING_BASELINE_CORE_CODE,

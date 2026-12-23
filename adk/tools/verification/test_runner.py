@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -93,15 +94,17 @@ def _condense_hang(output: str, w_dir: Path) -> str:
     )
 
 
-def iter_workspace_python_files(w_dir: Path) -> list[Path]:
-    """Python sources inside the workspace. A parent folder named benchmarks does not hide them."""
+def iter_workspace_python_files(w_dir: Path, keep: Collection[str] = (), skip: Collection[str] = ()) -> list[Path]:
+    """Python sources inside the workspace. A parent folder named benchmarks does not hide them; one inside the workspace
+    (copies of earlier runs) does, except the files in `keep` (workspace-relative): what the project is made of. `skip`: the author's own files, left out."""
     if not w_dir.exists():
         return []
     found: list[Path] = []
     for path in w_dir.rglob("*.py"):
         if "__pycache__" in path.parts:
             continue
-        if "benchmarks" in path.relative_to(w_dir).parts:
+        rel = path.relative_to(w_dir)
+        if rel.as_posix() in skip or "benchmarks" in rel.parts and rel.as_posix() not in keep:
             continue
         found.append(path)
     return found
@@ -123,20 +126,24 @@ def run_isolated_tests(
     workspace_dir: str | Path = "workspace",
     verification_dir: str | Path | None = None,
     scope: dict[str, list[str]] | None = None,
+    planned: Collection[str] = (),
+    skip: Collection[str] = (),
 ) -> dict[str, Any]:
     """Run pytest, ruff, and any dynamically promoted Layer 4 validators on workspace_dir.
 
     `scope = {"files": [...], "tests": [...]}` (workspace-relative paths) limits the blocking checks to one
     task's node and the tests coupled to it; everything else in the workspace is only parsed and reported under
     `out_of_scope` (R4: a task does not fail because of a file it does not own). Without `scope` the whole
-    workspace is checked, as the factual audit and Gate 3 do."""
+    workspace is checked, as the factual audit and Gate 3 do. The files of the scope and the `planned` ones are checked
+    in whatever folder they are (22.12: a broken module under `benchmarks/` passed unread); without a scope
+    those in `skip` are not: the author's code the plan leaves alone."""
     w_dir = resolve_adk_path(workspace_dir)
 
-    all_py = iter_workspace_python_files(w_dir)
+    wanted = {p.replace("\\", "/") for p in [*scope.get("files", []), *scope.get("tests", [])]} if scope is not None else set()
+    all_py = iter_workspace_python_files(w_dir, wanted | set(planned), set(skip) - wanted)
     if scope is None:
         py_files = all_py
     else:
-        wanted = {p.replace("\\", "/") for p in [*scope.get("files", []), *scope.get("tests", [])]}
         py_files = [p for p in all_py if p.relative_to(w_dir).as_posix() in wanted]
     if not py_files:
         return {

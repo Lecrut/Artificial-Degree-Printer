@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from adk.hypergraph import check_invariants
+from adk.hypergraph import check_invariants, diff, observe
 from adk.hypergraph.build import build_from_plan
 from adk.hypergraph.existing import add_existing_code
 from adk.orchestration.building.plan_facts import planned_interfaces
@@ -42,3 +42,16 @@ def test_an_existing_module_is_not_a_planned_interface_and_a_cycle_in_it_is_not_
     add_existing_code(h, workspace)
     assert set(planned_interfaces(h, {})) == {"metrics.py"}
     assert check_invariants(h) == []  # `core ↔ runner`: the members are both there, the order only one way
+
+
+def test_only_an_import_added_to_the_authors_module_can_break_the_plan(tmp_path: Path) -> None:
+    """22.12: an old `from parameters import ROUNDS` was held to the planned `parameters.py` of the same name."""
+    h, _ = build_from_plan(_PLANNED, None, [], [], [])
+    workspace = _workspace(tmp_path)
+    runner = workspace / "adk/runner.py"
+    runner.write_text("from metrics import old_name\n" + _RUNNER.partition("\n")[2], encoding="utf-8")
+    add_existing_code(h, workspace)
+    assert not [v for v in diff(h, observe(workspace)) if v.rule == "IMPORT_OUTSIDE_SPEC"]
+    runner.write_text("from metrics import old_name, new_name\n" + _RUNNER.partition("\n")[2], encoding="utf-8")
+    found = [v for v in diff(h, observe(workspace)) if v.rule == "IMPORT_OUTSIDE_SPEC"]
+    assert len(found) == 1 and "new_name" in str(found[0]) and "old_name" not in str(found[0])

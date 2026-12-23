@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 THESIS_FILE = "thesis.md"
@@ -25,6 +25,44 @@ def read_sample(path: Path, chars: int = SAMPLE_CHARS) -> str:
         head = f.read(chars)
         cut = bool(f.read(1))
     return f"{head}\n[… sample: the first {chars} characters of {path.stat().st_size} bytes]" if cut else head
+
+
+SANDBOXES = "_evolved_adk_state"  # where the benchmark runner keeps the working folder of every run
+
+
+def earlier_runs(workspace: Path) -> list[str]:
+    """The folders of the workspace that are results of earlier runs of this harness (they hold its blueprint, or are its sandboxes): their data
+    is material of the author's project, their code is not its code (22.12: 80 of 253 modules, a plan built among them)."""
+    found = [p.parent for p in workspace.rglob(BLUEPRINT_FILE) if p.parent != workspace and p.parent.name != "state"]
+    return sorted(p.relative_to(workspace).as_posix() for p in [*found, *(p for p in workspace.rglob(SANDBOXES) if p.is_dir())])
+
+
+# What the author said the folders of their project are, chosen when the project was taken in (`benchmarks/intake`):
+# `{"folders": {folder: mark}, "results": [the measurement files under the folders marked so]}` in the workspace.
+MARKS_FILE = "author_marks.json"
+PROJECT, RESULTS, EARLIER_RUN = "project", "results", "earlier_run"
+MARKS = (PROJECT, RESULTS, EARLIER_RUN)
+
+
+def mark_of(rel: str, marks: dict[str, str]) -> str:
+    """The mark of the nearest marked folder that holds `rel`; what nobody marked is the project."""
+    return next((marks[str(p)] for p in PurePosixPath(rel).parents if str(p) in marks), PROJECT)
+
+
+def folder_marks(workspace: Path) -> dict[str, str]:
+    """The author's marks, and `earlier_run` on the folders `earlier_runs` finds that no mark of theirs covers. Only the
+    code of the project is code the thesis builds on; results and earlier runs are data."""
+    if not workspace.is_dir():
+        return {}
+    theirs = read_json_or(workspace / MARKS_FILE, {}).get("folders") or {}
+    found = {f: EARLIER_RUN for f in earlier_runs(workspace) if mark_of(f"{f}/_", theirs) == PROJECT}
+    return {**found, **theirs}
+
+
+def marked_results(workspace: Path) -> list[str]:
+    """The measurement files the author marked as their results. With any, the experiment analyses them and does not
+    measure again (`planning/author_files.results_to_analyse`)."""
+    return [str(rel) for rel in read_json_or(workspace / MARKS_FILE, {}).get("results") or []]
 
 
 def is_test_file(rel: str | Path) -> bool:
@@ -77,3 +115,17 @@ def read_csv_rows(csv_path: Path) -> tuple[list[str], list[dict[str, str]]]:
         headers = list(reader.fieldnames or [])
         rows = [dict(r) for r in reader]
     return headers, rows
+
+
+_IMAGE_HEADS = {".pdf": b"%PDF-", ".png": b"\x89PNG"}
+
+
+def broken_figures(workspace: Path, since: float) -> list[str]:
+    """The figures (`figures/*.pdf`, `*.png`) written after `since` that are not what their extension
+    says: LaTeX cannot include them. An older file is the author's, no module of the plan can repair it."""
+    found = []
+    for path in sorted((workspace / "figures").glob("*")):
+        head = _IMAGE_HEADS.get(path.suffix.lower())
+        if head and path.is_file() and path.stat().st_mtime >= since and not path.read_bytes().startswith(head):
+            found.append(path.relative_to(workspace).as_posix())
+    return found

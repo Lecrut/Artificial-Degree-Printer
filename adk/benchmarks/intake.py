@@ -26,10 +26,12 @@ from typing import Any
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, LARGE_FILE_BYTES, THESIS_FILE, file_shape, is_test_file
+from adk.core.workspace_files import (
+    AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, EARLIER_RUN, LARGE_FILE_BYTES, PROJECT, RESULTS, THESIS_FILE, file_shape, is_test_file, mark_of,
+)
 from adk.tools.building.author_thesis import author_thesis, thesis_candidates
 from adk.benchmarks.intake_folders import folder_report
-from adk.orchestration.agent_texts import author_results
+from adk.orchestration.agent_texts import author_marks, author_results
 
 PROJECT_DIR = "project"
 REPORT_FILE = "report.json"
@@ -37,6 +39,8 @@ SKIP_DIRS = {".git", ".hg", ".svn", ".venv", "venv", "env", "node_modules", "__p
              ".pytest_cache", ".ruff_cache", ".ipynb_checkpoints", "dist", "build", ".tox", "site-packages"}
 CODE = {".py"}
 DATA = {".csv", ".tsv", ".json", ".jsonl", ".yaml", ".yml", ".xml", ".arff"}
+LOGS = {".log", ".txt"}  # in a folder marked as results: measurements, not notes
+BINARY_DATA = {".npy", ".npz", ".pkl", ".pickle", ".parquet"}  # there too: copied for the code, no agent reads them
 NOTES = {".md", ".tex", ".txt", ".rst", ".bib"}
 HARNESS_FILES = {THESIS_FILE, "references.bib"}  # written by the harness in the workspace root
 DOCUMENTS = {".pdf", ".docx", ".odt", ".pptx", ".ipynb"}  # notes too, read as text by `note_text`
@@ -49,8 +53,9 @@ MAX_FILES = 400  # of code, tests and manifests together: the project itself
 MAX_DATA_FILES = 100  # of data (a cache folder of thousands of JSON files must not take the room of the code)
 MAX_NOTES = 100
 MAX_RESULT_FILES = 100  # data that is the author's own measurements has a room of its own
+MAX_MARKED_RESULTS = 2000  # in the folders the author marked as results: a table built from a part of them would be wrong
 _GROUP = {"code": "code", "tests": "code", "config": "code", "data": "data", "notes": "notes"}  # kinds counted; the rest only listed
-_LIMIT = {"code": MAX_FILES, "data": MAX_DATA_FILES, "notes": MAX_NOTES, "results": MAX_RESULT_FILES}
+_LIMIT = {"code": MAX_FILES, "data": MAX_DATA_FILES, "notes": MAX_NOTES, "results": MAX_RESULT_FILES, "marked": MAX_MARKED_RESULTS}
 _RESULT = re.compile(r"result|benchmark|metric|wynik|ablation|scor|eval|summary", re.IGNORECASE)  # in a data file's path
 RESULT_LINES = 12  # the results the topic describes (path and shape); the files are all in the workspace
 MATERIAL_CHARS = 12_000  # of the author's notes in the topic
@@ -81,8 +86,10 @@ def extract_zip(archive: Path, target: Path) -> list[str]:
     return skipped
 
 
-def _kind(rel: str) -> str:
+def _kind(rel: str, mark: str = PROJECT) -> str:
     suffix = Path(rel).suffix.lower()
+    if mark == RESULTS and suffix in LOGS | BINARY_DATA:
+        return "data"
     if MANIFEST.match(Path(rel).name):
         return "config"
     if suffix in CODE:
@@ -99,19 +106,23 @@ def is_excluded(rel: str, excluded: Iterable[str]) -> bool:
     return any(rel == e or rel.startswith(e.rstrip("/") + "/") for e in excluded)
 
 
-def project_files(project: Path, excluded: Iterable[str] = ()) -> tuple[dict[str, list[str]], list[dict[str, str]]]:
-    """({kind: [relative paths]}, [{path, why}] skipped), tool folders, secrets and the folders the author left out missing."""
+def project_files(project: Path, excluded: Iterable[str] = (), marks: dict[str, str] | None = None) -> tuple[dict[str, list[str]], list[dict[str, str]]]:
+    """({kind: [relative paths]}, [{path, why}] skipped), tool folders, secrets and the folders the author left out missing.
+    `marks`: what the author said the folders are (`workspace_files.mark_of`)."""
+    marks = marks or {}
     kinds: dict[str, list[str]] = {k: [] for k in ("code", "tests", "config", "data", "notes", "unreadable", "other")}
     skipped: list[dict[str, str]] = []
     taken = dict.fromkeys(_LIMIT, 0)
     # From the root down: a limit drops the deepest files, not the project's top (21.12: in the alphabet `.agents/` and
     # `adk/` used up the code and the notes, and the root README, `main.py` and `viewer/` were never read).
-    for path in sorted(project.rglob("*"), key=lambda p: (len(p.relative_to(project).parts), p.as_posix())):
-        rel = path.relative_to(project).as_posix()
+    # Earlier runs come last: they are the first to go when there is too much.
+    found = [(path, path.relative_to(project).as_posix()) for path in project.rglob("*")]
+    for path, rel in sorted(found, key=lambda f: (mark_of(f[1], marks) == EARLIER_RUN, f[1].count("/"), f[1])):
+        mark = mark_of(rel, marks)
         if any(part in SKIP_DIRS for part in path.relative_to(project).parts[:-1]) or not path.is_file() or is_excluded(rel, excluded):
             continue
-        kind = _kind(rel)
-        group = "results" if kind == "data" and _RESULT.search(rel) else _GROUP.get(kind)
+        kind = _kind(rel, mark)
+        group = "marked" if kind == "data" and mark == RESULTS else "results" if kind == "data" and _RESULT.search(rel) else _GROUP.get(kind)
         if _SECRET.search(path.name):
             skipped.append({"path": rel, "why": "secret"})
         elif path.stat().st_size > (MAX_DATA_FILE_BYTES if kind == "data" else MAX_FILE_BYTES):
@@ -162,12 +173,17 @@ def _installed(distribution: str) -> bool:
     return True
 
 
-def audit(project: Path, excluded: Iterable[str] = (), thesis: str | None = None) -> dict[str, Any]:
+def result_files(data: list[str], marks: dict[str, str]) -> list[str]:
+    """The data that is measurements: what the author marked as results, or, when nothing is, what its path says."""
+    return [rel for rel in data if mark_of(rel, marks) == RESULTS] or [rel for rel in data if _RESULT.search(rel)]
+
+
+def audit(project: Path, excluded: Iterable[str] = (), thesis: str | None = None, marks: dict[str, str] | None = None) -> dict[str, Any]:
     """What the run gets and what it lacks (written to `report.json` beside the project), without the folders the author
     left out; `folders` are the ones that look like noise, with the choice made; `theses` the LaTeX theses found, for
     the author to say which one is theirs (`thesis`, the one chosen, or None)."""
-    excluded = sorted(set(excluded))
-    kinds, skipped = project_files(project, excluded)
+    excluded, marks = sorted(set(excluded)), marks or {}
+    kinds, skipped = project_files(project, excluded, marks)
     local = {Path(rel).stem for rel in kinds["code"] + kinds["tests"]} | {Path(rel).parts[0] for rel in kinds["code"] + kinds["tests"]}
     imports: set[str] = set()
     syntax_errors: list[dict[str, Any]] = []
@@ -192,7 +208,8 @@ def audit(project: Path, excluded: Iterable[str] = (), thesis: str | None = None
         "missing_declared": [d for d in declared if not _installed(d)],
         "syntax_errors": syntax_errors,
         "entrypoints": entrypoints,
-        "results": [{"file": rel, "shape": file_shape(project / rel)} for rel in kinds["data"] if _RESULT.search(rel)],
+        "results": [{"file": rel, "shape": file_shape(project / rel)} for rel in result_files(kinds["data"], marks)],
+        "marks": marks,
         "folders": folder_report(project, SKIP_DIRS, set(excluded)),
         "exclude": excluded,
         "theses": thesis_candidates(project, kinds["notes"]),
@@ -238,14 +255,14 @@ def note_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def workspace_files(project: Path, excluded: Iterable[str] = (), thesis: str | None = None) -> dict[str, str]:
+def workspace_files(project: Path, excluded: Iterable[str] = (), thesis: str | None = None, marks: dict[str, str] | None = None) -> dict[str, str]:
     """The code, tests, manifests, data and text notes (`NOTES`) the run starts its workspace with (text files; the audit
     has left out the rest). The harness's own `thesis.md` and `references.bib` stay out: an author's file of that name
     would be written over by the thesis."""
-    kinds, _ = project_files(project, excluded)
+    kinds, _ = project_files(project, excluded, marks)
     theirs = author_thesis(project, kinds["notes"], thesis)  # the thesis the author chose is the run's thesis.md, not a note (§LXXVIII)
     notes = [rel for rel in kinds["notes"] if Path(rel).suffix.lower() in NOTES and rel not in HARNESS_FILES and rel not in (theirs or {}).get("files", [])]
-    data = [rel for rel in kinds["data"] if (project / rel).stat().st_size <= MAX_FILE_BYTES]  # the rest: `large_data_files`
+    data = [rel for rel in kinds["data"] if not _copied_whole(project / rel)]  # the rest: `large_data_files`
     found = {rel: (project / rel).read_text(encoding="utf-8", errors="replace") for rel in kinds["code"] + kinds["tests"] + kinds["config"] + data + notes}
     if theirs:
         found[THESIS_FILE] = found[AUTHOR_THESIS_FILE] = theirs["markdown"]
@@ -254,11 +271,15 @@ def workspace_files(project: Path, excluded: Iterable[str] = (), thesis: str | N
     return found
 
 
-def large_data_files(project: Path, excluded: Iterable[str] = ()) -> dict[str, str]:
-    """`{workspace path: source path}` of the data files too large to read as text (a table of 200 MB): the run copies
+def _copied_whole(path: Path) -> bool:
+    return path.stat().st_size > MAX_FILE_BYTES or path.suffix.lower() in BINARY_DATA
+
+
+def large_data_files(project: Path, excluded: Iterable[str] = (), marks: dict[str, str] | None = None) -> dict[str, str]:
+    """`{workspace path: source path}` of the data files too large to read as text (a table of 200 MB), or no text at all: the run copies
     them whole for the code, and agents read only their head (`workspace_files.read_sample`)."""
-    kinds, _ = project_files(project, excluded)
-    return {rel: str(project / rel) for rel in kinds["data"] if (project / rel).stat().st_size > MAX_FILE_BYTES}
+    kinds, _ = project_files(project, excluded, marks)
+    return {rel: str(project / rel) for rel in kinds["data"] if _copied_whole(project / rel)}
 
 
 def _about(folder: Path) -> str:
@@ -318,6 +339,8 @@ def author_material(project: Path, report: dict[str, Any]) -> str:
         "\n\nMateriał autora (jego projekt jest w przestrzeni roboczej; plan buduje na nim, nie pisze go od nowa):",
         *project_tree(project, files),
     ]
+    if marks := report.get("marks"):
+        lines.append(author_marks(marks))
     if thesis := report.get("thesis"):
         lines.append(f"- własna, niedokończona praca autora (w thesis.md; ma {len(thesis['chapters'])} rozdz.): kontynuuj ją i uzupełnij braki, nie pisz od nowa")
     if report.get("entrypoints"):

@@ -366,3 +366,15 @@ def test_another_chapter_is_not_sent_back_for_what_a_later_task_settles():
     assert _waits_for(unread, {"trainer.py"}) and not _waits_for(unread, set())
     assert _waits_for("\\ref_ast{agent.py:QAgent}: Cannot read 'agent.py'", {"agent.py"})
     assert not _waits_for("\\ref_csv{runs.csv:x}: no such file. The results are in results.csv", {"experiment.py"})
+
+
+def test_a_pointer_that_fits_several_values_is_refused(tmp_path: Path):
+    """22.12: `adk:value` took the first row of the method, whatever metric it was."""
+    from adk.tools.verification.ref_compiler import _lookup_csv_value
+
+    results = tmp_path / "results.csv"
+    results.write_text("method,metric,value,n_runs\nadk,pass_rate,0.9,5\nadk,time_s,412,5\n", encoding="utf-8")
+    ok, message = _lookup_csv_value(results, "adk:value")
+    assert not ok and "matches 2 rows" in message and "adk+pass_rate, adk+time_s" in message
+    assert _lookup_csv_value(results, "adk+time_s:value") == (True, "412")
+    assert _lookup_csv_value(results, "adk:n_runs") == (True, "5")  # the same value in every row is no doubt

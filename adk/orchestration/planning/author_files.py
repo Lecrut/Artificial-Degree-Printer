@@ -16,22 +16,29 @@ from pathlib import Path
 from typing import Any
 
 from adk.core.models import read_json_state, write_json_state
-from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, THESIS_FILE, file_shape, read_sample
+from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, EARLIER_RUN, MARKS_FILE, THESIS_FILE, file_shape, folder_marks, mark_of, marked_results, read_sample
 from adk.hypergraph.existing import FILE_ROLES, SKIP_PARTS, author_items
+from adk.orchestration import agent_texts as texts
 
 AUTHOR_FILES = "author_files.json"
-MAX_DESCRIBED = 40  # items read per run; a folder is one item
+MAX_DESCRIBED = 80  # items read per run; a folder is one item (a call of about 4 s each)
 HEAD_CHARS = 3000  # of a file, for its description; a folder shows the head of three of its files
-THESIS_PARTS = {THESIS_FILE, AUTHOR_THESIS_FILE, AUTHOR_BIB_FILE}  # the thesis the author brought is H's chapters, not a file to describe
+THESIS_PARTS = {THESIS_FILE, AUTHOR_THESIS_FILE, AUTHOR_BIB_FILE, MARKS_FILE}  # the thesis the author brought is H's chapters, not a file to describe
 MAX_BYTES = 500_000  # a bigger file is listed, not read; a data file is read from its head (`DATA_SUFFIXES`)
 READERS = 8  # modules named as readers of an item
-PLANNER_CHARS = 6000  # of the answers the planner reads
+PLANNER_CHARS = 20_000  # of the answers the planner reads
 # Data is described before notes and prompts: past `MAX_DESCRIBED` items the rest stay unread, and 82 items of 20.12
 # left the folders (the logs with the tokens of every call) unread.
+# Tables and logs come first wherever they lie: they are the measurements the thesis stands on. Then the project's own
+# files before those of earlier runs in it (22.12: states of old benchmarks took the room; with the own files alone in
+# front, `tsconfig.json` was read and no table of results).
+RECORD_SUFFIXES = {".csv", ".tsv", ".jsonl"}
 DATA_SUFFIXES = {".csv", ".tsv", ".json", ".jsonl"}
 MEASURE_HOWS = ("in_file", "countable")
 MAX_MEASURES = 3  # per item
-MEASURES_CHARS = 1500  # of the list the discoverer reads
+MAX_RESULTS_LISTED = 60  # of the results to analyse, in a planning payload
+RESULTS_NAMED = 5  # in the finding about an outline that ignores them
+MEASURES_CHARS = 6000  # of the list the discoverer reads
 
 
 def _clip(text: Any, limit: int) -> str:
@@ -45,13 +52,15 @@ def _skipped(rel: Path) -> bool:
 
 
 def author_text_files(workspace: Path) -> list[str]:
-    """The text files of the workspace that are no Python (the author's code is `add_existing_code`'s), tool folders left out."""
+    """The text files of the workspace that are no Python (the author's code is `add_existing_code`'s), tool folders left out; what the
+    author marked as results is always read (a `logs/` at the root is the harness's own, the author's files in it are not)."""
     found: list[str] = []
+    marked = set(marked_results(workspace))
     for path in sorted(workspace.rglob("*")) if workspace.is_dir() else []:
         rel = path.relative_to(workspace)
         if (
-            path.is_file() and path.suffix != ".py" and rel.as_posix() not in THESIS_PARTS and not _skipped(rel)
-            and (path.stat().st_size <= MAX_BYTES or path.suffix.lower() in DATA_SUFFIXES)
+            path.is_file() and path.suffix != ".py" and rel.as_posix() not in THESIS_PARTS
+            and (rel.as_posix() in marked or not _skipped(rel) and (path.stat().st_size <= MAX_BYTES or path.suffix.lower() in DATA_SUFFIXES))
         ):
             try:  # a text file by its head: a data file may be hundreds of MB
                 with path.open(encoding="utf-8") as f:
@@ -60,6 +69,28 @@ def author_text_files(workspace: Path) -> list[str]:
                 continue
             found.append(rel.as_posix())
     return found
+
+
+def results_to_analyse(workspace: Path) -> list[str]:
+    """What the author marked as their results, as the planner reads it: a file, or `folder/*.ext` for a folder of many."""
+    return sorted(author_items(marked_results(workspace)))
+
+
+def results_view(workspace: Path) -> dict[str, list[str]]:
+    """`{"existing_results": [...]}` for the planning payloads, `{}` when the author marked none: the experiment then
+    analyses these files, and nothing demands factors to sweep (`spec.factor_problems`)."""
+    found = results_to_analyse(workspace)
+    more = [f"... and {len(found) - MAX_RESULTS_LISTED} more"] if len(found) > MAX_RESULTS_LISTED else []
+    return {"existing_results": found[:MAX_RESULTS_LISTED] + more} if found else {}
+
+
+def ignores_results(outline: dict[str, Any], results: list[str]) -> str:
+    """Why the outline does not analyse the results the author marked: no `purpose` names one of the files or their
+    folders. Empty when one does, or when there are none."""
+    named = {part for item in results for part in (item, Path(item).parent.as_posix()) if part != "."}
+    if not named or any(name in module["purpose"] for module in outline["modules"] for name in named):
+        return ""
+    return texts.outline_ignores_results(results[:RESULTS_NAMED])
 
 
 def _head(workspace: Path, members: list[str]) -> str:
@@ -95,7 +126,7 @@ def _measures(raw: Any, seen: str) -> list[dict[str, str]]:
 
 def _answer(output: Any, seen: str = "") -> dict[str, Any]:
     """What the auditor said, in the shape the audit keeps; `{}` when the role is no known one or the summary is empty."""
-    if not isinstance(output, dict) or output.get("role") not in FILE_ROLES or not str(output.get("summary") or "").strip():
+    if not isinstance(output, dict) or output.get("role") not in (*FILE_ROLES, "code") or not str(output.get("summary") or "").strip():
         return {}
     measures = _measures(output.get("measures"), seen)
     return {"role": str(output["role"]), "summary": _clip(output["summary"], 400), **({"measures": measures} if measures else {})}
@@ -126,12 +157,15 @@ class AuthorFilesMixin:
             for p in self.workspace_dir.rglob("*.py") if not SKIP_PARTS & set(p.relative_to(self.workspace_dir).parts)
         }
         grouped = sorted(author_items(files).items(), key=lambda kv: (len(kv[1]) > 1, kv[0]))
-        read = {item for item, _ in sorted(grouped, key=lambda kv: Path(kv[0]).suffix.lower() not in DATA_SUFFIXES)[:MAX_DESCRIBED]}
+        marks, marked = folder_marks(self.workspace_dir), set(results_to_analyse(self.workspace_dir))
+        read = {item for item, _ in sorted(grouped, key=lambda kv: (kv[0] not in marked, Path(kv[0]).suffix.lower() not in RECORD_SUFFIXES, mark_of(kv[0], marks) == EARLIER_RUN, Path(kv[0]).suffix.lower() not in DATA_SUFFIXES))[:MAX_DESCRIBED]}
         items: dict[str, dict[str, Any]] = {}
         for item, members in grouped:
             entry: dict[str, Any] = {"role": "other", "summary": "", "count": len(members), "sample": members[:5]}
             if item in read:
                 entry.update(self._describe_item(item, item_card(self.workspace_dir, members, sources), _head(self.workspace_dir, members)))
+            if item in marked:  # the author said so; the auditor only says what they hold
+                entry["role"] = "results"
             items[item] = entry
         described = len(read)
         write_json_state(self.author_files_path, {"files": files, "items": items})
@@ -160,10 +194,14 @@ class AuthorFilesMixin:
         return said
 
 
+def _results_first(items: dict[str, dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
+    return sorted(items.items(), key=lambda kv: kv[1].get("role") != "results")
+
+
 def author_files_view(items: dict[str, dict[str, Any]], budget: int = PLANNER_CHARS) -> dict[str, str]:
-    """`{item: "role: summary"}` of the items the auditor read, as the planner reads them (capped, what is unread left out)."""
+    """`{item: "role: summary"}` of the items the auditor read, as the planner reads them (capped, the results first, what is unread left out)."""
     view: dict[str, str] = {}
-    for item, info in items.items():
+    for item, info in _results_first(items):
         if info.get("summary"):
             line = f"{info['role']}: {info['summary']}"
             if sum(len(k) + len(v) for k, v in view.items()) + len(item) + len(line) > budget:
@@ -176,7 +214,7 @@ def measures_view(items: dict[str, dict[str, Any]], budget: int = MEASURES_CHARS
     """What the author's files let the work measure, one line each (`item: what (in_file: key)` or `(countable)`), as
     the discoverer reads it: the cards themselves would crowd its payload (capped)."""
     lines: list[str] = []
-    for item, info in items.items():
+    for item, info in _results_first(items):
         for m in info.get("measures") or []:
             line = f"{item}: {m['what']} ({'in_file: ' + m['key'] if m.get('how') == 'in_file' else 'countable'})"
             if sum(len(x) for x in lines) + len(line) > budget:

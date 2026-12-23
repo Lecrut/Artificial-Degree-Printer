@@ -355,6 +355,10 @@ class ThesisReviewMixin:
             state.tasks.extend(new_tasks)
         if h is not None:
             save(h, self.hypergraph_path)
+        if by_author:  # a figure's own module is repaired where it stands; the method is the design's (`_redesign_due`)
+            drawing = set(h.figures().values()) if h is not None else set()
+            asked = [f["problem"] for f in findings if f["type"] in _METHOD_TYPES and f["where"] not in drawing]
+            self.__dict__.setdefault("_author_method_requests", []).extend(asked)
         for i, f in enumerate((f for f in findings if f["type"] not in _SECTION_TYPES), 1):
             module = f["where"] or self._entry_file() or ""
             task = {"task_id": f"{prefix}_M{i}", "target_node": module}

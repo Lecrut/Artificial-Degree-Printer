@@ -96,13 +96,9 @@ def unread_parameters(workspace: Any, parameters: str) -> list[str]:
     ]
 
 
-def audit_findings(output: Any, module: str, sources: dict[str, str]) -> list[str]:
+def _usable_findings(output: Any, module: str, sources: dict[str, str]) -> list[dict[str, str]]:
     """The findings the harness stands behind: a known type, a problem and its fix, a function the named file defines.
     `sources`: the module and its tests by path. A test fitted to the code is the test's, so it names a test."""
-    return [f["text"] for f in _usable_findings(output, module, sources)]
-
-
-def _usable_findings(output: Any, module: str, sources: dict[str, str]) -> list[dict[str, str]]:
     out = output if isinstance(output, dict) else {}
     found: list[dict[str, str]] = []
     for raw in out.get("findings") or []:

@@ -6,11 +6,12 @@ from __future__ import annotations
 import ast
 import csv
 import re
+import time
 from pathlib import Path
 from typing import Any
 
 from adk.orchestration.building.plan_facts import plan_setting
-from adk.core.workspace_files import LARGE_FILE_BYTES, RESULTS_FILE, is_test_file, read_sample
+from adk.core.workspace_files import LARGE_FILE_BYTES, RESULTS_FILE, broken_figures, is_test_file, read_sample
 from adk.hypergraph import save
 from adk.hypergraph.model import module_import_path, section_id
 from adk.hypergraph.oracles import stub_functions
@@ -531,7 +532,10 @@ class BuildingMixin:
         if result.get("ok") and not result.get("skipped") and (problem := _results_measure_nothing(self.workspace_dir / RESULTS_FILE, declared)):
             result = {"ok": False, "error": problem}
         if result.get("ok") and not result.get("skipped") and plots:
+            started = time.time()
             result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None, plots=plots, only_plots=True, smoke=smoke)
+            if result.get("ok") and (broken := broken_figures(self.workspace_dir, started)):
+                result = {"ok": False, "error": texts.figures_broken(broken)}
         if result.get("skipped") or result.get("ok"):
             self._last_experiment_error = ""
             if result.get("ok"):

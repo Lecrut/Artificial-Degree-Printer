@@ -13,7 +13,7 @@ from adk.tools.building.literature_engine import LITERATURE_FILE, REVIEW_FILE, p
 
 from adk.core.language import resolve_language
 from adk.core.models import read_json_state, write_json_state
-from adk.core.workspace_files import AUTHOR_BIB_FILE, is_test_file
+from adk.core.workspace_files import AUTHOR_BIB_FILE, PROJECT, folder_marks, is_test_file, mark_of
 from adk.tools.verification.contract_check import public_api
 from adk.tools.building.template_manager import (
     detect_template_from_prompt,
@@ -22,7 +22,7 @@ from adk.tools.building.template_manager import (
 )
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S, SMOKE_TIMEOUT_S
 from adk.tools.planning import bibliography, scout_literature
-from adk.orchestration.planning.author_files import author_files_view, measures_view
+from adk.orchestration.planning.author_files import author_files_view, measures_view, results_view
 from adk.tools.building.author_thesis import outline_of
 from adk.orchestration.common import (
     _looks_like_workspace_path,
@@ -32,9 +32,10 @@ from adk.orchestration.common import (
 def _existing_code(workspace: Path) -> dict[str, str]:
     """Python files the workspace already has before planning (a brownfield project), by relative path."""
     found: dict[str, str] = {}
+    marks = folder_marks(workspace)
     for path in sorted(workspace.rglob("*.py")) if workspace.is_dir() else []:
         rel = path.relative_to(workspace)
-        if {"logs", "__pycache__", "figures"} & set(rel.parts):
+        if {"logs", "__pycache__", "figures"} & set(rel.parts) or mark_of(rel.as_posix(), marks) != PROJECT:
             continue
         found[rel.as_posix()] = path.read_text(encoding="utf-8", errors="replace")
     return found
@@ -124,15 +125,19 @@ class PlanningMixin:
             "language": resolve_language(language, detected_thesis_type),
         })
         # What the experiment and so a direction of the work must fit.
-        bounds = {"available_packages": sorted(available_package_imports().values()), "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S, "smoke_time_limit_s": SMOKE_TIMEOUT_S}
+        bounds = {"available_packages": sorted(available_package_imports().values()), "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S, "smoke_time_limit_s": SMOKE_TIMEOUT_S, **results_view(self.workspace_dir)}
 
         # Stage 0 (§LIX.2 pt 2): the papers for the topic, the state of the art and the direction of the work. A run
         # without a thesis cites nothing and needs none of it.
         source, found_papers = scout_literature(user_prompt) if self.include_docs else ("", [])
         # The author's files are read before the literature: the discoverer chooses the metric knowing what they let
         # the work measure (2026-12-21).
+        self._record_author_code()
+        cards = existing_code_cards(_existing_code(self.workspace_dir))
+        author_code = self._audit_author_code(cards)
         author_items = self._audit_author_files()
-        literature = self._literature_stage(user_prompt, found_papers, bounds, measures_view(author_items))
+        author_project = author_files_view(author_code)  # what the packages of their code do (22.12)
+        literature = self._literature_stage(user_prompt, found_papers, bounds, measures_view({**author_code, **author_items}), author_project)
         papers = literature["papers"]
 
         plan_payload: dict[str, Any] = {
@@ -145,7 +150,8 @@ class PlanningMixin:
             "language": resolve_language(language, detected_thesis_type),  # of the thesis: its title and chapter titles
             # What the planner cannot see otherwise (2026-11-20: 04 planned on torch, 03 never saw its baseline).
             **bounds,
-            "existing_files": existing_code_cards(_existing_code(self.workspace_dir)),
+            "existing_files": cards,
+            **({"author_project": author_project} if author_project else {}),
             **({"author_files": view} if (view := author_files_view(author_items)) else {}),  # what their other files are (§LXXVI)
             **({"author_thesis": outline_of(thesis)} if (thesis := self._author_thesis()) else {}),  # the thesis they brought, to continue (§LXXVIII)
             # The papers on the topic: the baseline is a method of one of them, reproduced on our data (§XLI.5 A2);

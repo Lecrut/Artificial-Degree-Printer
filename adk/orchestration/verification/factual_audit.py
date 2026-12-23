@@ -160,9 +160,12 @@ class FactualAuditMixin:
 
     def _audit_factual_state(self, report: dict[str, Any]) -> dict[str, Any]:
         """Read the workspace as it is. The next queue is built from this, not from the abandoned plan."""
+        h = self._project_h()
         test_res = run_isolated_tests(
             self.workspace_dir,
             verification_dir=self.adk_root / "tools" / "verification",
+            planned=h.planned_python() if h is not None else (),
+            skip=self._untouched_author_code(),
         )
         files: list[str] = []
         if self.workspace_dir.exists():

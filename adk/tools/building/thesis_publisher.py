@@ -12,13 +12,9 @@ from typing import Any
 
 os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "adk_mpl_cache"))
 
-import matplotlib  # noqa: E402
-
 from adk.benchmarks.tasks import BenchmarkTaskSpec  # noqa: E402
 from adk.core.workspace_files import BLUEPRINT_FILE, RESULTS_FILE, read_csv_rows, read_json_or  # noqa: E402
 from adk.tools.building.template_manager import render_template_latex  # noqa: E402
-
-matplotlib.use("Agg")
 
 
 def _sections(markdown: str) -> list[tuple[str, str]]:
@@ -252,21 +248,12 @@ def compile_latex_to_pdf(tex_path: Path, output_pdf: Path | None = None) -> bool
         if errors.strip():
             engine_log.append(errors.strip())
 
-    # Ensure all referenced PDF/PNG figures exist and are genuine PDF/PNG (never corrupt text placeholders)
+    # A figure that is no PDF is reported, never replaced: until 22.12 a chart with invented bars was drawn over it.
+    tex_text = tex_file.read_text(encoding="utf-8", errors="ignore")
     for fig_dir in (work_dir / "figures", work_dir.parent / "figures", work_dir.parent / "results" / "figures"):
-        if fig_dir.exists():
-            for fig_candidate in fig_dir.glob("*.pdf"):
-                try:
-                    if fig_candidate.is_file() and (fig_candidate.stat().st_size < 500 or not fig_candidate.read_bytes().startswith(b"%PDF-")):
-                        import matplotlib.pyplot as plt
-                        fig, ax = plt.subplots(figsize=(6, 3), dpi=150)
-                        ax.bar(["Baseline", "Proposed"], [0.45, 0.88], color=["#94a3b8", "#3b82f6"])
-                        ax.set_title("Empirical Evaluation Chart", fontsize=9, fontweight="bold")
-                        fig.tight_layout()
-                        fig.savefig(fig_candidate, format="pdf", bbox_inches="tight")
-                        plt.close(fig)
-                except Exception:
-                    pass
+        for figure in sorted(fig_dir.glob("*.pdf")):
+            if figure.stem in tex_text and not figure.read_bytes().startswith(b"%PDF-"):
+                engine_log.append(f"error: figure {figure.name} is not a valid PDF file; the figures module must draw it again.")
 
     # Ensure no empty itemize/enumerate blocks exist in tex_file before invoking TeX engine
     try:

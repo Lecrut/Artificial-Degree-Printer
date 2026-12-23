@@ -5,10 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from adk.core.workspace_files import MARKS_FILE
 from adk.mocks.staged import outline_from_plan
 from adk.orchestration.common import available_package_imports
 from adk.orchestration.building.interface_view import interface_view
+from adk.orchestration.planning.outline import outline_of
 from adk.orchestration.planning.sketch import source_to_sketch
+from adk.orchestration.planning.spec import factor_problems
 from adk.orchestration.planning.phase import _existing_code, existing_code_cards
 from tests.support.staged_planning import (
     _DESIGN,
@@ -67,7 +70,8 @@ def test_existing_code_is_kept_instead_of_its_stub(tmp_path: Path) -> None:
 
 def test_an_imported_existing_module_joins_the_plan_with_its_own_source() -> None:
     """03: the plan imported the baseline `core` without declaring it; three patches failed on "neither planned nor
-    installed". Existing code is its own specification, and what it imports comes along (`core` -> `config`)."""
+    installed". Existing code is its own specification. What it imports (`core` -> `config`) stays out: H has it, and
+    one import of a big project brought 108 modules into the plan (22.12)."""
     from adk.benchmarks.inputs import (
         PATHFINDING_BASELINE_CONFIG_CODE,
         PATHFINDING_BASELINE_CORE_CODE,
@@ -77,7 +81,7 @@ def test_an_imported_existing_module_joins_the_plan_with_its_own_source() -> Non
     existing = {"core.py": PATHFINDING_BASELINE_CORE_CODE, "config.py": PATHFINDING_BASELINE_CONFIG_CODE, "unused.py": "x = 1\n"}
     plan = {"interfaces": {"run.py": "from core import search_grid\n\ndef run() -> None:\n    ...\n"}}
     merged = _with_existing(plan, existing)["interfaces"]
-    assert set(merged) == {"run.py", "core.py", "config.py"} and merged["core.py"] == PATHFINDING_BASELINE_CORE_CODE
+    assert set(merged) == {"run.py", "core.py"} and merged["core.py"] == PATHFINDING_BASELINE_CORE_CODE
     assert _with_existing(plan, {}) is plan
 
 
@@ -127,3 +131,44 @@ def test_existing_code_is_kept_or_extended_never_lost(tmp_path: Path) -> None:
     first = next(p for a, p in calls if a == "plan_module" and p["module"]["file"] == "src/mod_a.py")
     assert first["previous_sketch"] == source_to_sketch(_MOD_A) and "return 1" not in str(first["previous_sketch"])
     assert blockers and "the existing code defines helper_a" in " ".join(blockers)
+
+
+_PACKAGE = {
+    "app/__init__.py": "from app.core import run\n",
+    "app/core.py": "from typing import Any\nfrom app.tools import x\n\n\ndef run(a: Any) -> Any:\n    return a * 3.7\n",
+    "app/tools.py": "x = 1\n", "app/sub/core.py": "y = 2\n",
+}
+
+
+def _checked(imports: str) -> list[str]:
+    from adk.hypergraph.validate import code_violations
+    from adk.orchestration.planning.existing_code import _with_existing
+
+    entry = f'"""E."""\n{imports}\n\n\ndef run_experiment() -> int:\n    """Run."""\n    ...\n'
+    plan = _with_existing({"interfaces": {"experiment.py": entry}}, _PACKAGE)["interfaces"]
+    return [str(v) for v in code_violations(plan, "experiment.py:run_experiment", own=_PACKAGE)[1]]
+
+
+def test_the_authors_code_a_plan_imports_is_not_judged_as_the_plan() -> None:
+    """22.12, replayed: one import of the author's orchestrator gave 152 violations in their code (PLAN_REJECTED)."""
+    assert _checked("from app import run") == [] and _checked("from app.core import run\nfrom app.sub.core import y") == []
+
+
+def test_a_name_the_authors_code_does_not_have_is_still_found() -> None:
+    assert "cannot import name 'walk'" in _checked("from app import walk")[0]
+    assert "No module named 'app.nowhere'" in _checked("from app.nowhere import x")[0]
+
+
+def test_an_analysis_of_existing_results_needs_no_factors_and_no_smoke_run(tmp_path: Path) -> None:
+    """23.12: a plan that only loads the author's results was refused for sweeping nothing."""
+    source = '"""Settings."""\nRESULTS_FILE: str = "lab/run.json"\n'
+    assert len(factor_problems(source)) == 2 and factor_problems(source, analysis=True) == []
+    assert "cannot be overridden" in factor_problems(source + 'SMOKE_OVERRIDES: dict = {"RUNS": 1}\n', analysis=True)[0]
+    for marked, refused in ((False, True), (True, False)):
+        orch = _make_orch(tmp_path / str(marked))
+        orch.workspace_dir.mkdir(parents=True, exist_ok=True)
+        if marked:
+            (orch.workspace_dir / MARKS_FILE).write_text(json.dumps({"folders": {"lab": "results"}, "results": ["lab/run.json"]}), encoding="utf-8")
+        outline = outline_of({"modules": [{"file": "settings.py", "purpose": "Settings.", "depends_on": [], "provides": ["RESULTS_FILE"]}], "entrypoint": "x.py:run",
+                              "plots": "", "academic_blueprint": {"parameters": "settings.py", "metrics": []}})
+        assert any("NO_DESIGN_FACTOR" in p for p in orch._module_problems("settings.py", source, {}, outline, {})) is refused

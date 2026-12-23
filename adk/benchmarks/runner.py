@@ -18,12 +18,13 @@ from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE, BLUEPRINT_FILE, 
 from adk.benchmarks.llm_logging import export_task_llm_interactions  # noqa: E402
 from adk.benchmarks.experiment import DEFINITION_FILE, interview  # noqa: E402
 from adk.benchmarks.resume import discard_staged, restore_run_state, stage_source  # noqa: E402
-from adk.orchestration.run.snapshots import SNAPSHOT_SUFFIXES  # noqa: E402
+from adk.orchestration.run.snapshots import kept_in_snapshots  # noqa: E402
 from adk.benchmarks.tasks import BENCHMARK_TASKS, BenchmarkTaskSpec, get_benchmark_task  # noqa: E402
 from adk.core.connection import LLMConnectionManager  # noqa: E402
 from adk.core.human import author_channel  # noqa: E402
 from adk.core.llm import ProviderUnavailable  # noqa: E402
 from adk.core.llm_trace import continue_llm_steps_after, get_llm_telemetry, reset_llm_telemetry  # noqa: E402
+from adk.core.resources import RESOURCES_FILE, read_events, resources_of, resources_text  # noqa: E402
 from adk.core.logger import set_process_log_dir  # noqa: E402
 from adk.core.models import read_json_state, reset_runtime_state, write_json_state  # noqa: E402
 from adk.orchestrator import NeuroSymbolicOrchestrator  # noqa: E402
@@ -333,12 +334,12 @@ def run_benchmark_suite(
             task_logger = set_process_log_dir(sandbox_ws / "logs")
             print(f"    Logi zadania (na żywo): {task_logger.text_log_path}", flush=True)
 
-            # Seed brownfield initial workspace files if task_type == "evolution"
-            # On a resume only the author's files a snapshot cannot hold (`SNAPSHOT_SUFFIXES`: their .yaml, .toml…) and
+            # Seed brownfield initial workspace files
+            # On a resume only the author's files a snapshot cannot hold (`kept_in_snapshots`: their .yaml, .toml, what lies in a `logs/`) and
             # the restored state lacks: what it holds is the run's own version of them.
             for rel_f, init_content in (spec.initial_workspace_files or {}).items():
                 init_p = sandbox_ws / rel_f
-                if staged_resume is not None and (init_p.exists() or init_p.suffix in SNAPSHOT_SUFFIXES):
+                if staged_resume is not None and (init_p.exists() or kept_in_snapshots(Path(rel_f))):
                     continue
                 init_p.parent.mkdir(parents=True, exist_ok=True)
                 init_p.write_text(init_content, encoding="utf-8")
@@ -393,6 +394,11 @@ def run_benchmark_suite(
                 orch_res = {"status": "INTERRUPTED", "error": "KeyboardInterrupt"}
                 interrupted = True
 
+            resources = resources_of(read_events(orch.logger.events_path))  # the whole run, a resumed one with its past
+            write_json_state(orch.logger.events_path.with_name(RESOURCES_FILE), resources)
+            orch.logger.log_step("RESOURCES", resources_text(resources), {})
+            print(resources_text(resources), flush=True)
+            orch.logger.log_event("RESOURCES", task=spec.task_id, **resources["total"])
             orch.logger.log_event("RUN_END", task=spec.task_id, status=orch_res.get("status"))
             adk_elapsed_ms = (time.perf_counter() - adk_t0) * 1000.0
             llm_stats = get_llm_telemetry()
