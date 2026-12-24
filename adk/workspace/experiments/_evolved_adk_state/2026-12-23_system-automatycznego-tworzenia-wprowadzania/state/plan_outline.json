@@ -1,0 +1,241 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Defines all research parameters: benchmark task ID levels, complexity factor levels, number of seeds, timeout, smoke overrides, and the benchmark results base path.",
+      "depends_on": [],
+      "provides": [
+        "TASK_IDS_LEVELS",
+        "COMPLEXITY_LEVELS",
+        "NUM_SEEDS",
+        "HARNESS_TIMEOUT_PER_TASK_S",
+        "BENCHMARK_BASE_PATH",
+        "SMOKE_OVERRIDES"
+      ]
+    },
+    {
+      "file": "benchmark_loader.py",
+      "purpose": "Loads benchmark task specifications and results from the ADK workspace, discovering available benchmark tasks and their academic blueprints, literature, and execution logs.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "BenchmarkSpec",
+        "BenchmarkSpec.__init__(self, task_id, blueprint_path, results_dir)",
+        "BenchmarkSpec.load(self) -> dict",
+        "discover_benchmarks(base_path) -> list",
+        "load_benchmark_results(task_id) -> dict"
+      ]
+    },
+    {
+      "file": "linear_baseline.py",
+      "purpose": "Implements a linear baseline harness that processes benchmark tasks sequentially without state management, dynamic task routing, adaptive error recovery, or hypergraph-driven orchestration, simulating a naive pipeline approach.",
+      "depends_on": [
+        "benchmark_loader.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "run_linear_pipeline(tasks, seed) -> dict",
+        "process_task_linear(task_spec, seed) -> dict",
+        "compute_linear_metrics(task_results) -> dict"
+      ]
+    },
+    {
+      "file": "adk_simulator.py",
+      "purpose": "Simulates the proposed ADK harness pipeline including hypergraph-driven task routing, multi-stage planning, verification-gated execution, and adaptive error recovery, computing per-task outcomes without requiring LLM calls.",
+      "depends_on": [
+        "benchmark_loader.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "run_adk_pipeline(tasks, seed) -> dict",
+        "simulate_planning(task_spec) -> dict",
+        "simulate_building(task_spec, plan_result) -> dict",
+        "simulate_verification(task_spec, build_result) -> dict",
+        "compute_adk_metrics(task_results) -> dict"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Aggregates per-task results from both baseline and ADK methods across all benchmark tasks and seeds into tidy results.csv rows with method, metric, value, std_dev, n_runs, and setting columns.",
+      "depends_on": [
+        "linear_baseline.py",
+        "adk_simulator.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "aggregate_all_results(baseline_results, adk_results) -> list",
+        "compute_summary_statistics(results_list) -> dict",
+        "write_results_csv(rows, output_path) -> None"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Entrypoint that sweeps complexity factor levels, runs both the linear baseline and ADK simulator on each benchmark task category across all seeds, aggregates metrics, and writes results.csv.",
+      "depends_on": [
+        "parameters.py",
+        "benchmark_loader.py",
+        "linear_baseline.py",
+        "adk_simulator.py",
+        "evaluator.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and generates publication-quality comparison figures including success rate bar charts, repair efficiency plots, and complexity sensitivity analysis saved into the figures/ directory.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "Symulator harnessu neuronowo-symbolicznego ADK do ewaluacji automatycznego generowania prac dyplomowych",
+    "thesis_statement": "Teza: symulator harnessu neuronowo-symbolicznego ADK potrafi wiernie odwzorować zachowanie pełnego systemu orkiestracji przy tworzeniu prac dyplomowych, a jego wyniki ewaluacyjne na zestawie zadań benchmarkowych są zgodne z wynikami przebiegów produkcyjnych. Kryterium sukcesu: korelacja wyników symulatora z wynikami produkcyjnymi przekracza 0,8 dla metryki sukcesu zadań.",
+    "baseline_comparison": "Liniowy pipeline bez zarządzania stanem, routingu dynamicznego i adaptacyjnej naprawy błędów — sekwencyjne przetwarzanie zadań bez hipergrafu, weryfikacji gated i ewolucji promptów agentów.",
+    "baseline_source": "none: brak publikacji bezpośrednio opisującej liniowy pipeline jako metodę odniesienia dla systemów harness engineering; baseline stanowi naturalny kontrdla adaptacyjnej orkiestracji",
+    "parameters": "parameters.py",
+    "metrics": [
+      "task_success_rate",
+      "mean_repair_cycles",
+      "throughput_tasks_per_minute"
+    ],
+    "hypothesis": {
+      "method": "adk_harness",
+      "baseline": "linear_pipeline",
+      "metric": "task_success_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem automatycznego tworzenia prac dyplomowych z wykorzystaniem AI, cel pracy, zakres, teza i kryterium sukcesu, struktura pracy.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Wzrost roli AI w edukacji akademickiej, potencjał i ograniczenia automatycznego generowania prac dyplomowych."
+          },
+          {
+            "title": "Cel pracy i teza",
+            "focus": "Formuła tezy, kryterium sukcesu, pytania badawcze i zakres badawczy pracy."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i ich wzajemnych powiązań."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy w dziedzinie automatyzacji tworzenia prac dyplomowych, systemów multi-agent, harness engineering i inżynierii promptów.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Systemy wieloagentowe w edukacji i generowaniu treści",
+            "focus": "Istniejące systemy agentowe generujące kod i dokumentację, ich możliwości i ograniczenia."
+          },
+          {
+            "title": "Harness engineering i inżynieria promptów",
+            "focus": "Podejścia do zarządzania stanem, pamięcią i kontrolą przebiegu zadań w systemach LLM."
+          },
+          {
+            "title": "Luki w badaniach i kierunek pracy",
+            "focus": "Identyfikacja braków w istniejących rozwiązaniach i uzasadnienie kierunku badawczego."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Architektura systemu ADK",
+        "focus": "Opis architektury neuronowo-symbolicznego harnessu ADK: hipergraf, orkiestracja, weryfikacja, ewolucja agentów.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Hipergraf projektowy",
+            "focus": "Model hipergrafu jako pojedynczy zapis struktury projektu: wierzchołki, krawędzie, worki, stany."
+          },
+          {
+            "title": "Orkiestracja wieloetapowa",
+            "focus": "Czteroetapowe planowanie, routinge zadań, przydzielanie agentów, zarządzanie kolejką."
+          },
+          {
+            "title": "Weryfikacja i naprawa",
+            "focus": "Warstwy weryfikacji kodu i dokumentu, przypisanie winy, pętle naprawcze i eskalacja."
+          },
+          {
+            "title": "Ewolucja agentów",
+            "focus": "Mechanizmy mutacji promptów, konsolidacji reguł i podziału agentów po powtarzalnych błędach."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Metodyka eksperymentu ewaluacyjnego",
+        "focus": "Projekt eksperymentu: symulator, baseline, zbiór zadań benchmarkowych, metryki i protokół pomiaru.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Zbiór zadań benchmarkowych",
+            "focus": "Charakterystyka zadań benchmarkowych z workspace ADK: dziedziny, złożoność, blueprinty akademickie."
+          },
+          {
+            "title": "Symulator i baseline",
+            "focus": "Opis symulatora ADK i liniowego pipeline'u baseline: założenia, uproszczenia, determinizm."
+          },
+          {
+            "title": "Metryki ewaluacyjne",
+            "focus": "Definicje metryk: task_success_rate, mean_repair_cycles, throughput_tasks_per_minute — sposób obliczenia i interpretacja."
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Czynniki eksperymentalne, poziomy, powtórzenia, ziarna losowe i procedura uruchomienia."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników eksperymentu: porównanie ADK z baseline, wrażliwość na złożoność, wykresy.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki porównawcze",
+            "focus": "Tabele i wykresy porównujące ADK i baseline na wszystkich metrykach i poziomach złożoności."
+          },
+          {
+            "title": "Analiza wrażliwości",
+            "focus": "Jak zmiana złożoności zadań wpływa na wyniki obu metod, analiza odchylenia standardowego."
+          },
+          {
+            "title": "Interpretacja wyników",
+            "focus": "Odnesienie wyników do tezy, omówienie sytuacji potwierdzenia lub obalenia hipotezy."
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "title": "Wnioski i ograniczenia",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia symulatora, kierunki dalszych prac.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Osiągnięcia i weryfikacja tezy",
+            "focus": "Zestawienie celów z osiągniętymi wynikami, jednoznaczne stwierdzenie czy teza została potwierdzona."
+          },
+          {
+            "title": "Ograniczenia i dalsze kierunki",
+            "focus": "Ograniczenia symulatora i zbioru benchmarków, propozycje rozszerzenia eksperymentu i ulepszenia ADK."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "failures": [
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"adk_simulator.py\", \"experiment.py\"], \"examples\": [\"PLAN_CRITIC [experiment.py:run_experiment]: COMPLEXITY_LEVELS (including non-zero values 1, 2, 3, 5) is imported and the docstring promises to sweep complexity levels, yet neither run_linear_pipeline(tasks, seed) nor run_adk_pipeline(tasks, seed) accepts a complexity level. Inside each pipeline, complexity is read per-task from the loaded blueprint (baseline) or task blueprint (ADK). Discovered benchmarks are fixed real tasks with fixed complexity; there is no API to force a specific complexity level on a task or to construct synthetic tasks at a given level. The sweep over COMPLEXITY_LEVELS is therefore infeasible: the function cannot attribute tasks to the declared complexity levels. Fix: After discover_benchmarks returns the task list, group tasks by their actual complexity (load each BenchmarkSpec, extract complexity from the blueprint), then for each complexity level from COMPLEXITY_LEVELS select only those tasks whose complexity matches (or fall back to the full list for the aggregate row). This keeps the sweep at the experiment level using existing APIs. If no discovered task matches a level, emit zero-value rows for that level so the CSV structure is complete. Alternatively, if the experiment should cover all declared complexity levels uniformly, the outline must add a mechanism in benchmark_loader.py (e.g. a synthetic BenchmarkSpec constructor with an explicit complexity parameter) so that the experiment can construct tasks at each level. Change together: [experiment\", \"PLAN_CRITIC [adk_simulator.py:run_adk_pipeline]: Per-task result dicts use key 'elapsed_seconds' but the linear baseline uses 'elapsed_s'; the evaluator docstring says 'elapsed_s or elapsed_seconds' but that is a fragile workaround. More critically, run_adk_pipeline already computes and returns 'throughput_tasks_per_minute' and 'total_repair_cycles' at the pipeline level, yet the experiment never calls compute_adk_metrics (or compute_linear_metrics) — the evaluator must re-derive these from per-task dicts using different key names for elapsed time, which is error-prone and inconsistent. Fix: Rename the per-task elapsed key in run_adk_pipeline's docstring and compute_adk_metrics's docstring from 'elapsed_seconds' to 'elapsed_s' so both pipelines use the same key name. Remove 'throughput_tasks_per_minute' from run_adk_pipeline's return dict (it is an aggregate metric, not a pipeline-level property) and ensure the experiment calls compute_adk_metrics and compute_linear_metrics to produce the three declared metrics, passing those metric dicts to the evaluator instead of raw pipeline return values. Change together: [evaluator.py:aggregate_all_results] Change input parameters from (baseline_results, adk_results) keyed by seed to a unified list of (method, metrics_dict, complexity_tasks) tuples or equivalent structure so the evaluator consumes pre-computed metrics from compute_linear_metrics / compute_adk_metrics rather than re-deriving them from raw per-task dicts.; [experiment.py:\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
+      "injected_rule": "When two or more functions in a module (or across modules a consumer coordinates) return result dicts or metrics that another function must consume, use the same key names for the same concept everywhere and compute each aggregate metric in exactly one designated function whose signature accepts the data it needs, because duplicated key names and re-derived aggregates are fragile and inconsistent."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"linear_baseline.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [linear_baseline.py:process_task_linear]: The baseline never reads complexity. `process_task_linear` loads `task_spec.load()` and pulls `parameters` only to stamp `'complexity_level' (int, ... else 0)` onto its output. The injected failure probabilities are the fixed `_FAILURE_RATE_PLAN=0.3`, `_FAILURE_RATE_BUILD=0.4`, `_FAILURE_RATE_VERIFY=0.2` — constant across every complexity level. `adk_simulator` applies `_COMPLEXITY_PENALTY_FACTOR * complexity` to its success rates, so the gap between methods grows with complexity. But with a complexity-invariant baseline and a complexity-dependent method, `throughput_tasks_per_minute` for the baseline is identical at every complexity level, making that metric meaningless as a factor of complexity and making the `complexity_level` setting column degenerate for the baseline. Fix: Add a `_COMPLEXITY_PENALTY_FACTOR: float = 0.08` constant to `linear_baseline.py` and modify `process_task_linear`'s docstring so each stage's injected failure rate is `base_rate + _COMPLEXITY_PENALTY_FACTOR * complexity_level` (capped at 1.0), making the baseline's success rate and throughput complexity-sensitive. The baseline should be *more* affected by complexity than the ADK simulator (which has adaptive repair and routing), not equally — use a higher penalty factor (e.g. 0.12) for the baseline to reflect that it lacks adaptive recovery. Change together: [linear_baseline.py:process_task_linear] In the docstring, after the sentence about `_FAILU\", \"PLAN_CRITIC [parameters.py:COMPLEXITY_LEVELS]: COMPLEXITY_LEVELS = [0, 1, 2, 3, 5] uses values clustered at the low end (0–3 cover 80% of levels) with the upper bound only at 5; the meaningful range of task complexity (simple RL to multi-component federated learning) is not spanned — there are no levels at the high end (e.g. 7, 10) to test whether ADK's advantage grows or collapses under maximum complexity, which is central to the sensitivity analysis the thesis promises (Chapter 5). Fix: Spread COMPLEXITY_LEVELS across the full range with roughly uniform spacing, e.g. [0, 2, 4, 6, 8, 10], so both ends of meaningful complexity are covered and the hypothesis can detect a complexity-dependent difference in task_success_rate. Change together: [COMPLEXITY_LEVELS] Change value from [0, 1, 2, 3, 5] to [0, 2, 4, 6, 8, 10].\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module defines or operates on a factor the experiment varies (a complexity level, a difficulty grade, a scale parameter), ensure that every comparison method in the project declares its own response to that factor with a distinct constant or formula, and that factor level values span the full meaningful range with roughly uniform spacing — because a factor whose levels are bunched at one end or whose comparison methods do not react to it cannot support a sensitivity analysis, making the varied factor degenerate rather than informative."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:0"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "adk_simulator.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T1"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T1"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "linear_baseline.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "plan_module",
+      "rule": "When two or more functions in a module (or across modules a consumer coordinates) return result dicts or metrics that another function must consume, use the same key names for the same concept everywhere and compute each aggregate metric in exactly one designated function whose signature accepts the data it needs, because duplicated key names and re-derived aggregates are fragile and inconsistent.",
+      "category": "critic",
+      "cycle": 3
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a module defines or operates on a factor the experiment varies (a complexity level, a difficulty grade, a scale parameter), ensure that every comparison method in the project declares its own response to that factor with a distinct constant or formula, and that factor level values span the full meaningful range with roughly uniform spacing — because a factor whose levels are bunched at one end or whose comparison methods do not react to it cannot support a sensitivity analysis, making the varied factor degenerate rather than informative.",
+      "category": "critic",
+      "cycle": 5
+    }
+  ]
+}
