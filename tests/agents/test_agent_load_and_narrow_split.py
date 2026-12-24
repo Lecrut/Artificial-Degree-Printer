@@ -92,7 +92,7 @@ def test_the_architect_gets_the_load_and_a_loaded_agent_is_split(tmp_path: Path)
     for i in range(3):
         events += [_call("seed_coder", 9000 + i, contract=900, papers=4000), _rejected("seed_coder")]
     orch.logger.events_path.parent.mkdir(parents=True, exist_ok=True)
-    orch.logger.events_path.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
+    orch.logger.events_path.write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
 
     seen: dict = {}
 

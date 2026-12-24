@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from adk.mocks import code_fixtures as fx
-from adk.mocks import recorded_anomaly, recorded_pathfinding, recorded_tictactoe
+from adk.mocks import recorded_anomaly, recorded_own_project, recorded_pathfinding, recorded_tictactoe
 
 # Mistakes the simulated agents make once, then correct after the harness's feedback (see agents.py):
 FLAWS = (
@@ -137,6 +137,15 @@ SCENARIOS: dict[str, MockScenario] = {
         test_code=fx.TICTACTOE_TEST_CODE,
         flaws=frozenset(recorded_tictactoe.RECORDED_FLAWS),
         recorded="recorded_tictactoe",
+    ),
+    # A project the author uploaded (22.12): the project of 01 planned next to old files that share its names.
+    "recorded:own_project": MockScenario(
+        name="recorded:own_project",
+        config_ast_nodes=fx.TICTACTOE_CONFIG_AST_NODES,
+        core_code=fx.TICTACTOE_CORE_CODE,
+        test_code=fx.TICTACTOE_TEST_CODE,
+        flaws=frozenset(recorded_own_project.RECORDED_FLAWS),
+        recorded="recorded_own_project",
     ),
     "04_federated_learning": MockScenario(
         name="04_federated_learning",

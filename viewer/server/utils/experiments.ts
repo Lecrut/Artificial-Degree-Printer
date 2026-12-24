@@ -2,9 +2,10 @@ import { execFile } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import type { ExperimentExample, OwnThesis } from '#shared/types/experiment'
+import type { ExperimentExample, IntakeMark, OwnThesis } from '#shared/types/experiment'
 import { EXPERIMENT_DOCUMENTS, EXPERIMENT_LANGUAGES, EXPERIMENT_NAME } from '#shared/utils/experiment'
 import { INTAKE_ID } from '#shared/utils/intake'
+import { INTAKE_ROLES } from '#shared/utils/intakeFolders'
 import { parseJson } from '#shared/utils/json'
 import { copyIntake } from './intake'
 import { PYTHON } from './launcher'
@@ -27,10 +28,12 @@ export function ownThesis(body: Partial<OwnThesis> | null | undefined): OwnThesi
   const language = EXPERIMENT_LANGUAGES.includes(body?.language as OwnThesis['language']) ? body!.language! : 'pl'
   const intake = body?.intake ? String(body.intake) : null
   const exclude = Array.isArray(body?.exclude) ? body.exclude.filter(isFolderPath).slice(0, MAX_EXCLUDED) : []
+  const isMark = (entry: [string, unknown]): entry is [string, IntakeMark] => isFolderPath(entry[0]) && entry[1] !== 'skip' && (INTAKE_ROLES as unknown[]).includes(entry[1])
+  const marks = Object.fromEntries(Object.entries(body?.marks ?? {}).filter(isMark).slice(0, MAX_EXCLUDED))
   const authorThesis = intake && isFolderPath(body?.authorThesis) ? body.authorThesis : null
   const valid = EXPERIMENT_NAME.test(String(body?.name)) && title && topic.length <= MAX_TOPIC && EXPERIMENT_DOCUMENTS.includes(document)
     && (!intake || INTAKE_ID.test(intake))
-  return valid ? { name: String(body!.name), title, topic, document, language, intake, exclude, authorThesis } : null
+  return valid ? { name: String(body!.name), title, topic, document, language, intake, exclude, marks, authorThesis } : null
 }
 
 export const experimentExists = (name: string) => readFile(join(REPO_ROOT, EXPERIMENTS_DIR, name, DEFINITION)).then(() => true, () => false)
@@ -52,7 +55,7 @@ export async function saveThesis(thesis: OwnThesis): Promise<void> {
   await mkdir(folder, { recursive: true })
   if (thesis.intake) await copyIntake(thesis.intake, folder)
   const definition = {
-    title: thesis.title, topic: thesis.topic, document: thesis.document, language: thesis.language, ...(thesis.intake ? { input: 'input' } : {}), ...(thesis.exclude?.length ? { exclude: thesis.exclude } : {}), ...(thesis.authorThesis ? { author_thesis: thesis.authorThesis } : {}), created_at: new Date().toISOString(),
+    title: thesis.title, topic: thesis.topic, document: thesis.document, language: thesis.language, ...(thesis.intake ? { input: 'input' } : {}), ...(thesis.exclude?.length ? { exclude: thesis.exclude } : {}), ...(Object.keys(thesis.marks).length ? { marks: thesis.marks } : {}), ...(thesis.authorThesis ? { author_thesis: thesis.authorThesis } : {}), created_at: new Date().toISOString(),
   }
   await writeFile(join(folder, DEFINITION), JSON.stringify(definition, null, 2), 'utf-8')
 }

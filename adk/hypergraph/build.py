@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -139,11 +140,13 @@ def build_from_plan(
     metrics: list[str],
     plots: str | None = None,
     parameters: str | None = None,
+    own: Collection[str] = (),
 ) -> tuple[Hypergraph, list[Violation]]:
     """The full H (§VII.12.6). Call after `code_violations` passed; what still breaks an invariant is returned.
-    Each I bag keeps its interface text (`interface`), from which σ is computed: the one record of the plan (§LXVI H1)."""
+    Each I bag keeps its interface text (`interface`), from which σ is computed: the one record of the plan (§LXVI H1). `own`: the author's modules the plan
+    imports as they are; marked `existing`, with no planned interface, like the rest of the author's code."""
     modules = {module_import_path(rel): rel for rel in interfaces}
-    specs = {rel: {**spec_from_stub(rel, src, modules), "interface": src} for rel, src in interfaces.items()}
+    specs = {rel: {**spec_from_stub(rel, src, modules), **({"existing": True} if rel in own else {"interface": src})} for rel, src in interfaces.items()}
     entry_file = (entrypoint or "").partition(":")[0]
     descriptions: dict[str, str] = {}
     for t in tasks:

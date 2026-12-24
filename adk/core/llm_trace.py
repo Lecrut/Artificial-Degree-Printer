@@ -18,6 +18,7 @@ import os
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from adk.core.logger import get_process_logger
@@ -109,7 +110,7 @@ def start_call(
         {"task_id": call.task_id, "payload_keys": sorted(user_payload), "prompt_chars": len(combined_prompt)},
     )
     logger.log_event(
-        "LLM_CALL_START", step=call.step, agent=agent, model=model_name, tier=model_tier, provider=provider,
+        "LLM_CALL_START", step=call.step, agent=agent, layer=Path(agent_md).parent.name, model=model_name, tier=model_tier, provider=provider,
         task_id=call.task_id, payload_keys=sorted(user_payload), prompt_chars=len(combined_prompt),
         # What fills the prompt, field by field: an agent's load for the evolution (`evolution.agent_load`, §LXXIII).
         payload_chars={k: len(json.dumps(v, ensure_ascii=False, default=str)) for k, v in user_payload.items()},
@@ -164,7 +165,7 @@ def finish_call(
     logger = get_process_logger()
     logger.log_event(
         "LLM_CALL_END", step=call.step, agent=call.agent, model=model_name, tier=call.model_tier, task_id=call.task_id,
-        ok=True, elapsed_s=round(elapsed_ms / 1000.0, 1), done_reason=done_reason or None,
+        ok=True, elapsed_s=round(elapsed_ms / 1000.0, 1), prompt_tokens=p_tok, completion_tokens=c_tok, done_reason=done_reason or None,
         verdict=parsed_output.get("status") if isinstance(parsed_output, dict) else None, decision=decision,
     )
     logger.log_agent_exchange(

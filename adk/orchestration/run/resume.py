@@ -45,6 +45,8 @@ class ResumeMixin:
         # The author's code and files the source's H lacks (planned before §LXXV/§LXXVI, or lost by a redesign without
         # the auditor's record): planning, which adds them, is skipped on a resume. Both skip what H already has.
         own = add_existing_code(h, self.workspace_dir) + add_existing_files(h, self._author_items())
+        if any(e.spec.get("existing") for e in h.edges.values()):
+            self._record_author_code(h)
         save(h, self.hypergraph_path)
         write_json_state(self.task_queue_path, tasks)
         self._restore_review_state()  # the review's budget is the thesis's, not the process's

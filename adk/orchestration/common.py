@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
-from adk.core.workspace_files import THESIS_FILE, is_test_file  # noqa: F401 - THESIS_FILE is re-exported
+from adk.core.workspace_files import RESULTS_FILE, THESIS_FILE, is_test_file  # noqa: F401 - THESIS_FILE is re-exported
 from adk.orchestration import agent_texts as texts
 from adk.tools.verification.hypothesis import hypothesis_methods
 from adk.tools.verification.missing_inputs import missing_inputs
@@ -115,19 +115,13 @@ def _is_document(rel_path: str) -> bool:
 
 
 def _result_rows(workspace_dir: Path) -> list[dict[str, str]]:
-    """Rows with a `metric` of every tidy results file of the workspace (logs and benchmark copies excluded); of a
-    file with settings, its aggregate rows (§LII)."""
-    rows: list[dict[str, str]] = []
-    for csv_path in workspace_dir.rglob("*.csv"):
-        rel = csv_path.relative_to(workspace_dir).parts
-        if "logs" in rel or "benchmarks" in rel:
-            continue
-        try:
-            with csv_path.open(encoding="utf-8", newline="") as handle:
-                rows += [row for row in aggregate_rows(list(csv.DictReader(handle))) if row.get("metric")]
-        except (OSError, UnicodeDecodeError, csv.Error):
-            continue
-    return rows
+    """Rows with a `metric` of the results the experiment wrote (`results.csv` in the root), its aggregate rows when it
+    has settings (§LII). Any other CSV is the author's data: a zero in an old table failed the new experiment (22.12)."""
+    try:
+        with (workspace_dir / RESULTS_FILE).open(encoding="utf-8", newline="") as handle:
+            return [row for row in aggregate_rows(list(csv.DictReader(handle))) if row.get("metric")]
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return []
 
 
 def _degenerate_metrics(workspace_dir: Path) -> list[str]:

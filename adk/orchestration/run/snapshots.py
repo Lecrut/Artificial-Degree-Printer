@@ -11,6 +11,7 @@ from typing import Any
 
 from adk.core.workspace_files import LARGE_FILE_BYTES
 from adk.hypergraph import Hypergraph
+from adk.orchestration.planning.author_code import AUTHOR_CODE
 from adk.orchestration.planning.author_files import AUTHOR_FILES
 
 # The topic the run works from: the prompt, the author's interview answers and decisions during the run. A resumed
@@ -31,6 +32,7 @@ STATE_FILES = (
     # What the auditor read the author's files to be: a redesign rebuilds H from it, and without it a resumed run's
     # redesign dropped every author file from H (21.12: the files and graph lost the author's switch after resumes).
     AUTHOR_FILES,
+    AUTHOR_CODE,
 )
 # Sources and data only: rendered documents, figures and class files are made again by the run.
 SNAPSHOT_SUFFIXES = (".py", ".md", ".bib", ".csv", ".json", ".txt")
@@ -47,10 +49,15 @@ def all_code_verified(h: Hypergraph) -> bool:
     return bool(checked) and all(x.state == "verified" for x in checked)
 
 
+def kept_in_snapshots(rel: Path) -> bool:
+    """Whether a snapshot holds a file of this path (its size aside): what it does not, a resume takes from the author's project."""
+    return rel.suffix in SNAPSHOT_SUFFIXES and not _SKIP_DIRS & set(rel.parts)
+
+
 def _source(path: Path, rel: Path) -> bool:
     """A source the snapshot keeps; the author's large data stays out of every zip and so out of a rollback (it is
     copied once, whole, from their project: `benchmarks/runner`)."""
-    return rel.suffix in SNAPSHOT_SUFFIXES and not _SKIP_DIRS & set(rel.parts) and rel.name not in _DERIVED and path.stat().st_size <= LARGE_FILE_BYTES
+    return kept_in_snapshots(rel) and rel.name not in _DERIVED and path.stat().st_size <= LARGE_FILE_BYTES
 
 
 class SnapshotMixin:

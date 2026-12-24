@@ -5,6 +5,15 @@ export function formatDuration(seconds: number | null): string {
   return `${(seconds / 3600).toFixed(1)} h`
 }
 
+/** `1,7 mln`, `545 tys.`; „≈” before a number estimated from the length of the prompts. */
+export function formatTokens(tokens: number | null, estimated = false): string {
+  if (tokens === null) return '—'
+  const text = tokens >= 999_500
+    ? `${(tokens / 1e6).toFixed(1).replace('.', ',')} mln`
+    : tokens >= 1000 ? `${Math.round(tokens / 1000)} tys.` : `${Math.round(tokens)}`
+  return estimated ? `≈ ${text}` : text
+}
+
 export function formatClock(ts: string | null | undefined): string {
   return ts ? ts.slice(11, 19) : ''
 }

@@ -27,10 +27,13 @@ from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import _RunState, available_package_imports
 from adk.orchestration.recovery.replan import _latest_errors, next_round
 from adk.orchestration.recovery.implementation_audit import compact_audit
+from adk.orchestration.verification.failure_kinds import error_signature
 from adk.orchestration.planning.outline import module_files, outline_of, outline_view, outline_violations
-from adk.orchestration.planning.phase import _existing_code
-from adk.orchestration.recovery.redesign_rules import decisions_of, diagnosis_of, revision_violations, settled_decisions, sources_wanted
+from adk.orchestration.planning.author_files import author_files_view, results_view
+from adk.orchestration.planning.phase import _existing_code, existing_code_cards
+from adk.orchestration.recovery.redesign_rules import asked_by_author, decisions_of, diagnosis_of, revision_violations, settled_decisions, sources_wanted
 from adk.tools.building.experiment_runner import EXPERIMENT_TIMEOUT_S, SMOKE_TIMEOUT_S
+from adk.tools.verification.hypothesis import changed_constants
 
 MAX_REDESIGNS = 2  # rounds a run
 REDESIGN_ANSWERS = 2  # answers of the designer per round: the first and one correction
@@ -84,13 +87,13 @@ def _carry_over(old: Hypergraph, new: Hypergraph, rebuild: set[str], failed: set
         results.state = "stale"
 
 
-def _breaks_new_plan(workspace: Path, interfaces: dict[str, str], plan_out: dict[str, Any], modules: set[str]) -> dict[str, list[str]]:
+def _breaks_new_plan(workspace: Path, interfaces: dict[str, str], plan_out: dict[str, Any], modules: set[str], own: set[str]) -> dict[str, list[str]]:
     """Of `modules`, those whose code on disk breaks the redesigned plan (the promises the write gate enforces) or
     does not parse, each with what breaks it."""
     blueprint = plan_out.get("academic_blueprint") or {}
     h, _ = build_from_plan(
         interfaces, str(blueprint.get("entrypoint") or plan_out.get("entrypoint") or ""), plan_out.get("tasks") or [], [],
-        list(blueprint.get("metrics") or []), str(blueprint.get("plots") or ""), str(blueprint.get("parameters") or ""),
+        list(blueprint.get("metrics") or []), str(blueprint.get("plots") or ""), str(blueprint.get("parameters") or ""), own,
     )
     observed = {rel: seen for rel, seen in observe(workspace).items() if rel in modules and rel in h.vertices}
     broken = {rel: [texts.UNPARSABLE_CODE] if seen is None else [str(v) for v in diff(h, {rel: seen}) if v.vertex == rel]
@@ -107,6 +110,11 @@ def _remembered(decisions: dict[str, dict[str, str]]) -> dict[str, dict[str, str
     return {rel: {"status": d["status"], "why": d["why"][:_WHY_CHARS]} for rel, d in decisions.items() if d["status"] != "keep"}
 
 
+def _failure_of(h: Hypergraph, failed: list[str]) -> tuple[tuple[str, ...], frozenset[str]]:
+    """What failed and with which errors, to tell the same failure from a new one."""
+    return tuple(sorted(failed)), error_signature([e for v in failed for e in _latest_errors(h.vertices[v].history)])
+
+
 class RedesignMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
@@ -118,10 +126,18 @@ class RedesignMixin:
         """{"tasks": [...]} after a redesign; None when the re-plan of the failed is to take this round."""
         done, tried = self.__dict__.get("_redesigns", 0), self.__dict__.get("_redesign_attempts", 0)
         h, limit = self._project_h(), getattr(self, "max_redesigns", MAX_REDESIGNS)
+        # The author's request about the method is now a note of this redesign; one it does not carry out stays with the
+        # notes the final reviewer reads.
+        asked = self.__dict__.pop("_author_method_requests", [])
+        if asked:
+            self._author_notes = [*getattr(self, "_author_notes", []), *asked]
         # An attempt that gives no usable guidelines costs the designer's answers and hands the round to the re-plan; the
         # same attempt every round would spend minutes on nothing, so the attempts are limited as well.
-        if h is None or done >= limit or tried >= ATTEMPTS_PER_ROUND * limit:
+        # Their request gets its attempt past the budget, like their notes in the final review.
+        if h is None or not limit or not asked and (done >= limit or tried >= ATTEMPTS_PER_ROUND * limit):
             return None
+        if self.__dict__.get("_design_kept") == _failure_of(h, failed) and not getattr(self, "_author_notes", []):
+            return None  # the designer has said of these very errors that the design is right
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         old = self._saved_outline(blueprint)
         if old is None:
@@ -145,7 +161,7 @@ class RedesignMixin:
         for rel, decision in decisions.items():
             if decision["status"] == "change" and rel in accepted:
                 reopen[rel] = [*reopen.get(rel, []), texts.redesign_change_feedback(rel, decision["why"])]
-        plan_out, planned, problems = self._converge(payload, {}, new, accepted, reopen)
+        plan_out, planned, problems = self._converge(payload, self._author_sources(), new, accepted, reopen)
         if problems:
             earlier["outcome"] = f"not built: {problems[0][:200]}"
             self.logger.log_event("REDESIGN_FALLBACK", reason="the redesigned plan cannot be built", problems=problems[:5])
@@ -166,12 +182,16 @@ class RedesignMixin:
 
     def _redesign_payload(self, blueprint: dict[str, Any], old: dict[str, Any]) -> dict[str, Any]:
         """What planning sends its agents, as far as a redesign needs it."""
+        author = existing_code_cards(self._author_sources())
+        project = author_files_view(self._author_code().get("packages") or {})
         return {
+            **({"existing_files": author} if author else {}), **({"author_project": project} if project else {}),
             "user_prompt": self.current_user_prompt,
             "include_docs": self.include_docs,
             "available_packages": sorted(available_package_imports().values()),
             "experiment_time_limit_s": EXPERIMENT_TIMEOUT_S,
             "smoke_time_limit_s": SMOKE_TIMEOUT_S,
+            **results_view(self.workspace_dir),
             "detected_template": {"thesis_type": blueprint.get("thesis_type"), "is_certain": True},
             "missing_agent_specialization": old.get("missing_agent_specialization"),
         }
@@ -191,6 +211,9 @@ class RedesignMixin:
             "unresolved_errors": {v: [e[:600] for e in _latest_errors(h.vertices[v].history)[:_ERRORS_PER_VERTEX]] for v in failed},
             **({"run_error": run_error[:_RUN_ERROR_CHARS]} if run_error else {}),
         }
+        # What the author asked and the triage could not place (22.12: "re-plan with other parameters" reached nobody).
+        if notes := list(getattr(self, "_author_notes", [])):
+            revision["author_notes"] = notes
         # F1 (§LVII.6): the answers the gate refused, by rule. A file left a stub because every answer was refused
         # read as "not implemented yet" (01 of 4.12); the same rule refused again and again asks about the interface.
         refused = {v: rows for v in failed if (rows := self._rejected_writes(v))}
@@ -204,7 +227,7 @@ class RedesignMixin:
             # in round 2, and both were built.
             revision["earlier_rounds"] = earlier[-EARLIER_ROUNDS:]
         readable = {rel for rel, card in audit["files"].items() if card["implemented"]}
-        workspace = set(_existing_code(self.workspace_dir))
+        workspace, author = set(_existing_code(self.workspace_dir)), self._author_sources()
         feedback: list[str] = []
         asked, attempt, previous = False, 0, None
         while attempt < REDESIGN_ANSWERS:
@@ -227,12 +250,22 @@ class RedesignMixin:
             candidate["thesis_type"], candidate["template_name"] = old.get("thesis_type"), old.get("template_name")
             previous = outline_view(candidate)
             candidate, decisions = settled_decisions(old, candidate, decisions_of(output), set(failed))
-            problems = outline_violations(candidate, {}, bool(self.include_docs)) + revision_violations(old, candidate, decisions, workspace)
+            asked_fields = asked_by_author(output, notes)
+            problems = outline_violations(candidate, author, bool(self.include_docs)) + revision_violations(old, candidate, decisions, workspace, asked_fields)
             self.logger.log_event(
                 "REDESIGN_GUIDELINES", attempt=attempt, decisions=decisions, diagnosis=diagnosis_of(output), problems=problems,
             )
             if not problems:
+                self._author_notes = []
+                if asked_fields:
+                    self.logger.log_event("TASK_CHANGED_BY_AUTHOR", fields=asked_fields)
                 return candidate, decisions
+            # `keep` for every module is an answer, the one the prompt asks for when the design is right: asked again for
+            # a change, the designer invented one (22.12: four designs of a correct `parameters.py`).
+            if problems == [texts.REDESIGN_NOTHING_CHANGES] and not notes:
+                self._design_kept = _failure_of(h, failed)
+                self.logger.log_event("REDESIGN_DESIGN_KEPT", failed=failed, diagnosis=diagnosis_of(output))
+                return None
             feedback = problems
         return None
 
@@ -248,7 +281,8 @@ class RedesignMixin:
             rel for rel in module_files(new)
             if rel not in before or interfaces.get(rel) != before.get(rel) or decisions.get(rel, {}).get("status") in ("change", "new")
         }
-        for rel in sorted(removed):
+        author = self._author_code().get("files") or {}
+        for rel in sorted(removed - set(author)):  # the author's file leaves the plan, not their project
             paths = [*old_h.files_of(rel), *(p for test in old_h.tests_of(rel) for p in old_h.files_of(test))]
             for path in paths:
                 (self.workspace_dir / path).unlink(missing_ok=True)
@@ -259,7 +293,7 @@ class RedesignMixin:
         # `run_training(seed)` under the new `run_training(n_episodes, seed)`; 02: 30 times the same ImportError of an
         # old `experiment_run.py` the coder patched blind). 02 of 15.12: the code was deleted instead, the rewrite did
         # not pass before the run ended, and the run left stubs where a verified experiment had been.
-        breaking = _breaks_new_plan(self.workspace_dir, interfaces, plan_out, rebuild & set(old_h.vertices) - removed)
+        breaking = _breaks_new_plan(self.workspace_dir, interfaces, plan_out, rebuild & set(old_h.vertices) - removed, {rel for rel, source in self._author_sources().items() if interfaces.get(rel) == source})
         # What a run that ends before the redesign is verified goes back to (`snapshots._restore_green_snapshot`).
         self._green_before_redesign = self.__dict__.get("_last_green_snapshot")
         for rel, problems in sorted(breaking.items()):
@@ -276,6 +310,10 @@ class RedesignMixin:
         h = self._build_project_hypergraph(interfaces, merged, plan_out["tasks"])
         self.hypergraph = h
         _carry_over(old_h, h, rebuild, failed)
+        if changed_constants(old["academic_blueprint"], new["academic_blueprint"]):  # every chapter was written for the question the author has changed
+            for vertex in h.vertices.values():
+                if vertex.kind in ("chapter", "section") and vertex.state == "verified":
+                    vertex.state = "stale"
         for rel in sorted(rebuild):
             self._reopen_test_review(h, rel)
         for rel in breaking:

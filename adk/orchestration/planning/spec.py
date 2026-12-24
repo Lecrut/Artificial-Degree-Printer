@@ -20,16 +20,19 @@ from adk.tools.verification.contract_check import stub_source
 CRITIC_NOTE_CHARS = 1500
 
 
-def factor_problems(source: str) -> list[str]:
+def factor_problems(source: str, analysis: bool = False) -> list[str]:
     """§LXXIII.7: the parameters module declares the design code can check: factors, each with `MIN_LEVELS` levels,
     and the smaller workload of the smoke run. Whether the levels are well chosen (ends, neutral value, middle) is the
-    critics' judgment."""
+    critics' judgment. In an `analysis` of results the author already has, the levels are the ones their files hold and
+    loading them is the whole workload: only overrides that name no constant are wrong."""
+    declared, wrong = smoke_override_problems(source)
+    if analysis:
+        return [texts.smoke_overrides_problem(SMOKE, SUFFIX, wrong)] if wrong else []
     factors = design_factors(source)
     found = [
         texts.few_levels(f"{key.upper()}{SUFFIX}", n, MIN_LEVELS)
         for key, levels in factors.items() if (n := distinct_levels(levels)) < MIN_LEVELS
     ] if factors else [texts.no_design_factor(SUFFIX, MIN_LEVELS)]
-    declared, wrong = smoke_override_problems(source)
     if not declared or wrong:
         found.append(texts.smoke_overrides_problem(SMOKE, SUFFIX, wrong))
     return found
@@ -113,6 +116,7 @@ class PlanSpecMixin:
             "experiment_time_limit_s": plan_payload.get("experiment_time_limit_s"),
             "smoke_time_limit_s": plan_payload.get("smoke_time_limit_s"),
             "existing_files": plan_payload.get("existing_files") or {},
+            **({"existing_results": plan_payload["existing_results"]} if plan_payload.get("existing_results") else {}),
         }, plan_targets(interfaces))
         blockers, warnings = verdict or ([], [])
         self.logger.log_event("PLAN_REVIEWED", status="FAIL" if blockers else "PASS", blocker_critic=blockers, warnings=warnings)
@@ -130,9 +134,12 @@ class PlanSpecMixin:
         """H from the validated plan, saved in state/, and the stubs of σ written to the workspace (no skeleton
         task: a validated specification cannot fail, so nothing can block the entrypoint behind it — X1)."""
         chapters = blueprint.get("planned_chapters") if isinstance(blueprint.get("planned_chapters"), list) else []
+        targeted = {str(t.get("target_node", "")).replace("\\", "/") for t in tasks if isinstance(t, dict)}
+        author = self._author_sources()
         h, problems = build_from_plan(
             interfaces, str(blueprint.get("entrypoint") or ""), tasks, chapters if self.include_docs else [],
             list(blueprint.get("metrics") or []), str(blueprint.get("plots") or ""), str(blueprint.get("parameters") or ""),
+            own={rel for rel, source in interfaces.items() if author.get(rel) == source and rel not in targeted},
         )
         # The bibliography is written by planning (verified arXiv records), not by a task: without this it stayed
         # `spec` for the whole run although every chapter cites it.
@@ -141,7 +148,6 @@ class PlanSpecMixin:
             bib.state = "verified"
         # Code the workspace already had (a brownfield project) is kept, never replaced by its stub (2026-11-20, 03:
         # declaring the existing baseline would have erased it). Nothing re-verifies it unless a task targets it.
-        targeted = {str(t.get("target_node", "")).replace("\\", "/") for t in tasks if isinstance(t, dict)}
         existing = {rel for rel in interfaces if rel in h.vertices and (self.workspace_dir / rel).is_file()
                     and not is_stub((self.workspace_dir / rel).read_text(encoding="utf-8", errors="replace"))}
         for rel in existing:

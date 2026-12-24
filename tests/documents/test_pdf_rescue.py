@@ -5,6 +5,7 @@ error loses its text to a note, and the template stays."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from adk.benchmarks import get_benchmark_task
@@ -84,3 +85,30 @@ def test_a_thesis_with_a_broken_chapter_still_gets_its_pdf_in_its_own_template(t
     assert "ThesisPLodz" in compiled and "IEEEtran" not in compiled
     assert "$\\varepsilon$-greedy" in compiled and "nie został złożony" in compiled
     assert (ws / "thesis" / "thesis.pdf").read_bytes()[:5] == b"%PDF-"
+
+
+def test_a_broken_figure_is_reported_and_never_redrawn(tmp_path: Path, monkeypatch):
+    """22.12: a figure that was no PDF was replaced by a chart with invented bars (Baseline 0.45, Proposed 0.88)."""
+    from adk.tools.building import thesis_publisher
+
+    failed = thesis_publisher.subprocess.CompletedProcess([], 1, b"", b"")
+    monkeypatch.setattr(thesis_publisher.subprocess, "run", lambda *_a, **_k: failed)  # the engine itself is not the point
+    (tmp_path / "figures").mkdir()
+    figure = tmp_path / "figures" / "wyniki.pdf"
+    figure.write_bytes(b"broken")
+    tex = tmp_path / "thesis.tex"
+    tex.write_text("\\includegraphics{figures/wyniki.pdf}\n", encoding="utf-8")
+    assert thesis_publisher.compile_latex_to_pdf(tex) is False
+    assert figure.read_bytes() == b"broken"
+    assert "error: figure wyniki.pdf is not a valid PDF" in (tmp_path / "logs" / "tectonic.log").read_text(encoding="utf-8")
+
+
+def test_only_the_figures_the_run_has_drawn_are_held_to_their_format(tmp_path: Path) -> None:
+    """22.12: a broken figure is the figures module's to repair, unless it is an old one the author brought."""
+    from adk.core.workspace_files import broken_figures
+
+    (tmp_path / "figures").mkdir()
+    for name, content in (("old.png", b"no image"), ("new.pdf", b"no image"), ("good.png", b"\x89PNG\r\n")):
+        (tmp_path / "figures" / name).write_bytes(content)
+    os.utime(tmp_path / "figures" / "old.png", (1000, 1000))
+    assert broken_figures(tmp_path, since=2000) == ["figures/new.pdf"]

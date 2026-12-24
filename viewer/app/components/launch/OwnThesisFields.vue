@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { mdiFileHidden, mdiFolderZipOutline, mdiGithub, mdiLightbulbOnOutline, mdiPackageVariantClosed, mdiTranslate } from '@mdi/js'
 import type { OwnThesis } from '#shared/types/experiment'
-import { suggestedFolders } from '#shared/utils/intakeFolders'
+import { suggestedChoice } from '#shared/utils/intakeFolders'
 import { labels } from '~/utils/labels'
 
 const thesis = defineModel<OwnThesis>({ required: true })
@@ -25,14 +25,14 @@ const repository = ref('')
 // Whether the thesis builds on the author's project, and where it comes from: dropped files (a zip) or a GitHub repository.
 const withProject = ref(false)
 const from = ref<'files' | 'github'>('files')
-// The folders that look like noise start left out; the dialog opens when there are any, so the author chooses what is the essence.
+// The folders start as what they look like; the dialog opens when any is not plain code of the project, so the author corrects it.
 const choosing = ref(false)
 const folders = computed(() => intake.value?.report.folders ?? [])
 watch(intake, (taken) => {
   thesis.value.intake = taken?.id ?? null
-  thesis.value.exclude = suggestedFolders(taken?.report)
+  Object.assign(thesis.value, suggestedChoice(taken?.report))
   thesis.value.authorThesis = null // a thesis found is continued only when the author says it is theirs
-  choosing.value = thesis.value.exclude.length > 0
+  choosing.value = thesis.value.exclude.length + Object.keys(thesis.value.marks).length > 0
 })
 watch(withProject, (on) => {
   if (!on) remove()
@@ -53,7 +53,7 @@ watch(withProject, (on) => {
   <CommonFormSection :title="labels.experiment.intake.title" :hint="labels.experiment.intake.hint">
     <CommonSideSwitch v-model="withProject" :sides="projects" />
     <LaunchIntakeReport v-if="withProject && intake" v-model:thesis="thesis.authorThesis" :intake="intake" @remove="remove" />
-    <LaunchIntakeFolders v-if="withProject && intake && folders.length" v-model="thesis.exclude" v-model:open="choosing" :folders="folders" />
+    <LaunchIntakeFolders v-if="withProject && intake && folders.length" v-model:exclude="thesis.exclude" v-model:marks="thesis.marks" v-model:open="choosing" :folders="folders" />
     <template v-else-if="withProject">
       <CommonSideSwitch v-model="from" :sides="sources" />
       <CommonFileDrop

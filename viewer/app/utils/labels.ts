@@ -37,6 +37,7 @@ export const labels = {
   stats: {
     tasks: 'zadania',
     llmCalls: 'wywołania LLM',
+    tokens: 'suma tokenów',
     failedVerdicts: 'porażki weryfikacji',
     rejectedWrites: 'odrzucone zapisy',
     planVersions: 'wersje planu',

@@ -207,3 +207,14 @@ def test_a_cut_off_answer_is_never_salvaged_from_inside(tmp_path: Path) -> None:
     with pytest.raises(MaterializationError, match="cut off at the answer limit"):
         orch._materialize_workspace_artifact("thesis.md", parsed)
     assert not (orch.workspace_dir / "thesis.md").exists()
+
+
+def test_a_part_of_a_broken_answer_is_not_the_answer():
+    """22.12: a chapter of three sections with a slip in the second was saved as its first section alone."""
+    from adk.core.llm import _extract_json_from_text, _parse_model_answer
+
+    broken = '{"sections": [{"title": "A", "content": "x"}, {"title": "B", "content": 12x}, {"title": "C", "content": "y"}]}'
+    for raw in (broken, f"```json\n{broken}\n```"):
+        answer = _parse_model_answer("seed_writer", raw)
+        assert answer["status"] == "FAIL" and "section_content" not in answer and "title" not in answer
+    assert _extract_json_from_text('Wzór \\frac{a}{b}, wynik: {"a": 1} koniec') == {"a": 1}

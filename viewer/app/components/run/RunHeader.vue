@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import {
-  mdiAlertOctagonOutline, mdiCancel, mdiCheckAll, mdiClockOutline, mdiCompareHorizontal, mdiDownload, mdiFileTreeOutline, mdiMessageTextOutline, mdiRefresh,
+  mdiAlertOctagonOutline, mdiCancel, mdiCheckAll, mdiClockOutline, mdiCompareHorizontal, mdiCounter, mdiDownload, mdiFileTreeOutline, mdiMessageTextOutline, mdiRefresh,
 } from '@mdi/js'
 import type { RunRef, TaskSummary } from '#shared/types/run'
 import { runKey } from '#shared/utils/compare'
 import { commentsKey } from '#shared/utils/thesisComments'
-import { formatDate, formatDuration } from '#shared/utils/format'
+import { formatDate, formatDuration, formatTokens } from '#shared/utils/format'
 import { runStatusColor } from '#shared/utils/states'
 import { labels } from '~/utils/labels'
 import { latexApi } from '~/utils/runUrls'
@@ -19,6 +19,7 @@ const stats = computed(() => [
   { icon: mdiClockOutline, label: labels.stats.duration, value: props.summary.durationSeconds, format: formatDuration, color: 'warning' },
   { icon: mdiCheckAll, label: labels.stats.tasks, value: props.summary.tasksDone, format: (n: number) => `${Math.round(n)}/${props.summary.tasksTotal}`, color: 'success' },
   { icon: mdiMessageTextOutline, label: labels.stats.llmCalls, value: props.summary.llmCalls, color: 'primary' },
+  { icon: mdiCounter, label: labels.stats.tokens, value: props.summary.tokens, format: (n: number) => formatTokens(n, props.summary.tokensEstimated), color: 'primary' },
   { icon: mdiFileTreeOutline, label: labels.stats.planVersions, value: props.summary.planVersions, color: 'secondary' },
   { icon: mdiAlertOctagonOutline, label: labels.stats.failedVerdicts, value: props.summary.failedVerdicts, color: 'error' },
   { icon: mdiCancel, label: labels.stats.rejectedWrites, value: props.summary.rejectedWrites, color: 'error' },

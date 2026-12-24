@@ -106,7 +106,25 @@ def test_extra_queries_are_searched_and_the_papers_reviewed_again(tmp_path: Path
 def test_an_empty_review_leaves_the_papers_as_found(tmp_path: Path) -> None:
     orch, calls, _ = _staged(tmp_path, {"background_researcher": {"state_of_the_art": []}})
     assert orch._literature_stage("Temat", list(_PAPERS), {}) == {"papers": _PAPERS}
-    assert orch._literature_stage("Temat", [], {}) == {"papers": []} and len(calls) == 1  # nothing to review: no call
+
+
+def test_a_topic_arxiv_does_not_know_is_searched_by_the_researchers_queries(tmp_path: Path, monkeypatch: Any) -> None:
+    """22.12: "System automatycznego tworzenia..." was sent to arXiv in Polish, found nothing, and no researcher was asked."""
+    asked: list[str] = []
+    monkeypatch.setattr("adk.orchestration.planning.literature.more_papers", lambda queries, _known: asked.extend(queries) or list(_PAPERS))
+    orch, calls, _ = _staged(tmp_path, {
+        "background_researcher": {"state_of_the_art": [{"key": "smith2020", "reported": [1], **_ENTRY}], "more_queries": ["llm agents code"]},
+        "discoverer_researcher": {"directions": [_direction("A", "smith2020")]},
+    })
+    found = orch._literature_stage("Temat", [], {}, None, {"adk/*.py": "code: runs agents"})
+    assert asked[0] == "llm agents code" and found["direction"]["builds_on"] == "smith2020"
+    assert calls[0][1]["papers"] == [] and all(p["author_project"] == {"adk/*.py": "code: runs agents"} for _a, p in calls)
+
+
+def test_a_run_without_a_thesis_asks_for_no_papers(tmp_path: Path) -> None:
+    orch, calls, _ = _staged(tmp_path, {})
+    orch.include_docs = False
+    assert orch._literature_stage("Temat", [], {}) == {"papers": []} and not calls
 
 
 def test_the_outline_builds_its_baseline_on_the_chosen_direction() -> None:

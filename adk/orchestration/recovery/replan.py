@@ -203,11 +203,14 @@ class FragmentReplanMixin:
         return {rel: interface_view(src) for rel, src in interfaces.items() if rel not in own}
 
     def _redesign_due(self, h: Hypergraph, failed: list[str] | None = None) -> bool:
-        """At least one local re-plan has run, at least one code or test vertex failed, and since then no vertex became
+        """The author asked for another method (no local repair can change the plan's metrics or compared methods), or:
+        at least one local re-plan has run, at least one code or test vertex failed, and since then no vertex became
         verified that had not been before. Failed chapters alone never rebuild verified code (§XLVI H2)."""
         targets = failed if failed is not None else [v for v, x in h.vertices.items() if x.state == FAILED]
         if not any(v in h.vertices and h.vertices[v].kind in ("code", "entry", "test") for v in targets):
             return False
+        if self.__dict__.get("_author_method_requests"):
+            return True
         progress = self.__dict__.get("_replan_progress") or []
         ever = self.__dict__.get("_replan_ever_verified") or set()
         return bool(progress) and not ({v for v, x in h.vertices.items() if x.state == "verified"} - ever)

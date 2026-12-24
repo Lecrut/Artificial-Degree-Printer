@@ -1,5 +1,6 @@
 import type { IndexPack, RunPack } from '#shared/types/snapshot'
 import { INDEX_PACK, packUrl, runPackKey } from '#shared/utils/snapshot'
+import { tokensOf } from '#shared/utils/summary'
 
 /** Reads the snapshot's packs, static files next to the page; each pack once per page load. */
 export function packReader() {
@@ -30,7 +31,11 @@ export function packReader() {
 
   async function run(ref: string, task: string) {
     const found = await commit(ref)
-    return found ? pack<RunPack>(runPackKey(found.sha, task)) : null
+    const packed = found && await pack<RunPack>(runPackKey(found.sha, task))
+    if (!packed) return null
+    // A run packed before 2026-12-23 has no token total in its summary; its events give it.
+    const { bundle } = packed
+    return { ...packed, bundle: { ...bundle, summary: { ...tokensOf(bundle.events), ...bundle.summary } } }
   }
 
   return { index, refreshIndex, commit, run }

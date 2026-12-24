@@ -42,6 +42,8 @@ export const FLOW_NODES: FlowNode[] = [
   node('seed_writer', 'agent', 1, 17),
   node('s_verify', 'step', 0, 19),
   node('code_auditor', 'agent', 0, 20),
+  // Only a revision the author asked for: does the text now do what they wrote (run/author_requests).
+  node('author_request_critic', 'agent', 1, 20),
   node('d_pass', 'decision', 0, 21),
   node('d_more', 'decision', 0, 22),
   node('j_queue1', 'jump', -1, 22),

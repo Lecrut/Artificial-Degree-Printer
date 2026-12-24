@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import sys
+from collections.abc import Collection
 from pathlib import Path
 
 from adk.core.workspace_files import is_test_file
@@ -114,12 +115,14 @@ def code_reads(trees: dict[str, ast.Module]) -> set[str]:
     return set().union(*(names_read(tree) for rel, tree in trees.items() if not is_test_file(rel)))
 
 
-def check_parameter_closure(workspace_dir: str | Path) -> list[str]:
-    """Warnings for UPPER_CASE module constants that no workspace code reads (declared but unused)."""
+def check_parameter_closure(workspace_dir: str | Path, skip: Collection[str] = ()) -> list[str]:
+    """Warnings for UPPER_CASE module constants that no workspace code reads (declared but unused), the files in `skip` left out."""
     trees = workspace_trees(workspace_dir)
     read_names = code_reads(trees)
     warnings: list[str] = []
     for rel, tree in trees.items():
+        if rel in skip:
+            continue
         for node in tree.body:
             targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
             for target in targets:

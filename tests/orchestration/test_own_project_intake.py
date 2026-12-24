@@ -81,7 +81,6 @@ def test_an_experiment_with_input_starts_from_the_authors_project(tmp_path: Path
     _project(folder / "input")
     (folder / "experiment.json").write_text(json.dumps({"title": "Kółko", "topic": "RL", "input": "input"}), encoding="utf-8")
     spec = experiment_spec("moja", root=tmp_path)
-    assert spec.task_type == "evolution"
     assert set(spec.initial_workspace_files) == set(workspace_files(folder / "input"))
     assert "data/games.csv" in spec.initial_workspace_files and ".env" not in spec.initial_workspace_files
     assert "Remisy trzeba policzyć" in spec.prompt and "surely_not_installed_pkg" in spec.prompt

@@ -1,23 +1,28 @@
 <script setup lang="ts">
 import { mdiAlertOutline, mdiFolderOutline } from '@mdi/js'
-import type { IntakeFolder } from '#shared/types/experiment'
-import { folderRows, leftOut, neededBy } from '#shared/utils/intakeFolders'
+import type { IntakeFolder, IntakeMark, IntakeRole } from '#shared/types/experiment'
+import { INTAKE_ROLES, folderRows, leftOut, neededBy, roleOf, withRole } from '#shared/utils/intakeFolders'
 import { labels } from '~/utils/labels'
 
-// What goes into the thesis: the folders of the author's project, the suspicious ones left out to begin with (they can be
-// taken back). `excluded` is the author's choice, saved with the thesis.
+// What the folders of the author's project are: its code, results, earlier runs, or nothing for the thesis. The audit's
+// suggestion comes first; `excluded` and `marks` are the author's choice, saved with the thesis.
 const props = defineProps<{ folders: IntakeFolder[] }>()
-const excluded = defineModel<string[]>({ required: true })
+const excluded = defineModel<string[]>('exclude', { required: true })
+const marks = defineModel<Record<string, IntakeMark>>('marks', { required: true })
 const open = defineModel<boolean>('open', { required: true })
 const text = labels.experiment.intake.folders
 const mb = (bytes: number) => (bytes / 1e6).toFixed(bytes < 1e5 ? 2 : 1)
 const taken = computed(() => leftOut(props.folders, excluded.value))
 const summary = computed(() => (taken.value.files ? text.summary(taken.value.files, mb(taken.value.bytes)) : text.nothing))
 
-function include(folder: IntakeFolder, on: boolean | null): void {
-  excluded.value = on ? excluded.value.filter(e => e !== folder.path) : [...new Set([...excluded.value, folder.path])]
+const roles = INTAKE_ROLES.map(value => ({ value, title: text.roles[value], props: { subtitle: text.roleHints[value] } }))
+const role = (folder: IntakeFolder) => roleOf(folder.path, { exclude: excluded.value, marks: marks.value })
+function choose(folder: IntakeFolder, chosen: IntakeRole): void {
+  const next = withRole({ exclude: excluded.value, marks: marks.value }, folder.path, chosen)
+  excluded.value = next.exclude
+  marks.value = next.marks
 }
-const isIncluded = (folder: IntakeFolder) => !excluded.value.includes(folder.path)
+const analysis = computed(() => props.folders.some(f => role(f) === 'results'))
 const rows = computed(() => folderRows(props.folders, excluded.value))
 </script>
 
@@ -29,6 +34,7 @@ const rows = computed(() => folderRows(props.folders, excluded.value))
   <v-dialog v-model="open" max-width="820" scrollable>
     <v-card :title="text.title">
       <div class="px-6 pb-2 text-body-2 text-medium-emphasis">{{ text.hint }}</div>
+      <v-alert v-if="analysis" type="info" variant="tonal" density="compact" class="mx-6 mb-2 flex-grow-0" :text="text.analysis" />
       <v-card-text class="px-2">
         <v-list lines="three" density="compact">
           <v-list-item
@@ -37,10 +43,19 @@ const rows = computed(() => folderRows(props.folders, excluded.value))
             :class="`ms-${Math.min(row.depth, 4) * 4}`"
             :title="row.name"
             :disabled="row.locked"
-            @click="include(row.folder, !isIncluded(row.folder))"
           >
-            <template #prepend>
-              <v-checkbox-btn :model-value="isIncluded(row.folder) && !row.locked" :disabled="row.locked" color="primary" @click.stop @update:model-value="include(row.folder, $event)" />
+            <template #append>
+              <v-select
+                :model-value="role(row.folder)"
+                :items="roles"
+                :aria-label="text.roleOf(row.folder.path)"
+                :disabled="row.locked"
+                density="compact"
+                variant="outlined"
+                width="180"
+                hide-details
+                @update:model-value="choose(row.folder, $event)"
+              />
             </template>
             <template #subtitle>
               <span v-if="row.locked">{{ text.lockedBy }}</span>
