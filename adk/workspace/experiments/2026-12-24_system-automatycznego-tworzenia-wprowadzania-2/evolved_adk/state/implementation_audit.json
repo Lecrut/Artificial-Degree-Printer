@@ -1,0 +1,1229 @@
+{
+  "failed": [
+    "experiment_runner.py",
+    "thesis.md#ch2",
+    "thesis.md#ch2.1",
+    "thesis.md#ch2.2",
+    "thesis.md#ch2.3",
+    "thesis.md#ch2.4"
+  ],
+  "files": {
+    "adk_params.py": {
+      "file": "adk_params.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "benchmark_loader.py",
+        "complexity_analyzer.py",
+        "correlation_analyzer.py",
+        "experiment_runner.py",
+        "figures_generator.py",
+        "quality_analyzer.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 13,
+      "fingerprint": "3c386785e9b0a3faf102f24c7cfab6a8d739c20abfba5ed5d393ee726a094ba8",
+      "imports": [],
+      "constants": [
+        "BENCHMARK_TASKS",
+        "COMPLEXITY_THRESHOLD",
+        "CORRELATION_ALPHA",
+        "STRUCTURAL_WEIGHT",
+        "PROCESS_WEIGHT",
+        "MIN_EVENTS_PER_TASK",
+        "FIGURE_DPI",
+        "FIGURE_FORMAT",
+        "SMOKE_OVERRIDES"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "benchmark_loader.py": {
+      "file": "benchmark_loader.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "adk_params.py": [
+          "BENCHMARK_TASKS"
+        ],
+        "adk/core/workspace_files.py": [
+          "BLUEPRINT_FILE",
+          "RESULTS_FILE",
+          "read_csv_rows",
+          "read_json_or"
+        ]
+      },
+      "used_by": [
+        "experiment_runner.py",
+        "quality_analyzer.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_benchmark_loader.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 70,
+      "fingerprint": "69818952864da9709195926e2053d1b44d39cb4b05d9710c7a3a1d7ae35f2bd7",
+      "imports": [
+        "from __future__ import annotations",
+        "import json",
+        "from pathlib import Path",
+        "from typing import Any",
+        "from adk_params import BENCHMARK_TASKS",
+        "from adk.core.workspace_files import read_json_or, read_csv_rows, BLUEPRINT_FILE, RESULTS_FILE"
+      ],
+      "constants": [
+        "BENCHMARKS_DIR",
+        "EVENTS_FILE",
+        "EXPERIMENT_TIMES_FILE",
+        "RESULTS_SUBDIR",
+        "LOGS_SUBDIR"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "load_all_results",
+          "signature": "load_all_results() -> list[tuple[str, list[dict[str, str]]]]",
+          "docstring": "Return (task_id, rows) pairs for every benchmark task in BENCHMARK_TASKS.",
+          "calls": [
+            "Path",
+            "pairs.append",
+            "read_csv_rows"
+          ],
+          "raises": []
+        },
+        {
+          "name": "load_all_events",
+          "signature": "load_all_events() -> list[tuple[str, list[dict[str, Any]]]]",
+          "docstring": "Return (task_id, events) pairs from logs/events.jsonl for every benchmark task.",
+          "calls": [
+            "Path",
+            "events.append",
+            "events_path.is_file",
+            "events_path.open",
+            "json.loads",
+            "line.strip",
+            "pairs.append"
+          ],
+          "raises": []
+        },
+        {
+          "name": "load_all_times",
+          "signature": "load_all_times() -> list[tuple[str, list[dict[str, Any]]]]",
+          "docstring": "Return (task_id, times) pairs from logs/experiment_times.jsonl for every benchmark task.",
+          "calls": [
+            "Path",
+            "json.loads",
+            "line.strip",
+            "pairs.append",
+            "times.append",
+            "times_path.is_file",
+            "times_path.open"
+          ],
+          "raises": []
+        },
+        {
+          "name": "load_all_blueprints",
+          "signature": "load_all_blueprints() -> list[tuple[str, dict[str, Any]]]",
+          "docstring": "Return (task_id, blueprint) pairs from academic_blueprint.json for every benchmark task.",
+          "calls": [
+            "Path",
+            "pairs.append",
+            "read_json_or"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "load_all_results": "Iterates over every task_id in BENCHMARK_TASKS, constructs a path to `<BENCHMARKS_DIR>/<task_id>/results/results.csv`, and calls `read_csv_rows` on it, discarding the returned headers and keeping only the rows list. Appends a (task_id, rows) tuple per task and returns the resulting list in BENCHMARK_TASKS order.",
+          "load_all_events": "Iterates over every task_id in BENCHMARK_TASKS, constructs a path to `<BENCHMARKS_DIR>/<task_id>/logs/events.jsonl`. If the file exists, it reads it line-by-line, strips blank lines, and parses each non-blank line as JSON. Returns a list of (task_id, events_list) pairs; tasks with missing files get an empty list.",
+          "load_all_times": "Iterates over every task_id in BENCHMARK_TASKS, constructs a path to `<BENCHMARKS_DIR>/<task_id>/logs/experiment_times.jsonl`. If the file exists, reads it line-by-line, strips blank lines, and parses each non-blank line as JSON. Returns a list of (task_id, times_list) pairs; tasks with missing files get an empty list. Structurally identical to `load_all_events` with a different filename.",
+          "load_all_blueprints": "Iterates over every task_id in BENCHMARK_TASKS, constructs a path to `<BENCHMARKS_DIR>/<task_id>/academic_blueprint.json`, and calls `read_json_or` with an empty-dict default. Appends (task_id, blueprint) per task and returns the list in BENCHMARK_TASKS order."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "load_all_results: the plan states that if results.csv does not exist the rows list is empty; the implementation delegates entirely to `read_csv_rows` with no existence guard, so behaviour on a missing file depends on that utility rather than this module.",
+          "load_all_events and load_all_times: `json.loads` is called without any try/except; a single malformed JSON line will raise an unhandled exception and abort the entire batch for all tasks."
+        ]
+      }
+    },
+    "complexity_analyzer.py": {
+      "file": "complexity_analyzer.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 5,
+      "uses": {
+        "adk_params.py": [
+          "PROCESS_WEIGHT",
+          "STRUCTURAL_WEIGHT"
+        ]
+      },
+      "used_by": [
+        "correlation_analyzer.py",
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_complexity_analyzer.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 109,
+      "fingerprint": "b8085cb241e9a11697e1fe0bfc5df8e0f8bb7a40a30bc2994b1e9b342b35d410",
+      "imports": [
+        "from typing import Any",
+        "from adk_params import STRUCTURAL_WEIGHT, PROCESS_WEIGHT"
+      ],
+      "constants": [
+        "DEFAULT_MODULE_COUNT",
+        "DEFAULT_MODULE_LINE_COUNT",
+        "DEFAULT_PRIVATE_RATIO",
+        "DEFAULT_TASK_COUNT",
+        "DEFAULT_FAILURE_COUNT",
+        "DEFAULT_REPAIR_ITERATIONS",
+        "DEFAULT_COMPOSITE_SCORE",
+        "_CAP_MODULES",
+        "_CAP_DEFS",
+        "_CAP_EVENTS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_complexity_metrics",
+          "signature": "compute_complexity_metrics(task_data: tuple[str, dict[str, Any], list[dict[str, Any]]]) -> dict[str, Any]",
+          "docstring": "Compute a composite code-complexity score for a single benchmark from its blueprint and events. task_data is a 3-tuple (task_id, blueprint, ",
+          "calls": [
+            "_classify_events",
+            "_count_def_symbols",
+            "_normalize",
+            "blueprint.get",
+            "float",
+            "interfaces.values",
+            "isinstance",
+            "len",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "aggregate_by_category",
+          "signature": "aggregate_by_category(task_data: list[tuple[str, dict[str, Any], list[dict[str, Any]]]]) -> dict[str, Any]",
+          "docstring": "Group complexity metrics by benchmark category, where category is extracted from the task_id prefix (e.g. '01_rl_tictactoe' maps to 'rl'). E",
+          "calls": [
+            "_extract_category",
+            "compute_complexity_metrics",
+            "float",
+            "groups.items",
+            "groups[category].append",
+            "int",
+            "len",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_count_def_symbols",
+          "signature": "_count_def_symbols(interfaces: dict[str, Any]) -> tuple[int, int]",
+          "docstring": "Count function and class symbols from the interfaces dict, returning (total_def_count, public_count).",
+          "calls": [
+            "interfaces.items",
+            "isinstance",
+            "symbol.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_classify_events",
+          "signature": "_classify_events(events: list[dict[str, Any]]) -> tuple[int, int, int]",
+          "docstring": "Classify events into (task_count, failure_count, repair_count) by event type or action keywords.",
+          "calls": [
+            "any",
+            "event.get",
+            "str",
+            "str(event.get('event_type', event.get('type', event.get('act"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_normalize",
+          "signature": "_normalize(value: float, cap: float) -> float",
+          "docstring": "Normalize a non-negative value to [0, 1] by clamping at the given cap.",
+          "calls": [
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_extract_category",
+          "signature": "_extract_category(task_id: str) -> str",
+          "docstring": "Extract category token from task_id (e.g. '01_rl_tictactoe' -> 'rl').",
+          "calls": [
+            "len",
+            "task_id.split"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_complexity_metrics": "Takes a 3-tuple of (task_id, blueprint dict, events list) and returns a dict with structural proxies (module_count, def_count, public_ratio), process proxies (task/failure/repair counts), two normalized sub-scores (each in [0,1]), and a weighted composite score. It extracts the 'interfaces' dict from blueprint, counts module and definition symbols via _count_def_symbols, computes total_symbols as ",
+          "aggregate_by_category": "Takes a list of (task_id, blueprint, events) tuples, computes per-item metrics via compute_complexity_metrics, groups results by a category extracted from the task_id's second underscore-delimited token, and returns a dict keyed by category. Each category's value dict contains the list of task_ids, mean composite score, and totals for structural_def_count, process_task_count, and process_repair_co",
+          "_count_def_symbols": "Takes the interfaces dict (mapping module names to lists of symbol dicts) and returns a 2-tuple of (total_def_count, public_count). It iterates each module's symbol list, counting entries whose 'kind' field is 'function' or 'class', and separately counting those where the 'public' key is truthy. Non-list values and non-dict symbols are silently skipped.",
+          "_classify_events": "Takes a list of event dicts and returns a 3-tuple of (task_count, failure_count, repair_count). For each event, it resolves a lowercase string from the first available of keys 'event_type', 'type', or 'action', then checks for keyword substrings: task-related keywords are 'task', 'assign', 'dispatch', 'create_task'; failure-related are 'fail', 'error', 'reject'; repair-related are 'repair', 'retry",
+          "_normalize": "Takes a non-negative float value and a positive float cap, and returns the value divided by the cap, clamped at 1.0. Returns 0.0 if the cap is zero or negative. Does not handle negative input values (they would produce negative output rather than being clamped to 0).",
+          "_extract_category": "Takes a task_id string, splits on underscores, and returns the second token (index 1) as the category. If the string has fewer than two underscore-delimited parts, it returns the entire task_id unchanged."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "compute_complexity_metrics: the docstring says 'structural_public_ratio' is 'ratio of public symbols to total symbols' but the code computes it as public_count / structural_def_count (ratio of public defs to total defs), which is a narrower denominator.",
+          "compute_complexity_metrics: structural_subscore uses total_symbols (sum of all list lengths across interfaces, including non-function/class symbols) as the third structural proxy, while the docstring describes it as 'normalised average of the three structural proxies' implying module_count, def_coun",
+          "_normalize: does not clamp negative input to 0.0 despite the docstring stating 'non-negative value'; a negative value/cap would yield a negative normalized result.",
+          "_classify_events: the keyword 'task' is a substring of 'create_task', so events matching 'create_task' are counted twice in the logic (once for 'task', once for 'create_task'), though since both increment the same counter this is harmless; however, any event containing 'task' anywhere (e.g., 'checkp",
+          "compute_complexity_metrics: the 'structural_public_ratio' key is present in the return dict but never feeds into structural_subscore, making it a computed-but-unused metric that downstream consumers might rely on without it affecting the composite score."
+        ]
+      }
+    },
+    "quality_analyzer.py": {
+      "file": "quality_analyzer.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "adk_params.py": [
+          "BENCHMARK_TASKS"
+        ],
+        "benchmark_loader.py": [
+          "load_all_results"
+        ],
+        "adk/tools/verification/results_format.py": [
+          "aggregate_rows",
+          "row_key"
+        ]
+      },
+      "used_by": [
+        "correlation_analyzer.py",
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_quality_analyzer.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 134,
+      "fingerprint": "0f563a42f26ba55423ebe839500eeb77192b3ab756f9b446289d369faaaca979",
+      "imports": [
+        "from __future__ import annotations",
+        "import statistics",
+        "from typing import Any",
+        "from adk_params import BENCHMARK_TASKS",
+        "from benchmark_loader import load_all_results",
+        "from adk.tools.verification.results_format import aggregate_rows, row_key"
+      ],
+      "constants": [
+        "QUALITY_METRIC_NAMES"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_quality_metrics",
+          "signature": "compute_quality_metrics(task_data: list[tuple[str, list[dict[str, Any]]]]) -> dict[str, dict[str, Any]]",
+          "docstring": "Return a dict keyed by task_id (from BENCHMARK_TASKS). Each value is a dict with keys:",
+          "calls": [
+            "aggregate_rows",
+            "dict",
+            "float",
+            "isinstance",
+            "len",
+            "methods.add",
+            "metric_raw.lower",
+            "metric_raw.lower().strip",
+            "metric_values[metric_lower].append",
+            "row.get",
+            "set",
+            "statistics.mean"
+          ],
+          "raises": []
+        },
+        {
+          "name": "normalize_metrics",
+          "signature": "normalize_metrics(raw_rows: list[dict[str, Any]]) -> list[dict[str, Any]]",
+          "docstring": "Given a list of raw tidy CSV row dicts (each mapping column header str to cell value str,",
+          "calls": [
+            "aggregate_rows",
+            "float",
+            "int",
+            "parsed.append",
+            "result.append",
+            "row.get",
+            "str"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_quality_metrics": "Takes a list of (task_id, raw_rows) tuples and returns a dict keyed by task_id (drawn from BENCHMARK_TASKS), where each value contains the task_id, a quality_metrics dict mapping each of the eight known metric names (win_rate, f1_score, accuracy, suboptimality, avg_reward, success_rate, reward_mean, mean_reward) to a mean float or None, a method_count, an aggregate_count, and a has_results boolean",
+          "normalize_metrics": "Takes a list of raw CSV row dicts and returns a list of aggregate row dicts with typed keys: 'value' (float), 'std_dev' (float or None), 'n_runs' (int), and string 'method', 'metric', 'setting'. It first parses each raw row, coercing value to float and dropping unparseable rows, then passes the parsed list through aggregate_rows from results_format and parses the aggregated output into the same ty"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "normalize_metrics: performs two passes of parsing (pre- and post-aggregate_rows) with identical coercion logic; if aggregate_rows returns rows with different key shapes or already-typed values, the second pass may silently drop valid aggregated rows whose 'value' key is absent or already a float obj",
+          "compute_quality_metrics: averages each metric across all methods and all aggregate rows indiscriminately (no weighting by n_runs), so a metric with many small runs and one with a single run are averaged with equal weight per row, which may mislead downstream consumers expecting a per-run or per-meth",
+          "compute_quality_metrics: imports load_all_results and row_key but never calls them, suggesting dead imports or that the function was intended to load data internally but now relies on the caller to supply task_data.",
+          "normalize_metrics: the 'setting' field is coerced to string but no filtering on empty vs. non-empty settings occurs here (unlike compute_quality_metrics which filters aggregate_rows by empty setting in its docstring); this means normalize_metrics returns rows for all settings, which may surprise cal",
+          "compute_quality_metrics: method_count counts distinct method strings from aggregate rows, but if a row has a non-string method (e.g., None or int), it is excluded from the count while its metric values may still be included, causing method_count to undercount the sources of metric values."
+        ]
+      }
+    },
+    "correlation_analyzer.py": {
+      "file": "correlation_analyzer.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "adk_params.py": [
+          "CORRELATION_ALPHA"
+        ],
+        "complexity_analyzer.py": [
+          "aggregate_by_category",
+          "compute_complexity_metrics"
+        ],
+        "quality_analyzer.py": [
+          "compute_quality_metrics"
+        ]
+      },
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_correlation_analyzer.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 113,
+      "fingerprint": "278aef59c585d579131b0eb025a6f121739b1f0dd74e414052d98cd4c150a879",
+      "imports": [
+        "from typing import Any",
+        "import numpy as np",
+        "import pandas as pd",
+        "from scipy.stats import pearsonr, spearmanr",
+        "from adk_params import CORRELATION_ALPHA",
+        "from complexity_analyzer import compute_complexity_metrics, aggregate_by_category",
+        "from quality_analyzer import compute_quality_metrics"
+      ],
+      "constants": [
+        "CORRELATION_METRIC",
+        "QUALITY_METRIC_NAME",
+        "NO_CORRELATION",
+        "MIN_PAIRED_FOR_CORRELATION"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_correlation",
+          "signature": "compute_correlation(complexity_data: list[dict[str, Any]], quality_data: dict[str, dict[str, Any]]) -> dict[str, Any]",
+          "docstring": "Compute the Pearson and Spearman correlation between composite_complexity_score and task_completion_rate across benchmarks that have both co",
+          "calls": [
+            "complexity_scores.append",
+            "entry.get",
+            "float",
+            "len",
+            "max",
+            "np.array",
+            "pearsonr",
+            "q_entry.get",
+            "q_metrics.get",
+            "q_metrics.values",
+            "quality_data.get",
+            "quality_values.append"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compare_by_category",
+          "signature": "compare_by_category(complexity_data: list[dict[str, Any]], quality_data: dict[str, dict[str, Any]]) -> dict[str, Any]",
+          "docstring": "Group benchmarks by category (derived from task_id prefix via the same convention as aggregate_by_category) and compute, per category, the m",
+          "calls": [
+            "categories.items",
+            "categories[category]['rates'].append",
+            "categories[category]['scores'].append",
+            "categories[category]['task_ids'].append",
+            "entry.get",
+            "float",
+            "len",
+            "max",
+            "np.mean",
+            "q_entry.get",
+            "q_metrics.get",
+            "q_metrics.values"
+          ],
+          "raises": []
+        },
+        {
+          "name": "compare_to_threshold",
+          "signature": "compare_to_threshold(complexity_data: list[dict[str, Any]], quality_data: dict[str, dict[str, Any]], threshold: float) -> dict[str, Any]",
+          "docstring": "Compare each benchmark's composite_complexity_score against the given threshold and summarise the hypothesis outcome (hypothesis method: adk",
+          "calls": [
+            "entry.get",
+            "float",
+            "len",
+            "per_benchmark.append",
+            "q_entry.get",
+            "quality_data.get"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_correlation": "Takes a list of per-benchmark complexity dicts and a quality-data dict keyed by task_id, pairing them by task_id where quality has has_results=True and a non-None completion rate (resolved via a three-step fallback: top-level key, quality_metrics sub-dict, then max of all metrics). When at least MIN_PAIRED_FOR_CORRELATION (3) pairs exist, computes Pearson and Spearman correlations via scipy.stats.",
+          "compare_by_category": "Takes the same two data structures, derives a category from each task_id by splitting on the first underscore, and groups benchmarks accordingly. For each category it collects complexity scores and completion rates (using the same three-step fallback as compute_correlation), then returns a dict keyed by category with benchmark_count, mean_complexity_score, mean_completion_rate (via np.mean, or Non",
+          "compare_to_threshold": "Takes the two data structures plus a numeric threshold, iterates over each benchmark's composite_complexity_score, and records whether it falls below the threshold and whether quality data is available. Returns a dict with per-benchmark details, counts (n_below, n_total), fraction_below, and a hypothesis_status string ('confirmed' when all below, 'partial' when some, 'rejected' when none, 'inconcl"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "compare_by_category: The planned docstring states 'mean_completion_rate' should be None when no benchmark has quality data, but mean_complexity_score is also declared as float (not float|None) yet the code can return None when a category has no entries with a non-None score.",
+          "compare_to_threshold: When a benchmark's composite_complexity_score is None, the code silently substitutes 0.0, which will almost always be below the threshold and could inflate the 'n_below' count and push hypothesis_status toward 'confirmed'.",
+          "compare_by_category: The module imports compute_complexity_metrics and aggregate_by_category but never calls them; the category-splitting logic is re-implemented inline rather than delegating to the imported aggregate_by_category, risking divergence."
+        ]
+      }
+    },
+    "experiment_runner.py": {
+      "file": "experiment_runner.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {
+        "adk_params.py": [
+          "BENCHMARK_TASKS",
+          "COMPLEXITY_THRESHOLD"
+        ],
+        "benchmark_loader.py": [
+          "load_all_blueprints",
+          "load_all_events",
+          "load_all_results"
+        ],
+        "complexity_analyzer.py": [
+          "aggregate_by_category",
+          "compute_complexity_metrics"
+        ],
+        "quality_analyzer.py": [
+          "compute_quality_metrics"
+        ],
+        "correlation_analyzer.py": [
+          "compare_by_category",
+          "compare_to_threshold",
+          "compute_correlation"
+        ],
+        "adk/tools/verification/results_format.py": [
+          "RESULTS_COLUMNS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "The arbiter judged the plan and the test right and experiment_runner.py wrong: The interface is coherent and clearly specifies that repair_ratio must use process_task_count and process_repair_count directly from the compute_complexity_metrics dict. The implementation violates this by defining ad-hoc"
+      ],
+      "parses": true,
+      "lines": 142,
+      "fingerprint": "f4f53856d2c656694f08a15823e7e03baa36223f9205b7773ff4f76acf78f669",
+      "imports": [
+        "import csv",
+        "import math",
+        "import statistics",
+        "from pathlib import Path",
+        "from typing import Any",
+        "from adk_params import BENCHMARK_TASKS, COMPLEXITY_THRESHOLD",
+        "from benchmark_loader import load_all_results, load_all_events, load_all_blueprints",
+        "from complexity_analyzer import compute_complexity_metrics, aggregate_by_category",
+        "from quality_analyzer import compute_quality_metrics",
+        "from correlation_analyzer import compute_correlation, compare_by_category, compare_to_threshold",
+        "from adk.tools.verification.results_format import RESULTS_COLUMNS"
+      ],
+      "constants": [
+        "RESULTS_CSV_PATH",
+        "AGGREGATE_METRIC",
+        "COMPLETION_METRIC",
+        "REPAIR_METRIC",
+        "METHOD_NAME",
+        "BASELINE_NAME",
+        "CATEGORY_METRIC_SUFFIX"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run",
+          "signature": "run() -> None",
+          "docstring": "Orchestrate the full analysis pipeline and write results.csv in the workspace root.",
+          "calls": [
+            "' '.join",
+            "Path",
+            "_classify",
+            "_event_text",
+            "_safe_mean",
+            "_safe_stdev",
+            "aggregate_by_category",
+            "any",
+            "blueprints_by_task.get",
+            "cat_agg.items",
+            "cat_corr.items",
+            "cat_data.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_safe_mean",
+          "signature": "_safe_mean(values: list[float]) -> float",
+          "docstring": "Return mean, or 0.0 when empty or non-finite.",
+          "calls": [
+            "math.isinf",
+            "math.isnan",
+            "statistics.mean"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_safe_stdev",
+          "signature": "_safe_stdev(values: list[float]) -> float",
+          "docstring": "Return stdev, or 0.0 when insufficient data or non-finite.",
+          "calls": [
+            "len",
+            "math.isinf",
+            "math.isnan",
+            "statistics.stdev"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run": "Takes no arguments and returns None. Loads all benchmark results, events, and blueprints via the loader functions, then iterates over each task in BENCHMARK_TASKS to compute complexity metrics (via compute_complexity_metrics) and quality metrics (via compute_quality_metrics). For each task, it computes a repair_ratio but then overrides the denominator/numerator by counting keyword-classified event",
+          "_safe_mean": "Takes a list of floats and returns a float. Returns 0.0 if the list is empty; otherwise computes statistics.mean and returns 0.0 if the result is infinite or NaN, else the actual mean.",
+          "_safe_stdev": "Takes a list of floats and returns a float. Returns 0.0 if the list has fewer than 2 elements or if statistics.stdev raises a StatisticsError; otherwise computes statistics.stdev and returns 0.0 if the result is infinite or NaN, else the actual stdev."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run: repair_ratio is supposed to use process_task_count and process_repair_count directly from compute_complexity_metrics, but the code overrides both values with keyword-event-counted maxima (augmented_tasks/augmented_repairs), making the ratio depend on ad-hoc keyword matching rather than the upst",
+          "run: aggregate_by_category is called with task_tuples (tuples of task_id, blueprint, events) rather than complexity_data, which may not match its expected input type.",
+          "run: compare_to_threshold is called with complexity_data, quality_data, and COMPLEXITY_THRESHOLD as positional arguments, but the planned interface and card do not confirm this signature is correct.",
+          "run: _classify uses a priority chain where 'task_creation' keywords are checked first, meaning an event containing both a task-creation and a failure keyword is always classified as task_creation, silently suppressing failure and repair counts.",
+          "run: the 'other' classification count is added to augmented_repairs, inflating the repair_ratio with all unclassified events that are not task_creation, failure, or repair."
+        ]
+      }
+    },
+    "figures_generator.py": {
+      "file": "figures_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "adk_params.py": [
+          "COMPLEXITY_THRESHOLD",
+          "FIGURE_DPI",
+          "FIGURE_FORMAT"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 162,
+      "fingerprint": "7a8c6ebb206df27ab414edb19d6b3729afd5793326a644aacc5b26782be39de1",
+      "imports": [
+        "import os",
+        "import logging",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import pandas as pd",
+        "import numpy as np",
+        "from adk_params import COMPLEXITY_THRESHOLD",
+        "from adk_params import FIGURE_DPI",
+        "from adk_params import FIGURE_FORMAT"
+      ],
+      "constants": [
+        "logger",
+        "_RESULTS_FILE",
+        "_FIGURES_DIR",
+        "METRIC_COMPLEXITY",
+        "METRIC_COMPLETION",
+        "METRIC_REPAIR"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Read results.csv from the workspace root and produce publication-quality figures saved as files in the figures/ directory using the file for",
+          "calls": [
+            "_fig_complexity_by_method",
+            "_fig_complexity_vs_completion",
+            "_fig_repair_ratio",
+            "df['metric'].isin",
+            "logger.warning",
+            "os.makedirs",
+            "os.path.isfile",
+            "pd.read_csv"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_filter_aggregate",
+          "signature": "_filter_aggregate(df: pd.DataFrame) -> pd.DataFrame",
+          "docstring": "Return rows with empty/NaN setting (aggregate rows).",
+          "calls": [
+            "df['setting'].isna"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_safe_std",
+          "signature": "_safe_std(series: pd.Series) -> np.ndarray",
+          "docstring": "Coerce a std_dev column to numeric float array, filling non-numeric with 0.0.",
+          "calls": [
+            "pd.to_numeric",
+            "pd.to_numeric(series, errors='coerce').fillna",
+            "pd.to_numeric(series, errors='coerce').fillna(0.0).to_numpy"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_fig_complexity_by_method",
+          "signature": "_fig_complexity_by_method(df: pd.DataFrame) -> None",
+          "docstring": "Bar chart of METRIC_COMPLEXITY per method with COMPLEXITY_THRESHOLD reference line.",
+          "calls": [
+            "_filter_aggregate",
+            "_filter_aggregate(sub).copy",
+            "_safe_std",
+            "ax.axhline",
+            "ax.bar",
+            "ax.legend",
+            "ax.set_title",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "fig.savefig",
+            "fig.tight_layout"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_fig_complexity_vs_completion",
+          "signature": "_fig_complexity_vs_completion(df: pd.DataFrame) -> None",
+          "docstring": "Scatter plot of METRIC_COMPLEXITY (y) vs METRIC_COMPLETION (x) per method.",
+          "calls": [
+            "_filter_aggregate",
+            "agg.copy",
+            "agg.dropna",
+            "agg.pivot_table",
+            "agg['metric'].unique",
+            "ax.legend",
+            "ax.scatter",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "df['metric'].isin",
+            "fig.savefig"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_fig_repair_ratio",
+          "signature": "_fig_repair_ratio(df: pd.DataFrame) -> None",
+          "docstring": "Grouped bar chart of METRIC_REPAIR by method.",
+          "calls": [
+            "_filter_aggregate",
+            "_filter_aggregate(sub).copy",
+            "_safe_std",
+            "ax.bar",
+            "ax.set_title",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "fig.savefig",
+            "fig.tight_layout",
+            "len",
+            "logger.warning"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "create_figures": "Takes no arguments and returns None. Checks whether 'results.csv' exists on disk; if not, logs a warning and returns early. Reads the CSV into a pandas DataFrame, then filters rows whose 'metric' column matches any of the three declared metrics (composite_complexity_score, task_completion_rate, repair_ratio); if none match, logs a warning and returns. Otherwise creates the 'figures/' directory via",
+          "_filter_aggregate": "Accepts a pandas DataFrame and returns a subset DataFrame containing only rows where the 'setting' column is NaN or empty string. If the 'setting' column does not exist at all, the entire DataFrame is returned unfiltered. Uses a boolean mask on df['setting'].isna() OR df['setting'] == ''.",
+          "_safe_std": "Accepts a pandas Series (expected to be a std_dev column) and returns a numpy float array of the same length. Each element is coerced via pd.to_numeric with errors='coerce'; non-numeric or NaN values are filled with 0.0 before converting to a numpy float array.",
+          "_fig_complexity_by_method": "Accepts the full results DataFrame and returns None. Filters to rows where metric equals 'composite_complexity_score', then restricts to aggregate rows via _filter_aggregate. Coerces values to numeric, extracts method labels and std_dev (via _safe_std if column exists, else zeros). Draws a bar chart with error bars, a horizontal dashed reference line at COMPLEXITY_THRESHOLD, rotated x-tick labels,",
+          "_fig_complexity_vs_completion": "Accepts the full results DataFrame and returns None. Filters to rows whose metric is either METRIC_COMPLEXITY or METRIC_COMPLETION, restricts to aggregate rows, drops NaN values, and pivots so each method is a row and each metric a column (aggfunc='mean'). If both metrics are not present after pivoting, logs a warning and returns. Otherwise draws a scatter plot with task_completion_rate on the x-a",
+          "_fig_repair_ratio": "Accepts the full results DataFrame and returns None. Filters to rows where metric equals 'repair_ratio', restricts to aggregate rows via _filter_aggregate. Coerces values to numeric, extracts std_dev via _safe_std if available (else zeros). Draws a simple bar chart (no reference line) of repair_ratio by method with error bars and rotated x-tick labels. Saves to 'figures/repair_ratio_by_method.<FIG"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_fig_repair_ratio: The docstring says 'Grouped bar chart' but the implementation produces a plain (single-group) bar chart; no grouping variable is used.",
+          "create_figures: The full unfiltered DataFrame (including rows for irrelevant metrics and all settings) is passed to each sub-figure function, which then re-filters internally; this is harmless but wasteful if results.csv is large.",
+          "_fig_complexity_by_method: If 'std_dev' column exists but contains fewer elements than expected (e.g. due to a misaligned DataFrame after copy), _safe_std could produce a mismatched-length error bar array, causing matplotlib to raise.",
+          "create_figures: No exception handling around pd.read_csv or figure generation; if results.csv is malformed (missing 'metric' column, for example), the function will raise an unhandled KeyError rather than logging a warning and returning.",
+          "_fig_complexity_vs_completion: No early-return warning is logged when the filtered aggregate rows are empty (silent return), unlike the other two figure functions which do log."
+        ]
+      }
+    },
+    "adk/core/workspace_files.py": {
+      "file": "adk/core/workspace_files.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "adk/benchmarks/experiment.py",
+        "adk/benchmarks/intake.py",
+        "adk/benchmarks/intake_folders.py",
+        "adk/benchmarks/runner.py",
+        "adk/hypergraph/build.py",
+        "adk/hypergraph/existing.py",
+        "adk/hypergraph/observe.py",
+        "adk/hypergraph/schedule.py",
+        "adk/hypergraph/validate.py",
+        "adk/orchestration/building/builder.py",
+        "adk/orchestration/building/context.py",
+        "adk/orchestration/building/document_write.py",
+        "adk/orchestration/building/experiment_design.py",
+        "adk/orchestration/building/spec_gate.py",
+        "adk/orchestration/building/write_gate.py",
+        "adk/orchestration/building/writer_context.py",
+        "adk/orchestration/common.py",
+        "adk/orchestration/planning/author_code.py",
+        "adk/orchestration/planning/author_files.py",
+        "adk/orchestration/planning/change.py",
+        "adk/orchestration/planning/existing_code.py",
+        "adk/orchestration/planning/phase.py",
+        "adk/orchestration/planning/stages.py",
+        "adk/orchestration/recovery/repair.py",
+        "adk/orchestration/run/author_changes.py",
+        "adk/orchestration/run/author_requests.py",
+        "adk/orchestration/run/pause.py",
+        "adk/orchestration/run/snapshots.py",
+        "adk/orchestration/verification/attribution.py",
+        "adk/orchestration/verification/factual_audit.py",
+        "adk/orchestration/verification/findings.py",
+        "adk/orchestration/verification/step.py",
+        "adk/orchestration/verification/thesis_checks.py",
+        "adk/orchestration/verification/thesis_review.py",
+        "adk/orchestration/verification/verdict.py",
+        "adk/orchestrator.py",
+        "adk/tools/building/ast_editor.py",
+        "adk/tools/building/experiment_runner.py",
+        "adk/tools/building/literature_engine.py",
+        "adk/tools/building/output_bundle.py",
+        "adk/tools/building/template_manager.py",
+        "adk/tools/building/thesis_layout.py",
+        "adk/tools/building/thesis_publisher.py",
+        "adk/tools/verification/contract_check.py",
+        "adk/tools/verification/literal_numbers.py",
+        "adk/tools/verification/ref_compiler.py",
+        "benchmark_loader.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 132,
+      "fingerprint": "fb0e3886b6b1b0ada881390aea620b39b7fb2c0b9f66fa0f6899622634c9dbc4",
+      "imports": [
+        "from __future__ import annotations",
+        "import csv",
+        "import json",
+        "from pathlib import Path, PurePosixPath",
+        "from typing import Any"
+      ],
+      "constants": [
+        "THESIS_FILE",
+        "AUTHOR_THESIS_FILE",
+        "AUTHOR_BIB_FILE",
+        "RESULTS_FILE",
+        "BLUEPRINT_FILE",
+        "LARGE_FILE_BYTES",
+        "SAMPLE_CHARS",
+        "SANDBOXES",
+        "MARKS_FILE",
+        "PROJECT, RESULTS, EARLIER_RUN",
+        "MARKS",
+        "_IMAGE_HEADS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "read_sample",
+          "signature": "read_sample(path: Path, chars: int=SAMPLE_CHARS) -> str",
+          "docstring": "The head of a text file, read without loading the rest; a cut file says so on its last line.",
+          "calls": [
+            "bool",
+            "f.read",
+            "path.open",
+            "path.stat"
+          ],
+          "raises": []
+        },
+        {
+          "name": "earlier_runs",
+          "signature": "earlier_runs(workspace: Path) -> list[str]",
+          "docstring": "The folders of the workspace that are results of earlier runs of this harness (they hold its blueprint, or are its sandboxes): their data",
+          "calls": [
+            "p.is_dir",
+            "p.relative_to",
+            "p.relative_to(workspace).as_posix",
+            "sorted",
+            "workspace.rglob"
+          ],
+          "raises": []
+        },
+        {
+          "name": "mark_of",
+          "signature": "mark_of(rel: str, marks: dict[str, str]) -> str",
+          "docstring": "The mark of the nearest marked folder that holds `rel`; what nobody marked is the project.",
+          "calls": [
+            "PurePosixPath",
+            "next",
+            "str"
+          ],
+          "raises": []
+        },
+        {
+          "name": "folder_marks",
+          "signature": "folder_marks(workspace: Path) -> dict[str, str]",
+          "docstring": "The author's marks, and `earlier_run` on the folders `earlier_runs` finds that no mark of theirs covers. Only the",
+          "calls": [
+            "earlier_runs",
+            "mark_of",
+            "read_json_or",
+            "read_json_or(workspace / MARKS_FILE, {}).get",
+            "workspace.is_dir"
+          ],
+          "raises": []
+        },
+        {
+          "name": "marked_results",
+          "signature": "marked_results(workspace: Path) -> list[str]",
+          "docstring": "The measurement files the author marked as their results. With any, the experiment analyses them and does not",
+          "calls": [
+            "read_json_or",
+            "read_json_or(workspace / MARKS_FILE, {}).get",
+            "str"
+          ],
+          "raises": []
+        },
+        {
+          "name": "is_test_file",
+          "signature": "is_test_file(rel: str | Path) -> bool",
+          "docstring": "A pytest file: `test_*.py` or `*_test.py` (pytest's own default patterns).",
+          "calls": [
+            "Path",
+            "name.endswith",
+            "name.startswith"
+          ],
+          "raises": []
+        },
+        {
+          "name": "read_json_or",
+          "signature": "read_json_or(path: Path, default: Any) -> Any",
+          "docstring": "The parsed JSON file, or `default` when it is missing or unreadable.",
+          "calls": [
+            "json.loads",
+            "path.is_file",
+            "path.read_text"
+          ],
+          "raises": []
+        },
+        {
+          "name": "file_shape",
+          "signature": "file_shape(path: Path) -> str",
+          "docstring": "What a data file holds, in a few words: the columns and rows of a table, the keys or the length of a JSON.",
+          "calls": [
+            "', '.join",
+            "f.readline",
+            "first.strip",
+            "isinstance",
+            "json.loads",
+            "len",
+            "line.strip",
+            "list",
+            "path.open",
+            "path.read_text",
+            "path.stat",
+            "path.suffix.lower"
+          ],
+          "raises": []
+        },
+        {
+          "name": "read_csv_rows",
+          "signature": "read_csv_rows(csv_path: Path) -> tuple[list[str], list[dict[str, str]]]",
+          "docstring": "Header and rows of a CSV file; empty for a missing file.",
+          "calls": [
+            "csv.DictReader",
+            "csv_path.exists",
+            "csv_path.open",
+            "dict",
+            "list"
+          ],
+          "raises": []
+        },
+        {
+          "name": "broken_figures",
+          "signature": "broken_figures(workspace: Path, since: float) -> list[str]",
+          "docstring": "The figures (`figures/*.pdf`, `*.png`) written after `since` that are not what their extension",
+          "calls": [
+            "(workspace / 'figures').glob",
+            "_IMAGE_HEADS.get",
+            "found.append",
+            "path.is_file",
+            "path.read_bytes",
+            "path.read_bytes().startswith",
+            "path.relative_to",
+            "path.relative_to(workspace).as_posix",
+            "path.stat",
+            "path.suffix.lower",
+            "sorted"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "read_sample": "Takes a file path and a character limit (default 20000). Returns the first `chars` characters of the file read as UTF-8 (with replacement on bad bytes), appending a truncation notice with the total byte size if more content exists. Calls path.open, path.stat, and f.read twice.",
+          "earlier_runs": "Takes a workspace path and globs recursively for BLUEPRINT_FILE (excluding the workspace root and any 'state' folder) and for directories named '_evolved_adk_state'. Returns a sorted list of relative POSIX-path strings of the parent directories of those matches.",
+          "mark_of": "Takes a relative path string and a dict mapping folder paths to marks. Walks the parents of the relative path using PurePosixPath, returning the mark of the first parent found in the dict, or 'project' if none matches.",
+          "folder_marks": "Takes a workspace path; returns an empty dict if the workspace is not a directory. Otherwise reads author_marks.json for 'folders' marks, discovers earlier runs not already marked as 'project', and returns the merge of auto-detected 'earlier_run' entries and author-supplied marks (author marks take precedence).",
+          "marked_results": "Takes a workspace path, reads author_marks.json, and returns the 'results' list as a list of strings (empty list if the key is missing or the file is unreadable).",
+          "is_test_file": "Takes a string or Path, extracts the filename, and returns True if the name ends with '.py' and starts with 'test_' or ends with '_test.py'.",
+          "read_json_or": "Takes a path and a default value. Returns the JSON-parsed content of the file if it exists and is readable; returns the default on missing file, OSError, or ValueError.",
+          "file_shape": "Takes a path and returns a short human-readable description of the file's structure. For large files (>2MB) it counts lines without loading the whole file; for small files it reads fully and inspects the suffix to describe CSV/TSV columns and rows, JSONL record count, JSON keys or list length, or MB size. Returns 'unreadable' on error, '' for unrecognised suffixes.",
+          "read_csv_rows": "Takes a CSV file path. Returns a tuple of (headers list, rows-as-list-of-dicts) using csv.DictReader; returns ([], []) if the file does not exist.",
+          "broken_figures": "Takes a workspace path and a timestamp. Globs all files in workspace/figures, checks each against known image magic bytes (_IMAGE_HEADS for .pdf and .png), and returns a sorted list of relative paths for files modified after the given timestamp whose content does not start with the expected header bytes."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "broken_figures: calls path.read_bytes() on every file in figures/ regardless of size, which could be very expensive for large binary files; also reads the file twice when the magic-byte check fails (read_bytes for the condition, then read_bytes again in the `not` branch).",
+          "earlier_runs: excludes parent folders named 'state' by exact string match; a harness state folder with any other name would not be excluded.",
+          "file_shape: for large CSV/TSV files returns 'columns: <first 200 chars of header line>' which may include trailing commas or be misleading if the header is malformed; for small files it counts len(lines)-1 as rows, which is wrong for a file with no trailing newline after the header.",
+          "folder_marks: the `found` dict uses folder paths from earlier_runs as keys and EARLIER_RUN as values; if an author mark for the same folder is 'project', the merge ({**found, **theirs}) correctly overrides it, but if the author mark is 'results', it also overrides—so the 'earlier_run' classification",
+          "broken_figures: only checks magic bytes for .pdf and .png extensions; figures with other extensions (e.g. .jpg, .svg, .eps) in the figures folder are silently skipped rather than reported."
+        ]
+      }
+    },
+    "adk/tools/verification/results_format.py": {
+      "file": "adk/tools/verification/results_format.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "adk/orchestration/building/builder.py",
+        "adk/orchestration/building/context.py",
+        "adk/orchestration/building/writer_context.py",
+        "adk/orchestration/common.py",
+        "adk/tools/building/experiment_runner.py",
+        "adk/tools/building/thesis_layout.py",
+        "adk/tools/verification/ref_compiler.py",
+        "experiment_runner.py",
+        "quality_analyzer.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 137,
+      "fingerprint": "3603e9a75883c24ac5121b8758aa2b5df8c9c659c2840e410c8ea4e75d508752",
+      "imports": [
+        "from __future__ import annotations",
+        "import csv",
+        "import math",
+        "import re",
+        "import statistics",
+        "from pathlib import Path",
+        "from typing import Any"
+      ],
+      "constants": [
+        "SETTING",
+        "RESULTS_COLUMNS",
+        "_REPETITION"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "canonical_setting",
+          "signature": "canonical_setting(text: Any) -> str",
+          "docstring": "`density=0.2; size=32` -> `density=0.2;size=32`: the parts trimmed and sorted, so a pointer matches however",
+          "calls": [
+            "';'.join",
+            "'='.join",
+            "p.split",
+            "p.strip",
+            "s.strip",
+            "sorted",
+            "str",
+            "str(text or '').split"
+          ],
+          "raises": []
+        },
+        {
+          "name": "is_aggregate",
+          "signature": "is_aggregate(row: dict[str, Any]) -> bool",
+          "docstring": "",
+          "calls": [
+            "row.get",
+            "str",
+            "str(row.get(SETTING) or '').strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "aggregate_rows",
+          "signature": "aggregate_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]",
+          "docstring": "",
+          "calls": [
+            "is_aggregate"
+          ],
+          "raises": []
+        },
+        {
+          "name": "row_key",
+          "signature": "row_key(row: dict[str, Any]) -> str",
+          "docstring": "The pointer target of a tidy row: `method+metric`, or `method+metric@setting` for one setting.",
+          "calls": [
+            "canonical_setting",
+            "row.get",
+            "str",
+            "str(row.get('method') or '').strip",
+            "str(row.get('metric') or '').strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "split_selector",
+          "signature": "split_selector(selector: str) -> tuple[str, str]",
+          "docstring": "`astar+cost@size=32` -> (`astar+cost`, `size=32`); without `@` the setting is empty (the aggregate).",
+          "calls": [
+            "canonical_setting",
+            "head.strip",
+            "selector.partition"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_number",
+          "signature": "_number(text: Any) -> float | None",
+          "docstring": "",
+          "calls": [
+            "float",
+            "math.isfinite",
+            "str",
+            "str(text).strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_merged",
+          "signature": "_merged(rows: list[dict[str, Any]], method: str, metric: str, setting: str) -> dict[str, Any] | None",
+          "docstring": "One row for `rows`: value = mean, std_dev over the values, n_runs = the runs they stand for. None when a value",
+          "calls": [
+            "_number",
+            "any",
+            "int",
+            "len",
+            "r.get",
+            "statistics.fmean",
+            "statistics.stdev",
+            "str",
+            "sum"
+          ],
+          "raises": []
+        },
+        {
+          "name": "normalize_results",
+          "signature": "normalize_results(path: Path) -> list[str]",
+          "docstring": "`results.csv` put into its contract by the harness, where the experiment's own rows say what to do (§LXXII):",
+          "calls": [
+            "', '.join",
+            "';'.join",
+            "_REPETITION.match",
+            "_merged",
+            "all",
+            "any",
+            "c.strip",
+            "canonical_setting",
+            "csv.DictReader",
+            "csv.DictWriter",
+            "done.append",
+            "groups.items"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "canonical_setting": "Accepts any value, converts it to a string, splits on semicolons, trims whitespace around each part and each key/value pair, sorts the parts lexicographically, and returns them rejoined with semicolons. Returns a normalized setting string (or empty string for None/empty input). This ensures semantically identical settings produce the same string regardless of ordering or extra whitespace.",
+          "is_aggregate": "Takes a row dictionary, checks the 'setting' key, and returns True if the setting is empty or absent (treated as an aggregate row), False otherwise. Uses a simple string conversion and strip to determine emptiness.",
+          "aggregate_rows": "Takes a list of row dictionaries and returns a filtered list containing only the rows where is_aggregate returns True. It is a simple one-line filter preserving the original row objects.",
+          "row_key": "Takes a row dictionary and builds a pointer key string by joining the trimmed 'method' and 'metric' fields with '+', then appending '@<canonical_setting>' if the setting is non-empty. Returns the composed string used for cross-referencing results.",
+          "split_selector": "Takes a selector string, partitions it at the first '@' character, and returns a tuple of the trimmed head and the canonicalized setting (or empty string if no '@' is present). Uses canonical_setting to normalize the right-hand portion.",
+          "_number": "Takes any value, strips its string representation, and attempts to convert to float. Returns the float if it is finite (checked via math.isfinite), otherwise returns None. Returns None on TypeError or ValueError.",
+          "_merged": "Takes a list of rows sharing the same method, metric, and setting, extracts numeric values via _number, and returns None if any value is non-numeric. Otherwise computes the mean (statistics.fmean), standard deviation (statistics.stdev, or '0' for a single value), and total n_runs (summing per-row n_runs, defaulting to 1), returning a dictionary with all result columns.",
+          "normalize_results": "Reads a CSV file, identifies extra columns beyond the standard result schema, and classifies them as repetitions (matching seed/run/trial/etc. patterns) or conditions (folded into the setting field). It groups rows by (method, metric, setting), merges duplicates via _merged, generates missing aggregate rows by averaging across settings, rewrites the file in canonical form, and returns a list of hu"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "normalize_results: when a group has only one member but extra columns exist, _merged is called with a single row; if that row already carries std_dev and n_runs, the computed statistics from _merged are silently overwritten by the original values, making the merge effectively a passthrough for those",
+          "normalize_results: the 'used' columns for writing include only those with at least one non-empty value (excluding method/metric/value), so a column that was originally present but became all-empty after normalization is silently dropped from the output, which could surprise downstream readers expect",
+          "normalize_results: if _merged returns None for any group during the aggregate-generation phase (after per-group merging already succeeded), the function returns [] without writing, leaving the original file untouched even though partial progress was made; the caller receives no indication of how far",
+          "_merged: when there is exactly one value, std_dev is hardcoded to '0' rather than left blank or marked undefined, which could be misleading to consumers who interpret zero variance as a measured certainty",
+          "normalize_results: the 'colon-to-equals' conversion is applied per-row before grouping, but the final done-list message about colons is determined by checking the original rows; if normalization produces a file where all colons are gone but other changes were made, the colon message may not appear e"
+        ]
+      }
+    }
+  }
+}

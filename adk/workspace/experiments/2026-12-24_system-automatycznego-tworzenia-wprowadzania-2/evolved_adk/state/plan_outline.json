@@ -1,0 +1,232 @@
+{
+  "modules": [
+    {
+      "file": "adk_params.py",
+      "purpose": "Hold all research parameters: benchmark task identifiers, composite complexity threshold, correlation bounds, named constants for figure settings, and smoke overrides used across the analysis modules.",
+      "depends_on": [],
+      "provides": [
+        "BENCHMARK_TASKS",
+        "SMOKE_OVERRIDES",
+        "COMPLEXITY_THRESHOLD",
+        "FIGURE_DPI",
+        "FIGURE_FORMAT"
+      ]
+    },
+    {
+      "file": "benchmark_loader.py",
+      "purpose": "Load existing benchmark result files from adk/workspace/benchmarks/ — specifically adk/workspace/benchmarks/*/results/results.csv (when present), */logs/events.jsonl, */logs/experiment_times.jsonl, */academic_blueprint.json — and return them as typed data structures for downstream analysis; benchmarks without a results.csv yield an empty sub-list from load_all_results().",
+      "depends_on": [
+        "adk_params.py",
+        "adk/core/workspace_files.py",
+        "adk/hypergraph/factors.py"
+      ],
+      "provides": [
+        "load_all_results() -> list",
+        "load_all_events() -> list",
+        "load_all_times() -> list",
+        "load_all_blueprints() -> list"
+      ]
+    },
+    {
+      "file": "complexity_analyzer.py",
+      "purpose": "Compute a composite code-complexity score from two groups of factors: (1) structural proxies from academic_blueprint.json — module count, unique function/class definition count from hypergraph vertex 'files', average module line count where available, public-to-private symbol ratio — and (2) process-level proxies from events.jsonl — task count, failure count, repair iterations — combined into composite_complexity_score via a weighted formula whose weights are named constants in adk_params.py, aligning the metric with the RADON structural-complexity focus of ashrafi2026how while remaining computable from existing run data.",
+      "depends_on": [
+        "adk_params.py",
+        "benchmark_loader.py"
+      ],
+      "provides": [
+        "compute_complexity_metrics(task_data) -> dict",
+        "aggregate_by_category(task_data) -> dict"
+      ]
+    },
+    {
+      "file": "quality_analyzer.py",
+      "purpose": "Extract and aggregate task-completion quality metrics (win_rate, F1, accuracy, suboptimality) from each benchmark's results.csv under adk/workspace/benchmarks/, normalising across heterogeneous benchmark formats into a common comparison table; benchmarks with no results rows are marked N/A rather than failing.",
+      "depends_on": [
+        "adk_params.py",
+        "benchmark_loader.py",
+        "adk/tools/verification/results_format.py"
+      ],
+      "provides": [
+        "compute_quality_metrics(task_data) -> dict",
+        "normalize_metrics(raw_rows) -> list"
+      ]
+    },
+    {
+      "file": "correlation_analyzer.py",
+      "purpose": "Compute correlation between proxy-complexity measures and task-completion quality metrics across benchmarks, and compare per-benchmark composite_complexity_score against the COMPLEXITY_THRESHOLD constant to determine whether each benchmark's score falls below the threshold, producing the central empirical finding of the thesis.",
+      "depends_on": [
+        "adk_params.py",
+        "complexity_analyzer.py",
+        "quality_analyzer.py"
+      ],
+      "provides": [
+        "compute_correlation(complexity_data, quality_data) -> dict",
+        "compare_by_category(complexity_data, quality_data) -> dict",
+        "compare_to_threshold(complexity_data, quality_data, threshold) -> dict"
+      ]
+    },
+    {
+      "file": "experiment_runner.py",
+      "purpose": "Entrypoint that orchestrates the full analysis pipeline: loads all benchmark data via benchmark_loader, computes per-task complexity metrics via complexity_analyzer, computes per-task quality metrics via quality_analyzer, correlates them via correlation_analyzer, performs the threshold comparison, and writes results.csv in the workspace root with correct metric names; benchmarks with no quality data get empty-string values for quality metrics rather than arbitrary fallbacks.",
+      "depends_on": [
+        "adk_params.py",
+        "benchmark_loader.py",
+        "complexity_analyzer.py",
+        "quality_analyzer.py",
+        "correlation_analyzer.py",
+        "adk/tools/verification/hypothesis.py",
+        "adk/tools/verification/results_format.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "figures_generator.py",
+      "purpose": "Read results.csv and produce publication-quality figures in figures/ showing the relationship between proxy-complexity scores and task-completion quality across benchmark categories, with threshold comparison visualisation.",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment_runner.py:run",
+  "plots": "figures_generator.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Wpływ architektury orchestracji wieloagentowej na złożoność i jakość generowanego kodu — analiza porównawcza systemu Neuro-Symbolic Harness",
+    "thesis_statement": "Teza: konfiguracje orchestracji wieloagentowej z etapem weryfikacji i ewolucją generują projekty o niższym wskaźniku złożoności kodu i lepszych metrykach ukończenia zadań w porównaniu z przebiegami bez tych etapów. Kryterium sukcesu: composite_complexity_score poszczególnych benchmarków poniżej zdefiniowanego progu COMPLEXITY_THRESHOLD oraz statystycznie istotna ujemna korelacja między wskaźnikiem złożoności a metryką jakości ukończenia zadania na danych 4 benchmarków ADK harnessu.",
+    "baseline_comparison": "Porównanie metryk złożoności i jakości między kategoriami zadań benchmarkowych (różne domeny: RL, ML, grafy, federated learning) oraz ocena composite_complexity_score względem zdefiniowanego progu COMPLEXITY_THRESHOLD.",
+    "baseline_source": "ashrafi2026how",
+    "parameters": "adk_params.py",
+    "metrics": [
+      "composite_complexity_score",
+      "task_completion_rate",
+      "repair_ratio"
+    ],
+    "hypothesis": {
+      "method": "adk_harness",
+      "baseline": "complexity_threshold",
+      "metric": "composite_complexity_score",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem automatycznego tworzenia projektów informatycznych z dokumentacją, cel pracy, teza badawcza, zakres i ograniczenia.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Rosnąca rola modeli językowych w automatyzacji tworzenia projektów informatycznych i prac dyplomowych; luka między generowaniem kodu a pełnym pipeline'em projektowym."
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie celu: analiza wpływu architektury orchestracji na złożoność i jakość generowanego kodu; teza o korzystnym wpływie weryfikacji i ewolucji."
+          },
+          {
+            "title": "Zakres i ograniczenia",
+            "focus": "Granice badawcze: dane z istniejących benchmarków ADK, brak ponownego uruchamiania pełnych przebiegów, analiza na 4 zadaniach benchmarkowych."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z zakresu wieloagentowych systemów orchestracji, automatyzacji generowania kodu i dokumentacji, oraz pomiaru złożoności kodu.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Wieloagentowe systemy orchestracji w LLM",
+            "focus": "Przegląd podejść: DOVA, ClimateAgent, WeaveMX, DynAMO — planowanie, wykonanie, walidacja; porównanie architektur i ich ograniczeń."
+          },
+          {
+            "title": "Automatyzacja generowania kodu i dokumentacji",
+            "focus": "Paper Circle, Code Broker, TextGrad, Rxiv-Maker — osobiste narzędzia vs. zintegrowane pipeline'y; luka w spójności kod-dokument."
+          },
+          {
+            "title": "Pomiar złożoności kodu w systemach wieloagentowych",
+            "focus": "Ashrafi2026How i metryki RADON; Chen2025MultiLlm i jakość generowanego kodu; brak badań end-to-end na pełnych projektach."
+          },
+          {
+            "title": "Wniosek z przeglądu i luka badawcza",
+            "focus": "Synteza: brak zintegrowanego badania wpływu orchestracji na złożoność i jakość kodu w pełnych projektach z dokumentacją; kierunek badawczy niniejszej pracy."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badań",
+        "focus": "Opis systemu ADK Neuro-Symbolic Harness, metodologii pomiaru złożoności i jakości, oraz protokołu analizy porównawczej.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Architektura systemu Neuro-Symbolic Harness",
+            "focus": "Opis hipergegrafu jako struktury projektu, warstw planowania/budowania/weryfikacji/ewolucji, zarządzania stanem i pamięcią."
+          },
+          {
+            "title": "Metryka złożoności kodu",
+            "focus": "Definicja composite_complexity_score jako łącznej metryki składającej się z (1) proxy strukturalnych wyliczonych z academic_blueprint.json (liczba modułów, unikalne definicje funkcji/klas, stosunek symboli publicznych do prywatnych) i (2) proxy procesowych z events.jsonl (liczba zadań, błędy, iteracje napraw); uzasadnienie wag i nawiązanie do metryk RADON ashrafi2026how."
+          },
+          {
+            "title": "Metryki jakości ukończenia zadania",
+            "focus": "Normalizacja metryk z heterogenicznych benchmarków (win_rate, F1, accuracy, suboptimality) do wspólnej skali task_completion_rate; obsługa brakujących danych."
+          },
+          {
+            "title": "Protokół analizy porównawczej",
+            "focus": "Metodyka: agregacja danych z 4 benchmarków, korelacja złożoność-jakość, porównanie z progiem COMPLEXITY_THRESHOLD; narzędzia analityczne (pandas, scipy, matplotlib)."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki badań eksperymentalnych",
+        "focus": "Prezentacja i analiza wyników analizy porównawczej: metryki złożoności, metryki jakości, korelacje i wnioski z danych benchmarkowych.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Charakterystyka danych benchmarkowych",
+            "focus": "Przegląd 4 benchmarków (RL tic-tac-toe, ML anomaly detection, graph pathfinding, federated learning): zakres, liczba zadań, dostępność wyników(results.csv)."
+          },
+          {
+            "title": "Wyniki metryk złożoności",
+            "focus": "Wartości composite_complexity_score per benchmark i per kategoria, z rozbiciem na składniki strukturalne (moduły, definicje symboli) i procesowe (naprawy, błędy); rozkład liczby napraw i iteracji weryfikacji."
+          },
+          {
+            "title": "Wyniki metryk jakości",
+            "focus": "Znormalizowane metryki task_completion_rate per benchmark; porównanie z progami sukcesu z academic_blueprint; obsługa benchmarków bez pełnych danych jakościowych."
+          },
+          {
+            "title": "Korelacja złożoności i jakości",
+            "focus": "Wyniki korelacji między composite_complexity_score a task_completion_rate; interpretacja statystyczna; wykresy punktowe i boxploty."
+          },
+          {
+            "title": "Weryfikacja hipotezy",
+            "focus": "Porównanie composite_complexity_score z progiem COMPLEXITY_THRESHOLD; ustosunkowanie wyniku do hipotezy: potwierdzona / odrzucona / nierozstrzygnięta; analiza wrażliwości."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie weryfikacji tezy, ograniczenia badania, implikacje dla projektowania systemów orchestracji i propozycje dalszej pracy.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy badawczej",
+            "focus": "Odpowiedź na tezę: czy composite_complexity_score benchmarków mieści się poniżej progu i czy korelacja złożoność-jakość jest istotna; synteza wyników."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Mała próbka (4 benchmarki), proxy metryki zamiast pełnego RADON, brak kontroli zmiennych zakłócających; ograniczenia danych JSONL; brak benchmarków bez warstw weryfikacji."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Propozycje: pełne metryki RADON z AST, większa liczba benchmarków, eksperymenty kontrolowane z manualnym przełączaniem warstw orchestracji."
+          }
+        ]
+      }
+    ]
+  }
+}
