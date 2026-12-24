@@ -9,6 +9,11 @@
       "agent": "plan_module",
       "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"linear_baseline.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [linear_baseline.py:process_task_linear]: The baseline never reads complexity. `process_task_linear` loads `task_spec.load()` and pulls `parameters` only to stamp `'complexity_level' (int, ... else 0)` onto its output. The injected failure probabilities are the fixed `_FAILURE_RATE_PLAN=0.3`, `_FAILURE_RATE_BUILD=0.4`, `_FAILURE_RATE_VERIFY=0.2` — constant across every complexity level. `adk_simulator` applies `_COMPLEXITY_PENALTY_FACTOR * complexity` to its success rates, so the gap between methods grows with complexity. But with a complexity-invariant baseline and a complexity-dependent method, `throughput_tasks_per_minute` for the baseline is identical at every complexity level, making that metric meaningless as a factor of complexity and making the `complexity_level` setting column degenerate for the baseline. Fix: Add a `_COMPLEXITY_PENALTY_FACTOR: float = 0.08` constant to `linear_baseline.py` and modify `process_task_linear`'s docstring so each stage's injected failure rate is `base_rate + _COMPLEXITY_PENALTY_FACTOR * complexity_level` (capped at 1.0), making the baseline's success rate and throughput complexity-sensitive. The baseline should be *more* affected by complexity than the ADK simulator (which has adaptive repair and routing), not equally — use a higher penalty factor (e.g. 0.12) for the baseline to reflect that it lacks adaptive recovery. Change together: [linear_baseline.py:process_task_linear] In the docstring, after the sentence about `_FAILU\", \"PLAN_CRITIC [parameters.py:COMPLEXITY_LEVELS]: COMPLEXITY_LEVELS = [0, 1, 2, 3, 5] uses values clustered at the low end (0–3 cover 80% of levels) with the upper bound only at 5; the meaningful range of task complexity (simple RL to multi-component federated learning) is not spanned — there are no levels at the high end (e.g. 7, 10) to test whether ADK's advantage grows or collapses under maximum complexity, which is central to the sensitivity analysis the thesis promises (Chapter 5). Fix: Spread COMPLEXITY_LEVELS across the full range with roughly uniform spacing, e.g. [0, 2, 4, 6, 8, 10], so both ends of meaningful complexity are covered and the hypothesis can detect a complexity-dependent difference in task_success_rate. Change together: [COMPLEXITY_LEVELS] Change value from [0, 1, 2, 3, 5] to [0, 2, 4, 6, 8, 10].\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
       "injected_rule": "When a module defines or operates on a factor the experiment varies (a complexity level, a difficulty grade, a scale parameter), ensure that every comparison method in the project declares its own response to that factor with a distinct constant or formula, and that factor level values span the full meaningful range with roughly uniform spacing — because a factor whose levels are bunched at one end or whose comparison methods do not react to it cannot support a sensitivity analysis, making the varied factor degenerate rather than informative."
+    },
+    {
+      "agent": "plan_outline",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"outline:1\", \"outline:2\"], \"examples\": [\"PLAN_CRITIC [modules[6]:experiment.py:run_experiment]: COMPLEXITY_LEVELS is declared as an experimental factor ([0, 2, 5, 10]) in parameters.py and imported by experiment.py, but run_experiment never sweeps it. The function loads all discovered benchmarks once, extracts a single actual complexity per task from its blueprint, then runs all tasks for all seeds. This means each benchmark task is evaluated at exactly one complexity level; there is no controlled manipulation of complexity as a factor, so no valid complexity-sensitivity analysis is possible. Fix: In run_experiment, iterate over each value cl in COMPLEXITY_LEVELS. For each (cl, seed) pair, create complexity-tagged copies of the discovered BenchmarkSpec list (copying each spec and stamping a complexity_level attribute), run both pipelines on that set, and collect results keyed by (cl, seed_index). Pass this structure to aggregate_all_results so the per-complexity-level rows reflect actual factor manipulation rather than incidental blueprint complexity. Change together: [modules[4]:evaluator.py:aggregate_all_results] Update signature and docstring to accept a dict keyed by (complexity_level, seed_index) tuples (e.g. dict[tuple[int, int], dict[str, Any]]) instead of dict[int, dict[str, Any]], so the function can group rows by the swept complexity factor rather than by incidental per-task complexity..\", \"PLAN_CRITIC [modules[1]:benchmark_loader.py:BenchmarkSpec]: BenchmarkSpec has no complexity_level attribute in its declaration (only task_id, blueprint_path, results_dir, category, title). Yet linear_baseline.process_task_linear docstring says it reads complexity from the loaded blueprint, and evaluator.aggregate_all_results docstring says it reads 'complexity_level' from per-task result dicts. Without a formal attribute, the complexity factor cannot be stamped externally on task copies or reliably threaded through the pipeline. Fix: Add a class-level attribute `complexity_level: int = 0` to BenchmarkSpec and document that run_experiment sets it when creating complexity-tagged copies of each spec for a given COMPLEXITY_LEVELS sweep value. Change together: [modules[2]:linear_baseline.py:process_task_linear] Update docstring to read complexity_level from task_spec.complexity_level (the stamped attribute) rather than from the loaded blueprint's parameters.; [modules[3]:adk_simulator.py:simulate_planning] Update docstring to use task_spec.complexity_level for the complexity penalty instead of inferring complexity from the blueprint's chapter count.; [modules[3]:adk_simulator.py:simulate_building] Update docstring to use task_spec.complexity_level (via task_spec) for build success probability instead of relying on plan_result alone for complexity.; [modules[3]:adk_simulator.py:simulate_verification] Update docstring similarly to reference task_spec.complexity_level for the verific\", \"PLAN_CRITIC [academic_blueprint.thesis_statement]: The thesis states the success criterion as 'korelacja wyników symulatora z wynikami produkcyjnymi przekracza 0,8 dla metryki sukcesu zadań' (correlation between simulator and production results exceeds 0.8). However, no module reads or loads actual production benchmark results (the 83 MB adk/workspace/benchmarks/benchmark_summary.json, per-task abstracts, or execution logs) and no code computes a correlation. The experiment compares ADK simulator vs. linear baseline — neither approach references production outcomes, so the declared success criterion cannot be evaluated. Fix: Either (a) revise thesis_statement to declare the success criterion as 'ADK simulator achieves higher task_success_rate than the linear baseline across all complexity levels' (matching the hypothesis block and the actual experiment), or (b) add a function to benchmark_loader.py that loads production task outcomes from the existing per-task benchmark_summary.json files (via extract_metrics / load_benchmark_results), and add a correlation-computation step to evaluator.py that compares ADK simulator task_success_rate per task against the production success rate per task. Change together: [academic_blueprint.hypothesis] If option (a) is chosen, no change needed — hypothesis already compares adk_harness vs linear_pipeline. If option (b) is chosen, update hypothesis to add metric='simulator_production_correlation' with better='higher' alongside or replacing the\"]}, \"failed_agent\": \"plan_outline\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
+      "injected_rule": "When the academic blueprint declares a factor in parameters (e.g. a list of levels to sweep), ensure every module that consumes that factor explicitly declares the corresponding attribute on its data structures, documents how the factor is threaded through the pipeline, and contains a success criterion in the thesis statement that is actually computable from the experiment's design — no factor, attribute, or criterion may be declared in one place while silently absent in another."
     }
   ],
   "category_log": [
@@ -107,6 +112,132 @@
       "agent": "seed_coder",
       "category": "generic",
       "task_id": "R1_1"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 1,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:1"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:2"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_1"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_8"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_8"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D3_8"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "D3_10"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "D3_10"
     }
   ],
   "rules": [
@@ -121,6 +252,12 @@
       "rule": "When a module defines or operates on a factor the experiment varies (a complexity level, a difficulty grade, a scale parameter), ensure that every comparison method in the project declares its own response to that factor with a distinct constant or formula, and that factor level values span the full meaningful range with roughly uniform spacing — because a factor whose levels are bunched at one end or whose comparison methods do not react to it cannot support a sensitivity analysis, making the varied factor degenerate rather than informative.",
       "category": "critic",
       "cycle": 5
+    },
+    {
+      "agent": "plan_outline",
+      "rule": "When the academic blueprint declares a factor in parameters (e.g. a list of levels to sweep), ensure every module that consumes that factor explicitly declares the corresponding attribute on its data structures, documents how the factor is threaded through the pipeline, and contains a success criterion in the thesis statement that is actually computable from the experiment's design — no factor, attribute, or criterion may be declared in one place while silently absent in another.",
+      "category": "critic",
+      "cycle": 3
     }
   ]
 }

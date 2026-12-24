@@ -119,3 +119,6 @@ Return strictly one JSON object, no text outside it. It is ALWAYS the whole outl
 }
 ```
 To read code instead of answering, return only `{"revision": {"need_source": ["<path>.py"]}}` (the single exception to the whole-object rule).
+
+## LEARNED RULES AND CONSTRAINTS
+- **RULE**: When the academic blueprint declares a factor in parameters (e.g. a list of levels to sweep), ensure every module that consumes that factor explicitly declares the corresponding attribute on its data structures, documents how the factor is threaded through the pipeline, and contains a success criterion in the thesis statement that is actually computable from the experiment's design — no factor, attribute, or criterion may be declared in one place while silently absent in another.
