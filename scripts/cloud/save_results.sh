@@ -34,11 +34,19 @@ git diff --cached --name-only -z | while IFS= read -r -d '' f; do
     fi
   fi
 done
+# A fresh VM has no git identity: the commit failed there before anything was pushed.
+name=$(git config user.name || echo "adk-vm")
+email=$(git config user.email || echo "adk-vm@users.noreply.github.com")
 if ! git diff --cached --quiet; then
-  # A fresh VM has no git identity: the commit failed there before anything was pushed.
-  name=$(git config user.name || echo "adk-vm")
-  email=$(git config user.email || echo "adk-vm@users.noreply.github.com")
   git -c user.name="$name" -c user.email="$email" commit -q -m "$message" || exit 1
+fi
+# origin moved on since the VM's last pull (24.12: `main` merged into cloud-runs from the PC): merge it, or the push is
+# rejected as non-fast-forward. A conflict is undone, so the commit stays on the VM and the tree stays usable.
+if git fetch -q origin cloud-runs && ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
+  if ! git -c user.name="$name" -c user.email="$email" merge -q --no-edit FETCH_HEAD; then
+    git merge --abort
+    exit 1
+  fi
 fi
 # Pushed every time, not only after a new commit: commits whose push failed earlier go now.
 git push origin HEAD:cloud-runs
