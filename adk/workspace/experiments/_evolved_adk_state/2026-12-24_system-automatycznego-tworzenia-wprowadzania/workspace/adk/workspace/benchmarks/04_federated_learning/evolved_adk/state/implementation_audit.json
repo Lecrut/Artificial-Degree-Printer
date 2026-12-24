@@ -1,0 +1,898 @@
+{
+  "failed": [
+    "evaluate.py",
+    "tests/test_method_adaptive_fedprox.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py",
+        "figures.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 43,
+      "fingerprint": "ca5ca7cc3945447096539dca9bee954cac62c74ef8a04155842daf55eacd5d26",
+      "imports": [],
+      "constants": [
+        "N_CLIENTS",
+        "FRACTION_PARTICIPATION",
+        "ROUNDS",
+        "LOCAL_EPOCHS",
+        "LEARNING_RATE",
+        "BATCH_SIZE",
+        "DIRICHLET_ALPHAS",
+        "N_CLASSES",
+        "N_FEATURES",
+        "N_SAMPLES_PER_CLIENT",
+        "STRAGGLER_RATES",
+        "DRIFT_THRESHOLD",
+        "MU_ADAPT_RATE",
+        "MU_LEVELS",
+        "SEEDS",
+        "SMOKE_ROUNDS",
+        "SMOKE_SEEDS",
+        "FIGURE_DPI",
+        "FIGURE_FIGSIZE",
+        "TOLERANCE",
+        "SMOKE_OVERRIDES"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": true,
+        "suspicious": [
+          "file-wide: SMOKE_OVERRIDES dict hard-codes values (ROUNDS=5, SEEDS=1, N_SAMPLES_PER_CLIENT=20) that duplicate SMOKE_ROUNDS and SMOKE_SEEDS constants; if those constants are changed, the dict will silently disagree unless both are updated in tandem"
+        ]
+      }
+    },
+    "data.py": {
+      "file": "data.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 5,
+      "uses": {},
+      "used_by": [
+        "baseline_fedavg.py",
+        "baseline_fedprox.py",
+        "experiment.py",
+        "method_adaptive_fedprox.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 53,
+      "fingerprint": "bb2a8bef024fc9ade3f4c2f0198015a81b9a9adaf5b7c44f34b2858549e43780",
+      "imports": [
+        "import numpy as np",
+        "import numpy.typing as npt"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_synthetic_data",
+          "signature": "generate_synthetic_data(n_clients: int, n_classes: int, n_features: int, n_samples_per_client: int, alpha: float, seed: int) -> tuple[list[npt.NDArray[np.float64]], list[npt.NDArray[np.int64]], list[npt.NDArray[np.float64]], list[npt.NDArray[np.int64]]]",
+          "docstring": "Generate a synthetic multiclass classification dataset partitioned across clients using Dirichlet non-IID sampling. Each client receives n_s",
+          "calls": [
+            "int",
+            "max",
+            "np.empty",
+            "np.eye",
+            "np.full",
+            "np.random.default_rng",
+            "np.sum",
+            "np.zeros",
+            "range",
+            "rng.choice",
+            "rng.dirichlet",
+            "rng.multivariate_normal"
+          ],
+          "raises": []
+        },
+        {
+          "name": "sample_stragglers",
+          "signature": "sample_stragglers(n_clients: int, fraction: float, straggler_rate: float, seed: int) -> list[int]",
+          "docstring": "Select which clients participate and which drop out (straggle) in a single simulation round. First, floor(fraction * n_clients) clients are ",
+          "calls": [
+            "ValueError",
+            "int",
+            "np.random.default_rng",
+            "rng.choice",
+            "rng.random",
+            "sorted",
+            "zip"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_synthetic_data": "Creates class-conditional multivariate Gaussian datasets partitioned across n_clients using a Dirichlet-distributed label distribution controlled by alpha. Class means are identity-scaled by _CLASS_MEAN_SEPARATION=2.0 (class c has mean vector with 2.0 at dimension c, zeros elsewhere), covariance is identity. For each client, a Dirichlet draw sets per-class sampling probabilities, then labels are c",
+          "sample_stragglers": "Validates straggler_rate is in [0,1] and fraction is in (0,1], raising ValueError otherwise. Computes n_candidates as int(fraction * n_clients), samples that many distinct client indices without replacement, then independently marks each candidate as a straggler with probability straggler_rate. Returns a sorted list of integer indices of clients that are neither excluded nor stragglers; the list m"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_synthetic_data: no guard for n_features < n_classes — if n_classes > n_features, means[c, c] will raise an IndexError since the mean matrix only has n_features columns, crashing at runtime rather than returning implementation-defined behaviour.",
+          "generate_synthetic_data: if n_clients is 0 or n_samples_per_client is 0, the function silently returns lists of empty arrays or an empty outer list with no error, which may confuse downstream callers expecting at least one client or one sample.",
+          "sample_stragglers: uses int(fraction * n_clients) (truncation toward zero) rather than math.floor; for floating-point edge cases where fraction * n_clients lands just below an integer due to rounding, one fewer candidate is selected than a floor-based implementation would produce."
+        ]
+      }
+    },
+    "model.py": {
+      "file": "model.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 4,
+      "uses": {},
+      "used_by": [
+        "baseline_fedavg.py",
+        "baseline_fedprox.py",
+        "method_adaptive_fedprox.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_model.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 109,
+      "fingerprint": "2b79642cdcf0f2bd0b163a2f8ec28b3ac64435058e076b9d0b15fbffbccd15ff",
+      "imports": [
+        "import numpy as np"
+      ],
+      "constants": [],
+      "classes": [
+        {
+          "name": "LogisticRegression",
+          "bases": [],
+          "attributes": [
+            "W: np.ndarray",
+            "b: np.ndarray"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "LogisticRegression.__init__",
+          "signature": "__init__(self, n_features: int, n_classes: int) -> None",
+          "docstring": "Initialize model parameters W as a zero matrix of shape (n_features, n_classes) and bias b as a zero vector of shape (n_classes,). The model",
+          "calls": [
+            "np.zeros"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticRegression.predict",
+          "signature": "predict(self, X: list) -> list",
+          "docstring": "Compute predicted class labels for each sample in X by taking the argmax of the softmax logits X @ W + b. Returns a list of integers with le",
+          "calls": [
+            "int",
+            "len",
+            "np.argmax",
+            "np.array"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticRegression.loss",
+          "signature": "loss(self, X: list, y: list) -> float",
+          "docstring": "Compute the average softmax cross-entropy loss over all samples in (X, y). X is a list of n_samples feature vectors (each of length n_featur",
+          "calls": [
+            "float",
+            "len",
+            "np.array",
+            "np.exp",
+            "np.log",
+            "np.max",
+            "np.sum",
+            "range"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticRegression.local_train",
+          "signature": "local_train(self, X: list, y: list, w_global: list, mu: float, lr: float, epochs: int, batch_size: int, rng: np.random.Generator) -> list",
+          "docstring": "Train the model on local data (X, y) for the given number of epochs using mini-batch gradient descent with optional proximal regularization.",
+          "calls": [
+            "W_global[:self.W.size].reshape",
+            "len",
+            "np.arange",
+            "np.array",
+            "np.clip",
+            "np.exp",
+            "np.max",
+            "np.sum",
+            "np.zeros_like",
+            "range",
+            "rng.permutation",
+            "self.W.tolist"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticRegression.copy_weights",
+          "signature": "copy_weights(self) -> list",
+          "docstring": "Return a deep copy of the current model parameters as a single flat list.",
+          "calls": [
+            "self.W.flatten",
+            "self.W.flatten().tolist",
+            "self.b.tolist"
+          ],
+          "raises": []
+        },
+        {
+          "name": "LogisticRegression.set_weights",
+          "signature": "set_weights(self, flat_weights: list) -> None",
+          "docstring": "Restore model parameters from a flat weight vector in the same format produced by copy_weights.",
+          "calls": [
+            "ValueError",
+            "arr[:n_features * n_classes].reshape",
+            "len",
+            "np.array"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "LogisticRegression.__init__": "Takes n_features and n_classes as integers. Creates self.W as a zero matrix of shape (n_features, n_classes) and self.b as a zero vector of shape (n_classes,) using np.zeros. No other state is initialized.",
+          "LogisticRegression.predict": "Takes X as a list of feature vectors, returns a list of integers (one per sample) by computing logits (X @ W + b) and taking argmax along axis=1. Returns an empty list when X is empty. Converts X to a numpy array internally.",
+          "LogisticRegression.loss": "Takes X (list of feature vectors) and y (list of integer labels), returns a non-negative float representing the average softmax cross-entropy loss over all samples. Uses numerically stable log-sum-exp (subtracting max logits before exponentiating), then loops over samples to accumulate the negative log-probability of the true class, dividing by n_samples. Returns 0.0 for empty input.",
+          "LogisticRegression.local_train": "Takes local data (X, y), global weights w_global, proximal parameter mu, learning rate lr, number of epochs, batch size, and a random generator. For each epoch, shuffles indices via rng.permutation, then iterates over mini-batches computing softmax cross-entropy gradients for W and b; when mu > 0, adds a proximal regularization term mu*(W - W_global) to the W gradient only (not b). Mutates self.W ",
+          "LogisticRegression.copy_weights": "Takes no arguments beyond self. Flattens self.W (C-order) and concatenates the flattened values with self.b as Python lists, returning a single flat list of length n_features*n_classes + n_classes. The result is a fresh list, independent of the model's numpy arrays.",
+          "LogisticRegression.set_weights": "Takes a flat weight list. Validates that its length equals n_features*n_classes + n_classes (raising ValueError otherwise), then reshapes the first n_features*n_classes elements into self.W and assigns the remaining n_classes elements to self.b. Mutates the model in place."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "local_train: the planned interface declares w_global as a list (2D) and the return type as 'a 2D numpy array of shape (n_features, n_classes)', but the actual signature annotation says -> list and the code returns self.W.tolist(). The actual docstring also differs from the planned interface docstrin",
+          "local_train: the plan says the proximal term is 'mu/2 * ||W - W_global||^2' whose gradient is mu*(W - W_global); the code applies mu*(self.W - W_global), which is consistent with that gradient. However the actual docstring says 'proximal term mu * (W - W_global)' (describing the gradient, not the te",
+          "local_train: when w_global is passed as a flat 1D array (length n_features*n_classes + n_classes from copy_weights), the code slices only the first n_features*n_classes elements and reshapes them, silently discarding the bias portion. This is undocumented and could confuse callers who pass the full ",
+          "loss: the per-sample loss loop is a Python for-loop over all samples (range(n_samples)), which will be slow for large datasets compared to a vectorized approach; cost grows linearly with the number of samples.",
+          "local_train: the return type annotation says '-> list' but the planned interface says the return is a numpy array; callers relying on the plan may expect array semantics."
+        ]
+      }
+    },
+    "baseline_fedavg.py": {
+      "file": "baseline_fedavg.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "model.py": [
+          "LogisticRegression"
+        ],
+        "data.py": [
+          "sample_stragglers"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_baseline_fedavg.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 90,
+      "fingerprint": "3dd4e1945f8fbc3e068fde31a4ceb3335c77809a6a19e6364356ab5aae65ed49",
+      "imports": [
+        "from model import LogisticRegression",
+        "from data import sample_stragglers",
+        "import numpy as np"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "train_fedavg",
+          "signature": "train_fedavg(data: tuple[list, list, list, list], n_clients: int, rounds: int, lr: float, local_epochs: int, batch_size: int, fraction: float, straggler_rate: float, rng: np.random.Generator) -> dict",
+          "docstring": "Run the FedAvg federated learning algorithm for the specified number of rounds and return a results dictionary containing per-round metrics ",
+          "calls": [
+            "(weighted_sum / total_samples).tolist",
+            "LogisticRegression",
+            "accuracies.append",
+            "global_model.copy_weights",
+            "global_model.predict",
+            "global_model.set_weights",
+            "int",
+            "len",
+            "local_model.copy_weights",
+            "local_model.local_train",
+            "local_model.set_weights",
+            "np.array"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "train_fedavg": "Takes a tuple of per-client train/test feature matrices and labels, along with hyperparameters (rounds, lr, local_epochs, batch_size, fraction, straggler_rate) and a numpy Generator, and returns a dict with keys 'round_accuracies', 'final_test_accuracy', and 'final_weights'. It initialises a global LogisticRegression with zero weights (inferring n_features and n_classes from the first non-empty cl",
+          "Class.method": "None"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "train_fedavg: The per-round seed is derived by consuming one draw from the shared rng (rng.integers) before client selection, which advances the rng state and couples the client-selection randomness with the local mini-batch shuffling randomness across rounds; reordering calls would change results.",
+          "train_fedavg: When sample_stragglers returns an empty list, the global weights remain unchanged but the same accuracy is recomputed and appended; this is consistent with the docstring but means round_accuracies can contain duplicate consecutive values, which callers should not assume indicates conve",
+          "train_fedavg: n_classes is inferred as len(set(train_y[i])) from the first non-empty client only; if label spaces differ across clients (e.g., a client missing a class), the global model dimensionality may be wrong.",
+          "train_fedavg: Clients with empty test data are assigned 0.0 accuracy rather than being excluded from the mean, which will drag down mean_accuracy for all rounds even if the model is correct on non-empty clients.",
+          "train_fedavg: The weighted-sum aggregation uses np.zeros(len(global_flat)) which allocates a new array every round; the total cost is O(rounds * participants * (local_epochs * batch_updates)), which grows linearly with rounds and can become expensive for large federation settings."
+        ]
+      }
+    },
+    "baseline_fedprox.py": {
+      "file": "baseline_fedprox.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "model.py": [
+          "LogisticRegression"
+        ],
+        "data.py": [
+          "sample_stragglers"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_baseline_fedprox.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 72,
+      "fingerprint": "09170e902e78c0949ff00d64d47adddf8ee79bbeeaa085d34e67a244417e9dfb",
+      "imports": [
+        "import numpy as np",
+        "from model import LogisticRegression",
+        "from data import sample_stragglers"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "train_fedprox",
+          "signature": "train_fedprox(data: tuple, n_clients: int, rounds: int, lr: float, local_epochs: int, batch_size: int, fraction: float, mu: float, straggler_rate: float, rng: np.random.Generator) -> dict",
+          "docstring": "Run the FedProx training loop for the given number of rounds with a fixed proximal regularisation parameter mu.",
+          "calls": [
+            "LogisticRegression",
+            "accs.append",
+            "client_indices.append",
+            "client_model.copy_weights",
+            "client_model.local_train",
+            "client_model.set_weights",
+            "collected_weights.append",
+            "eval_model.predict",
+            "eval_model.set_weights",
+            "float",
+            "int",
+            "len"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "train_fedprox": "Takes a four-element data tuple (train_X, train_y, test_X, test_y) as per-client numpy arrays, plus hyperparameters (n_clients, rounds, lr, local_epochs, batch_size, fraction, mu, straggler_rate) and an rng Generator; returns a dict with keys round_accuracies (list[float] of length rounds), client_indices (list[list[int]]), final_test_accuracy (float), and global_weights (list[float]). Each of the"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "train_fedprox: When participating is empty, global_weights remain at their initial values (random init from the server), so round_accuracies[0] reflects an untrained model — this is consistent with the plan but the first round accuracy will be near chance level, which may confuse consumers expecting",
+          "train_fedprox: n_classes is inferred as max label + 1 across all clients' training labels; if a client's test set contains a class label not present in any training set, the predict call on that client's test data may behave unexpectedly or silently produce wrong predictions.",
+          "train_fedprox: The `server` LogisticRegression instance is created once but after the first round its weights are overwritten via set_weights; its initial random weights (from copy_weights) are what all clients receive in round zero, meaning no pre-training or checkpoint-restore path exists.",
+          "train_fedprox: If all test arrays for all clients are empty (zero-length), accs will be filled with 0.0 and the round accuracy will be 0.0 rather than raising an error, silently hiding a data-loading failure."
+        ]
+      }
+    },
+    "method_adaptive_fedprox.py": {
+      "file": "method_adaptive_fedprox.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {
+        "model.py": [
+          "LogisticRegression"
+        ],
+        "data.py": [
+          "sample_stragglers"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_method_adaptive_fedprox.py",
+          "state": "failed"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 75,
+      "fingerprint": "57ae54783042610bd16d8ba02dad133ce357ceb8770f287cc3948550702505fd",
+      "imports": [
+        "import numpy as np",
+        "from model import LogisticRegression",
+        "from data import sample_stragglers",
+        "from parameters import DRIFT_THRESHOLD, MU_ADAPT_RATE"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_client_drift",
+          "signature": "compute_client_drift(local_weights: list, global_weights: list) -> float",
+          "docstring": "Compute the absolute L2 distance between local and global flat weight vectors to measure client drift from the server's global model.",
+          "calls": [
+            "float",
+            "np.array",
+            "np.linalg.norm"
+          ],
+          "raises": []
+        },
+        {
+          "name": "adapt_mu",
+          "signature": "adapt_mu(current_mu: float, drift: float, threshold: float, rate: float, mu_init: float, max_mu: float) -> float",
+          "docstring": "Update the proximal regularization parameter using an additive proportional rule centred on mu_init.",
+          "calls": [
+            "float",
+            "max",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "train_adaptive_fedprox",
+          "signature": "train_adaptive_fedprox(data: tuple, n_clients: int, rounds: int, lr: float, local_epochs: int, batch_size: int, fraction: float, mu_init: float, threshold: float, adapt_rate: float, max_mu: float, straggler_rate: float, rng: np.random.Generator) -> dict",
+          "docstring": "Run the full AdaFedProx federated training loop.",
+          "calls": [
+            "LogisticRegression",
+            "accuracies.append",
+            "accuracy_list.append",
+            "adapt_mu",
+            "compute_client_drift",
+            "drift_list.append",
+            "eval_model.predict",
+            "eval_model.set_weights",
+            "float",
+            "int",
+            "len",
+            "list"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_client_drift": "Takes two flat weight vectors (lists) representing local and global model parameters. Converts both to float64 numpy arrays, computes their element-wise difference, then returns the L2 norm as a non-negative float via np.linalg.norm. Returns 0.0 when both vectors are identical.",
+          "adapt_mu": "Takes the current mu, measured drift, threshold, adaptation rate, mu_init, and max_mu as floats. Computes delta as rate*(drift - threshold), adds it to current_mu, then clamps the result to [0.0, max_mu] using max and min. Returns the updated mu as a float.",
+          "train_adaptive_fedprox": "Runs the full federated training loop for `rounds` iterations. Each round: derives a seed from rng, calls sample_stragglers to pick participants, creates fresh LogisticRegression models for each participant, loads global weights, calls local_train with the current adaptive mu, computes mean per-client drift against global weights, updates mu via adapt_mu, aggregates participant weights by sample-s"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "train_adaptive_fedprox: returns key 'final_weights' but the planned interface declares the key as 'global_weights'; any caller (e.g. experiment.py) expecting 'global_weights' will get a KeyError.",
+          "train_adaptive_fedprox: the returned 'mu' list logs the mu value used in each round (appended before the adapt_mu call), but the docstring says 'mu value used in each round, starting from mu_init' — the mu stored is the one *used for training* in that round, while the mu *after* adaptation is never ",
+          "train_adaptive_fedprox: imports DRIFT_THRESHOLD and MU_ADAPT_RATE from parameters but never uses them; this is dead code that could confuse a maintainer or cause an import error if the module is missing.",
+          "train_adaptive_fedprox: the planned interface specifies the 'drift' list should log 'the mean per-client drift computed each round before the mu update', which matches the code, but the planned 'round_accuracies' are described as being from 'all n_clients' — this matches — however the 'global_weight",
+          "train_adaptive_fedprox: n_classes is inferred as int(np.max(train_y)) + 1, which assumes class labels are consecutive integers starting at 0; if any dataset has non-consecutive labels or missing classes in training data, n_classes will be wrong and global_weights will have the wrong length, silently"
+        ]
+      }
+    },
+    "evaluate.py": {
+      "file": "evaluate.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluate.py",
+          "state": "written"
+        }
+      ],
+      "errors": [
+        "tests/test_evaluate.py > TestAggregateResults.test_n_runs_matches_number_of_runs, line 160: `assert (setting_rows['n_runs'] == 3).all()` -- TestAggregateResults.test_n_runs_matches_number_of_runs: assert np.False_ (where np.False_ = all())"
+      ],
+      "parses": true,
+      "lines": 82,
+      "fingerprint": "87e280787936191e51c2d3a9496ca82e5f67ace556b435e0824f78db8d92eedb",
+      "imports": [
+        "import numpy as np",
+        "import pandas as pd"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_metrics",
+          "signature": "compute_metrics(results: dict) -> dict",
+          "docstring": "Extract evaluation metrics from a single simulation run's output dict as returned by a training function (e.g. train_fedavg, train_fedprox, ",
+          "calls": [
+            "float",
+            "isinstance",
+            "np.mean",
+            "results.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "aggregate_results",
+          "signature": "aggregate_results(all_results: list[dict]) -> pd.DataFrame",
+          "docstring": "Aggregate a list of per-run metric dicts (each as returned by compute_metrics, with additional metadata keys attached by the caller) into a ",
+          "calls": [
+            "';'.join",
+            "_group_stats",
+            "all_fa.extend",
+            "df.reset_index",
+            "df.sort_values",
+            "entry.get",
+            "float",
+            "groups.items",
+            "groups[gkey][setting_key].append",
+            "len",
+            "np.array",
+            "np.isnan"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_metrics": "Takes a single simulation run's output dict, looks up per-round accuracy from 'round_accuracies' (falling back to 'accuracy'), and returns a dict with keys 'test_accuracy' (list of floats), 'final_accuracy' (float, last round), 'mean_accuracy' (float, np.mean of all rounds), and 'final_loss' (float, mean of last element of the loss list or scalar, 0.0 if absent/empty). If no accuracy list is found",
+          "aggregate_results": "Takes a list of per-run metric dicts (each containing 'final_accuracy' plus metadata keys '_method', '_alpha', '_straggler_rate', and optionally '_mu_level'), groups final accuracies by (method, metric_name) and by setting key (alpha, straggler_rate, mu), and for each group computes variance/mean/std via _group_stats, producing rows with value, std_dev, n_runs, and a semicolon-delimited setting st"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "aggregate_results: for the 'final_test_accuracy_std' metric row, value and std_dev are identical (both np.std with ddof=0), making the value column redundant for that metric.",
+          "aggregate_results: the test failure (n_runs != 3) likely arises because runs with and without '_mu_level' are split into separate setting groups (NaN vs explicit mu), so n_runs per setting row is less than the total; the aggregate row should still have the correct total n_runs, but the test may be c",
+          "compute_metrics: `results.get('round_accuracies') or results.get('accuracy') or []` will skip 'round_accuracies' if it is an empty list (falsy), falling through to 'accuracy' even though the key exists; this is a semantic mismatch with the documented precedence.",
+          "aggregate_results: runs lacking '_mu_level' use float('nan') as the mu tuple component, which works for grouping but means has_mu is set per-setting independently; if two runs share the same (alpha, sr) but one has mu and one does not, they land in different groups correctly, yet the has_mu lookup i",
+          "aggregate_results: the n_runs on the aggregate row equals len(all_fa) which is correct, but the interface docstring says it should equal the sum of n_runs across all per-setting rows for that method+metric — this holds only if every run contributes to exactly one setting group, which is true in curr"
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 2,
+      "uses": {
+        "parameters.py": [],
+        "data.py": [
+          "generate_synthetic_data"
+        ],
+        "baseline_fedavg.py": [
+          "train_fedavg"
+        ],
+        "baseline_fedprox.py": [
+          "train_fedprox"
+        ],
+        "method_adaptive_fedprox.py": [
+          "train_adaptive_fedprox"
+        ],
+        "evaluate.py": [
+          "aggregate_results",
+          "compute_metrics"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "Interface of evaluate.py amended by the arbiter: aggregate_results does not recognise the '_mu_level' metadata key that experiment.py attaches to every run dict. The main() docstring explicitly promises that '_mu_level' appears in the 'setting' string (e.g. 'alpha=0.1;straggler_rate=0.3;mu=0.5'), bu"
+      ],
+      "parses": true,
+      "lines": 167,
+      "fingerprint": "31c039b9504888bad21db992b97e728d8ebdecc8e44cbc137cb4fddd3218e684",
+      "imports": [
+        "import numpy as np",
+        "import pandas as pd",
+        "import parameters as params",
+        "from data import generate_synthetic_data",
+        "from baseline_fedavg import train_fedavg",
+        "from baseline_fedprox import train_fedprox",
+        "from method_adaptive_fedprox import train_adaptive_fedprox",
+        "from evaluate import compute_metrics, aggregate_results"
+      ],
+      "constants": [
+        "PROXIMAL_MU_VALUE",
+        "MU_SENSITIVITY_ALPHA",
+        "MU_SENSITIVITY_STRAGGLER_RATE",
+        "RESULTS_FILENAME"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_normalise_round_accuracies",
+          "signature": "_normalise_round_accuracies(result: dict) -> dict",
+          "docstring": "Normalise a raw algorithm output dict for compute_metrics by ensuring an 'accuracy' key exists.",
+          "calls": [
+            "dict"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_run_main_sweep",
+          "signature": "_run_main_sweep() -> list[dict]",
+          "docstring": "Execute the primary experiment across all Dirichlet alpha, straggler rate, and seed combinations.",
+          "calls": [
+            "_normalise_round_accuracies",
+            "all_metrics.append",
+            "compute_metrics",
+            "float",
+            "generate_synthetic_data",
+            "np.random.Generator",
+            "np.random.PCG64",
+            "range",
+            "train_adaptive_fedprox",
+            "train_fedavg",
+            "train_fedprox"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_run_mu_sensitivity_sweep",
+          "signature": "_run_mu_sensitivity_sweep() -> list[dict]",
+          "docstring": "Execute the mu-sensitivity experiment at a single representative condition.",
+          "calls": [
+            "_normalise_round_accuracies",
+            "all_metrics.append",
+            "compute_metrics",
+            "float",
+            "generate_synthetic_data",
+            "np.random.Generator",
+            "np.random.PCG64",
+            "range",
+            "train_adaptive_fedprox",
+            "train_fedprox"
+          ],
+          "raises": []
+        },
+        {
+          "name": "main",
+          "signature": "main() -> None",
+          "docstring": "Execute the full federated learning experiment and write results.csv in the workspace root.",
+          "calls": [
+            "_run_main_sweep",
+            "_run_mu_sensitivity_sweep",
+            "aggregate_results",
+            "all_metrics.extend",
+            "df.to_csv"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_normalise_round_accuracies": "Takes a raw algorithm output dict and returns a shallow copy of it. If the dict does not contain an 'accuracy' key but does contain 'round_accuracies', it copies the value of 'round_accuracies' under the 'accuracy' key; all other keys are preserved as-is. Returns the normalised copy.",
+          "_run_main_sweep": "Iterates over every (alpha, straggler_rate, seed) combination from params.DIRICHLET_ALPHAS, params.STRAGGLER_RATES, and range(params.SEEDS). For each condition, generates data via generate_synthetic_data and runs three algorithms (FedAvg, FedProx with mu=0.01, AdaFedProx with mu_init=0.01), each with a fresh PCG64 generator seeded with the current seed. Each algorithm's output is normalised and pa",
+          "_run_mu_sensitivity_sweep": "Iterates over every mu in params.MU_LEVELS and every seed in range(params.SEEDS) at the fixed condition alpha=0.1, straggler_rate=0.3. For each combination, generates data and runs FedProx (mu=float(mu)) and AdaFedProx (mu_init=float(mu)), each with a fresh PCG64 generator. Each result is normalised, metrics computed, and annotated with '_method', '_alpha' (0.1), '_straggler_rate' (0.3), and '_mu_",
+          "main": "Calls _run_main_sweep() to get the primary sweep results, then extends the list with _run_mu_sensitivity_sweep(). Passes the combined list to aggregate_results (from evaluate.py) to produce a DataFrame, and writes it to 'results.csv' with index=False. Returns nothing."
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "_run_main_sweep / _run_mu_sensitivity_sweep: Neither helper checks for smoke mode (params.SMOKE_OVERRIDES, params.SMOKE_SEEDS, params.SMOKE_ROUNDS) as the planned interface requires; they unconditionally use params.SEEDS and params.ROUNDS, making smoke testing impossible through these code paths.",
+          "_run_main_sweep: The '_mu_level' metadata is attached to every metric dict, but aggregate_results in evaluate.py does not recognise '_mu_level' (as reported in errors), so the mu information is silently dropped from the output CSV.",
+          "_run_mu_sensitivity_sweep: The planned interface says the sweep should cover params.MU_LEVELS at a single condition across all seeds, but does not run FedAvg for comparison, so the mu-sensitivity rows have no baseline for relative comparison in aggregate_results.",
+          "main: The docstring promises that '_mu_level' appears in the 'setting' string of results.csv (e.g. 'alpha=0.1;straggler_rate=0.3;mu=0.5'), but this depends entirely on aggregate_results, which is confirmed not to handle '_mu_level'—a mismatch between this file's promise and the downstream module's c",
+          "_run_main_sweep: Each algorithm within a condition gets a fresh PCG64(seed) with the identical seed value, meaning FedAvg, FedProx, and AdaFedProx receive identically-seeded generators; this is intentional for reproducibility but the plan says 'a fresh np.random.Generator seeded with the current see"
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 5,
+      "uses": {
+        "parameters.py": [
+          "FIGURE_DPI",
+          "FIGURE_FIGSIZE"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 218,
+      "fingerprint": "5502dbc0955492c149fd5e3211a3a004a28df32eb046eca40370b32dfb0628fa",
+      "imports": [
+        "import ast",
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "from parameters import FIGURE_DPI, FIGURE_FIGSIZE"
+      ],
+      "constants": [
+        "_TOLERANCE",
+        "_CONVERGENCE_MAX_COLS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_parse_setting",
+          "signature": "_parse_setting(raw: str) -> dict[str, str]",
+          "docstring": "Parse a 'key=value;key=value' string into a dictionary.",
+          "calls": [
+            "isinstance",
+            "k.strip",
+            "pair.split",
+            "pair.strip",
+            "raw.split",
+            "raw.strip",
+            "v.strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_is_numeric_value",
+          "signature": "_is_numeric_value(s: str) -> bool",
+          "docstring": "Check whether a string can be parsed as a numeric value.",
+          "calls": [
+            "float"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_is_aggregate",
+          "signature": "_is_aggregate(setting_val: object) -> bool",
+          "docstring": "Return True if the setting value indicates a global/aggregate row (empty, NaN, or None).",
+          "calls": [
+            "isinstance",
+            "setting_val.strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_convergence_curves",
+          "signature": "_generate_convergence_curves(df: pd.DataFrame) -> None",
+          "docstring": "Generate convergence curves: per-round test accuracy averaged across seeds, faceted by numeric factor combos.",
+          "calls": [
+            "', '.join",
+            "_is_numeric_value",
+            "all",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "axes[ax_row][ax_col].set_visible",
+            "c.startswith",
+            "df['method'].unique",
+            "df['setting'].apply"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_grouped_bar",
+          "signature": "_generate_grouped_bar(df: pd.DataFrame, metric_name: str, filename: str, title: str, error_col: str | None=None) -> None",
+          "docstring": "Generate a grouped bar chart for a given metric across methods and settings.",
+          "calls": [
+            "', '.join",
+            "_is_numeric_value",
+            "all",
+            "ax.bar",
+            "ax.bar_label",
+            "ax.legend",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "cond_rows['setting'].apply"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_generate_mu_heatmap",
+          "signature": "_generate_mu_heatmap(df: pd.DataFrame) -> None",
+          "docstring": "Generate a mu-sensitivity heatmap if mu-like settings are detected in the data.",
+          "calls": [
+            "_is_numeric_value",
+            "any",
+            "ax.imshow",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "ax.set_yticklabels",
+            "ax.set_yticks",
+            "ax.text",
+            "d.get"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Read results.csv, generate convergence curves, variance, accuracy comparison and mu heatmap figures.",
+          "calls": [
+            "_generate_convergence_curves",
+            "_generate_grouped_bar",
+            "_generate_mu_heatmap",
+            "os.makedirs",
+            "os.path.exists",
+            "pd.read_csv"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_parse_setting": "Takes a raw string expected to be semicolon-delimited key=value pairs and returns a dict[str,str]. If the input is not a string or is empty/'nan'/'None', returns an empty dict; otherwise splits on ';', then splits each pair on the first '=' and strips whitespace from both key and value.",
+          "_is_numeric_value": "Takes a string and returns True if float(s) succeeds, False otherwise. Catches ValueError and TypeError silently.",
+          "_is_aggregate": "Takes an object and returns True if it is not a string or if its stripped form is one of '', 'nan', 'None', indicating a global/aggregate row with no specific conditions.",
+          "_generate_convergence_curves": "Takes a DataFrame and saves a faceted line-plot PNG to figures/convergence_curves.png (or returns silently if no round_* columns or no non-aggregate settings exist). It identifies columns starting with 'round_', determines numeric setting keys, groups rows by numeric-factor combinations, and for each facet plots per-method means across rounds. Facets are arranged in a grid with at most _CONVERGENC",
+          "_generate_grouped_bar": "Takes a DataFrame, metric name, filename, title, and optional error column name, then saves a grouped bar chart to figures/<filename> (or returns if no rows match the metric). When only aggregate rows exist it plots a simple bar chart per method; when conditional rows exist it groups bars by numeric-factor combination labels on the x-axis with one group per setting, one bar per method, using the s",
+          "_generate_mu_heatmap": "Takes a DataFrame and saves a heatmap PNG to figures/mu_sensitivity_heatmap.png if settings containing any of four mu-like keys and any of two alpha-like keys are found; otherwise returns silently. It builds a pivot matrix of metric values by mu level and alpha level, renders it with imshow, annotates each cell with the value to four decimal places, and adds a colorbar.",
+          "generate_figures": "Takes no arguments; reads results.csv from the current working directory, creates the figures/ directory, and calls _generate_convergence_curves, _generate_grouped_bar (twice for test_accuracy_variance and final_test_accuracy_mean), and _generate_mu_heatmap. Returns silently if results.csv does not exist, is empty, or raises EmptyDataError."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_generate_convergence_curves: references module-level constant _CONVERGENCE_MAX_COLS which is defined at the very end of the file; if the function is ever called during module import (e.g. via a circular import or exec) it would raise a NameError.",
+          "_generate_mu_heatmap: the pivot_data dict stores a single value per (mu, alpha) pair; if multiple rows (seeds/methods) share the same pair, the last row silently overwrites previous ones, losing information.",
+          "_generate_convergence_curves: averages across all methods and all seeds within a facet into one line per method, but does not filter by metric; if round_* columns exist for multiple metrics, the averaging may mix unrelated data.",
+          "generate_figures: the variance grouped bar is called with error_col=None, so it falls back to std_dev; the plan says error bars should show std_dev, so this is consistent, but the accuracy chart uses error_col='final_test_accuracy_std' which assumes that column exists and may silently produce zero-l",
+          "_generate_convergence_curves: uses a hard-coded path 'figures/convergence_curves.png' rather than constructing it from a parameter, so it will fail if the caller changes the output directory."
+        ]
+      }
+    }
+  }
+}

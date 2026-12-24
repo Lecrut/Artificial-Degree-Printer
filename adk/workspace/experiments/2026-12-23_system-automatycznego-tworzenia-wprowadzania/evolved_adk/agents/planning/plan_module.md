@@ -63,7 +63,3 @@ Return strictly one JSON object, no text outside it:
   "needs": {}
 }
 ```
-
-## LEARNED RULES AND CONSTRAINTS
-- **RULE**: When two or more functions in a module (or across modules a consumer coordinates) return result dicts or metrics that another function must consume, use the same key names for the same concept everywhere and compute each aggregate metric in exactly one designated function whose signature accepts the data it needs, because duplicated key names and re-derived aggregates are fragile and inconsistent.
-- **RULE**: When a module defines or operates on a factor the experiment varies (a complexity level, a difficulty grade, a scale parameter), ensure that every comparison method in the project declares its own response to that factor with a distinct constant or formula, and that factor level values span the full meaningful range with roughly uniform spacing — because a factor whose levels are bunched at one end or whose comparison methods do not react to it cannot support a sensitivity analysis, making the varied factor degenerate rather than informative.
