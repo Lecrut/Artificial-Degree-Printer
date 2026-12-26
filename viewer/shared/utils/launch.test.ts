@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { finishRequest, launchArgs, launchProviders, normalizeTasks, splitRuns, taskKey } from './launch'
+import { finishRequest, launchArgs, launchProviders, normalizeTasks, parallelOf, splitRuns, taskKey } from './launch'
 
 describe('launch', () => {
   test('the cloud machine offers only the proxy and Gemini, the proxy first', () => {
@@ -45,6 +45,21 @@ describe('launch', () => {
     const thesis = { name: '2026-12-02_x', title: 'X', topic: '', document: 'paper' as const, language: 'pl' as const, exclude: [], marks: {} }
     expect(launchArgs({ tasks: ['1'], provider: 'mock', template: 'paper_ieee', askHuman: true, thesis }))
       .toEqual(['main.py', '--provider', 'mock', '--experiment', '2026-12-02_x', '--ask-human'])
+  })
+})
+
+describe('calls at once', () => {
+  test('the number becomes --parallel for every kind of run and stays when a run is split or finished', () => {
+    const request = { tasks: ['1' as const, '2' as const], provider: 'cabbage' as const, template: null, askHuman: true, parallel: 3 }
+    expect(launchArgs(request)).toEqual(['main.py', '--provider', 'cabbage', '--benchmark-task', '1,2', '--ask-human', '--parallel', '3'])
+    expect(launchArgs({ ...request, tasks: [], experiment: '2026-12-02_x' }, '/runs/x').slice(-2)).toEqual(['--parallel', '3'])
+    expect(splitRuns(request).map(r => r.parallel)).toEqual([3, 3])
+    expect(finishRequest(request).parallel).toBe(3)
+  })
+
+  test('is one to five, one when not given', () => {
+    expect([undefined, null, 1, 5].map(parallelOf)).toEqual([1, 1, 1, 5])
+    expect([0, 6, 2.5, '3', NaN].map(parallelOf)).toEqual([null, null, null, null, null])
   })
 })
 

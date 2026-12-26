@@ -24,6 +24,7 @@ const going = useRunGoing()
 const open = ref(false)
 const { items: providers, fallback } = useProviders()
 const provider = ref<LaunchProvider>(fallback)
+const parallel = ref<number | undefined>(1)
 const busy = ref(false)
 const error = ref<string | null>(null)
 const notes = ref('')
@@ -44,7 +45,7 @@ async function resume() {
     const from = { source: props.at.source, ref: props.at.ref, snapshot: props.snapshot?.file }
     const target = experiment.value ? { tasks: [], experiment: experiment.value } : { tasks: [key.value] }
     const feedback = withFeedback.value ? { id: file.value?.id ?? null, notes: reviewNotes(comments.value, notes.value), comments: pinned(comments.value) } : null
-    await $fetch('/api/launch', { method: 'POST', body: { ...target, provider: provider.value, template: null, resume: from, feedback } })
+    await $fetch('/api/launch', { method: 'POST', body: { ...target, provider: provider.value, template: null, parallel: parallel.value, resume: from, feedback } })
     if (feedback) await clear()
     open.value = false
     await navigateTo('/live?console=1')
@@ -84,6 +85,7 @@ async function resume() {
         <v-card-text class="d-flex flex-column ga-4">
           <span class="text-body-2">{{ apply ? labels.thesis.review.applyHint : labels.launch.resumeHint }}</span>
           <v-select v-model="provider" :items="providers" :label="labels.launch.provider" hide-details />
+          <LaunchParallelSlider v-model="parallel" />
           <v-alert v-if="apply" type="info" variant="tonal" density="compact" :text="labels.thesis.review.summary(onText(comments).length, changes(comments).length, comments.length - pinned(comments).length, !!file)" />
           <template v-else-if="endState">
             <v-divider />

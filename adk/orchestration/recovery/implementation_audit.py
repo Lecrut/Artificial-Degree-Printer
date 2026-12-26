@@ -186,7 +186,7 @@ class ImplementationAuditMixin:
         cards = {rel: card for rel, card in cards.items() if rel not in own - used}
         before = read_json_state(self.implementation_audit_path) if self.implementation_audit_path.exists() else {}
         kept = before.get("files") if isinstance(before.get("files"), dict) else {}
-        described = 0
+        changed: list[str] = []
         for rel, card in cards.items():
             if not card["implemented"] or not card.get("parses"):
                 card["behavior"] = {}
@@ -198,11 +198,13 @@ class ImplementationAuditMixin:
             if old.get("fingerprint") == card["fingerprint"] and old.get("behavior"):
                 card["behavior"] = old["behavior"]
                 continue
-            card["behavior"] = self._describe_file(rel, card, interfaces.get(rel, ""))
-            described += 1
+            changed.append(rel)
+        described = self._in_parallel(lambda rel: self._describe_file(rel, cards[rel], interfaces.get(rel, "")), changed)
+        for rel, behaviour in zip(changed, described):
+            cards[rel]["behavior"] = behaviour
         audit = {"failed": failed, "files": cards}
         write_json_state(self.implementation_audit_path, audit)
-        self.logger.log_event("IMPLEMENTATION_AUDITED", files=len(cards), described=described, failed=failed)
+        self.logger.log_event("IMPLEMENTATION_AUDITED", files=len(cards), described=len(described), failed=failed)
         return audit
 
     def _describe_file(self, rel: str, card: dict[str, Any], planned: str) -> dict[str, Any]:

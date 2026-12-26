@@ -326,7 +326,7 @@ class RepairMixin:
     ) -> dict[str, Any]:
         """One call of the Evolution Architect on the pattern (several incidents, different files), not one report."""
         state.seen_evo.add((failed_agent, category))
-        return self._run_evolution_step(
+        evolved = self._run_evolution_step(
             {
                 "pattern": {
                     "category": category,
@@ -357,6 +357,8 @@ class RepairMixin:
             },
             tasks_in_memory=state.tasks,
         )
+        self._write_ahead(state, task)  # what is being written beside with the old prompt starts again with the new one
+        return evolved
 
     def _role_record(self, state: _RunState, agent: str) -> dict[str, dict[str, int]]:
         """Per task role of `agent`: tasks done at the first try, done after a repair, failed (open tasks are not

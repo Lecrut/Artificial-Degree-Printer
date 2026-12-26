@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 
 import os
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -23,6 +24,7 @@ from typing import Any
 
 from adk.core.logger import get_process_logger
 
+_COUNTING = threading.Lock()  # agents may work side by side (§LXXXII)
 _LLM_TELEMETRY: dict[str, Any] = {
     "calls_count": 0,
     "step_base": 0,
@@ -96,11 +98,13 @@ def start_call(
     *, agent_md: str, agent: str, provider: str, model_name: str, model_tier: str, system_prompt: str,
     user_payload: dict[str, Any], combined_prompt: str,
 ) -> AgentCall:
-    _LLM_TELEMETRY["calls_count"] = int(_LLM_TELEMETRY["calls_count"]) + 1
-    if model_name not in _LLM_TELEMETRY["models_used"]:
-        _LLM_TELEMETRY["models_used"].append(model_name)
+    with _COUNTING:
+        _LLM_TELEMETRY["calls_count"] = int(_LLM_TELEMETRY["calls_count"]) + 1
+        step = int(_LLM_TELEMETRY["step_base"]) + int(_LLM_TELEMETRY["calls_count"])
+        if model_name not in _LLM_TELEMETRY["models_used"]:
+            _LLM_TELEMETRY["models_used"].append(model_name)
     call = AgentCall(
-        step=int(_LLM_TELEMETRY["step_base"]) + int(_LLM_TELEMETRY["calls_count"]), agent=agent, agent_md=agent_md, provider=provider,
+        step=step, agent=agent, agent_md=agent_md, provider=provider,
         model_name=model_name, model_tier=model_tier, task_id=_task_id(user_payload), system_prompt=system_prompt,
         user_payload=user_payload, combined_prompt=combined_prompt,
     )
@@ -131,11 +135,12 @@ def finish_call(
     elapsed_ms = (time.perf_counter() - call.started) * 1000.0
     p_tok, c_tok, t_tok = tokens
     if network:
-        _LLM_TELEMETRY["live_network_calls"] = int(_LLM_TELEMETRY["live_network_calls"]) + 1
-        _LLM_TELEMETRY["total_inference_ms"] = float(_LLM_TELEMETRY["total_inference_ms"]) + elapsed_ms
-        _LLM_TELEMETRY["prompt_tokens"] = int(_LLM_TELEMETRY["prompt_tokens"]) + p_tok
-        _LLM_TELEMETRY["completion_tokens"] = int(_LLM_TELEMETRY["completion_tokens"]) + c_tok
-        _LLM_TELEMETRY["total_tokens"] = int(_LLM_TELEMETRY["total_tokens"]) + t_tok
+        with _COUNTING:
+            _LLM_TELEMETRY["live_network_calls"] = int(_LLM_TELEMETRY["live_network_calls"]) + 1
+            _LLM_TELEMETRY["total_inference_ms"] = float(_LLM_TELEMETRY["total_inference_ms"]) + elapsed_ms
+            _LLM_TELEMETRY["prompt_tokens"] = int(_LLM_TELEMETRY["prompt_tokens"]) + p_tok
+            _LLM_TELEMETRY["completion_tokens"] = int(_LLM_TELEMETRY["completion_tokens"]) + c_tok
+            _LLM_TELEMETRY["total_tokens"] = int(_LLM_TELEMETRY["total_tokens"]) + t_tok
     _LLM_TELEMETRY["call_log"].append({
         "agent": call.agent, "provider": provider, "model": model_name, "tier": call.model_tier,
         "elapsed_ms": round(elapsed_ms, 2), "prompt_tokens": p_tok, "completion_tokens": c_tok, "total_tokens": t_tok,

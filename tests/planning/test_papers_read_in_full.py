@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +86,7 @@ def test_a_paper_without_html_is_read_from_its_pdf(monkeypatch: pytest.MonkeyPat
         return b"pdf"
 
     monkeypatch.setattr(paper_text, "_fetch", fetch)
+    monkeypatch.setattr(paper_text, "_read_apart", paper_text._read)  # in this process, where the fetch is replaced
     monkeypatch.setattr(paper_text, "text_of_pdf", lambda _data: "word " * 2000)
     papers = [{"key": "old", "eprint": "cs/1"}, {"key": "book"}]
     assert list(paper_text.full_texts(papers)) == ["old"]
@@ -108,3 +110,24 @@ def test_criticism_reaches_the_writers_and_the_reviewer_and_a_conflict_names_two
     agents = Path(__file__).resolve().parents[2] / "adk" / "agents"
     for prompt in ("verification/thesis_reviewer.md", "building/seed_writer.md"):
         assert "`state_of_the_art`" in (agents / prompt).read_text(encoding="utf-8") and "`disagreements`" in (agents / prompt).read_text(encoding="utf-8")
+
+
+def test_a_paper_that_kills_its_reader_costs_that_paper_and_not_the_run(monkeypatch, capsys):
+    """26.12 on the VM: the whole run died, without a word, one second into the reading of its papers (§LXXXIII)."""
+    real = subprocess.run
+    script = {
+        "good": "import json; print(json.dumps(['word ' * 2000, []]))",
+        "deadly": "import faulthandler; faulthandler._sigsegv()",
+        "chatty": "print('not json')",
+    }
+    monkeypatch.setattr(paper_text.subprocess, "run", lambda command, **kw: real([command[0], "-X", "faulthandler", "-c", script[command[-1]]], **kw))
+    found = paper_text.full_texts([{"key": k, "eprint": k} for k in ("deadly", "good", "chatty")])
+    assert list(found) == ["good"]
+    said = capsys.readouterr().out
+    assert "arXiv deadly nieprzeczytany" in said and "arXiv chatty nieprzeczytany" in said
+
+
+def test_a_paper_is_read_by_the_module_run_on_its_own(monkeypatch):
+    """The command itself: an address nobody answers gives an empty reading, not an error."""
+    monkeypatch.setenv("https_proxy", "http://127.0.0.1:9")
+    assert paper_text._read_apart("2401.00001") == ("", [])

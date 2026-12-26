@@ -225,8 +225,9 @@ class ThesisReviewMixin:
                 for n, text in sorted(chapter_sections(compiled.get(THESIS_FILE, "")).items())
             ] or [payload]
         findings: list[dict[str, str]] = []
-        for part in parts:
-            answer = self._call_agent(self.agents_dir / "verification" / "redteam_critic_guard.md", part, model_tier="SML", provider=self.provider)
+        redteam = self.agents_dir / "verification" / "redteam_critic_guard.md"
+        answers = self._in_parallel(lambda p: self._call_agent(redteam, p, model_tier="SML", provider=self.provider), parts)
+        for part, answer in zip(parts, answers):
             if answer.get("status") != "ok" and unanswered is not None:
                 unanswered.append(f"redteam ({part.get('part', 'całość')})")
             found = review_findings(answer.get("output") if answer.get("status") == "ok" else None, set(sections), modules)[1]
@@ -268,11 +269,13 @@ class ThesisReviewMixin:
                           "open": [f for f in still_open if f["id"] not in in_chapters]})
             self.logger.log_event("THESIS_REVIEW_IN_PARTS", parts=len(parts))
         accepted, findings = True, []
-        for part in parts:
-            given = part.pop("open")
-            if given:
-                part = {**part, "open_findings": [{k: f[k] for k in ("id", "type", "where", "problem", "fix")} for f in given]}
-            answer = self._call_agent(prompt, part, model_tier="LRM", provider=self.provider)
+        opened = [part.pop("open") for part in parts]
+        parts = [
+            {**part, "open_findings": [{k: f[k] for k in ("id", "type", "where", "problem", "fix")} for f in given]} if given else part
+            for part, given in zip(parts, opened)
+        ]
+        answers = self._in_parallel(lambda p: self._call_agent(prompt, p, model_tier="LRM", provider=self.provider), parts)
+        for part, given, answer in zip(parts, opened, answers):
             if answer.get("status") != "ok":
                 unanswered.append(f"recenzent ({part.get('part', 'całość')})")
             output = answer.get("output") if answer.get("status") == "ok" and isinstance(answer.get("output"), dict) else {}

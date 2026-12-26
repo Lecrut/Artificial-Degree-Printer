@@ -3,11 +3,12 @@ import { mdiBrain, mdiCheckDecagramOutline, mdiCloseOctagonOutline } from '@mdi/
 import type { RunEvent } from '#shared/types/run'
 import { tierColor } from '#shared/utils/colors'
 import { str } from '#shared/utils/events'
-import { lastVerdict, openCall } from '#shared/utils/live'
+import { lastVerdict, openCalls } from '#shared/utils/live'
 import { labels } from '~/utils/labels'
 
 const props = defineProps<{ events: RunEvent[], running: boolean }>()
-const call = computed(() => (props.running ? openCall(props.events) : null))
+const calls = computed(() => (props.running ? openCalls(props.events) : []))
+const call = computed(() => calls.value[0])
 const verdict = computed(() => lastVerdict(props.events))
 const seconds = useSecondsSince(() => call.value?.since)
 </script>
@@ -32,6 +33,10 @@ const seconds = useSecondsSince(() => call.value?.since)
         </div>
         <div v-else class="text-medium-emphasis">{{ running ? labels.live.harness : labels.live.idle }}</div>
       </v-fade-transition>
+      <div v-if="calls.length > 1" class="d-flex flex-wrap align-center ga-2">
+        <span class="text-caption text-medium-emphasis">{{ labels.launch.parallel.beside }}</span>
+        <v-chip v-for="other in calls.slice(1)" :key="other.step" color="primary">{{ other.agent }}{{ other.taskId ? ` · ${other.taskId}` : '' }}</v-chip>
+      </div>
       <v-alert
         v-if="verdict"
         :type="str(verdict, 'status') === 'PASS' ? 'success' : 'error'"

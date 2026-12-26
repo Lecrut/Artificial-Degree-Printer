@@ -7,7 +7,7 @@ const POLL_MS = 1500
 export function useLauncher() {
   const { data: status } = usePoll<LaunchStatus>('/api/launch', POLL_MS)
   const error = ref<string | null>(null)
-  const request = reactive<LaunchRequest>({ tasks: ['1'], provider: useProviders().fallback, template: null, askHuman: false })
+  const request = reactive<LaunchRequest>({ tasks: ['1'], provider: useProviders().fallback, template: null, askHuman: false, parallel: 1 })
 
   // `thesis`: an own thesis instead of the chosen suite tasks.
   async function call(method: 'POST' | 'DELETE', thesis: OwnThesis | null = null) {

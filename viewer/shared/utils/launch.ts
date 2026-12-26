@@ -2,6 +2,15 @@ import type { LaunchProvider, LaunchRequest, LaunchTask } from '../types/live'
 
 export const LAUNCH_TASKS: readonly LaunchTask[] = ['1', '2', '3', '4']
 
+/** The most model calls at once (`main.py --parallel`, `MAX_PARALLEL` in `adk/orchestration/run/parallel.py`). */
+export const MAX_PARALLEL = 5
+
+/** `value` as a number of calls at once; one when not given, null when it is not 1-5. */
+export function parallelOf(value: unknown): number | null {
+  if (value === undefined || value === null) return 1
+  return Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MAX_PARALLEL ? Number(value) : null
+}
+
 /** Model providers a run may use, the default first. The cloud machine (ARCHITECTURE.md §13a) has no local models and
  *  no mocks: only the university proxy and Gemini. */
 export function launchProviders(cloud: boolean): readonly LaunchProvider[] {
@@ -23,7 +32,7 @@ export function taskKey(task: string): LaunchTask | null {
  *  `resumeDir`: the folder holding the saved state of the run to continue (one task or one experiment);
  *  `feedbackDir`: the author's edited LaTeX and notes for it (`--author-feedback`). */
 export function launchArgs(request: LaunchRequest, resumeDir?: string, feedbackDir?: string): string[] {
-  const ask = request.askHuman ? ['--ask-human'] : []
+  const ask = [...(request.askHuman ? ['--ask-human'] : []), ...(request.parallel ? ['--parallel', String(request.parallel)] : [])]
   if (request.thesis) return ['main.py', '--provider', request.provider, '--experiment', request.thesis.name, ...ask]
   const template = request.template ? ['--template', request.template] : []
   const resume = resumeDir ? ['--resume-from', resumeDir, ...(feedbackDir ? ['--author-feedback', feedbackDir] : [])] : []

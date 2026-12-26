@@ -213,7 +213,7 @@ class SchedulerMixin:
                     continue
                 vertex = self._task_vertex(task)
                 # A finding of the final review is a new request, not one more repair (its rounds are capped there).
-                if vertex and h is not None and h.vertices[vertex].attempts >= VERTEX_BUDGET and not _requested(task):
+                if self._budget_spent(task):
                     task["status"] = "FAILED"
                     self.logger.log_event("VERTEX_BUDGET_SPENT", vertex=vertex, task_id=task.get("task_id"))
                     continue
@@ -227,19 +227,32 @@ class SchedulerMixin:
                 pick = (idx, task)
                 break
             if pick is None:
+                self._write_ahead(state, None)
                 self._report_uncovered(state)
                 return
             idx, task = pick
             task["status"] = "TODO"
-            vertex = self._task_vertex(task)
-            if vertex and h is not None:
-                # A finding of the final review is a new request, not a failed attempt: counting it spent ch4's budget in
-                # five review rounds, and its one real failure got three empty re-plans (02 of 4.12, §LVI P5).
-                if not _requested(task):
-                    h.vertices[vertex].attempts += 1
-                save(h, self.hypergraph_path)
-                self._fresh_description(h, task)
+            self._take_up(task)
+            self._write_ahead(state, task)
             yield idx, task
+
+    def _open_tasks(self, state: _RunState) -> list[dict[str, Any]]:
+        return [t for t in state.tasks if t.get("status") in _OPEN and not self._budget_spent(t)]
+
+    def _budget_spent(self, task: dict[str, Any]) -> bool:
+        h, vertex = self._project_h(), self._task_vertex(task)
+        return bool(vertex and h is not None and h.vertices[vertex].attempts >= VERTEX_BUDGET and not _requested(task))
+
+    def _take_up(self, task: dict[str, Any]) -> None:
+        """The attempt counted and the description made from H as it is now."""
+        h, vertex = self._project_h(), self._task_vertex(task)
+        if vertex and h is not None:
+            # A finding of the final review is a new request, not a failed attempt: counting it spent ch4's budget in
+            # five review rounds, and its one real failure got three empty re-plans (02 of 4.12, §LVI P5).
+            if not _requested(task):
+                h.vertices[vertex].attempts += 1
+            save(h, self.hypergraph_path)
+            self._fresh_description(h, task)
 
     def _on_task_result(self, task: dict[str, Any], passed: bool, findings: list[str] | None = None) -> None:
         """Vertex state after a task: verified when its verification passed, otherwise the content it now has.

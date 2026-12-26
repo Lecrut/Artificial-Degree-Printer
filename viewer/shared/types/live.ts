@@ -51,6 +51,8 @@ export interface LaunchRequest {
   resume?: ResumeFrom | null
   /** The author answers in the viewer: the interviewer before planning and the promotor gates (`main.py --ask-human`). */
   askHuman?: boolean
+  /** Model calls at once, 1-5 (`main.py --parallel`): the harness starts only as many tasks as nothing blocks. */
+  parallel?: number
   /** An own thesis instead of the suite tasks: saved as an experiment and run with `main.py --experiment`. */
   thesis?: OwnThesis | null
   /** An experiment that exists already, resumed (with `resume`) instead of a suite task. */

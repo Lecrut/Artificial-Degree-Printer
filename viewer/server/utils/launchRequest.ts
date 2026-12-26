@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { LaunchRequest, LaunchStatus } from '#shared/types/live'
 import { EXPERIMENT_NAME } from '#shared/utils/experiment'
-import { LAUNCH_TASKS, launchProviders, normalizeTasks } from '#shared/utils/launch'
+import { LAUNCH_TASKS, launchProviders, normalizeTasks, parallelOf } from '#shared/utils/launch'
 import { feedbackDir, parseFeedback } from './authorFeedback'
 import { ownThesis, saveThesis } from './experiments'
 import { startLaunch } from './launcher'
@@ -16,10 +16,12 @@ const REF = /^(current|[0-9a-f]{7,40})$/
 
 /** A start request checked and normalized: suite tasks, an own thesis, or one task resumed from a run. 400 otherwise. */
 export function parseLaunch(body: Partial<LaunchRequest> | null | undefined): LaunchRequest {
+  const parallel = parallelOf(body?.parallel)
+  if (parallel === null) throw createError({ statusCode: 400, statusMessage: 'Calls at once: a number from 1 to 5' })
   if (body?.thesis) {
     const thesis = ownThesis(body.thesis)
     if (!thesis || !PROVIDERS.has(String(body.provider))) throw createError({ statusCode: 400, statusMessage: 'Name, title, document or provider is not valid' })
-    return { tasks: [], provider: body.provider!, template: null, askHuman: Boolean(body.askHuman), thesis }
+    return { tasks: [], provider: body.provider!, template: null, askHuman: Boolean(body.askHuman), parallel, thesis }
   }
   if (body?.experiment) {
     // An own thesis that exists already: only resumed (its definition is read again from its folder).
@@ -28,7 +30,7 @@ export function parseLaunch(body: Partial<LaunchRequest> | null | undefined): La
       && SOURCES.has(from.source) && REF.test(from.ref) && (from.source === 'git') === (from.ref !== 'current') && (from.snapshot === undefined || SNAPSHOT_FILE.test(from.snapshot))
     if (!valid) throw createError({ statusCode: 400, statusMessage: 'An experiment is only resumed, from a known run' })
     return {
-      tasks: [], provider: body.provider!, template: null, askHuman: Boolean(body.askHuman), experiment: String(body.experiment),
+      tasks: [], provider: body.provider!, template: null, askHuman: Boolean(body.askHuman), parallel, experiment: String(body.experiment),
       resume: { source: from.source, ref: from.ref, ...(from.snapshot ? { snapshot: from.snapshot } : {}) }, feedback: parseFeedback(body.feedback),
     }
   }
@@ -38,7 +40,7 @@ export function parseLaunch(body: Partial<LaunchRequest> | null | undefined): La
   if (!tasks.length || !known || !PROVIDERS.has(String(body?.provider)) || (body?.template && !TEMPLATES.has(body.template))) {
     throw createError({ statusCode: 400, statusMessage: 'Unknown tasks, provider or template' })
   }
-  const request: LaunchRequest = { tasks, provider: body!.provider!, template: body!.template ?? null, askHuman: Boolean(body!.askHuman) }
+  const request: LaunchRequest = { tasks, provider: body!.provider!, template: body!.template ?? null, askHuman: Boolean(body!.askHuman), parallel }
   const from = body?.resume
   if (!from) return request
   const snapshotOk = from.snapshot === undefined || SNAPSHOT_FILE.test(from.snapshot)

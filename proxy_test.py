@@ -1,116 +1,98 @@
-import concurrent.futures
+"""How many clients the proxy serves at once: 1, 2, 3, 4 and 5 ask together, and the tokens per second of all of them
+are compared with those of one. Requests that wait in a queue give the same number as one client; requests answered
+side by side give a higher one. (Wall time below the sum of the clients' times proves nothing: a queued client's time
+includes its waiting.)
+
+    python proxy_test.py            1-5 clients
+    python proxy_test.py 2 4        only these
+
+The key, the address and the model are those of the harness: `CABBAGE_API_KEY`, `CABBAGE_URL`, `HARNESS_CABBAGE_LRM_MODEL`
+from the environment or `.env`. A run of the harness on the same proxy at the same time makes the numbers lower."""
+
+from __future__ import annotations
+
 import json
+import os
+import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
-PROXY_BASE = "https://pkapust.iis.p.lodz.pl/ollama_piat"  # Update to your proxy URL
-API_KEY = ""                               # in env
-MODEL = "qwen4:35b"
-NUM_CLIENTS = 2                                 # Change to 3 to test 3 concurrent clients
+from adk.core.connection import CABBAGE_DEFAULT_MODEL, CABBAGE_DEFAULT_URL, load_dotenv_file
 
-
-def check_proxy() -> None:
-    req = urllib.request.Request(
-        f"{PROXY_BASE}/api/tags",
-        headers={"Authorization": f"Bearer {API_KEY}", "Accept": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-        models = [m.get("name") for m in data.get("models", [])]
-        print(f"[OK] Proxy auth works (HTTP {resp.status}). Models: {models}\n")
+ANSWER_TOKENS = 400  # every answer is cut here, so that the clients have equal work
+WORTH_IT = 1.15  # one more client pays off when the whole goes at least this much faster
 
 
-def run_client(client_id: int) -> dict:
-    payload = json.dumps({
-        "model": MODEL,
-        "stream": True,
-        "think": True,
-        "messages": [
-            {
-                "role": "user",
-                "content": (
-                    f"Client {client_id}: Write a 120-word explanation of how GPU "
-                    "memory bandwidth affects LLM token generation speed."
-                ),
-            }
-        ],
-    }).encode("utf-8")
+def _request(path: str, body: dict | None = None) -> urllib.request.Request:
+    base = os.environ.get("CABBAGE_URL", CABBAGE_DEFAULT_URL).rstrip("/")
+    headers = {"Authorization": f"Bearer {os.environ.get('CABBAGE_API_KEY', '')}", "Content-Type": "application/json"}
+    return urllib.request.Request(f"{base}{path}", data=json.dumps(body).encode("utf-8") if body else None, headers=headers)
 
-    req = urllib.request.Request(
-        f"{PROXY_BASE}/api/chat",
-        data=payload,
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {API_KEY}",
-            "Content-Type": "application/json",
-            "Accept": "application/x-ndjson",
-        },
-    )
 
-    t0 = time.perf_counter()
-    ttft = None
-    chunks = 0
-    reply_parts = []
-    thinking_parts = []
-
-    with urllib.request.urlopen(req, timeout=300) as resp:
-        for raw in resp:
-            line = raw.decode("utf-8", errors="replace").strip()
-            if not line:
-                continue
-            msg = json.loads(line)
-            if "error" in msg:
-                raise RuntimeError(msg["error"])
-
-            message = msg.get("message") or {}
-            content = message.get("content") or ""
-            thinking = message.get("thinking") or ""
-
-            if thinking:
-                thinking_parts.append(thinking)
-            if content:
-                if ttft is None:
-                    ttft = time.perf_counter() - t0
-                    print(f"[Client {client_id}] first token in {ttft:.2f}s")
-                reply_parts.append(content)
-                chunks += 1
-            if msg.get("done"):
-                break
-
-    elapsed = time.perf_counter() - t0
-    tps = chunks / max(elapsed - (ttft or 0.0), 0.001)
-    print(f"[Client {client_id}] done in {elapsed:.2f}s | ~{chunks} tokens (~{tps:.1f} tok/s)")
-    return {
-        "id": client_id,
-        "elapsed": elapsed,
-        "chunks": chunks,
-        "reply": "".join(reply_parts),
-        "thinking": "".join(thinking_parts),
+def ask(client: int) -> dict[str, float]:
+    """One answer: its time, the time to its first piece and its tokens as the server counts them."""
+    body = {
+        "model": os.environ.get("HARNESS_CABBAGE_LRM_MODEL", CABBAGE_DEFAULT_MODEL), "stream": True, "think": False,
+        "options": {"num_predict": ANSWER_TOKENS, "num_ctx": 32768},  # the context the harness asks for
+        "messages": [{"role": "user", "content": f"Client {client}: explain in 600 words how GPU memory bandwidth affects LLM token generation speed."}],
     }
+    started, first, pieces, tokens = time.perf_counter(), 0.0, 0, 0
+    with urllib.request.urlopen(_request("/api/chat", body), timeout=600) as answer:
+        for line in filter(None, (raw.strip() for raw in answer)):
+            piece = json.loads(line)
+            if "error" in piece:
+                raise RuntimeError(piece["error"])
+            if (piece.get("message") or {}).get("content"):
+                first = first or time.perf_counter() - started
+                pieces += 1
+            if piece.get("done"):
+                tokens = int(piece.get("eval_count") or pieces)
+    return {"seconds": time.perf_counter() - started, "first": first, "tokens": tokens}
+
+
+def measure(clients: int) -> float:
+    """Tokens per second of `clients` asking at the same moment."""
+    started = time.perf_counter()
+    with ThreadPoolExecutor(clients) as pool:
+        answers = list(pool.map(ask, range(1, clients + 1)))
+    wall = time.perf_counter() - started
+    speed = sum(a["tokens"] for a in answers) / wall
+    print(
+        f"{clients:>8} {wall:>8.1f} {speed:>10.1f} {min(a['first'] for a in answers):>12.1f} {max(a['first'] for a in answers):>12.1f}", flush=True,
+    )
+    return speed
+
+
+def main() -> int:
+    load_dotenv_file()
+    if not os.environ.get("CABBAGE_API_KEY"):
+        print("[FAIL] No CABBAGE_API_KEY in the environment or .env")
+        return 1
+    counts = sorted({int(a) for a in sys.argv[1:]} | {1}) if sys.argv[1:] else [1, 2, 3, 4, 5]
+    try:
+        with urllib.request.urlopen(_request("/api/tags"), timeout=15) as answer:
+            print("[OK] Models:", ", ".join(m["name"] for m in json.load(answer).get("models", [])))
+        ask(0)  # loads the model; not measured
+        print(f"{'clients':>8} {'wall s':>8} {'tokens/s':>10} {'first token':>12} {'last client':>12}")
+        speeds = {n: measure(n) for n in counts}
+    except urllib.error.HTTPError as exc:
+        print(f"[FAIL] HTTP {exc.code}: {exc.read().decode('utf-8', errors='replace')[:500]}")
+        return 1
+    except (OSError, RuntimeError) as exc:
+        print(f"[FAIL] {exc}")
+        return 1
+    best = 1
+    for n in counts[1:]:
+        if speeds[n] >= WORTH_IT * speeds[best]:
+            best = n
+    if best == 1:
+        print("[WARN] More clients are not faster together: the proxy answers one request after another. Set 1.")
+    else:
+        print(f"[OK] {best} at once: {speeds[best] / speeds[1]:.1f}x the speed of one.")
+    return 0
 
 
 if __name__ == "__main__":
-    try:
-        check_proxy()
-        wall_start = time.perf_counter()
-        with concurrent.futures.ThreadPoolExecutor(max_workers=NUM_CLIENTS) as pool:
-            futures = [pool.submit(run_client, i + 1) for i in range(NUM_CLIENTS)]
-            results = [f.result() for f in futures]
-        wall_total = time.perf_counter() - wall_start
-    except urllib.error.HTTPError as e:
-        print(f"[FAIL] HTTP {e.code}: {e.read().decode('utf-8', errors='replace')}")
-        raise SystemExit(1)
-
-    sum_durations = sum(r["elapsed"] for r in results)
-    print(f"\nWall time: {wall_total:.2f}s | Sum of client times: {sum_durations:.2f}s")
-    if wall_total < sum_durations * 0.75:
-        print("[OK] Confirmed parallel execution across clients.")
-    else:
-        print("[WARN] Requests ran sequentially — check PHP-FPM/Apache worker count or upstream queueing.")
-
-    for r in sorted(results, key=lambda x: x["id"]):
-        print(f"\n{'=' * 20} Client {r['id']} Response {'=' * 20}")
-        if r["thinking"]:
-            print(f"[Thinking]\n{r['thinking']}\n")
-        print(r["reply"])
+    raise SystemExit(main())

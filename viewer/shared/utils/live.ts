@@ -11,12 +11,22 @@ export interface OpenCall {
   since: string
 }
 
-/** The agent call that has started and not finished yet: what the harness is waiting for right now. */
-export function openCall(events: RunEvent[]): OpenCall | null {
+/** The agent calls that have started and not finished yet, the latest first: more than one when agents work at once. */
+export function openCalls(events: RunEvent[]): OpenCall[] {
   const ended = new Set(events.filter(e => e.event === 'LLM_CALL_END').map(e => num(e, 'step')))
-  const start = [...events].reverse().find(e => e.event === 'LLM_CALL_START' && !ended.has(num(e, 'step')))
-  if (!start) return null
-  return { step: num(start, 'step'), agent: str(start, 'agent'), model: str(start, 'model'), tier: str(start, 'tier'), taskId: str(start, 'task_id'), since: start.ts }
+  const starts = events.filter(e => e.event === 'LLM_CALL_START' && !ended.has(num(e, 'step'))).reverse()
+  return starts.map(start => ({ step: num(start, 'step'), agent: str(start, 'agent'), model: str(start, 'model'), tier: str(start, 'tier'), taskId: str(start, 'task_id'), since: start.ts }))
+}
+
+/** What the harness is waiting for right now. */
+export function openCall(events: RunEvent[]): OpenCall | null {
+  return openCalls(events)[0] ?? null
+}
+
+/** The calls at once the run was started with, as far as its events tell: 1 when no task was written ahead. */
+export function runParallel(events: RunEvent[]): number {
+  const ahead = events.findLast(e => e.event === 'TASKS_WRITTEN_AHEAD')
+  return ahead ? num(ahead, 'limit') || 1 : 1
 }
 
 export function lastVerdict(events: RunEvent[]): RunEvent | null {
