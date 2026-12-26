@@ -17,7 +17,8 @@ from adk.core.workspace_files import is_test_file
 
 BUILTIN_VERIFICATION_MODULES = {
     "__init__.py", "test_runner.py", "ref_compiler.py", "contract_check.py", "document_chars.py",
-    "findings.py", "hypothesis.py", "literal_numbers.py", "results_format.py", "type_check.py",
+    "findings.py", "hypothesis.py", "labels.py", "language_check.py", "literal_numbers.py", "missing_inputs.py",
+    "results_format.py", "type_check.py",
 }
 
 # Lint findings that mean the code cannot run: syntax errors, invalid comparisons/control flow, undefined names.

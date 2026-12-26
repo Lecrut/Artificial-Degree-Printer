@@ -56,8 +56,7 @@ def test_thesis_plodz_template_rendering_and_compilation(tmp_path: Path):
     assert "\\degreename{magisterska}" in content
     assert "\\fieldofstudy{" in content
     assert "\\supervisor{" in content
-    assert "\\symbolslist{" in content
-    assert "\\abbreviationslist{" in content
+    assert "symbolslist" not in content  # no lists of symbols that are the same in every thesis (§LXXXI)
 
     # Verify symbolic compilation
     comp = compile_symbolic_references(tex_path, ws, write_compiled=True)

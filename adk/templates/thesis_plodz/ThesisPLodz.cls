@@ -77,9 +77,22 @@
 
 \onehalfspacing
 
+% Numer i tytuł rozdziału w jednym wierszu, jak w podrozdziałach („5  Wnioski”); długi tytuł zawija się pod tytułem,
+% nie pod numerem (2026-12-26, uwaga promotora; klasa report drukuje „Rozdział 5” w osobnym wierszu).
+\renewcommand{\@makechapterhead}[1]{%
+  \vspace*{10pt}%
+  {\parindent\z@\raggedright\normalfont\huge\bfseries\interlinepenalty\@M
+   \setbox\@tempboxa\hbox{\thechapter\quad}%
+   \hangindent\wd\@tempboxa\hangafter\@ne\leavevmode\box\@tempboxa #1\par\nobreak\vskip 24pt}}
+\renewcommand{\@makeschapterhead}[1]{%
+  \vspace*{10pt}%
+  {\parindent\z@\raggedright\normalfont\huge\bfseries\interlinepenalty\@M #1\par\nobreak\vskip 24pt}}
+
 % --- Definicje pól metadanych ---
 \newcommand{\authortitle}[1]{\def\TPL@authortitle{#1}}
 \newcommand{\authorname}[1]{\def\TPL@authorname{#1}}
+% Strona kończy się tam, gdzie tekst: `twoside` rozciągało odstępy między akapitami do dołu strony (§LXXXI).
+\raggedbottom
 \newcommand{\studentnumber}[1]{\def\TPL@studentnumber{#1}}
 \newcommand{\boldauthorinbib}[1]{\def\TPL@boldauthorinbib{#1}}
 \newcommand{\thesistitle}[1]{\def\TPL@thesistitle{#1}}

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from adk.orchestration.verification.thesis_checks import language_findings, spelling_warnings
-from adk.tools.verification.language_check import is_in_language, misspelled_words, passages_in_other_language, prose_of
+from adk.tools.verification.language_check import is_in_language, misspelled_words, passages_in_other_language, prose_of, words_of_other_language
 
 _POLISH = "Wyniki pokazują, że system poprawnie przetwarza zadania w kolejności zależności."
 _ENGLISH = "The results show that the system processes tasks in dependency order."
@@ -56,3 +56,14 @@ def test_the_own_chapter_is_told_the_passages_and_the_final_gate_checks_every_ch
     [finding] = language_findings(tmp_path, "thesis.md#ch2", "pl")
     assert "LANGUAGE [thesis.md, Chapter 2]" in finding and _ENGLISH in finding
     assert len(language_findings(tmp_path, "thesis.md#ch1", "pl", whole_thesis=True)) == 1
+
+
+def test_a_single_word_of_the_other_language_is_found_and_a_given_term_is_not(tmp_path: Path):
+    text = (
+        "System działa however wolniej. Bramka (ang. gate) i *pipeline* oraz Z-score to terminy.\n"
+        "\\begin{figure}[ht]\n\\begin{tikzpicture}\\node[draw, below] {A};\\end{tikzpicture}\n\\end{figure}\n"
+    )
+    assert words_of_other_language(text, "pl", text) == ["however"]
+    (tmp_path / "thesis.md").write_text(f"## Rozdział 1: Wstęp\n{text}", encoding="utf-8")
+    [finding] = language_findings(tmp_path, "thesis.md#ch1", "pl")
+    assert "LANGUAGE_WORDS [thesis.md, Chapter 1]" in finding and "however" in finding

@@ -22,6 +22,7 @@ from adk.hypergraph.oracles import is_stub
 from adk.orchestration.building.interface_view import interface_view
 from adk.tools.building.literature_engine import REVIEW_FILE, load_papers
 from adk.tools.verification.contract_check import code_reads, workspace_trees
+from adk.tools.verification.labels import labels_in
 from adk.tools.verification.ref_compiler import format_number
 from adk.tools.verification.results_format import SETTING, aggregate_rows, canonical_setting, is_aggregate
 
@@ -29,7 +30,8 @@ CONCEPTS_CHARS = 9000  # all module interfaces together (docstrings carry the co
 TESTS_CHARS = 5000
 FIGURE_SOURCE_CHARS = 4000
 PAPER_FIELD_CHARS = 240  # each text field of a card for the literature chapter (40 papers stay readable)
-CLAIMS_PER_PAPER = 6  # the ids stay the paper's, so `\ref_lit{key:id}` resolves whatever is shown
+CLAIMS_PER_PAPER = 10  # those of the findings first; the ids stay the paper's, so `\ref_lit{key:id}` resolves whatever is shown
+TABLES_CHARS = 16_000  # tables of all papers in one prompt, shared out paper by paper
 RESULTS_ROLES = ("experiments", "conclusions")
 COMPARE_ALL_UP_TO = 6  # methods per metric compared pairwise; more are compared with their neighbour by value
 SETTING_ROWS_SHOWN = 120  # rows of single settings in the writer's material (the aggregates are always there)
@@ -51,7 +53,9 @@ def results_view(workspace: Path, outputs: list[str]) -> dict[str, Any]:
         path = workspace / rel
         if path.is_file() and path.suffix == ".csv":
             with path.open(encoding="utf-8", newline="") as handle:
-                rows += [{**r, "file": rel} for r in csv.DictReader(handle) if r.get("method") and r.get("metric")]
+                # A verdict on the hypothesis is the harness's (`hypothesis_status`), never a row of the experiment: 24.12 its
+                # own code wrote `confirmed`, and the thesis repeated it.
+                rows += [{**r, "file": rel} for r in csv.DictReader(handle) if r.get("method") and r.get("metric") and r["metric"] != "hypothesis_status"]
     if not rows:
         return {}
     # §LII: the aggregate rows always, the rows of single settings within a budget (they are for `@setting` pointers
@@ -200,30 +204,51 @@ def figures_view(workspace: Path, figures: list[str], plots: str) -> dict[str, A
     return {"figures": {"files": figures, **({"drawn_by": source} if source else {})}}
 
 
+def _tables_shown(papers: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """key -> the tables of the paper the writer sees: the first of every paper, then the second, … within `TABLES_CHARS`,
+    so one paper of long tables does not take the place of the others."""
+    shown: dict[str, list[dict[str, Any]]] = {}
+    left = TABLES_CHARS
+    for i in range(max((len(p.get("tables") or []) for p in papers), default=0)):
+        for p in papers:
+            if i < len(p.get("tables") or []):
+                table = {k: p["tables"][i][k] for k in ("id", "caption", "rows")}
+                if (size := len(json.dumps(table, ensure_ascii=False))) <= left:
+                    left -= size
+                    shown.setdefault(p["key"], []).append(table)
+    return shown
+
+
 def papers_view(workspace: Path, role: str | None, baseline_source: str) -> dict[str, Any]:
     """The paper cards, by role (§XLI.5 A1/A3): the literature and the introduction read what each paper does and
     reports; the method reads the paper its baseline reproduces; experiments and conclusions read the numbers the
-    papers report, to set our results beside them. Every number of a paper is cited as `\\ref_lit{key:id}`."""
+    papers report, to set our results beside them. Every number of a paper is cited as `\\ref_lit{key:id}`, a cell of
+    its tables too (§LXXIX)."""
     papers = [p for p in load_papers(workspace) if p.get("key")]
     if role in ("literature", "introduction"):
         shown = [{k: (v[:CLAIMS_PER_PAPER] if k == "claims" else str(v)[:PAPER_FIELD_CHARS]) for k, v in p.items() if k in _CARD_FIELDS and v} for p in papers]
     elif role == "method":
         shown = [{k: v for k, v in p.items() if k in _CARD_FIELDS and v} for p in papers if p["key"] == baseline_source]
     elif role in RESULTS_ROLES:
-        shown = [{"key": p["key"], "title": p.get("title"), "claims": p["claims"][:CLAIMS_PER_PAPER]} for p in papers if p.get("claims")]
+        shown = [{"key": p["key"], "title": p.get("title"), "claims": (p.get("claims") or [])[:CLAIMS_PER_PAPER]} for p in papers if p.get("claims") or p.get("tables")]
     else:
         shown = []
-    return ({"papers": shown} if shown else {}) | (_review_view(workspace) if role in ("literature", "introduction") else {})
+    if role != "introduction":  # the introduction names a few results, it does not compare them
+        cited = {p["key"] for p in shown}
+        tables = _tables_shown([p for p in papers if p["key"] in cited])
+        shown = [{**p, **({"tables": t} if (t := tables.get(p["key"])) else {})} for p in shown]
+    return ({"papers": shown} if shown else {}) | (review_view(workspace) if role in ("literature", "introduction", *RESULTS_ROLES) else {})
 
 
-def _review_view(workspace: Path) -> dict[str, Any]:
+def review_view(workspace: Path) -> dict[str, Any]:
     """What the researchers made of the papers before planning (§LIX): the state of the art the literature chapter is
-    written from, and the direction of the work the introduction states as its gap."""
+    written from, where the papers contradict each other, and the direction of the work the introduction states as its gap.
+    The reviewer of the thesis reads the same, or a criticism with a passage behind it would look unsupported (§LXXX)."""
     try:
         review = json.loads((workspace / REVIEW_FILE).read_text(encoding="utf-8")) if (workspace / REVIEW_FILE).is_file() else {}
     except (OSError, ValueError):
         review = {}
-    view = {"state_of_the_art": review.get("state_of_the_art"), "research_direction": review.get("direction")}
+    view = {"state_of_the_art": review.get("state_of_the_art"), "disagreements": review.get("disagreements"), "research_direction": review.get("direction")}
     return {k: v for k, v in view.items() if v}
 
 
@@ -231,7 +256,7 @@ def writer_material(workspace: Path, h: Hypergraph, blueprint: dict[str, Any], r
     """The material of one chapter's writer, by its role. A chapter without a role gets none of it (a plan before roles)."""
     interfaces = planned_interfaces(h, blueprint)
     parameters = str(plan_setting(h, blueprint, "parameters"))
-    material: dict[str, Any] = {}
+    material: dict[str, Any] = {"labels": labels} if (labels := labels_in(interfaces.get(parameters, ""))) else {}
     if role == "method":
         material |= concepts_view(interfaces, h) | tests_view(workspace, h) | libraries_view(workspace, h) | constants_view(workspace, h, parameters)
     if role in RESULTS_ROLES:

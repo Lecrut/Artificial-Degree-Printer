@@ -17,6 +17,8 @@ from adk.orchestration.verification.thesis_checks import (
     abstract_findings,
     chapter_sections,
     diagram_findings,
+    literature_table_findings,
+    names_of_code_findings,
     front_matter_findings,
     language_findings,
     spelling_warnings,
@@ -208,6 +210,8 @@ class DocumentAuditMixin:
                 contract_warnings += small_numbers
                 ref_errors.extend(abstract_findings(self.workspace_dir, h, str(target_node), document_language(blueprint_now)))
                 ref_errors.extend(diagram_findings(self.workspace_dir, h, str(target_node)))
+                ref_errors.extend(literature_table_findings(self.workspace_dir, h, str(target_node)))
+                ref_errors.extend(names_of_code_findings(self.workspace_dir, str(target_node), parameters))
                 ref_errors.extend(front_matter_findings(self.workspace_dir, str(target_node), is_final_gate))
                 ref_errors.extend(language_findings(self.workspace_dir, str(target_node), document_language(blueprint_now), is_final_gate))
                 contract_warnings += spelling_warnings(self.workspace_dir, str(target_node), document_language(blueprint_now), is_final_gate)

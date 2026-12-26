@@ -13,6 +13,7 @@ from typing import Any
 from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE
 from adk.benchmarks.tasks import BenchmarkTaskSpec
 from adk.tools.building.experiment_runner import execute_workspace_experiment
+from adk.tools.building.page_fit import overflows
 from adk.tools.building.pdf_rescue import compile_without_broken_chapters, first_error
 from adk.core.logger import get_process_logger
 from adk.tools.building.thesis_publisher import (
@@ -130,6 +131,11 @@ def publish_workspace_thesis_bundle(
                 "excluded_chapters": excluded,
             }
             get_process_logger().log_event("PDF_FAILED", **pdf_report)
+
+        log = w_dir / "logs" / "tectonic.log"
+        if pdf_path.exists() and log.is_file() and (past := overflows(log.read_text(encoding="utf-8", errors="replace"), compiled_tex.read_text(encoding="utf-8"))):
+            pdf_report["past_the_margin"] = past
+            get_process_logger().log_event("PDF_PAST_THE_MARGIN", places=past)
 
         html_path = render_thesis_html(
             spec=spec,

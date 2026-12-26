@@ -67,6 +67,9 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-12-08 | **Audyt XXXV — przebieg 8.12 → §LXI** | 01: zły test (plansza „remisu” już wygrana), znaleziska pytesta bez wartości `assert`; 02: zakleszczenie audytora kodu z `IMPORT_OUTSIDE_SPEC`; 03: błąd TikZ wskazany przy złej linii | wartości `assert` w znaleziskach wdrożone (§LXI.2); 02 i 03 otwarte (§LXI.3) |
 | 2026-12-10 | **Audyt XXXVI — przebieg 9.12 (01, 02) i przegląd użycia hipergrafu → §LXVI** | 01: zakleszczenie `test_fits_code` (ustalenie o teście do kodera, test czeka na moduł), otwarte ustalenia audytora przeżywają zmianę planu; 02: pisarz obwiniany o nieaktualny `results.csv`; przegląd: interfejs w blueprincie i σ w H rozjechane, kolejka zadań obok H, rozdział zadania z opisu, powody `stale` tylko w pamięci | poprawki 1–3 (§LXVI.2) i H1–H4 wdrożone, H5 zmienione (§LXVI.5); rejestr recenzenta i akta przeplanowania bez całej pracy (§LXVI.6); mocki nowego przepływu, audyt testu z modułem (§LXVI.7); rozdziały po kodzie, filtr odesłań (§LXVI.8); otwarte: pomiar `VERTEX_WITHOUT_TASK`, długi prompt kodera |
 | 2026-12-10 | **Audyt XXXVII — przebieg 10.12 (01–04, `qwen4:35b`) → §LXVII** | wszystkie trzy `PRZEPLANOWANIE BEZ POSTEPU`: porażki, których nikt nie może naprawić (sprzeczny plan 01 przepuszczony przez krytyka modułu jako `blocking: false`, zły test obciąża kodera, niejednoznaczny kształt wyniku); fałszywe `TYPED_PROJECT_NUMBER`/`LITERATURE_NUMBER`; `may_cite` z każdym wierszem CSV; 04: `UnicodeEncodeError` w `_run_tool`; `CONTEXT_OVERFLOW` na cabbage to fałszywy alarm (pomiar); ewolucja: 1 z 14 reguł trzyma, uczy się złej winy, `HARNESS_BUG_REPORTED` bez odbiorcy, w historii żaden nowy agent nie okazał się pomocny (§LXVII.8) | **otwarte — do dyskusji o sposobach naprawy** |
+| 2026-12-26 | **Audyt przebiegu z 24.12: zgadywane formaty danych, hipoteza bez podstaw, literatura bez wyników → §LXXIX** | próbki danych autora dla planisty i kodu; „potwierdzona” tylko wobec zmierzonej bazy i wszystkich metryk; tabele wyników z cytowanych prac; kolejność i dublowanie sekcji; pojedyncze obce słowa | wdrożone; niesprawdzone na przebiegu z prawdziwym modelem |
+| 2026-12-26 | **Prace czytane w całości, nie z abstraktu (decyzja użytkownika) → §LXXX** | `background_researcher` czyta każdą pracę na temat (HTML/PDF z arXiv): metoda, ustalenia i słabe punkty z cytatami sprawdzanymi kodem; nieprzeczytana wypada z puli | wdrożone; niesprawdzone na przebiegu z prawdziwym modelem |
+| 2026-12-26 | **PDF: tekst na marginesach, nazwy zmiennych i puste wykresy (uwagi po rozmowie z promotorem) → §LXXXI** | skład mieści się w marginesach, a reszta wraca do pisarza z miejscem i milimetrami; numer rozdziału w linii tytułu; `LABELS` ze słowami dla metryk i metod; wykres sprawdzany przy zapisie; schematy układa kod | wdrożone; niesprawdzone na przebiegu z prawdziwym modelem |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -7361,3 +7364,88 @@ W repozytorium o całym harnessie 236 MB to kopie starych przebiegów (`_evolved
 - Viewer: przełącznik „Mam pliki”, w raporcie ramka „Wykryta praca” (rozdziały, słowa, sekcje bez tekstu).
 **Otwarte.** Rysunki z `\includegraphics` autora nie są kopiowane do przestrzeni roboczej (system odtwarza je z wyników); tabele i środowiska LaTeX przechodzą jako tekst; język pracy w pliku zgadywany z liter (≥20 polskich liter); nic nie sprawdzone na prawdziwym modelu.
 
+# §LXXIX. Dane autora, status hipotezy i wyniki z cytowanych prac (2026-12-26)
+
+## §LXXIX.1. Ustalenia (przebieg `2026-12-24_system-automatycznego-tworzenia-wprowadzania-2`)
+`COMPLETED_WITH_GAPS`, 18 z 57 zakończonych zadań FAILED, koniec po 8 przeplanowaniach.
+- Kod czytał z logów `event_type`/`type`/`action`, a pole nazywa się `event`: żaden prompt nie zawierał ani jednego rekordu danych. Metryki wyszły 0 lub puste.
+- Hipoteza dostała „potwierdzona”, choć bazą był próg 5.0 wpisany jako stała, a wynik nie mógł przekroczyć 1.
+- Praca: podrozdział 1.1 dwa razy, rozdział 4 w kolejności 4.3, 4.4, 4.5, 4.1, 4.2, pojedyncze angielskie słowa (kontrola klauzul wymaga ≥6 słów).
+- O literaturze system wiedział tylko tyle, co abstrakty; liczby z separatorem tysięcy były ucinane (1,968 → 968).
+
+## §LXXIX.2. Wdrożone
+- **Próbki danych** (`tools/planning/data_samples`, `AuthorFilesMixin._data_samples`): rekordy i wartości pól z oznaczonych wyników i plików o roli `input_data`; planista dostaje wszystkie (≤20 000 znaków), koder i tester te, które nazywają interfejsy.
+- **Hipoteza** (`hypothesis._not_settled`): `potwierdzona` staje się `nierozstrzygnięta`, gdy jedyna wartość bazy to stała z kodu albo zadeklarowana metryka nie ma wartości lub jest 0 dla wszystkich metod. Wiersze `hypothesis_status` pisane przez eksperyment nie trafiają do pisarza.
+- **Tabele z prac** (`tools/building/paper_tables`): z wersji HTML na arXiv, do 4 tabel na pracę, każda komórka ma id; pisarz cytuje ją jako `\ref_lit{klucz:T2.3.1}`. Wiersz o innej szerokości niż nagłówek jest pomijany. Rozdział literatury bez tabeli z takim wskaźnikiem → `LITERATURE_TABLE_MISSING` (tylko gdy tabele są). Na 17 pracach przebiegu tabele dało 10.
+- **Sekcje** (`doc_editor.sort_sections`, `repeated_sections`): kolejność układa kod po zapisie, odpowiedź dublująca sekcję jest odrzucana.
+- **Obce słowa** (`language_check.words_of_other_language`): słowo nieznane słownikowi języka pracy, a znane drugiemu → `LANGUAGE_WORDS`; nawiasy, kursywa, złożenia i słowa częste (≥3) pominięte.
+- Liczby abstraktu: separator tysięcy, `pass@1` i `(1)` nie są wynikiem.
+
+## §LXXIX.3. Otwarte
+- Niesprawdzone na przebiegu z prawdziwym modelem.
+- Czytanie pełnych tekstów → §LXXX.
+- Wartości z literatury są w tekście i tabelach, nie na wykresach: trzeba rozstrzygnąć, które miary są porównywalne i kto wybiera komórki.
+- Słowa nieznane obu słownikom (`cuya`) są tylko ostrzeżeniem `SPELLING`.
+
+# §LXXX. Prace czytane w całości (2026-12-26)
+
+## §LXXX.1. Zgłoszenie
+Cytowanie pracy na podstawie samego abstraktu jest niedorzeczne; pracę ma przeczytać i streścić badacz, a pisarz ma móc ją skrytykować. Autor odrzucił osobnego agenta do czytania: robi to istniejący `background_researcher`.
+
+## §LXXX.2. Wdrożone
+- **Tekst** (`tools/building/paper_text.full_texts`): HTML z arXiv (bez bibliografii, dodatków i treści tabel), a gdy go nie ma, warstwa tekstowa PDF (`pypdf`; bez OCR). Limit 160 000 znaków na pracę, dłuższej wycina się środek. Na 17 pracach przebiegu z 24.12: przeczytane 16, żadna nie ucięta.
+- **`background_researcher` w dwóch krokach:** wybór prac na temat z kart, potem jedno wywołanie na pracę (≤20) z całym tekstem: `approach`, `evaluated_on`, `findings`, `weaknesses` (`said_by`: `authors` / `reader`).
+- **Cytaty sprawdza kod** (`paper_text.located`): ustalenie lub zarzut bez dosłownego cytatu w tekście odpada; gdy nie zostanie żadne ustalenie, jedna powtórka z listą nieodnalezionych cytatów. Zdarzenie `PAPERS_READ` (`read`, `unread`, `quotes_not_in_paper`).
+- **Karta z tekstu, nie z abstraktu** (`literature._read_card`); liczby z cytatów są twierdzeniami `\ref_lit`.
+- **Pula:** zostają tylko prace przeczytane; gdy nie udało się pobrać żadnej (brak sieci, katalog mocków), zostaje pula z abstraktów.
+- `discoverer_researcher` opiera lukę na `weaknesses` i sprzecznych ustaleniach; `seed_writer` omawia prace krytycznie i odróżnia to, co przyznają autorzy, od naszej oceny.
+- **Oceny docierają do końca:** `state_of_the_art` (ustalenia, zarzuty, cytaty) dostają pisarz wszystkich rozdziałów poza metodą i `thesis_reviewer` (`writer_context.review_view`); wcześniej recenzent widział 200 znaków metody i mógł odrzucić słuszną krytykę jako `unsupported_claim`.
+- **Sprzeczności między pracami:** `discoverer_researcher`, który widzi wszystkie prace naraz, oddaje `disagreements` (co najmniej dwa klucze ze stanu wiedzy, sprawdza kod `disagreements_of`); rozdział literatury je omawia.
+
+## §LXXX.3. Otwarte
+- Kod sprawdza, że cytat istnieje, a nie że wynika z niego ustalenie albo zarzut.
+- Do 20 dodatkowych wywołań LRM na przebieg; czas niezmierzony.
+- Przy modelu z małym oknem (`num_ctx` 32k) długa praca się nie zmieści.
+- Prace spoza arXiv nie są wyszukiwane.
+
+# §LXXXI. PDF: marginesy, nazwy, wykresy (2026-12-26)
+
+## §LXXXI.1. Zgłoszenie i ustalenia (praca z 24.12)
+- 20 miejsc poza marginesem: tabela wyników z 12 metrykami obok siebie (ok. 36 cm), każda tabela pisarza o 4,5 mm (nieliczony `\tabcolsep`), jeden wiersz o 26 mm. LaTeX notował to w logu (`Overfull \hbox`), nikt tego nie czytał.
+- Tytuł rozdziału pod numerem; podpis tabeli po pustej linii drukowany jako tekst, odwołanie jako „??”; ten sam rysunek kilka razy.
+- W tabelach i na osiach identyfikatory (`adk_harness`, `composite_complexity_score`).
+- Puste wykresy: metryka równa 0 wszędzie i `fillna(0.0)`.
+
+## §LXXXI.2. Wdrożone
+- **Skład** (`tools/building/page_fit`): długa nazwa może się złamać, długi wiersz kodu jest zawijany, za szeroka tabela lub diagram skalowane do szerokości tekstu. `overflows` czyta z logu resztę (>3 pt ≈ 1 mm) z rozdziałem i milimetrami: `PAST_THE_MARGIN` dla pisarza przy kompilacji rozdziału, `PDF_PAST_THE_MARGIN` przy publikacji.
+- **Tabele** (`thesis_layout`): szerokości liczone dokładnie; wyniki dzielone po 4 metryki (2 w kolumnie artykułu), tylko metryki z planu, bez niezmierzonych; każdy rysunek drukowany raz.
+- **Klasa `ThesisPLodz`**: numer i tytuł rozdziału w jednej linii.
+- **Nazwy** (`tools/verification/labels`): moduł parametrów deklaruje `LABELS` (`NO_LABELS` odrzuca plan bez słów dla metryk i metod hipotezy); tabele i wykresy drukują słowa, `results.csv` i wskaźniki zostają przy identyfikatorach; identyfikator w prozie → `NAMES_OF_CODE`.
+- **Wykresy** (`tools/building/figure_watch`): przy `savefig` czytane są obiekty matplotlib: brak danych (`empty`, tylko pełny przebieg), identyfikatory w tekstach, tekst ucięty przez brzeg. `FIGURES_UNREADABLE` wraca do modułu wykresów.
+- **Jeden opis wykresu:** tytuł narysowany nad wykresem powtarzał podpis pod nim; `figure_watch` zgłasza `title` (tytuły paneli zostają).
+- **Rozstrzelony tekst:** `twoside` rozciągało odstępy między akapitami do dołu strony → `\raggedbottom`. Z szablonu usunięte trzy listy końcowe o stałej treści (symbole, skróty, definicje), po jednej prawie pustej stronie i niezwiązane z pracą. 44 → 40 stron.
+- **Rysunek w środku wyrazu:** strona kończyła się wyrazem przeniesionym, a następna zaczynała rysunkiem → `\brokenpenalty`, `\clubpenalty`, `\widowpenalty` = 10000.
+- **Walidatory:** plik w `tools/verification` spoza `BUILTIN_VERIFICATION_MODULES` jest uruchamiany na każdym pliku projektu; `labels.py` wywracał tak cały przebieg. Lista uzupełniona, pilnuje jej test.
+- Wskaźnik do pustej komórki `results.csv` jest błędem (drukował „value”).
+- **Pomiar:** ta sama praca złożona ponownie (z ręcznie dopisanymi `LABELS`): 0 miejsc poza marginesem w szablonie pracy i w IEEE.
+
+## §LXXXI.3. Bez OCR
+OCR odczytuje litery, a nie to, czy stoją poza marginesem ani czy wykres ma dane. Log LaTeX-a podaje każde przekroczenie z linią, a obiekt wykresu dokładne wartości.
+
+## §LXXXI.4. Otwarte
+- Niesprawdzone na przebiegu z prawdziwym modelem.
+- Kod nie oceni, czy wykres jest dobrze dobrany ani czy elementy na nim się nie nakładają; to mógłby ocenić model z obrazem.
+- Metody spoza hipotezy (warianty, `rl`, `01`) nie są wymagane w `LABELS`: plan ich nie zna.
+
+## §LXXXI.5. Schematy (prośba użytkownika)
+Model nie widzi, gdzie stawia pudełka w TikZ, więc linie szły przez pudełka i przez siebie. Teraz pisarz podaje tylko połączenia:
+
+    Schemat: Przebieg metody {#fig:przebieg}
+    ```diagram
+    Dane -> Model: próbki
+    Model -> Ocena
+    ```
+
+- **Rysuje kod** (`tools/building/diagram`): warstwy z góry na dół, kolejność o najmniejszej liczbie przecięć, dla długiej linii wolny pas obok pudełek, podpis linii w wolnym miejscu.
+- **`DIAGRAM_UNCLEAR`**: linie muszą się przeciąć, więcej niż 14 pudełek lub 8 warstw, nieczytelny zapis. `DIAGRAM_MISSING` rozdziału metody uznaje tylko ten zapis, nie własny TikZ.
+- **Więcej schematów:** `seed_writer` rysuje każdy proces, przepływ danych, protokół i podział podejść, a `thesis_reviewer` zgłasza proces opisany samym długim akapitem. Liczby schematów kod nie wymusza.

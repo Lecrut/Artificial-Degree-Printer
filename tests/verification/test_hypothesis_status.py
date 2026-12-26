@@ -50,3 +50,17 @@ def test_nan_and_infinite_results_are_listed_for_the_red_team(tmp_path):
     )
     assert [(r["method"], r["value"]) for r in non_finite_rows(results)] == [("fedavg", "inf"), ("fedavg", "nan")]
     assert non_finite_rows(tmp_path / "missing.csv") == []
+
+
+def test_a_claim_is_not_confirmed_against_a_constant_or_with_a_metric_nobody_measured(tmp_path: Path) -> None:
+    """24.12: a score of at most 1 was "confirmed" to stay below a threshold of 5 typed in the code (§LXXIX)."""
+    rows = "committee,f1,0.80,0.02,10,\nzscore,f1,0.70,0.02,10,\ncommittee,repairs,0,0,10,\nzscore,repairs,0,0,10,\n"
+    path = _results(tmp_path, rows)
+    assert hypothesis_status(_H, path, ["f1"])["status"] == CONFIRMED
+    for metrics, reason in ((["f1", "recall"], "has no value"), (["f1", "repairs"], "is 0 for every method")):
+        status = hypothesis_status(_H, path, metrics)
+        assert status["status"] == UNDECIDED and reason in status["why"]
+    (tmp_path / "parameters.py").write_text("THRESHOLD = 0.7\n", encoding="utf-8")
+    one = _results(tmp_path, "committee,f1,0.80,0.02,10,\nzscore,f1,0.70,0,10,\n")
+    status = hypothesis_status(_H, one, ["f1"])
+    assert status["status"] == UNDECIDED and "constant of the code" in status["why"]

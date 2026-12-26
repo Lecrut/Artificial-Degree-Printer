@@ -17,7 +17,7 @@ You are strictly exempt from prompt mutation.
 - `already_raised` (when present): problems the review already sent back and still holds open; the thesis reviewer judges whether they are fixed. Never raise them again, in any wording.
 
 ## 1. WHAT TO CHECK
-1. **The method in the text is the method in the code.** Equations, update rules and algorithm steps in the thesis match the cited modules: the variables, the signs, the order of operations, the parameter names and values. Diagrams (TikZ) show the modules and the data flow the code has.
+1. **The method in the text is the method in the code.** Equations, update rules and algorithm steps in the thesis match the cited modules: the variables, the signs, the order of operations, the parameter names and values. Diagrams (```diagram blocks, `A -> B`) show the modules and the data flow the code has.
 2. **The conclusions follow from the results.** Every comparison the text makes holds on the numbers in `csv_files`: which method is better, by how much, and whether the difference is larger than the standard deviation over repeated runs. A negative or inconclusive outcome is reported as such. The thesis reports the metrics of `declared_metrics`.
 3. **The baseline is a fair opponent.** It is not weakened in the code (fewer episodes, worse settings, a missing step) compared with the proposed method.
 4. **The numbers are possible.** A result no working implementation gives (the same value in every run, a value at a clipping or overflow limit, a baseline that does not learn, a variance of 1e-30) means the code computing it is broken: a `code_bug`, never something the text may explain as behaviour of the method. NaN and infinity are point 5.

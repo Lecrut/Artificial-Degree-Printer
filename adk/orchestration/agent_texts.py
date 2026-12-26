@@ -152,6 +152,20 @@ EXPERIMENT_NO_RESULTS = "The experiment did not produce results.csv: the entrypo
 FIGURES_BROKEN = "The figures function ended without an error, but it drew no valid image"
 
 
+FIGURES_UNREADABLE = "The figures were drawn, but a reader cannot use them"
+_FIGURE_PROBLEMS = {
+    "empty": "shows nothing: every bar has height 0, or no point has a value. Draw only what the results hold: leave out a metric or a method without values or with only zeros, and draw no figure when nothing is left",
+    "identifiers": "prints names of the code ({}). Print the words of `LABELS` of the parameters module: `LABELS.get(name, name.replace('_', ' '))` for every method, metric and setting, on axes, ticks, legend and title",
+    "title": "has a title above it (\"{}\"), and the thesis prints its caption below: the reader gets two descriptions. Leave the title out (`set_title` only tells apart the panels of one figure)",
+    "cut": "has text past the edge of the image. Save with `bbox_inches='tight'`, and turn a chart with long names on its side (`barh`)",
+}
+
+
+def figures_unreadable(problems: dict[str, list[dict[str, str]]]) -> str:
+    listed = [f"{name} {_FIGURE_PROBLEMS[p['kind']].format(p['detail'])}." for name, found in problems.items() for p in found]
+    return f"{FIGURES_UNREADABLE}: " + " ".join(listed)
+
+
 def figures_broken(files: list[str]) -> str:
     return f"{FIGURES_BROKEN}: {', '.join(files)}. Save every figure with matplotlib's `savefig`, under a name with the extension of its format."
 
@@ -203,7 +217,7 @@ def done_when_document(has_results: bool, role: str | None = None) -> list[str]:
         "`![caption](figures/<file>)` names a file in 'may_cite.available_figures' (the symbolic audit checks this).",
         "No value of the project is typed into the text: a number equal to a constant of the code or a cell of the "
         "results is written as its pointer (checked against every constant and result).",
-        "A number from a paper is \\ref_lit{<key>:<claim id>} of a claim in 'papers'; a sentence with \\cite types no number.",
+        "A number from a paper is \\ref_lit{<key>:<id>} of a claim or a table cell in 'papers'; a sentence with \\cite types no number.",
         "Correct language of the document (`language` in the payload: Polish for `pl`, English for `en`) in every sentence, about the subject, not about the text: the final review "
         "sends back each error of agreement, inflection or spelling, each calque and each passage narrating the thesis "
         "itself (`language_error`).",
@@ -212,10 +226,16 @@ def done_when_document(has_results: bool, role: str | None = None) -> list[str]:
         done.append("There are no results yet ('may_cite.available_csv_rows' is empty): no \\ref_csv; describe the planned measurement without numbers.")
     if role == "conclusions":
         done.append("The answer carries `abstract` with `pl`, `en`, `keywords_pl` and `keywords_en`.")
+    if role == "literature":
+        done.append(
+            "When 'papers' come with 'tables', the chapter has a table that compares what they measured, its values written "
+            "as \\ref_lit{<key>:<cell id>}."
+        )
     if role == "method":
         done.append(
-            "The chapter has a diagram of the method: TikZ inside a figure with \\caption and \\label{fig:<name>}, "
-            "referred to in the text with \\ref{fig:<name>}."
+            "The chapter has a diagram of the method (`Schemat: <caption> {#fig:<name>}` and a ```diagram block of "
+            "`<box> -> <box>: <words>` lines), referred to in the text with \\ref{fig:<name>}; so does each further section "
+            "that explains how a part of the method works."
         )
     return done
 
@@ -392,6 +412,14 @@ def smoke_overrides_problem(name: str, suffix: str, wrong: list[str]) -> str:
     )
 
 
+def no_labels(name: str, missing: list[str]) -> str:
+    return (
+        f"NO_{name}: declare `{name}: dict[str, str] = {{...}}` in the parameters module with the words the tables and charts "
+        f"of the thesis print for a name of the code, in the language of the thesis. Without such words now: {', '.join(missing)}. "
+        "Give every metric and every method the experiment writes to results.csv; a value is a phrase, never another identifier."
+    )
+
+
 def levels_not_measured(missing: dict[str, list[Any]]) -> str:
     listed = "; ".join(f"`{k}` = {', '.join(map(str, v))}" for k, v in missing.items())
     return (
@@ -550,9 +578,51 @@ def front_matter_in_chapter(chapter: int, hits: list[str]) -> str:
 def diagram_missing(target: str) -> str:
     return (
         f"DIAGRAM_MISSING [{target}]: the method chapter has no diagram of the method. Add one: "
-        "`\\begin{figure}[htbp]\\centering\\begin{tikzpicture}...\\end{tikzpicture}\\caption{<what it shows>}"
-        "\\label{fig:<name>}\\end{figure}` (the components or the steps and how data flows between them, at most ~12 "
-        "nodes) and refer to it in the text as `Rysunek~\\ref{fig:<name>}` (`Figure~\\ref{fig:<name>}` in a paper)."
+        "a line `Schemat: <what it shows> {#fig:<name>}` and under it a ```diagram block with one connection per line, "
+        "`<box> -> <box>: <words>` (the components or the steps and how data flows between them; the harness places the "
+        "boxes, a TikZ picture of your own does not count), and refer to it in the text as `Rysunek~\\ref{fig:<name>}` (`Figure~\\ref{fig:<name>}` in a paper)."
+    )
+
+
+def diagram_unclear(target: str, label: str, problems: list[str]) -> str:
+    return f"DIAGRAM_UNCLEAR [{target}, {label}]: the diagram cannot be drawn clearly: {'; '.join(problems)}."
+
+
+def literature_table_missing(target: str) -> str:
+    return (
+        f"LITERATURE_TABLE_MISSING [{target}]: the papers in `papers` come with their tables of results, and the chapter "
+        "compares none of them. Add a table (`Tabela: <caption> {#tab:<name>}`, then `| … |` rows) that sets what the most "
+        "relevant papers measured side by side — the method, the data, the measure and its value as "
+        "`\\ref_lit{<key>:<cell id>}` — and say in the text what follows from it."
+    )
+
+
+def quotes_not_found(quotes: list[str]) -> str:
+    listed = "; ".join(f"\"{q}\"" for q in quotes) or "none was given"
+    return f"No finding of your previous answer has a quote that stands in `text`. Not found: {listed}. Copy each quote word for word from `text`."
+
+
+def past_the_margin(where: str, places: list[dict[str, Any]]) -> str:
+    listed = "; ".join(f"{p['mm']} mm in section {p['section'] or p['chapter']}, at `{p['text']}`" for p in places[:5])
+    return (
+        f"PAST_THE_MARGIN [{where}]: the text runs past the margin of the page: {listed}. Names, tables and diagrams are fitted "
+        "by the harness; what is left is a formula or an expression too long for one line: split it (`aligned`, two "
+        "equations) or say it in words."
+    )
+
+
+def names_of_code(chapter: int, names: dict[str, str]) -> str:
+    listed = "; ".join(f"`{k}` is \"{v}\"" for k, v in list(names.items())[:12])
+    return (
+        f"NAMES_OF_CODE [thesis.md, Chapter {chapter}]: the prose names methods or metrics by their identifiers. Write the words "
+        f"in the grammatical form the sentence needs: {listed}. Pointers (`\\ref_…`) and code listings keep the identifiers."
+    )
+
+
+def section_written_twice(numbers: list[str]) -> str:
+    return (
+        f"The answer leaves section {', '.join(numbers)} in thesis.md twice. A section stands once under its number: change "
+        "the text that is there, or return the whole section as Form A, which replaces it."
     )
 
 
@@ -591,6 +661,15 @@ def language_mixed(chapter: int, language: str, passages: list[str]) -> str:
     return (
         f"LANGUAGE [thesis.md, Chapter {chapter}]: the document is in {name} (`language` in the payload) and these passages "
         f"are not: {quoted}. Write them in {name}; a title or a term kept in its original language goes in quotes or `\\emph{{}}`."
+    )
+
+
+def foreign_words_in_chapter(chapter: int, language: str, words: list[str]) -> str:
+    name = "Polish" if language == "pl" else "English"
+    return (
+        f"LANGUAGE_WORDS [thesis.md, Chapter {chapter}]: words of the other language stand in {name} sentences: "
+        f"{', '.join(words[:20])}{' …' if len(words) > 20 else ''}. Write each in {name}; a term that has no {name} word "
+        "goes in `\\emph{}`. Change only those places."
     )
 
 

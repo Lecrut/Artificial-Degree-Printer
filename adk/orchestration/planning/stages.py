@@ -53,7 +53,7 @@ NEEDS_BUDGET = 2  # requests of a module for more from an accepted dependency, p
 ESCALATIONS = 1  # a module that cannot converge sends its evidence to the outline this many times
 
 _PLACE = re.compile(r"\[([^\]]+)\]")
-_MODULE_KEYS = ("user_prompt", "available_packages", "experiment_time_limit_s", "smoke_time_limit_s", "existing_results")
+_MODULE_KEYS = ("user_prompt", "available_packages", "experiment_time_limit_s", "smoke_time_limit_s", "existing_results", "data_samples")
 _CRITIC_KEYS = ("available_packages", "experiment_time_limit_s", "smoke_time_limit_s", "existing_results")  # what the author is bound by, so the critic does not ask for what cannot be
 _CONTEXT_FULL = "maximum context length"  # the provider's refusal of a prompt over the model's window (cabbage, 20.12)
 
@@ -382,7 +382,9 @@ class PlanStagesMixin:
         # An unread setting is judged at fusion: its readers may not be designed yet.
         problems = [str(v) for v in found if (v.culprit or v.vertex) == rel and v.rule != "SETTING_UNREAD"]
         if rel == str(outline["academic_blueprint"].get("parameters") or "").strip() and source != existing.get(rel):
-            problems += factor_problems(source, bool(marked_results(self.workspace_dir)))  # the design of the experiment (§LXXIII.7)
+            plan = outline["academic_blueprint"]
+            names = [*map(str, plan.get("metrics") or []), *hypothesis_methods(plan.get("hypothesis"))]
+            problems += factor_problems(source, bool(marked_results(self.workspace_dir)), names)  # the design of the experiment (§LXXIII.7)
         symbols = specs.get(rel, {}).get("symbols", {})
         if rel in specs:
             missing = [n for p in module_entry(outline, rel)["provides"] if (n := provided_name(p)) and declarable(n, symbols) not in symbols]

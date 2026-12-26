@@ -121,6 +121,9 @@ class ContextMixin:
                     context["specification"][vertex].update(self._with_interface(interface_for_test(interfaces, vertex)))
             if v.kind != "test":
                 context["tested_by"] = h.tests_of(vertex)
+            # What the author's files these modules read look like: names in them were guessed on 24.12 (§LXXIX).
+            if samples := self._data_samples("\n".join(interfaces.values())):
+                context["data_samples"] = samples
             run = h.edges.get("R:run")
             if run is not None and run.members.get(vertex) in ("P", "C"):
                 context["experiment"] = {
@@ -196,7 +199,7 @@ class ContextMixin:
             # compare with the baseline on these metrics, the conclusions settle the thesis (§XXXVIII.3).
             **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "metrics") if blueprint.get(k)},
             # F6: whether the results confirm the hypothesis is computed, not judged by the writer.
-            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE)) else {}),
+            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE, list(blueprint.get("metrics") or []))) else {}),
             "template_name": blueprint.get("template_name", "thesis_plodz"),
             **self._literature_slice(),
         }

@@ -153,6 +153,7 @@ class PlanningMixin:
             "existing_files": cards,
             **({"author_project": author_project} if author_project else {}),
             **({"author_files": view} if (view := author_files_view(author_items)) else {}),  # what their other files are (§LXXVI)
+            **({"data_samples": samples} if (samples := self._data_samples()) else {}),  # what is in them, record by record (§LXXIX)
             **({"author_thesis": outline_of(thesis)} if (thesis := self._author_thesis()) else {}),  # the thesis they brought, to continue (§LXXVIII)
             # The papers on the topic: the baseline is a method of one of them, reproduced on our data (§XLI.5 A2);
             # what the researchers made of them, and the direction the work takes (§LIX).
@@ -204,7 +205,7 @@ class PlanningMixin:
             (self.workspace_dir / LITERATURE_FILE).write_text(json.dumps(papers, ensure_ascii=False, indent=1), encoding="utf-8")
             print(f"  [LITERATURA] {source}: {len(papers)} zweryfikowanych pozycji zapisanych w references.bib.", flush=True)
         if literature.get("state_of_the_art"):  # what the literature chapter is written from (`writer_context.papers_view`)
-            review = {k: literature[k] for k in ("state_of_the_art", "directions", "direction")}
+            review = {k: literature[k] for k in ("state_of_the_art", "directions", "direction", "disagreements")}
             (self.workspace_dir / REVIEW_FILE).write_text(json.dumps(review, ensure_ascii=False, indent=1), encoding="utf-8")
         blueprint_raw["literature_recon"] = {"citation_source": source, "available_citation_keys": [*(str(p["key"]) for p in papers), *re.findall(r"@\w+\s*\{\s*([^,\s]+)\s*,", own_entries)]}
         if literature.get("direction"):

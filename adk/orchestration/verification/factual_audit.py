@@ -18,8 +18,17 @@ from adk.tools.verification import (
     run_isolated_tests,
 )
 from adk.orchestration.common import _fit_items
+from adk.tools.building.page_fit import overflows
 from adk.orchestration.verification.failure_kinds import _collect_report_issues
 from adk.tools.verification.findings import PDF, TEXT, Finding
+
+
+def _past_the_margin(workspace: Path) -> list[dict[str, Any]]:
+    """What of the PDF just built in `workspace` stands past its margin (`page_fit.overflows`, §LXXXI)."""
+    log, tex = workspace / "logs" / "tectonic.log", workspace / "thesis.tex"
+    if not log.is_file() or not tex.is_file():
+        return []
+    return overflows(log.read_text(encoding="utf-8", errors="replace"), tex.read_text(encoding="utf-8", errors="replace"))
 
 
 _ROMAN = {"i": 1, "v": 5, "x": 10}
@@ -261,11 +270,13 @@ class FactualAuditMixin:
                 (copy / THESIS_FILE).write_text(keeping(mine), encoding="utf-8")
                 failure = self._compile_thesis(copy)
                 section = self._tex_error_section(copy) if failure else ""
+                past = [] if failure else [p for p in _past_the_margin(copy) if p["chapter"] in ("", str(chapter))]
             except Exception as exc:  # noqa: BLE001 - a build that cannot run is no finding of the chapter's text
                 self.logger.log_event("CHAPTER_COMPILE_SKIPPED", chapter=chapter, error=str(exc)[:300])
                 return []
         if failure is None:
-            return []
+            where = f"thesis.md, Chapter {chapter}"
+            return [Finding(texts.past_the_margin(where, past), kind=TEXT, file=THESIS_FILE, chapter=chapter, section=str(past[0]["section"]))] if past else []
         located, log_text = failure
         return [Finding(texts.chapter_does_not_compile(chapter, located, log_text), kind=TEXT, file=THESIS_FILE, chapter=chapter, section=section)]
 

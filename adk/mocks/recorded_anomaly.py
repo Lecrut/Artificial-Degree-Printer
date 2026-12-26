@@ -44,6 +44,7 @@ TRAIN_FRACTION: float = 0.5
 RANDOM_SEEDS: list[int] = [11, 23, 37, 41, 53]
 ZSCORE_THRESHOLD_LEVELS: list[float] = [2.0, 3.0, 4.0]
 SMOKE_OVERRIDES: dict = {}
+LABELS: dict[str, str] = {"precision": "Precision", "recall": "Recall", "f1": "F1"}
 '''
 
 # The first design of 29.11: clean signals from `generate_dataset`, anomalies from `inject_anomalies`.

@@ -14,6 +14,7 @@ os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "adk_mpl
 
 from adk.benchmarks.tasks import BenchmarkTaskSpec  # noqa: E402
 from adk.core.workspace_files import BLUEPRINT_FILE, RESULTS_FILE, read_csv_rows, read_json_or  # noqa: E402
+from adk.tools.building.page_fit import fitted  # noqa: E402
 from adk.tools.building.template_manager import render_template_latex  # noqa: E402
 
 
@@ -258,7 +259,7 @@ def compile_latex_to_pdf(tex_path: Path, output_pdf: Path | None = None) -> bool
     # Ensure no empty itemize/enumerate blocks exist in tex_file before invoking TeX engine
     try:
         raw_tex = tex_file.read_text(encoding="utf-8", errors="ignore")
-        sanitized_tex = _sanitize_unresolved_latex_tags(raw_tex)
+        sanitized_tex = fitted(_sanitize_unresolved_latex_tags(raw_tex))
         if sanitized_tex != raw_tex:
             tex_file.write_text(sanitized_tex, encoding="utf-8")
     except OSError:

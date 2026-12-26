@@ -13,7 +13,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from adk.core.language import resolve_language
-from adk.core.workspace_files import RESULTS_FILE, THESIS_FILE, read_csv_rows
+from adk.core.workspace_files import BLUEPRINT_FILE, RESULTS_FILE, THESIS_FILE, read_csv_rows, read_json_or
+from adk.tools.building.diagram import drawn
+from adk.tools.building.page_fit import FIT_ENVIRONMENT
 from adk.tools.building.thesis_layout import (
     THESIS_LEVELS,
     PAPER_LEVELS,
@@ -34,6 +36,7 @@ from adk.tools.building.thesis_layout import (
     SECTION_MARK,
     _short_title,
 )
+from adk.tools.verification.labels import labels_of
 
 if TYPE_CHECKING:
     from adk.benchmarks.tasks import BenchmarkTaskSpec
@@ -261,11 +264,15 @@ def render_template_latex(
         bib_path.write_text(re.sub(r"(?<!\\)&", r"\\&", bib_path.read_text(encoding="utf-8", errors="ignore")), encoding="utf-8")
 
     headers, rows = read_csv_rows(workspace_dir / RESULTS_FILE)
+    labels = labels_of(workspace_dir)
+    blueprint = read_json_or(workspace_dir / BLUEPRINT_FILE, {})
+    declared = [str(m) for m in blueprint.get("metrics") or []] if isinstance(blueprint, dict) else []
+    shown_figures: set[str] = set()
     chapters = _thesis_chapters(workspace_dir) or [("Rozdział 1", "")]
 
     language = resolve_language(getattr(spec, "language", ""), thesis_type or getattr(spec, "thesis_type", None))
     class_language = "english" if language == "en" else "polski"  # the class loads babel in it
-    results_table_tex = _results_table(rows, english=chosen_template != "thesis_plodz" or language == "en") if headers else ""
+    results_table_tex = _results_table(rows, english=chosen_template != "thesis_plodz" or language == "en", labels=labels, declared=declared, width="\\textwidth" if chosen_template == "thesis_plodz" else "\\columnwidth") if headers else ""
     bib_text = bib_path.read_text(encoding="utf-8", errors="ignore") if bib_path.exists() else ""
     bib_keys = set(re.findall(r"@\w+\{([^,\s]+),", bib_text))
 
@@ -308,8 +315,8 @@ def render_template_latex(
         rendered_chapters: list[str] = []
         for i, (c_title, c_body) in enumerate(chapters):
             esc_t = _escape_latex_prose(math_in_heading(_chapter_title(c_title)))
-            body = _inline_figures(_bracket_citations(_body_headings(_strip_front_matter(c_body), THESIS_LEVELS), bib_keys), figures, "0.86\\textwidth")
-            body = _markdown_tables(body, "\\textwidth")
+            body = _inline_figures(_bracket_citations(_body_headings(drawn(_strip_front_matter(c_body), _escape_latex_prose), THESIS_LEVELS), bib_keys), figures, "0.86\\textwidth", shown_figures)
+            body = _markdown_tables(body, "\\textwidth", labels)
             esc_b = _section_marks(_escape_latex_prose(body))
             c_parts = [f"{SECTION_MARK}{i + 1}\n\\chapter{{{esc_t}}}\n{esc_b}"]
             if i == results_idx:
@@ -338,6 +345,7 @@ def render_template_latex(
 \\supervisor{{dr hab. inż. Promotor Akademicki, prof. PŁ}}
 \\bibliographyfile{{references}}
 
+{FIT_ENVIRONMENT}
 {abstract_tex}
 
 \\renewcommand{{\\texttt}}[1]{{\\ifmmode\\mathtt{{#1}}\\else{{\\normalfont\\ttfamily #1}}\\fi}}
@@ -348,23 +356,6 @@ def render_template_latex(
 
 {_bibliography(chapters_body_tex, "plain")}
 
-\\symbolslist{{
-  $\\mathcal{{L}}$ -- funkcja straty \\\\
-  $\\eta$ -- krok uczenia \\\\
-  $\\theta$ -- wektor parametrów modelu
-}}
-
-\\abbreviationslist{{
-  PŁ -- Politechnika Łódzka \\\\
-  ADK -- Artificial-Degree-Printer Development Kit \\\\
-  AST -- Abstract Syntax Tree \\\\
-  SOTA -- State of the Art
-}}
-
-\\definitionslist{{
-  Neuro-Symbolic Harness -- system łączący generację kodu opartą na modelach językowych z deterministyczną weryfikacją symboliczną.
-}}
-
 \\end{{document}}
 """
     else:
@@ -372,8 +363,8 @@ def render_template_latex(
         rendered_sections: list[str] = []
         for i, (c_title, c_body) in enumerate(chapters):
             esc_t = _escape_latex_prose(math_in_heading(_chapter_title(c_title)))
-            body = _inline_figures(_bracket_citations(_body_headings(_strip_front_matter(c_body), PAPER_LEVELS), bib_keys), figures, "\\columnwidth")
-            esc_b = _section_marks(_escape_latex_prose(_markdown_tables(body, "\\columnwidth")))
+            body = _inline_figures(_bracket_citations(_body_headings(drawn(_strip_front_matter(c_body), _escape_latex_prose), PAPER_LEVELS), bib_keys), figures, "\\columnwidth", shown_figures)
+            esc_b = _section_marks(_escape_latex_prose(_markdown_tables(body, "\\columnwidth", labels)))
             s_parts = [f"{SECTION_MARK}{i + 1}\n\\section{{{esc_t}}}\n{esc_b}"]
             if i == results_idx:
                 s_parts += [results_table_tex] if results_table_tex else []
@@ -414,6 +405,7 @@ def render_template_latex(
 \\makeatother
 \\pagestyle{{plain}}
 
+{FIT_ENVIRONMENT}
 \\renewcommand{{\\texttt}}[1]{{\\ifmmode\\mathtt{{#1}}\\else{{\\normalfont\\ttfamily #1}}\\fi}}
 
 \\begin{{document}}

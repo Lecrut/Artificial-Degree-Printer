@@ -4,7 +4,7 @@ hunspell dictionaries through spylls, no Java, no server).
 Three checks of the thesis use it: a clause of the other language inside the prose of a chapter (a model slips from
 Polish into English mid-sentence), the language of the abstract, and the words the dictionary does not know (a warning,
 never a block). It reads prose, so code, math, TikZ, tables, pointers and quoted titles are cut out first. A single
-foreign word inside a sentence is beyond the clause check; the dictionary finds it."""
+foreign word inside a sentence is beyond the clause check; the dictionaries find it (`words_of_other_language`)."""
 
 from __future__ import annotations
 
@@ -85,6 +85,18 @@ def misspelled_words(chapter: str, language: str, corpus: str | None = None) -> 
     return list(dict.fromkeys(
         w for w in words(chapter) if uses[w.lower()] < TERM_USES and not (speller.lookup(w) or speller.lookup(w.lower()))
     ))
+
+
+# `(ang. gate)`, `*pipeline*`, `Z-score`: a term given in its language; `\begin{figure}` around a picture that is cut out later
+_GLOSS = re.compile(r"\([^()\n]*\)|(?<![\w*])\*[^*\n]+\*(?![\w*])|\\(?:begin|end)\{(?:figure|table)\*?\}(?:\[\w+\])?|(?<![\\{\w])\w+(?:-\w+)+")
+
+
+def words_of_other_language(chapter: str, language: str, corpus: str) -> list[str]:
+    """Words of the prose that the dictionary of `language` does not know and that of the other language does (24.12:
+    `however`, `whereas`, `significantly` inside Polish sentences). A term in brackets, italics or a compound and a word the thesis
+    uses often are the author's choice."""
+    other = _speller(next(code for code in _LANGUAGES if code != language))
+    return [w for w in misspelled_words(_GLOSS.sub(" ", chapter), language, corpus) if w.islower() and other.lookup(w)]
 
 
 def is_in_language(text: str, language: str) -> bool:

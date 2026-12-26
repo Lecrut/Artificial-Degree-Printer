@@ -126,11 +126,7 @@ def _first_answer(payload: dict[str, Any]) -> bool:
 
 
 METHOD_DIAGRAM = (
-    "\n\n\\begin{figure}[htbp]\\centering\n"
-    "\\begin{tikzpicture}[node distance=1.2cm, every node/.style={draw, rounded corners, align=center}]\n"
-    "\\node (in) {Dane wej\u015bciowe};\n\\node (m) [below=of in] {Metoda};\n\\node (out) [below=of m] {Wyniki};\n"
-    "\\draw[-{Stealth}] (in) -- (m);\n\\draw[-{Stealth}] (m) -- (out);\n"
-    "\\end{tikzpicture}\n\\caption{Przep\u0142yw danych w metodzie.}\\label{fig:method_flow}\n\\end{figure}\n\n"
+    "\n\nSchemat: Przep\u0142yw danych w metodzie. {#fig:method_flow}\n```diagram\nDane wej\u015bciowe -> Metoda\nMetoda -> Wyniki\n```\n\n"
     "Przep\u0142yw danych przedstawia Rysunek~\\ref{fig:method_flow}."
 )
 
@@ -138,7 +134,7 @@ METHOD_DIAGRAM = (
 def with_method_diagram(answer: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
     """A writer that follows its prompt draws the diagram of the method in the `method` chapter (§L)."""
     def drawn(text: str) -> str:
-        return text if "\\begin{tikzpicture}" in text else text + METHOD_DIAGRAM
+        return text if "```diagram" in text else text + METHOD_DIAGRAM
 
     if "section_content" in answer and (payload.get("chapter") or {}).get("role") == "method":
         return {**answer, "section_content": drawn(answer["section_content"])}

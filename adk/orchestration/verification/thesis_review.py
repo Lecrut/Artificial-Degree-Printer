@@ -17,6 +17,7 @@ from adk.core.workspace_files import RESULTS_FILE
 from adk.core.models import read_json_state
 from adk.hypergraph import save
 from adk.orchestration import agent_texts as texts
+from adk.orchestration.building.writer_context import review_view
 from adk.orchestration.common import THESIS_FILE, _declared_vs_measured_metrics, _RunState
 from adk.orchestration.verification.thesis_checks import SECTION_WORDS, THESIS_SECTION_WORDS, chapter_sections, section_words
 from adk.tools.building.literature_engine import current_year, load_papers, planner_view
@@ -201,7 +202,7 @@ class ThesisReviewMixin:
         declared = [str(m) for m in plan_setting(self._project_h(), blueprint, "metrics")]
         docs = [d for d in (THESIS_FILE, ABSTRACT_FILE) if (self.workspace_dir / d).is_file()]
         compiled = {d: compile_symbolic_references(self.workspace_dir / d, self.workspace_dir, write_compiled=False).get("compiled_text") or "" for d in docs}
-        status = hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE)
+        status = hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE, declared)
         payload = {
             "code_files": snapshot["code_files"],
             "csv_files": snapshot["csv_files"],
@@ -306,8 +307,9 @@ class ThesisReviewMixin:
             "abstract": (self.workspace_dir / ABSTRACT_FILE).read_text(encoding="utf-8") if (self.workspace_dir / ABSTRACT_FILE).is_file() else "",
             "figures": sorted(p.name for p in (self.workspace_dir / "figures").glob("*")) if (self.workspace_dir / "figures").is_dir() else [],
             **{k: blueprint[k] for k in ("thesis_statement", "baseline_comparison", "baseline_source", "metrics", "thesis_type", "language") if blueprint.get(k)},
-            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE)) else {}),
+            **({"hypothesis_status": st} if (st := hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE, list(blueprint.get("metrics") or []))) else {}),
             **({"literature": planner_view(papers)} if papers else {}),
+            **{k: v for k, v in review_view(self.workspace_dir).items() if k != "research_direction"},
             "modules": sorted(v for v, vertex in (h.vertices.items() if h else []) if vertex.kind in ("code", "entry")),
         }
 
@@ -315,7 +317,7 @@ class ThesisReviewMixin:
         """What the author reads at gate 3 beside the thesis itself (`gate_summary.thesis_summary`)."""
         thesis = self.workspace_dir / THESIS_FILE
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
-        status = hypothesis_status(blueprint.get("hypothesis") if isinstance(blueprint, dict) else None, self.workspace_dir / RESULTS_FILE)
+        status = hypothesis_status(blueprint.get("hypothesis"), self.workspace_dir / RESULTS_FILE, list(blueprint.get("metrics") or [])) if isinstance(blueprint, dict) else None
         chapters = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")) if thesis.is_file() else {}
         return thesis_summary(chapters, self._planned_chapter_titles(), status and f"{status.get('status')} — {status.get('why', '')}".rstrip(" —"))
 

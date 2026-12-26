@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from adk.orchestration.agent_texts import FIGURES_BROKEN
+from adk.orchestration.agent_texts import FIGURES_BROKEN, FIGURES_UNREADABLE
 from adk.orchestration.building.plan_facts import plan_setting
 from adk.core.models import read_json_state
 from adk.core.workspace_files import is_test_file
@@ -80,7 +80,7 @@ class VerdictMixin:
                 if self._last_experiment_error.startswith(EXPERIMENT_TIMED_OUT) and self.blueprint_path.exists():
                     blueprint = read_json_state(self.blueprint_path)
                     module = str(plan_setting(h, blueprint, "parameters"))
-                elif self._last_experiment_error.startswith(FIGURES_BROKEN) and h is not None:
+                elif self._last_experiment_error.startswith((FIGURES_BROKEN, FIGURES_UNREADABLE)) and h is not None:
                     module = h.plots() or ""
                 in_workspace = module and (self.workspace_dir / module).is_file()
                 failed_file = module if in_workspace else _traceback_culprit(self._last_experiment_error, self.workspace_dir)

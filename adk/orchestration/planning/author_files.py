@@ -19,6 +19,7 @@ from adk.core.models import read_json_state, write_json_state
 from adk.core.workspace_files import AUTHOR_BIB_FILE, AUTHOR_THESIS_FILE, EARLIER_RUN, MARKS_FILE, THESIS_FILE, file_shape, folder_marks, mark_of, marked_results, read_sample
 from adk.hypergraph.existing import FILE_ROLES, SKIP_PARTS, author_items
 from adk.orchestration import agent_texts as texts
+from adk.tools.planning.data_samples import data_samples
 
 AUTHOR_FILES = "author_files.json"
 MAX_DESCRIBED = 80  # items read per run; a folder is one item (a call of about 4 s each)
@@ -174,6 +175,12 @@ class AuthorFilesMixin:
             measures=sum(len(i.get("measures") or []) for i in items.values()),
         )
         return items
+
+    def _data_samples(self, text: str | None = None) -> dict[str, Any]:
+        """Records of the author's data files (their marked results, and what the audit read as input data), all of
+        them or those `text` names."""
+        items = [*results_to_analyse(self.workspace_dir), *(i for i, info in self._author_items().items() if info.get("role") == "input_data")]
+        return data_samples(self.workspace_dir, list(dict.fromkeys(items)), text)
 
     def _author_thesis(self) -> str:
         """The author's own thesis as it came in (`author_thesis.md`), or an empty text (§LXXVIII)."""

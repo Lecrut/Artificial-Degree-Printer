@@ -6,7 +6,7 @@ from pathlib import Path
 
 from adk.hypergraph import build_from_plan
 
-_CONFIG = '"""Config."""\nCHANNELS: list[str] = ["EEG", "ECG"]\nN_REPETITIONS: int = 3\nSEEDS: list[int] = [0, 1, 2]\nNOISE_LEVELS: list[float] = [0.0, 0.5, 1.0]\nSMOKE_OVERRIDES: dict = {}\n'
+_CONFIG = '"""Config."""\nCHANNELS: list[str] = ["EEG", "ECG"]\nN_REPETITIONS: int = 3\nSEEDS: list[int] = [0, 1, 2]\nNOISE_LEVELS: list[float] = [0.0, 0.5, 1.0]\nSMOKE_OVERRIDES: dict = {}\nLABELS: dict[str, str] = {"f1": "F1"}\n'
 
 
 _GENERATOR = (

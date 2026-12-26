@@ -15,19 +15,22 @@ from adk.hypergraph.oracles import is_stub
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.building.interface_view import interface_view
 from adk.tools.verification.contract_check import stub_source
+from adk.tools.verification.labels import LABELS, labels_missing
 
 
 CRITIC_NOTE_CHARS = 1500
 
 
-def factor_problems(source: str, analysis: bool = False) -> list[str]:
+def factor_problems(source: str, analysis: bool = False, names: list[str] | None = None) -> list[str]:
     """§LXXIII.7: the parameters module declares the design code can check: factors, each with `MIN_LEVELS` levels,
     and the smaller workload of the smoke run. Whether the levels are well chosen (ends, neutral value, middle) is the
     critics' judgment. In an `analysis` of results the author already has, the levels are the ones their files hold and
-    loading them is the whole workload: only overrides that name no constant are wrong."""
+    loading them is the whole workload: only overrides that name no constant are wrong. `names`: the metrics and methods
+    of the plan, each with its words in `LABELS` (§LXXXI)."""
     declared, wrong = smoke_override_problems(source)
+    unnamed = [texts.no_labels(LABELS, missing)] if (missing := labels_missing(source, names or [])) else []
     if analysis:
-        return [texts.smoke_overrides_problem(SMOKE, SUFFIX, wrong)] if wrong else []
+        return unnamed + ([texts.smoke_overrides_problem(SMOKE, SUFFIX, wrong)] if wrong else [])
     factors = design_factors(source)
     found = [
         texts.few_levels(f"{key.upper()}{SUFFIX}", n, MIN_LEVELS)
@@ -35,7 +38,7 @@ def factor_problems(source: str, analysis: bool = False) -> list[str]:
     ] if factors else [texts.no_design_factor(SUFFIX, MIN_LEVELS)]
     if not declared or wrong:
         found.append(texts.smoke_overrides_problem(SMOKE, SUFFIX, wrong))
-    return found
+    return found + unnamed
 
 
 def _is_proven_blocker(issue: dict[str, Any], targets: set[str]) -> bool:

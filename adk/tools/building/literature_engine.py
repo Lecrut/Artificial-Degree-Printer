@@ -35,9 +35,10 @@ def current_year() -> int:
 PLANNER_FIELD_CHARS = 200  # the planner reads every paper briefly; the writer reads the whole card
 CLAIM_SENTENCE_CHARS = 300
 # A number a paper reports, with its unit when it has one (`30%`, `2.5x`, `0.91`); years are dates, not results.
-# Not a number glued to a name (`ResNet-50`, `GPT-4`, `COVID-19`, `2D`) and not a place of the paper (`Section 4`).
-_CLAIM_NUMBER = re.compile(r"(?<![\w.\-])(\d+(?:\.\d+)?)(\s*(?:%|x|×|-fold|times)\b|%)?(?![\w\-])", re.IGNORECASE)
-_PAPER_PLACE = re.compile(r"\b(?:section|sec\.|table|figure|fig\.|eq\.|equation|chapter|appendix)\s+\d+", re.IGNORECASE)
+# Not a number glued to a name (`ResNet-50`, `GPT-4`, `COVID-19`, `2D`, `pass@1`) and not a place of the paper (`Section 4`,
+# an enumeration `(1)`). `1,968` is one number: 24.12 cited it as 968 observations.
+_CLAIM_NUMBER = re.compile(r"(?<![\w.,\-@])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(\s*(?:%|x|×|-fold|times)\b|%)?(?![\w\-])", re.IGNORECASE)
+_PAPER_PLACE = re.compile(r"\b(?:section|sec\.|table|figure|fig\.|eq\.|equation|chapter|appendix)\s+\d+|\(\d\)", re.IGNORECASE)
 _YEARS = range(1900, 2101)
 
 
@@ -55,12 +56,17 @@ def paper_claims(text: str) -> list[dict[str, Any]]:
     claims: list[dict[str, Any]] = []
     for sentence in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", str(text or "")).strip()):
         for m in _CLAIM_NUMBER.finditer(_PAPER_PLACE.sub(" ", sentence)):
-            value = float(m.group(1))
-            if value.is_integer() and int(value) in _YEARS and not m.group(2):
+            value = float(m.group(1).replace(",", ""))
+            if value.is_integer() and int(value) in _YEARS and not m.group(2) and "," not in m.group(1):
                 continue
             number = m.group(1) + (m.group(2) or "").strip()
             claims.append({"id": len(claims) + 1, "number": number, "sentence": sentence[:CLAIM_SENTENCE_CHARS]})
     return claims
+
+
+def searches_arxiv() -> bool:
+    """Whether papers come from arXiv itself, so more of them can be read there (a simulation's catalog is offline)."""
+    return _PAPER_SOURCE is None
 
 
 def set_paper_source(name: str | None, source: PaperSource | None = None) -> None:

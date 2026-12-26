@@ -159,7 +159,7 @@ Jeśli obrona końcowa albo PDF wykaże usterki, system nie maskuje problemu ani
 | Rola Agentowa | Domena / Warstwa | Model Tier | Przeznaczenie |
 |---|---|---|---|
 | `task_planner` | Warstwa 1 (Planning) | **LRM** | Dekompozycja wymagań, projekt rozdziałów |
-| `background_researcher` | Warstwa 1 (Planning, etap 0) | **LRM** | Stan wiedzy z kart prac, prace spoza tematu |
+| `background_researcher` | Warstwa 1 (Planning, etap 0) | **LRM** | Wybiera prace na temat i czyta każdą w całości: metoda, ustalenia, słabe punkty z cytatami |
 | `discoverer_researcher` | Warstwa 1 (Planning, etap 0) | **LRM** | Kierunki pracy: luka, praca bazowa, hipoteza |
 | `seed_coder` | Warstwa 2 (Building) | **Dynamiczny** | Implementacja konfiguracji i algorytmu |
 | `seed_tester` | Warstwa 2 (Building) | **Dynamiczny** | Badania empiryczne, testy, CSV, wykresy |

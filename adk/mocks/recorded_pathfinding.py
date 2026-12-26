@@ -131,6 +131,7 @@ REPETITIONS_PER_WEIGHT: int = 20
 PERCENT: float = 100.0
 OBSTACLE_DENSITY_LEVELS: list[float] = [0.0, 0.2, 0.4]
 SMOKE_OVERRIDES: dict = {}
+LABELS: dict[str, str] = {"expansions": "Expanded nodes", "path_cost": "Path cost", "optimality_gap": "Optimality gap"}
 
 
 def compute_optimality_gap(path_cost: float, baseline_cost: float) -> float:
@@ -259,7 +260,7 @@ def plot_results() -> None:
     figure, axes = plt.subplots()
     axes.errorbar(wide["expansions"], wide["path_cost"], xerr=spread["expansions"], yerr=spread["path_cost"], fmt="o")
     for method, row in wide.iterrows():
-        axes.annotate(str(method), (row["expansions"], row["path_cost"]))
+        axes.annotate(str(method).replace("_", " "), (row["expansions"], row["path_cost"]))
     axes.set_xlabel("expanded nodes")
     axes.set_ylabel("path cost")
     os.makedirs(FIGURES_DIR, exist_ok=True)

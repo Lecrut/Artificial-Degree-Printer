@@ -11,9 +11,12 @@ from adk.hypergraph import Hypergraph
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import GAPS_SECTION_TITLE
 from adk.orchestration.verification.factual_audit import _chapter_number
+from adk.tools.building import diagram
+from adk.tools.building.literature_engine import load_papers
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, FRONT_MATTER
 from adk.tools.verification.findings import TEXT, Finding
-from adk.tools.verification.language_check import is_in_language, misspelled_words, passages_in_other_language
+from adk.tools.verification.language_check import is_in_language, misspelled_words, passages_in_other_language, prose_of, words_of_other_language
+from adk.tools.verification.labels import labels_in
 from adk.tools.verification.literal_numbers import literature_numbers_without_pointer, project_values, typed_project_numbers
 from adk.tools.verification.ref_compiler import (
     DOUBLED_BACKSLASH,
@@ -143,40 +146,71 @@ def front_matter_findings(workspace: Path, target_node: str, whole_thesis: bool 
     return found
 
 
-_FIGURE = re.compile(r"\\begin\{figure\*?\}(.*?)\\end\{figure\*?\}", re.DOTALL)
-_LABEL = re.compile(r"\\label\{(fig:[^}]+)\}")
-
-
 def diagram_findings(workspace: Path, h: Hypergraph | None, target_node: str) -> list[str]:
-    """The method chapter's task is done with a diagram of the method: TikZ in a figure with a caption and a `fig:`
-    label the text refers to (§L: no thesis of 30.11 kept one; the writers of 01 and 03 never drew one)."""
+    """Every diagram of the chapter can be drawn clearly (`tools/building/diagram`), and the method chapter has one of
+    the method that its text refers to (§L: no thesis of 30.11 kept one; the writers of 01 and 03 never drew one)."""
     edge = h.edges.get(f"N:{target_node}") if h is not None else None
     _, _, anchor = target_node.partition("#ch")
     thesis = workspace / THESIS_FILE
-    if edge is None or edge.spec.get("role") != "method" or not anchor.isdigit() or not thesis.is_file():
+    if edge is None or not anchor.isdigit() or not thesis.is_file():
         return []
     text = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(int(anchor), "")
-    for figure in _FIGURE.findall(text):
-        label = _LABEL.search(figure)
-        if "\\begin{tikzpicture}" in figure and "\\caption{" in figure and label and f"\\ref{{{label.group(1)}}}" in text:
-            return []
-    return [texts.diagram_missing(target_node)]
+    diagrams = list(diagram.FENCE.finditer(text))
+    unclear = [
+        texts.diagram_unclear(target_node, m.group("label"), found) for m in diagrams if (found := diagram.problems_of(m.group("source")))
+    ]
+    if edge.spec.get("role") == "method" and not any(f"\\ref{{{m.group('label')}}}" in text for m in diagrams):
+        return [texts.diagram_missing(target_node)] + unclear
+    return unclear
 
 
 def language_findings(workspace: Path, target_node: str, language: str, whole_thesis: bool = False) -> list[str]:
-    """Clauses of the other language in the prose of the chapter (19.12: English words and whole clauses in a Polish
-    thesis); found by `language_check`, the writer rewrites them in the language of the document."""
+    """Clauses and single words of the other language in the prose of the chapter (19.12: English words and whole clauses
+    in a Polish thesis); found by `language_check`, the writer rewrites them in the language of the document."""
     thesis = workspace / THESIS_FILE
     if not thesis.is_file():
         return []
-    sections = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace"))
+    text = thesis.read_text(encoding="utf-8", errors="replace")
+    sections = chapter_sections(text)
     _, _, anchor = target_node.partition("#ch")
     wanted = sorted(sections) if whole_thesis else [int(anchor)] if anchor.isdigit() else []
-    return [
-        texts.language_mixed(number, language, passages)
-        for number in wanted
-        if number in sections and (passages := passages_in_other_language(sections[number], language))
-    ]
+    found: list[str] = []
+    for number in (n for n in wanted if n in sections):
+        passages = passages_in_other_language(sections[number], language)
+        if passages:
+            found.append(texts.language_mixed(number, language, passages))
+        told = " ".join(passages).split()
+        if words := [w for w in words_of_other_language(sections[number], language, text) if w not in told]:
+            found.append(texts.foreign_words_in_chapter(number, language, words))
+    return found
+
+
+def names_of_code_findings(workspace: Path, target_node: str, parameters: str) -> list[str]:
+    """Methods and metrics the prose of a chapter calls by their identifiers though the plan gives them words (§LXXXI)."""
+    thesis, module = workspace / THESIS_FILE, workspace / parameters
+    _, _, anchor = target_node.partition("#ch")
+    if not anchor.isdigit() or not thesis.is_file() or not parameters or not module.is_file():
+        return []
+    text = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(int(anchor), "")
+    prose = " ".join(prose_of(text.replace("\\_", "_")))
+    used = {k: v for k, v in labels_in(module.read_text(encoding="utf-8", errors="replace")).items() if "_" in k and re.search(rf"\b{re.escape(k)}\b", prose)}
+    return [texts.names_of_code(int(anchor), used)] if used else []
+
+
+def literature_table_findings(workspace: Path, h: Hypergraph | None, target_node: str) -> list[str]:
+    """The literature chapter sets the papers' measured results side by side in a table, once their tables were read
+    (§LXXIX: the theses only talked about the papers, though the numbers were there to compare)."""
+    edge = h.edges.get(f"N:{target_node}") if h is not None else None
+    _, _, anchor = target_node.partition("#ch")
+    thesis = workspace / THESIS_FILE
+    if edge is None or edge.spec.get("role") != "literature" or not anchor.isdigit() or not thesis.is_file():
+        return []
+    if not any(p.get("tables") for p in load_papers(workspace)):
+        return []
+    text = chapter_sections(thesis.read_text(encoding="utf-8", errors="replace")).get(int(anchor), "")
+    if any("\\ref_lit{" in line for line in text.splitlines() if line.lstrip().startswith("|")):
+        return []
+    return [texts.literature_table_missing(target_node)]
 
 
 def spelling_warnings(workspace: Path, target_node: str, language: str, whole_thesis: bool = False) -> list[str]:

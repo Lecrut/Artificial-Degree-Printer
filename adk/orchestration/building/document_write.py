@@ -14,7 +14,7 @@ from adk.core.models import read_json_state
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import MaterializationError
 from adk.tools.building import edit_document_section
-from adk.tools.building.doc_editor import _extract_canonical_chapter_num, _extract_subsection_nums, section_span, split_section_title
+from adk.tools.building.doc_editor import _extract_canonical_chapter_num, _extract_subsection_nums, repeated_sections, section_span, sort_sections, split_section_title
 from adk.tools.building.paragraphs import apply_paragraph_edits, is_paragraph_edit, unmarked
 from adk.tools.building.text_autofix import autofix_text
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, ABSTRACT_KEYS
@@ -156,6 +156,7 @@ class DocumentWriteMixin:
         # The single-section shape is used only when there is no list (an answer may carry both).
         if not sections and llm_output.get("section_title") and llm_output.get("section_content"):
             sections = [{"section_title": llm_output["section_title"], "section_content": llm_output["section_content"]}]
+        before = repeated_sections(doc_target.read_text(encoding="utf-8")) if doc_target.is_file() else []
         placed: list[tuple[str, str]] = []
         for sec in sections:
             if isinstance(sec, dict):
@@ -190,6 +191,13 @@ class DocumentWriteMixin:
                 raise MaterializationError(texts.text_edits_rejected(problems))  # nothing of the answer is written
             doc_target.write_text(edited, encoding="utf-8")
             materialized_any = True
+
+        if materialized_any and doc_target.suffix == ".md":
+            written = doc_target.read_text(encoding="utf-8")
+            if repeated := sorted(set(repeated_sections(written)) - set(before)):
+                raise MaterializationError(texts.section_written_twice(repeated))  # which of the two stays is the writer's to say
+            if (ordered := sort_sections(written)) != written:
+                doc_target.write_text(ordered, encoding="utf-8")
 
         # The abstract and keywords, written with the conclusions (§XLI.5 B4): the publisher printed the thesis
         # statement as the abstract, the same Polish text as the English one, and generic template keywords.

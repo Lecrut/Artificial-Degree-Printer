@@ -38,6 +38,7 @@ BOARD_CELLS: int = 9
 RANDOM_SEEDS: list[int] = [3, 7, 11]
 EPSILON_LEVELS: list[float] = [0.0, 0.2, 0.5]
 SMOKE_OVERRIDES: dict = {}
+LABELS: dict[str, str] = {"win_rate": "Win rate", "draw_rate": "Draw rate", "loss_rate": "Loss rate"}
 '''
 
 ENVIRONMENT = '''"""Tic-tac-toe on nine cells: X plays 1 and moves first, O plays -1."""

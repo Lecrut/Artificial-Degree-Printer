@@ -14,6 +14,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+from adk.tools.verification.literal_numbers import project_values
+
 TASK_CONSTANTS = ("thesis_title", "thesis_statement", "baseline_comparison", "baseline_source", "metrics", "hypothesis")
 CONFIRMED, REFUTED, UNDECIDED = "potwierdzona", "obalona", "nierozstrzygnięta"
 DIRECTIONS = ("higher", "lower")
@@ -82,8 +84,26 @@ def non_finite_rows(results: Path) -> list[dict[str, str]]:
     return found[:NON_FINITE_LISTED]
 
 
-def hypothesis_status(hypothesis: Any, results: Path) -> dict[str, Any] | None:
-    """The status of the hypothesis on `results` (aggregate rows), or None without a hypothesis or results."""
+def _not_settled(rows: list[dict[str, str]], baseline: str, metric: str, value: float, metrics: list[str], workspace: Path) -> str:
+    """Why a difference in the right direction still confirms nothing (empty: it does). 24.12: a score that cannot exceed
+    1 was "confirmed" to be below a threshold of 5 the plan had typed as a constant, while the second metric of the
+    claim had no value and the third was 0 in every run."""
+    of_baseline = [r for r in rows if r.get("method") == baseline]
+    constants = [s for s in project_values(workspace).get(value, []) if s.startswith("\\ref_ast")]
+    if constants and all(r.get("metric") == metric and not (r.get("setting") or "").strip() for r in of_baseline):
+        return f"`{baseline}` is no measured method: its only value {value:g} is a constant of the code"
+    for name in metrics:
+        values = [n for r in rows if r.get("metric") == name and not (r.get("setting") or "").strip() and (n := _number(r.get("value"))) is not None]
+        if not values:
+            return f"the declared metric `{name}` has no value in results.csv"
+        if not any(values) and not any(_number(r.get("std_dev")) for r in rows if r.get("metric") == name):
+            return f"the declared metric `{name}` is 0 for every method: it measured nothing"
+    return ""
+
+
+def hypothesis_status(hypothesis: Any, results: Path, metrics: list[str] | None = None) -> dict[str, Any] | None:
+    """The status of the hypothesis on `results` (aggregate rows), or None without a hypothesis or results. It is
+    confirmed only against a measured baseline and with every declared metric (`metrics`) measured."""
     if not isinstance(hypothesis, dict) or hypothesis_problems(hypothesis, [str(hypothesis.get("metric"))]) or not results.is_file():
         return None
     with results.open(encoding="utf-8", newline="") as handle:
@@ -104,4 +124,6 @@ def hypothesis_status(hypothesis: Any, results: Path) -> dict[str, Any] | None:
         f"`{metric}`: {method} {a:g} vs {baseline} {b:g} ({hypothesis['better']} is better); "
         f"difference {abs(a - b):g} {'within' if verdict == UNDECIDED else 'beyond'} the spread {spread:g}"
     )
+    if verdict == CONFIRMED and (open_question := _not_settled(rows, baseline, metric, b, metrics or [], results.parent)):
+        return {**status, "status": UNDECIDED, "why": f"{why}; but {open_question}"}
     return {**status, "status": verdict, "why": why}

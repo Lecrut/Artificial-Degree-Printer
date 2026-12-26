@@ -148,7 +148,7 @@ def test_a_placed_figure_and_a_markdown_table_are_typeset_where_the_text_puts_th
         "Tabela: Porównanie podejść {#tab:podejscia}\n| Podejście | Wada |\n|---|---|\n| z_score | ignoruje korelacje |\n", "\\textwidth"
     )
     assert "\\caption{Porównanie podejść}" in table and "\\label{tab:podejscia}" in table
-    assert "z\\_score & ignoruje korelacje \\\\" in table and "|---|" not in table
+    assert "z\\_score & \\raggedright ignoruje korelacje \\tabularnewline" in table and "|---|" not in table
 
 
 _PAPERS = [

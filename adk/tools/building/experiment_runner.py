@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from adk.core.workspace_files import RESULTS_FILE
+from adk.tools.building import figure_watch
 from adk.tools.verification.results_format import normalize_results
 
 # The entrypoint is called WITHOUT arguments: every parameter (seed, number of runs, output path) is a symbol of
@@ -79,6 +80,14 @@ except Exception:
 plots = os.environ.get("ADK_PLOTS", "")
 if plots and code == 0:
     try:
+        # Every figure is judged as it is saved (`figure_watch`), by path: the workspace may hold an `adk` of its own.
+        watch_spec = importlib.util.spec_from_file_location("figure_watch", os.environ["ADK_FIGURE_WATCH"])
+        watch = importlib.util.module_from_spec(watch_spec)
+        watch_spec.loader.exec_module(watch)
+        watch.install((log_dir / watch.REPORT).resolve())
+    except ImportError:
+        pass  # a project without matplotlib draws in its own way
+    try:
         plots_file, _, plots_func = plots.rpartition(":")
         plots_path = Path(plots_file)
         sys.path.insert(0, str(plots_path.parent))
@@ -141,6 +150,8 @@ def execute_workspace_experiment(
         if not plots_path.is_file() or workspace not in plots_path.parents or not plots_func:
             return {"ok": False, "skipped": False, "error": f"The declared plots '{plots}' do not exist in the workspace."}
         env["ADK_PLOTS"] = f"{plots_path}:{plots_func}"
+        env["ADK_FIGURE_WATCH"] = str(Path(figure_watch.__file__).resolve())
+        (workspace / "logs" / figure_watch.REPORT).unlink(missing_ok=True)
     if not entrypoint:
         return {"ok": True, "skipped": True, "error": ""}
     file_part, _, func_name = entrypoint.partition(":")
@@ -199,6 +210,18 @@ def execute_workspace_experiment(
     # here, so every run of the experiment (the build's, the publication's) leaves the same shape.
     normalized = normalize_results(pasted) if proc.returncode == 0 and not only_plots else []
     return {"ok": proc.returncode == 0, "skipped": False, "error": error.strip(), **({"normalized": normalized} if normalized else {})}
+
+
+def figure_problems(workspace: Path, smoke: bool) -> dict[str, list[dict[str, str]]]:
+    """`{file: problems}` of the figures the last run saved (`figure_watch`). A `smoke` run measures too little to judge
+    what a chart shows, only how it is drawn."""
+    report = workspace / "logs" / figure_watch.REPORT
+    try:
+        seen = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else {}
+    except (OSError, ValueError):
+        return {}
+    kept = {name: [p for p in problems if not (smoke and p["kind"] == "empty")] for name, problems in seen.items()}
+    return {name: problems for name, problems in kept.items() if problems}
 
 
 def _log_time(logs: Path, mode: str, seconds: float, limit: int, proc: Any) -> None:

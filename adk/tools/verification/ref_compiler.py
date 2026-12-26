@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import csv
 import difflib
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from adk.core.workspace_files import RESULTS_FILE
 from adk.core.models import resolve_adk_path
 from adk.tools.verification.contract_check import code_reads, workspace_trees
 from adk.tools.verification.findings import POINTER, TEXT, Finding
+from adk.tools.verification.labels import labels_of
 from adk.tools.verification.results_format import SETTING, canonical_setting, row_key, split_selector
 from adk.tools.verification.test_runner import iter_workspace_python_files
 
@@ -18,14 +20,35 @@ from adk.tools.verification.test_runner import iter_workspace_python_files
 _CSV_POINTER = r"\\ref_csv\{([^:}\n{]+):([^}\n{]+)\}"
 
 
+_CLAIMS_NAMED = 40  # in the message about a pointer to none of them; a paper with tables has hundreds of cells
+
+
 def _literature_claims(workspace: Path) -> dict[str, dict[str, str]]:
-    """key -> {claim id -> the number the paper reports} from the run's paper cards (§XLI.5 A3)."""
+    """key -> {claim id, or the id of a table's cell -> the number the paper reports} from the run's paper cards (§XLI.5 A3, §LXXIX)."""
     from adk.tools.building.literature_engine import load_papers
 
     return {
-        str(p.get("key")): {str(c.get("id")): str(c.get("number")) for c in p.get("claims") or [] if isinstance(c, dict)}
+        str(p.get("key")): {
+            **{str(c.get("id")): str(c.get("number")) for c in p.get("claims") or [] if isinstance(c, dict)},
+            **{cell: value for t in p.get("tables") or [] for cell, value in t["cells"].items()},
+        }
         for p in load_papers(workspace) if p.get("key")
     }
+
+
+def is_number(value: Any) -> bool:
+    try:
+        return math.isfinite(float(str(value).strip()))
+    except ValueError:
+        return False
+
+
+def _constant_text(value: Any, labels: dict[str, str]) -> str:
+    """A constant as prose: a list is its items with commas, not Python (24.12 printed `['01_rl_tictactoe', …]` across
+    the margin), and a name with a label is that label."""
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return ", ".join(_constant_text(v, labels) for v in value)
+    return labels.get(value, value) if isinstance(value, str) else str(value)
 
 
 def format_number(value: Any) -> str:
@@ -262,7 +285,7 @@ TEXT_PROBLEMS = (DOUBLED_BACKSLASH, MATH_OUTSIDE_MATH, ESCAPED_NEWLINE, FOREIGN_
 # LaTeX commands that begin with `n`: `\node`, `\noindent`, `\neq` are commands, `\ndla` is a JSON escape of a line break.
 _N_COMMANDS = frozenset(
     "newline newpage noindent nobreak nolinebreak nopagebreak normalsize normalfont nonumber nolimits nocite null "
-    "newcommand newenvironment newtheorem newlength newcounter numberline nameref node nu ne neq neg nabla not notin "
+    "newcommand newenvironment newtheorem newlength newcounter newsavebox newif numberline nameref node nu ne neq neg nabla not notin "
     "ni natural nexists nearrow nwarrow nleq ngeq nless ngtr nmid nparallel nsubseteq nsupseteq nleftarrow nrightarrow".split()
 )
 _ESCAPED_N = re.compile(r"(?<!\\)\\n(?![A-Za-z])|(?<!\\)\\(n[A-Za-zÀ-ž]+)")
@@ -336,6 +359,7 @@ def compile_symbolic_references(
     latest_py_mtime = max((p.stat().st_mtime for p in py_files), default=0.0)
     results_exist = (w_dir / RESULTS_FILE).is_file()
     known_targets: list[str] = []
+    labels = labels_of(w_dir)
     reads: list[set[str]] = []
 
     def read_by_code() -> set[str]:
@@ -399,9 +423,8 @@ def compile_symbolic_references(
             errors.append(f"{key}: " + _unread_setting(sym, ["\\ref_ast{" + f"{rel_file}:{c}" + "}" for c in read]))
             return key
         resolved[key] = val
-        if d_path.suffix == ".tex":
-            return str(val).replace("_", "\\_")
-        return str(val)
+        text = _constant_text(val, labels)
+        return text.replace("_", "\\_") if d_path.suffix == ".tex" else text
 
     def _replace_csv_value(match: re.Match[str]) -> str:
         # `:pct` prints a fraction as a percentage (0.837 -> 83.7%): the writer cannot type it, the pointer formats it.
@@ -453,6 +476,9 @@ def compile_symbolic_references(
         if not ok:
             errors.append(f"{key}: {val}")
             return key
+        if not str(val).strip():  # it printed nothing: "the rate is , over 0 runs" (24.12, §LXXXI)
+            errors.append(f"{key}: the results hold no value there. Say that it was not measured, without this pointer.")
+            return key
         if check_freshness and csv_path.is_file() and latest_py_mtime > 0 and csv_path.stat().st_mtime + 1e-6 < latest_py_mtime:
             stale_msg = f"CSV file '{rel_file}' is older than Python source code in workspace."
             if rel_file not in stale_csv_files:
@@ -486,12 +512,12 @@ def compile_symbolic_references(
         key, _, claim = match.group(1).strip().partition(":")
         number = claims.get(key, {}).get(claim.strip())
         if number is None:
-            known = ", ".join(f"{i}={n}" for i, n in claims.get(key, {}).items()) or "none"
+            known = ", ".join(f"{i}={n}" for i, n in list(claims.get(key, {}).items())[:_CLAIMS_NAMED]) or "none"
             errors.append(f"\\ref_lit{{{match.group(1)}}}: no such claim of the paper '{key}' (its claims: {known}).")
             return match.group(0)
         resolved[match.group(0)] = number
         if d_path.suffix == ".tex":
-            return f"{number.replace('%', chr(92) + '%')}~\\cite{{{key}}}"
+            return f"{number.replace('%', chr(92) + '%').replace('±', '$' + chr(92) + 'pm$').replace('×', '$' + chr(92) + 'times$')}~\\cite{{{key}}}"
         return f"{number} [{key}]"
 
     compiled_text = re.sub(r"\\ref_lit\{([^}\n]+)\}", _replace_lit, compiled_text)

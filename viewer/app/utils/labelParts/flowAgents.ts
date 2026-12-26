@@ -40,7 +40,7 @@ export const flowAgents: Record<string, FlowText> = {
   },
   background_researcher: {
     label: 'background_researcher',
-    note: 'Planowanie, etap 0: czyta karty prac znalezionych na arXiv i mówi, jaki jest stan wiedzy: co każda praca robi, na czym ją oceniono, co raportuje (numery twierdzeń, nie liczby) i czego nie rozwiązuje. Odsiewa prace spoza tematu (znikają z bibliografii) i może raz poprosić o dwa dodatkowe wyszukiwania. Kod sprawdza każdy klucz i numer twierdzenia.',
+    note: 'Planowanie, etap 0: czyta karty prac znalezionych na arXiv i mówi, jaki jest stan wiedzy: co każda praca robi, na czym ją oceniono, co raportuje (numery twierdzeń, nie liczby) i czego nie rozwiązuje. Odsiewa prace spoza tematu (znikają z bibliografii) i może raz poprosić o dwa dodatkowe wyszukiwania. Potem czyta każdą wybraną pracę w całości (HTML albo PDF z arXiv): metoda, ustalenia i słabe punkty, każde z cytatem, który kod odnajduje w tekście. Kod sprawdza każdy klucz i numer twierdzenia; nieprzeczytanej pracy nie wolno cytować.',
   },
   discoverer_researcher: {
     label: 'discoverer_researcher',

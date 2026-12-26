@@ -126,7 +126,7 @@ def test_the_method_chapter_needs_a_diagram_in_a_figure_the_text_refers_to(tmp_p
 
     assert "DIAGRAM_MISSING [thesis.md#ch2]" in found("Opis metody bez rysunku.")[0]
     bare = "Opis.\n\\begin{tikzpicture}\\node (a) {A};\\end{tikzpicture}"
-    assert found(bare)  # no figure, no caption, no label
+    assert found(bare)  # a picture of the writer's own, without a caption and a label
     assert found(METHOD_DIAGRAM.replace("Rysunek~\\ref{fig:method_flow}", "rysunek poniżej"))  # never referred to
     assert found("Opis." + METHOD_DIAGRAM) == []
     assert diagram_findings(orch.workspace_dir, h, "thesis.md#ch1") == []  # only the method chapter

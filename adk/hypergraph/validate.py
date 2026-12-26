@@ -21,6 +21,7 @@ from adk.hypergraph.factors import SMOKE
 from adk.hypergraph.model import Violation, module_import_path
 from adk.hypergraph.oracles import magic_number_detail, magic_numbers
 from adk.tools.verification.contract_check import stub_source
+from adk.tools.verification.labels import LABELS
 
 
 _IMPORT_PROBE = r"""
@@ -270,8 +271,8 @@ def _unread_settings(specs: dict[str, dict[str, Any]], interfaces: dict[str, str
         # (its docstring, a default) counts as read (7.12, 02 and 03 import the whole module).
         others = "\n".join(source for other_rel, source in interfaces.items() if other_rel != rel)
         read = {n for names in uses for n in names} | {n for n in symbols if re.search(rf"\b{re.escape(n)}\b", others)}
-        # The smoke run's overrides are read by the harness (`experiment_runner`, §LXXIII.7).
-        unread = [n for n in symbols if n not in read and n != SMOKE and len(re.findall(rf"\b{re.escape(n)}\b", interfaces[rel])) < 2]
+        # The smoke run's overrides and the labels are read by the harness (`experiment_runner`, §LXXIII.7; `thesis_layout`, §LXXXI).
+        unread = [n for n in symbols if n not in read and n not in (SMOKE, LABELS) and len(re.findall(rf"\b{re.escape(n)}\b", interfaces[rel])) < 2]
         if unread:
             found.append(Violation(
                 "SETTING_UNREAD",

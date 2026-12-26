@@ -508,7 +508,7 @@ class BuildingMixin:
         if self._experiment_still_stubbed():
             self._last_experiment_error = ""
             return
-        from adk.tools.building.experiment_runner import execute_workspace_experiment
+        from adk.tools.building.experiment_runner import execute_workspace_experiment, figure_problems
 
         blueprint = read_json_state(self.blueprint_path) if self.blueprint_path.exists() else {}
         entrypoint = str(plan_setting(self._project_h(), blueprint, "entrypoint")).strip()
@@ -536,6 +536,8 @@ class BuildingMixin:
             result = execute_workspace_experiment(self.workspace_dir, entrypoint=entrypoint or None, plots=plots, only_plots=True, smoke=smoke)
             if result.get("ok") and (broken := broken_figures(self.workspace_dir, started)):
                 result = {"ok": False, "error": texts.figures_broken(broken)}
+            elif result.get("ok") and (problems := figure_problems(self.workspace_dir, smoke is not None)):
+                result = {"ok": False, "error": texts.figures_unreadable(problems)}
         if result.get("skipped") or result.get("ok"):
             self._last_experiment_error = ""
             if result.get("ok"):

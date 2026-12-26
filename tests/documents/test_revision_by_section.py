@@ -12,6 +12,7 @@ import pytest
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.building.builder import sections_named
 from adk.orchestration.building.document_write import apply_text_edits
+from adk.orchestration.common import MaterializationError
 from tests.documents.test_chapters_written_by_section import _writer_orch
 
 
@@ -166,3 +167,18 @@ def test_a_paragraph_edit_without_numbers_is_told_to_find_instead():
 def test_an_authors_request_that_failed_is_rewritten_whole_the_second_time():
     retry = texts.author_task_retry(["edit 1: 'find' 'x' is not in section 3.1"])
     assert "send no 'edits'" in retry and "whole" in retry
+
+
+def test_an_edit_that_writes_a_section_a_second_time_is_refused_and_a_late_section_is_put_in_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """24.12: the thesis had section 1.1 twice, and chapter 4 read 4.3, 4.4, 4.5, 4.1, 4.2 (§LXXIX)."""
+    orch, _ = _writer_orch(tmp_path, monkeypatch)
+    thesis = orch.workspace_dir / "thesis.md"
+    _written(orch)
+    before = thesis.read_text(encoding="utf-8")
+    with pytest.raises(MaterializationError, match="section 1.1 in thesis.md twice"):
+        orch._materialize_workspace_artifact("thesis.md", {"edits": [{"find": "Stary układ.", "replace": "Nowy układ.\n\n### 1.1 Problem\nInny."}]})
+    assert thesis.read_text(encoding="utf-8") == before
+    thesis.write_text("## Rozdział 1: Wstęp\n\n### 1.3 Układ\nc\n\n### 1.1 Problem\na\n", encoding="utf-8")
+    orch._materialize_workspace_artifact("thesis.md", {"edits": [{"find": "c\n", "replace": "nowe c\n"}]})
+    text = thesis.read_text(encoding="utf-8")
+    assert text.index("### 1.1") < text.index("### 1.3") and "nowe c" in text

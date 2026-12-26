@@ -103,6 +103,38 @@ def _sort_markdown_chapters(text: str) -> str:
     return res
 
 
+_NUMBERED_SECTION = re.compile(r"^###\s+[^\n\d]*(\d+)\.(\d+)\b[^\n]*$", re.MULTILINE)
+
+
+def _chapter_parts(text: str) -> list[str]:
+    """The text cut before every `## ` heading (what precedes the first one is the first part)."""
+    return re.split(r"(?=^##\s)", text, flags=re.MULTILINE)
+
+
+def sort_sections(text: str) -> str:
+    """Every chapter with its numbered sections (`### N.k`) in ascending order: one written again after the others was
+    appended, and the thesis of 24.12 read 4.3, 4.4, 4.5, 4.1, 4.2 while the PDF numbered them anew."""
+    parts = []
+    for part in _chapter_parts(text):
+        heads = list(_NUMBERED_SECTION.finditer(part))
+        order = [(int(m.group(1)), int(m.group(2))) for m in heads]
+        if order != sorted(order):
+            ends = [m.start() for m in heads[1:]] + [len(part)]
+            blocks = sorted(zip(order, (part[m.start(): end].strip() for m, end in zip(heads, ends, strict=True)), strict=True), key=lambda b: b[0])
+            part = part[: heads[0].start()] + "\n\n".join(b for _, b in blocks) + "\n\n"
+        parts.append(part)
+    return "".join(parts)
+
+
+def repeated_sections(text: str) -> list[str]:
+    """Numbers (`1.1`) of the sections a chapter holds more than once."""
+    found: list[str] = []
+    for part in _chapter_parts(text):
+        numbers = [f"{m.group(1)}.{m.group(2)}" for m in _NUMBERED_SECTION.finditer(part)]
+        found += [n for n in dict.fromkeys(numbers) if numbers.count(n) > 1]
+    return found
+
+
 def split_section_title(title: str, body: str) -> tuple[str, str]:
     """A title of several lines (`Rozdział 2: …\\n### 2.2 …`) is the chapter heading plus the first lines of the body.
     2026-11-20 (02): the discoverer's `### 2.2` inside the title replaced the whole chapter 2 written by T2."""

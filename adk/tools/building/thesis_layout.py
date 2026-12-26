@@ -9,7 +9,8 @@ import re
 from pathlib import Path
 
 from adk.core.workspace_files import read_json_or
-from adk.tools.verification.ref_compiler import format_number
+from adk.tools.verification.labels import shown
+from adk.tools.verification.ref_compiler import format_number, is_number
 from adk.tools.verification.results_format import aggregate_rows
 
 
@@ -126,14 +127,38 @@ def _short_title(title: str, limit: int = 45) -> str:
     return title[:limit].rsplit(" ", 1)[0].rstrip(" :,;-–—")
 
 
-def _results_table(rows: list[dict[str, str]], english: bool) -> str:
+METRICS_PER_TABLE = 4  # columns of numbers that stand side by side with readable names
+
+
+def _table(columns: list[float], header: list[str], rows: list[list[str]], width: str, centered: bool = False) -> list[str]:
+    """The lines of a `tabular` exactly as wide as `width`: `columns` are shares of it, the space between columns counted
+    in (four columns of 0.23 stood 4.5 mm past the margin, §LXXXI). A cell wraps at words, not justified."""
+    gap = f"{width}-{2 * len(columns)}\\tabcolsep"
+    spec = "".join(f"p{{{share / sum(columns):.3f}\\dimexpr{gap}\\relax}}" for share in columns)
+
+    def line(cells: list[str]) -> str:
+        return " & ".join(
+            f"{'\\centering' if centered and i else '\\raggedright'} {cell}" for i, cell in enumerate(cells)
+        ) + " \\tabularnewline"  # both redefine `\\\\` inside their cell
+
+    return [f"\\begin{{tabular}}{{{spec}}}", "\\toprule", line([f"\\textbf{{{h}}}" for h in header]), "\\midrule", *map(line, rows), "\\bottomrule", "\\end{tabular}"]
+
+
+def _results_table(
+    rows: list[dict[str, str]], english: bool, labels: dict[str, str] | None = None, width: str = "\\textwidth",
+    declared: list[str] | None = None,
+) -> str:
     """The results as a reader expects them: methods in rows, metrics in columns, `mean ± std` rounded, label
     `tab:results` (it was the raw CSV with 16 digits and the English title as caption). Empty without tidy rows.
-    Of results with settings, the aggregate rows (§LII): the per-setting rows are for the figures and `@setting`."""
-    tidy = [r for r in aggregate_rows(rows) if r.get("method") and r.get("metric")]
+    Of results with settings, the aggregate rows (§LII): the per-setting rows are for the figures and `@setting`.
+    Many metrics are split into parts of `METRICS_PER_TABLE`, one under another, each with the methods that have a value
+    in it; a metric nobody measured is left out (24.12: 12 metrics side by side, 36 cm past the margin, §LXXXI). Names
+    are printed as their `labels`; of the metrics only those the plan `declared`, when they were measured."""
+    labels = labels or {}
+    tidy = [r for r in aggregate_rows(rows) if r.get("method") and r.get("metric") and is_number(r.get("value"))]
+    tidy = [r for r in tidy if r["metric"].strip() in (declared or [])] or tidy
     if not tidy:
         return ""
-    methods = list(dict.fromkeys(r["method"].strip() for r in tidy))
     metrics = list(dict.fromkeys(r["metric"].strip() for r in tidy))
     cells = {(r["method"].strip(), r["metric"].strip()): r for r in tidy}
 
@@ -151,22 +176,16 @@ def _results_table(rows: list[dict[str, str]], english: bool) -> str:
     else:
         caption = "Wyniki eksperymentu: średnia $\\pm$ odchylenie standardowe" + (f" z {runs[0]} powtórzeń" if len(runs) == 1 else "")
         head = "Metoda"
-    esc = lambda name: name.replace("_", "\\_")  # noqa: E731
+    per_table = METRICS_PER_TABLE if width == "\\textwidth" else 2
+    parts: list[str] = []
+    for start in range(0, len(metrics), per_table):
+        some = metrics[start: start + per_table]
+        methods = list(dict.fromkeys(r["method"].strip() for r in tidy if r["metric"].strip() in some))
+        header = [head, *(_escape_latex_prose(shown(m, labels)) for m in some)]
+        body = [[_escape_latex_prose(shown(method, labels)), *(cell(method, m) for m in some)] for method in methods]
+        parts.append("\n".join(_table([1.5, *([1.0] * len(some))], header, body, width, centered=True)))
     return "\n".join(
-        [
-            "\\begin{table}[htbp]",
-            "\\centering",
-            f"\\caption{{{caption}}}",
-            "\\label{tab:results}",
-            f"\\begin{{tabular}}{{l{'c' * len(metrics)}}}",
-            "\\toprule",
-            " & ".join([f"\\textbf{{{head}}}", *(f"\\textbf{{{esc(m)}}}" for m in metrics)]) + " \\\\",
-            "\\midrule",
-            *(" & ".join([esc(method), *(cell(method, m) for m in metrics)]) + " \\\\" for method in methods),
-            "\\bottomrule",
-            "\\end{tabular}",
-            "\\end{table}",
-        ]
+        ["\\begin{table}[htbp]", "\\centering", "\\small", f"\\caption{{{caption}}}", "\\label{tab:results}", "\n\n\\bigskip\n".join(parts), "\\end{table}"]
     )
 
 
@@ -198,15 +217,20 @@ def _placed_figures(markdown: str) -> set[str]:
     return {Path(m.group(2)).stem for m in _IMAGE.finditer(markdown)}
 
 
-def _inline_figures(body: str, figures: list[str], width: str) -> str:
+def _inline_figures(body: str, figures: list[str], width: str, placed: set[str] | None = None) -> str:
     """`![caption](figures/x.png)` -> the figure with the writer's caption where the text discusses it (§XLI.5 B3;
     figures were appended at the end of a guessed chapter, captioned with their file name). An image of a file the
-    experiment did not produce is dropped here; the pointer check reports it."""
+    experiment did not produce is dropped here; the pointer check reports it. `placed`: the figures earlier chapters
+    show; one is printed once, and every `\\ref_fig` leads to it (24.12: chapter 4 called its own figure 5.2)."""
+    placed = set() if placed is None else placed
     by_stem = {Path(f).stem: f for f in figures}
 
     def repl(m: re.Match[str]) -> str:
         fig = by_stem.get(Path(m.group(2).strip()).stem)
-        return f"\n\n{_figure_block(fig, width, m.group(1).strip(), escape=False)}\n\n" if fig else ""
+        if not fig or fig in placed:
+            return ""
+        placed.add(fig)
+        return f"\n\n{_figure_block(fig, width, m.group(1).strip(), escape=False)}\n\n"
 
     return _IMAGE.sub(repl, body)
 
@@ -286,18 +310,30 @@ def _cells(line: str) -> list[str]:
     return [c.strip() for c in line.strip().strip("|").split("|")]
 
 
-def _markdown_tables(body: str, width: str) -> str:
+def _column_shares(table: list[list[str]], line_chars: int) -> list[float]:
+    """How a line of `line_chars` is shared: every column first gets its longest word, what is left goes by the length of
+    the text it holds (up to 36 characters; more wraps)."""
+    plain = [[re.sub(r"\\ref_\w+\{[^}]*\}", "00.000", c) for c in column] for column in zip(*table, strict=True)]
+    words = [max(len(w) for c in column for w in re.split(r"[\s_/]+", c)) + 2 for column in plain]
+    texts = [min(36, max(map(len, column))) + 1 for column in plain]
+    left = max(0.0, line_chars - 2.5 * len(plain) - sum(words))
+    return [word + left * text / sum(texts) for word, text in zip(words, texts, strict=True)]
+
+
+def _markdown_tables(body: str, width: str, labels: dict[str, str] | None = None) -> str:
     """Markdown pipe tables -> booktabs tables with fixed column widths (long text wraps), each cell escaped (the
     `tabular` is then kept away from the prose escaping). A line `Tabela: <caption> {#tab:name}` above a table gives
-    its caption and label (§XLI.5 B3: the writer's comparison tables printed as raw pipes)."""
+    its caption and label (§XLI.5 B3: the writer's comparison tables printed as raw pipes). A cell that is a name of the code prints its label (§LXXXI)."""
+    labels = labels or {}
     lines = body.split("\n")
     out: list[str] = []
     i = 0
     while i < len(lines):
         if i + 1 < len(lines) and _TABLE_ROW.match(lines[i]) and _TABLE_RULE.match(lines[i + 1]):
-            caption_match = _TABLE_CAPTION.match(out[-1]) if out else None
+            above = next((k for k in range(len(out) - 1, -1, -1) if out[k].strip()), -1)  # a blank line may stand between
+            caption_match = _TABLE_CAPTION.match(out[above]) if above >= 0 else None
             if caption_match:
-                out.pop()
+                del out[above:]
             header = _cells(lines[i])
             rows: list[list[str]] = []
             i += 2
@@ -305,15 +341,15 @@ def _markdown_tables(body: str, width: str) -> str:
                 rows.append(_cells(lines[i]))
                 i += 1
             n = len(header)
-            column = f"p{{{0.92 / n:.2f}{width}}}"
-            body_rows = [" & ".join(_escape_latex_prose(c) for c in (r + [""] * n)[:n]) + " \\\\" for r in rows]
+            table = [[labels.get(c.strip("`* ").replace("\\_", "_"), c) for c in (r + [""] * n)[:n]] for r in [header, *rows]]
+            # A page of two columns has room for three; a wider table stands across both.
+            star, full = ("*", "\\textwidth") if width == "\\columnwidth" and n > 3 else ("", width)
             out += [
-                "\\begin{table}[htbp]", "\\centering", "\\small",
+                f"\\begin{{table{star}}}[htbp]", "\\centering", "\\small",
                 *([f"\\caption{{{_escape_latex_prose(caption_match.group(1))}}}"] if caption_match else []),
                 *([f"\\label{{{caption_match.group(2)}}}"] if caption_match and caption_match.group(2) else []),
-                f"\\begin{{tabular}}{{{column * n}}}", "\\toprule",
-                " & ".join(f"\\textbf{{{_escape_latex_prose(h)}}}" for h in header) + " \\\\", "\\midrule",
-                *body_rows, "\\bottomrule", "\\end{tabular}", "\\end{table}",
+                *_table(_column_shares(table, 45 if full == "\\columnwidth" else 85), [_escape_latex_prose(h) for h in table[0]], [[_escape_latex_prose(c) for c in r] for r in table[1:]], full),
+                f"\\end{{table{star}}}",
             ]
             continue
         out.append(lines[i])

@@ -16,6 +16,7 @@ Other keys of the payload are described in the rules below, where they apply.
 - `rejected_answer`: only on the immediate retry: your answer the harness refused, with the `error` and an `instruction`; correct exactly that.
 - `previous_rejected_answer`: your refused answer of the previous attempt on this file, when it was refused twice.
 - `available_packages`: the import line of every installed package; nothing else can be imported.
+- `data_samples` (only when the project reads the author's data): records of the author's data files the project reads, as they are: `records` (or the `content` of a JSON document) and `values`, every value a short field takes in them. Field names, metric names and event names come from here, never from memory; what is not there does not exist in the files. Test data for a module that reads such files has this shape.
 
 ## 1. TESTS
 1. **Tests against the contract**:
