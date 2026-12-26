@@ -1,0 +1,374 @@
+{
+  "failures": [
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"evaluator.py\", \"random_subspace_if.py\"], \"examples\": [\"PLAN_CRITIC [random_subspace_if.py:RandomSubspaceIF.score]: The docstring says scores are 'a float anomaly score in [-1, 0] (following the sklearn IsolationForest convention: more negative means more anomalous, closer to 0 means more normal)'. sklearn's IsolationForest.score_samples() returns values in roughly (-inf, 0) with NO lower bound; strongly anomalous samples can easily yield -5, -10, or lower. The declared range [-1, 0] is factually incorrect and could mislead the implementation into clamping or normalizing scores. Fix: Change the range description in the score() docstring from '[-1, 0]' to a description such as 'negative float values where more negative means more anomalous (sklearn convention, range approximately (-inf, 0])'.\", \"PLAN_CRITIC [evaluator.py:compute_metrics]: The docstring specifies 'y_scores … higher values indicate stronger evidence of anomaly', and precision/recall are computed treating labels where score >= threshold as positive (anomaly). However, RandomSubspaceIF.score() returns scores where MORE NEGATIVE means MORE ANOMALY — the exact opposite convention. The experiment_runner docstring claims it will negate RSIF scores before passing them to compute_metrics, but the evaluator's docstring and the RSIF's docstring directly contradict each other, creating a severe risk that the coder negates in the wrong direction or forgets entirely. If scores are not negated, precision_recall_curve will invert predictions and all RSIF metrics will be catastrophically wrong. Fix: Change RandomSubspaceIF.score() docstring to return positive scores (higher = more anomalous) by computing score = -mean(subspace_scores) internally, so that all three detectors (RandomSubspaceIF, ZScoreBaseline, CRAFTIIFBaseline) consistently follow the higher-is-more-anomalous convention expected by compute_metrics and evaluator.py. Remove the negation step from experiment_runner.py's docstring. Change together: [random_subspace_if.py:RandomSubspaceIF.predict] Update predict() docstring: since scores are now higher-is-more-anomalous, a sample is anomalous when score >= threshold (not <= threshold). Remove the sklearn ±1 convention and return 1 for anomalous, 0 for normal, consistent with ZScoreBaseline.predict.; [experim\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 2, \"source\": \"planning_critic\"}",
+      "injected_rule": "When two or more methods in the same module or across dependent modules produce or consume a shared numeric quantity, declare the convention for its direction once (in a docstring or constant that names the shared term) and verify that every declaration agrees, because contradictory direction conventions between a producer and its consumer lead to silently inverted results that are invisible until the experiment runs."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"T2\", \"T8\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [data_generator.py > generate_dataset]: The blend_weight range [0.5, 1.0] (line 86) and the baseline correlation off-diagonal bound 0.1 (line 33) are hardcoded in generate_dataset as experiment settings that control the nature of generated anomalies and normal data structure, yet they do not appear in the parameters module. Fix: Expose these values through the\", \"CODE_AUDIT setting_outside_parameters [craftiif_baseline.py > CRAFTIIFBaseline.fit]: The percentile value 100.0 on line 52 is a hardcoded expression of the threshold calibration formula (100.0 * (1.0 - self.contamination)); when the caller overrides contamination, the adaptive threshold is computed using the constructor's original value rather than the caller-specified value, making the threshold \"], \"roles\": {\"T2\": \"module\", \"T8\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 3, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"craftiif_baseline.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [craftiif_baseline.py > CRAFTIIFBaseline.fit]: The percentile value 100.0 on line 52 is a hardcoded expression of the threshold calibration formula (100.0 * (1.0 - self.contamination)); when the caller overrides contamination, the adaptive threshold is computed using the constructor's original value rather than the caller-specified value, making the threshold inconsistent with the evaluation criterion. Fix: Compute the threshold percentile directly from self.contamination without an intermediate percentage constant, or expose the threshold level as a separate configurable parameter read from parameters_module. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 6, \"cycle_index\": 7, \"task_id\": \"T8\", \"target_node\": \"craftiif_baseline.py\"}",
+      "injected_rule": "When a numeric expression in a function body derives a tunable value (a blend weight, a threshold bound, a calibration percentile, a contamination fraction, a limit), trace whether that value is already declared in the parameters module or should be: if it is, import and read it by name; if it is not, expose it as a named constant in the parameters module rather than embedding the number as a literal. Never construct a hardcoded literal that duplicates or substitutes a parameter — compute derived quantities from the parameters that exist, so that changing a parameter always propagates through every expression that depends on it."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T6\", \"T8\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [zscore_baseline.py > ZScoreBaseline.fit]: The class docstring and __init__ docstring promise that `window` is the number of recent time steps used for rolling mean and standard deviation computation, but `fit()` computes a single global mean and std over the entire training set (np.mean/np.std with axis=0), ignoring `self.window` entirely. The method should compu\", \"CODE_AUDIT not_the_planned_method [craftiif_baseline.py > CRAFTIIFBaseline.fit]: The docstring states the method generates random projection vectors \\\"per temporal resolution,\\\" but the training data is treated as a flat (n_train, n_channels) matrix with no temporal or multi-resolution structure; `n_samples_res` is computed on line 35 but never used to subsample or reshape the data, so all resolutio\"], \"roles\": {\"T6\": \"module\", \"T8\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 3, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"craftiif_baseline.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [craftiif_baseline.py > CRAFTIIFBaseline.fit]: The docstring states the method generates random projection vectors \\\"per temporal resolution,\\\" but the training data is treated as a flat (n_train, n_channels) matrix with no temporal or multi-resolution structure; `n_samples_res` is computed on line 35 but never used to subsample or reshape the data, so all resolutions project the identical full training set. Fix: Compute distinct temporal resolutions by slicing or subsampling the data at multiple time-window scales and projecting each resolution's subset separately, using `n_samples_res` to define the resolution-specific sample count as originally intended. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT not_the_planned_method [craftiif_baseline.py > CRAFTIIFBaseline.score]: The docstring describes scores from \\\"resolution-specific\\\" projections averaged across detectors, but because every resolution projects the same full dataset (fit does not subsample), all detectors operate on identical projected features with the same dimensionality, yielding redundant scores that are not resolution-specific; the averaging across \\\"detectors\\\" is merely averaging the same data seen at multiple scales that do not actually differ. Fix: Ensure that each resolution in fit uses a distinct temporal subsample so that score produces genuinely resolution-specific anomaly estimates before averaging; alternatively, if the method intentionally uses all data at every resolution, the docstring should be clarified to reflect this. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 7, \"cycle_index\": 8, \"task_id\": \"T8\", \"target_node\": \"craftiif_baseline.py\"}",
+      "injected_rule": "When you implement a method, verify that every parameter the docstring or interface describes as driving the computation is actually read and used in the method body to produce the described behaviour, because a parameter accepted but never referenced inside the method is a silent deviation from the planned logic that tests checking only interface conformance will not catch."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment_runner.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [experiment_runner.py:run_experiment]: The docstring mandates reshaping 3-D data (n_samples, n_channels, n_time_steps) into flat 2-D (n_samples, n_channels*n_time_steps), which breaks RandomSubspaceIF (subspace_fraction is described as \\\"proportion of channels each subspace detector sees\\\" — selecting 50% of 1600 features gives 800 arbitrary features, not a channel subspace) and ZScoreBaseline (computes \\\"per-channel\\\" statistics on a flat array where each \\\"channel\\\" is a single time-point, not a physiological channel). This defeats the subspace-channel design and the univariate-per-channel Z-score design. Fix: Reshape the 3-D data to (n_samples, n_channels) by averaging over the time axis (data.mean(axis=2)), preserving the channel dimension so that RandomSubspaceIF selects random channel subsets and ZScoreBaseline computes genuine per-channel statistics. Update the step-2 description accordingly and note in the docstring that temporal features are collapsed via mean aggregation for sample-level anomaly detection. Change together: [evaluator.py:compute_metrics] No code change needed; verify the docstring does not reference the flat reshape..\", \"PLAN_CRITIC [experiment_runner.py:run_experiment]: The three detectors use inconsistent binary-label conventions in their predict() methods — RandomSubspaceIF returns {1, -1}, ZScoreBaseline returns {0, 1}, CRAFTIIFBaseline returns {0, 1} — which creates a latent integration bug: any downstream code (including tests) that calls predict() and compares against ground-truth labels (0/1) will silently misinterpret RandomSubspaceIF's anomalous label (-1) as truthy (equal to 1 in many comparisons) or as a normal sample, depending on context. Fix: Change RandomSubspaceIF.predict() to return {1 for anomaly, 0 for normal} instead of {-1, 1}, consistent with ZScoreBaseline and CRAFTIIFBaseline. Update the predict() docstring accordingly. Change together: [random_subspace_if.py:RandomSubspaceIF.predict] Change return values from 1/-1 to 1/0: 1 for anomalous (score <= threshold), 0 for normal (score > threshold). Update docstring to remove sklearn IsolationForest {-1, 1} reference and state the 0/1 convention matching the other detectors..\", \"PLAN_CRITIC [experiment_runner.py:run_experiment]: The experiment fits each detector on the full dataset (both normal and anomalous samples) in a semi-supervised manner. For ZScoreBaseline, fitting on data that already contains up to 20% anomalies will inflate the per-channel mean and standard deviation, reducing the Z-score of true anomalies and weakening the baseline's discriminative power. This biases the comparison in an uncontrolled way: the baseline's reported F1 may be artificially low not because the method is inferior, but because its fitting procedure is compromised. The same issue applies to CRAFTIIFBaseline whose fit docstring states train_data is \\\"assumed anomaly-free or low-contamination\\\". Fix: Split each generated dataset into a training subset (normal samples only, or normal samples plus a small controlled fraction of anomalies up to the detector's contamination parameter) and a test subset (all samples including anomalies). Fit each detector only on the training subset and evaluate on the test subset. Update the step-3 description to describe this train/test split. Change together: [data_generator.py:generate_dataset] Consider returning a separate normal-only training set as a fourth element, or document that the caller should slice using labels to obtain the training subset..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 4, \"source\": \"planning_critic\"}",
+      "injected_rule": "When designing a module whose functions transform or aggregate data before passing it to a consumer, trace the full data shape and semantic meaning from generation through consumption and verify at each step that the transformation preserves the axis or dimension the consumer relies on (e.g. collapsing a time axis must not be mistaken for collapsing the feature/channel axis); and when a module orchestrates multiple components, verify that their output conventions (label encodings, return-value ranges) are mutually consistent across all components before committing to the interface, because an inconsistency that is individually harmless becomes a silent integration bug only when the components are wired together."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"data_generator.py\", \"random_subspace_if.py\"], \"examples\": [\"PLAN_CRITIC [random_subspace_if.py:RandomSubspaceIF.predict]: predict() returns {1 for normal, -1 for anomalous} following sklearn's IsolationForest convention, while ZScoreBaseline.predict() and CRAFTIIFBaseline.predict() both return {1 for anomaly, 0 for normal}. Any test, figure, or downstream code that collects predict() outputs and compares them to ground-truth labels (0/1) will silently misinterpret -1 as truthy or as a normal label. This inconsistency was flagged in review round 1 but remains unfixed in the current interfaces. Fix: Change RandomSubspaceIF.predict() to return 1 for anomalous samples (score <= threshold) and 0 for normal samples (score > threshold), matching the 0/1 convention used by ZScoreBaseline and CRAFTIIFBaseline. Remove the sklearn {-1, 1} reference from the docstring. Change together: [experiment_runner.py:run_experiment] Confirm step 4 does not rely on RandomSubspaceIF.predict() return values (it uses raw scores negated, so no code change needed, but verify consistency)..\", \"PLAN_CRITIC [data_generator.py:generate_dataset]: The docstring states data has shape (n_total_samples, n_channels, n_time_steps) — a 3D array. The experiment_runner docstring acknowledges this and describes collapsing the time axis via mean over axis=2 to get 2D features (n_samples, n_channels) before passing to detectors. However, this temporal collapse destroys the ability to detect 'point' anomalies (a single anomalous time step within a sample), because averaging over 200 time steps dilutes a single-step spike to near-nothing. The Z-score baseline similarly computes max-abs-Z over channels on a sample-level 2D vector, making it blind to within-sample temporal anomalies. The 'point' anomaly type is effectively undetectable by all three detectors in this pipeline, making the 'point' condition rows in results.csv meaningless and misleading the thesis conclusions about per-anomaly-type performance. Fix: Change the experiment pipeline to operate at the per-timestep level rather than collapsing time. Each sample's time series (n_channels, n_time_steps) should be reshaped into n_time_steps observations of n_channels features. The anomaly label should be assigned per-timestep: 1 for the timestep(s) where the anomaly was injected, 0 otherwise. Update generate_dataset to return per-timestep labels (shape (n_total_samples * n_time_steps,)) and anomaly location indices. Update experiment_runner step 2 to reshape each sample to (n_channels, n_time_steps), then transpose to (n_time_st\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 6, \"cycle_index\": 6, \"source\": \"planning_critic\"}",
+      "injected_rule": "When an anomaly-detection or classification module defines a predict method, derive its return-value convention from the shared interface that all sibling detectors must satisfy (checking their accepted interfaces for the label encoding each one uses) rather than from the convention of any single library or framework it may wrap, because a detector that follows a different label convention silently breaks every consumer that collects predictions in batch."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"D1_2\", \"D2_1\"], \"examples\": [\"CODE_AUDIT test_fits_code [tests/test_random_subspace_if.py > test_predict_returns_binary_labels]: The test asserts labels are in (1, -1) but the code (and the docstring/plan) return labels in (1, 0) where 0 means normal; the test was written to match a different labeling convention than what the docstring promises. Fix: Change the assertion to check that labels are in (1, 0) instead of (1, -1), m\", \"CODE_AUDIT test_fits_code [tests/test_data_generator.py > test_generate_dataset_shapes_and_dtypes]: The test asserts that data is an ndarray of shape (expected_total, 4, 50) and labels is an int8 ndarray, but the planned interface specifies data as list[tuple[int,int,int]] (list of tuples of length n_channels) and labels as a plain list of int; the test validates what the implementation returns (w\"], \"roles\": {\"D1_2\": \"module\", \"D2_1\": \"module\"}, \"role_record\": {\"test\": {\"first_try\": 5, \"after_repair\": 1, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_data_generator.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"CODE_AUDIT test_fits_code [tests/test_data_generator.py > test_generate_dataset_shapes_and_dtypes]: The test asserts that data is an ndarray of shape (expected_total, 4, 50) and labels is an int8 ndarray, but the planned interface specifies data as list[tuple[int,int,int]] (list of tuples of length n_channels) and labels as a plain list of int; the test validates what the implementation returns (which itself deviates from the interface) rather than what the interface promises. Fix: Assert that data is a list of tuples of length n_channels with total length expected_total * n_time_steps, and that labels is a list of ints of the same total length. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT test_fits_code [tests/test_data_generator.py > test_anomalous_samples_differ_from_normal]: The test asserts that a_types is a per-timestep type label array (e.g., a_types[idx]=='point'), but the planned interface defines anomaly_locations as a list of tuples of flat indices (one tuple per anomalous sample); the test validates a different return structure than what the interface declares. Fix: Assert that anomaly_locations is a list of tuples whose length equals the number of anomalous samples, each tuple containing flat indices of anomalous timesteps for that sample. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 3, \"cycle_index\": 30, \"task_id\": \"D2_1\", \"target_node\": \"data_generator.py\"}",
+      "injected_rule": "When asserting the type, shape, and value conventions of a return value, derive every assertion from the interface's declared type annotations, return type, and docstring description, because the interface is the contract and the test must fail when the implementation deviates from it — never infer the expected structure from what the current implementation happens to produce."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "random_subspace_if.py"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluator.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "audit:swallowed_error",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_tester",
+      "category": "spec",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T16"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_3"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment_runner.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "random_subspace_if.py"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D1_4"
+    },
+    {
+      "cycle": 6,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "data_generator.py"
+    },
+    {
+      "cycle": 7,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "random_subspace_if.py"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_coder",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_3"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_5"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_1"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "plan_module",
+      "rule": "When two or more methods in the same module or across dependent modules produce or consume a shared numeric quantity, declare the convention for its direction once (in a docstring or constant that names the shared term) and verify that every declaration agrees, because contradictory direction conventions between a producer and its consumer lead to silently inverted results that are invisible until the experiment runs.",
+      "category": "critic",
+      "cycle": 2
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a numeric expression in a function body derives a tunable value (a blend weight, a threshold bound, a calibration percentile, a contamination fraction, a limit), trace whether that value is already declared in the parameters module or should be: if it is, import and read it by name; if it is not, expose it as a named constant in the parameters module rather than embedding the number as a literal. Never construct a hardcoded literal that duplicates or substitutes a parameter — compute derived quantities from the parameters that exist, so that changing a parameter always propagates through every expression that depends on it.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 7
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When you implement a method, verify that every parameter the docstring or interface describes as driving the computation is actually read and used in the method body to produce the described behaviour, because a parameter accepted but never referenced inside the method is a silent deviation from the planned logic that tests checking only interface conformance will not catch.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 8
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When designing a module whose functions transform or aggregate data before passing it to a consumer, trace the full data shape and semantic meaning from generation through consumption and verify at each step that the transformation preserves the axis or dimension the consumer relies on (e.g. collapsing a time axis must not be mistaken for collapsing the feature/channel axis); and when a module orchestrates multiple components, verify that their output conventions (label encodings, return-value ranges) are mutually consistent across all components before committing to the interface, because an inconsistency that is individually harmless becomes a silent integration bug only when the components are wired together.",
+      "category": "critic",
+      "cycle": 4
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When an anomaly-detection or classification module defines a predict method, derive its return-value convention from the shared interface that all sibling detectors must satisfy (checking their accepted interfaces for the label encoding each one uses) rather than from the convention of any single library or framework it may wrap, because a detector that follows a different label convention silently breaks every consumer that collects predictions in batch.",
+      "category": "critic",
+      "cycle": 6
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When asserting the type, shape, and value conventions of a return value, derive every assertion from the interface's declared type annotations, return type, and docstring description, because the interface is the contract and the test must fail when the implementation deviates from it — never infer the expected structure from what the current implementation happens to produce.",
+      "category": "audit:test_fits_code",
+      "cycle": 30
+    }
+  ]
+}
