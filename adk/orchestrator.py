@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 from typing import Any, Callable
 
@@ -47,6 +48,7 @@ from adk.orchestration.planning.stages import PlanStagesMixin
 from adk.orchestration.run.schedule import SchedulerMixin
 from adk.orchestration.run.author_edits import AuthorEditsMixin
 from adk.orchestration.run.author_requests import GUIDANCE_FILE, AuthorRequestsMixin
+from adk.orchestration.run.parallel import ParallelMixin, parallel_limit
 from adk.orchestration.run.pause import PauseMixin, clear_pause
 from adk.orchestration.building.spec_gate import SpecGateMixin
 from adk.orchestration.recovery.generations import RecoveryMixin
@@ -81,6 +83,7 @@ class NeuroSymbolicOrchestrator(
     AuthorFilesMixin,
     RedesignMixin,
     RoutingMixin,
+    ParallelMixin,
     PauseMixin,
     GatesMixin,
     PlanSpecMixin,
@@ -145,6 +148,9 @@ class NeuroSymbolicOrchestrator(
         self._critic_log: list[dict[str, Any]] = []
         self._critic_cursor: dict[str, int] = {}  # per planner: where in `_critic_log` its unlearned findings start
 
+        # At most `HARNESS_PARALLEL` model calls, and as many tasks written ahead, at once (§LXXXII).
+        self._call_slots, self._lanes = (threading.Semaphore(parallel_limit()) for _ in range(2))
+
     def _call_agent(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """The single seam through which every part of the orchestrator calls a model (tests patch `call_agent`). An
         agent made by a split reads only the inputs it was given (`inputs` in the registry, §LXXIII)."""
@@ -152,7 +158,7 @@ class NeuroSymbolicOrchestrator(
             kwargs.setdefault("provider", self.provider)
         if len(args) >= 2 and isinstance(args[1], dict):
             args = (args[0], self._inputs_of(Path(args[0]).stem, args[1]), *args[2:])
-        return call_agent(*args, **kwargs)
+        return self._answered(*args[:2], kwargs.get("model_tier"), lambda: call_agent(*args, **kwargs))
 
     def _inputs_of(self, agent: str, payload: dict[str, Any]) -> dict[str, Any]:
         """`payload` narrowed to the agent's declared `inputs`, plus what no task can do without."""
@@ -342,7 +348,8 @@ class NeuroSymbolicOrchestrator(
 
         builder_error_msg: str | None = None
         try:
-            self._execute_builder_step(task, model_tier=tier)
+            with self._with_answers_ahead(task):
+                self._execute_builder_step(task, model_tier=tier)
             self._refresh_experiment_after_code(node_id)
         except Exception as exc:
             builder_error_msg = texts.task_exception(t_id, node_id, node_file, exc)

@@ -9,8 +9,8 @@ export function runTitle(request: LaunchRequest): string {
   return request.resume ? `${q.resumed}: ${tasks}` : tasks
 }
 
-/** Its settings as short chips: provider, template, the author in the loop, where a resume starts from. */
+/** Its settings as short chips: provider, template, the author in the loop, the calls at once, where a resume starts from. */
 export function runChips(request: LaunchRequest): string[] {
   const resume = request.resume ? `${request.resume.source} ${request.resume.ref.slice(0, 7)}${request.resume.snapshot ? ` · ${request.resume.snapshot}` : ''}` : null
-  return [request.provider, request.template, request.askHuman ? labels.launch.queue.askHuman : null, resume].filter((c): c is string => Boolean(c))
+  return [request.provider, request.template, request.askHuman ? labels.launch.queue.askHuman : null, (request.parallel ?? 1) > 1 ? labels.launch.parallel.chip(request.parallel!) : null, resume].filter((c): c is string => Boolean(c))
 }

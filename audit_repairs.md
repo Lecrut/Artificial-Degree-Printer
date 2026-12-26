@@ -70,6 +70,8 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-12-26 | **Audyt przebiegu z 24.12: zgadywane formaty danych, hipoteza bez podstaw, literatura bez wyników → §LXXIX** | próbki danych autora dla planisty i kodu; „potwierdzona” tylko wobec zmierzonej bazy i wszystkich metryk; tabele wyników z cytowanych prac; kolejność i dublowanie sekcji; pojedyncze obce słowa | wdrożone; niesprawdzone na przebiegu z prawdziwym modelem |
 | 2026-12-26 | **Prace czytane w całości, nie z abstraktu (decyzja użytkownika) → §LXXX** | `background_researcher` czyta każdą pracę na temat (HTML/PDF z arXiv): metoda, ustalenia i słabe punkty z cytatami sprawdzanymi kodem; nieprzeczytana wypada z puli | wdrożone; niesprawdzone na przebiegu z prawdziwym modelem |
 | 2026-12-26 | **PDF: tekst na marginesach, nazwy zmiennych i puste wykresy (uwagi po rozmowie z promotorem) → §LXXXI** | skład mieści się w marginesach, a reszta wraca do pisarza z miejscem i milimetrami; numer rozdziału w linii tytułu; `LABELS` ze słowami dla metryk i metod; wykres sprawdzany przy zapisie; schematy układa kod | wdrożone; niesprawdzone na przebiegu z prawdziwym modelem |
+| 2026-12-26 | **Kilku agentów naraz (prośba użytkownika) → §LXXXII** | `--parallel 1-5`, suwak w viewerze; zadania bez blokad pisane z wyprzedzeniem w kopiach, główna pętla dalej po kolei; odrzucona odpowiedź pamiętana na wierzchołek | wdrożone; niesprawdzone z prawdziwym modelem, przepustowość proxy niezmierzona |
+| 2026-12-26 | **Przebieg na VM padł bez słowa → §LXXXIII** | proces zniknął na początku czytania prac; każda praca czytana w osobnym procesie, `faulthandler` w `main.py` | wdrożone; przyczyna: uszkodzona pamięć w bibliotece C (`double free`), najpewniej `lxml` w wątkach; niesprawdzone na VM |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -7449,3 +7451,44 @@ Model nie widzi, gdzie stawia pudełka w TikZ, więc linie szły przez pudełka 
 - **Rysuje kod** (`tools/building/diagram`): warstwy z góry na dół, kolejność o najmniejszej liczbie przecięć, dla długiej linii wolny pas obok pudełek, podpis linii w wolnym miejscu.
 - **`DIAGRAM_UNCLEAR`**: linie muszą się przeciąć, więcej niż 14 pudełek lub 8 warstw, nieczytelny zapis. `DIAGRAM_MISSING` rozdziału metody uznaje tylko ten zapis, nie własny TikZ.
 - **Więcej schematów:** `seed_writer` rysuje każdy proces, przepływ danych, protokół i podział podejść, a `thesis_reviewer` zgłasza proces opisany samym długim akapitem. Liczby schematów kod nie wymusza.
+
+# §LXXXII. Kilku agentów naraz (2026-12-26)
+
+## §LXXXII.1. Po co
+W przebiegu z 24.12 (1 h 55 min) model pracował 68 min, z tego pisarz 36. Rozdziały nie zależą od siebie w H, a były pisane jeden po drugim.
+
+## §LXXXII.2. Jak działa
+- **Wybór:** `main.py --parallel N` (1-5, `HARNESS_PARALLEL`), w viewerze suwak „Agenci naraz”. 1 = dawny przebieg szeregowy.
+- **Tylko zadania bez blokad:** o gotowości decyduje `readiness` z H. Przy wyborze 4 i trzech gotowych zadaniach pracuje trzech.
+- **Z wyprzedzeniem** (`orchestration/run/parallel.py`): gdy jedno zadanie trwa, pozostałe gotowe wykonuje ten sam krok budowania, każde na własnej kopii plików i stanu. Z kopii wracają tylko odpowiedzi modelu.
+- **Główna pętla idzie po kolei:** zapis plików, H, weryfikacja i naprawy mają jednego wykonawcę. Zadanie w swojej kolejce dostaje gotową odpowiedź tylko na dokładnie to samo pytanie. Jeśli dane zmieniły się po drodze, pyta od nowa. Wstrzymanie, wznowienie i awaria działają jak dotąd.
+- **Rozdział tylko obok rozdziału:** zadanie z kodem zmienia stałe i wyniki, które rozdziały cytują.
+- **Po ewolucji:** gdy agent dostał regułę, został podzielony albo autor dopowiedział temat, zadania pisane starym promptem są od razu odrzucane i pisane od nowa, znów równolegle (pole `evolved` w `TASKS_WRITTEN_AHEAD`). Zmiana innego agenta niczego nie przerywa.
+- **Odczyty obok siebie** (`_in_parallel`): czytanie prac, opis plików kodu, recenzja części pracy.
+
+## §LXXXII.3. Znalezione przy okazji
+Odrzucona odpowiedź była pamiętana na plik `thesis.md`, więc sekcja 2.4 dostała odrzucony tekst sekcji 2.3 (24.12). Teraz pamiętana jest na wierzchołek.
+
+## §LXXXII.4. Sprawdzone
+- Ta sama praca przy 1 i 3 agentach: identyczne pliki, stany, kolejność zadań i liczba wywołań.
+- Cały zestaw testów przy 1 i przy 4 agentach: 1052 z 1052.
+- Atrapa odpowiadająca po 3 s: rozdziały 33 s → 14 s (3) → 8 s (5), cały przebieg 143 → 118 → 112 s.
+
+## §LXXXII.5. Otwarte
+- Ile zapytań naraz obsługuje cabbage: `python proxy_test.py` (tokeny na sekundę dla 1-5 klientów). Jeśli proxy kolejkuje, wybór większy niż 1 nic nie daje.
+- Rozdziały pisane naraz nie widzą swoich nagłówków, więc mogą się częściej powtarzać; wyłapuje to recenzent.
+- Naprawy idą po kolei, więc zysk maleje, gdy jest ich dużo.
+
+# §LXXXIII. Przebieg na VM padł bez słowa (2026-12-26)
+
+## §LXXXIII.1. Co widać w logach (`ad1dc8d`)
+- 106 wywołań modelu, wszystkie udane: audyt projektu autora i przegląd literatury. Ostatnie skończyło się o 20:20:34.
+- `RUN_END CRASHED` o 20:20:35 dopisał viewer, bez kodu wyjścia. Harness sam zapisuje koniec przy wyjątku Pythona, więc proces dostał sygnał (błąd biblioteki w C, brak pamięci albo zabicie z zewnątrz).
+- Następny krok to czytanie prac w całości (§LXXX), po raz pierwszy na VM.
+
+## §LXXXIII.2. Przyczyna
+Konsola z VM kończy się na `double free or corruption (out)`: biblioteka w C uszkodziła pamięć i glibc przerwał proces. Pamięci nie brakowało (15 GB, w jądrze brak OOM). W tym kroku strony parsuje `lxml` (C) w czterech wątkach, więc to główny podejrzany. Na Windowsie nie padł (ok. 1500 prac), a śladu stosu z VM nie ma, więc winna biblioteka nie jest udowodniona.
+
+## §LXXXIII.3. Wdrożone
+- **Każda praca w osobnym procesie** (`paper_text._read_apart`, limit 120 s): śmierć procesu kosztuje tę pracę, nie przebieg, a konsola pokazuje, która to praca i dlaczego. 20 prac tego przebiegu: 4 s, wszystkie przeczytane.
+- **`faulthandler` w `main.py`:** błąd biblioteki w C zostawia stos w konsoli.

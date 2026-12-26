@@ -189,19 +189,20 @@ class BuildingMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
 
-    def _execute_builder_step(self, task: dict[str, Any], model_tier: str) -> dict[str, Any]:
-        """Invoke Layer 2 builder agent and apply deterministic Python AST / doc tools."""
+    def _builder_of(self, task: dict[str, Any]) -> tuple[str, Path]:
+        """The active agent that builds `task` and its prompt file."""
         registry = read_json_state(self.registry_path).get("agents", {})
         agent_id = self._resolve_active_agent(
             task.get("assigned_agent"), fallback="seed_coder", role=self._task_role(task),
             mode="repair" if task.get("repair_of") else "write",
         )
-        task["assigned_agent"] = agent_id
+        agent_md = self.adk_root / registry.get(agent_id, {}).get("path", f"agents/building/{agent_id}.md")
+        return agent_id, agent_md if agent_md.exists() else self.adk_root / "agents" / "building" / "seed_coder.md"
 
-        agent_meta = registry.get(agent_id, {})
-        agent_md = self.adk_root / agent_meta.get("path", f"agents/building/{agent_id}.md")
-        if not agent_md.exists():
-            agent_md = self.adk_root / "agents" / "building" / "seed_coder.md"
+    def _execute_builder_step(self, task: dict[str, Any], model_tier: str) -> dict[str, Any]:
+        """Invoke Layer 2 builder agent and apply deterministic Python AST / doc tools."""
+        agent_id, agent_md = self._builder_of(task)
+        task["assigned_agent"] = agent_id
 
         node_id, node_path = self._resolve_target_node(task.get("target_node") or THESIS_FILE, task=task, fallback=THESIS_FILE)
         task["target_node"] = node_id
@@ -251,8 +252,9 @@ class BuildingMixin:
                 builder_payload["failing_tests"] = failing
 
         rejected_outputs = self.__dict__.setdefault("_last_rejected_outputs", {})
-        if node_path in rejected_outputs and not task.get("stuck"):  # stuck: a new approach, not the old answer (§LXXIII.3)
-            builder_payload["previous_rejected_answer"] = rejected_outputs[node_path]
+        # Per vertex, not per file: chapter 2.4 was given the rejected answer of 2.3 (24.12, §LXXXII).
+        if node_id in rejected_outputs and not task.get("stuck"):  # stuck: a new approach, not the old answer (§LXXIII.3)
+            builder_payload["previous_rejected_answer"] = rejected_outputs[node_id]
         if task.get("interface_sides"):
             builder_payload["interface_sides"] = task["interface_sides"]
 
@@ -413,14 +415,14 @@ class BuildingMixin:
                 h = self._project_h()
                 self._remember_verdict(h.owner_of(node_path) if h is not None else None, task.get("task_id"), [f"ANSWER_REJECTED: {exc2}"])
                 self._count_rejected_write(node_path, str(exc2))
-                rejected_outputs[node_path] = {
+                rejected_outputs[task["target_node"]] = {
                     "error": str(exc2),
                     "output": _rejected_output(llm_res.get("output", {}), _is_document(node_path)),
                 }
                 raise
-            rejected_outputs.pop(node_path, None)
+            rejected_outputs.pop(task["target_node"], None)
         else:
-            rejected_outputs.pop(node_path, None)
+            rejected_outputs.pop(task["target_node"], None)
         return llm_res
 
     def _done_when(self, node_path: str, payload: dict[str, Any]) -> list[str]:

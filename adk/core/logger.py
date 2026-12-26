@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -43,10 +44,16 @@ class HarnessProcessLogger:
         self.trace_jsonl_path = self.log_dir / "agent_trace.jsonl"
         self.events_path = self.log_dir / "events.jsonl"
 
+        self._writing = threading.Lock()  # agents may work side by side (§LXXXII)
+
         if verbose_console is None:
             self.verbose_console = os.environ.get("HARNESS_VERBOSE_CONSOLE", "0") == "1"
         else:
             self.verbose_console = verbose_console
+
+    def _append(self, path: Path, text: str) -> None:
+        with self._writing, path.open("a", encoding="utf-8") as f:
+            f.write(text)
 
     def log_step(self, layer: str, event: str, details: dict[str, Any] | str | None = None) -> None:
         """Log a high-level orchestrator or deterministic tool step."""
@@ -57,8 +64,7 @@ class HarnessProcessLogger:
             else (str(details) if details is not None else "")
         )
         entry = f"\n[{ts}] [{layer}] {event}\n" + (f"{details_str}\n" if details_str else "")
-        with self.text_log_path.open("a", encoding="utf-8") as f:
-            f.write(entry)
+        self._append(self.text_log_path, entry)
 
         if self.verbose_console:
             _console(f"[{layer}] {event}")
@@ -68,13 +74,11 @@ class HarnessProcessLogger:
         states, verdicts with their culprit, rejections, model calls). `harness_process.log` had no verdict at
         all — every analysis reconstructed outcomes indirectly (Audit VI §VII.10 T3)."""
         record = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": event, **fields}
-        with self.events_path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        self._append(self.events_path, json.dumps(record, ensure_ascii=False, default=str) + "\n")
 
     def log_trace(self, record: dict[str, Any]) -> None:
         """One record of an agent call in `agent_trace.jsonl` (phase: request, answer or error)."""
-        with self.trace_jsonl_path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        self._append(self.trace_jsonl_path, json.dumps(record, ensure_ascii=False, default=str) + "\n")
 
     def log_agent_exchange(
         self,
@@ -120,8 +124,7 @@ class HarnessProcessLogger:
             f"{raw_response.strip()}\n"
             f"{'=' * 80}\n"
         )
-        with self.text_log_path.open("a", encoding="utf-8") as f:
-            f.write(readable_block)
+        self._append(self.text_log_path, readable_block)
 
         if self.verbose_console:
             _console(

@@ -6,9 +6,13 @@ quote in the text, so whatever a reader says of a paper stands on a passage that
 from __future__ import annotations
 
 import io
+import json
 import re
+import subprocess
+import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 from lxml import html
@@ -23,6 +27,8 @@ MIN_CHARS = 5_000  # less is no paper: a stub page, a PDF of scans
 QUOTE_WORDS = 5  # a shorter quote is found anywhere
 _FETCH_WORKERS = 4
 _TIMEOUT_S = 30.0
+_PAPER_LIMIT_S = 120  # one paper, fetched and read
+_REPO = Path(__file__).resolve().parents[3]
 _MAX_BYTES = 30_000_000
 _PDF_PAGES = 60
 _REFERENCES = re.compile(r"^\W*(?:\d+\W+)?(?:references|bibliography)\s*$", re.IGNORECASE | re.MULTILINE)
@@ -78,11 +84,27 @@ def _read(eprint: str) -> tuple[str, list[dict[str, Any]]]:
     return (_shortened(text), tables) if len(text) >= MIN_CHARS else ("", tables)
 
 
+def _read_apart(eprint: str) -> tuple[str, list[dict[str, Any]]]:
+    """`_read` in a process of its own: a paper that brings the parser down (or eats the memory) costs that paper, not the
+    run. 26.12 on the VM: the run died without a word, one second into the reading of its papers (§LXXXIII)."""
+    command = [sys.executable, "-X", "faulthandler", "-m", "adk.tools.building.paper_text", eprint]
+    try:
+        done = subprocess.run(command, cwd=_REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=_PAPER_LIMIT_S)
+        if done.returncode == 0:
+            text, tables = json.loads(done.stdout)
+            return text, tables
+        why = f"kod {done.returncode}: {done.stderr.strip()[-600:]}"
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        why = f"{type(exc).__name__}: {exc}"
+    print(f"  [CZYTANIE PRAC] arXiv {eprint} nieprzeczytany, {why}", flush=True)
+    return "", []
+
+
 def full_texts(papers: list[dict[str, Any]]) -> dict[str, tuple[str, list[dict[str, Any]]]]:
     """key -> (text, tables) of those of `papers` that arXiv let us read."""
     wanted = [p for p in papers if p.get("eprint")]
     with ThreadPoolExecutor(_FETCH_WORKERS) as pool:
-        read = dict(zip((str(p["key"]) for p in wanted), pool.map(lambda p: _read(str(p["eprint"])), wanted), strict=True))
+        read = dict(zip((str(p["key"]) for p in wanted), pool.map(lambda p: _read_apart(str(p["eprint"])), wanted), strict=True))
     return {key: found for key, found in read.items() if found[0]}
 
 
@@ -93,3 +115,7 @@ def located(quote: Any, text: str) -> str:
         return ""
     found = re.search(r"(?<!\w)" + r"\W+".join(map(re.escape, words)) + r"(?!\w)\s?[%×]?", text, re.IGNORECASE)
     return re.sub(r"\s+", " ", found.group(0)).strip() if found else ""
+
+
+if __name__ == "__main__":
+    print(json.dumps(_read(sys.argv[1])))

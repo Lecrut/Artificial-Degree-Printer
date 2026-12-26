@@ -4,7 +4,7 @@ import type { LaunchProvider } from '#shared/types/live'
 import type { RunEvent } from '#shared/types/run'
 import { EXPERIMENT_NAME } from '#shared/utils/experiment'
 import { taskKey } from '#shared/utils/launch'
-import { runProvider } from '#shared/utils/live'
+import { runParallel, runProvider } from '#shared/utils/live'
 import { labels } from '~/utils/labels'
 
 // A run stopped before its end (the author left, the process died): finish it from where it stopped, through the queue.
@@ -25,7 +25,7 @@ async function finishRun() {
   const used = runProvider(props.events) as LaunchProvider | null
   const provider = used && allowed.includes(used) ? used : fallback
   const target = key.value ? { tasks: [key.value] } : { tasks: [], experiment: experiment.value }
-  sent.value = await finish({ ...target, provider, template: null, askHuman: false })
+  sent.value = await finish({ ...target, provider, template: null, askHuman: false, parallel: runParallel(props.events) })
   busy.value = false
 }
 </script>

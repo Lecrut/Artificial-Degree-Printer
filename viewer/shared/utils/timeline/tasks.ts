@@ -33,6 +33,12 @@ const start: Handler = (b, e) => {
   b.openTask = entry
 }
 
+// The calls of a task written ahead (§LXXXII) come before its `TASK_START`: its entry is there from now on, else they
+// would count for the task that runs beside it.
+const writtenAhead: Handler = (b, e) => {
+  for (const id of list(e, 'tasks')) taskEntry(b, id, e.ts).subtitle ||= 'pisane z wyprzedzeniem'
+}
+
 const waiting: Handler = (b, e) => {
   const entry = taskEntry(b, str(e, 'task_id'), e.ts)
   attempt(entry, { ts: e.ts, kind: 'note', status: 'waiting', text: `czeka: ${list(e, 'reasons').join('; ')}` })
@@ -79,6 +85,7 @@ const overflow: Handler = (b, e) => attempt(b.entries.findLast(x => x.steps?.inc
 export const taskHandlers: Record<string, Handler> = {
   TASK_WAITING: waiting,
   TASK_REQUEUED: requeued,
+  TASKS_WRITTEN_AHEAD: writtenAhead,
   TASK_START: start,
   VERDICT: verdict,
   TASK_DONE: finish('ok'),
@@ -87,6 +94,7 @@ export const taskHandlers: Record<string, Handler> = {
   LLM_CALL_START: llmCall,
   LLM_CALL_END: llmCall,
   CONTEXT_OVERFLOW: overflow,
+  ANSWERS_AHEAD_USED: note('info', 'note', e => `z wyprzedzenia: ${num(e, 'used')} z ${num(e, 'asked')} odpowiedzi użyte`),
   ANSWER_CUT_OFF: note('fail', 'rejected', e => `odpowiedź ucięta na limicie modelu (${num(e, 'chars')} znaków)`),
   BUILDER_ANSWER_REJECTED: note('fail', 'rejected', e => `odpowiedź odrzucona: ${lastLine(str(e, 'error')).slice(0, 300)}`),
   SPEC_WRITE_REJECTED: note('fail', 'rejected', e => `zapis odrzucony: ${[...list(e, 'violations'), ...list(e, 'refusals')][0] ?? ''}`),

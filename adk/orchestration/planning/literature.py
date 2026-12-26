@@ -201,7 +201,8 @@ class LiteratureStageMixin:
         read: list[dict[str, Any]] = []
         state: list[dict[str, Any]] = []
         dropped = 0
-        for entry in (e for e in entries if e["key"] in found):
+
+        def read_one(entry: dict[str, Any]) -> tuple[dict[str, Any], int]:
             text, tables = found[entry["key"]]
             card = cards[entry["key"]]
             payload: dict[str, Any] = {
@@ -212,7 +213,12 @@ class LiteratureStageMixin:
             notes, invented = reading_of(self._literature_answer(reader, payload), text)
             if not notes["findings"]:  # nothing of the answer stands on the paper: once more, told which quotes are not in it
                 notes, invented = reading_of(self._literature_answer(reader, {**payload, "feedback": texts.quotes_not_found(invented)}), text)
-            dropped += len(invented)
+            return notes, len(invented)
+
+        with_text = [e for e in entries if e["key"] in found]
+        for entry, (notes, invented) in zip(with_text, self._in_parallel(read_one, with_text)):
+            tables, card = found[entry["key"]][1], cards[entry["key"]]
+            dropped += invented
             if not notes["findings"]:
                 continue
             card, reported = _read_card({**card, **({"tables": tables} if tables else {})}, notes)

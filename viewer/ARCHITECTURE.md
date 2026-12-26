@@ -99,7 +99,7 @@ Commity historii: `git log --format=%H%x09%aI%x09%s -- adk/workspace/benchmarks`
 | `GET /api/launch/queue` | `RunQueueState` (`current`, `items`, `paused`, `finished`) |
 | `POST /api/launch/queue` | jak `POST /api/launch` → projekt na koniec kolejki (start od razu, gdy nic nie biegnie i kolejka nie jest wstrzymana) |
 | `PATCH /api/launch/queue` | `{ id, move: -1 \| 1 }`, `{ id, remove: true }`, `{ paused }`, `{ clearFinished: true }` |
-| `POST /api/launch` (cd.) | `askHuman: true` dodaje `--ask-human`; `thesis: { name, title, topic, document }` zamiast zadań = własna praca: zapis `experiment.json` (istniejąca nazwa = 409) i `main.py --experiment <name>` (§9c) |
+| `POST /api/launch` (cd.) | `parallel` (1-5, inaczej 400) dodaje `--parallel N`; `askHuman: true` dodaje `--ask-human`; `thesis: { name, title, topic, document }` zamiast zadań = własna praca: zapis `experiment.json` (istniejąca nazwa = 409) i `main.py --experiment <name>` (§9c) |
 | `GET /api/experiments/examples` | `ExperimentExample[]` z `main.py --list-examples` (tematy benchmarków; czytane raz) |
 | `GET /api/live/question` | `LiveQuestion` (`task` + `HumanQuestion` z `state/hitl_question.json` bieżącego przebiegu) albo `null` (brak pytania lub odpowiedź już zapisana) |
 | `POST /api/live/answer` | `{ task, id, choice }` → `state/hitl_answer.json`; 409, gdy to pytanie już nie czeka albo opcji nie ma na liście |
@@ -161,6 +161,8 @@ Zasady:
 
 - **Na żywo**: SSE `/api/live/stream` — serwer obserwuje pliki piaskownicy (odczyt przyrostowy `events.jsonl` od ostatniego offsetu, `shared/utils/events.ts::logChunk`; log zapisany od nowa — to samo zadanie uruchomione ponownie albo wznowione, rozpoznane po krótszym pliku lub innej pierwszej linii — wysyła `run` i strona zaczyna od zera, zamiast trzymać stary `RUN_END`; oraz znaczniki zmian hipergrafu/kolejki i `agent_trace.jsonl`), wysyła nowe `RunEvent`, stan hipergrafu/kolejki oraz sygnał `trace` dla nowych wywołań agentów. Klient: `useLiveRun()` aktualizuje `events`, `hypergraph`, `queue` i `traceStamp`, dzięki czemu oś czasu, hipergraf i zakładka **Agenci** (lista wywołań, rozwinięty podgląd i otwarte okno szczegółów) odświeżają się na żywo. Dodatkowo tablica zadań (`v-row` z kolumnami: czeka / w toku / gotowe / padło / odłożone) i karta „Teraz” (otwarty `LLM_CALL_START`: agent, zadanie, model, sekundy).
 - **Uruchom**: formularz (`v-select` zadania 01–04 / cały pakiet, dostawca `mock`/`ollama`/`google`, szablon), Start/Stop, konsola (`v-sheet` z ostatnimi liniami). Serwer: jeden proces naraz (`child_process.spawn` z `.venv` Pythonem, `cwd` = korzeń repo), status w pamięci, `.env` nietykany (dostawca tylko flagą).
+
+- **Agenci naraz:** `LaunchParallelSlider` (1-5) w formularzu i w oknie wznowienia; „Dokończ” bierze liczbę z ostatniego `TASKS_WRITTEN_AHEAD` (`runParallel`). Karta „Teraz” pokazuje wszystkie otwarte wywołania (`openCalls`), a na osi czasu wywołania pisane z wyprzedzeniem należą do swojego zadania.
 
 ## 9c. Własna praca i człowiek w pętli
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import json
 import os
 from pathlib import Path
@@ -157,6 +158,7 @@ def run_scenario(
 
 
 def main() -> None:
+    faulthandler.enable()  # a crash of a C library leaves its stack on the console (26.12: a run died without a word)
     survive_lost_console()  # a viewer reload must not kill the run at its next print
     parser = argparse.ArgumentParser(
         description="Neuro-Symbolic Harness (ADK) - Launcher 3 scenariuszy testowych"
@@ -237,6 +239,13 @@ def main() -> None:
         "czekają na odpowiedź w viewerze (Na żywo).",
     )
     parser.add_argument(
+        "--parallel",
+        type=int,
+        choices=range(1, 6),
+        default=None,
+        help="Ile zapytań do modelu naraz (1-5, domyślnie 1 albo HARNESS_PARALLEL): zadania, których nic nie blokuje, piszą się równolegle.",
+    )
+    parser.add_argument(
         "--list-examples",
         action="store_true",
         help="Wypisz tematy zadań benchmarkowych jako JSON (przykłady w formularzu eksperymentu w viewerze).",
@@ -261,6 +270,8 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    if args.parallel is not None:
+        os.environ["HARNESS_PARALLEL"] = str(args.parallel)
     if args.verbose_llm:
         os.environ["HARNESS_VERBOSE_PROMPTS"] = "1"
         os.environ["HARNESS_VERBOSE_CONSOLE"] = "1"
