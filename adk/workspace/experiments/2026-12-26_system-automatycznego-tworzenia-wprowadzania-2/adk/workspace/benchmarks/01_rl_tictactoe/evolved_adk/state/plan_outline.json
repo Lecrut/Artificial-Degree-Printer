@@ -1,0 +1,268 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Holds all research parameters including hyperparameter factor levels for the sensitivity sweep, smoke overrides, training configuration, and constants used throughout the experiment.",
+      "depends_on": [],
+      "provides": [
+        "LEARNING_RATES_LEVELS = [0.05, 0.1, 0.3, 0.5, 0.8]",
+        "EPSILONS_LEVELS = [0.05, 0.1, 0.3, 0.5]",
+        "GAMMAS_LEVELS = [0.9, 0.95, 0.99]",
+        "N_EPISODES = 10000",
+        "N_SEEDS = 5",
+        "N_EVAL_GAMES = 200",
+        "SEED_BASE = 42",
+        "SMOKE_OVERRIDES = dict",
+        "N_EVAL_EPISODES = 100",
+        "TRAINING_STEPS = 2000"
+      ]
+    },
+    {
+      "file": "tic_tac_toe.py",
+      "purpose": "Implements the tic-tac-toe game environment as a Gymnasium-compatible class providing reset, step, and rendering with deterministic opponent (random-move player) for evaluation.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "TicTacToeEnv",
+        "TicTacToeEnv.reset(seed) -> tuple",
+        "TicTacToeEnv.step(action) -> tuple",
+        "TicTacToeEnv.n_actions -> int",
+        "RandomOpponent",
+        "RandomOpponent.get_action(observation) -> int"
+      ]
+    },
+    {
+      "file": "q_learning_agent.py",
+      "purpose": "Implements the tabular Q-Learning agent with epsilon-greedy exploration, configurable learning rate, discount factor, and epsilon parameter, supporting both training and greedy evaluation modes.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "QLearningAgent",
+        "QLearningAgent.reset() -> None",
+        "QLearningAgent.select_action(state, valid_actions) -> int",
+        "QLearningAgent.update(state, action, reward, next_state, done) -> None",
+        "QLearningAgent.greedy_policy(state, valid_actions) -> int",
+        "QLearningAgent.greedy_policy_fn() -> callable",
+        "QLearningAgent.q_table -> dict"
+      ]
+    },
+    {
+      "file": "baseline_agent.py",
+      "purpose": "Implements the RandomizedQ baseline from miskaladinc2026reversedq — Q-Learning with uniform-random exploration (ε=1), reproducing the paper's unmodified exploration strategy as the reference method.",
+      "depends_on": [],
+      "provides": [
+        "RandomizedQAgent",
+        "RandomizedQAgent.reset() -> None",
+        "RandomizedQAgent.select_action(state, valid_actions) -> int",
+        "RandomizedQAgent.greedy_policy(state, valid_actions) -> int",
+        "RandomizedQAgent.greedy_policy_fn() -> callable",
+        "RandomizedQAgent.update(state, action, reward, next_state, done) -> None",
+        "RandomizedQAgent.q_table -> dict"
+      ]
+    },
+    {
+      "file": "trainer.py",
+      "purpose": "Orchestrates the training loop connecting environment, agent, and opponent; runs multiple episodes with configurable hyperparameters and returns cumulative reward history and learned policy.",
+      "depends_on": [
+        "parameters.py",
+        "tic_tac_toe.py",
+        "q_learning_agent.py"
+      ],
+      "provides": [
+        "train_agent(env, agent, opponent, n_episodes, seed) -> tuple",
+        "train_single_config(learning_rate, epsilon, gamma, n_episodes, seed) -> tuple"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Evaluates trained agents by running games against the random opponent and computing win rate, draw rate, and loss rate metrics across evaluation games.",
+      "depends_on": [
+        "parameters.py",
+        "tic_tac_toe.py"
+      ],
+      "provides": [
+        "evaluate_agent(env, policy_fn, opponent, n_games, seed) -> dict",
+        "evaluate_batch(results_list, env, opponent, n_games, seed) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Entrypoint that sweeps the full hyperparameter grid over learning rate, epsilon, and gamma factors, trains and evaluates both the proposed Q-Learning agent and the RandomizedQ baseline for each configuration across multiple seeds, and writes results.csv.",
+      "depends_on": [
+        "parameters.py",
+        "tic_tac_toe.py",
+        "q_learning_agent.py",
+        "baseline_agent.py",
+        "trainer.py",
+        "evaluator.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and generates publication-quality figures: win-rate heatmaps over hyperparameter grid, learning curves, and baseline comparison plots saved into figures/.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "Uczenie ze wzmocnieniem (Q-Learning) w grach skończonych na przykładzie gry w kółko i krzyżyk",
+    "thesis_statement": "Tezą pracy jest, że tabelaryczny agent Q-Learning potrafi nauczyć się efektywnie grać w kółko i krzyżyk przeciwko losowemu przeciwnikowi, osiągając co najmniej 90% wygranych gier po odpowiednim treningu, a jakość tej gry jest wrażliwa na parametry hiperparametrów α, ε i γ. Kryterium sukcesu: przy optymalnej konfiguracji parametrów (α ∈ 0.1–0.3, ε ∈ 0.05–0.1, γ ≥ 0.95) agent osiąga średni win-rate ≥ 90% w 200 grach ewaluacyjnych, istotnie przewyższając baseline RandomizedQ.",
+    "baseline_comparison": "RandomizedQ (miskaladinc2026reversedq) — standardowy Q-Learning z eksploracją o jednolicie losowej strategii (ε=1), aktualizacją w kolejności epizodycznej, bez modyfikacji eksploracji ani kolejności aktualizacji; porównywany z proposal-agentem Q-Learning na tych samych grach ewaluacyjnych i tych samych metrykach (win-rate, draw-rate, loss-rate).",
+    "baseline_source": "miskaladinc2026reversedq",
+    "parameters": "parameters.py",
+    "metrics": [
+      "win_rate",
+      "draw_rate",
+      "loss_rate"
+    ],
+    "hypothesis": {
+      "method": "q_learning",
+      "baseline": "randomized_q",
+      "metric": "win_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Prezentacja problemu uczenia ze wzmocnieniem w grach skończonych, sformułowanie tezy badawczej, celów pracy i zakresu zastosowań.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie uczenia ze wzmocnieniem we współczesnej informatyce, gry jako pola badawczego, wybór gry w kółko i krzyżyk jako prostego środowiska testowego."
+          },
+          {
+            "title": "Cel i teza pracy",
+            "focus": "Sformułowanie tezy o możliwości nauczenia się efektywnej gry przez Q-Learning, kryterium sukcesu i główny cel eksperymentalny."
+          },
+          {
+            "title": "Zakres i ograniczenia",
+            "focus": "Okrelenie zakresu pracy: gry skończone z pełnym widzeniem stanu, tabelaryczny Q-Learning, brak funkcji aproksymującej, porównanie z RandomizedQ."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i ich wzajemnych relacji."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Podstawy teoretyczne uczenia ze wzmocnieniem",
+        "focus": "Przegląd pojęć i metod uczenia ze wzmocnieniem istotnych dla pracy: Markov Decision Processes, Q-Learning, eksploracja i eksploatacja.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Procesy decyzyjne Markova",
+            "focus": "Definicja MDP: stany, akcje, funkcja nagrody, transition probability; reprezentacja skończonych gier jako MDP."
+          },
+          {
+            "title": "Q-Learning — algorytm i teoria",
+            "focus": "Równanie aktualizacji Q, warunek zbieżności, interpretacja offline vs. online, tabelaryczna reprezentacja Q-tablicy."
+          },
+          {
+            "title": "Eksploracja i eksploatacja",
+            "focus": "Strategia epsilon-greedy, kompromis między eksploracją a eksploatacją, wpływ parametru epsilon na zbieżność."
+          },
+          {
+            "title": "Przegląd literatury przedmiotu",
+            "focus": "Charakterystyka wybranych prac: miskaladinc2026reversedq (RandomizedQ i modyfikacje), vp2021finite (finite horizon), lee2020periodic, sester2024qlearning — ich wkład i ograniczenia w kontekście gry w kółko i krzyżyk."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka i implementacja",
+        "focus": "Opis zaproponowanej metody: środowisko gry, architektura agenta Q-Learning, procedura treningowa i ewaluacyjna oraz narzędzia implementacyjne.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Środowisko gry w kółko i krzyżyk",
+            "focus": "Implementacja środowiska jako MDP: definicja stanu (plansza 3×3), przestrzeni akcji, funkcji nagrody i warunku zakończenia epizodu."
+          },
+          {
+            "title": "Agent Q-Learning",
+            "focus": "Architektura tabelarycznego agenta: struktura Q-tablicy, inicjalizacja, aktualizacja, strategia epsilon-greedy, tryby treningowy i ewaluacyjny."
+          },
+          {
+            "title": "RandomizedQ — rozwiązanie bazowe",
+            "focus": "Implementacja baseline'u RandomizedQ z miskaladinc2026reversedq (Q-Learning z ε=1, standardowa kolejność epizodyczna), jego rola w eksperymencie i uzasadnienie wyboru jako punktu odniesienia."
+          },
+          {
+            "title": "Procedura treningowa",
+            "focus": "Pętla treningowa: iteracje epizodów, zapis historii nagród, synchronizacja ze środowiskiem, obsługa wielu ziaren losowości."
+          },
+          {
+            "title": "Procedura ewaluacyjna",
+            "focus": "Protokół ewaluacji: liczba gier, gracze, metryki (win-rate, draw-rate, loss-rate), powtarzalność dzięki ziarnom."
+          },
+          {
+            "title": "Użyte narzędzia i biblioteki",
+            "focus": "Python, Gymnasium, NumPy, Pandas — uzasadnienie wyboru i rola w projekcie."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Eksperyment i wyniki",
+        "focus": "Prezentacja protokołu eksperymentalnego, skanu przestrzeni hiperparametrów oraz uzyskanych wyników zilustrowanych wykresami.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Protokół eksperymentalny",
+            "focus": "Siatka hiperparametrów (α, ε, γ), liczba epizodów treningowych, liczba ziaren, procedura powtórzeń i agregacji wyników."
+          },
+          {
+            "title": "Wyniki — wpływ współczynnika uczenia α",
+            "focus": "Analiza win-rate w zależności od α przy pozostałych parametrach na stałych wartościach, wykresy i interpretacja."
+          },
+          {
+            "title": "Wyniki — wpływ eksploracji ε",
+            "focus": "Analiza win-rate w zależności od ε, identyfikacja optymalnego zakresu eksploracji, wykresy."
+          },
+          {
+            "title": "Wyniki — wpływ dyskontowania γ",
+            "focus": "Analiza win-rate w zależności od γ, wpływ horyzontu dyskontowego na jakość uczenia."
+          },
+          {
+            "title": "Porównanie z RandomizedQ",
+            "focus": "Zestawienie win-rate agenta Q-Learning (optymalna konfiguracja) z RandomizedQ, statystyki, wykresy porównawcze."
+          },
+          {
+            "title": "Czas uczenia i stabilność",
+            "focus": "Analiza zbieżności, krzywe uczenia, wrażliwość na ziarno losowości, rozrzut wyników między powtórzeniami."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i perspektywy",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia badania i kierunku dalszych prac.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Weryfikacja tezy",
+            "focus": "Odpowiedź na postawioną tezę badawczą na podstawie uzyskanych wyników, potwierdzenie lub obalenie."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Ograniczenia tabelarycznego Q-Learningu, rozmiar planszy, jednowymiarowa przestrzeń stanów, brak self-play."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Możliwe rozszerzenia: większe plansze, sieci neuronowe do aproksymacji Q, algorytm SARSA, self-play, głębokie uczenie ze wzmocnieniem."
+          }
+        ]
+      }
+    ]
+  }
+}

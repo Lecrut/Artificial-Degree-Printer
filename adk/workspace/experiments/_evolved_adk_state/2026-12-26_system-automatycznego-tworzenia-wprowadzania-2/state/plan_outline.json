@@ -1,0 +1,193 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Holds all research parameters: the workspace-relative path to the author's result log file, agent-to-phase mapping, model tier names, percentile levels for distribution analysis, minimum calls threshold per phase, display labels for tables and figures, declared metric names, hypothesis method/baseline names, and smoke overrides.",
+      "depends_on": [],
+      "provides": [
+        "LOG_FILES",
+        "AGENT_PHASE_MAP",
+        "TIER_NAMES",
+        "PERCENTILE_LEVELS",
+        "MIN_CALLS_PER_PHASE",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "DECLARED_METRICS",
+        "HYPOTHESIS_METHOD",
+        "BASELINE_METHOD"
+      ]
+    },
+    {
+      "file": "load_logs.py",
+      "purpose": "Load all LLM interaction records from the author's existing log file listed in LOG_FILES from parameters.py, skipping non-existent paths, into a single pandas DataFrame with extracted fields (elapsed_ms, agent, model_tier, model_name, provider, phase), and return the DataFrame plus a count of source files that yielded records.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "load_all_interactions() -> dict"
+      ]
+    },
+    {
+      "file": "analyze.py",
+      "purpose": "Compute all research metrics from loaded log data: classify each LLM call into a pipeline phase, compute median and percentile latencies per phase, count calls per phase, compute total wall-clock time per phase, and compute tier-level latency statistics (median, count) for LRM vs SML.",
+      "depends_on": [
+        "load_logs.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "compute_all_metrics(interactions: dict) -> list"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Entrypoint that loads existing logs, computes all metrics via compute_all_metrics, ensures every level declared in PERCENTILE_LEVELS produces rows with setting='percentile=LEVEL' in results.csv, ensures hypothesis method and baseline method rows exist with only DECLARED_METRICS, passes through setting labels from compute_all_metrics without overwriting them, and writes results.csv.",
+      "depends_on": [
+        "load_logs.py",
+        "analyze.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv and produce matplotlib figures: box-plot of elapsed_ms distribution per phase, bar chart of call counts per phase, bar chart of total wall-clock time per phase, and tier comparison chart (LRM vs SML median latency).",
+      "depends_on": [],
+      "provides": [
+        "draw_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:draw_figures",
+  "academic_blueprint": {
+    "thesis_title": "Analiza rozkładu opóźnień wywołań LLM w wieloetapowym pipeline'u neuro-symbolicznym na podstawie logów wykonania harnessu ADK",
+    "thesis_statement": "System wieloetapowego pipeline'u neuro-symbolicznego ADK charakteryzuje się istotnie odmiennym rozkładem opóźnień między fazami (planowanie, budowanie, weryfikacja, naprawa) — fazy weryfikacji i naprawcze generują dłuższe i bardziej zróżnicowane czasy wywołań LLM niż fazy planowania i budowania, a tier LRM wykazuje dłuższy median czas na wywołanie w porównaniu z tierem SML. Kryterium sukcesu: mierzalna różnica median opóźnienia między fazami weryfikacji/naprawczych a planowaniem/budowaniem w istniejących logach oraz statystycznie wyróżnialna różnica między tierami LRM i SML.",
+    "baseline_comparison": "Wewnętrzna porównanie faz pipeline'u: fazy planowania i budowania pełnią rolę punktu odniesienia (baseline) dla faz weryfikacji i naprawczych; dodatkowo porównanie tierów modelowych LRM vs SML",
+    "baseline_source": "none: the compared methods are the ones measured in the existing results",
+    "parameters": "parameters.py",
+    "metrics": [
+      "median_latency_ms",
+      "p90_latency_ms",
+      "call_count",
+      "total_wall_time_s"
+    ],
+    "hypothesis": {
+      "method": "verification_repair_phase",
+      "baseline": "planning_building_phase",
+      "metric": "median_latency_ms",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Motywacja badania automatycznego tworzenia projektów informatycznych z wykorzystaniem LLM, problem braku danych o wydajności wieloetapowych pipeline'ów agentowych, cel i zakres pracy badawczej opartej na analizie istniejących logów wykonania ADK.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja badania",
+            "focus": "Wzrost roli LLM w automatyzacji inżynierii oprogramowania, potrzeba wieloetapowych systemów agentowych, ADK jako przykładowy harness, problem braku empirycznych danych o rozkładzie opóźnień między etapami."
+          },
+          {
+            "title": "Cel, zakres i struktura pracy",
+            "focus": "Cel: analiza rozkładu opóźnień LLM w pipeline wieloetapowym na podstawie logów. Zakres: trzy benchmarki ADK i globalne logi. Struktura pracy — przegląd literatury, metodologia, wyniki, wnioski."
+          },
+          {
+            "title": "Archiwum wyników i metodologia analityczna",
+            "focus": "Charakterystyka źródła danych (33 rekordy z adk/logs/llm_interactions.jsonl, logi agent_trace.jsonl i events.jsonl z trzech benchmarków). Podejście analityczne: klasyfikacja wywołań do faz, obliczenie metryk opóźnienia, porównanie tierów."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy na temat wieloetapowych systemów agentowych z LLM, pomiaru wydajności i rozkładu opóźnień w pipeline'ach, identyfikacja luki badawczej.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Wieloetapowe systemy agentowe w inżynierii oprogramowania",
+            "focus": "MetaGPT, MOSAIC, AutoMedImg, DBCooker — architektury pipeline'ów agentowych, ich podejścia do orkiestracji etapów i raportowane wyniki wydajnościowe."
+          },
+          {
+            "title": "Pomiary wydajności i opóźnienia LLM w systemach automatyzacji",
+            "focus": "Morabijo 2025 (taxonomia błędów i wpływ struktury promptu), Fahim 2026 (iteracyjna zbieżność), Xu 2025 (koszty wieloagentowych testów), Bao 2026 (koszty obliczeniowe). Brak prac badających rozkład opóźnień per faza pipeline'u."
+          },
+          {
+            "title": "Luka badawcza i kierunek niniejszej pracy",
+            "focus": "Istniejące prace raportują łączny czas lub sukces binarny, ale nie rozbijają opóźnień na fazy. Paradygmat neuro-symboliczny (Di Palo 2025) wskazuje na potrzebę empirycznej weryfikacji. Luka: brak analizy rozkładu percentylowego opóźnień per faza i per tier modelu."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badania",
+        "focus": "Opis struktury logów ADK, metody klasyfikacji wywołań do faz pipeline'u, definicje metryk, procedury obliczeniowe i narzędzia analityczne.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Struktura danych i format logów",
+            "focus": "Format JSONL (llm_interactions.jsonl, agent_trace.jsonl, events.jsonl), pola każdego rekordu (step_index, agent, provider, model_tier, model_name, elapsed_ms), źródła: globalne logi i logi per benchmark."
+          },
+          {
+            "title": "Klasyfikacja wywołań do faz pipeline'u",
+            "focus": "Mapowanie agentów ADK na fazy: planowanie (planner, critic), budowanie (coder, tester, writer), weryfikacja (verification, audit), naprawa (repair, redesign), ewolucja (evolution). Reguły klasyfikacji na podstawie ścieżki agent_md."
+          },
+          {
+            "title": "Definicje metryk i procedury obliczeniowe",
+            "focus": "Metryki: mediana elapsed_ms per faza, p90 elapsed_ms per faza, liczba wywołań per faza, łączny czas ściany per faza. Porównanie tierów: mediana i liczba wywołań LRM vs SML. Narzędzia: pandas, numpy, scipy."
+          },
+          {
+            "title": "Ograniczenia metodologiczne",
+            "focus": "Mała próba (33 + logi benchmarkowe), brak kontroli nad warunkami eksperymentalnymi, dane pozyskane z różnych wersji harnessu, potencjalne niezgodności w mapowaniu agentów między benchmarkami."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki",
+        "focus": "Prezentacja wyników analizy rozkładu opóźnień: rozkład per faza, porównanie faz, porównanie tierów modelowych, interpretacja statystyczna.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Rozkład opóźnień per faza pipeline'u",
+            "focus": "Wyniki median i percentyli elapsed_ms dla każdej fazy (planowanie, budowanie, weryfikacja, naprawa, ewolucja). Wykresy pudełkowe i histogramy rozkładów."
+          },
+          {
+            "title": "Porównanie faz planowania/budowania z weryfikacją/naprawą",
+            "focus": "Statystyczne porównanie median opóźnienia między grupą planowania+budowania a grupą weryfikacji+naprawy. Testy statystyczne, wielkości efektu, interpretacja."
+          },
+          {
+            "title": "Porównanie tierów modelowych LRM i SML",
+            "focus": "Mediana i rozkład opóźnień per tier, liczba wywołań na tier, łączny czas ściany per tier. Weryfikacja hipotezy o dłuższym medianie LRM przy mniejszej liczbie powtórek."
+          },
+          {
+            "title": "Łączny czas ściany per faza i ogólna wydajność pipeline'u",
+            "focus": "Bar chart łącznego czasu na fazę, udział procentowy każdej fazy w łącznym czasie wykonania, implikacje dla optymalizacji pipeline'u."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie odpowiedzi na pytania badawcze, weryfikacja hipotezy, ograniczenia badania, kierunki dalszych badań.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Odpowiedzi na pytania badawcze i weryfikacja hipotezy",
+            "focus": "Czy fazy weryfikacji i naprawcze generują dłuższe opóźnienia? Czy LRM ma dłuższy median? Podsumowanie statusu hipotezy (potwierdzona / odrzucona / nierozstrzygnięta) na podstawie results.csv."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Mała próbka, brak powtórzeń, różne wersje harnessu, brak kontroli nad obciążeniem systemowym podczas pomiarów, potencjalne błędy w klasyfikacji faz."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Rozszerzenie próby o kolejne benchmarki, kontrolowane eksperymenty z powtarzalnymi seedami, analiza wpływu długości promptu na opóźnienie, badanie korelacji między opóźnieniem a jakość generowanego kodu/tekstu."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,678 @@
+{
+  "failures": [
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"baseline_fedavg.py\", \"model.py\"], \"examples\": [\"PLAN_CRITIC [model.py:LogisticRegression.local_train]: `local_train` returns only the weight matrix W (2D array), and `copy_weights` returns a flat list including bias b, but there is no method to construct or restore a full model state from a flat weight vector. The three training functions (FedAvg, FedProx, AdaFedProx) must perform server-side aggregation of weights across clients each round. `compute_client_drift` operates on flat weight vectors (via `copy_weights`). To aggregate, a trainer must extract W and b separately, average them, and set them back on the model—there is no API for the round-trip flat-list → (W, b) → model. Consumers can only hack into `W` and `b` via `np.array(flat[:n_features*n_classes]).reshape(n_features, n_classes)`, but neither the flat-vector length nor the W/b split point is discoverable from the interface alone (it is only mentioned in the `copy_weights` docstring), making the protocol fragile and undocumented at the signature level. Fix: Add a class method or standalone method `LogisticRegression.set_weights(flat_weights: list) -> None` that takes a flat list of the same format as `copy_weights` output and restores `self.W` and `self.b` accordingly. This gives consumers a clean, symmetric API: `copy_weights` exports, `set_weights` imports. Consumers aggregate flat vectors by averaging them (element-wise), then call `model.set_weights(averaged_flat)` before the next round. Change together: [model.py:LogisticRegression] Add method `set_weights\", \"PLAN_CRITIC [baseline_fedavg.py:train_fedavg]: The function has no mechanism to evaluate per-round test accuracy because `data` only contains client training data and no test/hold-out dataset is provided or computed. The hypothesis metric is `test_accuracy_variance`, and `evaluate.py` lists `simulator.py` (not this module) as a dependency, so accuracy evaluation is the simulator's responsibility—but `simulator.py` also has no access to test data since `data.py` does not provide a test-set generator. The entire pipeline cannot compute per-round test accuracy as written. Fix: The outline must be updated: (1) add a function to `data.py` (e.g. `generate_test_set(n_samples, n_classes, n_features, seed) -> tuple`) or have `generate_synthetic_data` return a test set; (2) extend `run_simulation` in `simulator.py` to accept test data and compute per-round test accuracy (loading aggregated weights via `LogisticRegression.set_weights`), storing them in its return dict; (3) correspondingly update the `data` parameter in the signatures of `train_fedavg`, `train_fedprox`, and `train_adaptive_fedprox` to reflect that test-set evaluation is handled externally by the simulator. Change together: [data.py:generate_synthetic_data] Add a new function to data.py's provides: `generate_test_set(n_samples: int, n_classes: int, n_features: int, seed: int) -> tuple` that returns (X_test, y_test), or change the return type to include a test set.; [simulator.py:run_simulation] Add a test-data parameter (\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 2, \"cycle_index\": 3, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a class provides an export method that serialises part of its state into an opaque flat container (a flat list or vector), always declare a symmetric import method that reconstructs the state from that same container, so that the round-trip is discoverable at the signature level; and when the module's interface declares a function whose metric or output depends on data the module does not own (a test set, a hold-out split, aggregated state), verify that the declared dependency chain actually provides that data before committing to the signature, because a gap the plan does not name becomes a dead end no coder can fill without redesigning upstream modules."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"method_adaptive_fedprox.py\"], \"examples\": [\"PLAN_CRITIC [method_adaptive_fedprox.py]: The module imports `MU_DEFAULT` from `parameters.py` and creates a module-level constant `MU_INIT_DEFAULT` from it, but `MU_DEFAULT` is not listed in the `provides` of `parameters.py`. The harness has verified the import compiles, but `MU_DEFAULT` is an undeclared dependency that may not survive interface checks or could diverge from the accepted parameters interface. Fix: Remove the import of `MU_DEFAULT` and the `MU_INIT_DEFAULT` alias. The `train_adaptive_fedprox` function already receives `mu_init` as an explicit parameter (the caller/experiment supplies the initial value). If a default is needed, define it inline: `MU_INIT_DEFAULT: float = 0.01`. Change together: [method_adaptive_fedprox.py] Remove `from parameters import MU_DEFAULT` (keep the other imports `DRIFT_THRESHOLD, MU_ADAPT_RATE`), and replace `MU_INIT_DEFAULT: float = MU_DEFAULT` with `MU_INIT_DEFAULT: float = 0.01` (or remove entirely)..\", \"PLAN_CRITIC [experiment.py:main]: compute_metrics (evaluate.py) requires its input dict to contain an 'accuracy' key, but train_fedavg returns 'round_accuracies' and train_fedprox returns 'round_accuracies' under a different key name. Without an explicit key-mapping step in main(), compute_metrics cannot read per-round accuracy from FedAvg and FedProx results. Fix: Document in main()'s docstring that before calling compute_metrics, the caller normalises each training-function output dict by mapping its per-round accuracy key (e.g. 'round_accuracies') to the key 'accuracy' expected by compute_metrics. Change together: [experiment.py:main] Add to the docstring a note that the output dict from each training function is normalised by renaming 'round_accuracies' to 'accuracy' (or equivalent) before passing it to compute_metrics, so that all three algorithms produce a dict with an 'accuracy' key..\", \"PLAN_CRITIC [experiment.py:main]: train_fedavg returns 'final_accuracy' while train_fedprox returns 'final_test_accuracy'; the docstring says each algorithm's output is passed to compute_metrics without mentioning any normalisation of final-accuracy key names. compute_metrics derives 'final_accuracy' from the last element of 'accuracy', so the raw key name differs but the derived value is consistent only if the 'accuracy' key is present and correct — which ties back to the preceding issue. Fix: Include in main()'s docstring an explicit mapping table (source key → normalised key) for each algorithm's output dict so the coder applies a uniform normalisation before compute_metrics, e.g. {'fedavg': {'round_accuracies': 'accuracy'}, 'fedprox': {'round_accuracies': 'accuracy', 'final_test_accuracy': 'accuracy_last'}, 'adaptive_fedprox': {'accuracy': 'accuracy'}}. Change together: [experiment.py:main] Add a key-normalisation mapping in the docstring covering all three algorithms' output dicts, ensuring each is converted to a dict with an 'accuracy' key before compute_metrics is called..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 4, \"cycle_index\": 5, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a function's return dict feeds into another function's input dict, verify that every key the consumer expects is present in the producer's declared output keys, and if key names differ across producers, define an explicit normalisation step (documented in the docstring or a dedicated helper) so that every caller sees a uniform key set; and when a module-level constant derives a value from an imported name, confirm that the imported name actually appears in that dependency's `provides` — if it does not, define the value inline rather than importing an undeclared symbol."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"baseline_fedprox.py\", \"method_adaptive_fedprox.py\"], \"examples\": [\"PLAN_CRITIC [method_adaptive_fedprox.py:train_adaptive_fedprox]: AdaFedProx records per-round 'accuracy' as training-set accuracy of participating clients, while FedAvg and FedProx record test-set accuracy of all clients. The experiment hypothesis compares 'test_accuracy_variance' across these three methods, but the accuracy values are semantically incomparable: training accuracy on participating clients is systematically higher than test accuracy on all clients, making the comparison meaningless. Fix: Change train_adaptive_fedprox to evaluate per-round accuracy on each client's test data (data[3] for test_y, data[2] for test_X) using predict, averaged across all n_clients, matching the evaluation protocol of FedAvg and FedProx. The returned dict key 'accuracy' should contain per-round mean test accuracy. Change together: [experiment.py:main] The comment 'train_adaptive_fedprox already returns accuracy as the per-round accuracy list' should be updated to note it is now test accuracy (not training accuracy), consistent with the other methods.; [outline:academic_blueprint.planned_chapters[2].sections[0]] Update the focus description to mention that AdaFedProx evaluates test accuracy (not training accuracy) for consistency with baselines..\", \"PLAN_CRITIC [baseline_fedprox.py:train_fedprox]: FedProx uses 'uniform-weight average' (simple mean) of participating clients' flat weight vectors for aggregation, while FedAvg uses 'sample-size-weighted average'. Under Dirichlet non-IID data with varying partition sizes per client, these different aggregation rules confound the comparison: AdaFedProx also uses simple average, so the variance difference between AdaFedProx and FedAvg could be attributed to the aggregation rule rather than the adaptive mu. Fix: Change train_fedprox aggregation from uniform-weight average to sample-size-weighted average (weight each client's contribution by len(train_X[i])), matching FedAvg's aggregation rule so the only algorithmic difference is the proximal term mu.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 6, \"cycle_index\": 7, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a module participates in a comparative experiment where its method is one arm of a controlled comparison, declare in the docstring of every training or evaluation function the exact evaluation protocol (which split: training or test; which subset: all clients or only participating ones; which weighting: uniform or sample-size-proportional), and verify that every other method sharing the same comparison uses the identical protocol so that the only difference between arms is the algorithmic mechanism under study, because an uncontrolled difference in measurement or aggregation confounds the comparison and makes the hypothesis untestable."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"method_adaptive_fedprox.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [parameters.py:MU_ADAPT_RATE]: MU_ADAPT_RATE = 0.1 as a fixed rate in a proportional update rule (mu_new = mu_old + rate * (drift - threshold)) will cause exponential divergence: with drift values far exceeding DRIFT_THRESHOLD = 0.5 (common at α=0.1 with stragglers), mu grows multiplicatively by ~1.1× per round over 50 rounds, reaching astronomically large values that completely disable local learning and make the algorithm unable to demonstrate any result. Fix: Change MU_ADAPT_RATE from 0.1 to 0.005 (or another value that keeps mu in a usable range over ROUNDS rounds under expected drift magnitudes). Additionally, the implementer of method_adaptive_fedprox.py should clamp mu; the parameters module should set the rate conservatively so clamping is not the primary safeguard. Change together: [parameters.py:MU_ADAPT_RATE] MU_ADAPT_RATE: float = 0.005.\", \"PLAN_CRITIC [parameters.py:MU_LEVELS]: MU_LEVELS contains only 0.01 as the smallest non-zero value, making it adjacent to 0.0 and failing to represent the neutral midpoint of the FedProx penalty range; Chapter 4.3 'Analiza wrażliwości na parametr proksymalny μ' requires a sweep that spans the meaningful range with the neutral or canonical value clearly included. Fix: Extend MU_LEVELS to [0.0, 0.01, 0.1, 0.5, 1.0, 10.0] so the sweep covers the neutral endpoint (0.0), the literature-standard value (0.01), intermediate values, and a large end that effectively disables local updates, giving Chapter 4.3 a meaningful sensitivity curve. Change together: [parameters.py:MU_LEVELS] MU_LEVELS: list[float] = [0.0, 0.01, 0.1, 0.5, 1.0, 10.0].\", \"PLAN_CRITIC [method_adaptive_fedprox.py:train_adaptive_fedprox]: AdaFedProx step (5) specifies \\\"simple (unweighted) average\\\" of client weight vectors for aggregation, while FedAvg and FedProx both use sample-size-weighted average. Under Dirichlet non-IID with varying partition sizes per client, the variance difference between AdaFedProx and the baselines could be attributed to the aggregation rule rather than the adaptive mu, confounding the experiment's core hypothesis. Fix: Change step (5) in train_adaptive_fedprox from \\\"simple (unweighted) average\\\" to \\\"sample-size-weighted average\\\" where client i's weight is len(train_X[i]) divided by the sum of len(train_X[j]) over all participating clients j, matching the aggregation rule of FedAvg and FedProx so that the only algorithmic difference is the adaptive proximal term.\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 10, \"cycle_index\": 11, \"source\": \"planning_critic\"}",
+      "injected_rule": "When you declare a numeric constant or update-rule parameter that will be used over multiple iterations or rounds, verify that its value produces numerically stable results over the full number of rounds specified in the outline (compute the worst-case trajectory: if the value feeds a multiplicative or proportional update, estimate the cumulative effect over all rounds and confirm the result stays within a usable range), and when you declare a factor sweep list (X_LEVELS), check that it includes the neutral or canonical endpoint (such as zero for a regularization or penalty term) and spans at least three orders of magnitude, because a sweep that omits the neutral midpoint cannot demonstrate the baseline the hypothesis relies on."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:not_the_planned_method\", \"occurrences\": 2, \"tasks\": [\"T12\", \"T2\"], \"examples\": [\"CODE_AUDIT not_the_planned_method [data.py > generate_synthetic_data]: Labels are generated with `rng.choice(...).astype(np.float64)` (line 22), producing float64 class labels in train_y and test_y, but the docstring explicitly promises 'integer class labels in [0, n_classes)'; downstream code that relies on integer-typed labels (e.g. for indexing or metric computation) may silently break or behav\", \"CODE_AUDIT not_the_planned_method [evaluate.py > compute_metrics]: The docstring specifies 'final_loss' as the average training loss in the last round (from the 'loss' key), but line `float(np.mean(loss))` averages over the entire loss list rather than taking only the last-round value (e.g. `float(loss[-1])` or `float(np.mean(loss[-1]))` if per-sample losses are stored per round). Fix: Extract the\"], \"roles\": {\"T2\": \"module\", \"T12\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"evaluate.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT not_the_planned_method [evaluate.py > compute_metrics]: The docstring specifies 'final_loss' as the average training loss in the last round (from the 'loss' key), but line `float(np.mean(loss))` averages over the entire loss list rather than taking only the last-round value (e.g. `float(loss[-1])` or `float(np.mean(loss[-1]))` if per-sample losses are stored per round). Fix: Extract the last-round loss (last element of the loss list, or the mean of the last round's sub-list if loss is nested) instead of averaging over all rounds. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 5, \"cycle_index\": 6, \"task_id\": \"T12\", \"target_node\": \"evaluate.py\"}",
+      "injected_rule": "When a function's docstring promises a specific computation (e.g. 'last-round value', 'integer class labels'), trace the exact operation the docstring specifies and implement precisely that operation, because tests may not verify semantic correctness of every documented behaviour and the plan's docstrings are the contract other modules and the thesis rely on."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:setting_outside_parameters\", \"occurrences\": 2, \"tasks\": [\"R1_2\", \"T2\"], \"examples\": [\"CODE_AUDIT setting_outside_parameters [data.py > generate_synthetic_data]: The test-set size divisor 5 (line 16: `n_samples_per_client // 5`) is hardcoded to determine the ratio of test to training samples per client. This is a dataset-design parameter (equivalent to a hold-out fraction) that belongs in `parameters_module`, not buried as a magic number inside the generation function. Fix: Accept t\", \"CODE_AUDIT setting_outside_parameters [data.py > generate_synthetic_data]: The class-mean placement value 2.0 (line 11: `means[c, c] = 2.0`) controls the inter-class separability of the synthetic dataset and therefore directly affects achievable accuracy and convergence speed, yet it is hardcoded rather than read from the parameters module. Fix: Accept the mean-separation value as a parameter sour\"], \"roles\": {\"T2\": \"module\", \"R1_2\": \"module\"}, \"role_record\": {\"module\": {\"first_try\": 2, \"after_repair\": 2, \"failed\": 2}, \"figures\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"data.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT setting_outside_parameters [data.py > generate_synthetic_data]: The class-mean placement value 2.0 (line 11: `means[c, c] = 2.0`) controls the inter-class separability of the synthetic dataset and therefore directly affects achievable accuracy and convergence speed, yet it is hardcoded rather than read from the parameters module. Fix: Accept the mean-separation value as a parameter sourced from the parameters module so the experiment's class-separability setting is externally controlled. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 9, \"cycle_index\": 12, \"task_id\": \"R1_2\", \"target_node\": \"data.py\"}",
+      "injected_rule": "When implementing a data-generation or synthetic-data function, treat every numeric constant that influences dataset properties (class separability, hold-out ratios, noise levels, distribution parameters) as a research setting: read it from the parameters module, even when the value seems natural or standard, because these numbers are cited in the thesis as experimental controls and must not be buried as literals inside generation logic."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:assert\", \"occurrences\": 2, \"tasks\": [\"T13\", \"T7\"], \"examples\": [\"Pytest failure: ................F...............                                                                                                                                                                                                                                                                     [100%]\\n====================================================================================\", \"Pytest failure: ......F....                                                                                                                                                                                                                                                                                          [100%]\\n====================================================================================\"], \"roles\": {\"T7\": \"test\", \"T13\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 1, \"after_repair\": 2, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_baseline_fedavg.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ......F....                                                                                                                                                                                                                                                                                          [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n_____________________________________________________________________________________________________________________________________ test_final_weights_not_all_zero ______________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedavg.py:177: in test_final_weights_not_all_zero\\n    assert not np.allclose(weights, 0.0)\\nE   assert not True\\nE    +  where True = <function allclose at 0x77dd14d35ef0>(array([0., 0., 0., 0.]), 0.0)\\nE    +    where <function allclose at 0x77dd14d35ef0> = np.allclose\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_baseline_fedavg.py::test_final_weights_not_all_zero - assert not True\\n1 failed, 10 passed in 0.19s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 4, \"cycle_index\": 16, \"task_id\": \"T7\", \"target_node\": \"tests/test_baseline_fedavg.py\"}",
+      "injected_rule": "When asserting that a computed output is not a degenerate default (e.g. not all-zero weights), first verify that the test fixture or mock drives the function under test through enough iterations or state changes to produce a non-default result, and ensure the mock simulates actual learning or contribution rather than being a passive stub, because a stub that returns no real computation will leave the output at its initial value and a \"not all-default\" assertion will fail against a correct implementation."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"pytest:ValueError\", \"occurrences\": 2, \"tasks\": [\"T7\", \"T9\"], \"examples\": [\"Pytest failure: FFFFFFFFFFF                                                                                                                                                                                                                                                                                          [100%]\\n====================================================================================\", \"Pytest failure: FFFFFFFFFFFFF.FF.F                                                                                                                                                                                                                                                                                   [100%]\\n====================================================================================\"], \"roles\": {\"T7\": \"test\", \"T9\": \"test\"}, \"role_record\": {\"module\": {\"first_try\": 4, \"after_repair\": 3, \"failed\": 1}, \"figures\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"model.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Pytest failure: FFFFFFFFFFFFF.FF.F                                                                                                                                                                                                                                                                                   [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n___________________________________________________________________________________________________________________________________ test_returns_dict_with_required_keys ___________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:35: in test_returns_dict_with_required_keys\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n__________________________________________________________________________________________________________________________________ test_round_accuracies_length_and_type ___________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:47: in test_round_accuracies_length_and_type\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n___________________________________________________________________________________________________________________________________ test_client_indices_length_and_types ___________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:58: in test_client_indices_length_and_types\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n________________________________________________________________________________________________________________________________________ test_client_indices_sorted ________________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:71: in test_client_indices_sorted\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n_____________________________________________________________________________________________________________________________________ test_client_indices_valid_range ______________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:80: in test_client_indices_valid_range\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n____________________________________________________________________________________________________________________________________ test_client_indices_no_duplicates _____________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:90: in test_client_indices_no_duplicates\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n_________________________________________________________________________________________________________________________________ test_final_test_accuracy_type_and_range __________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:99: in test_final_test_accuracy_type_and_range\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n__________________________________________________________________________________________________________________________________ test_final_accuracy_equals_last_round ___________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:109: in test_final_accuracy_equals_last_round\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n___________________________________________________________________________________________________________________________________ test_global_weights_type_and_length ____________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:117: in test_global_weights_type_and_length\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n______________________________________________________________________________________________________________________________________ test_global_weights_all_float _______________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:127: in test_global_weights_all_float\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n_____________________________________________________________________________________________________________________________________ test_determinism_same_rng_state ______________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:134: in test_determinism_same_rng_state\\n    r1 = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n_____________________________________________________________________________________________________________________________________ test_different_rng_states_differ _____________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:148: in test_different_rng_states_differ\\n    r1 = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n____________________________________________________________________________________________________________________________________ test_training_improves_over_random ____________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:162: in test_training_improves_over_random\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n_____________________________________________________________________________________________________________________________________ test_empty_round_keeps_accuracy ______________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:179: in test_empty_round_keeps_accuracy\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n____________________________________________________________________________________________________________________________________________ test_single_client ____________________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:190: in test_single_client\\n    result = train_fedprox(data, 2, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n_________________________________________________________________________________________________________________________________________ test_all_weights_nonzero _________________________________________________________________________________________________________________________________________\\ntests/test_baseline_fedprox.py:208: in test_all_weights_nonzero\\n    result = train_fedprox(data, N_CLIENTS, ROUNDS, LR, LOCAL_EPOCHS,\\nbaseline_fedprox.py:32: in train_fedprox\\n    client_model.local_train(\\nmodel.py:68: in local_train\\n    grad_W = grad_W + mu * (self.W - W_global)\\n                            ^^^^^^^^^^^^^^^^^\\nE   ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_baseline_fedprox.py::test_returns_dict_with_required_keys - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_round_accuracies_length_and_type - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_client_indices_length_and_types - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_client_indices_sorted - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_client_indices_valid_range - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_client_indices_no_duplicates - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_final_test_accuracy_type_and_range - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_final_accuracy_equals_last_round - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_global_weights_type_and_length - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_global_weights_all_float - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_determinism_same_rng_state - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_different_rng_states_differ - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_training_improves_over_random - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_empty_round_keeps_accuracy - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_single_client - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\nFAILED tests/test_baseline_fedprox.py::test_all_weights_nonzero - ValueError: operands could not be broadcast together with shapes (4,3) (15,)\\n16 failed, 2 passed in 0.47s\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 13, \"cycle_index\": 17, \"task_id\": \"T9\", \"target_node\": \"tests/test_baseline_fedprox.py\"}",
+      "injected_rule": "When performing arithmetic between a multi-dimensional array and a one-dimensional vector (or between any two tensors with different ranks), explicitly align their shapes — flatten or reshape one operand so both share the same layout before combining them, because NumPy broadcasts by right-aligning trailing axes and a flat parameter vector (e.g. shape (N,)) will not broadcast against a multi-dimensional weight matrix (e.g. shape (D1, D2)) without explicit alignment."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"method_adaptive_fedprox.py\"], \"examples\": [\"PLAN_CRITIC [experiment.py:main]: Chapter 4 of the paper plans \\\"Analiza wrażliwości na parametr proksymalny μ\\\" presenting results for MU_LEVELS, but the experiment only runs AdaFedProx with mu_init=PROXIMAL_MU_VALUE (0.01) and FedProx with a single fixed mu (0.01). No sweep over MU_LEVELS occurs anywhere in main(), so the declared sensitivity analysis chapter has no data to report and the thesis cannot discuss how performance varies across mu levels. Fix: Add a secondary experiment loop in main() that sweeps MU_LEVELS (e.g. [0.01, 0.1, 0.5]) for FedProx and mu_init in MU_LEVELS for AdaFedProx at a single representative condition (alpha=0.1, straggler_rate=0.3), annotating collected dicts with a '_mu_level' metadata key so aggregate_results can produce per-mu rows. Alternatively, move the MU_LEVELS sweep to a separate function in experiment.py (e.g. sweep_mu_sensitivity()) called after the main sweep, whose results are appended to the same all_results list before writing results.csv. Change together: [evaluate.py:aggregate_results] Extend aggregate_results to accept an optional '_mu_level' metadata key on each run dict; when present, include it in the 'setting' string (e.g. 'alpha=0.1;straggler_rate=0.3;mu=0.5') so the sensitivity results appear as distinct rows in results.csv.; [academic_blueprint.planned_chapters[3].sections[2]] Update the focus description of 'Analiza wrażliwości na parametr proksymalny μ' to reference the secondary mu-sweep experiment and its output rows i\", \"PLAN_CRITIC [method_adaptive_fedprox.py:train_adaptive_fedprox]: The returned dict uses key 'accuracy' while both FedAvg ('round_accuracies', 'final_weights') and FedProx ('round_accuracies', 'global_weights') use different key names. The experiment.py helper `_normalise_round_accuracies` partially fixes the accuracy key mismatch by copying 'accuracy'→'round_accuracies', but no equivalent normalisation exists for the weight keys ('final_weights' vs 'global_weights'), leaving the output dicts of the three algorithms structurally inconsistent and fragile for any downstream code that accesses result keys uniformly. Fix: Change the train_adaptive_fedprox return dict to use 'round_accuracies' instead of 'accuracy' and 'global_weights' instead of 'final_weights' so that all three algorithm modules return dicts with identical key names for per-round accuracy and final weights. Change together: [experiment.py:_normalise_round_accuracies] Remove or simplify the normalisation helper since the key mismatch is resolved upstream; the helper can become an identity function or be removed entirely if not needed for other reasons.; [method_adaptive_fedprox.py:compute_client_drift docstring] No change required, but verify the coder implements the return key rename consistently when writing the body..\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 12, \"cycle_index\": 13, \"source\": \"planning_critic\"}",
+      "injected_rule": "When designing the interface of a module that participates in a comparison of multiple algorithms or methods, declare the exact key names of every dict the module returns (and every dict it expects from its peers) using those same names across all sibling modules, and verify against the consumers' and sibling modules' docstrings that the key names match, because a mismatch forces fragile normalisation helpers downstream and makes the contract ambiguous for the coder and tester."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"audit:test_fits_code\", \"occurrences\": 2, \"tasks\": [\"D1_2\", \"T13\"], \"examples\": [\"CODE_AUDIT test_fits_code [tests/test_evaluate.py > TestComputeMetrics.test_final_loss_matches_last_loss_value]: The test uses scalar per-round losses [1.2, 0.8, 0.5, 0.3], so loss[-1] is the scalar 0.3 and the code's float(last_loss) branch produces 0.3, matching losses[-1] trivially. It never exercises the np.mean path (which the docstring's \\\"average training loss in the last round\\\" requires) by\", \"CODE_AUDIT test_fits_code [tests/test_method_adaptive_fedprox.py > TestComputeClientDrift.test_known_l2_distance]: The test asserts compute_client_drift([3,4,0,0], [6,8,0,0]) == 0.5, which is the normalised value (5/10), not the absolute L2 distance (5.0) that the planned interface promises. The test validates the implementation's normalisation rather than the planned method. Fix: Assert the resul\"], \"roles\": {\"T13\": \"test\", \"D1_2\": \"module\"}, \"role_record\": {\"test\": {\"first_try\": 1, \"after_repair\": 5, \"failed\": 0}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_method_adaptive_fedprox.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"CODE_AUDIT test_fits_code [tests/test_method_adaptive_fedprox.py > TestComputeClientDrift.test_known_l2_distance]: The test asserts compute_client_drift([3,4,0,0], [6,8,0,0]) == 0.5, which is the normalised value (5/10), not the absolute L2 distance (5.0) that the planned interface promises. The test validates the implementation's normalisation rather than the planned method. Fix: Assert the result equals the absolute L2 norm of the difference (5.0), matching the planned docstring. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT test_fits_code [tests/test_method_adaptive_fedprox.py > TestComputeClientDrift.test_zero_global_weights_return_zero]: The test asserts that drift returns 0.0 when global weights are all zeros, but the planned interface promises the raw L2 norm (||local - global||), which would be ||[1,2,3]|| ≈ 3.74 in this case. The test validates a special-case guard that belongs to the normalised implementation, not the planned absolute-L2 method. Fix: Remove or replace this test: under the planned absolute-L2 method, zero global weights should still yield a nonzero drift equal to the norm of the local weights. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT test_fits_code [tests/test_method_adaptive_fedprox.py > TestTrainAdaptiveFedprox._call]: The helper omits the max_mu argument when calling train_adaptive_fedprox, so every test either fails at runtime (TypeError: missing argument) or, if a default was silently added, relies on a default value not specified in the planned interface. No parameter constant is imported or used for max_mu. Fix: Import a max_mu value from the parameters module and pass it explicitly to train_adaptive_fedprox in the helper. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 7, \"cycle_index\": 35, \"task_id\": \"D1_2\", \"target_node\": \"method_adaptive_fedprox.py\"}",
+      "injected_rule": "When a planned docstring describes a computation (e.g. absolute norm, average, sum), derive the expected value in the test by applying that same computation to the test inputs and assert against the result, rather than accepting whatever numeric value a particular implementation branch produces, because a test that matches an implementation's shortcut or degenerate path validates the wrong contract."
+    },
+    {
+      "agent": "seed_tester",
+      "context": "{\"pattern\": {\"category\": \"pytest:AssertionError\", \"occurrences\": 2, \"tasks\": [\"D1_3\", \"T5\"], \"examples\": [\"Pytest failure: .......F.......                                                                                                                                                                                                                                                                                      [100%]\\n====================================================================================\", \"Pytest failure: ..................F...F.F                                                                                                                                                                                                                                                                            [100%]\\n====================================================================================\"], \"roles\": {\"T5\": \"test\", \"D1_3\": \"test\"}, \"role_record\": {\"test\": {\"first_try\": 1, \"after_repair\": 5, \"failed\": 1}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"tests/test_method_adaptive_fedprox.py\", \"failed_agent\": \"seed_tester\", \"issues\": [\"Pytest failure: ..................F...F.F                                                                                                                                                                                                                                                                            [100%]\\n================================================================================================================================================= FAILURES =================================================================================================================================================\\n___________________________________________________________________________________________________________________________ TestTrainAdaptiveFedprox.test_global_weights_length ____________________________________________________________________________________________________________________________\\ntests/test_method_adaptive_fedprox.py:131: in test_global_weights_length\\n    assert 'global_weights' in result\\nE   AssertionError: assert 'global_weights' in {'rounds': [0, 1], 'mu': [0.01, 0.0], 'drift': [0.07458479869841513, 0.053114043180791486], 'round_accuracies': [0.5, 0.7166666666666667], ...}\\n______________________________________________________________________________________________________________ TestTrainAdaptiveFedprox.test_determinism_same_rng_produces_identical_results _______________________________________________________________________________________________________________\\ntests/test_method_adaptive_fedprox.py:155: in test_determinism_same_rng_produces_identical_results\\n    assert 'global_weights' in result1\\nE   AssertionError: assert 'global_weights' in {'rounds': [0, 1], 'mu': [0.01, 0.01], 'drift': [0.0, 0.06146185069004208], 'round_accuracies': [0.3833333333333333, 0.5666666666666667], ...}\\n_______________________________________________________________________________________________________________________ TestTrainAdaptiveFedprox.test_weights_change_after_training ________________________________________________________________________________________________________________________\\ntests/test_method_adaptive_fedprox.py:165: in test_weights_change_after_training\\n    assert 'global_weights' in result\\nE   AssertionError: assert 'global_weights' in {'rounds': [0, 1], 'mu': [0.01, 0.0], 'drift': [0.07458479869841513, 0.053114043180791486], 'round_accuracies': [0.5, 0.7166666666666667], ...}\\n========================================================================================================================================= short test summary info ==========================================================================================================================================\\nFAILED tests/test_method_adaptive_fedprox.py::TestTrainAdaptiveFedprox::test_global_weights_length - AssertionError: assert 'global_weights' in {'rounds': [0, 1], 'mu': [0.01, 0.0], 'drift': [0.07458479869841513, 0.053114043180791486], 'round_accuracies': [0.5, 0.7166666666666667], ...}\\nFAILED tests/test_method_adaptive_fedprox.py::TestTrainAdaptiveFedprox::test_determinism_same_rng_produces_identical_results - AssertionError: assert 'global_weights' in {'rounds': [0, 1], 'mu': [0.01, 0.01], 'drift': [0.0, 0.06146185069004208], 'round_accuracies': [0.3833333333333333, 0.56666666...\\nFAILED tests/test_method_adaptive_fedprox.py::TestTrainAdaptiveFedprox::test_weights_change_after_training - AssertionError: assert 'global_weights' in {'rounds': [0, 1], 'mu': [0.01, 0.0], 'drift': [0.07458479869841513, 0.053114043180791486], 'round_accuracies': [0.5, 0.7166666666666667], ...}\\n3 failed, 22 passed in 0.28s\"]}, \"failed_agent\": \"seed_tester\", \"agent_failure_count\": 10, \"cycle_index\": 40, \"task_id\": \"D1_3\", \"target_node\": \"tests/test_method_adaptive_fedprox.py\"}",
+      "injected_rule": "When asserting that a specific key exists in the output of a function under test, first confirm that key is listed in the interface's declared return type, docstring, or specification; if the interface does not declare that key in the return contract, do not assert on it, because the function may legitimately track different intermediate values or use a different output schema than what you assumed."
+    },
+    {
+      "agent": "plan_module",
+      "context": "{\"pattern\": {\"category\": \"critic\", \"occurrences\": 2, \"tasks\": [\"experiment.py\", \"parameters.py\"], \"examples\": [\"PLAN_CRITIC [experiment.py:_run_mu_sensitivity_sweep]: The docstring explicitly states that '_mu_level' is not annotated on the per-run dicts and acknowledges that aggregate_results 'ignores metadata keys other than _method, _alpha, and _straggler_rate for grouping', concluding that 'all mu values for a given method … are therefore aggregated together'. This means the mu-sensitivity data from 5 distinct MU_LEVELS values is pooled into a single group per method, destroying the per-mu breakdown. Chapter 4 Section 4.3 ('Analiza wrażliwości na parametr proksymalny μ') explicitly requires presenting results per μ value; a single pooled number per method cannot show how accuracy or variance varies with μ. Fix: Annotate each per-run dict in _run_mu_sensitivity_sweep with '_mu_level': mu, and in main() write the mu-sensitivity results to results.csv as a separate DataFrame (e.g. results_mu_sensitivity.csv) where aggregate_results (or a thin wrapper that extends it) includes '_mu_level' as an additional grouping factor in the 'setting' column. The primary sweep results in results.csv remain unchanged. Alternatively, if a single CSV is mandated, extend the setting string for mu-sensitivity rows to include mu_level (e.g. 'alpha=0.1;straggler_rate=0.3;mu_level=0.1') so each μ value forms its own group. Change together: [experiment.py:_run_mu_sensitivity_sweep] Annotate each returned metric dict with '_mu_level': mu so the per-μ information is preserved downstream.; [experiment.py:main] W\", \"PLAN_CRITIC [parameters.py:MU_LEVELS]: MU_LEVELS is intended for the sensitivity sweep (Chapter 4, Section 3: 'Analiza wrażliwości na parametr proksymalny μ') yet contains only the value 0.0, which is mathematically identical to FedAvg (the proximal term vanishes). The neutral/baseline point for FedProx (μ=0.01) is present but there is no distinction between the 'no regularization' point and a genuine μ sweep point; more critically, the sweep has no value above 1.0, while MAX_MU=10.0 indicates the adaptive method may drive μ well above that range — leaving the upper end of the meaningful μ range unexplored. Fix: Extend MU_LEVELS to cover the full meaningful range including values above 1.0, e.g. [0.0, 0.01, 0.1, 0.5, 1.0, 5.0, 10.0], so that the sensitivity analysis can resolve behaviour across the range the adaptive method actually operates in. Change together: [parameters.py:MU_LEVELS] Change MU_LEVELS from [0.0, 0.01, 0.1, 0.5, 1.0] to [0.0, 0.01, 0.1, 0.5, 1.0, 5.0, 10.0].\"]}, \"failed_agent\": \"plan_module\", \"agent_failure_count\": 16, \"cycle_index\": 17, \"source\": \"planning_critic\"}",
+      "injected_rule": "When a sweep function iterates over a factor's levels, declare in its docstring and in the output contract exactly which metadata key carries that factor's value (named literally, with its type), and confirm that the aggregation function the entrypoint calls treats that key as a grouping dimension, because a factor swept across multiple levels whose values are not annotated on the per-run records collapses into a single pooled group, destroying the per-level breakdown the chapter requires."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:0"
+    },
+    {
+      "cycle": 2,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "model.py"
+    },
+    {
+      "cycle": 3,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "baseline_fedavg.py"
+    },
+    {
+      "cycle": 4,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "method_adaptive_fedprox.py"
+    },
+    {
+      "cycle": 5,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 6,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "method_adaptive_fedprox.py"
+    },
+    {
+      "cycle": 7,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "baseline_fedprox.py"
+    },
+    {
+      "cycle": 8,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "baseline_fedavg.py"
+    },
+    {
+      "cycle": 9,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "evaluate.py"
+    },
+    {
+      "cycle": 10,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 11,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "method_adaptive_fedprox.py"
+    },
+    {
+      "cycle": 12,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T12"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T13"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T14"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "audit:setting_outside_parameters",
+      "task_id": "R1_2"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "pytest:IndexError",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "T9"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T10"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_tester",
+      "category": "pytest:ValueError",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "pytest:ValueError",
+      "task_id": "T11"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T18"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 31,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 32,
+      "agent": "seed_coder",
+      "category": "spec",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 33,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "T15"
+    },
+    {
+      "cycle": 13,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "method_adaptive_fedprox.py"
+    },
+    {
+      "cycle": 14,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 15,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "method_adaptive_fedprox.py"
+    },
+    {
+      "cycle": 34,
+      "agent": "seed_coder",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 35,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 36,
+      "agent": "seed_coder",
+      "category": "pytest:KeyError",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 37,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_2"
+    },
+    {
+      "cycle": 38,
+      "agent": "seed_tester",
+      "category": "pytest:KeyError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 39,
+      "agent": "seed_tester",
+      "category": "pytest:TypeError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 40,
+      "agent": "seed_tester",
+      "category": "pytest:AssertionError",
+      "task_id": "D1_3"
+    },
+    {
+      "cycle": 41,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 42,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 43,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 44,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 45,
+      "agent": "seed_coder",
+      "category": "pytest:assert",
+      "task_id": "D1_5"
+    },
+    {
+      "cycle": 16,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "experiment.py"
+    },
+    {
+      "cycle": 17,
+      "agent": "plan_module",
+      "category": "critic",
+      "task_id": "parameters.py"
+    },
+    {
+      "cycle": 46,
+      "agent": "seed_tester",
+      "category": "audit:test_fits_code",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 47,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 48,
+      "agent": "seed_tester",
+      "category": "pytest:assert",
+      "task_id": "D2_4"
+    },
+    {
+      "cycle": 49,
+      "agent": "seed_coder",
+      "category": "run:KeyError",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 50,
+      "agent": "seed_coder",
+      "category": "run:KeyError",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 51,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "D2_6"
+    },
+    {
+      "cycle": 52,
+      "agent": "seed_writer",
+      "category": "document",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 53,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 54,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_8"
+    },
+    {
+      "cycle": 55,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 56,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "D2_9"
+    },
+    {
+      "cycle": 57,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 58,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 59,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 60,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R4_2"
+    },
+    {
+      "cycle": 61,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 62,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 63,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R5_1"
+    },
+    {
+      "cycle": 64,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 65,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    },
+    {
+      "cycle": 66,
+      "agent": "seed_coder",
+      "category": "generic",
+      "task_id": "R6_1"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "plan_module",
+      "rule": "When a class provides an export method that serialises part of its state into an opaque flat container (a flat list or vector), always declare a symmetric import method that reconstructs the state from that same container, so that the round-trip is discoverable at the signature level; and when the module's interface declares a function whose metric or output depends on data the module does not own (a test set, a hold-out split, aggregated state), verify that the declared dependency chain actually provides that data before committing to the signature, because a gap the plan does not name becomes a dead end no coder can fill without redesigning upstream modules.",
+      "category": "critic",
+      "cycle": 3
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a function's return dict feeds into another function's input dict, verify that every key the consumer expects is present in the producer's declared output keys, and if key names differ across producers, define an explicit normalisation step (documented in the docstring or a dedicated helper) so that every caller sees a uniform key set; and when a module-level constant derives a value from an imported name, confirm that the imported name actually appears in that dependency's `provides` — if it does not, define the value inline rather than importing an undeclared symbol.",
+      "category": "critic",
+      "cycle": 5
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a module participates in a comparative experiment where its method is one arm of a controlled comparison, declare in the docstring of every training or evaluation function the exact evaluation protocol (which split: training or test; which subset: all clients or only participating ones; which weighting: uniform or sample-size-proportional), and verify that every other method sharing the same comparison uses the identical protocol so that the only difference between arms is the algorithmic mechanism under study, because an uncontrolled difference in measurement or aggregation confounds the comparison and makes the hypothesis untestable.",
+      "category": "critic",
+      "cycle": 7
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When you declare a numeric constant or update-rule parameter that will be used over multiple iterations or rounds, verify that its value produces numerically stable results over the full number of rounds specified in the outline (compute the worst-case trajectory: if the value feeds a multiplicative or proportional update, estimate the cumulative effect over all rounds and confirm the result stays within a usable range), and when you declare a factor sweep list (X_LEVELS), check that it includes the neutral or canonical endpoint (such as zero for a regularization or penalty term) and spans at least three orders of magnitude, because a sweep that omits the neutral midpoint cannot demonstrate the baseline the hypothesis relies on.",
+      "category": "critic",
+      "cycle": 11
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a function's docstring promises a specific computation (e.g. 'last-round value', 'integer class labels'), trace the exact operation the docstring specifies and implement precisely that operation, because tests may not verify semantic correctness of every documented behaviour and the plan's docstrings are the contract other modules and the thesis rely on.",
+      "category": "audit:not_the_planned_method",
+      "cycle": 6
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When implementing a data-generation or synthetic-data function, treat every numeric constant that influences dataset properties (class separability, hold-out ratios, noise levels, distribution parameters) as a research setting: read it from the parameters module, even when the value seems natural or standard, because these numbers are cited in the thesis as experimental controls and must not be buried as literals inside generation logic.",
+      "category": "audit:setting_outside_parameters",
+      "cycle": 12
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When asserting that a computed output is not a degenerate default (e.g. not all-zero weights), first verify that the test fixture or mock drives the function under test through enough iterations or state changes to produce a non-default result, and ensure the mock simulates actual learning or contribution rather than being a passive stub, because a stub that returns no real computation will leave the output at its initial value and a \"not all-default\" assertion will fail against a correct implementation.",
+      "category": "pytest:assert",
+      "cycle": 16
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When performing arithmetic between a multi-dimensional array and a one-dimensional vector (or between any two tensors with different ranks), explicitly align their shapes — flatten or reshape one operand so both share the same layout before combining them, because NumPy broadcasts by right-aligning trailing axes and a flat parameter vector (e.g. shape (N,)) will not broadcast against a multi-dimensional weight matrix (e.g. shape (D1, D2)) without explicit alignment.",
+      "category": "pytest:ValueError",
+      "cycle": 17
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When designing the interface of a module that participates in a comparison of multiple algorithms or methods, declare the exact key names of every dict the module returns (and every dict it expects from its peers) using those same names across all sibling modules, and verify against the consumers' and sibling modules' docstrings that the key names match, because a mismatch forces fragile normalisation helpers downstream and makes the contract ambiguous for the coder and tester.",
+      "category": "critic",
+      "cycle": 13
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When a planned docstring describes a computation (e.g. absolute norm, average, sum), derive the expected value in the test by applying that same computation to the test inputs and assert against the result, rather than accepting whatever numeric value a particular implementation branch produces, because a test that matches an implementation's shortcut or degenerate path validates the wrong contract.",
+      "category": "audit:test_fits_code",
+      "cycle": 35
+    },
+    {
+      "agent": "seed_tester",
+      "rule": "When asserting that a specific key exists in the output of a function under test, first confirm that key is listed in the interface's declared return type, docstring, or specification; if the interface does not declare that key in the return contract, do not assert on it, because the function may legitimately track different intermediate values or use a different output schema than what you assumed.",
+      "category": "pytest:AssertionError",
+      "cycle": 40
+    },
+    {
+      "agent": "plan_module",
+      "rule": "When a sweep function iterates over a factor's levels, declare in its docstring and in the output contract exactly which metadata key carries that factor's value (named literally, with its type), and confirm that the aggregation function the entrypoint calls treats that key as a grouping dimension, because a factor swept across multiple levels whose values are not annotated on the per-run records collapses into a single pooled group, destroying the per-level breakdown the chapter requires.",
+      "category": "critic",
+      "cycle": 17
+    }
+  ],
+  "compactions": [
+    {
+      "agent": "plan_module",
+      "cycle": 1,
+      "rules_consolidated_count": 4,
+      "consolidated_rules": [
+        "When a class provides an export method that serialises part of its state into an opaque flat container (a flat list or vector), always declare a symmetric import method that reconstructs the state from that same container, so that the round-trip is discoverable at the signature level; and when the module's interface declares a function whose metric or output depends on data the module does not own (a test set, a hold-out split, aggregated state), verify that the declared dependency chain actually provides that data before committing to the signature, because a gap the plan does not name becomes a dead end no coder can fill without redesigning upstream modules.",
+        "When a function's return dict feeds into another function's input dict, verify that every key the consumer expects is present in the producer's declared output keys, and if key names differ across producers, define an explicit normalisation step (documented in the docstring or a dedicated helper) so that every caller sees a uniform key set; and when a module-level constant derives a value from an imported name, confirm that the imported name actually appears in that dependency's `provides` — if it does not, define the value inline rather than importing an undeclared symbol.",
+        "When a module participates in a comparative experiment where its method is one arm of a controlled comparison, declare in the docstring of every training or evaluation function the exact evaluation protocol (which split: training or test; which subset: all clients or only participating ones; which weighting: uniform or sample-size-proportional), and verify that every other method sharing the same comparison uses the identical protocol so that the only difference between arms is the algorithmic mechanism under study, because an uncontrolled difference in measurement or aggregation confounds the comparison and makes the hypothesis untestable.",
+        "When you declare a numeric constant or update-rule parameter that will be used over multiple iterations or rounds, verify that its value produces numerically stable results over the full number of rounds specified in the outline (compute the worst-case trajectory: if the value feeds a multiplicative or proportional update, estimate the cumulative effect over all rounds and confirm the result stays within a usable range), and when you declare a factor sweep list (X_LEVELS), check that it includes the neutral or canonical endpoint (such as zero for a regularization or penalty term) and spans at least three orders of magnitude, because a sweep that omits the neutral midpoint cannot demonstrate the baseline the hypothesis relies on."
+      ],
+      "dropped_ineffective": [
+        {
+          "rule": "When a class provides an export method that serialises part of its state into an opaque flat container (a flat list or vector), always declare a symmetric import method that reconstructs the state from that same container, so that the round-trip is discoverable at the signature level; and when the module's interface declares a function whose metric or output depends on data the module does not own (a test set, a hold-out split, aggregated state), verify that the declared dependency chain actually provides that data before committing to the signature, because a gap the plan does not name becomes a dead end no coder can fill without redesigning upstream modules.",
+          "category": "critic",
+          "before": 2,
+          "after": 8,
+          "cycles_after": 8
+        },
+        {
+          "rule": "When a function's return dict feeds into another function's input dict, verify that every key the consumer expects is present in the producer's declared output keys, and if key names differ across producers, define an explicit normalisation step (documented in the docstring or a dedicated helper) so that every caller sees a uniform key set; and when a module-level constant derives a value from an imported name, confirm that the imported name actually appears in that dependency's `provides` — if it does not, define the value inline rather than importing an undeclared symbol.",
+          "category": "critic",
+          "before": 4,
+          "after": 6,
+          "cycles_after": 6
+        },
+        {
+          "rule": "When a module participates in a comparative experiment where its method is one arm of a controlled comparison, declare in the docstring of every training or evaluation function the exact evaluation protocol (which split: training or test; which subset: all clients or only participating ones; which weighting: uniform or sample-size-proportional), and verify that every other method sharing the same comparison uses the identical protocol so that the only difference between arms is the algorithmic mechanism under study, because an uncontrolled difference in measurement or aggregation confounds the comparison and makes the hypothesis untestable.",
+          "category": "critic",
+          "before": 6,
+          "after": 4,
+          "cycles_after": 4
+        }
+      ],
+      "invariants": [
+        "When a numeric constant feeds a multiplicative or proportional update across multiple iterations, verify its worst-case cumulative trajectory over the full number of rounds and confirm the result stays within a usable range, because a value that is reasonable in one step can diverge over the experiment's full horizon.",
+        "When declaring a factor sweep list, include the neutral or canonical endpoint (such as zero for a penalty or regularization term) and span at least three orders of magnitude, because a sweep that omits the baseline cannot demonstrate the condition the hypothesis relies on."
+      ]
+    }
+  ]
+}
