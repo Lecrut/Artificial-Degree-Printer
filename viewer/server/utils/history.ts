@@ -1,6 +1,6 @@
 import type { CommitSummary } from '#shared/types/run'
 import { changedTasks } from '#shared/utils/historyStats'
-import { BENCHMARKS_DIR, EXPERIMENTS_DIR, git } from './repo'
+import { git, RESULT_DIRS } from './repo'
 import { loadTaskSummary } from './runBundle'
 import { gitSource } from './sources/gitSource'
 
@@ -21,7 +21,7 @@ async function historyRefs(): Promise<string[]> {
 }
 
 async function benchmarkCommits(): Promise<CommitLine[]> {
-  const out = await git(['log', '--format=%H%x09%aI%x09%s', ...await historyRefs(), '--', BENCHMARKS_DIR, EXPERIMENTS_DIR])
+  const out = await git(['log', '--format=%H%x09%aI%x09%s', ...await historyRefs(), '--', ...RESULT_DIRS])
   return (out ?? '').split('\n').filter(Boolean).map((line) => {
     const [sha = '', date = '', ...message] = line.split('\t')
     return { sha, date, message: message.join('\t') }
@@ -32,12 +32,12 @@ async function summarizeCommit(commit: CommitLine): Promise<CommitSummary> {
   const source = gitSource(commit.sha)
   const tasks = await Promise.all((await source.listTasks()).map(task => loadTaskSummary(source, task)))
   // Against the first parent; the first commit has none (git fails): then every task counts as changed.
-  const diff = await git(['diff', '--name-only', `${commit.sha}^1`, commit.sha, '--', BENCHMARKS_DIR, EXPERIMENTS_DIR])
+  const diff = await git(['diff', '--name-only', `${commit.sha}^1`, commit.sha, '--', ...RESULT_DIRS])
   const changed = diff === null ? undefined : changedTasks(diff.split('\n'))
   return { sha: commit.sha, short: commit.sha.slice(0, 7), date: commit.date, message: commit.message, tasks, changed }
 }
 
-/** Every commit that changed the results (benchmarks or own theses), newest first, with the summary of each task it holds. */
+/** Every commit that changed the results (benchmarks, own theses, the ablation study), newest first, with the summary of each task it holds. */
 export async function listHistory(): Promise<CommitSummary[]> {
   const commits = await benchmarkCommits()
   return Promise.all(commits.map((commit) => {

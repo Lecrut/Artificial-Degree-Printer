@@ -63,10 +63,11 @@ describe('audit and history', () => {
     const changed = changedTasks([
       'adk/workspace/benchmarks/01_rl/logs/events.jsonl',
       'adk/workspace/benchmarks/_evolved_adk_state/02_ml/workspace/core.py',
+      'adk/workspace/ablation/03_g__evo_r1/logs/events.jsonl',
       'adk/workspace/benchmarks/benchmark_summary.json',
       '',
     ])
-    expect(changed).toEqual(['01_rl', '02_ml'])
+    expect(changed).toEqual(['01_rl', '02_ml', '03_g__evo_r1'])
     expect(shownTasks({ ...HISTORY[0]!, changed: ['02_ml'] }).map(t => t.task)).toEqual(['02_ml'])
     expect(shownTasks(HISTORY[0]!).map(t => t.task)).toEqual(['01_rl', '02_ml'])
   })

@@ -32,6 +32,8 @@ export type LiveMessage =
   | { type: 'trace', stamp: string }
 
 export type LaunchTask = '1' | '2' | '3' | '4'
+/** A variant of the ablation study: without H's choices and evolution, with one of them, with both. */
+export type Ablation = 'none' | 'h' | 'evo' | 'h-evo'
 export type LaunchProvider = 'mock' | 'ollama' | 'cabbage' | 'google'
 
 /** The run whose saved state a new run continues from (`main.py --resume-from`): one task, no planning, nothing verified is redone. */
@@ -53,6 +55,11 @@ export interface LaunchRequest {
   askHuman?: boolean
   /** Model calls at once, 1-5 (`main.py --parallel`): the harness starts only as many tasks as nothing blocks. */
   parallel?: number
+  /** This run is a variant of the ablation study (`main.py --ablation`), kept under a name of its own. */
+  ablation?: Ablation | null
+  /** The form's choice, one run per variant and repeat (`splitRuns`); the server takes only `ablation`. */
+  ablations?: Ablation[]
+  repeats?: number
   /** An own thesis instead of the suite tasks: saved as an experiment and run with `main.py --experiment`. */
   thesis?: OwnThesis | null
   /** An experiment that exists already, resumed (with `resume`) instead of a suite task. */

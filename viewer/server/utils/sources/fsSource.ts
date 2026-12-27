@@ -1,16 +1,14 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import type { SourceKind } from '#shared/types/run'
-import { EXPERIMENT_NAME } from '#shared/utils/experiment'
-import { REPO_ROOT } from '../repo'
+import { BENCHMARKS_DIR, REPO_ROOT, RESULT_DIRS, resultsDirOf, sandboxIn } from '../repo'
 import { TASK_NAME, type RunSource } from './types'
 
-/** Runs in folders of the repository: the results on disk or the sandboxes of a running benchmark.
- *  `base` holds the benchmark tasks, `experiments` the experiments pasted in the viewer (told apart by name). */
-export function fsSource(kind: SourceKind, base: string, experiments: string): RunSource {
-  const root = resolve(REPO_ROOT, base)
-  const experimentRoot = resolve(REPO_ROOT, experiments)
-  const rootOf = (task: string) => EXPERIMENT_NAME.test(task) ? experimentRoot : root
+/** Runs in folders of the repository: the results on disk or (`live`) the sandboxes of running tasks. Benchmark tasks,
+ *  own theses and runs of the ablation study have a folder each, told apart by name. */
+export function fsSource(kind: SourceKind): RunSource {
+  const rootAt = (dir: string) => resolve(REPO_ROOT, kind === 'live' ? sandboxIn(dir) : dir)
+  const rootOf = (task: string) => rootAt(resultsDirOf(task))
 
   function inside(task: string, rel: string): string | null {
     const folder = join(rootOf(task), task)
@@ -23,23 +21,22 @@ export function fsSource(kind: SourceKind, base: string, experiments: string): R
     return path ? readFile(path).catch(() => null) : null
   }
 
-  async function namesIn(folder: string): Promise<string[]> {
-    return (await readdir(folder).catch(() => [] as string[])).filter(name => TASK_NAME.test(name))
+  async function namesIn(dir: string): Promise<string[]> {
+    return (await readdir(rootAt(dir)).catch(() => [] as string[])).filter(name => TASK_NAME.test(name) && resultsDirOf(name) === dir)
   }
 
   return {
     kind,
     ref: 'current',
     async listTasks() {
-      const tasks = (await namesIn(root)).filter(name => !EXPERIMENT_NAME.test(name))
-      return [...tasks, ...(await namesIn(experimentRoot)).filter(name => EXPERIMENT_NAME.test(name))].sort()
+      return (await Promise.all(RESULT_DIRS.map(namesIn))).flat().sort()
     },
     readBytes,
     async readText(task, rel) {
       return (await readBytes(task, rel))?.toString('utf-8') ?? null
     },
     async readShared(rel) {
-      return readFile(resolve(root, rel), 'utf-8').catch(() => null)
+      return readFile(resolve(rootAt(BENCHMARKS_DIR), rel), 'utf-8').catch(() => null)
     },
     async listDir(task, rel) {
       const path = inside(task, rel)

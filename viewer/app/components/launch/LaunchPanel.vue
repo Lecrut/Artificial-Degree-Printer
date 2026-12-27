@@ -16,7 +16,7 @@ const canStart = computed(() => (own.value ? ready.value : request.tasks.length 
 
 // "Start" on a suite goes through the queue; an explicit start also lifts the pause left by a stopped run.
 async function startNow() {
-  if (!own.value && request.tasks.length > 1) {
+  if (!own.value && (request.tasks.length > 1 || request.ablations?.length)) {
     if (await enqueue({ ...request, thesis: null })) await setPaused(false)
   }
   else {

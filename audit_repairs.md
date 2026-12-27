@@ -7492,3 +7492,20 @@ Konsola z VM kończy się na `double free or corruption (out)`: biblioteka w C u
 ## §LXXXIII.3. Wdrożone
 - **Każda praca w osobnym procesie** (`paper_text._read_apart`, limit 120 s): śmierć procesu kosztuje tę pracę, nie przebieg, a konsola pokazuje, która to praca i dlaczego. 20 prac tego przebiegu: 4 s, wszystkie przeczytane.
 - **`faulthandler` w `main.py`:** błąd biblioteki w C zostawia stos w konsoli.
+
+# §LXXXIV. Badanie ablacyjne: hipergraf × samoewolucja (2026-12-27)
+
+## §LXXXIV.1. Po co
+Rozdział wyników pracy ma pokazać, ile daje każda z dwóch części harnessu i czy razem dają więcej niż osobno. Cztery warianty: `none`, `h`, `evo`, `h-evo`.
+
+## §LXXXIV.2. Jak działa
+- **Uruchomienie:** `main.py --benchmark-task N --ablation <wariant>`; w viewerze przełącznik „Badanie”, wybór wariantów i powtórzeń (kolejka: cała macierz, potem następne powtórzenie).
+- **Wyniki:** `adk/workspace/ablation/<zadanie>__<wariant>_r<n>` (osobno od zwykłych benchmarków, z własnym podsumowaniem), `n` = następny wolny numer (liczą się też przerwane przebiegi), więc nic się nie nadpisuje.
+- **Bez `evo`:** `enable_layer4=False`, reszta bez zmian.
+- **Bez `h`** (`benchmarks/ablation.WithoutHypergraph`): interfejsy wszystkich modułów zamiast używanych, materiał wszystkich ról rozdziałów, zadania w kolejności planu bez czekania, po każdej zmianie kodu wszystkie gotowe pliki i testy. H nadal zapisuje stany, a kontrakty planu, winowajca ze śladu błędu i odsyłanie rozdziałów działają.
+- **Wersja kodu:** zdarzenie `ABLATION` ma skrót kodu i promptów; `scripts/ablation.py` ostrzega, gdy przebiegi mają różne.
+- **Bez wznawiania:** przerwany przebieg puszcza się od nowa pod następnym numerem.
+
+## §LXXXIV.3. Otwarte
+- Niesprawdzone na przebiegu z prawdziwym modelem.
+- Ewolucja zaczyna każdy przebieg od zera, więc badanie mierzy jej zysk w jednym przebiegu, nie między przebiegami.

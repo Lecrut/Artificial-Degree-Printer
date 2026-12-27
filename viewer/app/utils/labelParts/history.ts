@@ -23,7 +23,7 @@ export const historyLabels = {
   metrics: { tokens: 'suma tokenów', tasksDone: 'zadania gotowe', llmCalls: 'wywołania LLM', failedVerdicts: 'porażki weryfikacji', rejectedWrites: 'odrzucone zapisy', durationMinutes: 'czas (min)' },
   auditAt: 'audyt od poprzedniego commita:',
   current: 'Wyniki na dysku',
-  currentHint: 'ostatnie wyniki w adk/workspace/benchmarks, także niezacommitowane',
+  currentHint: 'ostatnie wyniki w adk/workspace (benchmarks, experiments, ablation), także niezacommitowane',
   commits: 'Commity z wynikami benchmarków',
   empty: 'Brak commitów z wynikami benchmarków.',
   dialog: { open: 'Otwórz przebieg' },

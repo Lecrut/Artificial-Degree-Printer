@@ -17,7 +17,9 @@ export GIT_TERMINAL_PROMPT=0 # no credentials = a clear error, never a prompt no
 if git fetch -q origin cloud-runs && git merge-base --is-ancestor FETCH_HEAD HEAD; then
   git reset -q --soft FETCH_HEAD
 fi
-git add adk/workspace/benchmarks adk/workspace/experiments || exit 1
+for results in adk/workspace/benchmarks adk/workspace/experiments adk/workspace/ablation; do
+  [ ! -d "$results" ] || git add "$results" || exit 1 # no ablation/ before the first run of the study
+done
 # GitHub refuses a file over 100 MB and with it the whole push: such a file stays on the VM's disk and goes as
 # `<file>.gz` instead (a log of 159 MB packs to a tenth of it); only a file still too large packed is left out.
 git diff --cached --name-only -z | while IFS= read -r -d '' f; do
