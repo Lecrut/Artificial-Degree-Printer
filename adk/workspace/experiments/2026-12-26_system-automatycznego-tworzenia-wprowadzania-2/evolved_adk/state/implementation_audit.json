@@ -1,0 +1,429 @@
+{
+  "failed": [
+    "parameters.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {},
+      "used_by": [
+        "analyze.py",
+        "experiment.py",
+        "load_logs.py"
+      ],
+      "tests": [],
+      "errors": [
+        "Metric 'median_latency_ms' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written. A poss",
+        "Metric 'p90_latency_ms' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written. A possibl",
+        "Metric 'call_count' is exactly 0 in every run (std_dev 0): the experiment measures nothing. Find the cause in the modules the experiment uses (a game that never ends, an agent that never learns, a value that is never updated) and fix it there, not by changing how the number is written. A possible ca"
+      ],
+      "parses": true,
+      "lines": 14,
+      "fingerprint": "222fe6ed3c23bb6bffc9e2aeeda61c8905b8c987de96a7f0625f7dc03104b125",
+      "imports": [],
+      "constants": [
+        "LOG_FILES",
+        "BENCHMARK_LOG_DIRS",
+        "AGENT_PHASE_MAP",
+        "TIER_NAMES",
+        "PERCENTILE_LEVELS",
+        "MIN_CALLS_PER_PHASE",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "DECLARED_METRICS",
+        "HYPOTHESIS_METHOD",
+        "BASELINE_METHOD",
+        "_TOP"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "load_logs.py": {
+      "file": "load_logs.py",
+      "kind": "code",
+      "state": "spec",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "AGENT_PHASE_MAP",
+          "LOG_FILES"
+        ]
+      },
+      "used_by": [
+        "analyze.py",
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_load_logs.py",
+          "state": "spec"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 69,
+      "fingerprint": "2545828eba68389109cacae5811461245ca3d4327e89053e684ec9c657e4ad8f",
+      "imports": [
+        "import json",
+        "import pandas as pd",
+        "from pathlib import Path",
+        "from parameters import LOG_FILES, BENCHMARK_LOG_DIRS, AGENT_PHASE_MAP"
+      ],
+      "constants": [
+        "REQUIRED_FIELDS",
+        "_COLUMNS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "load_all_interactions",
+          "signature": "load_all_interactions() -> dict",
+          "docstring": "Read every JSONL file listed in LOG_FILES and scan BENCHMARK_LOG_DIRS for trace/event files.",
+          "calls": [
+            "AGENT_PHASE_MAP.get",
+            "Path",
+            "_read_jsonl",
+            "dir_path.exists",
+            "file_path.exists",
+            "log_path.exists",
+            "pd.DataFrame",
+            "records.extend"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_read_jsonl",
+          "signature": "_read_jsonl(file_path: Path) -> list[dict]",
+          "docstring": "Read a JSONL file and return only records that contain every REQUIRED_FIELDS key.",
+          "calls": [
+            "all",
+            "file_path.open",
+            "json.loads",
+            "line.strip",
+            "results.append",
+            "str"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "load_all_interactions": "Takes no arguments and returns a dict with keys 'data' (a pandas DataFrame with columns elapsed_ms, agent, model_tier, model_name, provider, phase, source_file) and 'n_source_files' (an integer count of files that existed and yielded at least one valid record). It iterates over LOG_FILES and BENCHMARK_LOG_DIRS (imported from parameters.py), skipping non-existent paths, delegates JSONL parsing to _",
+          "_read_jsonl": "Takes a single Path argument pointing to a JSONL file and returns a list of dicts, each containing the five REQUIRED_FIELDS keys plus a 'source_file' key holding the stringified path. It opens the file with UTF-8 encoding, strips each line, skips blanks and lines that raise a JSONDecodeError, and only appends a record when all REQUIRED_FIELDS keys are present. Malformed lines are silently discarde"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "load_all_interactions: the returned DataFrame may contain extra keys beyond the seven expected columns if a JSONL record's REQUIRED_FIELDS extraction produces unexpected sub-keys via the dict union operator, though in practice the comprehension restricts to REQUIRED_FIELDS plus source_file.",
+          "load_all_interactions: the docstring in the planned interface mentions fields like step_index, timestamp, decision_summary, system_prompt, user_payload, combined_prompt, raw_response, parsed_output as available in the source logs, but these are never extracted into the output DataFrame—only the five",
+          "_read_jsonl: if a JSONL record has all REQUIRED_FIELDS present but one of the values is of an unexpected type (e.g. elapsed_ms as a string), no validation or coercion is performed; the value passes through unchanged into the DataFrame, potentially breaking downstream numeric operations."
+        ]
+      }
+    },
+    "analyze.py": {
+      "file": "analyze.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "parameters.py": [
+          "MIN_CALLS_PER_PHASE",
+          "PERCENTILE_LEVELS",
+          "TIER_NAMES"
+        ],
+        "load_logs.py": [
+          "load_all_interactions"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_analyze.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 49,
+      "fingerprint": "3c4baecce6ee4ea322c8567437c9f9e64090aaeb78fc956e1d6644a98ce7998f",
+      "imports": [
+        "import numpy as np",
+        "import pandas as pd",
+        "from parameters import PERCENTILE_LEVELS, MIN_CALLS_PER_PHASE, TIER_NAMES",
+        "from load_logs import load_all_interactions"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_all_metrics",
+          "signature": "compute_all_metrics(interactions: dict) -> list[dict[str, object]]",
+          "docstring": "Compute every research metric from the dict returned by load_all_interactions().",
+          "calls": [
+            "ValueError",
+            "_emit",
+            "elapsed.sum",
+            "float",
+            "known['phase'].isin",
+            "known['phase'].unique",
+            "len",
+            "np.median",
+            "np.percentile",
+            "np.std",
+            "rows.append",
+            "sorted"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_all_metrics": "Takes a dict with keys 'data' (a pandas DataFrame containing columns elapsed_ms, model_tier, model_name, provider, phase) and 'n_source_files', and returns a list of dicts each holding keys 'method', 'metric', 'value', 'std_dev', 'n_runs', and 'setting'. It first filters out rows where phase equals 'unknown', then iterates over each unique phase in alphabetical order, each tier from TIER_NAMES, an",
+          "compute_all_metrics._emit": "Internal helper that takes a DataFrame subset, a method label, a setting label, and a boolean force_zero_std flag. It computes median, p90, sum-based wall time, and standard deviation (or zero if n < 2 or force_zero_std is True) from the 'elapsed_ms' column, then appends four dicts to the outer `rows` list—one per metric—without returning anything itself."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "compute_all_metrics: Tier-level iteration filters the raw dataframe (including phase='unknown' records), while the plan says 'Records with phase unknown are excluded from all computations'; this means a tier's metrics may include latency from records the plan intends to discard.",
+          "compute_all_metrics: The function raises ValueError if PERCENTILE_LEVELS does not contain 90.0, making it silently dependent on a constant in parameters.py that the plan does not flag as required.",
+          "compute_all_metrics._emit: std_dev is computed across all elapsed_ms values in a group, but for phase-level rows these values may come from multiple experiments or runs; the std_dev therefore conflates within-run variability with between-run variability.",
+          "compute_all_metrics: The return type annotation says list[dict[str, object]] and the plan says 'value' is float, but 'call_count' is stored as float(n) which is correct per the plan yet unusual for a count; no integer metric key is emitted.",
+          "compute_all_metrics: The 'n_source_files' key in the input dict is never accessed, suggesting either a dead input field or a missing metric the plan intended to produce."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "impl",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 0,
+      "uses": {
+        "load_logs.py": [
+          "load_all_interactions"
+        ],
+        "analyze.py": [
+          "compute_all_metrics"
+        ],
+        "parameters.py": [
+          "BASELINE_METHOD",
+          "DECLARED_METRICS",
+          "HYPOTHESIS_METHOD"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 92,
+      "fingerprint": "aff9e0126aaeb4d4563346c4df554efd246779de1d0af926c265be9da1080539",
+      "imports": [
+        "import pandas as pd",
+        "import numpy as np",
+        "from pathlib import Path",
+        "from load_logs import load_all_interactions",
+        "from analyze import compute_all_metrics",
+        "from parameters import LABELS, TIER_NAMES, PERCENTILE_LEVELS, MIN_CALLS_PER_PHASE"
+      ],
+      "constants": [
+        "DECLARED_METRICS",
+        "HYPOTHESIS_METHOD",
+        "BASELINE_METHOD",
+        "HYPOTHESIS_METRIC",
+        "RESULTS_FILENAME",
+        "RESULTS_COLUMNS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Load all LLM interaction records from existing log files by calling load_all_interactions(), compute all research metrics by calling compute",
+          "calls": [
+            "aggregate_rows.append",
+            "compute_all_metrics",
+            "df['phase'].isin",
+            "filtered_rows.append",
+            "float",
+            "int",
+            "len",
+            "load_all_interactions",
+            "method_metric_groups.items",
+            "method_metric_groups[key].append",
+            "ms.sum",
+            "np.mean"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments and returns None; it loads interaction records via load_all_interactions(), computes metrics via compute_all_metrics(), then filters to retain only rows whose metric is in DECLARED_METRICS. It ensures HYPOTHESIS_METHOD and BASELINE_METHOD are present by computing fallback aggregates from the raw dataframe if missing (using np.median, np.percentile, len, and sum/1000). It then gr"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_experiment: The function never iterates over PERCENTILE_LEVELS to generate results with setting='percentile=50' or 'percentile=90', which the error message and plan require as distinct output rows.",
+          "run_experiment: It unconditionally overwrites the 'setting' field of every raw row (prepending 'phase=' if no '=' exists), discarding any structured setting label that compute_all_metrics may have produced (e.g. 'tier=LRM').",
+          "run_experiment: It accesses interactions['data'] directly without checking whether load_all_interactions returned a dict with a 'data' key, risking a KeyError on empty or malformed input.",
+          "run_experiment: Cross-setting aggregate rows are appended to results.csv alongside individual rows, producing duplicate method+metric combinations with setting='' that may confuse downstream consumers expecting only one row per condition."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 89,
+      "fingerprint": "3a3ecf724488a09d58a906d4acd3f2c6401bbb60faff9b61db0812073db7977c",
+      "imports": [
+        "import os",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "from pathlib import Path",
+        "from typing import Optional"
+      ],
+      "constants": [
+        "RESULTS_CSV",
+        "FIGURES_DIR",
+        "LABELS",
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_DPI",
+        "_PHASE_ORDER",
+        "_TIER_ORDER",
+        "_HYPOTHESIS_METHOD",
+        "_BASELINE_METHOD"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_label",
+          "signature": "_label(name: str) -> str",
+          "docstring": "Resolve a display label from LABELS, falling back to human-readable form.",
+          "calls": [
+            "LABELS.get",
+            "name.replace"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_save",
+          "signature": "_save(fig: plt.Figure, filename: str, fig_dir: Path) -> None",
+          "docstring": "Save a figure as PNG with tight bounding box and close it.",
+          "calls": [
+            "fig.savefig",
+            "plt.close"
+          ],
+          "raises": []
+        },
+        {
+          "name": "draw_figures",
+          "signature": "draw_figures() -> None",
+          "docstring": "Read results.csv and produce four PNG figures saved into the figures/ directory.",
+          "calls": [
+            "FileNotFoundError",
+            "Path",
+            "ValueError",
+            "_EXPECTED_METRICS.intersection",
+            "_draw_metric_bar_chart",
+            "_draw_tier_comparison",
+            "csv_path.exists",
+            "df['metric'].unique",
+            "fig_dir.mkdir",
+            "frozenset",
+            "pd.read_csv"
+          ],
+          "raises": [
+            "FileNotFoundError",
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_draw_metric_bar_chart",
+          "signature": "_draw_metric_bar_chart(df: pd.DataFrame, metric: str, filename: str, fig_dir: Path, highlight_hypothesis: bool=False) -> None",
+          "docstring": "Draw a vertical bar chart of a single metric grouped by phase.",
+          "calls": [
+            "_label",
+            "_save",
+            "any",
+            "ax.bar",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "len",
+            "plt.subplots",
+            "sub.loc[sub['method'] == p, 'value'].median"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_draw_tier_comparison",
+          "signature": "_draw_tier_comparison(df: pd.DataFrame, fig_dir: Path) -> None",
+          "docstring": "Draw a bar chart comparing median latency between LRM and SML tiers.",
+          "calls": [
+            "_label",
+            "_save",
+            "ax.bar",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "df[df['metric'] == 'median_latency_ms'].copy",
+            "len",
+            "plt.subplots",
+            "sub.loc[tier_map[t], 'value'].median",
+            "sub['setting'].fillna",
+            "sub['setting'].str.contains"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_label": "Takes a raw key string and returns a display string. It looks up the key in the module-level LABELS dictionary; if the key is not found, it falls back to the key itself with underscores replaced by spaces (e.g., 'median_latency' becomes 'median latency').",
+          "_save": "Takes a matplotlib Figure, a filename, and a destination Path. It saves the figure as a PNG at the given path with 150 DPI and tight bounding box, then closes the figure to free memory.",
+          "draw_figures": "Takes no arguments; reads 'results.csv' from the current working directory, validates it is non-empty and contains at least one expected metric, creates the 'figures/' directory if absent, then calls _draw_metric_bar_chart three times (for median_latency_ms, call_count, total_wall_time_s) and _draw_tier_comparison once, producing four PNG files. Raises FileNotFoundError if the CSV is missing, Valu",
+          "_draw_metric_bar_chart": "Takes a DataFrame, a metric name string, a filename, a figure directory Path, and an optional highlight_hypothesis flag. It filters rows to the given metric, identifies which phases from _PHASE_ORDER are present, computes the median 'value' per phase, then draws a vertical bar chart with phases on the x-axis (label-resolved). When highlight_hypothesis is True and hypothesis/baseline method rows ex",
+          "_draw_tier_comparison": "Takes a DataFrame and a figure directory Path. It filters to median_latency_ms rows, then classifies each row into 'LRM' or 'SML' by checking whether the 'setting' column contains that substring (case-sensitive). For each present tier it computes the median latency and draws a two-bar chart. Saves the figure as 'tier_comparison.png'. Returns nothing."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_draw_metric_bar_chart: highlight_hypothesis flag only changes colour assignment, not which bars are drawn; the hypothesis/baseline methods ('verification_repair_phase', 'planning_building_phase') are not in _PHASE_ORDER so their rows are silently excluded from the chart entirely, making the highlig",
+          "draw_figures: only the median_latency chart is called with highlight_hypothesis=True; the plan describes highlighting hypothesis-group methods but they can never appear since they are not listed in _PHASE_ORDER.",
+          "_draw_tier_comparison: if the 'setting' column is missing from the DataFrame entirely, the function returns silently with no output and no warning, which could leave the expected tier_comparison.png absent without any indication.",
+          "_draw_metric_bar_chart: when present_phases is empty the function returns without saving any file, so the caller (draw_figures) produces no figure and gives no feedback about the omission."
+        ]
+      }
+    }
+  }
+}

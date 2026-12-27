@@ -1,0 +1,27 @@
+"""Central repository of research parameters, experiment factor levels and smoke-run overrides for the harness evaluation experiment."""
+NUM_TASKS: int = 3
+NUM_REPETITIONS: int = 3
+SEEDS: list[int] = [42, 43, 44]
+TASK_SIZES_LEVELS: list[str] = ['small', 'medium', 'large']
+COMPLEXITY_LEVELS: list[str] = ['low', 'medium', 'high']
+TASK_SIZE_FACTOR: str = 'task_size'
+COMPLEXITY_FACTOR: str = 'complexity'
+SMOKE_OVERRIDES: dict = {'NUM_TASKS': 1, 'NUM_REPETITIONS': 1, 'SEEDS': [42]}
+EXPERIMENT_TIMEOUT_S: int = 300
+MAX_TASK_COMPLEXITY: int = 10
+NUM_COMPLEXITY_LEVELS: int = 3
+BASE_TOKEN_BUDGET: int = 2000
+TASK_SIZE_MULTIPLIER_SMALL: int = 1
+TASK_SIZE_MULTIPLIER_MEDIUM: int = 2
+TASK_SIZE_MULTIPLIER_LARGE: int = 3
+VERIFICATION_STEPS: int = 3
+MAX_REPAIR_ATTEMPTS: int = 3
+FAILURE_RATE_LOW: float = 0.1
+FAILURE_RATE_MEDIUM: float = 0.25
+FAILURE_RATE_HIGH: float = 0.5
+CONTEXT_WINDOW_TOKENS: int = 4096
+TOKEN_BUDGET_FACTOR: float = 0.1
+CONTEXT_THRESHOLD_FACTOR: float = 0.5
+FIGURE_WIDTH: int = 10
+FIGURE_HEIGHT: int = 6
+FIGURE_DPI: int = 150

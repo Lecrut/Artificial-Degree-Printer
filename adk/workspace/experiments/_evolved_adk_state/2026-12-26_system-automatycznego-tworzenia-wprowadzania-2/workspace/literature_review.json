@@ -1,0 +1,1191 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "Software Self-Extension with SelfEvolve: an Agentic Architecture for Runtime Code Generation",
+   "year": "2026",
+   "key": "fahim2026software",
+   "approach": "SelfEvolve addresses runtime self-extension: the autonomous generation and integration of new software capabilities during execution, without developer intervention or system restart. The system uses an orchestrated agentic pipeline where each component is an LLM agent (all using GPT-4.1). A Chat & Tool Dispatcher receives natural-language user requests and checks a persistent Knowledge Base (storing function code, JSON tool descriptors, and invocation prompts) for an existing match; if none exists, it transforms the request into a structured requirement. A Test-Driven Code & Function Generator first produces TDD test cases from the requirement and accumulated feedback, then generates the function implementation, which may import and compose existing functions from the Knowledge Base. An Intermediate Adjudicator executes the function against TDD tests and either accepts or rejects with feedback. If accepted, a Unit Test Generator produces comprehensive edge-case tests, a Unit Test Handler executes them in a sandboxed subprocess with timeouts, and a Final Adjudicator decides acceptance; rejection feeds errors back for another iteration (max n=6 total cycles). Upon acceptance, the function is permanently integrated into the Knowledge Base and made available via Python's importlib.reload(), achieving hot runtime integration without restart.",
+   "evaluated_on": "11 manually handcrafted problems across 8 application domains (4 integration tasks with 577–783 LOC multi-file codebases, 3 compositional tasks with 30–50 LOC, 4 data processing tasks with 50–100 records). Each problem run 5 times (55 total runs). Compared against AgentCoder, AutoGen, and MetaGPT. Metrics: Pass@1 (binary pass/fail on pytest assertions) and iteration count. Statistical tests: pairwise Wilcoxon signed-rank with Bonferroni correction. One ablation comparing with/without TDD pipeline (110 total experiments). All experiments use GPT-4.1 only. Number of repetitions: 5 runs per problem. No confidence intervals or spread reported.",
+   "findings": [
+    {
+     "statement": "SelfEvolve achieves high success rates on runtime self-extension tasks, substantially outperforming developer-focused code generation baselines.",
+     "quote": "SelfEvolve achieved 92.7% overall Pass@1 (51/55), outperforming the best baseline AutoGen by 61.8% (92.7% vs 30.9%"
+    },
+    {
+     "statement": "The TDD pipeline (test generation before code, plus intermediate adjudication) significantly improves both success rate and convergence speed compared to direct generation without it.",
+     "quote": "TDD achieved statistically significant improvements over the baseline (Wilcoxon signed-rank test: W=55, p<0.001, r=0.98"
+    },
+    {
+     "statement": "The dual-adjudicator feedback loop converges efficiently, averaging roughly two iterations to produce correct code.",
+     "quote": "Iteration efficiency (average 2.2 iterations) is shown in Table 4"
+    },
+    {
+     "statement": "Integration tasks show the largest improvement from the TDD pipeline, both in success rate and convergence speed.",
+     "quote": "Integration tasks showed largest gains (65% to 90%, 5.0 to 2.4 average iterations"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation dataset is very small and manually created by the authors, limiting diversity and generalizability of the results.",
+     "quote": "The dataset was manually handcrafted, limiting the diversity of problem types and complexity levels to those anticipated by the authors",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Using the same LLM for both test generation and code generation risks self-confirming evaluation where incorrect tests validate incorrect code.",
+     "quote": "Using the same LLM for test and code generation creates test-code collusion risk",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The system depends on a proprietary model with function-calling capability, making it incompatible with open-source or local LLMs.",
+     "quote": "Our architecture requires OpenAI function-calling protocol, limiting applicability to LLMs lacking this capability",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The statistical power is limited by the small number of task-level pairs, and no variance or confidence intervals around Pass@1 are reported.",
+     "quote": "Limited sample size (N=11 task-level pairs) constrains statistical power, which can lead to Type II errors",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "MetaGPT: Meta Programming for A Multi-Agent Collaborative Framework",
+   "year": "2023",
+   "key": "hong2023metagpt",
+   "approach": "MetaGPT addresses the problem of cascading hallucinations in LLM-based multi-agent systems attempting complex software tasks by encoding Standardized Operating Procedures (SOPs) from software engineering into prompt sequences. The framework defines five specialized roles — Product Manager, Architect, Project Manager, Engineer, and QA Engineer — each with a profile, goal, constraints, and specific tool access (e.g., web search for PM, code execution for Engineer). Agents operate sequentially: the Product Manager produces a structured PRD (User Stories, Requirement Pool), the Architect translates it into system design (File Lists, Data Structures, Interface Definitions, sequence flow diagrams), the Project Manager distributes tasks, the Engineer generates code, and the QA Engineer writes test cases. Communication is structured through documents and diagrams rather than free-form dialogue, enforced by schemas per role. A shared message pool with a publish-subscribe mechanism allows agents to exchange structured messages globally; each agent subscribes only to role-relevant messages based on its profile, avoiding information overload. For iterative code improvement, the Engineer writes and executes unit tests, inspects results, and debugs in a loop of up to three retries, using its own execution and debugging memory plus the PRD and design documents as reference. All agents follow a ReAct-style reasoning-action loop and monitor the environment for observations triggered by other ",
+   "evaluated_on": "Three benchmarks: HumanEval (164 handwritten programming tasks), MBPP (427 Python tasks), and a self-generated SoftwareDev dataset of 70 software development tasks, of which only seven representative tasks were randomly selected for evaluation. Code generation is measured with unbiased Pass@k. SoftwareDev is evaluated via human-rated executability (1–4 scale), running time, token usage, expenses, code statistics (files, lines), productivity (tokens per line), and human revision cost (number of manual corrections). Baselines include domain-specific LLMs (AlphaCode, Incoder, CodeGeeX, CodeGen, CodeX, CodeT), general LLMs (PaLM, GPT-4), and multi-agent frameworks (AutoGPT, LangChain with REPL, AgentVerse, ChatDev). Ablation studies cover role addition/removal and the executable feedback mechanism. No explicit mention of number of repetitions or variance reporting for most experiments.",
+   "findings": [
+    {
+     "statement": "MetaGPT achieves state-of-the-art pass rates on both code generation benchmarks, outperforming all compared single-model and multi-agent baselines.",
+     "quote": "It achieves 85.9% and 87.7% in these two public benchmarks"
+    },
+    {
+     "statement": "The structured communication protocol and SOP-driven workflow yield substantially better executability and lower human revision cost compared to the closest multi-agent baseline, ChatDev.",
+     "quote": "MetaGPT achieves a score of 3.75, which is very close to 4 (flawless). Besides, it takes less time (503 seconds), clearly less than ChatDev"
+    },
+    {
+     "statement": "The executable feedback mechanism provides a measurable improvement in code generation quality and reduces the need for human correction.",
+     "quote": "adding executable feedback into MetaGPT leads to a significant improvement of 4.2% and 5.4% in Pass @1 on HumanEval and MBPP, respectively"
+    },
+    {
+     "statement": "Adding specialized roles beyond the Engineer alone consistently improves both executability and revision cost, though at slightly higher cost, with the full four-agent configuration achieving perfect executability.",
+     "quote": "the addition of roles different from just the Engineer consistently improves both revisions and executability"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The SoftwareDev benchmark evaluation uses only seven out of seventy tasks, making the comparative statistics on executability, cost, and revision unreliable for general claims.",
+     "quote": "In the comparisons, we randomly select seven representative tasks for evaluation",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No confidence intervals, standard deviations, or number of repetitions are reported for the main results, so it is unclear whether the differences between MetaGPT and baselines are statistically robust.",
+     "quote": "Figure 4 demonstrates that MetaGPT outperforms all preceding approaches in both HumanEval and MBPP benchmarks",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The executable feedback mechanism is limited to a maximum of three retry iterations, which may not suffice for complex debugging scenarios and could leave non-trivial errors undetected.",
+     "quote": "This iterative testing process continues until the test is passed or a maximum of 3 retries is reached",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "title": "Towards Fully Automated Medical Imaging Code Generation via Validation-based Context Engineering",
+   "year": "2026",
+   "key": "zhao2026fully",
+   "approach": "The paper addresses fully automated code generation for medical image processing pipelines, where domain-specific knowledge, validation, and context management are lacking in existing LLM-based tools. The proposed system, AutoMedImg, is a multi-agent framework organized as a router-subagent hierarchy with an independent Validation Layer, operating in two phases. In the Planning Phase, a Dataset Analyser subagent performs exploratory dataset analysis, which is validated by a Verification Agent through semantic checking (completeness of required properties such as modality, voxel spacing, intensity range). An Architect subagent then designs a pipeline, validated at two levels: contextual semantic validation (architecture-dataset compatibility, modularity, domain conventions) and formal verification (converting the architecture to CSP# specification for PAT-based model checking of deadlock-freedom, race conditions, and LTL properties). In the Coding Phase, the Coding Router decomposes the validated design and allocates multiple Coder subagents for parallel module generation (Dataset, NN, Training, Inference). A Tester Agent validates each module via static checking (Pylint, Radon) and execution testing (Pytest with 30–40 auto-generated test cases per module), followed by assembly validation on the integrated pipeline. Context for each agent is constructed from seven components: task-specific prompts, agent skills, domain knowledge bases (built as knowledge graphs via Cognee from",
+   "evaluated_on": "Six publicly available medical imaging datasets spanning segmentation and classification: FLARE22 (semi-supervised 3D CT segmentation, 13 organs), ACDC (supervised 3D MRI segmentation, 3 cardiac structures), BTCV (supervised 3D CT segmentation, 13 organs), FLARE21 (supervised 3D CT segmentation, 4 organs), Promise12MSBench (supervised 2D MRI prostate segmentation), OrganMNIST3D (supervised 3D CT classification, 11 organ categories). Compared against proprietary IDE tools (GitHub Copilot, Cursor, Antigravity), open-source and proprietary LLMs, multi-agent frameworks (CAMEL, MetaGPT X, MaCTG), and AutoML frameworks (AutoML-Agent, M3Builder). Five backbone LLMs tested: Qwen3-Coder, DeepSeek-V3.2, GPT-5.2, Gemini3-pro, Claude-4.5-Opus. Metrics: human interventions (HI count), Dice coefficient for segmentation, accuracy for classification. Experiments run with Pass@3 (three trials, best reported). Ablation study uses Claude-4.5-Opus as backbone across all six datasets. Number of repetitions beyond Pass@3 is not stated.",
+   "findings": [
+    {
+     "statement": "AutoMedImg achieves zero human interventions across all six medical imaging datasets and all five backbone LLMs, while existing code generation tools and multi-agent frameworks require between one and seventeen human interventions.",
+     "quote": "AutoMedImg achieves zero human interventions across all task types including semi-supervised segmentation, while maintaining competitive or superior performance compared to all frameworks"
+    },
+    {
+     "statement": "Execution testing is the most critical validation component; its removal causes the largest increase in required human interventions and the most severe performance degradation in the ablation study.",
+     "quote": "Execution testing removal dramatically increases HI by 3.50 with 4.5% performance degradation, representing the most critical validation for automated generation"
+    },
+    {
+     "statement": "Domain knowledge base removal causes the largest performance degradation among context components, indicating that domain-specific knowledge primarily affects pipeline quality rather than autonomy.",
+     "quote": "Removing the knowledge base results in the largest performance degradation (-13.7%) with minimal increase in HI (+0.33"
+    },
+    {
+     "statement": "The multi-agent architecture is necessary: switching to single-agent execution under identical context-engineering settings reduces performance substantially, adds interventions, and increases generation time.",
+     "quote": "single-agent mode reduces performance by 10.2%, requires 1.33 additional interventions, and adds 10 minutes generation time"
+    },
+    {
+     "statement": "The cross-project adaptive pipeline synthesis mechanism contributes both performance and efficiency, as its removal degrades segmentation performance and significantly increases generation time.",
+     "quote": "Adaptive synthesis removal results in 8.4% performance degradation and an over 37-minute time overhead, confirming that cross-project learning enables agents to adapt pipelines from previous projects rather than regenerate from zero"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is restricted to a single domain (medical image processing) with domain-specific knowledge bases, making generalization claims to other software engineering domains speculative and untested.",
+     "quote": "AutoMedImg is designed specifically for medical image processing, with domain-specific knowledge bases and agent configurations tailored to this domain",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Only Pass@3 with best-of-three reporting is used, without reporting variance, confidence intervals, or failure rates across runs, making it impossible to assess the stability and reliability of results.",
+     "quote": "All experiments are conducted with Pass@3, running each configuration three times and reporting the best-performing trial",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The formal verification via CSP# model checking targets pipeline process properties (deadlock-freedom, liveness) that follow straightforward sequential patterns, limiting its practical discriminative power for catching meaningful design errors.",
+     "quote": "Since medical image processing pipelines follow consistent algorithmic patterns (data loading, preprocessing, training, inference), the templates comprehensively cover the required properties across different tasks",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The generation cost of approximately 20–40 API calls with an average of 32 minutes is presented as negligible compared to manual development, but no comparison with simpler automated approaches that might require fewer resources is provided.",
+     "quote": "a complete pipeline generation costs approximately 20–40 with an average runtime of 32 minutes, negligible compared to manual development requiring 4–8 hours at 200–600",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "MOSAIC: Modular Orchestration for Structured Agentic Intelligence and Composition",
+   "year": "2026",
+   "key": "bao2026mosaic",
+   "approach": "MOSAIC addresses automated data-science modelling, where a system must jointly choose data transformations, model architecture, training procedure, and evaluation protocol. Given a task specification (natural-language description, dataset, evaluation protocol) and external knowledge banks (prior task-solution cases, a code repository of reusable modules, and domain-specific refinement heuristics), the system first performs semantic-aware EDA and feature engineering with VLM-based multimodal support to produce a task profile. It retrieves prior cases with similar characteristics and selects top-k candidate models. A repository-grounded model generation module then extracts reusable source-code modules (embeddings, encoders, forecasting heads), annotates them with semantic and shape information, and composes them into a blueprint—an intermediate representation specifying components, composition order, interface constraints, and execution requirements. A frozen LLM executor synthesises candidate implementations conditioned on the blueprint, retrieved cases, and extracted modules rather than performing unconstrained code generation. Candidate models are executed and validated; the best performer enters a refinement phase driven by an offline-trained reinforcement learning policy (IQL) that selects high-level refinement actions (add normalisation, modify dropout, change learning-rate schedule, etc.), while a separate frozen LLM translates each selected action into concrete code ed",
+   "evaluated_on": "Three financial time-series datasets: hourly cryptocurrency prices for 20 trading pairs against USDT in 2024 (Crypto), high-frequency limit order book data from LOBSTER for NASDAQ-listed equities (LOB), and daily closing prices for 10 major U.S. stocks from January 2020 to December 2024 (Stock). System-level baselines: DS-Agent, ResearchAgent, TS-Agent, AutoGluon (forecasting), and Optuna (generation). Module-level baselines for model generation: AlphaEvolve, AIDE, EffiLearner, LLM4EFFI; for RL refinement: BC, DQN, and an LLM-only policy. Metrics include RMSE, MAE, MAPE, sMAPE for forecasting; Marginal, Correlation, Autocorrelation, and Covariance distances for generation; risk-based financial metrics (CVaR, tail risk) on Crypto; and system-level Success Rate, Win Rate, and Steps to Best Incumbent. Four LLM backbones are used: GPT-5.4, GPT-4o, Claude Opus 4, and Nova Pro. All results are averaged over five independent runs.",
+   "findings": [
+    {
+     "statement": "MOSAIC achieves the best forecasting results across all three datasets and four LLM backbones, with consistent reductions in RMSE relative to TS-Agent and much larger reductions relative to AutoGluon on LOB.",
+     "quote": "MOSAIC consistently achieves the best results on forecasting tasks across three datasets and four LLM backbones"
+    },
+    {
+     "statement": "The repository-grounded model generation module, which constructs blueprints from extracted code modules rather than unconstrained LLM synthesis, achieves the highest win rate over alternative model-generation strategies such as AlphaEvolve, AIDE, and EffiLearner.",
+     "quote": "the model generation module achieves the highest average Win Rate on both forecasting (65% vs. 48%) and generation (63% vs. 42%"
+    },
+    {
+     "statement": "The IQL-based refinement policy outperforms behavioural cloning, DQN, and LLM-only refinement across datasets and backbones, and converges in fewer refinement steps than LLM-only refinement.",
+     "quote": "IQL-based refinement wins 83% of metric comparisons across datasets and LLM backbones, while converging in fewer steps than LLM-only refinement (8.7 vs. 10.0 on average"
+    },
+    {
+     "statement": "Ablation of the EDA and multimodal module leads to consistent degradation of up to half across generation and financial metrics, confirming that statistical and visual priors are essential.",
+     "quote": "Removing these components leads to consistent degradation of up to 55% across generation and financial metrics"
+    },
+    {
+     "statement": "MOSAIC maintains full execution success across all dataset-backbone combinations, unlike DS-Agent and ResearchAgent whose success rates vary widely.",
+     "quote": "MOSAIC also maintains full coverage across all dataset–backbone pairs, unlike DS-Agent and ResearchAgent, whose success rates range from 20% to 100%"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The entire evaluation is confined to financial time-series data, so the claimed general benefit of structured, blueprint-grounded agentic modelling is not demonstrated beyond this single application domain.",
+     "quote": "It would also be valuable to extend MOSAIC beyond financial time series to broader application domains",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The performance ceiling depends on the quality of the curated knowledge banks and assumes reliable module extraction from heterogeneous code repositories, which may not hold in practice.",
+     "quote": "Its performance ceiling depends on the quality of knowledge banks, and it assumes reliable module extraction from heterogeneous repositories, which may not always hold in practice",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not report statistical significance tests or confidence intervals for the improvements, only averages over five runs, making it difficult to distinguish genuine gains from variance.",
+     "quote": "All reported metrics are averaged over five independent runs to ensure statistical reliability",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The computational cost of repeated execution-based verification and the cost of training the offline RL policy are not quantified, so the practical overhead of the full pipeline relative to simpler baselines remains unclear.",
+     "quote": "repeated execution-based verification can incur substantial computational cost",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ]
+  },
+  {
+   "title": "DBCooker: A Database Kernel-Specialized Coding Agent Harness",
+   "year": "2026",
+   "key": "zhou2026dbcooker",
+   "approach": "DBCooker addresses the problem of synthesizing native (kernel-level) database functions in large, deeply coupled C codebases like SQLite, PostgreSQL, and DuckDB, where existing general-purpose LLM coding agents struggle due to lack of repository characterization and database-specific workflow orchestration. The system proceeds in three major stages. First, a Kernel Dependency Inspector scans the target repository using hybrid declaration collection (parsing official documentation and system catalogs), graph-based distinctive unit identification (constructing inter-unit dependency graphs and pruning shared units), and cross-unit reference analysis to produce a focused dependency representation for the synthesis task. Second, an Interactive Synthesis Planner generates a pseudo-code implementation skeleton via plan generation with deterministic filtering, then incrementally fills in code logic using templates from related functions (Progressive Code Synthesis), and validates the result through a three-stage verification pipeline covering syntax, database-specific compliance, and semantic SQL tests derived from official test suites. Third, a Progressive Debugging Workspace orchestrates the repair loop using Operation-as-Tool Abstraction (each synthesis step is a callable tool with defined I/O) and Memory-Augmented Orchestration (a structured memory indexed by function signatures and reference identifiers stores executed operations, resolved references, and errors, enabling retrie",
+   "evaluated_on": "25 real-world SQLite functions sourced from PostgreSQL and DuckDB. Compared against Claude Code (a general-purpose coding agent) using the same LLM backbone (Qwen3-Coder-Plus). The metric is synthesis accuracy (whether generated functions compile and pass expected test cases). No information on number of repetitions, variance, or statistical significance testing is reported.",
+   "findings": [
+    {
+     "statement": "DBCooker substantially outperforms the general-purpose coding agent Claude Code on database kernel function synthesis, nearly matching twice the accuracy.",
+     "quote": "DBCooker achieves 88.0% accuracy, substantially outperforming Claude Code at 60.0%"
+    },
+    {
+     "statement": "The improvement is attributed to repository-grounded synthesis and verification: DBCooker inspects the repository, identifies existing patterns, and follows engine-specific conventions before editing, whereas Claude Code produces structurally or semantically incorrect code.",
+     "quote": "This improvement mainly stems from repository-grounded synthesis and verification"
+    },
+    {
+     "statement": "The system's domain-specific characterization and database-aware orchestration eliminate compilation errors and wrong outputs that plague general agents, as demonstrated through concrete failure case analyses.",
+     "quote": "Claude Code mainly suffers from wrong outputs and compilation errors, whereas DBCooker exhibits neither, demonstrating stronger robustness for repository-level function synthesis"
+    },
+    {
+     "statement": "The end-to-end workflow transforms high-level SQL function requests into validated kernel-ready code through interactive planning, targeted exploration, incremental coding, and automatic verification.",
+     "quote": "Rather than treating synthesis as a one-shot generation task, DBCooker alternates among planning, repository inspection, and coding-and-validation actions to incrementally converge to the final result"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation covers only 25 functions from a single target database (SQLite), which is too small a sample to support general claims about the superiority of the approach across database systems or function categories.",
+     "quote": "we synthesize 25 real-world SQLite functions from PostgreSQL and DuckDB, covering a broad category of diverse functions",
+     "said_by": "reader"
+    },
+    {
+     "statement": "No repetitions, confidence intervals, or variance measures are reported; a single run on 25 items cannot distinguish robust performance from favorable sampling.",
+     "quote": "Figure 3 reports the overall synthesis accuracy, defined as whether generated functions compile and pass the expected test cases, together with the distribution of failure types",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The only baseline compared is Claude Code with a specific LLM backbone; other specialized coding agents or ablations of DBCooker's own components are not evaluated, making it impossible to attribute gains to specific architectural choices.",
+     "quote": "we evaluate its performance on real-world new-function synthesis and compare it against a state-of-the-art coding agent (i.e., Claude Code",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The evaluation metric is binary (compiles and passes tests), which does not capture code quality, maintainability, or efficiency of the generated functions beyond minimal correctness.",
+     "quote": "defined as whether generated functions compile and pass the expected test cases",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "LLM-Based Code Documentation Generation and Multi-Judge Evaluation",
+   "year": "2026",
+   "key": "ghrab2026llmbased",
+   "approach": "The paper addresses automated source code documentation generation for software repositories. It employs a modular pipeline built on the PocketFlow orchestration framework, decomposing the task into sequential nodes: FetchRepo (data acquisition), IdentifyAbstractions (semantic analysis via LLM), AnalyzeRelationships (architectural modeling), OrderChapters (pedagogical structuring), WriteChapters (content generation), and CombineTutorial (final assembly). Each node uses specialized prompt engineering with role-based personas (software architect, system integration expert, educational designer, technical writer) to constrain LLM behavior. Eight LLMs (GPT, Gemini, Qwen, LLaMA variants) generate documentation independently. A Multi-LLM-as-Judges evaluation framework uses four independent LLMs to score outputs across nine weighted metrics: Accuracy, Faithfulness, Completeness, Clarity, Coherence, Relevance, Code Example Quality, Mermaid Diagram Quality, and Hallucination. The scoring pipeline involves consensus calculation, normalization, hallucination penalty (multiplier of 2.0), weighted integration (core metrics at 55%, secondary at 30%, auxiliary at 10%, hallucination at 5%), and content density analysis, producing final scores on a 1–5 scale aggregated across chapters.",
+   "evaluated_on": "A single open-source medical physics library (PyMedPhys). Eight LLMs were compared as generators; four LLMs served as judges. No human expert evaluation was included. Nine weighted metrics were used. The paper does not specify the number of repetitions per experiment.",
+   "findings": [
+    {
+     "statement": "A significant performance gap exists between the best and worst LLMs for documentation generation, with top models clearly outperforming lower-tier ones across all metrics.",
+     "quote": "Experiments conducted on an open-source medical physics library—demonstrated showed a 42% performance gap between top and bottom models"
+    },
+    {
+     "statement": "The modular pipeline with prompt engineering produces structured, context-aware documentation that can be systematically benchmarked across multiple models and dimensions.",
+     "quote": "Built on the PocketFlow orchestration framework, the system applies modular pipelines and advanced prompt engineering to produce structured, context-aware documentation"
+    },
+    {
+     "statement": "The multi-judge evaluation framework shows high inter-model agreement and low scoring variance, suggesting robustness of the ensemble-based assessment approach.",
+     "quote": "The collective evaluation confirms the reliability of the multi-LLM judging framework, with high inter-model agreement and limited scoring variance across evaluators"
+    },
+    {
+     "statement": "Hallucination is the most differentiating factor between raw and weighted scores, particularly penalizing weaker models like gpt-4.1-nano.",
+     "quote": "gpt-4.1-nano suffers a sharp decline from its raw score (3.46) to the weighted average (3.15), primarily due to hallucination incidence (1.23) and over-dense content distribution"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is restricted to a single project in a single domain, limiting generalizability of the findings to other software domains or complexities.",
+     "quote": "This study was limited to a single project within the healthcare domain and relied exclusively on freely accessible LLM APIs",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No human expert validation is included, leaving the question of whether LLM-based judges accurately reflect true documentation quality unresolved.",
+     "quote": "the current evaluation framework depends solely on automated LLM-based assessment without the inclusion of human expert review",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not report statistical significance, confidence intervals, or number of repetitions, making it difficult to assess the reliability of the score differences.",
+     "quote": "Final scores were computed through consensus-based fusion across all judge evaluations, with significant inter-model disagreements automatically flagged for further analysis",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The system targets only documentation generation from code and does not address broader automated project creation, thesis writing, or multi-artifact coherence that the thesis topic requires.",
+     "quote": "This paper presents an AI-powered documentation generation system designed to address these limitations",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    4,
+    5,
+    1
+   ]
+  },
+  {
+   "title": "CIAO - Code In Architecture Out - Automated Software Architecture Documentation with Large Language Models",
+   "year": "2026",
+   "key": "luca2026ciao",
+   "approach": "The paper addresses the problem of automatically generating system-level architectural documentation from source code repositories, going beyond local artifact documentation (APIs, code snippets). CIAO defines a four-step pipeline: (1) Repository Flattening — the target GitHub repository is converted into a single textual artifact using Repomix, which aggregates source code, folder layout, and configuration files while filtering out binaries, build outputs, and generated docs; (2) Prompt Generation — for each of eight template sections (System Overview, Architectural Context, Containers, Components, Code-Level, Cross-Cutting Concerns, Quality Attributes and Rationale, Deployment), a composite prompt is built combining a fixed global prompt (role: 'Meticulous Software Architect', grounding requirements, anti-hallucination instructions) with a section-specific prompt derived from the documentation template, plus the flattened repository appended; (3) LLM-based Section Generation — all prompts are submitted to GPT-5 in parallel, producing structured text sections and PlantUML diagram definitions; (4) Documentation Assembly and Diagram Rendering — sections are merged into one document and PlantUML text is rendered into images. The documentation template is derived from ISO/IEC/IEEE 42010, SEI Views & Beyond, and the C4 model, validated through expert focus groups. Model selection was done via a pilot study comparing GPT-5, Claude Sonnet 4.5, Gemini 2.5, and Mistral Large 2, with ",
+   "evaluated_on": "22 repositories contributed by 22 developers (mostly academic: 15 researchers, 5 PhD students, 2 software developers), varying from 3 to 447 files and 81 to 238,951 LOC, across languages including Python, Java, C/C++, and JavaScript, in domains such as healthcare, cybersecurity, machine learning, and web applications. No comparison with other automated approaches was performed (the closest related work, CodeDocs-GenAI, lacks an open implementation). Evaluation used a questionnaire with 5-point Likert-scale items and open-ended questions addressing perceived value, comprehensibility, accuracy, and limitations. A single run per repository was done; no repetitions or inter-rater reliability statistics for the Likert items are reported. Generation time and API cost were measured per repository.",
+   "findings": [
+    {
+     "statement": "Developers generally perceived the generated architectural documentation as valuable and broadly accurate, particularly sections closely grounded in observable code such as Components, Containers, and Code-Level.",
+     "quote": "sections reflecting architectural structure or explicit codebase artifacts were consistently perceived as accurate"
+    },
+    {
+     "statement": "Diagram quality was identified as the most prominent limitation, with participants frequently noting incomplete, misleading, or inaccurate diagrams.",
+     "quote": "The most prominent category was Diagram Errors (32 occurrences"
+    },
+    {
+     "statement": "The documentation generation process is time-efficient and cost-effective, producing a complete architectural document in a few minutes at low monetary cost.",
+     "quote": "a complete architectural description can be produced in only a few minutes"
+    },
+    {
+     "statement": "High-level interpretive sections (System Overview, Architectural Context, Use Case) received more mixed accuracy ratings compared to code-grounded sections, suggesting the LLM is more prone to inaccuracies when reasoning beyond direct code evidence.",
+     "quote": "The System Overview (Q16) and Architectural Context (Q17) accumulated the highest numbers of negative ratings"
+    },
+    {
+     "statement": "The structured, standards-oriented approach (combining ISO 42010, SEI Views & Beyond, and C4) effectively guides LLMs to produce system-level documentation that follows established architectural practices.",
+     "quote": "the results indicate that a structured, standards-oriented approach can effectively guide LLMs in producing system-level architectural documentation"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation measures only developers' perceptions rather than objective architectural correctness, so claims about accuracy rest on subjective judgment rather than ground truth comparison.",
+     "quote": "This study evaluates developers’ perceptions of value, clarity, and accuracy rather than objective architectural correctness",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No comparison with any existing automated documentation tool was performed, making it impossible to assess whether CIAO outperforms or underperforms alternative approaches.",
+     "quote": "A direct comparison with related approaches was not feasible, as the only closely related work, i.e., CodeDocs-GenAI , does not provide an openly accessible implementation",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Participants mostly come from academic settings and evaluated their own repositories, which limits generalizability to industrial contexts and introduces familiarity bias.",
+     "quote": "The study involved 22 participants, mostly from academic settings, and a diverse but not exhaustive set of repositories",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The template was designed by only three experts through a small number of focus groups, which may not capture the full range of architectural concerns or may bias the documentation structure.",
+     "quote": "the template itself, which was iteratively designed with a limited number of experts and may therefore cover only a restricted range of architectural concerns or shape how they are represented",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    3,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "CodeWiki: Evaluating AI's Ability to Generate Holistic Documentation for Large-Scale Codebases",
+   "year": "2025",
+   "key": "hoang2025codewiki",
+   "approach": "CodeWiki addresses automated repository-level documentation generation that captures cross-file, cross-module, and system-level architectural interactions rather than just individual function documentation. The framework operates in three phases: (1) Repository Analysis and Hierarchical Module Decomposition — Tree-Sitter parsers extract ASTs to build a dependency graph, then topological sorting identifies entry points, and recursive partitioning decomposes the repository into a hierarchical module tree based on component interdependencies and semantic coherence. (2) Recursive Documentation Generation — each leaf module is assigned a specialized agent with full source code access, the module tree, workspace tools, and dependency graph traversal; agents analyze components, explore context by traversing dependencies, and generate markdown documentation. A dynamic delegation mechanism allows agents to sub-delegate sub-modules to sub-agents when complexity exceeds single-pass capacity (based on cyclomatic complexity, nesting depth, semantic diversity, and context window utilization). (3) Hierarchical Assembly — parent modules are synthesized bottom-up from child documentation via LLM-based synthesis that produces architectural overviews, feature summaries, usage guides, and diagrams. Cross-module reference management uses a global registry to avoid duplication and enable navigation. For evaluation, CodeWikiBench generates hierarchical rubrics from official project documentation us",
+   "evaluated_on": "7 open-source repositories spanning 7 programming languages (Python, Java, JavaScript, TypeScript, C, C++, C#), ranging from 86K to 1.4M LOC, using repository snapshots from August–September 2025 to avoid data leakage. Compared against three baselines: OpenDeepWiki (open-source), deepwiki-open (open-source), and DeepWiki (closed-source). Primary measure is a quality score from hierarchical rubric-based LLM evaluation with multi-model consensus (three judge models), plus coverage metrics and standard deviations for reliability. Function-level approaches (RepoAgent, DocAgent) were explicitly excluded from quantitative comparison due to different documentation paradigms. A pilot human study with 3 participants across 3 repositories provided supplementary validation. No number of repetitions per repository is explicitly stated beyond the multi-model judge consensus.",
+   "findings": [
+    {
+     "statement": "Performance varies strongly by programming language category, with scripting languages yielding substantially better results than systems programming languages for both CodeWiki and baselines.",
+     "quote": "Systems programming languages (C, C++) present challenges where both frameworks exhibit similar patterns: DeepWiki achieves 56.39% while CodeWiki reaches 53.24%"
+    },
+    {
+     "statement": "The hierarchical decomposition approach scales consistently across repository sizes from 86K to 1.4M LOC, with performance differences attributable to language rather than scale.",
+     "quote": "For high-level languages, CodeWiki maintains strong performance across different scales: Unity ML-Agents (86K LOC) achieves 79.78%, while the larger OpenHands (230K LOC) reaches 82.45%"
+    },
+    {
+     "statement": "The evaluation rubrics achieve moderate but not high reliability across model families, with both semantic and structural consistency above 70% but below ideal.",
+     "quote": "generated rubrics demonstrate high consistency: 73.65% semantic reliability and 70.84% structural reliability"
+    },
+    {
+     "statement": "The dynamic delegation mechanism enables processing of arbitrarily large repositories by adaptively splitting complex modules into sub-agents based on complexity metrics.",
+     "quote": "When module complexity exceeds single-pass capacity, agents delegate sub-modules to specialized sub-agents. Delegation criteria: code complexity metrics (cyclomatic complexity, nesting depth), semantic diversity"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation relies entirely on LLM-based judging with no large-scale human validation; the pilot study covers only a handful of assessments, making the quality scores difficult to trust as ground truth.",
+     "quote": "A pilot human study (Appendix F) with 3 participants across 3 repositories showed alignment between human preferences and automated scores",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The comparison excludes function-level and file-level documentation systems like RepoAgent and DocAgent, which are closer baselines for parts of the documentation pipeline, making it unclear how much of the gain comes from the framework versus the evaluation paradigm mismatch.",
+     "quote": "Direct quantitative comparison would require forcing one approach into evaluation criteria it was not designed to satisfy, so we focus our comparison on systems targeting similar repository-level documentation goals",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The rubric generation process, which determines what counts as 'good' documentation, has not been validated by human experts and shows only around seventy percent reliability, meaning evaluation scores are built on an uncertain foundation.",
+     "quote": "The automatically generated rubrics, while showing 73.65% semantic and 70.84% structural reliability across model families (Appendix D), have not undergone comprehensive human verification",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "NormCode Canvas: Making LLM Agentic Workflows Development Sustainable via Case-Based Reasoning",
+   "year": "2026",
+   "key": "guan2026normcode",
+   "approach": "The paper addresses the problem that multi-step LLM orchestration frameworks (LangChain, LangGraph, AutoGen, etc.) lack structural isolation at checkpoints, making debugging, resumption, and systematic improvement difficult. The authors propose NormCode, a semi-formal planning language built on three markers (<-, <=, <* ) and a scope rule that guarantees each step can access only data declared in its enclosing block. A compiler formalizes plans from .ncds source into .ncd (machine-executable) and .ncn (plain-prose for human review). The system implements two levels of Case-Based Reasoning: Level 1 treats each execution checkpoint as a self-contained concrete case (suspended runtime with Blackboard and Concept Repository snapshots), supporting Fork (reuse), Value Override with stale-boundary propagation (revision), and automatic Retain. Level 2 treats compiled plans themselves as abstract cases; the compilation pipeline is itself a NormCode plan, enabling recursive case learning. The deployed system (NormCode Canvas v1.1.3) uses a React 18/TypeScript frontend with React Flow, a FastAPI/Python backend with per-project SQLite, and a dependency-driven orchestrator that enforces the scope rule. Three structural capabilities are realized: C1 (direct checkpoint inspection via scoped inputs), C2 (pre-execution review via compiler-generated narrative), and C3 (scope-bounded selective re-execution of only transitively downstream nodes after revision).",
+   "evaluated_on": "Four deployed NormCode plans serve as structured evidence: PPT Generation (presentation decks), Code Assistant (multi-step software engineering with ReAct loops), NC Compilations (natural-language to executable plan conversion), and Canvas Assistant (automated plan debugging via external AI code editor). No quantitative benchmarks, no comparison with baseline systems, no controlled experiments. Measures are operational (timing per slide, number of reasoning cycles) rather than quality metrics. The paper does not report number of repetitions or statistical spread. There is no ablation study or comparison against LangGraph, AutoGen, or other frameworks despite positioning against them.",
+   "findings": [
+    {
+     "statement": "The scope rule enables three structural capabilities — direct checkpoint inspection, pre-execution review, and selective re-execution — that follow from the language design rather than being added as features.",
+     "quote": "C1, C2, and C3 are structural consequences of the workflow language, not design choices about the Canvas App"
+    },
+    {
+     "statement": "The majority of nodes in production plans are syntactic (non-LLM), making them perfectly reproducible and reducing cost, while semantic nodes remain bounded-stochastic.",
+     "quote": "Syntactic nodes constitute 60–70% of total inferences across these plans"
+    },
+    {
+     "statement": "The compilation pipeline is itself a NormCode plan (Level 2 case), creating a recursive structure where the system can produce, debug, and refine its own workflow plans.",
+     "quote": "the compilation pipeline itself is a NormCode plan. This pipeline is a Level 2 case"
+    },
+    {
+     "statement": "The four deployed plans form a closed ecosystem where each plan complements the others: one produces plans, one executes tasks, one debugs, and one extends the platform.",
+     "quote": "NC Compilations produces plans; those plans accumulate Level 1 cases as they run; the Canvas Assistant debugs failing runs; the Code Assistant extends the platform"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "There is no quantitative comparison with existing frameworks (LangGraph, AutoGen, LangChain) that the paper positions against; the claims about superiority in inspectability and revisability are argued structurally but never measured empirically.",
+     "quote": "Comprehensive quality evaluation would require a combinatorial test matrix",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Case retrieval requires manual operator judgment with no automated similarity mechanism, limiting the practicality of the CBR cycle for large case bases.",
+     "quote": "Case retrieval currently requires operator judgment to select the appropriate fork target",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The evaluation consists of four case studies presented as illustrative evidence rather than a controlled benchmark, with no baseline, no metric standard, and no repetition to establish reliability.",
+     "quote": "We use four deployed NormCode plans as structured evidence for the paper’s claims, not as a benchmark of universal output quality",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The case base grows without bound with no pruning or competency-based management, which could degrade retrieval quality and storage as the system is used over time.",
+     "quote": "The case base grows without bound — competence-based pruning is a natural next step",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    6,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "When the Code Autopilot Breaks: Why LLMs Falter in Embedded Machine Learning",
+   "year": "2025",
+   "key": "morabito2025when",
+   "approach": "The paper investigates failure modes in LLM-powered automation of embedded ML pipelines (from dataset ingestion to deployable microcontroller code) using a system called the Embedded ML Autopilot. The Autopilot is a middleware framework with a Core Engine that orchestrates multiple lifecycle stages: data preprocessing (DP), model conversion (MC), and sketch generation (SG). Each stage invokes an LLM with structured prompt templates (combining context, task objectives, output-formatting rules, error-handling instructions, and guideline schemas), and outputs are validated through feedback loops before proceeding to the next stage. The authors compare three prompt format variants (SG1: fully nested JSON; SG2: task outside JSON with specs inside; SG3: flattened with Markdown guidelines) and evaluate both closed-source (GPT-4o) and open-source LLMs (Phi-4, Llama3.1, Qwen2.5-Coder, Deepseek-R1, Codestral). Success is defined as generated code that compiles, runs without runtime errors, and performs the expected sensor and inference behavior on an Arduino device. The authors build a taxonomy of failure categories from systematic log analysis of over a thousand traced errors, profiling error distributions across four representative LLMs.",
+   "evaluated_on": "A vision classification task deployed on Arduino microcontrollers with a color sensor, using TensorFlow Lite for on-device inference. Compared across GPT-4o, Qwen2.5-Coder 32B, Codestral 22B, and Gemma 3 27B (with Phi-4 14B, Llama3.1, Deepseek-R1 also tested in open-source experiments). Metrics are stage-level success rates (compilation, runtime, functional correctness) and normalized error rates per failure category. Three prompt templates were compared. No number of repetitions is stated; the study relies on log-traced errors from a single demanding scenario.",
+   "findings": [
+    {
+     "statement": "Prompt structure and formatting alone significantly affect LLM success rates, even when semantic content is held constant, with the partially flattened template achieving the best results.",
+     "quote": "SG2 achieved the best success (30%) with moderate tokens and the shortest latency. SG1 performed slightly worse (25%), with the longest latency despite being most token-efficient"
+    },
+    {
+     "statement": "Open-source models perform dramatically worse than GPT-4o on the sketch generation stage, with most falling to near-zero success, confirming that failure patterns are not unique to proprietary models.",
+     "quote": "Reliability declined sharply, most prominently in SG, where success fell to 0% in all but one case"
+    },
+    {
+     "statement": "Generated code can pass compilation and structural checks yet fail silently by omitting core logic, posing a critical risk for automated pipelines that rely on shallow validation.",
+     "quote": "The code was structurally valid, included headers, and compiled without error—but contained no logic for the trained model or input pipeline"
+    },
+    {
+     "statement": "The authors derive a multi-layered taxonomy of failure categories spanning formatting, syntax, semantic, and API-level errors, and profile their distribution across models to inform model-aware orchestration.",
+     "quote": "Analyzing over two hundred failed SG attempts per LLM, we organized them into a multi-layered taxonomy based on where and why generation failed"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The study focuses on a single embedded ML scenario (vision classification on Arduino with a color sensor), limiting the generalizability of the failure taxonomy and success rates to other domains or pipeline structures.",
+     "quote": "This article examines one demanding scenario: automated generation of executable code (sketch) for a microcontroller-based vision application",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Overall success rates are very low (best case around 30%), making it difficult to draw strong conclusions about failure modes because the sample of successes is too small to characterize patterns reliably.",
+     "quote": "SG2 achieved the best success (30%) with moderate tokens and the shortest latency",
+     "said_by": "reader"
+    },
+    {
+     "statement": "No repeated runs or variance measures are reported for individual experiments, so it is unclear whether observed differences across prompt templates and models are statistically significant or attributable to stochastic decoding.",
+     "quote": "We note that decoding stochasticity can itself influence the failure surface, an aspect we analyze in extended experiments",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "Hallucination to Consensus: Multi-Agent LLMs for End-to-End JUnit Test Generation",
+   "year": "2025",
+   "key": "xu2025hallucinatio",
+   "approach": "CANDOR is a multi-agent LLM framework for end-to-end JUnit test generation in Java, composed of three steps. Step I (Initialization) uses an Initializer agent to produce a syntactically correct initial test file from source code, iteratively validated and refined until compilation succeeds or a max-attempt threshold is reached. Step II (Test Prefix Generation) introduces a Planner agent that analyzes Jacoco coverage reports to propose new test cases targeting uncovered code paths, a Tester agent that generates executable JUnit 5 test code from those plans, and an Inspector agent that inspects compiled/executed results and feeds back error corrections; this loop repeats until coverage thresholds are met or max attempts are exhausted, producing test file v2 with tentative oracles. Step III (Oracle Fixing) addresses incorrect oracles from faulty source code: a Requirement Engineer agent extracts natural-language requirements and optional formal specifications from the SUT description, then multiple parallel dual-LLM pipelines (a reasoning Panelist LLM paired with a basic Interpreter LLM) independently evaluate tentative oracles against those requirements; the Panelist reasons about correctness while the Interpreter truncates verbose reasoning to structured evaluations. Finally, a Curator agent aggregates all pipeline judgments, identifies the most consistent reasoning, and produces corrected oracles through consensus rather than majority voting. The system uses Llama 3.1 70B as ",
+   "evaluated_on": "HumanEvalJava (160 Java programs, average CC 4.90) and LeetCodeJava (100 programs from LeetCode medium and hard categories, average CC 6.30 and 9.46 respectively). Baselines: EvoSuite (search-based test generation), LLM-Empirical (single-LLM prompt-based test generation), TOGLL (fine-tuned oracle generation), and EVO-CANDOR (CANDOR oracles on EvoSuite prefixes for fair comparison). Metrics: line coverage, branch coverage, mutation score, and oracle correctness. Mutants generated via PiTest with default operators (3 mutants per SUT for faulty code evaluation). Experiments repeated three times with Wilcoxon Signed Rank tests at significance level 0.05. A12 effect size reported for oracle correctness comparisons.",
+   "findings": [
+    {
+     "statement": "CANDOR achieves high code coverage comparable to EvoSuite but significantly outperforms a single-LLM baseline (LLM-Empirical) across all datasets, with the largest gap on line coverage reaching nearly three-tenths on HumanEvalJava.",
+     "quote": "CANDOR consistently achieves high line coverage across all datasets, with the lowest value still reaching 0.989 on the Leetcode-Hard dataset"
+    },
+    {
+     "statement": "CANDOR significantly outperforms EvoSuite in mutation score across all datasets, suggesting its semantically-aware test prefixes are more effective at revealing behavioral deviations introduced by mutants even when coverage is similar.",
+     "quote": "CANDOR outperforms EvoSuite by at least 0.049 (0.937-0.888 on Leetcode-Hard) and LLM-Empirical by at least 0.157 (0.980-0.823 on HumanEvalJava"
+    },
+    {
+     "statement": "CANDOR achieves substantially higher oracle correctness than both LLM-Empirical and the fine-tuned TOGLL baseline, outperforming TOGLL by at least 21.1 percentage points despite using only off-the-shelf LLMs without fine-tuning.",
+     "quote": "EVO-CANDOR still outperforms TOGLL by a large margin, with a minimum of 0.255 (0.857-0.602) on Leetcode-Hard"
+    },
+    {
+     "statement": "The panel discussion with Curator-based consensus is the most critical component for oracle correctness; removing it causes substantial drops in accuracy, and simple majority voting is inferior to reasoned consensus.",
+     "quote": "removing the panel discussion (“w/o Panel”) causes substantial and statistically significant drops in oracle correctness, i.e., 0.086 (0.910-0.824), 0.075 (0.930-0.855), and 0.067 (0.894-0.827"
+    },
+    {
+     "statement": "The Planner agent is essential for test prefix quality, as its removal significantly reduces line coverage, branch coverage, and mutation score across all datasets.",
+     "quote": "Removing the Planner significantly reduces test prefix quality across all datasets"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "Only two datasets are used for evaluation, and generalization to other programming domains or more complex project structures remains unverified.",
+     "quote": "One threat is that our evaluation is conducted on only two datasets (i.e., HumanEvalJava and LeetCodeJava",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The choice of specific LLMs (Llama 3.1 70B and DeepSeek R1) may influence results, and the authors acknowledge that exhaustive evaluation across different LLMs was not performed.",
+     "quote": "Our results may be influenced by the choice of LLMs used in the framework. We use LLaMA 3.1 70B as the basic LLM and DeepSeek R1 as the reasoning LLM",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Experiments were repeated only three times, which provides limited statistical power to account for the stochastic nature of LLM outputs.",
+     "quote": "To mitigate the influence of randomness, all the experiments are repeated three times",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    1
+   ]
+  },
+  {
+   "title": "CAPRA: Scaling Feedback on Software Architecture Deliverables with a Multi-Agent LLM System",
+   "year": "2026",
+   "key": "becattini2026capra",
+   "approach": "The paper addresses the problem of automating formative feedback on software architecture deliverables (PDF documents containing requirements, UML diagrams, and architectural descriptions) in software engineering education. CAPRA is a four-stage pipeline: (1) Document Parsing — PyMuPDF extracts text from student PDFs, and GPT-4o vision converts embedded UML diagrams to text, producing an enriched sequential document; (2) Parallel Verification Agents — a central orchestrator activates specialized agents concurrently (SpecificationAuditorAgent for requirements and design flaws, TestAuditorAgent for test plan gaps, FeatureCheckAgent for rubric-based feature presence, TraceabilityMatrixAgent for cross-artifact mapping), each focused on a single task, returning findings with quotes and confidence scores; (3) Evidence Anchoring — a deterministic service checks each finding's cited quote against the source document using a sliding-window trigram pre-filter followed by normalized Levenshtein distance, modulates the initial confidence score based on similarity, discards unverifiable issues below a threshold, and filters remaining issues below a confidence cutoff; a ConsistencyManager agent then merges duplicates and gives final approval; (4) Report Generation — verified issues are populated into pre-built LaTeX templates, with three targeted short LLM calls (using a lightweight model) for narrative summaries (document context, executive summary, strengths), then compiled to PDF via pd",
+   "evaluated_on": "A separate sample of 10 student project reports from a Software Engineering BSc course at the University of Florence (documents ranging 10–70 pages, all high-scoring). A second set of 10 high-scoring reports was used for Knowledge Base construction. Compared only against estimated manual review time (30–45 minutes). Evaluation uses a custom binary rubric of eight criteria across four dimensions. Two authors of the paper served as independent raters. Cohen's Kappa and raw agreement are reported. No other automated baseline or tool was compared. Only one run per report (no repetitions).",
+   "findings": [
+    {
+     "statement": "CAPRA satisfied the vast majority of evaluation criteria under strict two-rater aggregation, producing structurally coherent and template-compliant feedback reports for all submissions.",
+     "quote": "Under strict aggregation, the overall pass rate is 88.8%; under lenient aggregation it is 91.9%"
+    },
+    {
+     "statement": "The system performs best on well-defined extractive tasks (requirements extraction, use case completeness) and weakest on interpretive dimensions such as grounded issues, where human raters themselves showed only fair agreement.",
+     "quote": "The most challenging dimension is C1 (Grounded Issues), with =0.348 (fair) and a 65% pass rate under lenient aggregation"
+    },
+    {
+     "statement": "The deterministic Evidence Anchoring mechanism effectively reduced hallucinated findings by verifying cited quotes against source text before including them in feedback.",
+     "quote": "the Evidence Anchoring mechanism acted as a verification gate: findings that could not be verified against the source text were filtered out, substantially reducing ungrounded critiques"
+    },
+    {
+     "statement": "The system achieves a substantial speedup over manual review while keeping API costs low, processing each report in just over four minutes.",
+     "quote": "The average total processing time was slightly over 4 minutes per report (mean = 248s, SD = 73.1s across the 10 reports"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation corpus consists exclusively of top-scoring reports, so the system is never tested against severely deficient deliverables where hallucination and false-positive rates could be higher, inflating apparent pass rates.",
+     "quote": "the evaluation corpus consists exclusively of high-scoring reports, so the majority of decisions are Pass across almost every category",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Both human raters are authors of the paper, introducing potential evaluator bias toward favorable assessments, and no independent external raters were used.",
+     "quote": "Both raters were authors of this paper, which introduces a potential evaluator bias toward favorable assessments of the system",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The Evidence Anchoring thresholds were tuned empirically on preliminary experiments without sensitivity analysis, leaving it unclear how robust the filtering decisions are to threshold variation.",
+     "quote": "the Evidence Anchoring thresholds ( _ min =0.45, confidence filter at 0.65, trigram overlap at 0.27) were determined empirically through preliminary experiments",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The system is evaluated on a single course at one university with no comparison to any other automated assessment tool, limiting generalizability and contextualizing the reported performance.",
+     "quote": "Our evaluation was conducted on 10 reports from a single software engineering course at one university, limiting generalization to other institutional contexts",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "Code Broker: A Multi-Agent System for Automated Code Quality Assessment",
+   "year": "2026",
+   "key": "attrah2026code",
+   "approach": "The paper addresses automated Python code quality assessment and presents a five-agent hierarchical multi-agent system built on Google's Agent Development Kit (ADK). A root orchestrator (Report Generator) accepts input (single file, directory tree, or GitHub URL) and delegates to a Sequential Pipeline Agent, which manages the workflow: it pre-processes input (reading files, cloning repos, chunking), dispatches a Parallel Assessment Agent that concurrently runs three specialised agents — a Correctness Assessor (logic errors, Pylint integration), a Style Assessor (PEP 8 compliance, readability, documentation), and a Description Generator (natural-language summary of code purpose and architecture) — and then hands merged outputs to an Improvement Recommender that synthesises a prioritised report scoring four dimensions (correctness, security, style, maintainability) on a 0–10 scale. Reports are rendered in Markdown and HTML. All agent invocations use asyncio with exponential-backoff retry logic. The Pylint tool is wrapped as an ADK FunctionTool, invoked as a subprocess, returning structured JSON. Session memory via InMemoryMemoryService allows lightweight recall of prior assessment context. Prompts are manually iterated with role specification, output format constraints, evidence grounding (line numbers, Pylint codes), and synthesis instructions for de-duplication and ranking.",
+   "evaluated_on": "A small set of representative Python codebases in three categories: toy scripts (50–200 lines), medium open-source projects (500–2000 lines), and public GitHub repositories. No ground-truth bug labels, no inter-rater agreement, no formal baseline, no statistical comparison. The evaluation is qualitative, small-scale, and author-assessed. The paper does not report the number of cases or repetitions.",
+   "findings": [
+    {
+     "statement": "Parallel specialised agents produce structured, developer-oriented reports that complement traditional linting, with the Description Generator being especially useful for orientation on unfamiliar codebases.",
+     "quote": "the system generally produced well-structured reports with readable sectioning and concrete next steps"
+    },
+    {
+     "statement": "Integrating Pylint as a deterministic tool significantly improved factual accuracy of the Correctness Assessor compared to pure LLM reasoning alone.",
+     "quote": "Incorporating deterministic tools (Pylint) dramatically improved the factual accuracy of the Correctness Assessor. Pure LLM reasoning without tool grounding sometimes missed clear Pylint errors"
+    },
+    {
+     "statement": "The two-layer hierarchical orchestration pattern scales cleanly by separating concerns and allowing new assessors to be added without modifying top-level logic.",
+     "quote": "The two-layer architecture (Orchestrator Pipeline Parallel Agents) cleanly separated concerns and made it easy to add new assessors without modifying the top-level logic"
+    },
+    {
+     "statement": "Handling large repositories remains a practical compromise due to context window constraints, with chunking sometimes reducing architectural coherence across files.",
+     "quote": "For multi-file projects, chunking and file-level aggregation sometimes reduced architectural coherence"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is entirely qualitative, author-assessed, and lacks any quantitative baseline, ground truth, or statistical rigour, making the reported outcomes preliminary system observations rather than validated results.",
+     "quote": "We did not use ground-truth bug labels, inter-rater agreement, or a formal baseline in this version of the study; those remain future work",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The system performs static analysis only and cannot detect dynamic runtime bugs such as race conditions, limiting the correctness dimension it claims to assess.",
+     "quote": "The system performs static analysis only; dynamic bugs (e.g., race conditions) may be missed",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The security score is produced heuristically without a dedicated vulnerability scanner, so the security dimension is not a genuine assessment but an informal signal.",
+     "quote": "the absence of a dedicated scanner meant that the security score was best interpreted as a heuristic review signal rather than as a comprehensive vulnerability assessment",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper was developed as a capstone project over five days, which constrains the depth of engineering, evaluation, and reproducibility; the system remains notebook-centric and configuration-dependent with unpinned model identifiers.",
+     "quote": "outputs should be considered configuration-dependent. In the experiments reported here, we focus on workflow behaviour and report characteristics rather than strict model-to-model comparison",
+     "said_by": "authors"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Automated Summarization of Software Documents: An LLM-based Multi-Agent Approach",
+   "year": "2026",
+   "key": "nguyen2026automated",
+   "approach": "The paper addresses the problem of automatically generating concise summaries (short 'About' descriptions) of software documents — README files in Markdown and HTML application descriptions from app stores — using a collaborative multi-agent system called Metagente. The system comprises four specialized LLM agents orchestrated via LangChain: an Extractor Agent that filters noisy or irrelevant sections from raw input; a Summarizer Agent that produces candidate summaries; a Teacher Agent that evaluates each summary against ground-truth references using ROUGE-L scores and generates improved prompts; and a Prompt Creator Agent that aggregates refined prompts into a single final inference prompt. The optimization loop iterates: the Summarizer generates a summary, ROUGE-L is computed against the reference, and if below a threshold the Teacher produces a better prompt. A dynamic stopping mechanism halts early when the score stagnates over three consecutive iterations or drops twice, or when the threshold of 0.7 is reached. After optimization across all training samples, the Prompt Creator consolidates all candidate prompts into one generalizable prompt for deployment. During evaluation, only the Extractor and Summarizer agents run, applying the final prompt. The framework supports flexible LLM backbones (GPT-4o, GPT-4o-mini, GPT-3.5-turbo, Mistral, Llama, Gemma), with a hierarchical configuration assigning lightweight models to extraction/summarization and stronger models to evaluat",
+   "evaluated_on": "A dataset of 2,980 Android mobile applications sourced from AndroZoo (filtered for Google Play Store origin, post-2020 release, multiple versions, English text, star ratings present). The description_html field serves as input, description_short as ground-truth summary. Test subsets: D1 (400 random), D2 (600 random), D3 (top 200 by cosine similarity), D4 (top 200 by ROUGE-L). Baselines: single-agent LLMs (Mixtral-8x7B-Instruct-v0.1, Llama-2-7b-hf, GPT-4o, Gemma-2-2b-it). Metrics: ROUGE-1, ROUGE-2, ROUGE-L, and cosine similarity. The paper also compares dynamic vs. non-dynamic iteration strategies and evaluates five LLM configurations (Original LLM set, GPT-3.5-turbo, Gemma-2-2b-it, Mistral-7B-Instruct-v0.3, Llama-3.2-3B-Instruct). No number of repetitions or confidence intervals is reported; results are shown as violin boxplots without stated variance measures.",
+   "findings": [
+    {
+     "statement": "The multi-agent Metagente system consistently outperforms single-LLM baselines across all ROUGE metrics on both random test subsets, with the advantage most pronounced in ROUGE-L which captures structural similarity.",
+     "quote": "Metagente consistently outperforms both baselines across all the evaluation metrics, i.e., it delivers more consistent and higher-quality results across both random subsets"
+    },
+    {
+     "statement": "The dynamic iteration strategy achieves comparable summary quality to the fixed-iteration approach while requiring significantly fewer training steps, reducing computational cost by more than half.",
+     "quote": "the dynamic strategy completed training in only 260 iterations, while the non-dynamic method requires 620 iterations to converge"
+    },
+    {
+     "statement": "The framework is portable across different LLM backbones, with higher-capacity models benefiting more from the prompt refinement loop, though even lightweight models show initial improvement, demonstrating robustness of the training mechanism.",
+     "quote": "the framework is not bound to a specific engine, but rather can flexibly adapt to available resources and deployment contexts"
+    },
+    {
+     "statement": "Learning curves show consistent upward trends in ROUGE scores over early iterations for most models, with the combined GPT-4o/GPT-4o-mini configuration reaching and maintaining the highest scores most stably.",
+     "quote": "Original LLM set exhibits the most stable and effective self-improvement behavior, quickly reaching and maintaining high scores"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is limited to a single domain (mobile app descriptions) and does not test generalization to other forms of software documentation such as technical reports, requirement specifications, or bug reports, limiting the generality of the claims.",
+     "quote": "The evaluation primarily focused on GitHub README files and Google Play application descriptions. Although these are representative sources of software documentation, they may not capture the full diversity of real-world documents",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The ground-truth references are promotional 'About' descriptions rather than informative summaries, which means the system may learn to mimic marketing style rather than optimize for clarity or completeness.",
+     "quote": "such descriptions are often written with a marketing or promotional purpose, rather than serving as strictly informative summaries",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The evaluation relies solely on ROUGE and cosine similarity metrics, which measure surface-level n-gram overlap and cannot fully capture semantic fidelity, factual consistency, or practical usefulness of summaries.",
+     "quote": "we relied primarily on ROUGE and cosine similarity metrics, which are well-established but may fail to reflect semantic fidelity, factual consistency, or user-perceived usefulness",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not report the number of experimental repetitions, confidence intervals, or statistical tests, making it difficult to assess whether the observed differences are statistically significant or attributable to randomness.",
+     "quote": "Future experiments should incorporate cross-validation with randomized seeds, multiple runs per configuration, and more systematic baselines to minimize such risks",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "DocFetch - Towards Generating Software Documentation from Multiple Software Artifacts",
+   "year": "2025",
+   "key": "venigalla2025docfetch",
+   "approach": "The paper addresses the problem of generating different types of software documentation (API-related, error/bug-related, file-related, license-related, project-related) from multiple software artifacts beyond source code, namely pull requests, issues, commits, source code comments, and textual files. The approach, called DocFetch, uses a two-level LLM architecture based on gemini-2.0-flash-lite-preview. In Level 1, five parallel LLM instances each process one documentation source (e.g., pull requests) using two-shot prompts: each prompt contains two input-output pairs from manually curated groundtruth data to teach the model the desired structured output format via in-context learning, plus the target repository's source text as context input. Level 1 produces five intermediate structured outputs per documentation type per repository. In Level 2, a single LLM consolidates the five intermediate outputs into a final unified document using a one-shot prompt with an example intermediate-to-final output pair from the groundtruth. The groundtruth dataset was manually curated by the first author from a significant sample (1205 artifacts from 18 repositories) of the DocMine dataset (1.35M artifacts), with review by two volunteer researchers achieving 100% agreement. The tool is presented as a React-based application allowing users to select a repository and documentation type, producing downloadable JSON output.",
+   "evaluated_on": "18 repositories from the DocMine dataset (1205 artifacts total from 1.35M population), evaluated against a manually curated groundtruth dataset of 450 intermediate and 90 final groundtruths. Compared only against the manually curated groundtruth (no comparison with other automated methods or baselines). Metrics: BLEU-4 and ROUGE-L. No number of repetitions is reported; results appear to be single runs. The LLM used is gemini-2.0-flash-lite-preview-02-05 (GFLP2.0).",
+   "findings": [
+    {
+     "statement": "The multi-source, multi-level LLM approach achieves its highest performance on API-related and file-related documentation types when consolidating across all five documentation sources, with BLEU-4 scores in the low-to-mid 40s and ROUGE-L scores around 0.39.",
+     "quote": "The evaluation yields a highest BLEU-4 score of 43.24% and ROUGE-L score of 0.39 for generation of api-related and file-related information from five documentation sources"
+    },
+    {
+     "statement": "Commits and pull requests are the most effective documentation sources, consistently outperforming issues, comments, and textual files across documentation types.",
+     "quote": "the BLEU-4 scores for commits and issues were observed to be higher than the other artifacts, indicating that the documentation-type related information could be well consolidated from these two sources"
+    },
+    {
+     "statement": "Manual review of a sample of 50 outputs revealed that the LLM often produced more detailed and informative content than the manually curated groundtruth, including information deducible from context but not explicitly stated in the source artifacts.",
+     "quote": "the model performed better, with more information presented in the generated data than that which is present in the groundtruth dataset"
+    },
+    {
+     "statement": "A small fraction of outputs failed to conform to the expected JSON format, though the rate was low.",
+     "quote": "about 3% of the instances where the LLM did not produce the output in the ‘.json’ format, with preceding and succeeding textual sentences encompassing the desired ‘.json’ format"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "There is no comparison with any existing automated documentation generation method or baseline; evaluation is solely against the manually curated groundtruth, making it impossible to judge whether the approach outperforms prior work.",
+     "quote": "We utilize the manually curated groundtruth dataset discussed in Section III as the baseline. We evaluate the performance of DocFetch against this baseline dataset",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The evaluation uses only a single LLM (gemini-2.0-flash-lite-preview), and results may not generalize to other models; the authors acknowledge this limitation regarding external validity.",
+     "quote": "Replacing the GFLP2.0 model with another LLM might yield different set of results for the documentation types",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The groundtruth creation is inherently subjective, depending on the perspective of a single curator validated by two others, and different curation could significantly alter the evaluation scores.",
+     "quote": "the BLEU and ROUGE scores are also dependant on the curation of groundtruths, which are in turn dependant on the author’s perspective and might vary from researcher to researcher",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Context window limitations force truncation of large input files, meaning that documentation information contained in larger portions of artifacts may be lost, and the authors do not quantify how often this occurs.",
+     "quote": "we restrict the sizes of the input files being processed. While we do not discard large files, we process only a part of them to remain within the context window limits",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    4,
+    5,
+    6,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "title": "A Path Less Traveled: Reimagining Software Engineering Automation via a Neurosymbolic Paradigm",
+   "year": "2025",
+   "key": "mastropaolo2025path",
+   "approach": "The paper proposes Neurosymbolic Software Engineering (NSE) as a paradigm for AI-driven software engineering automation. It is a position paper that conceptualises a framework combining three components: (1) a probabilistic component based on Large Code Models (LLMs/LCMs) for pattern recognition and code-related tasks such as generation, bug detection, and documentation; (2) a symbolic component encompassing logical reasoning, constraint solvers, and rule-based inference for interpretability and correctness enforcement; and (3) a chaos-driven component that injects controlled, deterministic randomness into the pipeline to simulate real-world uncertainty and adaptability. The chaos component is positioned as the connective tissue between neural and symbolic parts, intended to enable structured exploration of alternative solutions and robustness to out-of-distribution inputs. The paper extends a prior Neurosymbolic Program Comprehension (NsPC) framework by Velasco et al. to the full spectrum of SE tasks. No concrete system, algorithm, or implementation is described; the contribution is a high-level architectural vision with three abstract components and a list of claimed opportunities and open challenges.",
+   "evaluated_on": "No empirical evaluation. The paper is a position/vision paper with no experiments, no datasets, no baselines, no quantitative metrics, and no user studies. It references related work qualitatively but does not run any comparison or measurement.",
+   "findings": [
+    {
+     "statement": "The paper proposes a three-component neurosymbolic paradigm (probabilistic neural, symbolic reasoning, chaos-driven adaptability) for software engineering automation as an alternative to purely scaling large code models.",
+     "quote": "We conceptualize Neurosymbolic Software Engineering as an innovative paradigm to advance software engineering automation, harnessing the combined strengths of neural probabilistic learning and symbolic reasoning, unified through the presence of controlled chaos"
+    },
+    {
+     "statement": "The paradigm claims to improve interpretability, trustworthiness, and energy efficiency over purely neural approaches by incorporating rule-based logic and formal verification through the symbolic component.",
+     "quote": "Unlike black-box deep learning models, NSE incorporates rule-based logic that allows developers to trace and comprehend the reasoning behind automated suggestions and predictions"
+    },
+    {
+     "statement": "The paper identifies the lack of established frameworks, tools, and benchmarks as a significant deployment challenge for neurosymbolic SE approaches.",
+     "quote": "The absence of well-established frameworks, tools, and benchmarks for NSE poses significant challenges for practitioners seeking to adopt and integrate it into existing software engineering workflows"
+    },
+    {
+     "statement": "The paper acknowledges that manual encoding of symbolic constraints is labor-intensive and may not scale across diverse SE tasks.",
+     "quote": "Manually encoding symbolic constraints can be labor intensive and may not scale efficiently across diverse SE tasks"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper presents no empirical evaluation whatsoever: no implementation, no experiments, no benchmarks, no datasets, and no quantitative results supporting any of the claimed advantages of the paradigm.",
+     "quote": "By redefining the core principles of AI-driven software engineering automation, NSE lays the groundwork for solutions that are more adaptable, transparent, and closely aligned with the evolving demands of modern software development practices",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The chaos-driven component is described only abstractly without any concrete mechanism, mathematical formulation, or instantiation, making it unclear how it would be implemented in practice.",
+     "quote": "In this position paper, we advocate for the integration of chaos theory into software engineering automation pipelines as an effective and efficient proxy to model “true randomness",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The claimed benefits such as energy efficiency and improved trustworthiness are asserted without evidence, relying on general reasoning rather than measurement or comparison with existing approaches.",
+     "quote": "NSE presents a more energy-efficient alternative by combining symbolic reasoning, structured constraints, and compact, specialized neural models",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The authors themselves acknowledge the lack of concrete frameworks and benchmarks, which means the paradigm remains purely conceptual with no pathway to reproducible evaluation.",
+     "quote": "The absence of well-established frameworks, tools, and benchmarks for NSE poses significant challenges for practitioners seeking to adopt and integrate it into existing software engineering workflows",
+     "said_by": "authors"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Reporting LLM Prompting in Automated Software Engineering: A Guideline Based on Current Practices and Expectations",
+   "year": "2026",
+   "key": "korn2026reporting",
+   "approach": "The paper addresses the problem of inconsistent and incomplete reporting of LLM prompting practices in software engineering research, which hinders reproducibility and comparability. The authors conducted a two-phase empirical study. In the first phase (RQ1), they performed a systematic literature review of nearly 300 papers from the top three SE conferences (ICSE, FSE, ASE) published since 2022, filtering by document length, keywords, and LLM-based classification, then extracted data using a structured 11-question sheet covering LLM usage, prompt description, PE techniques, prompt testing, and threats to validity. In the second phase (RQ2), they surveyed 105 program committee members from these conferences to capture their expectations for prompt reporting, using a structured questionnaire with a four-point scale (Essential, Desirable, Exceptional, Not recommended). In the third phase (RQ3), they compared current reporting practices against reviewer expectations, used Friedman and Wilcoxon tests to group items statistically, and derived a guideline categorizing reporting elements into essential, desirable, and exceptional tiers using RFC 2119 language (must, should, may).",
+   "evaluated_on": "The literature review covers 286 papers from ICSE (2022–2025), FSE (2022–2024), and ASE (2022–2024), selected through keyword filtering and LLM-based filtering with combined recall of 98.28%. The survey targets 612 PC members from these conferences, with 92 complete responses (15.03% response rate), yielding 89 usable responses after excluding non-familiar participants. No controlled experiment or baseline comparison is conducted; the evaluation is a descriptive statistical analysis of reporting frequencies versus survey expectations, supplemented by Friedman and Wilcoxon signed-rank tests with Bonferroni correction.",
+   "findings": [
+    {
+     "statement": "There is a significant gap between what SE reviewers consider essential and what authors actually report, particularly for exact LLM version disclosure and threats to validity.",
+     "quote": "only 16.4 % of the analyzed papers reported the exact version of the LLM used, despite more than 80 % of survey respondents identifying this as an essential practice"
+    },
+    {
+     "statement": "Prompt engineering techniques are reported in a majority of papers, with few-shot prompting, chain-of-thought prompting, and zero-shot prompting being the most common.",
+     "quote": "In 62.24 % of the papers, the authors report which PE techniques they use. The most frequently reported PE techniques were few-shot prompting (62 instances), chain-of-thought prompting (53 instances), zero-shot prompting (49 instances"
+    },
+    {
+     "statement": "Prompting is rarely treated as a threat to validity in SE papers, despite the majority of reviewers considering this discussion essential.",
+     "quote": "only around 20 % of papers addressed prompting as a potential threat to validity, whereas over 60 % of respondents considered this discussion essential"
+    },
+    {
+     "statement": "The proposed guideline distinguishes essential, desirable, and exceptional reporting elements, with adherence showing only a slight upward trend over time.",
+     "quote": "The data suggests a slight upward trend in adherence, though the median remains modest, ranging from 4.5 to 6 out of 11 possible items"
+    },
+    {
+     "statement": "Page limits and the perception of prompts as implementation details rather than methodological decisions are identified as key drivers of reporting gaps.",
+     "quote": "A straightforward explanation is the strict page limits imposed by major SE conferences, which often force authors to omit methodological details perceived as less important"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The guideline has not been empirically validated for its actual impact on reproducibility or research quality, leaving its effectiveness as an untested recommendation.",
+     "quote": "the proposed guideline has not yet been empirically validated in terms of its practical impact. While we believe it can improve reproducibility and transparency, future work is needed",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The study covers only the top three SE conferences and may not represent reporting practices in journals, industry, or other research communities using LLMs.",
+     "quote": "Our analysis focuses exclusively on papers from the top-3 SE conferences (ICSE, FSE, ASE), which may not fully represent the broader SE research landscape",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The survey response rate, while above typical SE survey rates, still represents a minority of contacted reviewers, and those with strong interest in LLMs may have been overrepresented.",
+     "quote": "participants with a strong interest in LLMs or prompting may have been more likely to respond. This could overemphasize the importance of prompt reporting",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The guideline may not account for task-specific differences in what needs to be reported, such as between code generation and test synthesis or between fine-tuned and zero-shot settings.",
+     "quote": "Prompting strategies and documentation needs vary across SE tasks (e.g., code generation vs. test synthesis), LLM configurations (e.g., fine-tuned models vs. zero-shot APIs), and study types",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    1,
+    2
+   ]
+  },
+  {
+   "title": "ReqInOne: A Large Language Model-Based Agent for Software Requirements Specification Generation",
+   "year": "2025",
+   "key": "zhu2025reqinone",
+   "approach": "The problem is automatically generating a structured Software Requirements Specification (SRS) document from unstructured natural language text (stakeholder requirements, meeting transcripts, etc.). The key insight is that single-step LLM prompting produces hallucinations and poor structure, so the task is decomposed into three sequential sub-tasks mirroring what human requirements engineers do. First, the Summary Task component prompts the LLM to fill in summary-type sections of an SRS template (Introduction, Stakeholders/Users, Use Cases, Glossary) by iterating through a command list, generating one section at a time with a tailored prompt template that includes role specification, section descriptions, and anti-hallucination annotations linking output to source text. Second, the Requirement Extraction Task component uses a prompt template with role specification, a formal requirement definition, an INCOSE-derived pattern format, and a trace-to-source mechanism that requires the LLM to cite the original text for each extracted requirement. Third, the Requirement Classification Task component classifies each extracted requirement as functional or non-functional, further subclassifying NFRs into 11 subtypes using few-shot examples and indicator terms in the prompt. The classified requirements are then populated into the appropriate sections of the SRS template. The system uses zero-shot prompting (with few-shot examples only in the classification component) and all prompt tem",
+   "evaluated_on": "The overall SRS quality and individual requirement quality were evaluated via a survey-based study with three software engineering experts rating five SRSs (generated by ReqInOne with GPT-4o, LLaMA 3-8B, DeepSeek-R1-8B; a baseline using GPT-4 single-step; and a human-written SRS) on a 1–5 Likert scale across five parameters each. Classification performance was evaluated on the PROMISE dataset and a newly constructed ReqFromSRS dataset (100 FRs and 100 NFRs extracted from 22 SRS documents in the PURE dataset), compared against the NoRBERT baseline using precision, recall, and F1. Temperature was set to 0 for all LLMs. Only one SRS document was generated per method for the expert evaluation (five different SRSs total evaluated by three experts). The paper does not report multiple repetitions or confidence intervals for the Likert-based evaluation.",
+   "findings": [
+    {
+     "statement": "Decomposing SRS generation into three specialized sub-tasks with tailored prompt templates produces higher overall SRS quality than single-step GPT-4 generation and outperforms human-written SRSs from entry-level engineers, particularly in traceability.",
+     "quote": "ReqInOne (GPT-4o), delivers the highest overall SRS quality among all evaluated parameters, outperforming both the human-written SRS and the baseline, while maintaining low computational cost"
+    },
+    {
+     "statement": "The trace-to-source mechanism in the requirement extraction prompt significantly reduces hallucinations and improves correctness of generated requirements compared to the baseline.",
+     "quote": "the baseline fell clearly behind ReqInOne (LLaMA3) and ReqInOne (GPT-4o), generating more requirements that were not grounded in the source text"
+    },
+    {
+     "statement": "The requirement classification component achieves competitive results with the specialized NoRBERT model on the PROMISE dataset and significantly outperforms it on the unseen ReqFromSRS dataset, demonstrating strong generalization.",
+     "quote": "ReqInOne using GPT-4o significantly outperforms NoRBERT across all evaluation metrics. It achieves the highest precision, recall, and F1 score for both FRs and NFRs"
+    },
+    {
+     "statement": "Local models (LLaMA 3-8B and DeepSeek-R1-8B) achieve reasonable classification performance, suggesting viability of local LLMs for requirements engineering tasks, though they fall short of GPT-4o in overall SRS quality.",
+     "quote": "Though they do not reach the level of GPT-4o or NoRBERT, their results suggest the potential of using local LLMs for future research in requirement classification tasks"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The expert evaluation for SRS quality involves only three participants rating a single SRS per method, which is too small a sample to support generalizable claims about SRS quality across different projects or domains.",
+     "quote": "Three software engineering experts participated in the study. Each evaluated five different SRSs",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The ReqFromSRS dataset used to test generalizability is constructed by the same authors from a public dataset, raising concerns about potential bias in manual extraction and selection criteria.",
+     "quote": "we manually extracted 100 FRs and 100 NFRs from the SRSs in the PURE dataset",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The system only generates requirements specifications; it does not produce source code, documentation beyond the SRS, or handle the full software project lifecycle, limiting its scope as an automated project generation system.",
+     "quote": "we aim to extend ReqInOne by incorporating automated requirement validation mechanisms, enabling a more robust generation–validation–update workflow",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The evaluation compares against a single baseline (direct GPT-4 prompting) and NoRBERT, without comparing against other recent LLM-based requirements engineering tools or multi-step approaches, making it difficult to assess the true advancement.",
+     "quote": "Each evaluated five different SRSs: (1) SRS generated by ReqInOne using ChatGPT-4o",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1
+   ]
+  },
+  {
+   "title": "ReqFusion: A Multi-Provider Framework for Automated PEGS Analysis Across Software Domains",
+   "year": "2026",
+   "key": "khalid2026reqfusion",
+   "approach": "The paper addresses automated extraction, classification, and analysis of software requirements from various document formats (PDF, DOCX, PPTX). ReqFusion employs a modular four-tier architecture: a presentation layer, an API gateway, a core processing layer with a Multi-LLM Orchestrator, and a data storage layer. The orchestrator coordinates three LLM providers (GPT-4, Claude-3, Groq/Llama) in either parallel mode (all providers process simultaneously) or sequential mode (primary with failover). Requirements are extracted using PEGS (Project, Environment, Goals, System) structured prompting templates rather than generic instructions, decomposing extraction into four focused sub-tasks. A consensus mechanism merges outputs from multiple providers using weighted voting; requirements identified by fewer than half the weighted providers are flagged for human review. The response merger deduplicates via cosine similarity threshold of 0.85. An ablation study compares PEGS-guided prompting against generic prompting under the same multi-provider configuration.",
+   "evaluated_on": "Dataset A: 18 real-world documents (academic, industrial, tender) yielding 226 requirements. Dataset B: 5 German industrial tender projects with 1,050 manually verified requirements, annotated by three experts (Cohen's kappa 0.78 for identification). A 200-requirement stratified subset was used for provider comparison and ablation. Baselines: individual providers (GPT-4, Claude-3, Groq/Llama alone), generic prompting vs. PEGS-guided prompting, and a manual baseline (two experienced engineers at 12.3 req/hour). Measures: precision, recall, F1, PEGS coverage, time reduction, cost per requirement. No number of repetitions is reported.",
+   "findings": [
+    {
+     "statement": "The multi-provider consensus approach outperforms all individual providers on the extraction task, achieving the highest F1 score with particularly notable precision gains.",
+     "quote": "The multi-provider consensus approach outperformed all individual providers, with particularly notable improvements in precision"
+    },
+    {
+     "statement": "PEGS-structured prompting yields a substantial improvement over generic prompting under identical multi-provider configuration, mainly by improving recall.",
+     "quote": "PEGS-guided prompting yields an F1 improvement of +0.17 over generic prompting under the same multi-provider configuration"
+    },
+    {
+     "statement": "The multi-provider consensus mechanism reduces false positive rate significantly compared to single-provider extractions, serving as a hallucination detection proxy.",
+     "quote": "single-provider-only extractions had a false positive rate of 34%, compared to 8% for requirements confirmed by two or more providers"
+    },
+    {
+     "statement": "The system achieves significant time reduction and cost savings compared to manual requirements analysis.",
+     "quote": "ReqFusion demonstrated significant improvements. Table 6 details the efficiency metrics with their measurement methodology"
+    },
+    {
+     "statement": "Environment requirements remain the hardest category to extract, consistent with lower human inter-annotator agreement for that category.",
+     "quote": "The Environment category had the lowest F1 (0.79), consistent with the lower inter-annotator agreement"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is primarily conducted on German industrial tender documents, limiting generalizability to other languages and domains.",
+     "quote": "the evaluation is conducted primarily on German industrial tender documents, limiting generalizability claims to other languages and domains",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No quantitative comparison with existing automated requirements engineering tools was performed due to closed-source nature and dataset differences, leaving the relative advantage unclear.",
+     "quote": "A direct quantitative comparison with MARE was not possible as their evaluation used different datasets and the system is not publicly available",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The ground truth was constructed by only three annotators, which limits the robustness of the validation for a general claim about extraction accuracy.",
+     "quote": "the annotation was performed by three experts, and larger annotator pools would strengthen the ground truth validity",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not report confidence intervals, variance across runs, or number of repetitions for any evaluation, making it unclear whether results are stable.",
+     "quote": "Cost calculations are based on API pricing at the time of evaluation (January 2026",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    9,
+    10,
+    11,
+    12,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "title": "Integrating Code Metrics into Automated Documentation Generation for Computational Notebooks",
+   "year": "2026",
+   "key": "ghahfarokhi2026integrating",
+   "approach": "The paper addresses automated documentation generation for computational notebooks, specifically Jupyter cells, by investigating whether source code metrics can serve as auxiliary signals to improve generated documentation quality. The method proceeds in two stages. First, the authors construct a dataset from over 17 million Kaggle notebook cells by applying structural filters (code-markdown pairing, length limits, normalization) and conceptual filters (semantic relevance via sentence-transformer similarity thresholds, performance-tier filtering, duplicate removal), yielding approximately 36,734 high-quality (code, markdown) pairs. They extract 21 code metrics spanning basic counts, complexity measures (cyclomatic complexity, nesting depth), Halstead metrics, readability measures, external API popularity, and notebook-specific features. Second, they evaluate two modeling paradigms. For the CNN-RNN architecture, code metrics are extracted into a feature matrix, encoded via a feed-forward module, and concatenated with the code sequence encoder context before being passed to an RNN decoder with Par-inject attention. For the LLM-based architecture (GPT-3.5), they design a few-shot framework with interchangeable Shot Sampler modules: Zero-Shot, Random-Shot, RoBERTa-based IR (semantic similarity), CM IR (cosine similarity of metric vectors), and a combined Roberta+CM IR (averaged scores). A Prompt Generator constructs prompts either with or without metric information embedded. The ",
+   "evaluated_on": "Dataset of approximately 36,734 (code, markdown) pairs from Kaggle notebooks (September 2020–October 2023). The deep learning models were evaluated with 10-fold cross-validation on this dataset. The LLM experiments used a 10% stratified test set. The CNN-RNN baseline was compared against a metric-augmented variant. The LLM experiments compared five shot sampler configurations (Zero-Shot, Random-Shot, RoBERTa IR, CM IR, Roberta+CM IR) with and without metric embedding in prompts. Metrics used: BLEU-1 through BLEU-4, ROUGE-1/2/L (F1, precision, recall), BERTScore F1, and GPT-4-as-a-Judge ratings (Content Accuracy, Fluency/Conciseness, Comprehension Support on a 1-5 scale). Statistical validation via Wilcoxon signed-rank test at 5% significance. A human validation subset of 100 samples was reviewed by three expert engineers. Only one LLM (GPT-3.5) was tested.",
+   "findings": [
+    {
+     "statement": "Incorporating code metrics into a CNN-RNN architecture consistently improves BLEU and ROUGE scores for notebook documentation generation, with the metric-augmented variant outperforming the baseline across most folds and achieving statistical significance.",
+     "quote": "incorporating code metrics improves the accuracy and contextual relevance of generated documentation, yielding gains of 6% in BLEU-1 and 3% in ROUGE-L F1 for CNN–RNN-based architecture, and 9% in BERTScore F1 for LLM-based architecture"
+    },
+    {
+     "statement": "For LLM-based generation, using code metrics to select few-shot exemplars (CM IR) is more effective than directly embedding metric values in the prompt, suggesting that metric-based exemplar retrieval is the primary benefit of code metrics.",
+     "quote": "utilizing code metrics to identify and select the most relevant shots for inclusion in the prompt yields superior outcomes compared to directly embedding the metrics within the prompt"
+    },
+    {
+     "statement": "The CM IR shot sampler, which relies solely on metric similarity without semantic embeddings, achieves performance comparable to the RoBERTa IR approach while operating entirely on CPU, making it a computationally efficient alternative.",
+     "quote": "we identify the CM IR Shot Sampler as a strong candidate for few-shot learning applications, particularly because it attains similar accuracy while operating entirely on CPU"
+    },
+    {
+     "statement": "The combined Roberta+CM IR sampler achieves the highest overall performance in LLM-as-a-Judge evaluation, demonstrating that semantic and structural similarity signals are complementary.",
+     "quote": "the combined configuration, CM IR+RoBERTa IR, achieves the highest overall performance, highlighting the complementary strengths of these two approaches"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The dataset is built exclusively from Kaggle notebooks in the data science domain, limiting generalizability to other types of software projects or documentation contexts such as full software libraries, APIs, or system-level code.",
+     "quote": "the dataset was exclusively built from Kaggle notebooks, which are generally well-documented and relevant to data science",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Only a single LLM (GPT-3.5) was evaluated, and the authors themselves acknowledge that results may not generalize to other language models.",
+     "quote": "GPT-3.5 was chosen for evaluation to ensure that the model had not been exposed to the dataset beforehand; however, this choice may itself introduce a threat to validity",
+     "said_by": "authors"
+    },
+    {
+     "statement": "Several ROUGE metrics for the CNN-RNN comparison do not reach statistical significance at the 5% level, including ROUGE-1 F1 (p=0.14), ROUGE-1 Precision (p=0.5), and ROUGE-L F1 (p=0.12), weakening the claim of consistent improvement across all measures.",
+     "quote": "P-values were computed using the Wilcoxon signed-rank test",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper does not examine which individual metrics contribute most to the improvement, treating all 21 metrics as a monolithic feature vector, which limits understanding of what structural information actually helps.",
+     "quote": "the effect of each metric individually, as well as other possible metric types, was not examined, which can limit the strength of the construct-level interpretation",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    6,
+    7,
+    8,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Porównanie rozkładu opóźnień LLM w pipeline wieloetapowym versus jednofazowym: analiza istniejących logów wykonania harnessu",
+   "builds_on": "none: the baseline is a variant measured in the existing results",
+   "gap": "morabito2025when ukazuje, że struktura promptów i formatowanie wpływają na skuteczność LLM w pipeline'ach, lecz nie bada rozkładu opóźnień między etapami wieloetapowymi; fahim2026software i xu2025hallucinatio raportują łączny czas wykonania bez rozbicia na etapy; bao2026mosaic wspomina o kosztach ob",
+   "proposal": "Wczytać adk/logs/llm_interactions.jsonl (33 rekordy) oraz logi agent_trace.jsonl i events.jsonl z trzech benchmarków (01_rl_tictactoe, 02_ml_anomaly_detection, 03_graph_pathfinding). Sklasyfikować każde wywołanie LLM względem fazy pipeline'u (planowanie, budowanie, weryfikacja, ewolucja, naprawa, pi",
+   "hypothesis": "Fazy weryfikacji i naprawiające generują istotnie dłuższe i bardziej zróżnicowane opóźnienia niż fazy planowania i budowania; tier LRM charakteryzuje się dłuższym medianym czasem na wywołanie ale mniejszą liczbą powtórek niż SML.",
+   "metric": "Mediana i rozkład percentylowy opóźnienia na wywołanie LLM (elapsed_ms), liczba wywołań per faza, łączny czas ściany per faza",
+   "metric_source": "author_file:adk/logs/llm_interactions.jsonl"
+  },
+  {
+   "title": "Analiza skuteczności ewolucji promptów agentów na podstawie historii mutacji i wyników walidacji",
+   "builds_on": "none: the baseline is a variant measured in the existing results",
+   "gap": "fahim2026software pokazuje, że pęla sprzężenia zwrotnego (TDD loop) przyspiesza zbieżność, ale nie bada trwałości ani transferu wyuczonych poprawek między zadaniami; xu2025hallucinatio dowodzi, że konsensus panelowy jest krytyczny dla poprawności, ale nie ewoluuje promptów w czasie; bao2026mosaic uż",
+   "proposal": "Wczytać adk/state/evolution_history.json (zdarzenia ewolucji) i adk/state/validation_report.json (statusy walidacji, failed_task_id). Z Korelować typy mutacji promptów (z evolution_history) ze zmianą statusu walidacji (z validation_report) i z liczbą kroków LLM potrzebnych do ukończenia zadania (z a",
+   "hypothesis": "Mutacje dodające reguły behawioralne (wzorzec 'When…, …, because…') są skorelowane z istotnym zmniejszeniem liczby nieudanych zadań i skróceniem ścieżki naprawczej, podczas gdy mutacje formatu output nie przynoszą mierzalnej poprawy.",
+   "metric": "Liczba nieudanych zadań (failed_task_id) przed i po mutacji; mediana elapsed_ms per agent przed i po mutacji; liczba ewolucyjnych kroków potrzebnych do stabilnego statusu PASS",
+   "metric_source": "author_file:adk/state/evolution_history.json"
+  },
+  {
+   "title": "Analiza porównawcza zużycia tokenów i kosztów LLM między tierami modeli (LRM vs SML) w wielobenchmarkowych przebiegach harnessu",
+   "builds_on": "none: the baseline is a variant measured in the existing results",
+   "gap": "korn2026reporting wykazuje, że tylko 16,4% prac SE raportuje dokładną wersję LLM, a raportowanie kosztów jest systematycznie pomijane; attrah2026code i zhu2025reqinone używają różnych modeli bez kontroli kosztowej; zhao2026fully podaje 20-40 wywołań API i 32 minuty średniego czasu, ale nie porównuje",
+   "proposal": "Zebrać dane o zużyciu tokenów (prompt_tokens, completion_tokens, total_tokens) i opóźnieniach (elapsed_ms) z llm_interactions.jsonl wszystkich trzech benchmarków. Pogrupować wg pola model_tier (LRM vs SML vs brak) i agent. Obliczyć: (1) łączne zużycie tokenów per benchmark i per tier, (2) stosunek t",
+   "hypothesis": "Tier LRM zużywa więcej tokenów na wywołanie, ale mniej wywołań łącznie na zadanie (dzięki lepszej jakości pierwszej odpowiedzi), co daje porównywalny lub niższy łączny koszt na ukończone zadanie względem SML.",
+   "metric": "Łączne zużycie tokenów per benchmark (total_tokens), liczba wywołań per zadanie, mediana elapsed_ms per tier, szacowany koszt USD per zadanie",
+   "metric_source": "author_file:adk/logs/llm_interactions.jsonl"
+  }
+ ],
+ "direction": {
+  "title": "Porównanie rozkładu opóźnień LLM w pipeline wieloetapowym versus jednofazowym: analiza istniejących logów wykonania harnessu",
+  "builds_on": "none: the baseline is a variant measured in the existing results",
+  "gap": "morabito2025when ukazuje, że struktura promptów i formatowanie wpływają na skuteczność LLM w pipeline'ach, lecz nie bada rozkładu opóźnień między etapami wieloetapowymi; fahim2026software i xu2025hallucinatio raportują łączny czas wykonania bez rozbicia na etapy; bao2026mosaic wspomina o kosztach ob",
+  "proposal": "Wczytać adk/logs/llm_interactions.jsonl (33 rekordy) oraz logi agent_trace.jsonl i events.jsonl z trzech benchmarków (01_rl_tictactoe, 02_ml_anomaly_detection, 03_graph_pathfinding). Sklasyfikować każde wywołanie LLM względem fazy pipeline'u (planowanie, budowanie, weryfikacja, ewolucja, naprawa, pi",
+  "hypothesis": "Fazy weryfikacji i naprawiające generują istotnie dłuższe i bardziej zróżnicowane opóźnienia niż fazy planowania i budowania; tier LRM charakteryzuje się dłuższym medianym czasem na wywołanie ale mniejszą liczbą powtórek niż SML.",
+  "metric": "Mediana i rozkład percentylowy opóźnienia na wywołanie LLM (elapsed_ms), liczba wywołań per faza, łączny czas ściany per faza",
+  "metric_source": "author_file:adk/logs/llm_interactions.jsonl"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "fahim2026software",
+    "morabito2025when"
+   ],
+   "statement": "fahim2026software raportuje 92,7% skuteczności Pass@1 z pętlą TDD i adjudykacją, podczas gdy morabito2025when wykazuje, że nawet najlepszy setup promptowy osiąga zaledwie 30% sukcesu na podobnym zadaniu end-to-end generowania kodu.",
+   "why": "Różnica wynika z dziedziny i złożoności zadań: fahim używa GPT-4.1 na prostych, ręcznie tworzonych problemach (30–783 LOC) z mocną pętlą weryfikacji i adaptacją, podczas gdy morabito generuje kod na Arduino z ograniczeniami sprzętowymi, gdzie open-source LLMy mają bliskie zeru skuteczności. Różnica "
+  },
+  {
+   "papers": [
+    "zhao2026fully",
+    "bao2026mosaic"
+   ],
+   "statement": "zhao2026fully twierdzi, że usunięcie bazy wiedzy domenowej powoduje największą degradację wydajności (-13,7%) wśród komponentów kontekstu, podczas gdy bao2026mosaic pokazuje, że usunięcie modułu EDA i multimodalnego (odpowiednik analizy kontekstu) powoduje degradację do 55%, sugerując, że analiza da",
+   "why": "zhao ocenia w medycynie obrazowej, gdzie wiedza domenowa (konwencje DICOM, spacery voxelowe) jest kluczowa dla poprawności pipeline'u, lecz metryka to Dice/accuracy. bao ocenia w finansach, gdzie EDA daje fundamentalne priory dla doboru modelu (stacjonarność, sezonowość), a metryka obejmuje RMSE i m"
+  },
+  {
+   "papers": [
+    "hong2023metagpt",
+    "xu2025hallucinatio"
+   ],
+   "statement": "hong2023metagpt dowodzi, że dodanie ról innych niż inżynier (PM, architekt, QA) konsekwentnie poprawia wykonalność kodu, podczas gdy xu2025hallucinatio pokazuje, że najbardziej krytycznym elementem jest konsensus panelowy (Curator), a nie liczba ról w pipeline — usunięcie panelu spada oracle correct",
+   "why": "MetaGPT mierzy wykonalność kodu (czy się kompiluje i uruchamia) na prostych zadaniach, gdzie rola QA i inżyniera wystarcza. CANDOR mierzy poprawność orli testów (semantyczna prawidłowość asercji), gdzie konsensus wielu LLM-ów jest niezbędny. Rodzaj zadania (generowanie kodu vs generowanie testów) de"
+  }
+ ]
+}

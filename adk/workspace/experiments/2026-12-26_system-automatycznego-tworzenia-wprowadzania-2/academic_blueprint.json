@@ -1,0 +1,300 @@
+{
+  "thesis_title": "Analiza rozkładu opóźnień wywołań LLM w wieloetapowym pipeline'u neuro-symbolicznym na podstawie logów wykonania harnessu ADK",
+  "thesis_statement": "System wieloetapowego pipeline'u neuro-symbolicznego ADK charakteryzuje się istotnie odmiennym rozkładem opóźnień między fazami (planowanie, budowanie, weryfikacja, naprawa) — fazy weryfikacji i naprawcze generują dłuższe i bardziej zróżnicowane czasy wywołań LLM niż fazy planowania i budowania, a tier LRM wykazuje dłuższy median czas na wywołanie w porównaniu z tierem SML. Kryterium sukcesu: mierzalna różnica median opóźnienia między fazami weryfikacji/naprawczych a planowaniem/budowaniem w istniejących logach oraz statystycznie wyróżnialna różnica między tierami LRM i SML.",
+  "baseline_comparison": "Wewnętrzna porównanie faz pipeline'u: fazy planowania i budowania pełnią rolę punktu odniesienia (baseline) dla faz weryfikacji i naprawczych; dodatkowo porównanie tierów modelowych LRM vs SML",
+  "baseline_source": "none: the compared methods are the ones measured in the existing results",
+  "parameters": "parameters.py",
+  "metrics": [
+    "median_latency_ms",
+    "p90_latency_ms",
+    "call_count",
+    "total_wall_time_s"
+  ],
+  "hypothesis": {
+    "method": "verification_repair_phase",
+    "baseline": "planning_building_phase",
+    "metric": "median_latency_ms",
+    "better": "higher"
+  },
+  "planned_chapters": [
+    {
+      "index": 1,
+      "title": "Wprowadzenie",
+      "focus": "Motywacja badania automatycznego tworzenia projektów informatycznych z wykorzystaniem LLM, problem braku danych o wydajności wieloetapowych pipeline'ów agentowych, cel i zakres pracy badawczej opartej na analizie istniejących logów wykonania ADK.",
+      "role": "introduction",
+      "sections": [
+        {
+          "title": "Kontekst i motywacja badania",
+          "focus": "Wzrost roli LLM w automatyzacji inżynierii oprogramowania, potrzeba wieloetapowych systemów agentowych, ADK jako przykładowy harness, problem braku empirycznych danych o rozkładzie opóźnień między etapami."
+        },
+        {
+          "title": "Cel, zakres i struktura pracy",
+          "focus": "Cel: analiza rozkładu opóźnień LLM w pipeline wieloetapowym na podstawie logów. Zakres: trzy benchmarki ADK i globalne logi. Struktura pracy — przegląd literatury, metodologia, wyniki, wnioski."
+        },
+        {
+          "title": "Archiwum wyników i metodologia analityczna",
+          "focus": "Charakterystyka źródła danych (33 rekordy z adk/logs/llm_interactions.jsonl, logi agent_trace.jsonl i events.jsonl z trzech benchmarków). Podejście analityczne: klasyfikacja wywołań do faz, obliczenie metryk opóźnienia, porównanie tierów."
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "title": "Przegląd literatury",
+      "focus": "Stan wiedzy na temat wieloetapowych systemów agentowych z LLM, pomiaru wydajności i rozkładu opóźnień w pipeline'ach, identyfikacja luki badawczej.",
+      "role": "literature",
+      "sections": [
+        {
+          "title": "Wieloetapowe systemy agentowe w inżynierii oprogramowania",
+          "focus": "MetaGPT, MOSAIC, AutoMedImg, DBCooker — architektury pipeline'ów agentowych, ich podejścia do orkiestracji etapów i raportowane wyniki wydajnościowe."
+        },
+        {
+          "title": "Pomiary wydajności i opóźnienia LLM w systemach automatyzacji",
+          "focus": "Morabijo 2025 (taxonomia błędów i wpływ struktury promptu), Fahim 2026 (iteracyjna zbieżność), Xu 2025 (koszty wieloagentowych testów), Bao 2026 (koszty obliczeniowe). Brak prac badających rozkład opóźnień per faza pipeline'u."
+        },
+        {
+          "title": "Luka badawcza i kierunek niniejszej pracy",
+          "focus": "Istniejące prace raportują łączny czas lub sukces binarny, ale nie rozbijają opóźnień na fazy. Paradygmat neuro-symboliczny (Di Palo 2025) wskazuje na potrzebę empirycznej weryfikacji. Luka: brak analizy rozkładu percentylowego opóźnień per faza i per tier modelu."
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "title": "Metodyka badania",
+      "focus": "Opis struktury logów ADK, metody klasyfikacji wywołań do faz pipeline'u, definicje metryk, procedury obliczeniowe i narzędzia analityczne.",
+      "role": "method",
+      "sections": [
+        {
+          "title": "Struktura danych i format logów",
+          "focus": "Format JSONL (llm_interactions.jsonl, agent_trace.jsonl, events.jsonl), pola każdego rekordu (step_index, agent, provider, model_tier, model_name, elapsed_ms), źródła: globalne logi i logi per benchmark."
+        },
+        {
+          "title": "Klasyfikacja wywołań do faz pipeline'u",
+          "focus": "Mapowanie agentów ADK na fazy: planowanie (planner, critic), budowanie (coder, tester, writer), weryfikacja (verification, audit), naprawa (repair, redesign), ewolucja (evolution). Reguły klasyfikacji na podstawie ścieżki agent_md."
+        },
+        {
+          "title": "Definicje metryk i procedury obliczeniowe",
+          "focus": "Metryki: mediana elapsed_ms per faza, p90 elapsed_ms per faza, liczba wywołań per faza, łączny czas ściany per faza. Porównanie tierów: mediana i liczba wywołań LRM vs SML. Narzędzia: pandas, numpy, scipy."
+        },
+        {
+          "title": "Ograniczenia metodologiczne",
+          "focus": "Mała próba (33 + logi benchmarkowe), brak kontroli nad warunkami eksperymentalnymi, dane pozyskane z różnych wersji harnessu, potencjalne niezgodności w mapowaniu agentów między benchmarkami."
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "title": "Wyniki",
+      "focus": "Prezentacja wyników analizy rozkładu opóźnień: rozkład per faza, porównanie faz, porównanie tierów modelowych, interpretacja statystyczna.",
+      "role": "experiments",
+      "sections": [
+        {
+          "title": "Rozkład opóźnień per faza pipeline'u",
+          "focus": "Wyniki median i percentyli elapsed_ms dla każdej fazy (planowanie, budowanie, weryfikacja, naprawa, ewolucja). Wykresy pudełkowe i histogramy rozkładów."
+        },
+        {
+          "title": "Porównanie faz planowania/budowania z weryfikacją/naprawą",
+          "focus": "Statystyczne porównanie median opóźnienia między grupą planowania+budowania a grupą weryfikacji+naprawy. Testy statystyczne, wielkości efektu, interpretacja."
+        },
+        {
+          "title": "Porównanie tierów modelowych LRM i SML",
+          "focus": "Mediana i rozkład opóźnień per tier, liczba wywołań na tier, łączny czas ściany per tier. Weryfikacja hipotezy o dłuższym medianie LRM przy mniejszej liczbie powtórek."
+        },
+        {
+          "title": "Łączny czas ściany per faza i ogólna wydajność pipeline'u",
+          "focus": "Bar chart łącznego czasu na fazę, udział procentowy każdej fazy w łącznym czasie wykonania, implikacje dla optymalizacji pipeline'u."
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "title": "Wnioski i kierunki dalszych badań",
+      "focus": "Podsumowanie odpowiedzi na pytania badawcze, weryfikacja hipotezy, ograniczenia badania, kierunki dalszych badań.",
+      "role": "conclusions",
+      "sections": [
+        {
+          "title": "Odpowiedzi na pytania badawcze i weryfikacja hipotezy",
+          "focus": "Czy fazy weryfikacji i naprawcze generują dłuższe opóźnienia? Czy LRM ma dłuższy median? Podsumowanie statusu hipotezy (potwierdzona / odrzucona / nierozstrzygnięta) na podstawie results.csv."
+        },
+        {
+          "title": "Ograniczenia badania",
+          "focus": "Mała próbka, brak powtórzeń, różne wersje harnessu, brak kontroli nad obciążeniem systemowym podczas pomiarów, potencjalne błędy w klasyfikacji faz."
+        },
+        {
+          "title": "Kierunki dalszych badań",
+          "focus": "Rozszerzenie próby o kolejne benchmarki, kontrolowane eksperymenty z powtarzalnymi seedami, analiza wpływu długości promptu na opóźnienie, badanie korelacji między opóźnieniem a jakość generowanego kodu/tekstu."
+        }
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:draw_figures",
+  "interfaces": {
+    "parameters.py": "\"\"\"Holds all research parameters: file paths for loading author result logs, agent-to-phase mapping, model tier names, percentile levels for distribution analysis, display labels for tables and figures, declared metric names, hypothesis method and baseline names, and smoke overrides.\"\"\"\n\n\nLOG_FILES: list[str] = ['adk/logs/llm_interactions.jsonl']\nAGENT_PHASE_MAP: dict[str, str] = {'initial_task_planner': 'planning', 'task_critic_guard': 'planning', 'plan_module': 'planning', 'seed_coder': 'building', 'module_coder': 'building', 'paper_writer': 'building', 'verification': 'verification', 'audit': 'verification', 'repair': 'repair', 'redesign': 'repair', 'evolution': 'evolution', 'contract_check': 'verification', 'tester': 'building', 'writer': 'building'}\nTIER_NAMES: list[str] = ['LRM', 'SML']\nPERCENTILE_LEVELS: list[float] = [50, 90]\nMIN_CALLS_PER_PHASE: int = 1\nSMOKE_OVERRIDES: dict[str, int] = {}\nLABELS: dict[str, str] = {'median_latency_ms': 'Mediana opóźnienia (ms)', 'p90_latency_ms': '90. percentyl opóźnienia (ms)', 'call_count': 'Liczba wywołań LLM', 'total_wall_time_s': 'Łączny czas ściany (s)', 'planning': 'Planowanie', 'building': 'Budowanie', 'verification': 'Weryfikacja', 'repair': 'Naprawa', 'evolution': 'Ewolucja', 'LRM': 'Duży model (LRM)', 'SML': 'Mały model (SML)', 'verification_repair_phase': 'Fazy weryfikacji i naprawy', 'planning_building_phase': 'Fazy planowania i budowania'}\nDECLARED_METRICS: list[str] = ['median_latency_ms', 'p90_latency_ms', 'call_count', 'total_wall_time_s']\nHYPOTHESIS_METHOD: str = 'verification_repair_phase'\nBASELINE_METHOD: str = 'planning_building_phase'\n",
+    "load_logs.py": "\"\"\"Load all LLM interaction records from the author's existing log files listed in LOG_FILES from parameters.py into a single dictionary containing a pandas DataFrame and a source file count.\"\"\"\n\n\nimport json\nimport pandas as pd\nfrom pathlib import Path\nfrom parameters import LOG_FILES, AGENT_PHASE_MAP\n\n\nREQUIRED_FIELDS: list[str] = ['elapsed_ms', 'agent', 'model_tier', 'model_name', 'provider']\n\n\ndef load_all_interactions() -> dict:\n    \"\"\"Read every JSONL file listed in LOG_FILES (currently 'adk/logs/llm_interactions.jsonl') and collect all valid records into a single DataFrame. Each record in the JSONL files is expected to contain fields: step_index (int), timestamp (str), agent (str), provider (str), model_tier (str, e.g. 'LRM' or 'SML'), model_name (str), elapsed_ms (float), decision_summary (str), system_prompt (str), user_payload (dict), combined_prompt (str), raw_response (str), parsed_output (dict). Records that are missing any field listed in REQUIRED_FIELDS (elapsed_ms, agent, model_tier, model_name, provider) are silently skipped. Each valid loaded record is augmented with a 'phase' column derived by mapping the 'agent' field through AGENT_PHASE_MAP from parameters.py: if the agent name is a key in AGENT_PHASE_MAP the value is the corresponding phase string (e.g. 'planning', 'building', 'verification', 'repair', 'evolution'); if the agent name is not found the phase is set to 'unknown'. Returns a dict with two keys: 'data' — a pandas DataFrame with columns elapsed_ms (float, milliseconds per LLM call), agent (str), model_tier (str), model_name (str), provider (str), phase (str), source_file (str, workspace-relative path to the JSONL the record came from), with a default integer index; 'n_source_files' — int, the count of files from LOG_FILES that existed on disk and yielded at least one valid record. If a file listed in LOG_FILES does not exist on disk it is skipped silently. If no files exist or no valid records are found, returns {'data': empty DataFrame with the columns listed above and no rows, 'n_source_files': 0}. The function is deterministic: two calls with the same files on disk return identical results.\"\"\"\n    ...\n",
+    "analyze.py": "\"\"\"Compute all research metrics from loaded LLM interaction log data: classify each call into a pipeline phase, compute median and percentile latencies, call counts, total wall-clock time per phase and per tier, plus hypothesis phase-groups and an overall pipeline aggregate.\"\"\"\n\n\nimport pandas as pd\nfrom parameters import PERCENTILE_LEVELS, MIN_CALLS_PER_PHASE, TIER_NAMES\nfrom load_logs import load_all_interactions\n\n\ndef compute_all_metrics(interactions: dict) -> list[dict[str, object]]:\n    \"\"\"Compute every research metric from the dict returned by load_all_interactions(). The input dict must contain key 'data' (a pandas DataFrame with columns elapsed_ms, agent, model_tier, model_name, provider, phase) and key 'n_source_files' (int). Returns a list of dicts, each with keys 'method' (str), 'metric' (str), 'value' (float), 'std_dev' (float, 0.0 when fewer than two observations for that group), 'n_runs' (int, number of observations), 'setting' (str, empty string). For every phase that has at least MIN_CALLS_PER_PHASE records (phases are the unique non-'unknown' values of the 'phase' column, e.g. 'planning', 'building', 'verification', 'repair', 'evolution'), four rows are emitted with metric values drawn from the elapsed_ms column of that phase's records: metric 'median_latency_ms' with value = median of elapsed_ms (float, milliseconds), metric 'p90_latency_ms' with value = 90th-percentile of elapsed_ms (float, milliseconds), metric 'call_count' with value = number of records (float), metric 'total_wall_time_s' with value = sum of elapsed_ms divided by 1000 (float, seconds). For the 'setting' field: phase-level rows use the phase name (e.g. 'planning'). Additionally, for each tier name in TIER_NAMES that has at least MIN_CALLS_PER_PHASE records (filtering the 'model_tier' column), four rows are emitted with setting = tier name (e.g. 'LRM'), same four metrics computed from elapsed_ms of that tier's records. Additionally, two hypothesis phase-group rows are emitted: (1) method='verification_repair_phase', setting='', aggregating all records whose phase is 'verification' or 'repair'; (2) method='planning_building_phase', setting='', aggregating all records whose phase is 'planning' or 'building'. Each group emits the same four metrics with setting='' and std_dev=0.0 (observational aggregation). Additionally, one overall pipeline aggregate is emitted: method='overall_pipeline', setting='', aggregating all records whose phase is not 'unknown', emitting the same four metrics with std_dev=0.0 and n_runs equal to the total count of non-unknown records. The 'method' field equals the 'metric' field for all individual-phase and tier rows. The function is deterministic: the same interactions dict always produces the same output list in the same order (grouped by phase first in alphabetical order, then by tier in the order they appear in TIER_NAMES, then hypothesis phase-groups, then overall_pipeline). If interactions['data'] is an empty DataFrame or has no rows, returns an empty list. Records with phase 'unknown' are excluded from all phase-level and aggregate computations. If a phase, tier, or phase-group has fewer than MIN_CALLS_PER_PHASE records it is omitted entirely.\"\"\"\n    ...\n",
+    "experiment.py": "\"\"\"Entrypoint that loads existing LLM interaction logs, computes all latency metrics per pipeline phase and model tier, ensures hypothesis and baseline method rows exist (synthesizing zero-value rows only when missing), passes through all rows from compute_all_metrics without overwriting settings, and writes results.csv.\"\"\"\n\n\nimport pandas as pd\nfrom load_logs import load_all_interactions\nfrom analyze import compute_all_metrics\nfrom parameters import DECLARED_METRICS, HYPOTHESIS_METHOD, BASELINE_METHOD\n\n\nHYPOTHESIS_METRIC: str = 'median_latency_ms'\nRESULTS_FILENAME: str = 'results.csv'\nRESULTS_COLUMNS: list[str] = ['method', 'metric', 'value', 'std_dev', 'n_runs', 'setting']\n\n\ndef run_experiment() -> None:\n    \"\"\"Load all LLM interaction records from existing log files by calling load_all_interactions(), then compute all research metrics by calling compute_all_metrics() with the loaded data. Pass through all rows returned by compute_all_metrics directly — including their method, metric, value, std_dev, n_runs, and setting fields — without overwriting or synthesizing any additional rows beyond the hypothesis/baseline guard described below. Ensure that HYPOTHESIS_METHOD (imported from parameters, value 'verification_repair_phase') and BASELINE_METHOD (imported from parameters, value 'planning_building_phase') are each present as a method value in the output with all four DECLARED_METRICS ('median_latency_ms', 'p90_latency_ms', 'call_count', 'total_wall_time_s'); if either method is absent from the computed results (because compute_all_metrics omitted it for having fewer than MIN_CALLS_PER_PHASE records), synthesize a row for that method and each missing metric with value=0.0, std_dev=0.0, n_runs=0, setting=''. Write results.csv to the workspace root. The output CSV has columns in order: method (str), metric (str), value (float), std_dev (float), n_runs (int), setting (str). Conditions varied (expressed via the setting column): pipeline phase (setting values: 'planning', 'building', 'verification', 'repair', 'evolution'), model tier (setting values: 'LRM', 'SML'); hypothesis and baseline rows have setting='' (empty). Metrics computed for each condition: 'median_latency_ms' (median elapsed_ms in milliseconds), 'p90_latency_ms' (90th-percentile elapsed_ms in milliseconds), 'call_count' (number of LLM call records), 'total_wall_time_s' (sum of elapsed_ms divided by 1000, in seconds). The method column equals the phase or tier name for individual rows and equals HYPOTHESIS_METHOD or BASELINE_METHOD for hypothesis aggregate rows. The hypothesis method is HYPOTHESIS_METHOD ('verification_repair_phase') and the baseline is BASELINE_METHOD ('planning_building_phase'), compared on metric HYPOTHESIS_METRIC ('median_latency_ms') with better being higher. If no valid records are loaded or compute_all_metrics returns an empty list, writes a results.csv with the correct column headers and zero data rows (unless hypothesis/baseline synthesis adds rows). The function is deterministic.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Read results.csv from the workspace root and produce four matplotlib bar charts (median latency per phase, call counts per phase, total wall-clock time per phase, tier comparison) into the figures/ directory.\"\"\"\n\n\nimport os\nimport pandas as pd\nimport matplotlib\nimport matplotlib.pyplot as plt\nfrom pathlib import Path\nfrom typing import Optional\n\n\nRESULTS_CSV: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\nLABELS: dict = {'median_latency_ms': 'Mediana opóźnienia [ms]', 'p90_latency_ms': 'Percentyl 90. opóźnienia [ms]', 'call_count': 'Liczba wywołań LLM', 'total_wall_time_s': 'Łączny czas ściany [s]', 'verification_repair_phase': 'Weryfikacja i naprawa', 'planning_building_phase': 'Planowanie i budowanie', 'planning': 'Planowanie', 'building': 'Budowanie', 'verification': 'Weryfikacja', 'repair': 'Naprawa', 'evolution': 'Ewolucja', 'LRM': 'Tier LRM (duży model)', 'SML': 'Tier SML (mały model)'}\n_FIG_WIDTH: float = 10.0\n_FIG_HEIGHT: float = 6.0\n_DPI: int = 150\n_PHASE_ORDER: list = ['planning', 'building', 'verification', 'repair', 'evolution']\n_TIER_ORDER: list = ['LRM', 'SML']\n_HYPOTHESIS_METHOD: str = 'verification_repair_phase'\n_BASELINE_METHOD: str = 'planning_building_phase'\n\n\ndef draw_figures() -> None:\n    \"\"\"Read results.csv (path from RESULTS_CSV, relative to current working directory) and produce four PNG figures saved into FIGURES_DIR (created if absent, overwritten if present). Uses the matplotlib Agg backend set before any pyplot import, so no display is required.\n\n    Column layout of results.csv: method (str), metric (str), value (float), setting (str, may be empty). A phase-level figure groups rows whose method matches a value in _PHASE_ORDER. A phase column is identified as the method value that appears in _PHASE_ORDER; the corresponding human-readable axis label is looked up in LABELS, falling back to the raw name if absent.\n\n    (1) median_latency_per_phase.png — vertical bar chart of the median_latency_ms metric for each phase listed in _PHASE_ORDER. X-axis: phase name (LABELS lookup). Y-axis: LABELS['median_latency_ms']. Bars ordered as _PHASE_ORDER; phases absent from results.csv are skipped. The two hypothesis-group methods (LABELS lookup of _HYPOTHESIS_METHOD and _BASELINE_METHOD) are highlighted with a distinct colour from per-phase bars if their rows are present; otherwise only per-phase bars are drawn.\n\n    (2) call_counts_per_phase.png — vertical bar chart of the call_count metric for each phase in _PHASE_ORDER. Same grouping and labelling logic as figure 1.\n\n    (3) total_wall_time_per_phase.png — vertical bar chart of the total_wall_time_s metric for each phase in _PHASE_ORDER. Same grouping and labelling logic as figure 1.\n\n    (4) tier_comparison.png — vertical bar chart comparing the median_latency_ms metric between model tiers. Tier is identified from the setting column: a row whose setting contains 'LRM' or 'SML' (case-sensitive substring match) is assigned to that tier. X-axis: tier name (LABELS lookup). Y-axis: LABELS['median_latency_ms']. Bars ordered as _TIER_ORDER; tiers with no data are skipped.\n\n    Each figure is sized at _FIG_WIDTH by _FIG_HEIGHT inches at _DPI. A descriptive title is set on each figure using the metric name from LABELS. If results.csv is missing, raises FileNotFoundError. If results.csv exists but contains no data rows or none of the expected metric values, raises ValueError.\"\"\"\n    ...\n"
+  },
+  "literature_recon": {
+    "citation_source": "arxiv",
+    "available_citation_keys": [
+      "fahim2026software",
+      "hong2023metagpt",
+      "zhao2026fully",
+      "bao2026mosaic",
+      "zhou2026dbcooker",
+      "ghrab2026llmbased",
+      "luca2026ciao",
+      "hoang2025codewiki",
+      "guan2026normcode",
+      "morabito2025when",
+      "xu2025hallucinatio",
+      "becattini2026capra",
+      "attrah2026code",
+      "nguyen2026automated",
+      "venigalla2025docfetch",
+      "mastropaolo2025path",
+      "korn2026reporting",
+      "zhu2025reqinone",
+      "khalid2026reqfusion",
+      "ghahfarokhi2026integrating"
+    ]
+  },
+  "research_direction": {
+    "title": "Porównanie rozkładu opóźnień LLM w pipeline wieloetapowym versus jednofazowym: analiza istniejących logów wykonania harnessu",
+    "builds_on": "none: the baseline is a variant measured in the existing results",
+    "gap": "morabito2025when ukazuje, że struktura promptów i formatowanie wpływają na skuteczność LLM w pipeline'ach, lecz nie bada rozkładu opóźnień między etapami wieloetapowymi; fahim2026software i xu2025hallucinatio raportują łączny czas wykonania bez rozbicia na etapy; bao2026mosaic wspomina o kosztach ob",
+    "proposal": "Wczytać adk/logs/llm_interactions.jsonl (33 rekordy) oraz logi agent_trace.jsonl i events.jsonl z trzech benchmarków (01_rl_tictactoe, 02_ml_anomaly_detection, 03_graph_pathfinding). Sklasyfikować każde wywołanie LLM względem fazy pipeline'u (planowanie, budowanie, weryfikacja, ewolucja, naprawa, pi",
+    "hypothesis": "Fazy weryfikacji i naprawiające generują istotnie dłuższe i bardziej zróżnicowane opóźnienia niż fazy planowania i budowania; tier LRM charakteryzuje się dłuższym medianym czasem na wywołanie ale mniejszą liczbą powtórek niż SML.",
+    "metric": "Mediana i rozkład percentylowy opóźnienia na wywołanie LLM (elapsed_ms), liczba wywołań per faza, łączny czas ściany per faza",
+    "metric_source": "author_file:adk/logs/llm_interactions.jsonl"
+  },
+  "thesis_type": "magisterska",
+  "language": "pl",
+  "template_name": "thesis_plodz",
+  "template_certain": true,
+  "table_of_contents": {
+    "chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Motywacja badania automatycznego tworzenia projektów informatycznych z wykorzystaniem LLM, problem braku danych o wydajności wieloetapowych pipeline'ów agentowych, cel i zakres pracy badawczej opartej na analizie istniejących logów wykonania ADK.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja badania",
+            "focus": "Wzrost roli LLM w automatyzacji inżynierii oprogramowania, potrzeba wieloetapowych systemów agentowych, ADK jako przykładowy harness, problem braku empirycznych danych o rozkładzie opóźnień między etapami."
+          },
+          {
+            "title": "Cel, zakres i struktura pracy",
+            "focus": "Cel: analiza rozkładu opóźnień LLM w pipeline wieloetapowym na podstawie logów. Zakres: trzy benchmarki ADK i globalne logi. Struktura pracy — przegląd literatury, metodologia, wyniki, wnioski."
+          },
+          {
+            "title": "Archiwum wyników i metodologia analityczna",
+            "focus": "Charakterystyka źródła danych (33 rekordy z adk/logs/llm_interactions.jsonl, logi agent_trace.jsonl i events.jsonl z trzech benchmarków). Podejście analityczne: klasyfikacja wywołań do faz, obliczenie metryk opóźnienia, porównanie tierów."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy na temat wieloetapowych systemów agentowych z LLM, pomiaru wydajności i rozkładu opóźnień w pipeline'ach, identyfikacja luki badawczej.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Wieloetapowe systemy agentowe w inżynierii oprogramowania",
+            "focus": "MetaGPT, MOSAIC, AutoMedImg, DBCooker — architektury pipeline'ów agentowych, ich podejścia do orkiestracji etapów i raportowane wyniki wydajnościowe."
+          },
+          {
+            "title": "Pomiary wydajności i opóźnienia LLM w systemach automatyzacji",
+            "focus": "Morabijo 2025 (taxonomia błędów i wpływ struktury promptu), Fahim 2026 (iteracyjna zbieżność), Xu 2025 (koszty wieloagentowych testów), Bao 2026 (koszty obliczeniowe). Brak prac badających rozkład opóźnień per faza pipeline'u."
+          },
+          {
+            "title": "Luka badawcza i kierunek niniejszej pracy",
+            "focus": "Istniejące prace raportują łączny czas lub sukces binarny, ale nie rozbijają opóźnień na fazy. Paradygmat neuro-symboliczny (Di Palo 2025) wskazuje na potrzebę empirycznej weryfikacji. Luka: brak analizy rozkładu percentylowego opóźnień per faza i per tier modelu."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badania",
+        "focus": "Opis struktury logów ADK, metody klasyfikacji wywołań do faz pipeline'u, definicje metryk, procedury obliczeniowe i narzędzia analityczne.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Struktura danych i format logów",
+            "focus": "Format JSONL (llm_interactions.jsonl, agent_trace.jsonl, events.jsonl), pola każdego rekordu (step_index, agent, provider, model_tier, model_name, elapsed_ms), źródła: globalne logi i logi per benchmark."
+          },
+          {
+            "title": "Klasyfikacja wywołań do faz pipeline'u",
+            "focus": "Mapowanie agentów ADK na fazy: planowanie (planner, critic), budowanie (coder, tester, writer), weryfikacja (verification, audit), naprawa (repair, redesign), ewolucja (evolution). Reguły klasyfikacji na podstawie ścieżki agent_md."
+          },
+          {
+            "title": "Definicje metryk i procedury obliczeniowe",
+            "focus": "Metryki: mediana elapsed_ms per faza, p90 elapsed_ms per faza, liczba wywołań per faza, łączny czas ściany per faza. Porównanie tierów: mediana i liczba wywołań LRM vs SML. Narzędzia: pandas, numpy, scipy."
+          },
+          {
+            "title": "Ograniczenia metodologiczne",
+            "focus": "Mała próba (33 + logi benchmarkowe), brak kontroli nad warunkami eksperymentalnymi, dane pozyskane z różnych wersji harnessu, potencjalne niezgodności w mapowaniu agentów między benchmarkami."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki",
+        "focus": "Prezentacja wyników analizy rozkładu opóźnień: rozkład per faza, porównanie faz, porównanie tierów modelowych, interpretacja statystyczna.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Rozkład opóźnień per faza pipeline'u",
+            "focus": "Wyniki median i percentyli elapsed_ms dla każdej fazy (planowanie, budowanie, weryfikacja, naprawa, ewolucja). Wykresy pudełkowe i histogramy rozkładów."
+          },
+          {
+            "title": "Porównanie faz planowania/budowania z weryfikacją/naprawą",
+            "focus": "Statystyczne porównanie median opóźnienia między grupą planowania+budowania a grupą weryfikacji+naprawy. Testy statystyczne, wielkości efektu, interpretacja."
+          },
+          {
+            "title": "Porównanie tierów modelowych LRM i SML",
+            "focus": "Mediana i rozkład opóźnień per tier, liczba wywołań na tier, łączny czas ściany per tier. Weryfikacja hipotezy o dłuższym medianie LRM przy mniejszej liczbie powtórek."
+          },
+          {
+            "title": "Łączny czas ściany per faza i ogólna wydajność pipeline'u",
+            "focus": "Bar chart łącznego czasu na fazę, udział procentowy każdej fazy w łącznym czasie wykonania, implikacje dla optymalizacji pipeline'u."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie odpowiedzi na pytania badawcze, weryfikacja hipotezy, ograniczenia badania, kierunki dalszych badań.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Odpowiedzi na pytania badawcze i weryfikacja hipotezy",
+            "focus": "Czy fazy weryfikacji i naprawcze generują dłuższe opóźnienia? Czy LRM ma dłuższy median? Podsumowanie statusu hipotezy (potwierdzona / odrzucona / nierozstrzygnięta) na podstawie results.csv."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Mała próbka, brak powtórzeń, różne wersje harnessu, brak kontroli nad obciążeniem systemowym podczas pomiarów, potencjalne błędy w klasyfikacji faz."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Rozszerzenie próby o kolejne benchmarki, kontrolowane eksperymenty z powtarzalnymi seedami, analiza wpływu długości promptu na opóźnienie, badanie korelacji między opóźnieniem a jakość generowanego kodu/tekstu."
+          }
+        ]
+      }
+    ]
+  },
+  "critic_warnings": {
+    "analyze.py": [
+      "PLAN_CRITIC [analyze.py:compute_all_metrics]: compute_all_metrics imports load_all_interactions from load_logs but never uses it in its signature or body — the function takes the dict as a parameter instead. The import is dead code. Fix: Remove the unused import `from load_logs import load_all_interactions` to avoid confusion and unnecessary coupling at import time. Change together: [analyze.py] Delete the line `from load_logs import load_all_interactions`..",
+      "PLAN_CRITIC [analyze.py:compute_all_metrics]: The docstring states the 'setting' field for phase-level rows uses the phase name (e.g. 'planning'), but experiment.py's purpose says it must 'ensure every level declared in PERCENTILE_LEVELS produces rows with setting=percentile=LEVEL'. The current design leaves PERCENTILE_LEVELS rows to experiment.py, not analyze.py, which is consistent with the consumer's stated responsibility but means analyze.py never produces percentile=LEVEL rows itself. This is acceptable given the consumer's explicit role, but the split responsibility should be clearly documented to avoid integration confusion. Fix: No code change required; the split is consistent. Consider adding a brief comment in the docstring noting that experiment.py is responsible for percentile=LEVEL rows derived from PERCENTILE_LEVELS."
+    ],
+    "experiment.py": [
+      "PLAN_CRITIC [experiment.py:RESULTS_COLUMNS]: The docstring of `compute_all_metrics` in analyze.py states that \"The 'method' field equals the 'metric' field for all individual-phase and tier rows\", which appears to be a documentation error (method should equal the phase/tier name). This does not prevent implementation since experiment.py passes through all rows opaquely as dicts without inspecting individual field values. Fix: When implementing analyze.py, ensure method is set to the phase name (e.g. 'planning') for phase rows and tier name (e.g. 'LRM') for tier rows; do not follow the erroneous 'method equals metric' statement in the docstring. The experiment.py module is unaffected."
+    ],
+    "load_logs.py": [
+      "PLAN_CRITIC [load_logs.py:load_all_interactions]: AGENT_PHASE_MAP from parameters.py is imported and the docstring references it for phase derivation, but the parameters.py purpose statement only mentions \"agent-to-phase mapping\" generically — the map exists and the import is valid, yet the module purpose says fields are extracted, not that phase classification happens here (it belongs to analyze.py's purpose). Fix: No change needed; the phase enrichment in the loader is a reasonable convenience that avoids re-loading AGENT_PHASE_MAP in every consumer. Accept as-is."
+    ]
+  }
+}
