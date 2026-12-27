@@ -42,8 +42,9 @@ const allSelected = computed(() => request.value.tasks.length === LAUNCH_TASKS.l
     <v-select v-model="request.provider" :items="providers" :label="labels.launch.provider" hide-details />
     <v-select v-if="!own" v-model="request.template" :items="templates" :label="labels.launch.template" hide-details />
     <LaunchParallelSlider v-model="request.parallel" />
+    <LaunchAblationFields v-if="!own" v-model="request" />
     <v-checkbox
-      v-model="request.askHuman" color="primary" :true-icon="mdiAccountQuestionOutline" :label="labels.experiment.askHuman"
+      v-if="own || !request.ablations?.length" v-model="request.askHuman" color="primary" :true-icon="mdiAccountQuestionOutline" :label="labels.experiment.askHuman"
       :hint="labels.experiment.askHumanHint" persistent-hint
     />
   </CommonFormSection>

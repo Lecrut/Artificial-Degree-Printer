@@ -7,7 +7,7 @@ import type { LaunchTask, ResumeFrom } from '#shared/types/live'
 import { parseJsonl } from '#shared/utils/events'
 import { taskKey } from '#shared/utils/launch'
 import { runEnd } from '#shared/utils/summary'
-import { BENCHMARKS_DIR, EXPERIMENT_SANDBOX_DIR, EXPERIMENTS_DIR, REPO_ROOT, SANDBOX_DIR } from './repo'
+import { BENCHMARKS_DIR, EXPERIMENTS_DIR, REPO_ROOT, sandboxIn } from './repo'
 import { runSource } from './sources'
 
 const run = promisify(execFile)
@@ -17,7 +17,7 @@ export const SNAPSHOT_FILE = /^\d{3}_[\w.-]+\.zip$/
 
 // A run whose events end (`RUN_END`, also the one the viewer writes for a run it stopped) is over, however recent.
 // An experiment (own thesis) keeps its runs in folders of its own, laid out the same.
-const dirsOf = (experiment: boolean) => (experiment ? { results: EXPERIMENTS_DIR, sandbox: EXPERIMENT_SANDBOX_DIR } : { results: BENCHMARKS_DIR, sandbox: SANDBOX_DIR })
+const dirsOf = (experiment: boolean) => (experiment ? { results: EXPERIMENTS_DIR, sandbox: sandboxIn(EXPERIMENTS_DIR) } : { results: BENCHMARKS_DIR, sandbox: sandboxIn(BENCHMARKS_DIR) })
 
 async function liveIsQuiet(slug: string, experiment: boolean): Promise<boolean> {
   const path = join(REPO_ROOT, dirsOf(experiment).sandbox, slug, 'workspace', 'logs', 'events.jsonl')

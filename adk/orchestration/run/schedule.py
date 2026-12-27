@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from adk.core.models import write_json_state
-from adk.hypergraph import save
+from adk.hypergraph import Hypergraph, save
 from adk.hypergraph.oracles import is_stub
 from adk.hypergraph.schedule import CONTENT_STATE, readiness, vertex_of
 from adk.orchestration import agent_texts as texts
@@ -26,6 +26,10 @@ def _requested(task: dict[str, Any]) -> bool:
 
 class SchedulerMixin:
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
+
+    def _waits_for(self, h: Hypergraph, vertex: str) -> list[str]:
+        """Why `vertex` cannot be worked on yet, from H; a run without H's choices (`benchmarks.ablation`) waits for nothing."""
+        return readiness(h, vertex)
 
     def _requeue_blamed(self, state: _RunState) -> list[str]:
         """Tasks that failed because another vertex was at fault (a module's task, a test that kept failing) and whose own
@@ -168,7 +172,7 @@ class SchedulerMixin:
             seen.update(new)
             self.logger.log_event(
                 "VERTEX_WITHOUT_TASK",
-                vertices=[{"vertex": v, "state": h.vertices[v].state, "waits_for": readiness(h, v)} for v in new],
+                vertices=[{"vertex": v, "state": h.vertices[v].state, "waits_for": self._waits_for(h, v)} for v in new],
             )
         return uncovered
 
@@ -217,7 +221,7 @@ class SchedulerMixin:
                     task["status"] = "FAILED"
                     self.logger.log_event("VERTEX_BUDGET_SPENT", vertex=vertex, task_id=task.get("task_id"))
                     continue
-                reasons = readiness(h, vertex) if vertex and h is not None and not task.pop("force_ready", False) else []
+                reasons = self._waits_for(h, vertex) if vertex and h is not None and not task.pop("force_ready", False) else []
                 if reasons:
                     task["status"] = "WAITING"
                     if str(task.get("task_id")) not in announced:

@@ -101,7 +101,7 @@ export function tasksOf(commits: CommitSummary[]): string[] {
   return [...new Set(commits.flatMap(c => c.tasks.map(t => t.task)))].sort()
 }
 
-const TASK_PATH = /^adk\/workspace\/(?:benchmarks|experiments)\/(?:_evolved_adk_state\/)?([^/]+)\//
+const TASK_PATH = /^adk\/workspace\/(?:benchmarks|experiments|ablation)\/(?:_evolved_adk_state\/)?([^/]+)\//
 
 /** The tasks a commit touched, from the paths `git diff --name-only` gives (a task's sandbox state counts too). */
 export function changedTasks(paths: string[]): string[] {

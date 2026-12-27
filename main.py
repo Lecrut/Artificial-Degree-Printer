@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from adk.benchmarks.ablation import ABLATIONS
 from adk.benchmarks.experiment import EXPERIMENTS_DIR, experiment_spec
 from adk.benchmarks.llm_logging import export_task_llm_interactions
 from adk.benchmarks.runner import run_benchmark_suite
@@ -246,6 +247,13 @@ def main() -> None:
         help="Ile zapytań do modelu naraz (1-5, domyślnie 1 albo HARNESS_PARALLEL): zadania, których nic nie blokuje, piszą się równolegle.",
     )
     parser.add_argument(
+        "--ablation",
+        choices=list(ABLATIONS),
+        default=None,
+        help="Badanie ablacyjne (z --benchmark-task): none = bez decyzji hipergrafu i bez samoewolucji, h = sam hipergraf, "
+        "evo = sama samoewolucja, h-evo = oba. Wynik w benchmarks/<zadanie>__<wariant>_r<n>, n = następny wolny numer.",
+    )
+    parser.add_argument(
         "--list-examples",
         action="store_true",
         help="Wypisz tematy zadań benchmarkowych jako JSON (przykłady w formularzu eksperymentu w viewerze).",
@@ -270,6 +278,8 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    if args.ablation and (args.experiment or args.resume_from or args.ask_human or not (args.benchmark_suite or args.benchmark_task)):
+        parser.error("--ablation działa tylko z --benchmark-task / --benchmark-suite, bez --resume-from i --ask-human")
     if args.parallel is not None:
         os.environ["HARNESS_PARALLEL"] = str(args.parallel)
     if args.verbose_llm:
@@ -339,6 +349,7 @@ def main() -> None:
             resume_from=args.resume_from,
             ask_human=args.ask_human,
             author_feedback=args.author_feedback,
+            ablation=args.ablation,
         )
         print("=" * 80)
         print(

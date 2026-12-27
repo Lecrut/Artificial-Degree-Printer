@@ -60,6 +60,10 @@ def _task_scope(node_path: str, written: set[str], h: Hypergraph | None) -> dict
 class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
     """Part of NeuroSymbolicOrchestrator; relies on the attributes set in its __init__."""
 
+    def _verification_scope(self, node_path: str, written: set[str], h: Hypergraph | None) -> dict[str, list[str]]:
+        """What a task's verification reads, from H; a run without H's choices (`benchmarks.ablation`) reads everything."""
+        return _task_scope(node_path, written, h)
+
     def _run_verification_step(
         self,
         current_task: dict[str, Any],
@@ -96,7 +100,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         code_checked = is_final_gate or not is_doc_scope
         planned = h.planned_python() if h is not None else set()
         theirs = self._untouched_author_code()  # judged only by a task on it
-        scope = _task_scope(node_path, written, h) if not is_final_gate and code_checked else None
+        scope = self._verification_scope(node_path, written, h) if not is_final_gate and code_checked else None
         scope_paths = None if scope is None else set(scope["files"]) | set(scope["tests"])
 
         if code_checked:

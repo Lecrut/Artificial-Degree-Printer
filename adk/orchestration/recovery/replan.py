@@ -15,7 +15,7 @@ from typing import Any
 from adk.orchestration.building.plan_facts import planned_interfaces
 from adk.core.models import read_json_state, write_json_state
 from adk.hypergraph import Hypergraph, save
-from adk.hypergraph.schedule import FAILED, readiness
+from adk.hypergraph.schedule import FAILED
 from adk.orchestration import agent_texts as texts
 from adk.orchestration.common import _RunState, _agent_for_path, available_package_imports
 from adk.orchestration.verification.failure_kinds import error_signature
@@ -97,7 +97,7 @@ class FragmentReplanMixin:
         """Whether the task's vertex now has to wait (readiness on H), e.g. a test whose module just failed."""
         h = self._project_h()
         vertex = self._task_vertex(task)
-        return h is not None and vertex is not None and bool(readiness(h, vertex))
+        return h is not None and vertex is not None and bool(self._waits_for(h, vertex))
 
     def _code_vertex_of(self, report: dict[str, Any]) -> str | None:
         """The code or test vertex a failed verdict blames, if it blames one."""
@@ -270,7 +270,7 @@ class FragmentReplanMixin:
         covered |= {str(g.get("vertex")) for g in out.get("gaps") or [] if isinstance(g, dict)}
         # A failed vertex whose own dependencies did not fail has no excuse to stay without a task or a gap
         # (2026-11-22: synth_data.py in 02 and q_agent.py in 01 were skipped round after round).
-        uncovered = [v for v in failed if v not in covered and not readiness(h, v)]
+        uncovered = [v for v in failed if v not in covered and not self._waits_for(h, v)]
         self._replan_uncovered = uncovered
         self.logger.log_event(
             "REPLANNED", round=len(progress), failed=failed, tasks=[t["task_id"] for t in tasks],

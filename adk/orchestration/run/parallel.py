@@ -25,7 +25,6 @@ from typing import Any, TypeVar
 
 from adk.core.workspace_files import THESIS_FILE
 from adk.hypergraph import Hypergraph
-from adk.hypergraph.schedule import readiness
 from adk.orchestration.common import _RunState
 from adk.orchestration.verification.thesis_checks import chapter_sections
 from adk.tools.planning import select_model_tier
@@ -196,7 +195,7 @@ class ParallelMixin:
             if task is picked or not vertex or vertex in taken:
                 continue
             taken.add(vertex)
-            if not readiness(h, vertex) and not (code_changes and h.vertices[vertex].kind not in _CODE_KINDS):
+            if not self._waits_for(h, vertex) and not (code_changes and h.vertices[vertex].kind not in _CODE_KINDS):
                 ready[str(task.get("task_id"))] = task
         under_way: dict[str, _Ahead] = self.__dict__.setdefault("_ahead", {})
         for task_id in [i for i in under_way if i not in ready and (picked is None or i != str(picked.get("task_id")))]:

@@ -15,6 +15,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
 from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE, BLUEPRINT_FILE, read_json_or  # noqa: E402
+from adk.benchmarks.ablation import ABLATIONS, WithoutHypergraph, ablation_spec, base_task, code_version  # noqa: E402
 from adk.benchmarks.llm_logging import export_task_llm_interactions  # noqa: E402
 from adk.benchmarks.experiment import DEFINITION_FILE, interview  # noqa: E402
 from adk.benchmarks.resume import discard_staged, restore_run_state, stage_source  # noqa: E402
@@ -237,6 +238,7 @@ def run_benchmark_suite(
     specs: list[BenchmarkTaskSpec] | None = None,
     ask_human: bool = False,
     author_feedback: str | Path | None = None,
+    ablation: str | None = None,
 ) -> dict[str, Any]:
     """Run the self-expanding ADK benchmark suite, producing runnable code, LaTeX, HTML, and PDFs per task.
 
@@ -249,12 +251,14 @@ def run_benchmark_suite(
 
     `specs` replaces `task_keys` with tasks that are not in the suite (an experiment, `benchmarks/experiment`).
     `ask_human`: the author answers in the viewer: the interviewer's questions before planning, the research direction,
-    a contradiction the evolution architect finds, and the promotor gates."""
+    a contradiction the evolution architect finds, and the promotor gates.
+    `ablation`: a variant of the ablation study (`adk.benchmarks.ablation`); the runs are kept in
+    `workspace/ablation`, each under a name of its own."""
     base_adk = Path(adk_root).resolve() if adk_root else Path(__file__).resolve().parent.parent
     bench_out_root = (
         Path(output_root).resolve()
         if output_root
-        else (base_adk / "workspace" / "benchmarks")
+        else (base_adk / "workspace" / ("ablation" if ablation else "benchmarks"))
     )
     bench_out_root.mkdir(parents=True, exist_ok=True)
 
@@ -275,6 +279,12 @@ def run_benchmark_suite(
         if task_keys
         else list(BENCHMARK_TASKS.values())
     )
+
+    if ablation is not None:
+        if ablation not in ABLATIONS or resume_from is not None or ask_human:
+            raise ValueError(f"an ablation run is one of {', '.join(ABLATIONS)}, from its start and without the author")
+        selected_specs = [ablation_spec(spec, ablation, bench_out_root, sandbox_parent) for spec in selected_specs]
+    use_h, evolve = ABLATIONS[ablation or "h-evo"]
 
     suite_start = time.perf_counter()
     results_per_task: list[dict[str, Any]] = []
@@ -346,16 +356,19 @@ def run_benchmark_suite(
             seed_large_data(sandbox_ws, spec.initial_workspace_copies or {})
 
             if simulate_agents is not None:
-                simulate_agents(spec.task_id)
+                simulate_agents(base_task(spec.task_id))
 
-            orch = NeuroSymbolicOrchestrator(
+            orch = (NeuroSymbolicOrchestrator if use_h else WithoutHypergraph)(
                 adk_root=evolved_adk_dir,
-                enable_layer4=True,
+                enable_layer4=evolve,
                 include_docs=True,
                 provider=resolved_provider,
                 interactive_gates=False,
                 ask_author=author_channel(evolved_adk_dir / "state") if ask_human else None,
             )
+
+            if ablation is not None:
+                orch.logger.log_event("ABLATION", task=spec.task_id, variant=ablation, hypergraph=use_h, evolution=evolve, code=code_version())
 
             adk_t0 = time.perf_counter()
             try:

@@ -46,6 +46,7 @@ const crumbs = computed(() => [
           <!-- Status, start and actions in one row under the title: as a column beside a long title it fell under it. -->
           <div class="d-flex flex-wrap align-center ga-2 mt-3">
             <CommonStatusChip :status="summary.status" />
+            <CommonAblationChip :task="summary.task" />
             <span class="text-caption text-medium-emphasis">{{ formatDate(summary.started) }}</span>
             <v-btn :to="{ path: '/compare', query: { runs: runKey(at) } }" :prepend-icon="mdiCompareHorizontal" color="primary" variant="tonal" size="small" :text="labels.nav.compareThis" />
             <v-btn v-if="latex" :href="latexApi(at)" download :prepend-icon="mdiDownload" variant="tonal" size="small" :text="labels.launch.downloadLatex" />

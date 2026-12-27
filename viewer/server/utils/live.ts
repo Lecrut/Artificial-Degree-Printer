@@ -3,24 +3,21 @@ import { join, resolve } from 'node:path'
 import type { Hypergraph } from '#shared/types/hypergraph'
 import type { QueueTask } from '#shared/types/live'
 import { logChunk } from '#shared/utils/events'
-import { EXPERIMENT_NAME } from '#shared/utils/experiment'
-import { EXPERIMENT_SANDBOX_DIR, REPO_ROOT, SANDBOX_DIR } from './repo'
+import { REPO_ROOT, RESULT_DIRS, resultsDirOf, sandboxIn } from './repo'
 import { runPath } from './runLayout'
 import { TASK_NAME } from './sources/types'
 import { parseJson } from '#shared/utils/json'
 
-const sandbox = resolve(REPO_ROOT, SANDBOX_DIR)
-const experimentSandbox = resolve(REPO_ROOT, EXPERIMENT_SANDBOX_DIR)
-export const sandboxOf = (task: string) => EXPERIMENT_NAME.test(task) ? experimentSandbox : sandbox
+export const sandboxOf = (task: string) => resolve(REPO_ROOT, sandboxIn(resultsDirOf(task)))
 const pathOf = (task: string, key: 'events' | 'trace' | 'hypergraph' | 'queue') => join(sandboxOf(task), task, runPath('live', key))
 export const eventsPath = (task: string) => pathOf(task, 'events')
 const mtime = (path: string) => stat(path).then(s => s.mtimeMs).catch(() => 0)
 
-const namesIn = async (folder: string) => (await readdir(folder).catch(() => [] as string[])).filter(name => TASK_NAME.test(name))
+const namesIn = async (dir: string) => (await readdir(resolve(REPO_ROOT, sandboxIn(dir))).catch(() => [] as string[])).filter(name => TASK_NAME.test(name))
 
-/** The sandbox whose events changed last: the running benchmark task or experiment, or the last one that ran. */
+/** The sandbox whose events changed last: the running benchmark task, experiment or run of the study, or the last one that ran. */
 export async function liveTask(): Promise<string | null> {
-  const tasks = [...await namesIn(sandbox), ...await namesIn(experimentSandbox)]
+  const tasks = (await Promise.all(RESULT_DIRS.map(namesIn))).flat()
   const times = await Promise.all(tasks.map(async task => ({ task, at: await mtime(pathOf(task, 'events')) })))
   const latest = times.filter(t => t.at > 0).sort((a, b) => b.at - a.at)[0]
   return latest?.task ?? null

@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { LaunchRequest, LaunchStatus } from '#shared/types/live'
+import { ABLATIONS } from '#shared/utils/ablation'
 import { EXPERIMENT_NAME } from '#shared/utils/experiment'
 import { LAUNCH_TASKS, launchProviders, normalizeTasks, parallelOf } from '#shared/utils/launch'
 import { feedbackDir, parseFeedback } from './authorFeedback'
@@ -40,8 +41,12 @@ export function parseLaunch(body: Partial<LaunchRequest> | null | undefined): La
   if (!tasks.length || !known || !PROVIDERS.has(String(body?.provider)) || (body?.template && !TEMPLATES.has(body.template))) {
     throw createError({ statusCode: 400, statusMessage: 'Unknown tasks, provider or template' })
   }
-  const request: LaunchRequest = { tasks, provider: body!.provider!, template: body!.template ?? null, askHuman: Boolean(body!.askHuman), parallel }
+  const ablation = body!.ablation ?? null
   const from = body?.resume
+  if (ablation && (!ABLATIONS.includes(ablation) || from || body!.askHuman)) {
+    throw createError({ statusCode: 400, statusMessage: 'An ablation run: a known variant, from its start, without the author' })
+  }
+  const request: LaunchRequest = { tasks, provider: body!.provider!, template: body!.template ?? null, askHuman: Boolean(body!.askHuman), parallel, ablation }
   if (!from) return request
   const snapshotOk = from.snapshot === undefined || SNAPSHOT_FILE.test(from.snapshot)
   const valid = tasks.length === 1 && SOURCES.has(from.source) && REF.test(from.ref) && (from.source === 'git') === (from.ref !== 'current') && snapshotOk
