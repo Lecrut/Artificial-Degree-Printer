@@ -1,0 +1,215 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Holds every research parameter (hyperparameter levels, episode counts, seed count, metrics labels, smoke overrides) imported by all other modules.",
+      "depends_on": [],
+      "provides": [
+        "ALPHA_LEVELS",
+        "GAMMA_LEVELS",
+        "EPSILON_LEVELS",
+        "TRAIN_EPISODES",
+        "EVAL_EPISODES",
+        "NUM_SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "TRAIN_EPISODES_SMOKE",
+        "EVAL_EPISODES_SMOKE",
+        "NUM_SEEDS_SMOKE"
+      ]
+    },
+    {
+      "file": "tic_tac_toe.py",
+      "purpose": "Implements the 3×3 Tic-Tac-Toe game environment with state representation, legal move generation, win/draw detection, canonical symmetry encoding, and a random-opponent policy.",
+      "depends_on": [],
+      "provides": [
+        "TicTacToeEnv",
+        "TicTacToeEnv.reset() -> tuple",
+        "TicTacToeEnv.step(int) -> tuple",
+        "TicTacToeEnv.legal_actions() -> list",
+        "TicTacToeEnv.is_terminal() -> bool",
+        "TicTacToeEnv.canonical_state() -> str",
+        "random_policy"
+      ]
+    },
+    {
+      "file": "q_learning_agent.py",
+      "purpose": "Implements the tabular Q-Learning agent with ε-greedy exploration, configurable α, γ, ε, and Q-table initialisation persisted across episodes.",
+      "depends_on": [],
+      "provides": [
+        "QLearningAgent",
+        "QLearningAgent.__init__(float, float, float) -> None",
+        "QLearningAgent.select_action(tuple, float) -> int",
+        "QLearningAgent.update(tuple, int, float, tuple, bool) -> None",
+        "QLearningAgent.get_q_table() -> dict"
+      ]
+    },
+    {
+      "file": "trainer.py",
+      "purpose": "Orchestrates training of the Q-Learning agent against the random opponent for a given number of episodes and evaluates the trained agent's greedy policy over a set of episodes, returning per-episode records and the learned agent.",
+      "depends_on": [
+        "tic_tac_toe.py",
+        "q_learning_agent.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "train_qlearning",
+        "train_qlearning(float, float, float, int, int) -> tuple",
+        "evaluate_greedy",
+        "evaluate_greedy(QLearningAgent, int, int) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Entrypoint that sweeps hyperparameter levels across multiple seeds by calling train_qlearning and evaluate_greedy from trainer, collects metrics (win_rate, avg_reward, convergence_episode, q_table_size), aggregates results and writes results.csv.",
+      "depends_on": [
+        "parameters.py",
+        "q_learning_agent.py",
+        "tic_tac_toe.py",
+        "trainer.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and produces all thesis figures (win-rate bar charts per hyperparameter, learning curves, convergence heatmaps) into the figures/ directory.",
+      "depends_on": [],
+      "provides": [
+        "make_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run",
+  "plots": "figures.py:make_figures",
+  "academic_blueprint": {
+    "thesis_title": "Uczenie ze wzmocnieniem (Q-Learning) w grach skończonych na przykładzie gry w kółko i krzyżyk",
+    "thesis_statement": "Agent uczący się metodą tabelarycznego Q-Learningu osiąga współczynnik wygranych przekraczający 95% przeciwko losowemu przeciwnikowi w grze w kółko i krzyżyk, a wyniki te są stabilne przy wielokrotnych powtórzeniach z różnymi ziarnami losowości. Kryterium sukcesu: średni win rate z 30 seedów > 0.95 przy co najmniej jednej konfiguracji hiperparametrów.",
+    "baseline_comparison": "Standardowy losowy gracz (Random) wybierający równomiernie jeden z dozwolonych ruchów; porównanie win rate Q-Learning vs Random w 2000 epizodach ewaluacyjnych.",
+    "baseline_source": "none: żadna z prac nie reimplementuje czystego tabelarycznego Q-Learningu z pełną kontrolą hiperparametrów na tic-tac-toe z wieloma seedami; baseline'em jest standardowy losowy gracz (Random) opisany w obu pracach",
+    "parameters": "parameters.py",
+    "metrics": [
+      "win_rate",
+      "avg_reward",
+      "convergence_episode",
+      "q_table_size"
+    ],
+    "hypothesis": {
+      "method": "q_learning",
+      "baseline": "random",
+      "metric": "win_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Prezentacja problemu uczenia ze wzmocnieniem w grach skończonych, cel pracy, teza badawcza, zakres i metodologia.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Uczenie ze wzmocnieniem jako dziedzina AI, znaczenie gier jako środowisk testowych, wybór tic-tac-toe jako gry skończonej."
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie celu: sprawdzenie zdolności Q-Learningu do nauczenia się gry w kółko i krzyżyk vs losowy przeciwnik; teza o osiągnięciu win rate > 95%."
+          },
+          {
+            "title": "Zakres i struktura pracy",
+            "focus": "Opis zakresu tematycznego, ograniczeń, przeglądu rozdziałów i narzędzi implementacyjnych."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Podstawy uczenia ze wzmocnieniem",
+        "focus": "Wprowadzenie do paradygmatu uczenia ze wzmocnieniem: agent, środowisko, stan, akcja, nagroda, polityka, wartość.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Paradygmat uczenia ze wzmocnieniem",
+            "focus": "Definicja agenta-środowiska, pętla decyzyjna, markowska decyzja procesowa, funkcja nagrody, dyskontowanie."
+          },
+          {
+            "title": "Q-Learning i tabelaryczna reprezentacja wartości",
+            "focus": "Równanie Bellmana, aktualizacja Q-valores, off-policy nature, ε-greedy eksploracja, algebraiczne aspekty zbieżności."
+          },
+          {
+            "title": "Przegląd istniejących podejść do uczenia w grach",
+            "focus": "Analiza literatury (patwa2026selfplay, milec2026local): podejścia self-play, LUGL, porównanie PPO vs value-based, wnioski dla prostych gier."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metoda",
+        "focus": "Opis implementacji gry, agenta Q-Learning, procedury treningowej i ewaluacyjnej oraz wybodu hiperparametrów.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Implementacja gry w kółko i krzyżyk",
+            "focus": "Struktura planszy 3×3, reprezentacja stanów, kanoniczne kodowanie symetrii, wykrywanie wygranej/remisu, generowanie legalnych ruchów."
+          },
+          {
+            "title": "Agent Q-Learning",
+            "focus": "Inicjalizacja tabeli Q, strategia ε-greedy, aktualizacja Q-value, konfiguracja hiperparametrów α, γ, ε."
+          },
+          {
+            "title": "Procedura treningowa i ewaluacyjna",
+            "focus": "Pętla treningowa vs losowy przeciwnik, ewaluacja polityki, definicja metryk (win_rate, avg_reward, convergence_episode, q_table_size)."
+          },
+          {
+            "title": "Projekt eksperymentu",
+            "focus": "Sweep hiperparametrów, liczba seedów, powtarzalność, narzędzia (numpy, pandas), ograniczenia czasowe."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników: wykresy, tabele, wpływ hiperparametrów, stabilność między seedami.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki bazowe: Q-Learning vs Random",
+            "focus": "Win rate, średnia nagroda, rozkład między seedami; potwierdzenie lub odrzucenie tezy przy domyślnych hiperparametrach."
+          },
+          {
+            "title": "Wpływ hiperparametrów α, γ, ε na jakość uczenia",
+            "focus": "Analiza wykresów win rate i zbieżności w funkcji learning rate, discount factor i exploration rate; identyfikacja najlepszych konfiguracji."
+          },
+          {
+            "title": "Stabilność wyników i analiza wariancji",
+            "focus": "Porównanie SD między seedami, rozkłady win rate, identyfikacja niekonfigurowalnych zależności od losowości."
+          },
+          {
+            "title": "Porównanie z literaturą",
+            "focus": "Konfrontacja uzyskanych wyników z raportowanymi w patwa2026selfplay i milec2026local; kontekst Tic-Tac-Toe jako benchmarku."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia, propozycje rozszerzeń.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badawcze, potwierdzenie/odrzucenie tezy o win rate > 95%, kluczowe obserwacje."
+          },
+          {
+            "title": "Ograniczenia badań",
+            "focus": "Rozmiar gry, single-opponent training, brak minimax/CFR porównań, ograniczenia czasowe eksperymentu."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Rozszerzenie na bardziej złożone gry, function approximation (DQN), self-play curriculum, porównanie z CFR."
+          }
+        ]
+      }
+    ]
+  }
+}

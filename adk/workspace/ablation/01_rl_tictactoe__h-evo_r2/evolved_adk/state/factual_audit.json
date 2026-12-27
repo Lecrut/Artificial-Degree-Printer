@@ -1,0 +1,69 @@
+{
+  "files": [
+    ".ruff_cache/.gitignore",
+    ".ruff_cache/0.17.7/14065728888420241173",
+    ".ruff_cache/0.17.7/1431798990551290645",
+    ".ruff_cache/0.17.7/14445761368255096138",
+    ".ruff_cache/0.17.7/17376603198420211490",
+    ".ruff_cache/CACHEDIR.TAG",
+    "experiment.py",
+    "figures/avg_reward_comparison.png",
+    "figures/convergence_heatmap.png",
+    "figures/win_rate_by_alpha.png",
+    "figures/win_rate_by_epsilon.png",
+    "figures/win_rate_by_gamma.png",
+    "figures/win_rate_comparison.png",
+    "figures.py",
+    "literature.json",
+    "literature_review.json",
+    "logs/agent_trace.jsonl",
+    "logs/events.jsonl",
+    "logs/experiment.log",
+    "logs/experiment_output.log",
+    "logs/experiment_times.jsonl",
+    "logs/figure_problems.json",
+    "logs/harness_process.log",
+    "logs/snapshots/001_T1.zip",
+    "logs/snapshots/002_T2.zip",
+    "logs/snapshots/003_T3.zip",
+    "logs/snapshots/004_T4.zip",
+    "logs/snapshots/005_T5.zip",
+    "logs/snapshots/006_T6.zip",
+    "logs/snapshots/007_T12.zip",
+    "logs/snapshots/008_R1_2.zip",
+    "logs/snapshots/009_R1_3.zip",
+    "logs/snapshots/010_R1_5.zip",
+    "logs/snapshots/011_D1_1.zip",
+    "parameters.py",
+    "q_learning_agent.py",
+    "references.bib",
+    "tests/test_q_learning_agent.py",
+    "tests/test_tic_tac_toe.py",
+    "tests/test_trainer.py",
+    "thesis.md",
+    "tic_tac_toe.py",
+    "trainer.py"
+  ],
+  "pytest_status": "FAIL",
+  "pytest_errors": [
+    "Import error in experiment.py: Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import experiment\n  File \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/ablation/_evolved_adk_state/01_rl_tictactoe__h-evo_r2/workspace/experiment.py\", line 14, in <module>\n    from trainer import train_agent\nImportError: cannot import name 'train_agent' from 'trainer' (/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/ablation/_evolved_adk_state/01_rl_tictactoe__h-evo_r2/workspace/trainer.py)",
+    "Pytest failure: ...................................................................................F.....F.                                                                                                                                                                                                          [100%]\n================================================================================================================================================= FAILURES =================================================================================================================================================\n_____________________________________________________________________________________________________________________________________ test_train_qlearning_determinism _____________________________________________________________________________________________________________________________________\ntests/test_trainer.py:57: in test_train_qlearning_determinism\n    assert a['result'] == b['result']\nE   assert -1.0 == 1.0\n_____________________________________________________________________________________________________________________________________ test_evaluate_greedy_determinism _____________________________________________________________________________________________________________________________________\ntests/test_trainer.py:105: in test_evaluate_greedy_determinism\n    assert m1[key] == m2[key]\nE   assert 0.7666666666666667 == 0.7\n========================================================================================================================================= short test summary info ==========================================================================================================================================\nFAILED tests/test_trainer.py::test_train_qlearning_determinism - assert -1.0 == 1.0\nFAILED tests/test_trainer.py::test_evaluate_greedy_determinism - assert 0.7666666666666667 == 0.7\n2 failed, 89 passed in 0.75s"
+  ],
+  "chapters_present": [
+    1,
+    2,
+    3
+  ],
+  "chapters_missing": [
+    4,
+    5
+  ],
+  "symbolic_errors": [],
+  "csv_columns": [],
+  "trigger_issues": [
+    "CODE_AUDIT not_the_planned_method [trainer.py > evaluate_greedy]: The convergence_episode logic computes the first episode after which ALL remaining episodes in the evaluation are wins (a suffix-of-wins check), whereas the planned docstring specifies it should be the first 1-indexed episode after which the cumulative win rate over a trailing window of 100 episodes equals 1.0. Fix: Implement the convergence_episode as the first episode index from which a trailing window of 100 episodes (or all remaining if fewer) contains only wins, rather than checking whether every episode to the end of the evaluation is a win. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+    "CODE_AUDIT not_the_planned_method [trainer.py > train_qlearning]: The function creates a numpy RNG via `np.random.default_rng(seed)` but never uses it; the planned interface states that an internal numpy Generator seeded with the provided seed controls both the agent's exploration randomness and the random opponent's move selection via random_policy. Fix: Pass the seeded rng to the agent's select_action and/or the random_policy call so that all randomness in the training loop is controlled by this generator, making the run deterministic given the seed. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+    "CODE_AUDIT not_the_planned_method [trainer.py > train_qlearning]: The planned docstring states 'the agent selects actions via select_action using the agent's own internal epsilon attribute (agent.epsilon)... no explicit epsilon override is passed to select_action', but the code calls `agent.select_action(state, epsilon)` passing the parameter explicitly as a second argument on every step. Fix: Call `agent.select_action(state)` without the epsilon argument, relying on the agent's internal epsilon attribute set at construction time. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+    "CODE_AUDIT test_fits_code [tests/test_trainer.py > test_evaluate_greedy_trained_beats_random]: The baseline random-policy loop calls `env.reset(seed=int(rng.integers(0, 2 ** 31)))` and `env.step(action)` from the opponent's perspective, which may not reflect the same game dynamics (agent as first player) as the actual evaluation in `evaluate_greedy`; the comparison of win rates is therefore not an apples-to-apples test and could pass or fail for reasons unrelated to learning. Fix: Ensure the baseline plays the same role (first player) in the same environment setup as `evaluate_greedy`, so the only difference is greedy vs. random action selection for the agent's turns. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+  ]
+}

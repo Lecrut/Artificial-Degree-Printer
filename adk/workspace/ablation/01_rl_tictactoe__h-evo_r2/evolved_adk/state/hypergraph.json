@@ -1,0 +1,1353 @@
+{
+  "version": 2,
+  "vertices": {
+    "parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement parameters.py: Holds every research parameter (hyperparameter levels, episode counts, seed count, metrics labels, smoke overrides) imported by all other modules.. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D1_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tic_tac_toe.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement tic_tac_toe.py: Implements the 3×3 Tic-Tac-Toe game environment with state representation, legal move generation, win/draw detection, canonical symmetry encoding, and a random-opponent policy.. Implement every name its interface declares: TicTacToeEnv, TicTacToeEnv.reset, TicTacToeEnv.step, TicTacToeEnv.legal_actions, TicTacToeEnv.is_terminal, TicTacToeEnv.canonical_state, random_policy.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [tic_tac_toe.py > TicTacToeEnv.canonical_state]: The method builds only 7 of the 8 symmetry transformations (4 rotations of the original board + 3 rotations of one reflection); one rotated reflection (e.g., _rotate_90(_reflect(_rotate_90(self.board))) or equivalently _reflect(_rotate_90(self.board)) which is not in the set) is omitted, so two boards that are symmetric under that missing transformation will not receive the same canonical string, defeating the stated purpose of enabling symmetry-based Q-table hashing. Fix: Add the missing 8th symmetry transformation so all 8 elements of the dihedral group D4 are enumerated before selecting the lexicographic minimum. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [tic_tac_toe.py > TicTacToeEnv.step]: A new np.random.default_rng() is created on every call to step (line inside the opponent-move block) without using the seed passed to reset() or any stored seed, so the opponent's moves are non-reproducible across runs and the reset() docstring's promise that 'two calls with the same seed produce the same initial state' cannot extend to reproducible episodes. Fix: Store the seed (or derive a Generator) in reset() and use that stored generator (or one seeded deterministically from it) inside step() so that the opponent's random moves are reproducible for a given seed. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "ff69167270d0"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "q_learning_agent.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement q_learning_agent.py: Implements the tabular Q-Learning agent with ε-greedy exploration, configurable α, γ, ε, and Q-table initialisation persisted across episodes.. Implement every name its interface declares: QLearningAgent, QLearningAgent.__init__, QLearningAgent.select_action, QLearningAgent.update, QLearningAgent.get_q_table.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T4",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [q_learning_agent.py > QLearningAgent.update]: The max over next_state actions iterates over all 9 indices (range(9)) instead of only the legal actions derivable from next_state (positions where the cell value is 0). The docstring assumes illegal actions will not be selected because they have Q-value 0.0 or negative, but after learning, illegal actions can accumulate positive Q-values through the Bellman update (e.g., when a legal action's target includes the illegal action's max), causing the agent to select an illegal action in the bootstrap target and overestimate Q-values. Fix: Derive the legal actions from next_state (positions where the cell value is 0) and take the max only over those actions, consistent with the legal-action restriction used in select_action. (the tests pass; this is what they do not check — keep the planned interface and make th"
+          ],
+          "version": "6e41f43689b9"
+        },
+        {
+          "task_id": "T4",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [q_learning_agent.py > QLearningAgent.update]: The planned interface docstring specifies 'considers all action indices 0-8 (illegal actions will have Q-value 0.0 or negative values and thus will not be selected by the max)', but the code restricts the max to only legal actions derived from next_state. This deviates from the planned Bellman update specification. Fix: Either revert the max to iterate over all action indices 0-8 as the planned interface specifies, or update the planned interface to reflect the legal-action restriction if it is the intended algorithm. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "07417007dec6"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "Interface of q_learning_agent.py amended by the arbiter: The interface docstring for update claims that iterating over all action indices 0-8 is safe because illegal actions will have Q-value 0.0 or negative values, but this is internally contradictory: through the Bellman update bootstrap, illegal actions can accumulate positive Q-values (e.g., an illegal action's Q-value gets updated when it was once taken from a different state), which can cause the max to overestimate and select an illegal action. The code correctly restricts the max to legal actions derived from next_state, which is the sound algorithm. The interface docstring must be amended to match this correct behaviour."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T4_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "trainer.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement trainer.py: Orchestrates training of the Q-Learning agent against the random opponent for a given number of episodes and evaluates the trained agent's greedy policy over a set of episodes, returning per-episode records and the learned agent.. Implement every name its interface declares: train_qlearning, evaluate_greedy.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_train_qlearning_determinism _____________________________________________________________________________________________________________________________________\ntests/test_trainer.py:57: in test_train_qlearning_determinism\nassert a['result'] == b['result']\nE assert -1.0 == 1.0\n_____________________________________________________________________________________________________________________________________ test_evaluate_greedy_determinism _____________________________________________________________________________________________________________________________________\ntests/test_trainer.py:105: in test_evaluate_greedy_determinism\nassert m1[key] == m2[key]\nE assert 0.8333333333333334 == 0.7666666666666667\nFAILED tests/test_trainer."
+          ],
+          "version": "b4af7530b88d"
+        },
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [trainer.py > evaluate_greedy]: The convergence_episode logic computes the first episode after which ALL remaining episodes in the evaluation are wins (a suffix-of-wins check), whereas the planned docstring specifies it should be the first 1-indexed episode after which the cumulative win rate over a trailing window of 100 episodes equals 1.0. Fix: Implement the convergence_episode as the first episode index from which a trailing window of 100 episodes (or all remaining if fewer) contains only wins, rather than checking whether every episode to the end of the evaluation is a win. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [trainer.py > train_qlearning]: The function creates a numpy RNG via `np.random.default_rng(seed)` but never uses it; the planned interface states that an internal numpy Generator seeded with the provided seed controls both the agent's exploration randomness and the random opponent's move selection via random_policy. Fix: Pass the seeded rng to the agent's select_action and/or the random_policy call so that all randomness in the training loop is controlled by this generator, making the run deterministic given the seed. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [trainer.py > train_qlearning]: The planned docstring states 'the agent selects actions via select_action using the agent's own internal epsilon attribute (agent.epsilon)... no explicit epsilon override is passed to select_action', but the code calls `agent.select_action(state, epsilon)` passing the parameter explicitly as a second argument on every step. Fix: Call `agent.select_action(state)` without the epsilon argument, relying on the agent's internal epsilon attribute set at construction time. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "6190c30ed34d"
+        },
+        {
+          "task_id": "R3_1",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [trainer.py > evaluate_greedy]: The convergence_episode logic computes the first episode after which ALL remaining episodes in the evaluation are wins (a suffix-of-wins check), whereas the planned docstring specifies it should be the first 1-indexed episode after which the cumulative win rate over a trailing window of 100 episodes equals 1.0. Fix: Implement the convergence_episode as the first episode index from which a trailing window of 100 episodes (or all remaining if fewer) contains only wins, rather than checking whether every episode to the end of the evaluation is a win. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [trainer.py > train_qlearning]: The function creates a numpy RNG via `np.random.default_rng(seed)` but never uses it; the planned interface states that an internal numpy Generator seeded with the provided seed controls both the agent's exploration randomness and the random opponent's move selection via random_policy. Fix: Pass the seeded rng to the agent's select_action and/or the random_policy call so that all randomness in the training loop is controlled by this generator, making the run deterministic given the seed. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [trainer.py > train_qlearning]: The planned docstring states 'the agent selects actions via select_action using the agent's own internal epsilon attribute (agent.epsilon)... no explicit epsilon override is passed to select_action', but the code calls `agent.select_action(state, epsilon)` passing the parameter explicitly as a second argument on every step. Fix: Call `agent.select_action(state)` without the epsilon argument, relying on the agent's internal epsilon attribute set at construction time. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "6190c30ed34d"
+        },
+        {
+          "task_id": "R4_1",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [trainer.py > evaluate_greedy]: The convergence_episode logic computes the first episode after which ALL remaining episodes in the evaluation are wins (a suffix-of-wins check), whereas the planned docstring specifies it should be the first 1-indexed episode after which the cumulative win rate over a trailing window of 100 episodes equals 1.0. Fix: Implement the convergence_episode as the first episode index from which a trailing window of 100 episodes (or all remaining if fewer) contains only wins, rather than checking whether every episode to the end of the evaluation is a win. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [trainer.py > train_qlearning]: The function creates a numpy RNG via `np.random.default_rng(seed)` but never uses it; the planned interface states that an internal numpy Generator seeded with the provided seed controls both the agent's exploration randomness and the random opponent's move selection via random_policy. Fix: Pass the seeded rng to the agent's select_action and/or the random_policy call so that all randomness in the training loop is controlled by this generator, making the run deterministic given the seed. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [trainer.py > train_qlearning]: The planned docstring states 'the agent selects actions via select_action using the agent's own internal epsilon attribute (agent.epsilon)... no explicit epsilon override is passed to select_action', but the code calls `agent.select_action(state, epsilon)` passing the parameter explicitly as a second argument on every step. Fix: Call `agent.select_action(state)` without the epsilon argument, relying on the agent's internal epsilon attribute set at construction time. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "6190c30ed34d"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D2_1_FIX2"
+      },
+      "files": [],
+      "failures": 5,
+      "debt": []
+    },
+    "experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "spec",
+      "description": "Implement experiment.py: Entrypoint that sweeps hyperparameter levels across multiple seeds by calling train_qlearning and evaluate_greedy from trainer, collects metrics (win_rate, avg_reward, convergence_episode, q_table_size), aggregates results and writes results.csv.. Implement every name its interface declares: run.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Reads results.csv and produces all thesis figures (win-rate bar charts per hyperparameter, learning curves, convergence heatmaps) into the figures/ directory.. Implement every name its interface declares: make_figures.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T8",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [figures.py > make_figures]: Figure 2 (win_rate_by_alpha/gamma/epsilon) is hardcoded to filter only rows where method=='q_learning', so if multiple methods have per-setting hyperparameter data, only Q-learning appears in those charts, whereas the docstring says 'for the q_learning method' but implies the chart should reflect all methods' data at that hyperparameter level or at minimum not silently omit others. Fix: Either remove the method filter so all methods are included (grouped or stacked), or update the docstring to explicitly state only q_learning data is shown; ensure the choice matches the experimental design. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT metric_mismatch [figures.py > make_figures]: The convergence_heatmap uses colormap 'YlGnBu_r' which places the brightest color on the highest values (slowest convergence), but the docstring promises 'Lower values (faster convergence) are visually highlighted', meaning the visual emphasis is inverted from what the plan describes. Fix: Either swap to a colormap that highlights low values as brightest (e.g., 'YlGnBu' without the _r suffix or another appropriate diverging map) or update the docstring to correctly describe which values are highlighted. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [figures.py > make_figures]: _DPI = 150 on line 13 is a rendering setting defined as a local constant rather than read from parameters.py; the docstring confirms 150 DPI is an intentional experimental setting. Fix: Read the DPI value from parameters.py so that the figure rendering setting is centrally controlled and consistent with the plan. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "4a70bea6f151"
+        },
+        {
+          "task_id": "T8",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [figures.py > make_figures]: _DPI = 150 on line 13 is a rendering setting defined as a local constant rather than read from parameters.py; the docstring confirms 150 DPI is an intentional experimental setting. Fix: Read the DPI value from parameters.py so that the figure rendering setting is centrally controlled and consistent with the plan. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "e8f411c0b640"
+        },
+        {
+          "task_id": "T8_FIX2",
+          "issues": [
+            "ANSWER_REJECTED: Code uses names it never defines or imports; nothing from this answer was saved. Fix the places below a...\n- figures.py:28: `FIGURE_DPI` is never defined or imported -- assign it at module level of this file (a constant you name for a number needs its `NAME = value` line) or use a name that exists"
+          ],
+          "version": "e8f411c0b640"
+        },
+        {
+          "task_id": "T8",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [figures.py > make_figures]: _DPI = 150 on line 13 is a rendering setting defined as a local constant rather than read from parameters.py; the docstring confirms 150 DPI is an intentional experimental setting. Fix: Read the DPI value from parameters.py so that the figure rendering setting is centrally controlled and consistent with the plan. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "e8f411c0b640"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_2"
+      },
+      "files": [],
+      "failures": 4,
+      "debt": []
+    },
+    "tests/test_tic_tac_toe.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of TicTacToeEnv, random_policy from tic_tac_toe.py in tests/test_tic_tac_toe.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T3",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_tic_tac_toe.py > TestTicTacToeEnvCanonicalState.test_canonical_state_symmetry]: The test is named 'test_canonical_state_symmetry' and the docstring says it verifies that two symmetry-related boards yield the same canonical string, but it never constructs two symmetry-related boards nor asserts their canonical strings are equal; it only checks string length and the empty-board identity, both of which are trivially true for any implementation returning a fixed-format string. Fix: Construct two boards explicitly related by a symmetry transformation (e.g., set two separate environments to mirrored board states) and assert their canonical_state() return values are identical. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "671fab9b9a3a"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T3_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_q_learning_agent.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of QLearningAgent from q_learning_agent.py in tests/test_q_learning_agent.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________ TestSelectAction.test_greedy_picks_highest_q_value ____________________________________________________________________________________________________________________________\ntests/test_q_learning_agent.py:80: in test_greedy_picks_highest_q_value\nassert action == 0\nE assert 7 == 0\n_______________________________________________________________________________________________________________________ TestSelectAction.test_unseen_state_greedy_picks_lowest_legal _______________________________________________________________________________________________________________________\ntests/test_q_learning_agent.py:98: in test_unseen_state_greedy_picks_lowest_legal\nassert action == 0\nE assert 2 == 0\n__________________________________________________________"
+          ],
+          "version": "84532f59db69"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T5_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_trainer.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "spec",
+      "description": "Unit tests of train_qlearning, evaluate_greedy from trainer.py in tests/test_trainer.py, through the declared interface only.",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_trainer.py > test_evaluate_agent_returns_float_in_range]: The test imports and calls `evaluate_agent(alpha=..., train_episodes=..., eval_episodes=..., seed=...)`, expecting a single function that trains and evaluates in one call, but the module defines two separate functions `train_qlearning` and `evaluate_greedy` with different signatures; the test can never pass against the actual code and does not validate the real interface. Fix: Rewrite the test to call `train_qlearning` first to obtain an agent, then call `evaluate_greedy(agent, eval_episodes, seed)` separately, matching the actual module interface. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT test_fits_code [tests/test_trainer.py > test_train_agent_returns_correct_length]: The test asserts `isinstance(result, list)` and `len(result) == episodes`, but `train_qlearning` returns a tuple `(records, agent)`; the test does not match the actual return type and can never pass. Fix: Assert that the result is a tuple of length 2, unpack it, and check that the first element (the records list) has the expected length. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT test_fits_code [tests/test_trainer.py > test_train_agent_zero_episodes_returns_empty]: The test asserts `result == []`, but the function returns a tuple `([], agent)` for zero episodes, so the equality check will never hold. Fix: Assert that the result is a tuple whose first element is an empty list and whose second element is a QLearningAgent with an empty Q-table. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "6e715af18f99"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_1_FIX2"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "impl",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Wprowadzenie — Prezentacja problemu uczenia ze wzmocnieniem w grach skończonych, cel pracy, teza badawcza, zakres i metodologia.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Kontekst i motywacja — Uczenie ze wzmocnieniem jako dziedzina AI, znaczenie gier jako środowisk testowych, wybór tic-tac-toe jako gry skończonej.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T10"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Cel pracy i teza badawcza — Sformułowanie celu: sprawdzenie zdolności Q-Learningu do nauczenia się gry w kółko i krzyżyk vs losowy przeciwnik; teza o osiągnięciu win rate > 95%.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T10"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "failed",
+      "description": "Zakres i struktura pracy — Opis zakresu tematycznego, ograniczeń, przeglądu rozdziałów i narzędzi implementacyjnych.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T10"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Podstawy uczenia ze wzmocnieniem — Wprowadzenie do paradygmatu uczenia ze wzmocnieniem: agent, środowisko, stan, akcja, nagroda, polityka, wartość.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Paradygmat uczenia ze wzmocnieniem — Definicja agenta-środowiska, pętla decyzyjna, markowska decyzja procesowa, funkcja nagrody, dyskontowanie.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R1_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Q-Learning i tabelaryczna reprezentacja wartości — Równanie Bellmana, aktualizacja Q-valores, off-policy nature, ε-greedy eksploracja, algebraiczne aspekty zbieżności.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R1_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd istniejących podejść do uczenia w grach — Analiza literatury (patwa2026selfplay, milec2026local): podejścia self-play, LUGL, porównanie PPO vs value-based, wnioski dla prostych gier.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R1_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metoda — Opis implementacji gry, agenta Q-Learning, procedury treningowej i ewaluacyjnej oraz wybodu hiperparametrów.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Implementacja gry w kółko i krzyżyk — Struktura planszy 3×3, reprezentacja stanów, kanoniczne kodowanie symetrii, wykrywanie wygranej/remisu, generowanie legalnych ruchów.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T12"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Agent Q-Learning — Inicjalizacja tabeli Q, strategia ε-greedy, aktualizacja Q-value, konfiguracja hiperparametrów α, γ, ε.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Procedura treningowa i ewaluacyjna — Pętla treningowa vs losowy przeciwnik, ewaluacja polityki, definicja metryk (win_rate, avg_reward, convergence_episode, q_table_size).",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Projekt eksperymentu — Sweep hiperparametrów, liczba seedów, powtarzalność, narzędzia (numpy, pandas), ograniczenia czasowe.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Wyniki eksperymentów — Prezentacja i analiza wyników: wykresy, tabele, wpływ hiperparametrów, stabilność między seedami.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Wyniki bazowe: Q-Learning vs Random — Win rate, średnia nagroda, rozkład między seedami; potwierdzenie lub odrzucenie tezy przy domyślnych hiperparametrach.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Wpływ hiperparametrów α, γ, ε na jakość uczenia — Analiza wykresów win rate i zbieżności w funkcji learning rate, discount factor i exploration rate; identyfikacja najlepszych konfiguracji.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Stabilność wyników i analiza wariancji — Porównanie SD między seedami, rozkłady win rate, identyfikacja niekonfigurowalnych zależności od losowości.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Porównanie z literaturą — Konfrontacja uzyskanych wyników z raportowanymi w patwa2026selfplay i milec2026local; kontekst Tic-Tac-Toe jako benchmarku.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Wnioski i kierunki dalszych badań — Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia, propozycje rozszerzeń.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Podsumowanie i weryfikacja tezy — Odpowiedź na pytanie badawcze, potwierdzenie/odrzucenie tezy o win rate > 95%, kluczowe obserwacje.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Ograniczenia badań — Rozmiar gry, single-opponent training, brak minimax/CFR porównań, ograniczenia czasowe eksperymentu.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "spec",
+      "description": "Kierunki dalszych badań — Rozszerzenie na bardziej złożone gry, function approximation (DQN), self-play curriculum, porównanie z CFR.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:parameters.py": {
+      "type": "I",
+      "members": {
+        "parameters.py": "P",
+        "experiment.py": "C"
+      },
+      "spec": {
+        "import": "parameters",
+        "symbols": {
+          "ALPHA_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "GAMMA_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "EPSILON_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "TRAIN_EPISODES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "EVAL_EPISODES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "NUM_SEEDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "TRAIN_EPISODES_SMOKE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "EVAL_EPISODES_SMOKE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "NUM_SEEDS_SMOKE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, int]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Holds every research parameter—hyperparameter factor levels, episode budgets, seed counts, smoke overrides, and metric/method labels—imported by all other modules.\"\"\"\n\n\nALPHA_LEVELS: list[float] = [0.001, 0.01, 0.1, 0.5]\nGAMMA_LEVELS: list[float] = [0.9, 0.95, 0.99]\nEPSILON_LEVELS: list[float] = [0.01, 0.1, 0.3]\nTRAIN_EPISODES: int = 5000\nEVAL_EPISODES: int = 2000\nNUM_SEEDS: int = 30\nTRAIN_EPISODES_SMOKE: int = 200\nEVAL_EPISODES_SMOKE: int = 100\nNUM_SEEDS_SMOKE: int = 3\nSMOKE_OVERRIDES: dict[str, int] = {'TRAIN_EPISODES': TRAIN_EPISODES_SMOKE, 'EVAL_EPISODES': EVAL_EPISODES_SMOKE, 'NUM_SEEDS': NUM_SEEDS_SMOKE}\nLABELS: dict[str, str] = {'win_rate': 'Wskaźnik wygranych', 'avg_reward': 'Średnia nagroda', 'convergence_episode': 'Epizod zbieżności', 'q_table_size': 'Rozmiar tabeli Q', 'q_learning': 'Q-Learning', 'random': 'Losowy gracz (Random)'}\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:tic_tac_toe.py": {
+      "type": "I",
+      "members": {
+        "tic_tac_toe.py": "P",
+        "trainer.py": "C",
+        "experiment.py": "C",
+        "tests/test_tic_tac_toe.py": "T"
+      },
+      "spec": {
+        "import": "tic_tac_toe",
+        "symbols": {
+          "BOARD_EMPTY": {
+            "kind": "const",
+            "type": "int"
+          },
+          "BOARD_X": {
+            "kind": "const",
+            "type": "int"
+          },
+          "BOARD_O": {
+            "kind": "const",
+            "type": "int"
+          },
+          "REWARD_WIN": {
+            "kind": "const",
+            "type": "float"
+          },
+          "REWARD_LOSS": {
+            "kind": "const",
+            "type": "float"
+          },
+          "REWARD_DRAW": {
+            "kind": "const",
+            "type": "float"
+          },
+          "BOARD_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "WINNING_LINES": {
+            "kind": "const",
+            "type": "list[tuple[int, int, int]]"
+          },
+          "TicTacToeEnv": {
+            "kind": "class"
+          },
+          "TicTacToeEnv.reset": {
+            "kind": "method",
+            "params": [
+              "self",
+              "seed"
+            ],
+            "required": []
+          },
+          "TicTacToeEnv.step": {
+            "kind": "method",
+            "params": [
+              "self",
+              "action"
+            ],
+            "required": [
+              "action"
+            ]
+          },
+          "TicTacToeEnv.legal_actions": {
+            "kind": "method",
+            "params": [
+              "self"
+            ],
+            "required": []
+          },
+          "TicTacToeEnv.is_terminal": {
+            "kind": "method",
+            "params": [
+              "self"
+            ],
+            "required": []
+          },
+          "TicTacToeEnv.canonical_state": {
+            "kind": "method",
+            "params": [
+              "self"
+            ],
+            "required": []
+          },
+          "TicTacToeEnv.board": {
+            "kind": "attr"
+          },
+          "TicTacToeEnv.current_player": {
+            "kind": "attr"
+          },
+          "TicTacToeEnv.terminal": {
+            "kind": "attr"
+          },
+          "random_policy": {
+            "kind": "func",
+            "params": [
+              "legal_actions",
+              "rng"
+            ],
+            "required": [
+              "legal_actions",
+              "rng"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implements the 3×3 Tic-Tac-Toe game environment with state representation, legal move generation, win/draw detection, canonical symmetry encoding, and a random-opponent policy.\"\"\"\n\n\nimport numpy as np\n\n\nBOARD_EMPTY: int = 0\nBOARD_X: int = 1\nBOARD_O: int = -1\nREWARD_WIN: float = 1.0\nREWARD_LOSS: float = -1.0\nREWARD_DRAW: float = 0.5\nBOARD_SIZE: int = 3\nWINNING_LINES: list[tuple[int, int, int]] = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]\n\n\nclass TicTacToeEnv:\n    \"\"\"A 3×3 Tic-Tac-Toe environment where the agent plays as X (BOARD_X) against a random opponent playing as O (BOARD_O). The board is a 9-element tuple of ints: 0 for empty, 1 for X, -1 for O, indexed row-major 0–8. Each episode starts with X (the agent) moving first. Rewards are terminal-only: +1.0 (REWARD_WIN) for X win, -1.0 (REWARD_LOSS) for X loss, +0.5 (REWARD_DRAW) for a draw.\"\"\"\n    board: tuple[int, ...]\n    current_player: int\n    terminal: bool\n\n    def reset(self, seed: int | None = None) -> tuple[tuple[int, ...], int]:\n        \"\"\"Resets the board to all-empty, sets current_player to BOARD_X, terminal to False, and returns a tuple (initial_state, first_player) where initial_state is the 9-element tuple of ints representing the empty board and first_player is BOARD_X. The optional seed argument is reserved for future use in seeding internal randomness; two calls with the same seed produce the same initial state (which is always the empty board). After reset the environment is ready for step.\"\"\"\n        ...\n\n    def step(self, action: int) -> tuple[tuple[int, ...], float, bool, bool]:\n        \"\"\"Executes the agent's move (action as an int 0–8) on the current board, then immediately executes a random opponent move for the other player. Returns (next_state, reward, terminated, truncated) where next_state is the new 9-element tuple of ints (board after both moves or earlier if the game ended after the agent's move), reward is REWARD_WIN (1.0) if X wins, REWARD_LOSS (-1.0) if O wins, REWARD_DRAW (0.5) if the board is full with no winner, or 0.0 if the game continues. terminated is True when the game has ended (win or draw) and False otherwise. truncated is always False. The board, current_player, and terminal attributes are updated. Raises ValueError if action is not in legal_actions() or if the environment is already terminal.\"\"\"\n        ...\n\n    def legal_actions(self) -> list[int]:\n        \"\"\"Returns a sorted list of ints (indices 0–8) corresponding to empty cells on the current board. Returns an empty list when the board is full or the game is terminal.\"\"\"\n        ...\n\n    def is_terminal(self) -> bool:\n        \"\"\"Returns True if the game has ended (a player has won or the board is full with no winner), False otherwise. Mirrors the internal terminal flag set by the most recent step call or False after reset.\"\"\"\n        ...\n\n    def canonical_state(self) -> str:\n        \"\"\"Returns a string representation of the board by applying all 8 symmetry transformations (identity, 3 rotations, and their reflections) to the current board and selecting the lexicographically smallest representation. The string has length 9 and contains only characters '0', 'X', 'O'. Two boards related by symmetry yield the same canonical string. This enables Q-table state hashing that exploits rotational and reflectional symmetry of the game.\"\"\"\n        ...\n\n\ndef random_policy(legal_actions: list[int], rng: np.random.Generator) -> int:\n    \"\"\"Selects one action uniformly at random from the given list of legal actions using the provided numpy random number generator. Returns an int in the set legal_actions. Raises ValueError if legal_actions is empty.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:q_learning_agent.py": {
+      "type": "I",
+      "members": {
+        "q_learning_agent.py": "P",
+        "trainer.py": "C",
+        "experiment.py": "C",
+        "tests/test_q_learning_agent.py": "T"
+      },
+      "spec": {
+        "import": "q_learning_agent",
+        "symbols": {
+          "QLearningAgent": {
+            "kind": "class"
+          },
+          "QLearningAgent.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "alpha",
+              "gamma",
+              "epsilon"
+            ],
+            "required": [
+              "alpha",
+              "gamma",
+              "epsilon"
+            ]
+          },
+          "QLearningAgent.select_action": {
+            "kind": "method",
+            "params": [
+              "self",
+              "state",
+              "epsilon"
+            ],
+            "required": [
+              "state",
+              "epsilon"
+            ]
+          },
+          "QLearningAgent.update": {
+            "kind": "method",
+            "params": [
+              "self",
+              "state",
+              "action",
+              "reward",
+              "next_state",
+              "done"
+            ],
+            "required": [
+              "state",
+              "action",
+              "reward",
+              "next_state",
+              "done"
+            ]
+          },
+          "QLearningAgent.get_q_table": {
+            "kind": "method",
+            "params": [
+              "self"
+            ],
+            "required": []
+          },
+          "QLearningAgent.alpha": {
+            "kind": "attr"
+          },
+          "QLearningAgent.gamma": {
+            "kind": "attr"
+          },
+          "QLearningAgent.epsilon": {
+            "kind": "attr"
+          },
+          "QLearningAgent.q_table": {
+            "kind": "attr"
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implements a tabular Q-Learning agent with configurable learning rate, discount factor, and epsilon-greedy exploration for finite-state environments such as Tic-Tac-Toe.\"\"\"\n\n\nimport numpy as np\n\n\nclass QLearningAgent:\n    \"\"\"Tabular Q-Learning agent that maintains a dictionary-based Q-table mapping (state, action) pairs to estimated values, using epsilon-greedy action selection restricted to legal actions derived from the board state and the Bellman update rule. The Q-table persists across episodes and is updated in-place. States are plain tuples (e.g. a 9-element tuple of ints representing the board), and actions are ints (index 0-8 for a 3x3 board). The agent is deterministic given the same Q-table contents and numpy RNG state: select_action uses np.random for epsilon-greedy exploration, so two calls with the same RNG state and same Q-table return the same action.\"\"\"\n    alpha: float\n    gamma: float\n    epsilon: float\n    q_table: dict[tuple[int, ...], dict[int, float]]\n\n    def __init__(self, alpha: float, gamma: float, epsilon: float) -> None:\n        \"\"\"Initialises the agent with learning rate alpha in (0, 1], discount factor gamma in [0, 1], and exploration rate epsilon in [0, 1]. Creates an empty Q-table (dict mapping state tuples to action-value dicts). All Q-values are initialised to 0.0 on first encounter with a state-action pair (lazy initialisation). Stores hyperparameters as public attributes for inspection.\"\"\"\n        ...\n\n    def select_action(self, state: tuple[int, ...], epsilon: float) -> int:\n        \"\"\"Returns a single integer action chosen by the epsilon-greedy policy for the given state. With probability (1 - epsilon), returns the legal action with the highest Q-value (greedy); ties are broken by the lowest action index. With probability epsilon, returns a uniformly random action drawn from the legal actions only. Legal actions are derived internally from the state tuple: positions whose cell value is 0 (empty) are considered legal. The caller manages numpy RNG state externally for reproducibility. The epsilon parameter overrides the instance attribute for this call only. If the state has never been seen, all actions have Q-value 0.0 and the greedy branch picks the lowest-indexed legal action. Returns an int in [0, 8]. Raises ValueError if no legal actions exist (terminal state).\"\"\"\n        ...\n\n    def update(self, state: tuple[int, ...], action: int, reward: float, next_state: tuple[int, ...], done: bool) -> None:\n        \"\"\"Performs one Q-Learning update using the Bellman equation: Q(s, a) ← Q(s, a) + alpha * (reward + gamma * max_a' Q(s', a') - Q(s, a)) when done is False, or Q(s, a) ← Q(s, a) + alpha * (reward - Q(s, a)) when done is True. Lazily initialises Q-values to 0.0 for any unseen (state, action) pair. For the greedy max over next_state actions, considers only legal actions derived from next_state (positions whose cell value is 0), consistent with select_action; if next_state has no legal actions (terminal), the max is 0.0. Modifies the internal Q-table in place. Returns None.\"\"\"\n        ...\n\n    def get_q_table(self) -> dict[tuple[int, ...], dict[int, float]]:\n        \"\"\"Returns a reference to the internal Q-table dictionary. Keys are state tuples (e.g. (1, 0, 0, 0, 2, 1, 0, 0, 0)), values are dicts mapping action int to Q-value float. The returned dict is the live internal table (not a copy), so callers must not mutate it. An empty dict means no experience has been accumulated yet.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:trainer.py": {
+      "type": "I",
+      "members": {
+        "trainer.py": "P",
+        "experiment.py": "C",
+        "tests/test_trainer.py": "T"
+      },
+      "spec": {
+        "import": "trainer",
+        "symbols": {
+          "train_qlearning": {
+            "kind": "func",
+            "params": [
+              "alpha",
+              "gamma",
+              "epsilon",
+              "train_episodes",
+              "seed"
+            ],
+            "required": [
+              "alpha",
+              "gamma",
+              "epsilon",
+              "train_episodes",
+              "seed"
+            ]
+          },
+          "evaluate_greedy": {
+            "kind": "func",
+            "params": [
+              "agent",
+              "eval_episodes",
+              "seed"
+            ],
+            "required": [
+              "agent",
+              "eval_episodes",
+              "seed"
+            ]
+          }
+        },
+        "uses": {
+          "tic_tac_toe.py": [
+            "TicTacToeEnv",
+            "random_policy"
+          ],
+          "q_learning_agent.py": [
+            "QLearningAgent"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Orchestrates training of the Q-Learning agent against the random opponent for a given number of episodes and evaluates the learned policy's greedy behaviour, returning per-episode outcome records, the trained agent, and aggregate evaluation metrics.\"\"\"\n\n\nfrom tic_tac_toe import TicTacToeEnv, random_policy\nfrom q_learning_agent import QLearningAgent\nimport numpy as np\n\n\ndef train_qlearning(alpha: float, gamma: float, epsilon: float, train_episodes: int, seed: int) -> tuple[list[dict[str, float | int]], QLearningAgent]:\n    \"\"\"Trains a QLearningAgent with the given alpha, gamma, and epsilon for exactly train_episodes episodes against the random opponent on a fresh TicTacToeEnv. During training, the agent selects actions via select_action using the agent's own internal epsilon attribute (agent.epsilon), which was set at construction time to the epsilon parameter passed here; no explicit epsilon override is passed to select_action. An internal numpy Generator seeded with the provided seed controls both the agent's exploration randomness inside select_action and the random opponent's move selection via random_policy; the global numpy RNG state is never read or modified. Each episode: the environment is reset, the agent selects actions using agent.epsilon, the environment step places the agent's mark then the random opponent's mark, and the agent receives a Q-Learning update. Each episode produces a record dict with keys: 'episode' (int, 1-indexed episode number), 'result' (float, terminal reward: REWARD_WIN=1.0, REWARD_LOSS=-1.0, or REWARD_DRAW=0.5), and 'cumulative_reward' (float, sum of all step rewards in the episode, equal to the terminal reward). Returns a tuple of two elements: a list of exactly train_episodes such dicts in episode order, and the trained QLearningAgent whose Q-table reflects all accumulated experience. If train_episodes is 0, the list is empty and the agent has an empty Q-table. Two calls with the same hyperparameters, train_episodes, and seed produce identical records and identical Q-tables (deterministic given the seed).\"\"\"\n    ...\n\n\ndef evaluate_greedy(agent: QLearningAgent, eval_episodes: int, seed: int) -> dict[str, float | int]:\n    \"\"\"Evaluates the trained agent's greedy policy by playing exactly eval_episodes episodes on a fresh TicTacToeEnv against the random opponent. For each episode, the environment is reset and the agent selects actions greedily by passing epsilon=0.0 explicitly to select_action (the action with the highest Q-value among legal actions, ties broken by lowest action index), overriding the agent's internal epsilon for this evaluation only. An internal numpy Generator seeded with the provided seed controls the random opponent's move selection via random_policy; the global numpy RNG state is never read or modified. An episode is a win if the terminal reward is REWARD_WIN (1.0), a draw if it is REWARD_DRAW (0.5), and a loss if it is REWARD_LOSS (-1.0). The agent's Q-table is not modified during evaluation. Returns a dict with keys: 'win_rate' (float in [0.0, 1.0], number of wins divided by eval_episodes), 'avg_reward' (float, mean of terminal rewards across all eval_episodes), 'convergence_episode' (int, the first 1-indexed episode after which the cumulative win rate over a trailing window of 100 episodes equals 1.0, or eval_episodes if this condition is never met), 'q_table_size' (int, the number of keys in the agent's Q-table, reflecting states visited during training). If eval_episodes is 0, returns win_rate=0.0, avg_reward=0.0, convergence_episode=0, and the current q_table_size. Two calls with the same agent and seed produce the same metrics (deterministic given the seed).\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment.py": {
+      "type": "I",
+      "members": {
+        "experiment.py": "P"
+      },
+      "spec": {
+        "import": "experiment",
+        "symbols": {
+          "SEED_BASE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "EVAL_SEED_OFFSET": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SMOKE": {
+            "kind": "const",
+            "type": "bool"
+          },
+          "run": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "ALPHA_LEVELS",
+            "EPSILON_LEVELS",
+            "EVAL_EPISODES",
+            "GAMMA_LEVELS",
+            "LABELS",
+            "NUM_SEEDS",
+            "SMOKE_OVERRIDES",
+            "TRAIN_EPISODES"
+          ],
+          "tic_tac_toe.py": [
+            "REWARD_DRAW",
+            "REWARD_WIN",
+            "TicTacToeEnv",
+            "random_policy"
+          ],
+          "q_learning_agent.py": [
+            "QLearningAgent"
+          ],
+          "trainer.py": [
+            "evaluate_greedy",
+            "train_qlearning"
+          ]
+        },
+        "packages": [
+          "itertools",
+          "numpy",
+          "pandas"
+        ],
+        "interface": "\"\"\"Entrypoint that sweeps hyperparameter levels across multiple seeds by calling train_qlearning and evaluate_greedy from trainer, collects metrics (win_rate, avg_reward, convergence_episode, q_table_size), aggregates results, and writes results.csv.\"\"\"\n\n\nimport numpy as np\nimport pandas as pd\nfrom itertools import product\nfrom parameters import ALPHA_LEVELS\nfrom parameters import GAMMA_LEVELS\nfrom parameters import EPSILON_LEVELS\nfrom parameters import TRAIN_EPISODES\nfrom parameters import EVAL_EPISODES\nfrom parameters import NUM_SEEDS\nfrom parameters import SMOKE_OVERRIDES\nfrom parameters import LABELS\nfrom tic_tac_toe import TicTacToeEnv, REWARD_WIN, REWARD_DRAW, random_policy\nfrom q_learning_agent import QLearningAgent\nfrom trainer import train_qlearning\nfrom trainer import evaluate_greedy\n\n\nSEED_BASE: int = 42\nEVAL_SEED_OFFSET: int = 10000\nSMOKE: bool = False\n\n\ndef _evaluate_random(eval_episodes: int, seed: int) -> dict[str, float]:\n    \"\"\"Plays exactly eval_episodes episodes of Tic-Tac-Toe where the agent (X) selects actions uniformly at random using random_policy, playing against the built-in random opponent (O) inside TicTacToeEnv. Uses a fresh TicTacToeEnv and a numpy Generator seeded with the provided seed. Each episode: calls env.reset() to get the initial state, then loops: calls env.legal_actions() to obtain the list of legal action ints, picks one via random_policy(legal_actions, rng), then calls env.step(action) which returns (next_state, reward, terminated, truncated). The loop continues until terminated is True. The terminal reward from the last step call is classified: an episode is a win if terminal_reward equals REWARD_WIN (1.0), a draw if it equals REWARD_DRAW (0.5), and a loss if it equals REWARD_LOSS (-1.0). Returns a dict with keys: 'win_rate' (float in [0.0, 1.0], fraction of episodes whose terminal reward equals REWARD_WIN), 'avg_reward' (float, mean of terminal reward values across all episodes). If eval_episodes is 0, returns win_rate=0.0 and avg_reward=0.0. Two calls with the same seed and eval_episodes produce the same results.\"\"\"\n    ...\n\n\ndef _run_sweep(smoke: bool) -> pd.DataFrame:\n    \"\"\"Performs the full hyperparameter sweep and baseline evaluation. Resolves train_episodes, eval_episodes, and num_seeds: uses SMOKE_OVERRIDES values if smoke is True (mapping keys 'TRAIN_EPISODES', 'EVAL_EPISODES', 'NUM_SEEDS' to their reduced values), otherwise uses the module-level constants imported from parameters. Builds the experiment grid via the full Cartesian product of ALPHA_LEVELS × GAMMA_LEVELS × EPSILON_LEVELS. For each grid configuration (alpha, gamma, epsilon) and each seed index in range(num_seeds): calls train_qlearning(alpha, gamma, epsilon, train_episodes, train_seed) with train_seed = SEED_BASE + seed_index to obtain the trained agent and training records, then calls evaluate_greedy(agent, eval_episodes, eval_seed) with eval_seed = SEED_BASE + seed_index + EVAL_SEED_OFFSET to obtain metrics (win_rate, avg_reward, convergence_episode, q_table_size). Separately, for each seed index, calls _evaluate_random(eval_episodes, eval_seed) to obtain random baseline metrics (win_rate, avg_reward). Builds a list of raw per-seed records and aggregates them into a tidy DataFrame. For q_learning: computes mean (as value), sample standard deviation (as std_dev, 0.0 if only one seed), and count of seeds (as n_runs) for each of the four metrics across each grid configuration; additionally produces an overall aggregate row per metric with empty setting (empty string) that pools across all configurations and seeds. For random: computes the same statistics for win_rate and avg_reward, plus an overall aggregate per metric. The setting column is a string of key=value pairs joined by semicolons in alphabetical key order (e.g. 'alpha=0.1;epsilon=0.1;gamma=0.99'), with an empty string for aggregate rows. Returns a pandas DataFrame with columns: method (str, one of 'q_learning' or 'random'), metric (str, one of 'win_rate', 'avg_reward', 'convergence_episode', 'q_table_size'), value (float), std_dev (float), n_runs (int), setting (str). The random method contributes only 'win_rate' and 'avg_reward' metric rows; it does not produce 'convergence_episode' or 'q_table_size' rows.\"\"\"\n    ...\n\n\ndef run() -> None:\n    \"\"\"Entrypoint for the full experiment. Calls _run_sweep with the SMOKE module-level flag to obtain the aggregated results DataFrame, then writes results.csv in the current working directory with columns: method (str), metric (str), value (float), std_dev (float), n_runs (int), setting (str). Conditions varied (keys of the setting column): alpha (levels from ALPHA_LEVELS), gamma (levels from GAMMA_LEVELS), epsilon (levels from EPSILON_LEVELS), forming a full Cartesian product of all three factors. Methods are 'q_learning' and 'random'. The hypothesis compares method 'q_learning' against baseline method 'random' on metric 'win_rate' (better: higher). Metric 'win_rate' is the fraction of evaluation episodes where the agent wins (terminal reward REWARD_WIN). Metric 'avg_reward' is the mean terminal reward per evaluation episode. Metric 'convergence_episode' is the first-sustained-threshold episode index for method 'q_learning'. Metric 'q_table_size' is the number of distinct states visited during training for method 'q_learning'. The random method contributes only 'win_rate' and 'avg_reward' rows. Returns None.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "make_figures": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {},
+        "packages": [
+          "matplotlib",
+          "os",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Reads results.csv from the workspace root and produces all thesis figures (win-rate bar charts per hyperparameter, learning curves, convergence heatmaps) into the figures/ directory.\"\"\"\n\n\nimport os\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport pandas as pd\nimport seaborn as sns\n\n\ndef make_figures() -> None:\n    \"\"\"Reads 'results.csv' from the current working directory (workspace root), produces all thesis figures, and writes them as PNG files into a 'figures/' directory (created if it does not exist). Expects results.csv to have at least columns: method, metric, value, and optionally std_dev, n_runs, setting. The setting column uses 'key=value;key=value' format for hyperparameter conditions (alpha, gamma, epsilon). Axis labels and legend entries are derived from the data columns and method names present in results.csv (e.g., 'Win Rate' derived from the metric name, 'Method' for the x-axis, and method names 'q_learning'/'random' as legend entries). Generates the following figures:\n\n    1. win_rate_comparison.png — A grouped bar chart comparing win_rate between 'q_learning' (method) and 'random' (baseline) at the aggregate level (empty setting), with error bars from std_dev across seeds. The y-axis is labelled 'Win Rate' and the x-axis shows the method names.\n\n    2. win_rate_by_alpha.png — A bar chart of mean win_rate for the 'q_learning' method grouped by the alpha level parsed from the setting column, with error bars. One bar per alpha level. The x-axis is labelled 'Alpha' and the y-axis 'Win Rate'.\n\n    3. win_rate_by_gamma.png — A bar chart of mean win_rate for the 'q_learning' method grouped by the gamma level parsed from the setting column, with error bars. One bar per gamma level. The x-axis is labelled 'Gamma' and the y-axis 'Win Rate'.\n\n    4. win_rate_by_epsilon.png — A bar chart of mean win_rate for the 'q_learning' method grouped by the epsilon level parsed from the setting column, with error bars. One bar per epsilon level. The x-axis is labelled 'Epsilon' and the y-axis 'Win Rate'.\n\n    5. convergence_heatmap.png — A 2-D heatmap (gamma on rows, epsilon on columns) showing mean convergence_episode for the 'q_learning' method across seeds. Lower values (faster convergence) are visually highlighted. Row and column labels reflect the gamma and epsilon levels respectively, and the colour-bar is labelled 'Convergence Episode'.\n\n    6. avg_reward_comparison.png — A grouped bar chart comparing avg_reward between 'q_learning' and 'random' at the aggregate level, with error bars. The y-axis is labelled 'Avg Reward' and the x-axis shows the method names.\n\n    All figures use matplotlib with the Agg backend (no display). Seaborn styling is applied. Each figure is saved at 150 DPI. If results.csv is missing or empty, the function raises a FileNotFoundError or ValueError respectively. If a particular metric or method is absent from the CSV, the corresponding figure is skipped with a warning printed to stdout.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "experiment.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "parameters.py": "C",
+        "q_learning_agent.py": "C",
+        "tic_tac_toe.py": "C",
+        "trainer.py": "C"
+      },
+      "spec": {
+        "entry": "experiment.py:run",
+        "metrics": [
+          "win_rate",
+          "avg_reward",
+          "convergence_episode",
+          "q_table_size"
+        ],
+        "plots": "figures.py:make_figures",
+        "parameters": "parameters.py"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Prezentacja problemu uczenia ze wzmocnieniem w grach skończonych, cel pracy, teza badawcza, zakres i metodologia.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Uczenie ze wzmocnieniem jako dziedzina AI, znaczenie gier jako środowisk testowych, wybór tic-tac-toe jako gry skończonej."
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie celu: sprawdzenie zdolności Q-Learningu do nauczenia się gry w kółko i krzyżyk vs losowy przeciwnik; teza o osiągnięciu win rate > 95%."
+          },
+          {
+            "title": "Zakres i struktura pracy",
+            "focus": "Opis zakresu tematycznego, ograniczeń, przeglądu rozdziałów i narzędzi implementacyjnych."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S"
+      },
+      "spec": {
+        "title": "Podstawy uczenia ze wzmocnieniem",
+        "focus": "Wprowadzenie do paradygmatu uczenia ze wzmocnieniem: agent, środowisko, stan, akcja, nagroda, polityka, wartość.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Paradygmat uczenia ze wzmocnieniem",
+            "focus": "Definicja agenta-środowiska, pętla decyzyjna, markowska decyzja procesowa, funkcja nagrody, dyskontowanie."
+          },
+          {
+            "title": "Q-Learning i tabelaryczna reprezentacja wartości",
+            "focus": "Równanie Bellmana, aktualizacja Q-valores, off-policy nature, ε-greedy eksploracja, algebraiczne aspekty zbieżności."
+          },
+          {
+            "title": "Przegląd istniejących podejść do uczenia w grach",
+            "focus": "Analiza literatury (patwa2026selfplay, milec2026local): podejścia self-play, LUGL, porównanie PPO vs value-based, wnioski dla prostych gier."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S"
+      },
+      "spec": {
+        "title": "Metoda",
+        "focus": "Opis implementacji gry, agenta Q-Learning, procedury treningowej i ewaluacyjnej oraz wybodu hiperparametrów.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Implementacja gry w kółko i krzyżyk",
+            "focus": "Struktura planszy 3×3, reprezentacja stanów, kanoniczne kodowanie symetrii, wykrywanie wygranej/remisu, generowanie legalnych ruchów."
+          },
+          {
+            "title": "Agent Q-Learning",
+            "focus": "Inicjalizacja tabeli Q, strategia ε-greedy, aktualizacja Q-value, konfiguracja hiperparametrów α, γ, ε."
+          },
+          {
+            "title": "Procedura treningowa i ewaluacyjna",
+            "focus": "Pętla treningowa vs losowy przeciwnik, ewaluacja polityki, definicja metryk (win_rate, avg_reward, convergence_episode, q_table_size)."
+          },
+          {
+            "title": "Projekt eksperymentu",
+            "focus": "Sweep hiperparametrów, liczba seedów, powtarzalność, narzędzia (numpy, pandas), ograniczenia czasowe."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "thesis.md#ch4.4": "S"
+      },
+      "spec": {
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników: wykresy, tabele, wpływ hiperparametrów, stabilność między seedami.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki bazowe: Q-Learning vs Random",
+            "focus": "Win rate, średnia nagroda, rozkład między seedami; potwierdzenie lub odrzucenie tezy przy domyślnych hiperparametrach."
+          },
+          {
+            "title": "Wpływ hiperparametrów α, γ, ε na jakość uczenia",
+            "focus": "Analiza wykresów win rate i zbieżności w funkcji learning rate, discount factor i exploration rate; identyfikacja najlepszych konfiguracji."
+          },
+          {
+            "title": "Stabilność wyników i analiza wariancji",
+            "focus": "Porównanie SD między seedami, rozkłady win rate, identyfikacja niekonfigurowalnych zależności od losowości."
+          },
+          {
+            "title": "Porównanie z literaturą",
+            "focus": "Konfrontacja uzyskanych wyników z raportowanymi w patwa2026selfplay i milec2026local; kontekst Tic-Tac-Toe jako benchmarku."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S"
+      },
+      "spec": {
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia, propozycje rozszerzeń.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badawcze, potwierdzenie/odrzucenie tezy o win rate > 95%, kluczowe obserwacje."
+          },
+          {
+            "title": "Ograniczenia badań",
+            "focus": "Rozmiar gry, single-opponent training, brak minimax/CFR porównań, ograniczenia czasowe eksperymentu."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Rozszerzenie na bardziej złożone gry, function approximation (DQN), self-play curriculum, porównanie z CFR."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    }
+  },
+  "order": [
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "R:run"
+    ],
+    [
+      "I:q_learning_agent.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:q_learning_agent.py",
+      "I:trainer.py"
+    ],
+    [
+      "I:q_learning_agent.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:q_learning_agent.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:q_learning_agent.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:q_learning_agent.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:q_learning_agent.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:q_learning_agent.py",
+      "R:run"
+    ],
+    [
+      "I:tic_tac_toe.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:tic_tac_toe.py",
+      "I:trainer.py"
+    ],
+    [
+      "I:tic_tac_toe.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:tic_tac_toe.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:tic_tac_toe.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:tic_tac_toe.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:tic_tac_toe.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:tic_tac_toe.py",
+      "R:run"
+    ],
+    [
+      "I:trainer.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:trainer.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

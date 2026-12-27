@@ -1,0 +1,161 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "Self-Play Reinforcement Learning under Imperfect Information in Big 2",
+   "year": "2026",
+   "key": "patwa2026selfplay",
+   "approach": "The paper addresses reinforcement learning in a multiplayer imperfect-information game (Big 2, a four-player card-shedding game) and compares policy-gradient and value-based learning algorithms under a controlled setting. The authors build a simulator that returns each player's observation (private hand, public history, legal action set) and encodes cards via a shared embedding table with self-attention, then scores state-action pairs via a dot product between a state embedding and an action feature vector. Four algorithms are compared: PPO (policy gradient), Monte Carlo Q approximation, SARSA (on-policy one-step target), and target-network Q-learning (off-policy max target). All value-based methods use ε-greedy exploration over legal actions and are trained with mean squared error; PPO uses a standard clipped objective with a value head. Training runs for 5,000 batches of 64 episodes each, on a single laptop. Evaluation rolls out 1,000 four-player games per opponent class (Random, Greedy, Smart heuristics), randomizing the agent's seat, and reports win rate and average game score. Additional ablations study entropy regularization in PPO and three opponent curricula: current-policy self-play, checkpoint self-play, and training against only the Smart heuristic opponent.",
+   "evaluated_on": "Data: Big 2, a four-player imperfect-information card game; 5,000 batches of 64 episodes each for training, 1,000 four-player evaluation games per opponent class. Baselines: Random (uniform legal action), Greedy (weakest legal non-pass), Smart (heuristic rule-based policy). Measures: win rate and average game score. Number of repetitions: single training and evaluation seed; no uncertainty across independent seeds is reported.",
+   "findings": [
+    {
+     "statement": "PPO outperforms all value-based methods (Monte Carlo Q, SARSA, Q-learning) in both win rate and average score against all three heuristic opponent classes under the same architecture and training budget.",
+     "quote": "PPO is the strongest and most consistent method over the training budget analyzed, and Table 1 shows that it has the best final-checkpoint win rate and average score against all three opponent classes"
+    },
+    {
+     "statement": "Among value-based methods, Monte Carlo Q approximation is the strongest, outperforming SARSA and Q-learning against the greedy and smart opponents.",
+     "quote": "Among these methods, Monte Carlo Q is the strongest final-checkpoint value-based baseline, outperforming SARSA and Q-learning against the greedy and smart opponents"
+    },
+    {
+     "statement": "Moderate entropy regularization (entropy coefficient 0.05) improves PPO performance against all opponents by preventing the policy from becoming overly deterministic.",
+     "quote": "suggesting that moderate entropy regularization improves performance, but only to an extent; too much entropy trades off with learning better policies"
+    },
+    {
+     "statement": "Current-policy self-play provides a stronger learning curriculum than checkpoint self-play or training against a fixed Smart opponent, for both PPO and Monte Carlo Q.",
+     "quote": "current-policy self-play performs best for both PPO and Monte Carlo Q under the training budgets we study"
+    },
+    {
+     "statement": "Agents trained via self-play generalize across opponent types, improving performance against Random, Greedy, and Smart heuristics despite never training against those strategies directly.",
+     "quote": "Although training uses self-play rather than direct supervised imitation of the evaluation opponents, performance improves against Random, Greedy, and Smart heuristics"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "All reported results come from a single training and evaluation seed, with no confidence intervals or uncertainty estimates, making it impossible to distinguish real differences from run-to-run variance.",
+     "quote": "Unless otherwise noted, each reported evaluation result is from a single training and evaluation seed",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The authors themselves acknowledge that small performance differences between methods should be interpreted cautiously given the lack of repeated experiments.",
+     "quote": "Because our result tables do not report uncertainty across independent seeds, we interpret small differences cautiously",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The study is limited to a single complex game (Big 2) with a single compute budget, so the conclusions about algorithm ranking and curriculum effectiveness may not generalize to other game settings or longer training.",
+     "quote": "Our study is still narrower than the full space of imperfect-information methods",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not compare against game-theoretic methods such as CFR or search-augmented agents, leaving open whether the observed algorithm ranking holds against methods specifically designed for imperfect-information games.",
+     "quote": "we do not compare against CFR or Deep CFR , nor against search-augmented or opponent-modeling agents",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "Local Updates, Global Learning (LUGL): Playing Games with non-incremental Learners",
+   "year": "2026",
+   "key": "milec2026local",
+   "approach": "The paper addresses training game-playing RL agents without neural networks by introducing LUGL (Local Updates, Global Learning), a framework that decouples data collection from model fitting so that non-incremental batch learners (specifically LightGBM gradient-boosted trees) can be used. The method alternates between two phases: (1) a Local Updates phase where the agent plays self-play games and accumulates tabular updates (Q-values, V-values, policies, or regrets) in a finite table, and (2) a Global Learning phase where that table is used as a supervised learning dataset to train a LightGBM function approximator that generalises to unseen states, after which the table is reset. The agent maintains two representations — a local table and a global function approximator — and uses a hybrid of the two (preferring local-table values when available, falling back to the function approximator otherwise). For perfect-information games, four variants are proposed: LUGL-Q (stochastic Q-learning), LUGL-QD (deterministic Q-learning), LUGL-PI (approximate policy iteration storing V-values and policies), and LUGL-V (V-value updates only). For imperfect-information games, LUGL-DeepCFR-LightGBM replaces neural networks in DeepCFR with LightGBM, storing cumulative regret values; additionally, Multi-S/D variants split the approximation into specialized per-betting-sequence models. State representations use binary encodings for board configurations in perfect-information games and one-hot enc",
+   "evaluated_on": "Four perfect-information games (Tic-tac-toe, Connect-4, Othello, Hex) and five imperfect-information games (Kuhn Poker, Leduc Hold'em, Liar's Dice, Goofspiel-4, Flop5 Hold'em). All experiments use OpenSpiel. For perfect-information games, agents are compared via Glicko-2 ratings in round-robin tournaments against a random player and standard DQN. For imperfect-information games, exploitability is used as the metric (lower is better), compared against DeepCFR and SD-CFR baselines. For Flop5 Hold'em, head-to-head win rates are reported with 5 SD-CFR runs and 10 LUGL-DeepCFR-LightGBM runs, each match consisting of two million hands. The paper does not report confidence intervals or variance across runs for the perfect-information games. Hyperparameters are reported in tables for each setting. The number of repetitions is stated for Flop5 Hold'em but not explicitly for the smaller games.",
+   "findings": [
+    {
+     "statement": "LUGL variants achieve rapid early gains in Glicko-2 rating compared to DQN across all four perfect-information games, reaching reasonable-quality players much earlier in training.",
+     "quote": "how rapidly LUGL picks up vs DQN (as expected, effectively LightGBM trains each iteration to convergence"
+    },
+    {
+     "statement": "LUGL-DeepCFR-LightGBM consistently outperforms the original DeepCFR across all tested imperfect-information games, achieving much higher exploitability reduction.",
+     "quote": "replacing neural networks with LightGBM in the LUGL-DeepCFR-LightGBM variant consistently outperformed the original DeepCFR algorithm across all tested games"
+    },
+    {
+     "statement": "In the large-scale Flop5 Hold'em experiments, LUGL-DeepCFR-LightGBM shows a small but consistent improvement in win rate over SD-CFR after approximately iteration 20, outperforming the baseline by 100 mbb/h.",
+     "quote": "LUGL-DeepCFR-LightGBM shows a small but consistent improvement in win rate, consistent with the smaller-scale experiments"
+    },
+    {
+     "statement": "Neural networks are not necessary for competitive play in either DQN or DeepCFR paradigms, and the community's bias toward NNs in game-playing may be unwarranted.",
+     "quote": "LightGBM-based agents achieve competitive or superior performance across all tested benchmarks"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "For perfect-information games, no confidence intervals, error bars, or repeated runs are reported for the Glicko-2 comparisons, making it impossible to assess whether the observed differences are statistically significant.",
+     "quote": "Agent snapshots taken at fixed intervals play in an all-play-all round-robin tournament; Glicko-2 ratings are computed from the resulting match outcomes",
+     "said_by": "reader"
+    },
+    {
+     "statement": "In Hex, LUGL-V-LightGBM plateaus while DQN continues to improve, revealing a limitation of the table-size cap mechanism that constrains the approach in larger games.",
+     "quote": "LUGL-V-LightGBM begins to plateau after approximately 125K games while DQN continues to improve",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The Flop5 Hold'em results are noisy, and the initial win-rate spike is attributed to weak early SD-CFR runs rather than a genuine advantage, weakening the strongest empirical claim.",
+     "quote": "the individual trajectories indicate that this value is noisy, and the similarity of the per-run averages suggests that the spike is likely caused",
+     "said_by": "authors"
+    },
+    {
+     "statement": "LUGL-DeepCFR-LightGBM is approximately 1.5× slower than the neural network baseline even after hyperparameter tuning, and was 15× slower before tuning, indicating computational overhead that limits practical advantage.",
+     "quote": "This reduced the runtime overhead to approximately 1.5× slower than the neural network baseline",
+     "said_by": "authors"
+    }
+   ],
+   "reported": []
+  }
+ ],
+ "directions": [
+  {
+   "title": "Wpływ parametrów Q-Learningu (α, γ, ε) na jakość uczenia agenta w grze w kółko i krzyżyk — badanie wieloziarniowe",
+   "builds_on": "none: żadna z prac nie reimplementuje czystego tabelarycznego Q-Learningu z pełną kontrolą hiperparametrów na tic-tac-toe z wieloma seedami; baseline'em jest standardowy losowy gracz (Random) opisany w obu pracach",
+   "gap": "Oba artykuły (patwa2026selfplay, milec2026local) raportują wyniki z pojedynczego seeda lub bez przedziałów ufności, co uniemożliwia rozróżnienie rzeczywistych różnic od wariancji losowej. Żaden nie bada systematycznie wpływu hiperparametrów α (learning rate), γ (discount factor) i ε (exploration rat",
+   "proposal": "1. Implementacja gry w kółko i krzyżyk (plansza 3×3, wykrywanie wygranej/remisu, legalne ruchy). 2. Tabelaryczny Q-Learning z ε-greedy eksploracją — stan to konfiguracja planszy (kanoniczna reprezentacja symetryczna via networkx/graph canonization), akcja to współrzędne pola; nagroda +1 wygrana, -1 ",
+   "hypothesis": "Istnieją kombinacje hiperparametrów istotnie poprawiające win rate ponad 0.95 vs Random, ale wyniki zależne od α i ε będą się różnić między seedami; zbyt małe ε spowalnia uczenie, zbyt duże ε obniża asymptotyczną jakość polityki.",
+   "metric": "win_rate vs Random (procent wygranych w 2000 epizodach ewaluacyjnych, średnia ± SD z 30 seedów)"
+  },
+  {
+   "title": "Porównanie wariantów Q-Learningu (Q-Learning, SARSA, Monte Carlo) w grze w kółko i krzyżyk przy kontroli wariancji",
+   "builds_on": "patwa2026selfplay",
+   "gap": "patwa2026selfplay twierdzi, że Monte Carlo Q przewyższa SARSA i Q-Learning w Big 2, ale wyniki pochodzą z jednego seeda i skomplikowanej architektury neuronowej — nie wiadomo, czy ranking ten utrzymuje się w prostym, w pełni obserwowalnym środowisku tabelarycznym. milec2026local nie porównuje tych t",
+   "proposal": "1. Ta sama implementacja gry co w kierunku 1. 2. Trzy algorytmy: (a) Q-Learning (off-policy, max target), (b) SARSA (on-policy, aktualna akcja), (c) Monte Carlo Q (batch, aktualizacja po zakończeniu epizodu). Wszystkie z identycznym ε-greedy i kanonicznym kodowaniem stanów. 3. Stałe hiperparametry: ",
+   "hypothesis": "Q-Learning (off-policy) osiągnie szybszy wstępny postęp w uczeniu (korzyść optimistic target), ale Monte Carlo Q osiągnie lepszy finalny win rate dzięki pełnej informacji o epizodzie; SARSA będzie najmniej stabilna na początku z powodu on-policy opóźnienia.",
+   "metric": "win_rate vs Random (procent wygranych, porównanie rozkładów między trzema algorytmami, test Kruskal-Wallis)"
+  },
+  {
+   "title": "Agent Q-Learning vs gracz heurystyczny i losowy w tic-tac-toe — analiza granicy kompetencji",
+   "builds_on": "milec2026local",
+   "gap": "patwa2026selfplay ocenia agentów wyłącznie względem polityki losowej i heurystycznej, ale nie bada, czy agent Q-Learning osiąga granicę gry idealnej (zero porażek). milec2026local raportuje Glicko-2 rating na tic-tac-toe, ale bez bezpośredniego porównania z optymalną polityką minimax. Brak prac, któ",
+   "proposal": "1. Implementacja gry + obliczenie optymalnej polityki przez pełne przeszukiwanie minimax (≤ 5478 stanów; graph canonization redukuje do ~765 unikalnych pozycji planszy). 2. Tabelaryczny Q-Learning (α=0.1, γ=0.99, ε=0.1) trenowany 15 000 epizodów vs Random, 50 seedów. 3. Ewaluacja agenta: (a) vs Rand",
+   "hypothesis": "Q-Learning osiągnie >95% zgodności z optymalną polityką w stanach osiągalnych podczas treningu vs Random, ale w stanach rzadko odwiedzanych (np. po błędach losowego gracza) zgodność będzie niższa; win rate vs Random przekroczy 0.95 po >8000 epizodów.",
+   "metric": "policy_agreement_ratio (odsetek stanów z akcją zgodną z optymalną polityką minimax)"
+  }
+ ],
+ "direction": {
+  "title": "Wpływ parametrów Q-Learningu (α, γ, ε) na jakość uczenia agenta w grze w kółko i krzyżyk — badanie wieloziarniowe",
+  "builds_on": "none: żadna z prac nie reimplementuje czystego tabelarycznego Q-Learningu z pełną kontrolą hiperparametrów na tic-tac-toe z wieloma seedami; baseline'em jest standardowy losowy gracz (Random) opisany w obu pracach",
+  "gap": "Oba artykuły (patwa2026selfplay, milec2026local) raportują wyniki z pojedynczego seeda lub bez przedziałów ufności, co uniemożliwia rozróżnienie rzeczywistych różnic od wariancji losowej. Żaden nie bada systematycznie wpływu hiperparametrów α (learning rate), γ (discount factor) i ε (exploration rat",
+  "proposal": "1. Implementacja gry w kółko i krzyżyk (plansza 3×3, wykrywanie wygranej/remisu, legalne ruchy). 2. Tabelaryczny Q-Learning z ε-greedy eksploracją — stan to konfiguracja planszy (kanoniczna reprezentacja symetryczna via networkx/graph canonization), akcja to współrzędne pola; nagroda +1 wygrana, -1 ",
+  "hypothesis": "Istnieją kombinacje hiperparametrów istotnie poprawiające win rate ponad 0.95 vs Random, ale wyniki zależne od α i ε będą się różnić między seedami; zbyt małe ε spowalnia uczenie, zbyt duże ε obniża asymptotyczną jakość polityki.",
+  "metric": "win_rate vs Random (procent wygranych w 2000 epizodach ewaluacyjnych, średnia ± SD z 30 seedów)"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "patwa2026selfplay",
+    "milec2026local"
+   ],
+   "statement": "patwa2026selfplay stwierdza, że PPO (policy gradient) systematycznie przewyższa wszystkie metody value-based, a wśród nich Monte Carlo Q > SARSA > Q-Learning. milec2026local jednak twierdzi, że sieci neuronowe nie są konieczne do konkurencyjnej gry (LUGL-LightGBM ≥ DQN), co podważa dominację metod p",
+   "why": "Różnica wynika z złożoności środowisk: Big 2 (4-graczowa gra z niepełną informacją, ogromna przestrzeń obserwacji) wymaga funkcjonalnej aproksymacji i gradientu polityki, podczas gdy tic-tac-toe (≤765 pozycji kanonicznych) mieści się w tablicy i nie potrzebuje neuronalnej sieci. Ranking algorytmów z"
+  },
+  {
+   "papers": [
+    "patwa2026selfplay",
+    "milec2026local"
+   ],
+   "statement": "patwa2026selfplay donosi, że current-policy self-play jest najlepszym kurikulum uczącym. milec2026local nie stosuje self-play w wariancie perfect-information (używa Random opponent), a w imperfect-information opiera się na DeepCFR — co sugeruje, że w grach pełnej informacjiself-play nie jest koniecz",
+   "why": "Self-play jest kluczowy w grach z niepełną informacją, gdzie przeciwnik adaptuje się w czasie. W tic-tac-toe z Random opponent przestrzeń stanów jest zdominowana, więc agent i tak odwiedzi większość pozycji — self-play może nie dawać additionalnej wartości proporcjonalnie do kosztu."
+  }
+ ]
+}
