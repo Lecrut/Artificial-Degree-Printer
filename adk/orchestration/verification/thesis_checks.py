@@ -69,11 +69,11 @@ def section_words(chapters: dict[int, str]) -> dict[str, int]:
     return counted
 
 
-def text_problem_findings(thesis_text: str) -> dict[int, list[str]]:
+def text_problem_findings(thesis_text: str) -> dict[int, list[Finding]]:
     """The whole-document text problems (`ref_compiler.TEXT_PROBLEMS`) placed: chapter -> findings naming the section
     and the passage. Found over the whole thesis, a bare `\\times` of chapter 4 failed chapter 5 three times, and its
     writer, told no place, rewrote the wrong sections (02 of 4.12, §LVI P3/P4)."""
-    found: dict[int, list[str]] = {}
+    found: dict[int, list[Finding]] = {}
     for number, chapter in sorted(chapter_sections(thesis_text).items()):
         heads = [(m.start(), m.group(1)) for m in _SECTION_HEADING.finditer(chapter)]
         hits: dict[tuple[str, str], list[tuple[int, str]]] = {}

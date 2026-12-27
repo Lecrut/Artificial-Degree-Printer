@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -124,12 +125,12 @@ def _result_rows(workspace_dir: Path) -> list[dict[str, str]]:
         return []
 
 
-def _degenerate_metrics(workspace_dir: Path) -> list[str]:
+def _degenerate_metrics(workspace_dir: Path, modules: Collection[str] = ()) -> list[str]:
     """What measures nothing: a metric that is exactly 0 with no spread over several runs for every method that reports
     it (2026-11-23, 01: a game that never ended gave `win_rate` 0.0 in 3 of 3 runs and every gate passed), or a method
     that is such a 0 in two metrics or more (02 of 28.11: the proposed detector, F1, precision and recall 0). One zero
     of one method is no proof: the optimality gap of the reference method to itself is 0 by definition (03 of 29.11:
-    Dijkstra's gap failed `weighted_a_star.py` three times)."""
+    Dijkstra's gap failed `weighted_a_star.py` three times). `modules`: the ones the experiment runs."""
     reported: dict[str, set[str]] = {}  # metric -> methods that report it
     zero: dict[str, set[str]] = {}  # metric -> methods for which it is a constant 0
     for row in _result_rows(workspace_dir) if workspace_dir.exists() else []:
@@ -142,7 +143,7 @@ def _degenerate_metrics(workspace_dir: Path) -> list[str]:
         # Only a declared single run is exempt: without `n_runs` (02 of 1.12) every 0.0 ± 0 passed unseen (§LIII).
         if value == 0.0 and spread == 0.0 and runs != 1:
             zero.setdefault(metric, set()).add(method)
-    hint = texts.missing_inputs_hint(missing_inputs(workspace_dir)) if zero else ""  # where the data of a 0 may be missing
+    hint = texts.missing_inputs_hint(missing_inputs(workspace_dir, modules=modules)) if zero else ""  # where the data of a 0 may be missing
     found = [texts.metric_degenerate(m, hint) for m, methods in zero.items() if methods == reported[m]]
     by_method: dict[str, list[str]] = {}
     for metric, methods in zero.items():

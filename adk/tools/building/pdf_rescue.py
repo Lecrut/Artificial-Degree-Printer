@@ -24,8 +24,9 @@ NOTE = (
 
 
 def first_error(log: str, tex_name: str) -> tuple[int, str] | None:
-    """(line, message) of the first error the engine reports in `tex_name`."""
-    m = re.search(rf"{re.escape(tex_name)}:(\d+):\s*([^\n]*)", log)
+    """(line, message) of the first error the engine reports in `tex_name`. Its warnings have the same form (27.12: an
+    `Overfull \\hbox` of 0.3 pt took a sound chapter out of the PDF)."""
+    m = re.search(rf"^(?!warning:)[^\n]*?{re.escape(tex_name)}:(\d+):\s*([^\n]*)", log, re.MULTILINE)
     return (int(m.group(1)), m.group(2).strip()) if m else None
 
 

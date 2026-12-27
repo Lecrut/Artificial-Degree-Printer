@@ -23,6 +23,7 @@ from adk.tools.building.template_manager import parse_template_flag
 
 EXPERIMENTS_DIR = Path(__file__).resolve().parent.parent / "workspace" / "experiments"
 DEFINITION_FILE = "experiment.json"
+INPUT_DIR = "input"  # the author's own project beside it, written by the viewer (`server/utils/intake.ts`)
 MAX_QUESTIONS = 3  # per round: the next round can build on the answers
 MAX_OPTIONS = 4
 # A safety net, not the measure: the interviewer ends when it understands. Only an interviewer that never says so
@@ -41,6 +42,8 @@ def experiment_spec(name: str, root: Path = EXPERIMENTS_DIR) -> BenchmarkTaskSpe
     files: dict[str, str] = {}
     copies: dict[str, str] = {}
     project = root / name / str(definition["input"]) if definition.get("input") else None
+    if project is not None and not project.is_dir():
+        print(f"[UWAGA] Brak projektu autora w {project}: przebieg nie zobaczy jego danych ani kodu.", flush=True)
     if project is not None and project.is_dir():
         excluded = [str(e) for e in definition.get("exclude") or [] if isinstance(e, str)]  # folders the author left out (§LXXVII)
         # The LaTeX thesis the author said is theirs to continue; none chosen, none continued (§LXXVIII).

@@ -195,8 +195,10 @@ class DocumentAuditMixin:
                     if is_final_gate or number is None:
                         own_text_problems = [f for found in placed.values() for f in found]
                     else:
-                        own_text_problems = placed.get(number, [])
-                        others = {(n, f) for n, found in placed.items() if n != number for f in found}
+                        # A section's task answers for its section: a word of 2.1 failed the tasks of 2.2 and 2.3 (§LXXXVI).
+                        _, _, anchor = str(target_node).partition("#ch")
+                        own_text_problems = [f for f in placed.get(number, []) if "." not in anchor or f.section == anchor]
+                        others = {(n, f) for n, found in placed.items() for f in found if f not in own_text_problems}
                         contract_warnings += [f for _, f in sorted(others)]
                         self._send_back_chapters(others, h)
                 pointer_errors = len(ref_errors)  # those may wait for a file a later task writes (filtered below)

@@ -16,7 +16,8 @@ SAMPLES_CHARS = 20_000  # all samples of one prompt
 RECORDS = 3
 FILES_READ = 4  # of one name, for the values
 ROWS_READ = 3000  # of one file
-BYTES_READ = 4_000_000  # of one file: a log of whole prompts has few, huge lines
+BYTES_READ = 20_000_000  # of one file: a log of whole prompts has few, huge lines (27.12: 4 MB held 21 of 33 records, and
+# the names of the agents, seen less than twice each, were left out and invented)
 MAX_VALUES = 100  # a field with more distinct values is no category (the log of a run has 60 names of events)
 FIELD_SHARE = 0.2  # of the records that hold the field: values of a rare one crowd out the names that matter
 TOP_KEYS = 40  # of a JSON document; below its top level fewer

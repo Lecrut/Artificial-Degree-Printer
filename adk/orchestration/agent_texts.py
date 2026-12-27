@@ -655,6 +655,16 @@ def misspelled(chapter: int, words: list[str]) -> str:
     )
 
 
+def foreign_script_rejected(language: str, found: list[str]) -> str:
+    name = "Polish" if language == "pl" else "English"
+    return (
+        f"The new text mixes {name} with letters of another script (Chinese, Cyrillic, ...). Nothing from this answer was saved. "
+        f"The document has one language: write each sentence below from its beginning to its end in {name}, every word a "
+        f"{name} word in Latin letters. Do not copy the mixed word: say what it means in {name}, or build the sentence "
+        "without it. Read your new sentence before you answer; saying it is repaired does not repair it:\n- " + "\n- ".join(found)
+    )
+
+
 def language_mixed(chapter: int, language: str, passages: list[str]) -> str:
     name = "Polish" if language == "pl" else "English"
     quoted = "; ".join(f"«{p}»" for p in passages[:3])

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Collection
 from pathlib import Path
 
 SKIP_PARTS = {"logs", "__pycache__", "figures", ".git", ".venv", "venv", "site-packages"}
@@ -33,37 +34,43 @@ def _looks_like_path(text: str) -> bool:
     return bool(text) and "\n" not in text and len(text) < 200 and (("/" in text and " " not in text) or re.search(r"\.\w{2,5}$", text) is not None)
 
 
-def _reads(node: ast.AST) -> tuple[str, str]:
-    """(path literal, kind of use) of an assignment to a path constant or a call that reads a path, else empty."""
-    if isinstance(node, ast.Assign) and len(node.targets) == 1 and (name := _name(node.targets[0])):
-        if _PATH_NAME.search(name.upper()) and not _OUTPUT_NAME.search(name.upper()):
-            return _literal(node.value), name
+def _reads(node: ast.AST) -> tuple[list[str], str]:
+    """(path literals, kind of use) of an assignment to a path constant or a call that reads a path, else empty."""
+    target = node.targets[0] if isinstance(node, ast.Assign) and len(node.targets) == 1 else node.target if isinstance(node, ast.AnnAssign) else None
+    if isinstance(node, (ast.Assign, ast.AnnAssign)) and target is not None and (name := _name(target)):
+        several = isinstance(node.value, (ast.List, ast.Tuple))
+        # One LOG_FILE is written; a list of LOG_FILES is read (27.12: the logs the author brought).
+        shown = name.upper().replace("LOG", "") if several else name.upper()
+        if _PATH_NAME.search(name.upper()) and not _OUTPUT_NAME.search(shown):
+            return [_literal(v) for v in (node.value.elts if isinstance(node.value, (ast.List, ast.Tuple)) else [node.value])], name
     elif isinstance(node, ast.Call) and node.args and _name(node.func) in _READERS:
         mode = node.args[1].value if len(node.args) > 1 and isinstance(node.args[1], ast.Constant) else ""
         if not (isinstance(mode, str) and _WRITE_MODE.search(mode)):
-            return _literal(node.args[0]), _name(node.func)
-    return "", ""
+            return [_literal(node.args[0])], _name(node.func)
+    return [], ""
 
 
-def missing_inputs(workspace: Path, limit: int = 5) -> list[str]:
-    """`module: NAME = 'path'` for a path the project's modules read that is missing or an empty folder in `workspace`."""
+def missing_inputs(workspace: Path, limit: int = 5, modules: Collection[str] = ()) -> list[str]:
+    """`module: NAME = 'path'` for a path the project's modules read that is missing or an empty folder in `workspace`.
+    With `modules` only those: the author's own code reads paths of its own (27.12: five of them filled the hint)."""
     found: dict[str, None] = {}
     named: set[tuple[Path, str]] = set()  # a constant `X = Path("a")` is its assignment, not also the call inside it
     for py in sorted(workspace.rglob("*.py")) if workspace.is_dir() else []:
         rel = py.relative_to(workspace)
-        if SKIP_PARTS & set(rel.parts) or py.name.startswith("test_") or py.name.endswith("_test.py"):
+        if SKIP_PARTS & set(rel.parts) or py.name.startswith("test_") or py.name.endswith("_test.py") or (modules and rel.as_posix() not in modules):
             continue
         try:
             tree = ast.parse(py.read_text(encoding="utf-8", errors="replace"))
         except (SyntaxError, ValueError):
             continue
         for node in ast.walk(tree):
-            path, use = _reads(node)
-            if not _looks_like_path(path) or (rel, path) in named:
-                continue
-            named.add((rel, path))
-            there = [p for p in (workspace / path, py.parent / path, Path(path) if Path(path).is_absolute() else None) if p and p.exists()]
-            empty = bool(there) and all(p.is_dir() and not any(f.is_file() for f in p.rglob("*")) for p in there)
-            if not there or empty:
-                found[f"{rel.as_posix()}: {use} = {path!r}" + (" (no file in it)" if empty else "")] = None
+            paths, use = _reads(node)
+            for path in paths:
+                if not _looks_like_path(path) or (rel, path) in named:
+                    continue
+                named.add((rel, path))
+                there = [p for p in (workspace / path, py.parent / path, Path(path) if Path(path).is_absolute() else None) if p and p.exists()]
+                empty = bool(there) and all(p.is_dir() and not any(f.is_file() for f in p.rglob("*")) for p in there)
+                if not there or empty:
+                    found[f"{rel.as_posix()}: {use} = {path!r}" + (" (no file in it)" if empty else "")] = None
     return list(found)[:limit]

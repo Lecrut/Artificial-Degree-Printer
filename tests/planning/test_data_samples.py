@@ -32,3 +32,12 @@ def test_the_samples_stay_within_their_budget(tmp_path: Path):
         (tmp_path / f"d{i}.json").write_text(json.dumps({f"key{k}": "x" * 70 for k in range(40)}), encoding="utf-8")
     samples = data_samples(tmp_path, [f"d{i}.json" for i in range(30)])
     assert samples and len(json.dumps(list(samples.values()))) <= SAMPLES_CHARS + 2 * len(samples)
+
+
+def test_a_log_of_whole_prompts_is_read_to_its_end(tmp_path: Path):
+    """27.12: the first 4 MB held 21 of 33 records, and the names of the agents were left out of the values."""
+    agents = ["code_auditor", "seed_coder"]
+    rows = [{"agent": agents[i % 2] if i < 20 else "symbolic_auditor", "prompt": "x" * 250_000} for i in range(24)]
+    (tmp_path / "log.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    [sample] = data_samples(tmp_path, ["log.jsonl"]).values()
+    assert sample["values"]["agent"] == ["code_auditor", "seed_coder", "symbolic_auditor"]

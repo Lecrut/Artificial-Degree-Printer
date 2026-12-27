@@ -72,6 +72,8 @@ Dokument narastający. Każdy audyt dopisywany jest jako nowa, datowana sekcja; 
 | 2026-12-26 | **PDF: tekst na marginesach, nazwy zmiennych i puste wykresy (uwagi po rozmowie z promotorem) → §LXXXI** | skład mieści się w marginesach, a reszta wraca do pisarza z miejscem i milimetrami; numer rozdziału w linii tytułu; `LABELS` ze słowami dla metryk i metod; wykres sprawdzany przy zapisie; schematy układa kod | wdrożone; niesprawdzone na przebiegu z prawdziwym modelem |
 | 2026-12-26 | **Kilku agentów naraz (prośba użytkownika) → §LXXXII** | `--parallel 1-5`, suwak w viewerze; zadania bez blokad pisane z wyprzedzeniem w kopiach, główna pętla dalej po kolei; odrzucona odpowiedź pamiętana na wierzchołek | wdrożone; niesprawdzone z prawdziwym modelem, przepustowość proxy niezmierzona |
 | 2026-12-26 | **Przebieg na VM padł bez słowa → §LXXXIII** | proces zniknął na początku czytania prac; każda praca czytana w osobnym procesie, `faulthandler` w `main.py` | wdrożone; przyczyna: uszkodzona pamięć w bibliotece C (`double free`), najpewniej `lxml` w wątkach; niesprawdzone na VM |
+| 2026-12-27 | **Własna praca: zerowe metryki i PDF bez rozdziałów → §LXXXV** | `input/` autora zostaje po przebiegu, próbka czyta cały log, ostrzeżenie LaTeX-a nie wycina rozdziału, etykiety bez `\_`, podpowiedź o brakujących plikach tylko z modułów eksperymentu | wdrożone; PDF sprawdzony na tej pracy (52 strony), reszta niesprawdzona na przebiegu z prawdziwym modelem |
+| 2026-12-27 | **Pętla obcego pisma → §LXXXVI** | nowy tekst z obcym pismem nie jest zapisywany, pisarz dostaje polecenie napisania zdania w jednym języku; sekcja nie oblewa za słowo innej sekcji | wdrożone |
 ---
 
 # Audyt I — 2026-11-08: Logi benchmarkowe 01 i 02, fiksacja na monolicie "core.py", struktura pętli błędów i ziarnistość zadań
@@ -7509,3 +7511,33 @@ Rozdział wyników pracy ma pokazać, ile daje każda z dwóch części harnessu
 ## §LXXXIV.3. Otwarte
 - Niesprawdzone na przebiegu z prawdziwym modelem.
 - Ewolucja zaczyna każdy przebieg od zera, więc badanie mierzy jej zysk w jednym przebiegu, nie między przebiegami.
+
+# §LXXXV. Własna praca z 26/27.12: zerowe metryki i PDF bez rozdziałów (2026-12-27)
+
+## §LXXXV.1. Co się stało (`58af75e`, 449 wywołań, `COMPLETED_WITH_GAPS`)
+- **Zmyślone nazwy agentów.** `data_samples` czytało 4 MB logu autora, czyli 21 z 33 rekordów. 11 nazw agentów wypadło wtedy poniżej progu „dwa wystąpienia na nazwę” i lista nie trafiła do promptu. Model wpisał w `AGENT_PHASE_MAP` nazwy, których w logu nie ma (`audit`, `repair`), więc metoda z hipotezy miała 0 wywołań.
+- **Wznowienie bez danych.** Koniec pierwszego przebiegu skasował folder wyniku razem z `input/` autora. Snapshoty i wznowienie pomijają pliki z `logs/`, a dokładać je miał właśnie `input/`. Od wywołania 369 żaden prompt nie miał `data_samples`, a wszystkie metryki były zerowe: 21 oblanych weryfikacji tego samego.
+- **Myląca podpowiedź.** `missing_inputs` nie czytało stałych z adnotacją ani list (`LOG_FILES: list[str] = [...]`), a pięć miejsc zajęły ścieżki z własnego kodu autora.
+- **PDF bez rozdziałów 2 i 3.** W rozdziale 3 etykieta `fig:metryki\_przeplyw` zatrzymała LaTeX. Rozdział 2 był poprawny: `first_error` wziął za błąd ostrzeżenie `Overfull \hbox` (0,3 pt).
+
+## §LXXXV.2. Wdrożone
+- `runner._replace_results`: `input/` i `experiment.json` zostają po przebiegu; brak `input/` wypisuje `[UWAGA]`.
+- `data_samples.BYTES_READ` 4 → 20 MB.
+- `missing_inputs`: stałe z adnotacją, listy ścieżek i tylko moduły, które uruchamia eksperyment (R z H).
+- `pdf_rescue.first_error` pomija ostrzeżenia.
+- `diagram.plain_labels`: `\_` w etykiecie i odwołaniu to `_`, przy zapisie (`TEXT_AUTOFIXED`) i przy składzie.
+- **Pomiar:** ta sama praca złożona ponownie: 52 strony zamiast 32, wszystkie rozdziały, bez błędu LaTeX-a.
+
+## §LXXXV.3. Otwarte
+- **Obce pismo w tekście:** 30 oblanych weryfikacji. Pisarz „poprawiał” `z公共znego` na `z公共znego` (`find` równe `replace`), a zadania sekcji 2.2 i 2.3 oblewały za słowo z sekcji 2.1. → §LXXXVI
+- Pisarz wstawia do zdania całą stałą (`\ref_ast` do słownika drukuje słownik).
+- **`HARNESS_BUG_REPORTED` (10:17), słuszne:** szkic obiecuje w `purpose` coś, czego zaakceptowany interfejs zabrania (wiersze `percentile=50`, wykres pudełkowy z samych median). `_route` wysyła uwagę do modułu, a ten nie może zmienić szkicu. Tu plan przeszedł mimo to 21 s później, ale sprzeczny `purpose` został w szkicu.
+- Arbiter o 10:19 trafnie rozpoznał, że pliku z danymi nie ma, ale może odpowiedzieć tylko `AMEND`/`TEST`/`CODE`, więc naprawy szły dalej.
+- Niesprawdzone na przebiegu z prawdziwym modelem.
+
+# §LXXXVI. Pętla obcego pisma: jeden język, pilnowany przy zapisie (2026-12-27)
+
+- **Przyczyna:** model wiedział, co ma wpisać („→ publicznego”), i meldował naprawę, ale przepisywał `z公共znego`. Uwaga nie mówiła, że w odpowiedzi słowo nadal stoi; wychodziło to dopiero po całej weryfikacji.
+- **Zapis** (`document_write._reject_foreign_script`): nowy tekst z obcym pismem nie jest zapisywany, a pisarz od razu dostaje swoje zdanie z poleceniem napisania go w całości w języku pracy. Liczy się tekst odpowiedzi, nie różnica, bo przepisane stare słowo to właśnie ten błąd. Harness sam niczego nie poprawia.
+- **Sekcja odpowiada za siebie** (`document_audit`): problem tekstu z 2.1 to dla zadania 2.2 ostrzeżenie; zadanie rozdziału i bramka końcowa nadal na nim oblewają.
+- **Decyzja autora:** słowa nie ukrywamy w prompcie, tylko każemy pisać w jednym języku.

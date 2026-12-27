@@ -189,9 +189,10 @@ def organize_benchmark_output_bundle(task_dir: Path | str, spec: BenchmarkTaskSp
     # 1. Code files (*.py) with their package paths (2026-11-20: only the root was copied, `src/` was lost and
     # `code/` stayed empty).
     not_code = {CODE_DIR, "thesis", "results", "logs", "evolved_adk", "figures", "__pycache__", ".ruff_cache"}
+    own_project = root / "input"  # the author's, not the run's (`benchmarks/experiment.INPUT_DIR`)
     for p in sorted(root.rglob("*.py")):
         rel = p.relative_to(root)
-        if not p.is_file() or not_code & set(rel.parts) or p.name == "adk_benchmark_summary.py":
+        if not p.is_file() or not_code & set(rel.parts) or p.is_relative_to(own_project) or p.name == "adk_benchmark_summary.py":
             continue
         dest = code_dir / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
