@@ -1,0 +1,334 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "ReversedQ: Opportunities for Faster Q-Learning in Episodic Online Reinforcement Learning",
+   "year": "2026",
+   "key": "miskaladinc2026reversedq",
+   "approach": "The paper addresses model-free Q-learning in finite-horizon episodic MDPs with stationary dynamics, identifying that the baseline algorithm RandomizedQ suffers from delayed learning due to theoretically conservative mechanisms. The authors propose three modifications to RandomizedQ, collectively called ReversedQ: (1) a backward pass through each episode, updating value functions from the terminal step backwards to the initial step so that the most recent trajectory information propagates immediately rather than being delayed by a forward chronological order; (2) accelerated value-update and restart timing, replacing batched (stage-based) updates of Q and V tables with per-time-step updates, and replacing periodic resets of the exploration ensemble with a continuously increasing optimistic mixing rate (from 1−γ to 1); and (3) informed value initialization, replacing the theoretically conservative initialization of 2(H−h+1) with the tighter bound H−h+1. The algorithm samples an ensemble of J Q-values from the posterior, mixes exploratory and exploitative estimates, clips values at the upper bound, and updates the policy step-wise. Each of the three components is also evaluated in isolation (termed RandomizedQ-Backward, RandomizedQ-Update, RandomizedQ-Init) to provide ablation evidence.",
+   "evaluated_on": "Two synthetic episodic MDP environments: (1) Bidirectional Diabolical Combination Lock (BDCL) with 4 states, 5 actions, episode length H=5, total horizon T=2500 episodes, and a failure probability of 0.02, evaluated over 20 simulation seeds per policy; (2) a Chain MDP with 20 states, 2 actions, episode length H=50, horizon T=60000 episodes, and 5 simulation seeds. The baseline is RandomizedQ (the only comparison algorithm); no other RL methods (e.g., standard tabular Q-learning, UCB-based methods) are tested. The metric is scaled mean cumulative reward (scaled between Oracle and Random policy) with 95% confidence intervals over independent runs. Hyperparameters: J=10 ensembles, n_0=1/S, γ=1.",
+   "findings": [
+    {
+     "statement": "The combined ReversedQ approach achieves substantially higher scaled cumulative reward than the RandomizedQ baseline in both environments, with very tight confidence intervals.",
+     "quote": "our combined modifications, termed ReversedQ, improve scaled mean cumulative reward compared to RandomizedQ, from 9.53% to 78.78% in the Bidirectional Diabolical Combination Lock (BDCL), and from 21.76% to 61.81% in a chain MDP"
+    },
+    {
+     "statement": "Each of the three individual modifications independently improves over the baseline, demonstrating that no single change is solely responsible for the combined gain.",
+     "quote": "our ablation studies confirm that each isolated mechanism independently accelerates convergence and reduces regret"
+    },
+    {
+     "statement": "The value initialization change has the most consistent individual effect across both environments, suggesting that overly optimistic initial values are a major bottleneck.",
+     "quote": "In BDCL, replacing RandomizedQ’s overly optimistic initialization with the tighter bound V^ 0 _ h =H-h+1 improves scaled mean reward from 9.53% ± 11.04 to 47.36% ± 16.60"
+    },
+    {
+     "statement": "The backward pass alone provides substantial improvement, particularly in the chain environment, by eliminating the propagation of stale value estimates.",
+     "quote": "the backward pass property alone improves the scaled reward of RandomizedQ from 9.53% ± 11.04 to 21.55% ± 15.97 and 21.76% ± 1.11 to 43.93% ± 1.94"
+    },
+    {
+     "statement": "The update-timing modification has asymmetric impact: it helps greatly in the BDCL environment where stale estimates are costly due to the absorbing sink state, but not in the chain environment.",
+     "quote": "The asymmetry between environments is explained by their structure. In BDCL, stale value estimates are particularly costly because a single suboptimal action irreversibly transitions the agent to the absorbing sink state"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The chain MDP experiment uses only 5 simulation seeds, which is a small number for reporting reliable confidence intervals and comparing algorithms.",
+     "quote": "In the chain MDP, we compute 5 simulation seeds of episode length H=50, horizon T=60,000, and S =20 states",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper does not compare against standard tabular Q-learning or any other baseline RL algorithm, making it difficult to assess whether the improvements over RandomizedQ translate to practical competitiveness against simpler methods.",
+     "quote": "RandomizedQ provides a natural baseline for isolating the practical costs of theoretically conservative mechanisms",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The authors acknowledge that they have not formally proved that their modifications preserve the regret bounds of RandomizedQ, leaving the theoretical guarantees unverified.",
+     "quote": "Moving forward, we would like to formally prove that RandomizedQ’s regret bounds are preserved under these modifications",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The evaluation is limited to two small synthetic MDPs with known structure; the paper does not test on more complex or realistic environments, which limits the generality of the conclusions about faster learning.",
+     "quote": "We empirically evaluate the concept of faster learning rates across Bidirectional Diabolical Combination Lock (BDCL) , and a chain MDP",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": "Periodic Q-Learning",
+   "year": "2020",
+   "key": "lee2020periodic",
+   "approach": "The paper addresses finding an ε-optimal policy for infinite-horizon discounted Markov decision processes (DMDPs) in the tabular setting (discrete finite state and action spaces). The method, called Periodic Q-Learning (PQ-learning), maintains two separate Q-value estimates: an online estimate and a target estimate. At each outer iteration k, the online estimate is updated via the standard Q-learning update rule while the target estimate is frozen. After N_k steps of standard Q-learning updates (where N_k can vary across iterations), the target estimate is synchronized with the online estimate. When N_k=1 for all k, the algorithm reduces to standard Q-learning. The authors view each outer iteration as approximately solving a mean-squared Bellman error minimization subproblem through stochastic gradient descent. They prove finite-time convergence results by leveraging the contraction property of the Bellman operator and standard SGD convergence analysis. Specifically, they derive that the number of samples needed to achieve an ε-optimal Q-function scales as O(S³A³ε⁻²(1-γ)⁴) under uniform sampling, and O(S³A³ε⁻²(1-γ)⁶) for an ε-optimal policy. They also show that with non-uniform sampling, the complexity degrades by a factor involving the ratio of the maximum to minimum state-action distribution probabilities cubed.",
+   "evaluated_on": "This is a purely theoretical paper with no empirical experiments. The analysis is evaluated on abstract tabular DMDPs with finite state space S and action space A, under a generative sampling model. Comparisons are made to existing theoretical complexity bounds for standard Q-learning, phased Q-learning, delayed Q-learning, and other tabular Q-learning variants, based on their known sample complexity results from prior literature. The paper provides no experimental results on any specific game or MDP instance, and no simulations are reported.",
+   "findings": [
+    {
+     "statement": "PQ-learning achieves a finite-time sample complexity bound that is significantly better than standard Q-learning in terms of dependence on the sizes of state and action spaces.",
+     "quote": "On the theory side, the sample complexity (also run-time complexity) of PQ-learning greatly improves that of the standard Q-learning, in terms of the dependence on the sizes of state and action spaces"
+    },
+    {
+     "statement": "The key theoretical insight is that PQ-learning can be interpreted as solving a sequence of mean-squared Bellman error minimization subproblems via stochastic gradient descent, which enables a simpler convergence analysis than standard Q-learning.",
+     "quote": "Our analysis hinges on a key observation that PQ-learning can be viewed as solving a sequence of mean-squared Bellman error minimization subproblems through the stochastic gradient descent routine"
+    },
+    {
+     "statement": "The sample complexity of PQ-learning for finding an ε-optimal policy is optimal in terms of dependence on the discount factor gap, but suboptimal in terms of state and action space sizes compared to known lower bounds.",
+     "quote": "Hence, PQ-learning is optimal in terms of dependence on , but not in the dependence on S , A and the factor 1"
+    },
+    {
+     "statement": "When the state-action distribution is uniform, the algorithm achieves its best sample complexity, which scales as the product of the cube of state space size, cube of action space size, and polynomial factors of ε and the discount factor.",
+     "quote": "Accordingly, the sample complexity becomes O ( S ^ 3 A ^ 3 ^ 2 (1- )^ 4"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper assumes i.i.d. sampling from a fixed state-action distribution, which is a strong and unrealistic assumption for practical reinforcement learning where samples typically come from trajectories.",
+     "quote": "For simplicity, throughout, we assume that we have access to a sequence of i.i.d. random variables (s_ k ,a_ k ) _ k=0 ^ from a fixed underlying probability distribution",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The analysis is restricted to the tabular setting only, and extension to function approximation (including neural networks) is left for future work, limiting applicability to large or continuous state spaces.",
+     "quote": "while the current paper only focuses on the tabular setting, PQ-learning can be extended to incorporate linear function approximation or neural network approximation",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The sample complexity bounds are suboptimal compared to known lower bounds for tabular DMDPs, indicating room for improvement in the algorithm's theoretical guarantees.",
+     "quote": "PQ-learning is optimal in terms of dependence on , but not in the dependence on S , A and the factor 1",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "Finite Horizon Q-learning: Stability, Convergence, Simulations and an application on Smart Grids",
+   "year": "2021",
+   "key": "vp2021finite",
+   "approach": "The paper addresses Q-learning in finite horizon Markov Decision Processes (MDPs), where the number of stages N is finite and transition probabilities and rewards may vary across stages. The authors formulate a Finite Horizon Q-learning algorithm that extends the classical infinite-horizon Q-learning update to maintain separate Q-value tables for each stage n (from 0 to N-1) plus terminal stage N. The update rule proceeds backwards: at the terminal stage N, Q-values are initialised to terminal costs; at each preceding stage, the Q-value update uses the single-stage cost plus the minimum (for cost minimisation) of the next-stage Q-values over feasible actions, with a step-size a(m) = 1/(m+1)^{1/10}. The algorithm learns from sample tuples (state, action, reward, next state) without requiring knowledge of transition probabilities. The authors provide a full proof of stability and convergence of the iterates to optimal Q-values using the O.D.E. method from stochastic approximation theory (Borkar and Meyn conditions), verifying Lipschitz continuity of the mean-field ODE, the martingale-difference property of the noise, and the standard step-size conditions. They demonstrate the algorithm on random MDPs of varying sizes (combinations of stages, states, actions), measuring the error between learned Q-values and those obtained by dynamic programming (which has full model access), and also apply it to a smart-grid energy management problem, formulating battery/demand decisions as a f",
+   "evaluated_on": "Random MDPs with four settings of (N, S, A): (10,5,5), (10,20,10), (20,20,10), (20,50,10). The error metric is the norm difference between Q-values from the finite-horizon Q-learning algorithm and those from finite-horizon dynamic programming (which requires full transition probability knowledge). For the smart-grid application, three settings are tested with and without renewable energy, comparing average cost against two baseline heuristics ('fill demand' and 'fill battery'). No number of repetitions is reported for the experiments; convergence is measured by a tolerance threshold of 0.05 on the change in Q-values between iterations.",
+   "findings": [
+    {
+     "statement": "The finite horizon Q-learning algorithm converges to Q-values close to those obtained by dynamic programming with full model information, with error diminishing as iterations increase.",
+     "quote": "the error in each case diminishes as the number of iterates increases, (b) the value function as obtained from the Finite Horizon Q-learning algorithm closely resembles the value function obtained using the DP algorithm"
+    },
+    {
+     "statement": "Optimal policies are stage-dependent (non-stationary), confirming that stationary policies optimal for infinite-horizon problems are generally suboptimal in finite-horizon settings.",
+     "quote": "the plot of the policy function at different stages indicates that in general the best actions for the various states are quite different"
+    },
+    {
+     "statement": "In the smart-grid application, finite horizon Q-learning significantly outperforms both heuristic baseline algorithms in average cost, with and without renewable energy.",
+     "quote": "We can see that Finite Horizon Q-learning outperforms baseline algorithms significantly"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The experiments use only randomly generated MDPs and a stylised smart-grid model; there is no evaluation on a realistic game or benchmark problem such as tic-tac-toe or other canonical finite-horizon tasks.",
+     "quote": "We implemented our Finite Horizon Q-learning algorithm on the setting of random MDPs for different combinations of the following triplet (N, S , A ) of number of stages, number of states and number of actions",
+     "said_by": "reader"
+    },
+    {
+     "statement": "No repetitions or variance estimates are reported for the experimental results, making it unclear how stable the convergence and error measurements are across different random initialisations.",
+     "quote": "Table 1 summarizes the performance in terms of the Error metric and the number of iterations needed in each of the four settings",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The smart-grid baselines are simple deterministic heuristics rather than learned policies, so the comparison may overstate the advantage of the finite-horizon Q-learning approach.",
+     "quote": "fill demand\" algorithm: u1 : max(d-b, 0) u2 : min(d, b) \"fill battery\" algorithm: u1: d + (maximum battery - b) u2 : min(d,b",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Hidden Markov Model Estimation-Based Q-learning for Partially Observable Markov Decision Process",
+   "year": "2018",
+   "key": "yoon2018hidden",
+   "approach": "The paper addresses reinforcement learning in partially observable Markov decision processes (POMDPs) where the agent cannot directly observe the full state. The core idea is to treat the controlled POMDP — excited by a fixed behavior policy — as a Hidden Markov Model (HMM) and apply recursive maximum-likelihood estimation to simultaneously learn the POMDP parameters and the optimal Q-function. The algorithm proceeds in three interleaved recursive steps at each time step: (a) HMM parameter estimation via stochastic gradient ascent on the conditional log-likelihood, using softmax parameterization of transition and observation matrices; (b) state transition model estimation using the Bayesian state belief (predicted from the HMM filter) as a surrogate for true state counts; (c) Q-function update using a modified Bellman update where the estimated state transition probabilities (computed from the belief filter and Bayes rule) replace the true transition probabilities. For decision-making after parameter convergence, a Bayesian state belief filter maintains a belief distribution over hidden states given the observation history, and the agent selects the action maximizing the expected Q-value under that belief. Convergence is proven using stochastic approximation theory: the HMM parameter iterate converges to stationary points of the log-likelihood, and the Q-function iterate converges in distribution to the unique solution of a weighted Bellman optimality equation.",
+   "evaluated_on": "A single synthetic POMDP example with 4 hidden states and 2 observations, discount factor 0.95. The method is compared against standard Q-learning with full state observation (oracle) and standard Q-learning with partial observation (ignoring POMDP structure). Evaluation measures are the mean of the Q-function over states and actions, and mean cumulative reward over 100 test episodes of 500 steps each. The number of repetitions for each configuration is not explicitly stated beyond the single numerical example; only one POMDP configuration is tested. No standard benchmark datasets or multiple random seeds are reported.",
+   "findings": [
+    {
+     "statement": "The proposed method outperforms naive Q-learning that ignores the partial observability, in terms of mean cumulative reward during testing.",
+     "quote": "Figure 4 shows that the proposed HMM Q-learning performs better than the Q-learning with partial observation"
+    },
+    {
+     "statement": "The algorithm is fully recursive and online, requiring no replay buffer, unlike other POMDP algorithms.",
+     "quote": "The proposed algorithm is recursive, i.e. only the current sample is used so that there is no need for replay buffer"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The evaluation is limited to a single small synthetic POMDP example (4 states, 2 observations), which constrains the generality of the empirical claims.",
+     "quote": "we implement the HMM Q-learning for a finite state POMDP example, where 4 hidden states are observed through 2 observations",
+     "said_by": "authors"
+    },
+    {
+     "statement": "No standard benchmark environments or statistical tests (confidence intervals, multiple seeds) are reported, making it difficult to assess the reliability and reproducibility of the results.",
+     "quote": "Each test comprises 100 episodes of running the POMDP with the policy",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Q-Learning under Finite Model Uncertainty",
+   "year": "2024",
+   "key": "sester2024qlearning",
+   "approach": "The paper addresses robust Q-learning in Markov decision processes where transition probabilities are uncertain and described by a finite ambiguity set of candidate transition kernels, rather than a divergence or Wasserstein ball around a reference model. The setting is a finite state space and finite action space with an infinite time horizon and discounted rewards. The robust optimal Q-function is defined as the worst-case value over all candidate models at each state-action pair, and a robust Bellman equation is established via rectangularity of the (s,a)-structured ambiguity set. The proposed Algorithm 1 is a simulation-based robust Q-learning procedure: at each iteration, it selects a state-action pair via a behavior policy (e.g., epsilon-greedy), determines the worst-case candidate model from past observations (minimizing the empirical reward-continuation value), draws fresh successor states and observed rewards from all candidate simulators, and performs a standard Q-update using the selected worst-case model's observation. The algorithm requires no explicit knowledge of transition probabilities or the reward function—only generative access to simulators. Visit-dependent learning rates of the form gamma_t = (1+n)^(-alpha) with alpha in (0.5,1) are used. The paper proves almost sure convergence of the learned Q-function to the robust optimum (Theorem 3.1) and derives a time-uniform high-probability error certificate (Theorem 3.7) that separates an observable empirical B",
+   "evaluated_on": "Three numerical experiments: (1) a coin-toss game with state space of size 11 (sum of 10 binary coins) and 3 actions, comparing finite-ambiguity and Wasserstein-ball policies via robust value iteration as reference, with 5 seeds and 10^6 iterations; (2) a three-state MDP (safe vs. risky action) with 2 candidate kernels, evaluating mean robust policy regret over 200,000 independent repetitions against empirical robust planning and other estimators at 9 sampling budgets; (3) a portfolio allocation problem with 7 real stocks (NVDA, AAPL, MSFT, AMZN, GOOGL, AVGO, JPM) using historical return signs from 2010-2025, 4 candidate kernels built from training-period subperiods, evaluated on three out-of-sample test periods with 5 seeds and 10^6 updates. Baselines include robust value iteration (reference), non-robust Q-learning, empirical robust planning, sample-split planning, pooled nominal planning, and buy-and-hold (portfolio). Measures include supremum-norm Q-error, expected reward per step, and mean robust policy regret. The paper does not report confidence intervals for the portfolio results beyond standard deviations across 5 seeds.",
+   "findings": [
+    {
+     "statement": "The proposed robust Q-learning algorithm converges almost surely to the robust optimal Q-function, and in the coin-toss experiments the greedy policies from Q-learning agree with the reference robust value iteration policy at all states across all runs.",
+     "quote": "The greedy policies agree with the reference policy at all states in all 30 runs"
+    },
+    {
+     "statement": "Finite ambiguity sets produce different and sometimes less conservative policies than Wasserstein balls, because the latter include distributions outside the convex hull of the specified candidates, leading to overly cautious behavior such as universal abstention.",
+     "quote": "For the larger ball P ^ 4 , abstention is optimal at every state and the robust value is zero"
+    },
+    {
+     "statement": "No single policy is uniformly best across all test distributions; the choice of ambiguity set determines which scenarios are protected against and which are not.",
+     "quote": "These differences are caused by the additional transition laws in the Wasserstein balls, including laws outside the convex hull of the finite candidate sets"
+    },
+    {
+     "statement": "In the portfolio example, the robust policy yields a smaller average loss than single-model policies during the stress period but gives up most gains in later periods, and the zero-position benchmark outperforms it overall.",
+     "quote": "Its average reward remains slightly negative in all three periods, and the zero-position benchmark performs better"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The numerical experiments are confined to very small state spaces (11 states in the coin toss, 3 states in the three-state example) and do not demonstrate the algorithm on larger or more complex environments where its advantages would be most relevant.",
+     "quote": "Thus enumeration is practical for small candidate sets, but its cost grows with the number of models and states",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The portfolio experiment uses only 5 seeds and a directional sign-based reward rather than actual monetary returns, which limits the practical interpretation of the results.",
+     "quote": "the sign-based reward is a directional score and does not measure monetary investment returns",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The theoretical guarantees require generative access to all candidate simulators at every state-action pair, which is a strong assumption not satisfied in typical online reinforcement learning settings where only one environment is available.",
+     "quote": "Observations from a single unknown environment alone do not provide the required access to all candidate models",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The computational cost of the algorithm scales linearly with the number of candidate models and quadratically with the state space, making it impractical for large ambiguity sets or large state spaces without approximation.",
+     "quote": "The transition tables require O(N X ^ 2 A ) storage. The reward sums require only O(N X A ) additional storage",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  },
+  {
+   "title": "Real-Time Reinforcement Learning of Constrained Markov Decision Processes with Weak Derivatives",
+   "year": "2011",
+   "key": "krishnamurthy2011realtime",
+   "approach": "The paper addresses adaptive control of constrained, average-cost, finite-state Markov Decision Processes where transition probabilities are unknown and possibly time-varying. The method proceeds in several steps: (1) The randomized policy is parameterized using spherical coordinates, mapping action probabilities to angles on a unit hypersphere, which automatically enforces feasibility (probabilities sum to one and are non-negative) without explicit constraints. (2) A novel gradient estimator based on weak (measure-valued) derivatives is developed, using the concept of 'frozen phantoms'—parallel systems whose trajectories are extracted from past observations of the nominal process via a cut-and-paste technique, avoiding the need for explicit knowledge of transition probabilities or off-line simulations. (3) The frozen phantom gradient estimator is embedded into stochastic approximation algorithms with constant step size: a primal-dual algorithm with a penalty function, and an augmented Lagrangian (multiplier) algorithm, to handle the MDP constraints. (4) Convergence of the stochastic algorithms is established via weak convergence to the solutions of limiting ODEs, using ordinary differential equation methods from stochastic approximation theory. A 'fast frozen phantom' variant is introduced for small batch sizes to enable tracking of time-varying MDPs.",
+   "evaluated_on": "Numerical examples on small constrained MDPs: a 2-state, 3-action MDP for gradient estimation comparison (Section 5.2), a 2-state time-varying constrained MDP for the stochastic adaptive controller (Section 6.3), and a wireless transmission scheduling case study. The gradient estimator is compared against the score function method and Doeblin phantom method. Measures include variance of gradient estimates, CPU time, and tracking of optimal policy over time. Batch sizes tested are N=5, 10, 100, 1000, 10000. The number of batches for confidence interval estimation is 100 for frozen phantoms and 10,000 for the score function method. No standard benchmark environments (e.g., gridworlds, games) are used.",
+   "findings": [
+    {
+     "statement": "The weak derivative (frozen phantom) gradient estimator has variance of order O(1) with respect to sample size, while the score function estimator has variance growing as O(N), making the former orders of magnitude more efficient.",
+     "quote": "Notice that even with substantially larger batch sizes and number of batches (and hence computational time), the variance of the score function estimator is orders of magnitude larger than the frozen phantom estimator"
+    },
+    {
+     "statement": "The stochastic gradient algorithms with constant step size can track the optimal policy of a time-varying constrained MDP, rapidly adapting when the underlying transition probabilities change, though with a trade-off between bias and tracking speed controlled by the smoothing parameter.",
+     "quote": "it takes only around 100 batches (1000 time points) for the algorithm to rapidly approaches the optimal policy"
+    },
+    {
+     "statement": "The frozen phantom method requires no explicit knowledge of the transition probabilities and approximately half the CPU time of the Doeblin phantom approach, while achieving comparable variance.",
+     "quote": "the frozen phantom implementation not only is robust (thus more appropriate when the underlying parameters are unknown) but also more efficient; the CPU time is about half of that using Doeblin phantoms, yet their variances are comparable"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The numerical experiments are limited to very small MDPs (2 states) for gradient comparison and do not demonstrate scalability to larger state spaces or practical game-playing environments.",
+     "quote": "We simulated the following MDP: S= 1,2 (2 states), d(i)+1=3 (3 actions",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The paper was originally written in 2004 and does not engage with the extensive reinforcement learning literature that has developed since, including deep reinforcement learning or modern policy optimization methods.",
+     "quote": "This paper was originally written in 2004. One reason we are putting this on arxiv now is that the score function gradient estimator continues to be used",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The tracking ability of the algorithm is demonstrated only for a single jump change in transition probabilities at one time point, not for continuously varying dynamics that would be more representative of real adaptive control problems.",
+     "quote": "For time between 4000 and 12000 the transition probabilities are",
+     "said_by": "reader"
+    },
+    {
+     "statement": "No comparison is made against Q-learning or other value-based reinforcement learning methods, despite the paper positioning itself relative to neuro-dynamic programming, making it difficult to assess the practical advantage of the proposed policy gradient approach over simpler alternatives.",
+     "quote": "Neurodynamic programming methods such as Q-learning and temporal difference methods are also examples of simulation based implicit methods",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Wpływ inicjalizacji wartości i strategii eksploracji na zbieżność Q-Learningu w kółko i krzyżyk",
+   "builds_on": "miskaladinc2026reversedq",
+   "gap": "Paper miskaladinc2026reversedq identyfikuje initialization as the single most impactful factor for faster Q-learning (improving scaled reward from 9.53% to 47.36% with tighter init alone), yet never tests on an actual game or compared against standard tabular Q-learning. The standard tabular Q-learn",
+   "proposal": "Implement standard tabular Q-learning on tic-tac-toe (agent as player X, random opponent) with systematic comparison across: (1) initialization values Q₀ ∈ {0, optimistic (e.g. +10), tighter bound derived from game depth}; (2) exploration ε schedules (constant ε ∈ {0.05, 0.1, 0.2}, linearly decaying",
+   "hypothesis": "Optimistic or depth-based initialization accelerates convergence compared to zero-init, and decaying ε-greedy outperforms constant ε, such that the best Q-learning configuration achieves ≥ 90% win rate against random after a fixed training budget, substantially above the ~33% expected of a random-gr",
+   "metric": "Win rate against random opponent (fraction of episodes won by the learned agent) evaluated over 1000 test episodes per configuration",
+   "metric_source": "computed"
+  },
+  {
+   "title": "Porównanie standardowego Q-Learningu z wariantembackwardQ-Learning na grze w kółko i krzyżyk",
+   "builds_on": "miskaladinc2026reversedq",
+   "gap": "miskaladinc2026reversedq shows that a backward pass through episodes (updating Q-values from terminal step to initial step) significantly improves learning speed, especially in absorbing-sink environments (BDCL). Tic-tac-toe has a similar structure — terminal states (win/loss/draw) are absorbing — y",
+   "proposal": "Implement standard forward tabular Q-learning and a backward-pass variant (after each episode, update Q-values from the last time-step to the first, propagating terminal rewards backwards) on tic-tac-toe against a random opponent. Both use the same ε-greedy exploration and learning rate. Run both ov",
+   "hypothesis": "The backward-pass variant converges in fewer training episodes than forward Q-learning, reaching a comparable or higher win rate within the same budget, due to immediate terminal-reward propagation in the short finite-horizon game.",
+   "metric": "Win rate against random opponent (fraction of episodes won), measured as a function of training episodes (learning curve) and at a fixed budget",
+   "metric_source": "computed"
+  },
+  {
+   "title": "Analiza wrażliwości Q-Learningu na hiperyparametry w skończonym MDP z wykorzystaniem krzywych uczenia i testów statystycznych",
+   "builds_on": "none: no paper provides a reproducible empirical baseline on tic-tac-toe; the baseline is a standard zero-init ε-greedy tabular Q-learning agent",
+   "gap": "None of the surveyed papers (miskaladinc2026reversedq, lee2020periodic, vp2021finite, sester2024qlearning) report proper statistical analysis: lee2020periodic is purely theoretical, miskaladinc2026reversedq uses only 5–20 seeds with wide CIs, vp2021finite reports no repetitions or variance, and sest",
+   "proposal": "Run a systematic hyperparameter sensitivity analysis on tabular Q-learning for tic-tac-toe: vary α, ε, γ, initialization, and training length. For each configuration run ≥ 25 independent seeds. Use learning curves (win rate vs. episodes) and final performance (win/draw/loss distribution) as outputs.",
+   "hypothesis": "There exists a broad plateau of (α, ε) combinations that reliably achieve ≥ 80% win rate, while extreme values (α too large, ε too small or too large) lead to unstable or poor performance, and the choice of γ has minimal impact for a short-horizon game.",
+   "metric": "Win rate against random opponent over 1000 test episodes, aggregated across seeds with 95% bootstrap confidence intervals",
+   "metric_source": "computed"
+  }
+ ],
+ "direction": {
+  "title": "Wpływ inicjalizacji wartości i strategii eksploracji na zbieżność Q-Learningu w kółko i krzyżyk",
+  "builds_on": "miskaladinc2026reversedq",
+  "gap": "Paper miskaladinc2026reversedq identyfikuje initialization as the single most impactful factor for faster Q-learning (improving scaled reward from 9.53% to 47.36% with tighter init alone), yet never tests on an actual game or compared against standard tabular Q-learning. The standard tabular Q-learn",
+  "proposal": "Implement standard tabular Q-learning on tic-tac-toe (agent as player X, random opponent) with systematic comparison across: (1) initialization values Q₀ ∈ {0, optimistic (e.g. +10), tighter bound derived from game depth}; (2) exploration ε schedules (constant ε ∈ {0.05, 0.1, 0.2}, linearly decaying",
+  "hypothesis": "Optimistic or depth-based initialization accelerates convergence compared to zero-init, and decaying ε-greedy outperforms constant ε, such that the best Q-learning configuration achieves ≥ 90% win rate against random after a fixed training budget, substantially above the ~33% expected of a random-gr",
+  "metric": "Win rate against random opponent (fraction of episodes won by the learned agent) evaluated over 1000 test episodes per configuration",
+  "metric_source": "computed"
+ },
+ "disagreements": []
+}
