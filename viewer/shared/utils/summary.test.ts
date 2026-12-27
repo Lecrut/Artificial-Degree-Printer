@@ -46,3 +46,10 @@ describe('workSeconds', () => {
     expect(summarizeRun('01', [at('RUN_START', 0), at('RUN_PAUSED', 10), at('RUN_RESUMED', 600)]).durationSeconds).toBe(600)
   })
 })
+
+describe('parallel', () => {
+  test('the agents at once come from the tasks written ahead, 1 without them', () => {
+    expect(summarizeRun('01_a', [at('TASK_START', 0)]).parallel).toBe(1)
+    expect(summarizeRun('01_a', [at('TASK_START', 0), { ...at('TASKS_WRITTEN_AHEAD', 1), limit: 3 }]).parallel).toBe(3)
+  })
+})

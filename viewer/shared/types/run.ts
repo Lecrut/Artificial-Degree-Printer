@@ -33,6 +33,8 @@ export interface TaskSummary {
   rejectedWrites: number
   planVersions: number
   replans: number
+  /** The agents that worked at once (`--parallel`), as far as the log tells; absent in older snapshots. */
+  parallel?: number
 }
 
 export interface CommitSummary {

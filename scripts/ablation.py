@@ -1,4 +1,5 @@
-"""The ablation study (`main.py --ablation`): one row per run, then the median of every task and variant.
+"""The ablation study (`main.py --ablation`): one row per run, then the median of every task, variant
+and number of agents at once (`--parallel`).
 
 Measured alike for every variant and not by the harness's own verdict alone: tokens from the call logs, the tests run
 again, and the decimal numbers of the thesis found in neither the results nor the code. Unfinished runs are shown and
@@ -15,6 +16,7 @@ import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from statistics import median
 from typing import Any
@@ -26,7 +28,7 @@ from adk.core.resources import read_events, resources_of  # noqa: E402
 VARIANTS = ("none", "h", "evo", "h-evo")
 RUN = re.compile(r"(\d{2}_\w+?)__(none|h|evo|h-evo)_r(\d+)")
 DECIMAL = re.compile(r"(?<![\w.,])\d+[.,]\d+(?![\w]|[.,]\d)")
-MEASURES = ("tokeny", "wywołania", "min", "oblane weryfikacje", "zweryfikowane %", "słowa", "liczby bez źródła %", "testy oblane")
+MEASURES = ("tokeny", "wywołania", "min modelu", "min zegara", "oblane weryfikacje", "zweryfikowane %", "słowa", "liczby bez źródła %", "testy oblane")
 
 
 def failed_tests(code: Path) -> int | None:
@@ -61,6 +63,17 @@ def _vertices(h: dict[str, Any]) -> list[dict[str, Any]]:
     return list(found.values()) if isinstance(found, dict) else found
 
 
+def agents_at_once(events: list[dict[str, Any]]) -> int:
+    """The run's `--parallel`, known from the tasks written ahead; a run that wrote none ahead ran as with 1."""
+    return next((int(e.get("limit") or 1) for e in reversed(events) if e.get("event") == "TASKS_WRITTEN_AHEAD"), 1)
+
+
+def clock_minutes(events: list[dict[str, Any]]) -> float | None:
+    """From the first event to the last: calls side by side shorten this, not the sum of the model's time."""
+    times = [datetime.fromisoformat(e["ts"]) for e in events if e.get("ts")]
+    return round((times[-1] - times[0]).total_seconds() / 60, 1) if times else None
+
+
 def card(run: Path) -> dict[str, Any]:
     task, variant, repeat = RUN.fullmatch(run.name).groups()
     events = read_events(run / "logs" / "events.jsonl")
@@ -71,11 +84,12 @@ def card(run: Path) -> dict[str, Any]:
     sources = "\n".join([_read(run / "results" / "results.csv"), *(_read(p) for p in code.rglob("*.py") if not p.name.startswith("test_"))])
     text = _read(run / "thesis" / "thesis.compiled.md")
     return {
-        "task": task, "variant": variant, "repeat": int(repeat),
+        "task": task, "variant": variant, "repeat": int(repeat), "agents": agents_at_once(events),
         "code": next((e.get("code") for e in events if e.get("event") == "ABLATION"), None),
         "status": next((str(e.get("status")) for e in reversed(events) if e.get("event") == "RUN_END"), "NIEDOKOŃCZONY"),
         "pdf": (run / "thesis" / "thesis.pdf").is_file(),
-        "tokeny": total["total_tokens"], "wywołania": total["calls"], "min": round(total["model_s"] / 60, 1),
+        "tokeny": total["total_tokens"], "wywołania": total["calls"], "min modelu": round(total["model_s"] / 60, 1),
+        "min zegara": clock_minutes(events),
         "oblane weryfikacje": sum(e.get("event") == "VERDICT" and e.get("status") == "FAIL" for e in events),
         "zweryfikowane %": round(100 * sum(s == "verified" for s in states) / len(states)) if states else None,
         "słowa": len(text.split()), "liczby bez źródła %": untraceable(text, sources),
@@ -94,22 +108,22 @@ def main() -> None:
     if not runs:
         raise SystemExit(f"{folder}: brak przebiegów badania (<zadanie>__<wariant>_r<n>)")
     with ThreadPoolExecutor(8) as pool:
-        cards = sorted(pool.map(card, runs), key=lambda c: (c["task"], VARIANTS.index(c["variant"]), c["repeat"]))
+        cards = sorted(pool.map(card, runs), key=lambda c: (c["task"], VARIANTS.index(c["variant"]), c["agents"], c["repeat"]))
     if len(versions := {c["code"] for c in cards}) > 1:
         print(f"UWAGA: przebiegi na różnych wersjach kodu ({', '.join(map(str, versions))}), nie porównuj ich ze sobą.\n")
-    head = ["zadanie", "wariant", "nr", "status", "PDF", *MEASURES]
+    head = ["zadanie", "wariant", "agenci", "nr", "status", "PDF", *MEASURES]
     print(_row(head) + "\n|" + "---|" * len(head))
     for c in cards:
-        print(_row([c["task"], c["variant"], c["repeat"], c["status"], "tak" if c["pdf"] else "nie", *(c[m] for m in MEASURES)]))
+        print(_row([c["task"], c["variant"], c["agents"], c["repeat"], c["status"], "tak" if c["pdf"] else "nie", *(c[m] for m in MEASURES)]))
     print("\nMediany (tylko przebiegi COMPLETED i COMPLETED_WITH_GAPS):\n")
-    head = ["zadanie", "wariant", "przebiegi", "z PDF", *MEASURES]
+    head = ["zadanie", "wariant", "agenci", "przebiegi", "z PDF", *MEASURES]
     print(_row(head) + "\n|" + "---|" * len(head))
     for task in sorted({c["task"] for c in cards}):
-        for variant in VARIANTS:
-            done = [c for c in cards if (c["task"], c["variant"]) == (task, variant) and c["status"].startswith("COMPLETED")]
+        for variant, agents in sorted({(c["variant"], c["agents"]) for c in cards}, key=lambda k: (VARIANTS.index(k[0]), k[1])):
+            done = [c for c in cards if (c["task"], c["variant"], c["agents"]) == (task, variant, agents) and c["status"].startswith("COMPLETED")]
             if done:
                 values = [[c[m] for c in done if c[m] is not None] for m in MEASURES]
-                print(_row([task, variant, len(done), sum(c["pdf"] for c in done), *(median(v) if v else None for v in values)]))
+                print(_row([task, variant, agents, len(done), sum(c["pdf"] for c in done), *(median(v) if v else None for v in values)]))
 
 
 if __name__ == "__main__":
