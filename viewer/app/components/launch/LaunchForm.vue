@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { mdiAccountQuestionOutline, mdiFileDocumentEditOutline, mdiFlask, mdiSelectAll } from '@mdi/js'
+import { mdiFileDocumentEditOutline, mdiFlask } from '@mdi/js'
 import type { OwnThesis } from '#shared/types/experiment'
-import type { LaunchRequest } from '#shared/types/live'
+import type { LaunchRequest, LaunchTask } from '#shared/types/live'
 import { LAUNCH_TASKS } from '#shared/utils/launch'
 import { labels } from '~/utils/labels'
 
@@ -16,9 +16,13 @@ const modes = [
   { value: false, label: labels.experiment.modeBenchmark, icon: mdiFlask, color: 'primary' },
   { value: true, label: labels.experiment.modeOwn, icon: mdiFileDocumentEditOutline, color: 'secondary' },
 ] as const
-const tasks = Object.entries(labels.launch.tasks).map(([value, title]) => ({ value, title }))
+const tasks = Object.entries(labels.launch.tasks).map(([value, label]) => {
+  const [note, title = ''] = label.split(' · ')
+  return { value: value as LaunchTask, title, note }
+})
 const { items: providers } = useProviders()
 const templates = [{ value: null, title: labels.launch.autoTemplate }, { value: 'thesis_plodz', title: 'thesis_plodz' }, { value: 'paper_ieee', title: 'paper_ieee' }]
+const askHuman = computed({ get: () => request.value.askHuman ?? false, set: (on: boolean) => (request.value.askHuman = on) })
 const allSelected = computed(() => request.value.tasks.length === LAUNCH_TASKS.length)
 </script>
 
@@ -28,24 +32,22 @@ const allSelected = computed(() => request.value.tasks.length === LAUNCH_TASKS.l
     <template v-if="!own">
       <div class="d-flex align-center ga-2">
         <span class="text-body-2 text-medium-emphasis me-auto">{{ labels.launch.task }}</span>
-        <v-btn :prepend-icon="mdiSelectAll" :variant="allSelected ? 'flat' : 'tonal'" color="primary" size="small" @click="request.tasks = [...LAUNCH_TASKS]">
-          {{ labels.launch.allTasks }}
-        </v-btn>
+        <v-btn
+          variant="text" color="primary" size="small" :text="allSelected ? labels.launch.noTasks : labels.launch.allTasks"
+          @click="request.tasks = allSelected ? [] : [...LAUNCH_TASKS]"
+        />
       </div>
-      <v-chip-group v-model="request.tasks" multiple filter column color="primary">
-        <v-chip v-for="task in tasks" :key="task.value" :value="task.value" :text="task.title" />
-      </v-chip-group>
+      <LaunchChoiceList v-model="request.tasks" :title="labels.launch.task" :items="tasks" />
     </template>
   </CommonFormSection>
   <LaunchOwnThesisFields v-if="own" v-model="thesis" @examples="emit('examples')" />
+  <CommonFormSection v-if="!own" :title="s.study">
+    <LaunchAblationFields v-model="request" />
+  </CommonFormSection>
   <CommonFormSection :title="s.settings">
     <v-select v-model="request.provider" :items="providers" :label="labels.launch.provider" hide-details />
     <v-select v-if="!own" v-model="request.template" :items="templates" :label="labels.launch.template" hide-details />
     <LaunchParallelSlider v-model="request.parallel" />
-    <LaunchAblationFields v-if="!own" v-model="request" />
-    <v-checkbox
-      v-if="own || !request.ablations?.length" v-model="request.askHuman" color="primary" :true-icon="mdiAccountQuestionOutline" :label="labels.experiment.askHuman"
-      :hint="labels.experiment.askHumanHint" persistent-hint
-    />
+    <LaunchSwitchField v-if="own || !request.ablations?.length" v-model="askHuman" :title="labels.experiment.askHuman" :hint="labels.experiment.askHumanHint" />
   </CommonFormSection>
 </template>

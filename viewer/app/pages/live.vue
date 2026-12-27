@@ -51,9 +51,13 @@ function showCalls(next: CallsFocus) {
   <div class="d-flex flex-column ga-6">
     <CommonPageHeader :icon="mdiPulse" :title="labels.live.title" :subtitle="labels.live.subtitle">
       <template #actions>
-        <v-btn-toggle v-model="side" color="primary" variant="tonal" divided>
-          <v-btn v-for="s in sides" :key="s.value" :value="s.value" :prepend-icon="s.icon" :text="s.text" />
-        </v-btn-toggle>
+        <v-sheet color="surface" rounded="pill" border class="d-flex ga-1 pa-1">
+          <v-btn
+            v-for="s in sides" :key="s.value" :prepend-icon="s.icon" :text="s.text" :aria-pressed="side === s.value"
+            :variant="side === s.value ? 'flat' : 'text'" :color="side === s.value ? 'primary' : undefined"
+            @click="side = side === s.value ? null : s.value"
+          />
+        </v-sheet>
       </template>
     </CommonPageHeader>
     <LiveMachineCard v-if="cloud" />

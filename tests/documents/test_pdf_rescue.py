@@ -112,3 +112,13 @@ def test_only_the_figures_the_run_has_drawn_are_held_to_their_format(tmp_path: P
         (tmp_path / "figures" / name).write_bytes(content)
     os.utime(tmp_path / "figures" / "old.png", (1000, 1000))
     assert broken_figures(tmp_path, since=2000) == ["figures/new.pdf"]
+
+
+def test_a_warning_of_the_engine_is_no_error():
+    """27.12: `Overfull \\hbox` stood before the real error and took a sound chapter out of the PDF."""
+    log = (
+        "warning: thesis.compiled.tex:303: Overfull \\hbox (0.30135pt too wide) in paragraph at lines 302--303\n"
+        "error: thesis.compiled.tex:434: Missing \\endcsname inserted\n"
+    )
+    assert first_error(log, "thesis.compiled.tex") == (434, "Missing \\endcsname inserted")
+    assert first_error(log.splitlines()[0], "thesis.compiled.tex") is None

@@ -182,7 +182,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
             missing += _declared_methods_not_measured((blueprint_now if isinstance(blueprint_now, dict) else {}).get("hypothesis"), self.workspace_dir)
             missing += _levels_not_measured(h, self.workspace_dir)  # every planned level of a factor measured (§LXXIII.7)
             extra = [f for f in metric_findings if f not in missing and f.endswith("not declared in the plan.")] if missing else []
-            if missing or (degenerate := _degenerate_metrics(self.workspace_dir)):
+            if missing or (degenerate := _degenerate_metrics(self.workspace_dir, _run_modules(h))):
                 test_res["errors"] += missing + extra + (degenerate if not missing else [])
                 test_res["status"] = "FAIL"
                 self._mark_results("stale", "METRICS_FAILED", only="verified")  # the file exists but is not what the plan declared (§XXXVII.2)
@@ -197,7 +197,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
             and node_path != declared_plots.partition(":")[0]
             and (run := h.edges.get("R:run")) is not None and run.members.get(node_path) in ("P", "C")
         ):
-            if degenerate := _degenerate_metrics(self.workspace_dir):
+            if degenerate := _degenerate_metrics(self.workspace_dir, _run_modules(h)):
                 test_res["errors"] += degenerate
                 test_res["status"] = "FAIL"
                 self._mark_results("stale", "METRICS_FAILED", only="verified")
@@ -248,7 +248,7 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
         unmeasured = {texts.metric_not_measured(m) for m in declared_metrics}
         metric_errors = [f for f in metric_findings if f in unmeasured] if is_final_gate else []
         if is_final_gate:  # and metrics that measure nothing (§XLII.3.1: 02 defended a method scoring 0 in every run)
-            metric_errors += _degenerate_metrics(self.workspace_dir)
+            metric_errors += _degenerate_metrics(self.workspace_dir, _run_modules(h))
         # The pre-registration, counted by the harness: what the plan said it would measure (defense only).
         metric_audit = {"status": "FAIL" if metric_errors else "PASS", "issues": metric_errors}
 
@@ -298,6 +298,12 @@ class VerificationMixin(CodeAuditMixin, DocumentAuditMixin, VerdictMixin):
             **({"defense": True} if is_final_gate else {}),  # the defense calls no model the viewer could see it by (§LX)
         )
         return report
+
+
+def _run_modules(h: Hypergraph | None) -> list[str]:
+    """The files of the modules the experiment runs (R of H): where a metric that is 0 is looked for."""
+    run = h.edges.get("R:run") if h is not None else None
+    return [f for m, role in run.members.items() if role in ("P", "C") for f in h.files_of(m)] if h is not None and run is not None else []
 
 
 def _levels_not_measured(h: Hypergraph | None, workspace_dir: Path) -> list[str]:

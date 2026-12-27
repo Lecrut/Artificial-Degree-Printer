@@ -3,10 +3,12 @@ r"""§LXXXI.5: the writer says what is connected, the code places it: no line cr
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 
 from adk.tools.building.diagram import FENCE, drawn, edges_of, problems_of, tikz
+from adk.tools.building.text_autofix import autofix_text
 from adk.tools.building.thesis_layout import _escape_latex_prose
 
 _LOOPS = (
@@ -62,3 +64,12 @@ def test_the_block_becomes_a_figure_with_its_caption_and_label() -> None:
     assert "\\caption{Przebieg metody}" in tex and "\\label{fig:przebieg}" in tex and "```" not in tex and "Schemat:" not in tex
     assert "{Dane\\_A}" in tex and "{5\\%}" in tex and tex.startswith("Opis.") and tex.rstrip().endswith("Dalej.")
     assert FENCE.search("```python\nA -> B\n```") is None
+
+
+def test_an_escaped_label_is_the_same_label() -> None:
+    r"""27.12: `{#fig:a\_b}` was not recognised as a diagram and `\ref{fig:a\_b}` stopped the PDF."""
+    text = "Na Rysunku~\\ref{fig:a\\_b} widać a\\_b.\n\nSchemat: Metoda {#fig:a\\_b}\n```diagram\nA -> B: x\n```\n"
+    tex = _escape_latex_prose(drawn(text, _escape_latex_prose))
+    assert "\\ref{fig:a_b}" in tex and "\\label{fig:a_b}" in tex and "widać a\\_b" in tex
+    fixed, fixes = autofix_text(text, Path("."))
+    assert "{#fig:a_b}" in fixed and "\\ref{fig:a_b}" in fixed and "widać a\\_b" in fixed and fixes == ["escaped label"]

@@ -8,11 +8,12 @@ from pathlib import Path
 
 from adk.benchmarks import intake
 from adk.benchmarks.experiment import experiment_spec
-from adk.benchmarks.runner import seed_large_data
+from adk.benchmarks.runner import _replace_results, seed_large_data
 from adk.core import workspace_files
 from adk.core.workspace_files import file_shape, read_sample
 from adk.orchestration.building import builder
 from adk.orchestration.run import snapshots
+from adk.tools.building.output_bundle import organize_benchmark_output_bundle
 from tests.support.orchestrator_sandbox import _orch
 
 _ROWS = "".join(f"{i},0.{i % 10}\n" for i in range(300))
@@ -67,3 +68,21 @@ def test_the_red_team_and_the_snapshots_leave_the_large_table_out(tmp_path: Path
     assert csv_files["results.csv"] == "method,value\nq,1\n"
     ws = orch.workspace_dir
     assert not snapshots._source(ws / "big.csv", Path("big.csv")) and snapshots._source(ws / "results.csv", Path("results.csv"))
+
+
+def test_the_authors_project_outlasts_the_results_of_a_run(tmp_path: Path) -> None:
+    """27.12: the end of the first run deleted `input/`; the resumed one had no log to analyse and every metric was 0."""
+    dest, sandbox = tmp_path / "moja", tmp_path / "ws"
+    for path, text in {
+        dest / "experiment.json": json.dumps({"title": "T", "input": "input"}), dest / "input/adk/logs/calls.jsonl": "{}\n",
+        dest / "input/tool.py": "X = 1\n", dest / "code/old.py": "", dest / "stale.md": "", sandbox / "run.py": "Y = 2\n",
+    }.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    _replace_results(sandbox, dest)
+    organize_benchmark_output_bundle(dest)
+
+    assert (dest / "input/tool.py").is_file() and (dest / "code/run.py").is_file()
+    assert not (dest / "code/old.py").exists() and not (dest / "stale.md").exists() and not (dest / "code/input").exists()
+    assert "adk/logs/calls.jsonl" in experiment_spec("moja", root=tmp_path).initial_workspace_files  # what a resume copies again

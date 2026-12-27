@@ -8,8 +8,8 @@ const plural = (n: number) => `${n} ${n === 1 ? 'plik' : n % 10 >= 2 && n % 10 <
 export const experimentLabels = {
   modeBenchmark: 'benchmark',
   modeOwn: 'własna praca',
-  askHuman: 'pytaj użytkownika',
-  askHumanHint: 'agent dopytuje przed planem, aż zrozumie; bramki promotora pokazują plan i pracę, a Twoje uwagi wracają do pracy',
+  askHuman: 'Pytaj mnie w trakcie',
+  askHumanHint: 'Dopyta o temat przed planem, a plan i pracę pokaże do akceptacji.',
   titleField: 'tytuł pracy',
   topicField: 'temat i opis (co zbadać, jakie metody, jakie dane)',
   document: 'rodzaj dokumentu',

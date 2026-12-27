@@ -17,7 +17,7 @@ from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from adk.core.workspace_files import THESIS_FILE, RESULTS_FILE, BLUEPRINT_FILE, read_json_or  # noqa: E402
 from adk.benchmarks.ablation import ABLATIONS, WithoutHypergraph, ablation_spec, base_task, code_version  # noqa: E402
 from adk.benchmarks.llm_logging import export_task_llm_interactions  # noqa: E402
-from adk.benchmarks.experiment import DEFINITION_FILE, interview  # noqa: E402
+from adk.benchmarks.experiment import DEFINITION_FILE, INPUT_DIR, interview  # noqa: E402
 from adk.benchmarks.resume import discard_staged, restore_run_state, stage_source  # noqa: E402
 from adk.orchestration.run.snapshots import kept_in_snapshots  # noqa: E402
 from adk.benchmarks.tasks import BENCHMARK_TASKS, BenchmarkTaskSpec, get_benchmark_task  # noqa: E402
@@ -208,6 +208,22 @@ def seed_large_data(workspace: Path, copies: dict[str, str]) -> None:
             shutil.copy2(source, workspace / rel)
     if copies:
         (workspace / ".gitignore").write_text("".join(f"/{rel}\n" for rel in sorted(copies)), encoding="utf-8")
+
+
+def _replace_results(sandbox_ws: Path, dest: Path) -> None:
+    """The result folder with the files of this run. An experiment's definition and the author's project live there too
+    (`benchmarks/experiment`) and outlast it: a resume copies the data a snapshot does not hold from the project (27.12:
+    the project was deleted with the old results, the resumed run had no log to analyse and every metric was 0)."""
+    definition = dest / DEFINITION_FILE
+    kept_definition = definition.read_bytes() if definition.exists() else None
+    for old in dest.iterdir() if dest.exists() else []:
+        if old.is_dir() and old.name != INPUT_DIR:
+            shutil.rmtree(old)
+        elif old.is_file():
+            old.unlink()
+    shutil.copytree(sandbox_ws, dest, dirs_exist_ok=True)
+    if kept_definition is not None:
+        definition.write_bytes(kept_definition)
 
 
 def _earlier_tasks(summary_path: Path) -> list[dict[str, Any]]:
@@ -436,14 +452,7 @@ def run_benchmark_suite(
 
             # Copy materialized workspace to its dedicated permanent directory: benchmarks/<slug>/
             task_dest_dir = bench_out_root / spec.slug
-            # An experiment's definition lives in its result folder (`benchmarks/experiment`) and outlasts the copy.
-            definition = task_dest_dir / DEFINITION_FILE
-            kept_definition = definition.read_bytes() if definition.exists() else None
-            if task_dest_dir.exists():
-                shutil.rmtree(task_dest_dir)
-            shutil.copytree(sandbox_ws, task_dest_dir)
-            if kept_definition is not None:
-                definition.write_bytes(kept_definition)
+            _replace_results(sandbox_ws, task_dest_dir)
 
             # Snapshot the exact evolved ADK state (agents + state) for THIS specific benchmark
             task_adk_dest = task_dest_dir / "evolved_adk"

@@ -55,6 +55,26 @@ def test_another_chapters_text_problem_does_not_fail_this_chapter_and_sends_that
     assert "section 1.2" in " ".join(orch._project_h().vertices["thesis.md#ch1"].history[-1]["issues"])
 
 
+def test_a_sections_task_does_not_fail_on_a_word_of_another_section(tmp_path: Path):
+    """Own thesis of 27.12: „z公共znego” of section 2.1 failed the tasks of 2.2 and 2.3."""
+    orch = _orch(tmp_path)
+    sections = [{"title": "Cel", "focus": "cel"}, {"title": "Zakres", "focus": "zakres"}]
+    chapters = [{"index": 1, "title": "Wstęp", "focus": "cel", "sections": sections}]
+    with_plan(orch, SPEC["interfaces"], SPEC["entrypoint"], _TASKS, chapters)
+    (orch.workspace_dir / "thesis.md").write_text(
+        "## Rozdział 1: Wstęp\nTekst.\n\n### 1.1 Cel\nWiadomości z公共znego zbioru.\n\n### 1.2 Zakres\nZwykły tekst.\n", encoding="utf-8"
+    )
+
+    def issues(target: str) -> str:
+        task = {"task_id": "T1", "target_node": target, "assigned_agent": "seed_writer"}
+        report = orch._run_verification_step(task, include_docs=True, is_final_gate=False)
+        return " ".join(report["supervisors"]["pointer_compiler"]["issues"])
+
+    assert "Letters of another script" not in issues("thesis.md#ch1.2")
+    assert "Letters of another script" in issues("thesis.md#ch1.1")
+    assert "Letters of another script" in issues("thesis.md#ch1")
+
+
 def test_the_chapter_holding_the_problem_fails_with_its_place(tmp_path: Path):
     orch = _orch(tmp_path)
     with_plan(orch, SPEC["interfaces"], SPEC["entrypoint"], _TASKS, [{"index": 1, "title": "Wstęp", "focus": "cel"}])

@@ -5,6 +5,7 @@ without a model, and each one cost a repair call that often broke something else
 - `\ref_ast{game/constants.py:BOARD_SIZE}` when `BOARD_SIZE` is defined in one file only (30x, 24x, 18x in 01 of 13.12):
   the pointer is moved to that file;
 - `\\alpha` (a JSON escape doubled): one backslash;
+- `\ref{fig:a\_b}`: a label is a name, `fig:a_b`;
 - `\alpha` outside math mode (7x in 04 of 12.12): `$\alpha$`, for symbols that take no argument only.
 What needs judgement (which setting to cite, what the text means) stays with the writer and its critic."""
 
@@ -14,6 +15,7 @@ import ast
 import re
 from pathlib import Path
 
+from adk.tools.building.diagram import plain_labels
 from adk.tools.verification.ref_compiler import _MATH_REGIONS
 from adk.tools.verification.test_runner import iter_workspace_python_files
 
@@ -93,6 +95,9 @@ def autofix_text(text: str, workspace: Path) -> tuple[str, list[str]]:
     if _DOUBLED.search(text):
         fixes.append("doubled backslash")
         text = _DOUBLED.sub(lambda _m: "\\", text)
+    if (plain := plain_labels(text)) != text:
+        fixes.append("escaped label")
+        text = plain
     text = _wrap_bare_symbols(text, fixes)
     text = _repoint(text, workspace, fixes)
     return text, fixes

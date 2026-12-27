@@ -276,8 +276,8 @@ ESCAPED_NEWLINE_FIX = (
 # Problems of the text itself, found over the whole document; `thesis_checks.text_problem_findings` places them.
 FOREIGN_SCRIPT = "Letters of another script (Cyrillic, Chinese, ...) in the text"
 FOREIGN_SCRIPT_FIX = (
-    "a model slipped into another language mid-word; write the word in the language of the thesis (pdflatex fails on "
-    "these letters, and a reader of the thesis cannot read them)."
+    "write the whole sentence in one language, the language of the thesis (`language` in the payload), every word in its "
+    "letters; do not copy the mixed word (pdflatex fails on these letters, and a reader of the thesis cannot read them)."
 )
 # A letter that is neither Latin (with Polish and other diacritics) nor Greek (a symbol the text may name).
 _FOREIGN_WORD = re.compile(r"\w*[^\W\d_A-Za-z\u00C0-\u024F\u1E00-\u1EFF\u0370-\u03FF]\w*")

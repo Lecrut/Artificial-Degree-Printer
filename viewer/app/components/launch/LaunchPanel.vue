@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiPlay, mdiPlaylistPlus, mdiRocketLaunchOutline } from '@mdi/js'
+import { launchSummary } from '~/utils/launchSummary'
 import { labels } from '~/utils/labels'
 
 // A new run: a benchmark or an own thesis, started now or put in the queue. The console and „Zatrzymaj” are a panel of their own.
@@ -39,7 +40,8 @@ function openExamples() {
     <LaunchExamplesDialog v-model="examplesOpen" :examples="examples" :pending="pending" @pick="applyExample" />
     <template #actions>
       <!-- The fields stay editable while a run goes on: the next one is put together for the queue meanwhile. -->
-      <div v-if="running" class="text-caption text-medium-emphasis mb-2">{{ labels.launch.runningHint }}</div>
+      <div v-if="!own" class="text-body-2 mb-2" :class="canStart ? '' : 'text-warning'">{{ launchSummary(request) }}</div>
+      <div v-if="running" class="text-body-2 text-medium-emphasis mb-2">{{ labels.launch.runningHint }}</div>
       <div class="d-flex ga-2">
         <v-btn
           v-if="!running" :prepend-icon="mdiPlay" color="primary" variant="flat" size="large" class="flex-grow-1"

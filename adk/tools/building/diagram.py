@@ -19,6 +19,7 @@ import textwrap
 from itertools import permutations
 from typing import Callable
 
+_LABEL = re.compile(r'\\(?:ref|label)\{(?:fig|tab):[^}\n]*\}|\{#(?:fig|tab):[^}\n]*\}')
 FENCE = re.compile(
     r"^[ \t]*(?:Schemat|Diagram)\s*:\s*(?P<caption>.+?)\s*\{#(?P<label>fig:[\w:-]+)\}[ \t]*\n\s*```diagram[ \t]*\n(?P<source>[\s\S]*?)\n[ \t]*```",
     re.IGNORECASE | re.MULTILINE,
@@ -207,6 +208,12 @@ def tikz(source: str, escape: Callable[[str], str]) -> str:
     ])
 
 
+def plain_labels(markdown: str) -> str:
+    """`fig:a\\_b` in a label or a reference as `fig:a_b`: a label is a name, not text. Escaped, the diagram was not
+    recognised and its `\\ref` stopped the PDF (27.12)."""
+    return _LABEL.sub(lambda m: m.group(0).replace("\\_", "_"), markdown)
+
+
 def drawn(markdown: str, escape: Callable[[str], str]) -> str:
     """`markdown` with every described diagram as a figure with its caption and label."""
     def figure(m: re.Match[str]) -> str:
@@ -216,4 +223,4 @@ def drawn(markdown: str, escape: Callable[[str], str]) -> str:
             if picture else ""
         )
 
-    return FENCE.sub(figure, markdown)
+    return FENCE.sub(figure, plain_labels(markdown))

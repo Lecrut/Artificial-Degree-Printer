@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from adk.core.language import document_language
 from adk.core.workspace_files import THESIS_FILE
 from adk.core.models import read_json_state
 from adk.orchestration import agent_texts as texts
@@ -18,6 +19,7 @@ from adk.tools.building.doc_editor import _extract_canonical_chapter_num, _extra
 from adk.tools.building.paragraphs import apply_paragraph_edits, is_paragraph_edit, unmarked
 from adk.tools.building.text_autofix import autofix_text
 from adk.tools.building.thesis_layout import ABSTRACT_FILE, ABSTRACT_KEYS
+from adk.tools.verification.ref_compiler import foreign_words
 
 _NUMBERED = re.compile(
     r"^\s*(?:(?:rozdzia[łl]|chapter|section)\s+(?:\d+|[ivx]+)\b|\d+[.:)]|[ivx]+[.:)](?=\s))\s*[:.\-–—]?\s*", re.IGNORECASE
@@ -131,6 +133,14 @@ def apply_text_edits(text: str, edits: list[Any], part: str = "") -> tuple[str, 
     return before + section + after, problems
 
 
+def _foreign_script(written: list[str]) -> list[str]:
+    """Every word with letters of another script in the text of an answer, quoted in its passage."""
+    return list(dict.fromkeys(
+        f"{word} in «{' '.join(text[max(0, offset - 60): offset + len(word) + 40].split())}»"
+        for text in written for offset, word in foreign_words(text)
+    ))
+
+
 class DocumentWriteMixin:
     """Part of NeuroSymbolicOrchestrator (through WriteGateMixin); relies on the attributes set in its __init__."""
 
@@ -140,6 +150,13 @@ class DocumentWriteMixin:
         if fixes:
             self.logger.log_event("TEXT_AUTOFIXED", fixes=fixes)
         return text
+
+    def _reject_foreign_script(self, written: list[str], blueprint: Any) -> None:
+        """New text with a word of another script is not saved. The writer of 27.12 answered „z公共znego” with
+        „z公共znego”, reported it repaired, and each such answer cost a whole verification (30 failed, §LXXXVI). The
+        answer's own text is read, not the difference: a word copied from the old text is the fault it was asked to repair."""
+        if found := _foreign_script(written):
+            raise MaterializationError(texts.foreign_script_rejected(document_language(blueprint), found))
 
     def _apply_document_output(
         self, node_path: str, llm_output: dict[str, Any], remember: Callable[[Path], None], part: str = "",
@@ -167,6 +184,7 @@ class DocumentWriteMixin:
                     placed.append((_numbered_chapter_title(title, chapters), body))
         if misplaced := [p for title, _ in placed if (p := _misplaced_section(title, chapters))]:
             raise MaterializationError(" ".join(misplaced))  # nothing of the answer is written
+        self._reject_foreign_script([body for _, body in placed], blueprint)
         for title, body in placed:
             body = self._clean_text(body)
             remember(doc_target)
@@ -180,6 +198,7 @@ class DocumentWriteMixin:
             # One edit not wrapped in `edits` (12x in 02 of 13.12, §LXXII): unambiguous, taken as it is.
             edits = [{k: llm_output[k] for k in ("find", "replace", "paragraph", "after", "text") if k in llm_output}]
         if isinstance(edits, list) and edits and node_path.endswith((".md", ".tex")):
+            self._reject_foreign_script([e[k] for e in edits if isinstance(e, dict) for k in ("replace", "text") if isinstance(e.get(k), str)], blueprint)
             remember(doc_target)
             current = doc_target.read_text(encoding="utf-8") if doc_target.exists() else ""
             known = [
