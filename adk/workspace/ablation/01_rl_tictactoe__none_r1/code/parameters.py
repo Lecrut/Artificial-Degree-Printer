@@ -1,0 +1,20 @@
+"""Central parameter store defining Q-learning hyperparameters, training and evaluation budgets, experiment factor levels, smoke overrides, method and metric names, and display labels for tables and figures."""
+ALPHA_LEARNING_RATE: float = 0.1
+GAMMA_DISCOUNT: float = 0.95
+TRAINING_EPISODES: int = 500
+EVALUATION_EPISODES: int = 200
+N_REPETITIONS: int = 3
+SEEDS: list[int] = [42, 123, 256]
+EPSILON_STRATEGY_LEVELS: list[str] = ['constant', 'exponential_decay', 'linear_decay']
+SMOKE_OVERRIDES: dict[str, int] = {'TRAINING_EPISODES': 30, 'EVALUATION_EPISODES': 10, 'N_REPETITIONS': 1}
+LABELS: dict[str, str] = {'win_rate': 'Wskaźnik zwycięstw', 'draw_rate': 'Wskaźnik remisów', 'loss_rate': 'Wskaźnik porażek', 'qlearning': 'Q-Learning (agent uczący się)', 'random': 'Agent losowy (baseline)', 'constant': 'Stałe epsilon', 'exponential_decay': 'Malejące wykładniczo epsilon', 'linear_decay': 'Malejące liniowo epsilon', 'epsilon_strategy': 'Strategia eksploracji', 'setting': 'Ustawienia eksperymentu', 'method': 'Metoda', 'metric': 'Metryka', 'episode_block': 'Blok epizodów', 'rate': 'Wskaźnik'}
+METHOD_QLEARNING: str = 'qlearning'
+METHOD_RANDOM: str = 'random'
+METRIC_WIN_RATE: str = 'win_rate'
+METRIC_DRAW_RATE: str = 'draw_rate'
+METRIC_LOSS_RATE: str = 'loss_rate'
+SETTING_EPSILON_STRATEGY: str = 'epsilon_strategy'
+EPISODE_BLOCK_SIZE: int = 50
+REWARD_WIN: float = 1.0
+REWARD_LOSS: float = -1.0
+REWARD_DRAW: float = 0.5

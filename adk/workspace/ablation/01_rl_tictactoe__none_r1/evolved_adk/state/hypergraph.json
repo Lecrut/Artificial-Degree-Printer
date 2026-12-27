@@ -1,0 +1,2119 @@
+{
+  "version": 2,
+  "vertices": {
+    "parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement parameters.py: Central module holding every research parameter: Q-learning hyperparameters, training budget, evaluation settings, number of repetitions and seeds, epsilon-strategy factor levels, smoke overrides, and display labels for tables and charts.. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "game.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement game.py: Implement the Tic-Tac-Toe game environment with state representation, legal-move computation, reward logic, win/draw/loss detection and optional symmetry-based state canonicalisation.. Implement every name its interface declares: TicTacToeGame, TicTacToeGame.__init__, TicTacToeGame.reset, TicTacToeGame.legal_actions, TicTacToeGame.step, TicTacToeGame.is_terminal, TicTacToeGame.state_key.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________________________ TestStep.test_draw ____________________________________________________________________________________________________________________________________________\ntests/test_game.py:199: in test_draw\nassert terminal is False\nE assert True is False\n_________________________________________________________________________________________________________________________________ TestIsTerminal.test_terminal_after_draw __________________________________________________________________________________________________________________________________\ntests/test_game.py:287: in test_terminal_after_draw\ngame.step(m)\ngame.py:46: in step\nraise ValueError('Cannot step: the game is already over.')\nE ValueError: Cannot step: the game is already over.\n"
+          ],
+          "version": "04fb411030d1"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________________________ TestStep.test_draw ____________________________________________________________________________________________________________________________________________\ntests/test_game.py:199: in test_draw\nassert terminal is False\nE assert True is False\n_________________________________________________________________________________________________________________________________ TestIsTerminal.test_terminal_after_draw __________________________________________________________________________________________________________________________________\ntests/test_game.py:287: in test_terminal_after_draw\ngame.step(m)\ngame.py:46: in step\nraise ValueError('Cannot step: the game is already over.')\nE ValueError: Cannot step: the game is already over.\n"
+          ],
+          "version": "04fb411030d1"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________________________ TestStep.test_draw ____________________________________________________________________________________________________________________________________________\ntests/test_game.py:199: in test_draw\nassert terminal is False\nE assert True is False\n_________________________________________________________________________________________________________________________________ TestIsTerminal.test_terminal_after_draw __________________________________________________________________________________________________________________________________\ntests/test_game.py:287: in test_terminal_after_draw\ngame.step(m)\ngame.py:44: in step\nraise ValueError('Cannot step: the game is already over.')\nE ValueError: Cannot step: the game is already over.\n"
+          ],
+          "version": "aec05b4ee142"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________________________ TestStep.test_draw ____________________________________________________________________________________________________________________________________________\ntests/test_game.py:199: in test_draw\nassert terminal is False\nE assert True is False\n_________________________________________________________________________________________________________________________________ TestIsTerminal.test_terminal_after_draw __________________________________________________________________________________________________________________________________\ntests/test_game.py:287: in test_terminal_after_draw\ngame.step(m)\ngame.py:44: in step\nraise ValueError('Cannot step: the game is already over.')\nE ValueError: Cannot step: the game is already over.\n"
+          ],
+          "version": "aec05b4ee142"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged tests/test_game.py wrong, not the module: The draw tests use moves=[0,4,8,2,1,3,7,5,6], which creates a winning line (2,4,6) for X after the 7th move (index 6, placing at 6). The test asserts terminal=False at that point but the game correctly ends (X wins). Similarly, test_terminal_after_draw hits the same issue — step(6) completes X's win, and the subsequent step(5) raises ValueError because the game is over. The test sequence does not produce a valid draw. A correct draw sequence is [0,4,8,2,6,3,1,7,5]: X wins no line and O wins no line, board fills after 9 moves. Replace the draw moves in both tests with this sequence."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T5_FIX2"
+      },
+      "files": [],
+      "failures": 5,
+      "debt": []
+    },
+    "random_agent.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement random_agent.py: Implement a baseline agent that selects uniformly at random among all legal moves, serving as the opponent and as the performance baseline.. Implement every name its interface declares: RandomAgent, RandomAgent.select_action.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "qlearning_agent.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement qlearning_agent.py: Implement the tabular Q-Learning agent with configurable epsilon-greedy exploration strategy (constant, exponential decay, linear decay) as described in wang2018monte, Q-table initialisation, Bellman update, and greedy action selection for exploitation.. Implement every name its interface declares: QLearningAgent, QLearningAgent.__init__, QLearningAgent.select_action, QLearningAgent.set_current_state, QLearningAgent.update, QLearningAgent.q_table, QLearningAgent.set_episode.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T6",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [qlearning_agent.py > QLearningAgent._compute_epsilon]: The exploration floor value 0.01 (_EPSILON_MIN) is hardcoded as a local constant inside _compute_epsilon; this is an experiment setting (the minimum exploration rate) that should be read from the parameters module, yet no epsilon-related parameter (e.g., EPSILON_MIN) is listed in unread_parameters, meaning it exists nowhere in the configuration. Fix: Add an EPSILON_MIN setting to the parameters module and import and use it in _compute_epsilon instead of the local constant 0.01. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [qlearning_agent.py > QLearningAgent.update]: In the non-terminal branch, max_next_q is computed by taking the maximum over all values in the Q-table for next_state_key without restricting to next_legal_actions, so illegal actions are allowed to contribute the maximum, inflating the Bellman target and violating the MDP constraint that only legal actions may be chosen in the next state. Fix: Compute max_next_q as the maximum of Q-values only for actions present in next_legal_actions, i.e., max(self._q_table.get(next_state_key, {}).get(a, 0.0) for a in next_legal_actions). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "efee592e123e"
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "Pytest failure:\n__________________________________________________________________________________________________________________________ TestSelectAction.test_greedy_selects_best_known_action __________________________________________________________________________________________________________________________\ntests/test_qlearning_agent.py:106: in test_greedy_selects_best_known_action\nassert actions.count(2) > 150\nE assert 73 > 150\nE + where 73 = <built-in method count of list object at 0x7775b15f3280>(2)\nE + where <built-in method count of list object at 0x7775b15f3280> = [0, 0, 0, 0, 2, 1, ...].count\n____________________________________________________________________________________________________________________________ TestUpdate.test_update_sets_current_state_to_next ______________________________________________________________________________________________________________"
+          ],
+          "version": "efee592e123e"
+        },
+        {
+          "task_id": "R1_1",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________ TestSelectAction.test_exploration_with_high_epsilon ____________________________________________________________________________________________________________________________\ntests/test_qlearning_agent.py:113: in test_exploration_with_high_epsilon\nassert actions.count(0) < 400\nE assert 473 < 400\nE + where 473 = <built-in method count of list object at 0x76308876ef00>(0)\nE + where <built-in method count of list object at 0x76308876ef00> = [0, 0, 0, 0, 1, 0, ...].count\nFAILED tests/test_qlearning_agent.py::TestSelectAction::test_exploration_with_high_epsilon - assert 473 < 400\n1 failed, 101 passed in 2.31s"
+          ],
+          "version": "00f067b450e0"
+        },
+        {
+          "task_id": "R1_1",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________ TestSelectAction.test_exploration_with_high_epsilon ____________________________________________________________________________________________________________________________\ntests/test_qlearning_agent.py:113: in test_exploration_with_high_epsilon\nassert actions.count(0) < 400\nE assert 473 < 400\nE + where 473 = <built-in method count of list object at 0x75299d1aa800>(0)\nE + where <built-in method count of list object at 0x75299d1aa800> = [0, 0, 0, 0, 1, 0, ...].count\nFAILED tests/test_qlearning_agent.py::TestSelectAction::test_exploration_with_high_epsilon - assert 473 < 400\n1 failed, 101 passed in 2.34s"
+          ],
+          "version": "eca49ed99a85"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged tests/test_qlearning_agent.py wrong, not the module: The test test_exploration_with_high_epsilon asserts actions.count(0) < 400 (i.e., the greedy action 0 is chosen less than 80% of the time), implying the constant-epsilon value should be high (≥ 0.2). However, the interface docstrings never specify what the constant epsilon value is — only that 'the episode value does not affect epsilon'. The implementation uses 0.1, which with seed 42 produces count(0) = 473 (94.6% greedy + exploration), failing the test. The test expects exploration behavior consistent with a higher constant epsilon (e.g., 0.2), but the interface does not promise any specific constant epsilon value, so the test asserts something the interface does not guarantee. The test should either: (a) remove or relax the count(0) < 400 assertion since the constant epsilon level is unspecified, or (b) check only that all actions appear (which it already does) without constraining the distribution."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_1_FIX1"
+      },
+      "files": [],
+      "failures": 6,
+      "debt": []
+    },
+    "trainer.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement trainer.py: Orchestrate the training loop: run episodes between the Q-learning agent (as player) and the random agent (as opponent), collect rewards, update Q-table, and record training progress (win/draw/loss per episode block) returned alongside the trained agent.. Implement every name its interface declares: train_agent, evaluate_agent.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T8",
+          "issues": [
+            "TYPE_ERROR [trainer.py]: line 60: \"QLearningAgent\" has no attribute \"epsilon\" (attr-defined)",
+            "TYPE_ERROR [trainer.py]: line 61: \"QLearningAgent\" has no attribute \"epsilon\" (attr-defined)",
+            "TYPE_ERROR [trainer.py]: line 85: \"QLearningAgent\" has no attribute \"epsilon\" (attr-defined)"
+          ],
+          "version": "0c2df7cf2eaa"
+        },
+        {
+          "task_id": "T8",
+          "issues": [
+            "TYPE_ERROR [trainer.py]: line 60: \"QLearningAgent\" has no attribute \"epsilon\" (attr-defined)",
+            "TYPE_ERROR [trainer.py]: line 61: \"QLearningAgent\" has no attribute \"epsilon\" (attr-defined)",
+            "TYPE_ERROR [trainer.py]: line 85: \"QLearningAgent\" has no attribute \"epsilon\" (attr-defined)"
+          ],
+          "version": "0c2df7cf2eaa"
+        },
+        {
+          "task_id": "T9",
+          "issues": [
+            "TYPE_ERROR [trainer.py]: line 60: \"QLearningAgent\" has no attribute \"epsilon\" (attr-defined)",
+            "TYPE_ERROR [trainer.py]: line 61: \"QLearningAgent\" has no attribute \"epsilon\" (attr-defined)",
+            "TYPE_ERROR [trainer.py]: line 85: \"QLearningAgent\" has no attribute \"epsilon\" (attr-defined)"
+          ],
+          "version": "0c2df7cf2eaa"
+        },
+        {
+          "task_id": "R1_4",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [trainer.py > train_agent]: USE_SYMMETRY is defined as a local constant `USE_SYMMETRY: bool = True` (line 7) and used as the `use_symmetry` argument in both `train_agent` and `evaluate_agent`. This is an experiment setting (whether symmetry canonicalisation is applied) that controls a key aspect of the experiment but is not read from `parameters_module`. Fix: Read USE_SYMMETRY from `parameters.py` (add it to the parameters module and import it) rather than defining it as a local constant in this module. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "759e89476e1a"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_4_FIX1"
+      },
+      "files": [],
+      "failures": 5,
+      "debt": []
+    },
+    "experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement experiment.py: Experiment entrypoint: sweep all epsilon-strategy levels, run training and evaluation for each repetition and seed, aggregate final evaluation metrics into results.csv and per-episode-block training records into training_history.csv.. Implement every name its interface declares: run.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T11",
+          "issues": [
+            "The figures were drawn, but a reader cannot use them: training_convergence_constant.png has a title above it (\"Stałe epsilon\"), and the thesis prints its caption below: the reader gets two descriptions. Leave the title out (`set_title` only tells apart the panels of one figure). training_convergence_exponential_decay.png has a title above it (\"Malejące wykładniczo epsilon\"), and the thesis prints its caption below: the reader gets two descriptions. Leave the title out (`set_title` only tells apart the panels of one figure). training_convergence_linear_decay.png has a title above it (\"Malejące liniowo epsilon\"), and the thesis prints its caption below: the reader gets two descriptions. Leave the title out (`set_title` only tells apart the panels of one figure)."
+          ],
+          "version": "55f25d5dfff4"
+        },
+        {
+          "task_id": "T11",
+          "issues": [
+            "CODE_AUDIT metric_mismatch [experiment.py > run]: In the RandomAgent baseline loop (Part 2), `player_symbol` and `opponent_symbol` are never assigned (the RandomAgent instances are created without arguments), so the winner-determination logic `game.board.count(game.player_symbol)`, `all(s == game.player_symbol …)`, and `all(s == game.opponent_symbol …)` will raise an AttributeError or compare against None/undefined values, making win_rate, draw_rate, and loss_rate for METHOD_RANDOM incorrect or the run will crash. Fix: Assign a player symbol (e.g., 'X') and an opponent symbol (e.g., 'O') before the game loop, or use whatever attribute the game or agent exposes to identify which symbol belongs to the 'player' perspective, so that win/draw/loss classification is correct. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "55f25d5dfff4"
+        },
+        {
+          "task_id": "T11",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [experiment.py > run]: In the RandomAgent baseline loop the code accesses `game._winning_lines` (a private internal of TicTacToeGame) and inspects `game.board` to determine win/draw/loss instead of using the public API (`game.is_terminal()`, `game.winner_symbol()` or an equivalent accessor). The planned interface delegates game-outcome determination to the game module; duplicating win-checking logic here can silently diverge from the game module's own winner determination (e.g., edge cases in line enumeration, board indexing convention, or symmetry handling), producing incorrect win/draw/loss counts that invalidate the baseline metric. Fix: Replace the manual iteration over `game._winning_lines` and `game.board` with the public API of TicTacToeGame (e.g., a `winner_symbol()` method or equivalent) to determine the outcome of each game, keeping the determi"
+          ],
+          "version": "80b1bb76f61b"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_3"
+      },
+      "files": [],
+      "failures": 3,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Read results.csv and training_history.csv to produce figures: win/draw/loss rate comparison bar charts, training convergence curves per epsilon strategy, and distribution plots of win rates across seeds.. Implement every name its interface declares: plot_results.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T10",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [figures.py > _plot_win_rate_distribution]: The planned interface specifies the distribution plot should be 'restricted to method=qlearning rows' from results.csv, but the function reads training_history.csv which has no method column and therefore cannot be filtered by method. The planned figure should show per-seed evaluation win_rate from results.csv grouped by epsilon strategy, not training win_rate from training_history.csv. Fix: Build the plot data from results.csv (filtering to method=qlearning rows), grouping win_rate values by the epsilon strategy parsed from the setting column, rather than reading from training_history.csv which lacks a method column. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [figures.py > _plot_win_rate_comparison]: Metric names 'win_rate', 'draw_rate', 'loss_rate' are hardcoded as strings (e.g., in metrics_order and when filtering random_agg) instead of reading the constants METRIC_WIN_RATE, METRIC_DRAW_RATE, METRIC_LOSS_RATE from the parameters module, so the figure code could silently use wrong metric identifiers. Fix: Import METRIC_WIN_RATE, METRIC_DRAW_RATE, METRIC_LOSS_RATE from parameters and use them instead of hardcoded metric name strings. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "e20f67340859"
+        },
+        {
+          "task_id": "T10",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [figures.py > _plot_win_rate_comparison]: bar_width is hardcoded as 0.25 (line 42) instead of being read from the parameters module or EPSILON_STRATEGY_LEVELS, so if the number of epsilon-strategy levels changes (controlled by EPSILON_STRATEGY_LEVELS in parameters.py), the bars may overlap or be excessively narrow, breaking the planned figure layout. Fix: Compute bar_width from the number of epsilon-strategy levels and metrics (e.g., 0.8 / (n_metrics + 1) or a similar formula) so the layout adapts to the actual number of levels read from parameters. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "2c5107c76609"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T11_FIX1"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "tests/test_game.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of TicTacToeGame from game.py in tests/test_game.py, through the declared interface only.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T4",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________________________ TestStep.test_draw ____________________________________________________________________________________________________________________________________________\ntests/test_game.py:199: in test_draw\nassert terminal is False\nE assert True is False\n_________________________________________________________________________________________________________________________________ TestIsTerminal.test_terminal_after_draw __________________________________________________________________________________________________________________________________\ntests/test_game.py:287: in test_terminal_after_draw\ngame.step(m)\ngame.py:46: in step\nraise ValueError('Cannot step: the game is already over.')\nE ValueError: Cannot step: the game is already over.\n"
+          ],
+          "version": "1c554c7b277f"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n______________________________________________________________________________________________________________________________ TestStateKey.test_symmetry_reflection_same_key ______________________________________________________________________________________________________________________________\ntests/test_game.py:353: in test_symmetry_reflection_same_key\nassert key1 == key2\nE AssertionError: assert '.....XO.X' == '...O.X..X'\nE\nE - ...O.X..X\nE + .....XO.X\nFAILED tests/test_game.py::TestStateKey::test_symmetry_reflection_same_key - AssertionError: assert '.....XO.X' == '...O.X..X'\n1 failed, 55 passed in 0.28s"
+          ],
+          "version": "f798c3e6cf7e"
+        },
+        {
+          "task_id": "T6",
+          "issues": [
+            "Pytest failure:\n______________________________________________________________________________________________________________________________ TestStateKey.test_symmetry_reflection_same_key ______________________________________________________________________________________________________________________________\ntests/test_game.py:353: in test_symmetry_reflection_same_key\nassert key1 == key2\nE AssertionError: assert '.....XO.X' == '...O.XX..'\nE\nE - ...O.XX..\nE + .....XO.X\nFAILED tests/test_game.py::TestStateKey::test_symmetry_reflection_same_key - AssertionError: assert '.....XO.X' == '...O.XX..'\n1 failed, 55 passed in 0.22s"
+          ],
+          "version": "297b9a5b7389"
+        },
+        {
+          "task_id": "T6",
+          "issues": [
+            "Pytest failure:\n______________________________________________________________________________________________________________________________ TestStateKey.test_symmetry_reflection_same_key ______________________________________________________________________________________________________________________________\ntests/test_game.py:353: in test_symmetry_reflection_same_key\nassert key1 == key2\nE AssertionError: assert '.....XO.X' == '.....XX.O'\nE\nE - .....XX.O\nE ? --\nE + .....XO.X\nE ? ++\nFAILED tests/test_game.py::TestStateKey::test_symmetry_reflection_same_key - AssertionError: assert '.....XO.X' == '.....XX.O'\n1 failed, 55 passed in 0.27s"
+          ],
+          "version": "139378c4045f"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged tests/test_game.py wrong, not the module: The test test_symmetry_reflection_same_key constructs two boards that are NOT related by any of the 8 dihedral symmetry transforms (4 rotations × reflection). game1 has board with X at {0,3} and O at {2} (indices), game2 has X at {8,6} and O at {3}. Under 90° CW rotation of game2, position 8→2, 6→6, 3→7, giving X at {2,6} and O at {7}—which is not game1's pattern. These are genuinely different board positions, so they should produce different canonical keys. The test should use positions that are truly related by a symmetry transform, e.g., game1.step(0)/game1.step(2)/game1.step(4) (X at corners 0,4; O at 2) vs game2.step(2)/game2.step(8)/game2.step(4) (X at corners 2,4; O at 8), which are related by a horizontal mirror."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "R1_2"
+      },
+      "files": [],
+      "failures": 10,
+      "debt": []
+    },
+    "tests/test_random_agent.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of RandomAgent from random_agent.py in tests/test_random_agent.py, through the declared interface only.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_qlearning_agent.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of QLearningAgent from qlearning_agent.py in tests/test_qlearning_agent.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "R1_1_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_trainer.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of train_agent, evaluate_agent from trainer.py in tests/test_trainer.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T9"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Motywacja wyboru tematu, cel pracy, teza badawcza, zakres i metodologia, struktura pracy",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:qlearning+win_rate:value}: 0.7829629629629629 -> 0.8001851851851851"
+          ],
+          "sections": [
+            2
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kontekst i motywacja — Znaczenie gier skończonych jako pola testowego algorytmów RL, popularność kółka i krzyżyka, cel dydaktyczny i badawczy",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.1: 'post-acquired' — 'poautonomiczne pojazdy' — missing space; should read 'po autonomiczne pojazdy' or, more likely given the enumeration pattern ('od…przez…po'), should read 'po autonomiczne pojazdy'. Context: 'od sterowania robotami przemysłowymi, przez systemy rekomendacyjne, poautonomiczne pojazdy' — the construction 'od…przez…po' requires 'po' as a separate preposition followed by the accusative noun phrase. The text runs them together as 'poautonomiczne'. Additionally: 'akcji-wartośćQ(s, a)' — missing space between 'wartość' and 'Q(s, a)'; should be 'akcji—wartość Q(s, a)' or 'funkcji wartości akcji Q(s, a)'. Also in 1.1: 'politykoptymalnej' — missing hyphen; should be 'polityki optymalnej' (two words, not hyphenated compound in this context) or at least 'polityko-optymalnej' if hyphenated. — Correct three errors: (1) 'poautonomiczne pojazdy' → 'po autonomiczne pojazdy'; (2) 'akcji-wartośćQ(s, a)' → 'akcji Q(s, a)' or 'funkcji wartości akcji Q(s, a)'; (3) 'politykoptymalnej' → 'polityki optymalnej' (or consistently hyphenated 'polityko-optymalnej' if that is the chosen style, but then it must match all other occurrences)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Cel pracy i teza badawcza — Sformułowanie celu: sprawdzenie czy Q-Learning naucza dobrego gry; teza o przewadze malejących epsilon nad stałymi; kryterium sukcesu (win rate > 80%)",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_1",
+          "issues": [
+            "Section 1.2 contains a direct self-contradiction in the description of the epsilon-greedy strategy. The first sentence states 'z prawdopodobieństwem epsilon agent losowo wybiera akcję, a z prawdopodobieństwem ε wybiera akcję zachłanną' — the same symbol ε (epsilon) is used for both the random-exploration probability and the greedy-exploitation probability. By definition, if ε is the exploration probability, exploitation is with probability (1−ε). The code in qlearning_agent.py confirms this: `if rng.random() < epsilon: return int(rng.choice(legal_actions))` (exploration with probability ε), else greedy. — Correct the exploitation probability in the text so that it reads as (1−ε), consistent with the standard epsilon-greedy definition and with the code implementation. For example: 'z prawdopodobieństwem epsilon agent losowo wybiera akcję, a z prawdopodobieństwem (1−ε) wybiera akcję zachłanną'."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.2 contains a direct self-contradiction in the description of the epsilon-greedy strategy. The first sentence states 'z prawdopodobieństwem epsilon agent losowo wybiera akcję, a z prawdopodobieństwem ε wybiera akcję zachłanną' — the same symbol ε (epsilon) is used for both the random-exploration probability and the greedy-exploitation probability. By definition, if ε is the exploration probability, exploitation is with probability (1−ε). The code in qlearning_agent.py confirms this: `if rng.random() < epsilon: return int(rng.choice(legal_actions))` (exploration with probability ε), else greedy. — Correct the exploitation probability in the text so that it reads as (1−ε), consistent with the standard epsilon-greedy definition and with the code implementation. For example: 'z prawdopodobieństwem epsilon agent losowo wybiera akcję, a z prawdopodobieństwem (1−ε) wybiera akcję zachłanną'."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.2 contains a broken reference format: '0.1 [wang2018assessing] oraz 0.2 [wang2018assessing]' and '4% [wang2018assessing] wyższy' and '7% [wang2018assessing] wyższy' — these are not valid LaTeX citations. Throughout the rest of the chapter, citations use the \\cite{key} command. These five instances use bare bracket notation, which is inconsistent and will not render as citations in the final document. Additionally, '86.5% [wang2018monte]' uses the same broken format. — Replace all bare bracket citations in section 1.2 with \\cite{} commands: '4% \\cite{wang2018assessing}', '7% \\cite{wang2018assessing}', '0.1 \\cite{wang2018assessing}', '0.2 \\cite{wang2018assessing}', '86.5% \\cite{wang2018monte}'. Ensure each is placed immediately after the number or value it qualifies."
+          ]
+        },
+        {
+          "task_id": "V2_1",
+          "issues": [
+            "Section 1.2 states the success criterion as 'współczynnik zwycięstw przekraczający 0.800' but then says 'Próg 86.5% [wang2018monte] został wybrany jako punkt odniesienia' — these two numbers (80% and 86.5%) serve different roles (the first is the thesis's own threshold, the second is the literature benchmark), but the passage muddles them by introducing 86.5% as if it were the chosen threshold, then saying 'Właśnie ten próg — poniżej poziomu raportowanego w literaturze — stanowi wyzwanie'. The sentence structure implies the thesis threshold IS 86.5%, when in fact the thesis threshold is 80% and 86.5% is merely a literature reference point. This is confusing and needs clarification. — Restructure the paragraph to clearly separate: (1) the thesis's own success threshold of 80%, stated as the criterion for the thesis; (2) the literature reference value of 86.5% from Wang et al., cited as context for what is achievable with full training budgets. For example: 'Kryterium sukcesu sformułowane w tezie pracy przyjęto w postaci liczbowego progu: agent Q-Learning powinien osiągnąć współczynnik zwycięstw przekraczający 80% przeciwko losowemu przeciwnikowi. Dla porównania, Wang i in. \\cite{wang2018monte} raportują, że ich agent Q-Learning po zbieżności osiągał współczynnik zwycięstw w okolicach 86,5%, ale nie przekraczał jej, nawet przy budżecie treningowym liczonym w dziesiątkach tysięcy gier.'"
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Zakres i metodologia — Metodyka: implementacja gry, agentów, trening, ewaluacja; powtarzalność (ziarna, powtórzenia); narzędzia i pakiety; ograniczenia",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T12"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Podstawy uczenia ze wzmocnieniem i方法 Q-Learning — Fundamenty teoretyczne: MDP, funkcja akcji-wartości, równanie Bellmana, algorytm Q-Learning, strategie eksploracji",
+      "attempts": 3,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Procesy decyzyjne Markowa (MDP) — Definicja MDP: stany, akcje, transitions, nagrody, dyskontowanie; representacja dla gier skończonych; kółko i krzyżyk jako MDP",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "W sekcji 2.4: 'W pracy \\cite{wang2018assessing} autorzy ci mismo przeanalizowali' — hiszpańskie słowo 'mismo' zamiast polskiego 'sami'. Additionally: 'Q-Learning Produkuje grę optymalną' — 'Produkuje' pisane wielką literą w środku zdania. Furthermore: 'wynika odmiennych definicji zbieżności' — brak przyimka 'z'. 'w kółku i krzyżyku' — niepoprawna forma (powinno być 'w kółko i krzyżyk'). W sekcji 2.1: 'dla $\\gamma$ bliskiego jedności' — 'bliskiego' w Bierniku zamiast Mianownika ('bliskie jedności'). W sekcji 2.2: brak przecinka przed 'który' — 'tablicy asocjacyjnej — potocznie nazywanej tablicą Q' wymaga kreski myślnikowej lub przecinka, nie myślnika bez spacji. Brak kropki na końcu zdania: 'a jego wartość bliska jedności preferuje strategie optymalizujące długoterminowe korzyści []' — zdanie zakończone nawiasem bez kropki. W sekcji 2.3: 'W pracy \\cite{wang2018assessing} porównano' — niejasne, która praca (wang2018assessing czy wang2018monte?) — numer [wang2018assessing] przy 4% i 7% powinien pochodzić z wang2018assessing, ale wcześniejszy akapit 2.3 już przypisuje te liczby wang2018assessing — however section 2.4 also attributes them to wang2018assessing, creating potential redundancy rather than cross-reference. — W sekcji 2.4: 'autorzy ci mismo' → 'autorzy ci sami' lub 'ci autorzy'. 'Q-Learning Produkuje' → 'Q-Learning produkuje'. 'wynika odmiennych definicji' → 'wynika z odmiennych definicji'. 'w kółku i krzyżyku' → 'w kółko i krzyżyk'. W sekcji 2.1: 'dla γ bliskiego jedności' → 'dla γ bliskiej jedności' (γ — żeński rod: 'współczynnik' jest męski, ale w kontekście wartości liczbowej 'bliskiej jedności' jako dopełnienia — poprawnie: 'dla γ bliskiego 1' lub 'dla wartości γ bliskiej jedności'). Dodaj kropkę na końcu zdania w 2.2 po '[]'. Przejrzyj cały rozdział pod kątem przecinków przed 'który', 'w którym', 'w której'."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Rozdział 2 zaczyna się od metaliteratury ('Niniejszy rozdział przedstawia...', 'Sekcja 2.1 definiuje... Sekcja 2.2 charakteryzuje...'), co jest stylorem niedopuszczalnym w pracy dyplomowej — supervisor zwraca tekst, który zamiast przedmiotu narruje o sobie. Sekcja 2.1 zaczyna się od 'W niniejszej sekcji przedstawiono...' — kolejny przykład tej samej wady. Tekst powinien natychmiast przechodzić do rzeczy. — Usuń lub znacząco skróć opis struktury rozdziału na początku — wystarczy jedno zdanie wprowadzające (np. 'Rozdział charakteryzuje fundamenty teoretyczne: procesy decyzyjne Markowa, algorytm Q-Learning, strategie eksploracji oraz przegląd badań.'). Usuń powtórzenia 'W niniejszej sekcji przedstawiono...', 'W podrozdziale tym scharakteryzowano...' — zamiast nich niech sekcje zaczynają się od treści."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Q-Learning i równanie Bellmana — Tablicowa reprezentacja Q(s,a), aktualizacja Bellmana, warstki zbieżności; interpretacja dla gier dwuosobowych o zerowym sumie",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "W sekcji 2.4: 'W pracy \\cite{wang2018assessing} autorzy ci mismo przeanalizowali' — hiszpańskie słowo 'mismo' zamiast polskiego 'sami'. Additionally: 'Q-Learning Produkuje grę optymalną' — 'Produkuje' pisane wielką literą w środku zdania. Furthermore: 'wynika odmiennych definicji zbieżności' — brak przyimka 'z'. 'w kółku i krzyżyku' — niepoprawna forma (powinno być 'w kółko i krzyżyk'). W sekcji 2.1: 'dla $\\gamma$ bliskiego jedności' — 'bliskiego' w Bierniku zamiast Mianownika ('bliskie jedności'). W sekcji 2.2: brak przecinka przed 'który' — 'tablicy asocjacyjnej — potocznie nazywanej tablicą Q' wymaga kreski myślnikowej lub przecinka, nie myślnika bez spacji. Brak kropki na końcu zdania: 'a jego wartość bliska jedności preferuje strategie optymalizujące długoterminowe korzyści []' — zdanie zakończone nawiasem bez kropki. W sekcji 2.3: 'W pracy \\cite{wang2018assessing} porównano' — niejasne, która praca (wang2018assessing czy wang2018monte?) — numer [wang2018assessing] przy 4% i 7% powinien pochodzić z wang2018assessing, ale wcześniejszy akapit 2.3 już przypisuje te liczby wang2018assessing — however section 2.4 also attributes them to wang2018assessing, creating potential redundancy rather than cross-reference. — W sekcji 2.4: 'autorzy ci mismo' → 'autorzy ci sami' lub 'ci autorzy'. 'Q-Learning Produkuje' → 'Q-Learning produkuje'. 'wynika odmiennych definicji' → 'wynika z odmiennych definicji'. 'w kółku i krzyżyku' → 'w kółko i krzyżyk'. W sekcji 2.1: 'dla γ bliskiego jedności' → 'dla γ bliskiej jedności' (γ — żeński rod: 'współczynnik' jest męski, ale w kontekście wartości liczbowej 'bliskiej jedności' jako dopełnienia — poprawnie: 'dla γ bliskiego 1' lub 'dla wartości γ bliskiej jedności'). Dodaj kropkę na końcu zdania w 2.2 po '[]'. Przejrzyj cały rozdział pod kątem przecinków przed 'który', 'w którym', 'w której'."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Rozdział 2 zaczyna się od metaliteratury ('Niniejszy rozdział przedstawia...', 'Sekcja 2.1 definiuje... Sekcja 2.2 charakteryzuje...'), co jest stylorem niedopuszczalnym w pracy dyplomowej — supervisor zwraca tekst, który zamiast przedmiotu narruje o sobie. Sekcja 2.1 zaczyna się od 'W niniejszej sekcji przedstawiono...' — kolejny przykład tej samej wady. Tekst powinien natychmiast przechodzić do rzeczy. — Usuń lub znacząco skróć opis struktury rozdziału na początku — wystarczy jedno zdanie wprowadzające (np. 'Rozdział charakteryzuje fundamenty teoretyczne: procesy decyzyjne Markowa, algorytm Q-Learning, strategie eksploracji oraz przegląd badań.'). Usuń powtórzenia 'W niniejszej sekcji przedstawiono...', 'W podrozdziale tym scharakteryzowano...' — zamiast nich niech sekcje zaczynają się od treści."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Strategie eksploracji epsilon-greedy — Stałe vs. malejące epsilon (wykładnicze, liniowe); uzasadnienie eksploracji; przegląd literatury (wang2018monte, wang2018assessing, jamieson2022technique); wang2018monte jako źródło konfiguracji treningowej agenta Q-Learning vs. losowy przeciwnik",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "W sekcji 2.4: 'W pracy \\cite{wang2018assessing} autorzy ci mismo przeanalizowali' — hiszpańskie słowo 'mismo' zamiast polskiego 'sami'. Additionally: 'Q-Learning Produkuje grę optymalną' — 'Produkuje' pisane wielką literą w środku zdania. Furthermore: 'wynika odmiennych definicji zbieżności' — brak przyimka 'z'. 'w kółku i krzyżyku' — niepoprawna forma (powinno być 'w kółko i krzyżyk'). W sekcji 2.1: 'dla $\\gamma$ bliskiego jedności' — 'bliskiego' w Bierniku zamiast Mianownika ('bliskie jedności'). W sekcji 2.2: brak przecinka przed 'który' — 'tablicy asocjacyjnej — potocznie nazywanej tablicą Q' wymaga kreski myślnikowej lub przecinka, nie myślnika bez spacji. Brak kropki na końcu zdania: 'a jego wartość bliska jedności preferuje strategie optymalizujące długoterminowe korzyści []' — zdanie zakończone nawiasem bez kropki. W sekcji 2.3: 'W pracy \\cite{wang2018assessing} porównano' — niejasne, która praca (wang2018assessing czy wang2018monte?) — numer [wang2018assessing] przy 4% i 7% powinien pochodzić z wang2018assessing, ale wcześniejszy akapit 2.3 już przypisuje te liczby wang2018assessing — however section 2.4 also attributes them to wang2018assessing, creating potential redundancy rather than cross-reference. — W sekcji 2.4: 'autorzy ci mismo' → 'autorzy ci sami' lub 'ci autorzy'. 'Q-Learning Produkuje' → 'Q-Learning produkuje'. 'wynika odmiennych definicji' → 'wynika z odmiennych definicji'. 'w kółku i krzyżyku' → 'w kółko i krzyżyk'. W sekcji 2.1: 'dla γ bliskiego jedności' → 'dla γ bliskiej jedności' (γ — żeński rod: 'współczynnik' jest męski, ale w kontekście wartości liczbowej 'bliskiej jedności' jako dopełnienia — poprawnie: 'dla γ bliskiego 1' lub 'dla wartości γ bliskiej jedności'). Dodaj kropkę na końcu zdania w 2.2 po '[]'. Przejrzyj cały rozdział pod kątem przecinków przed 'który', 'w którym', 'w której'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd istniejących badań — Dotychczasowe wyniki Q-Learningu w grach planszowych: konwergencja, wpływ budżetu treningowego, porównania z MCTS; luki badawcze; wang2018monte opisuje zbieżność Q-Learningu malejącym epsilon przeciwko losowemu przeciwnikowi",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "The literature chapter (Ch. 2) does not adequately compare the results of this thesis with those reported by wang2018monte, who achieved ~86.5% win rate against a random opponent with a dynamically decreasing ε-greedy strategy in Tic-Tac-Toe. This thesis achieves ~80% — lower than the literature value. The text should discuss this gap (possibly due to different training budgets, hyperparameters, or implementation differences) rather than leaving the reader to notice it unaddressed. The state_of_the_art for wang2018monte explicitly reports 86.5% convergence. — In section 2.4 or in the discussion in Chapter 4, add an explicit comparison: state wang2018monte's reported 86.5% win rate, compare with this thesis's ~80%, and discuss possible reasons for the difference (training budget, hyperparameter choices, implementation details, evaluation protocol), noting that both clearly exceed the random baseline."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "W sekcji 2.4: 'W pracy \\cite{wang2018assessing} autorzy ci mismo przeanalizowali' — hiszpańskie słowo 'mismo' zamiast polskiego 'sami'. Additionally: 'Q-Learning Produkuje grę optymalną' — 'Produkuje' pisane wielką literą w środku zdania. Furthermore: 'wynika odmiennych definicji zbieżności' — brak przyimka 'z'. 'w kółku i krzyżyku' — niepoprawna forma (powinno być 'w kółko i krzyżyk'). W sekcji 2.1: 'dla $\\gamma$ bliskiego jedności' — 'bliskiego' w Bierniku zamiast Mianownika ('bliskie jedności'). W sekcji 2.2: brak przecinka przed 'który' — 'tablicy asocjacyjnej — potocznie nazywanej tablicą Q' wymaga kreski myślnikowej lub przecinka, nie myślnika bez spacji. Brak kropki na końcu zdania: 'a jego wartość bliska jedności preferuje strategie optymalizujące długoterminowe korzyści []' — zdanie zakończone nawiasem bez kropki. W sekcji 2.3: 'W pracy \\cite{wang2018assessing} porównano' — niejasne, która praca (wang2018assessing czy wang2018monte?) — numer [wang2018assessing] przy 4% i 7% powinien pochodzić z wang2018assessing, ale wcześniejszy akapit 2.3 już przypisuje te liczby wang2018assessing — however section 2.4 also attributes them to wang2018assessing, creating potential redundancy rather than cross-reference. — W sekcji 2.4: 'autorzy ci mismo' → 'autorzy ci sami' lub 'ci autorzy'. 'Q-Learning Produkuje' → 'Q-Learning produkuje'. 'wynika odmiennych definicji' → 'wynika z odmiennych definicji'. 'w kółku i krzyżyku' → 'w kółko i krzyżyk'. W sekcji 2.1: 'dla γ bliskiego jedności' → 'dla γ bliskiej jedności' (γ — żeński rod: 'współczynnik' jest męski, ale w kontekście wartości liczbowej 'bliskiej jedności' jako dopełnienia — poprawnie: 'dla γ bliskiego 1' lub 'dla wartości γ bliskiej jedności'). Dodaj kropkę na końcu zdania w 2.2 po '[]'. Przejrzyj cały rozdział pod kątem przecinków przed 'który', 'w którym', 'w której'."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "Rozdział nie odnosi się do wyników tej pracy w kontekście literatury. Sekcja 2.4 precyzyjnie raportuje 86,5% współczynnik zwycięstw wang2018monte, lecz nie komentuje, jak niniejsza praca (≈80%) wypadłaby na tle tych wartości. Czytelnia nie ma podstaw, by ocenić, czy wynik tej pracy jest zgodny z literaturą, niższy, czy porównywalny — a różnica między 80% a 86,5% wymaga wyjaśnienia (budżet treningowy, hyperparametry, implementacja). Rozdział literatury powinien co najmniej zapowiadać takie porównanie lub wskazać, że zostanie ono przeprowadzone w rozdziale z wynikami. — W sekcji 2.4 (lub w ostatnim akapicie) dodaj zdanie lub dwa informujące, że niniejsza praca osiąga współczynnik zwycięstw niższy niż 86,5% raportowany przez wang2018monte, oraz że porównanie to zostanie omówione w rozdziale z wynikami z uwzględnieniem różnic w konfiguracji eksperymentalnej (budżet treningowy, hyperparametry). Alternatywnie — jeśli porównanie należy się w rozdziale 4 — tutaj wystarczy zapowiedź."
+          ]
+        },
+        {
+          "task_id": "V2_2",
+          "issues": [
+            "W sekcji 2.4 tabela tab:literature_comparison zawiera wiersz 'QPlayer | MCTS | 100% [wang2018monte]' — oznacza to 100% współczynnik zwycięstw QPlayera przeciwko MCTS, co jest sprzeczne z resztą analizy (tekst mówi o przewadze MCTS). Prawdopodobnie chodzi o 100% wygrywających partii MCTS (jako agenta idealnego) lub o inność metryki. Weryfikacja: w state_of_the_art wang2018monte nie ma-findings potwierdzającego 100% zwycięstw QPlayera nad MCTS;.findings mówią o 'win rate of 100%' dla MCTS. — Zweryfikuj źródłowe dane z wang2018monte i popraw ten wiersz tabeli. Jeśli chodzi o 100% zwycięstw MCTS (nie QPlayera), zmień wiersz na 'MCTS | QPlayer | 100%' lub usuń go, jeśli jest mylący. Upewnij się, że każdy wiersz jednoznacznie mówi, kto gra i przeciw komu."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Projekt i implementacja systemu — Architektura modułowa, implementacja gry, agentów i procedury treningowej; decyzje projektowe",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "LANGUAGE_WORDS [thesis.md, Chapter 3]: words of the other language stand in Polish sentences: rate, lined, three, possible, according, predefined, schedule. Write each in Polish; a term that has no Polish word goes in `\\emph{}`. Change only those places."
+          ],
+          "sections": [],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Architektura systemu — Moduły: game, random_agent, qlearning_agent, trainer, experiment, figures, parameters; zależności między modułami; zasada jednego zadania",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.1 describes a 'funkcja kanonicznej reprezentacji, przypisująca każdemu stanowi unikalny identyfikator liczbowy uwzględniający symetrie obrotu i odbicia lustrzanego' as a key feature of the game module. However, section 3.2 (Obsługa symetrii) explicitly states: 'W niniejszej pracy jednakowo traktowane są wszystkie ustawienia planszy bez kanonicznej redukcji symetrycznej' — the implementation does NOT use canonical symmetry reduction. The abstract also claims the environment has 'kanonizacją symetrii'. These statements are mutually contradictory and contradict the actual implementation. — Remove or rewrite the description of 'funkcja kanonicznej reprezentacji' in section 3.1 so it accurately reflects the implementation. If the system does not use symmetry canonicalisation (as section 3.2 states), section 3.1 must describe the state encoding as a plain ternary index without symmetry reduction, and the abstract's claim about 'kanonizacją symetrii' must also be corrected (to be addressed in conclusions)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Implementacja gry w kółko i krzyżyk — Reprezentacja stanu (tablica 3×3 → klucz kanoniczny), wykrywanie wygranej/remisu, obliczanie dozwolonych ruchów, przydzielanie nagród; obsługa symetrii",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.2 states that all board configurations are treated without canonical symmetry reduction ('w niniejszej pracy jednakowo traktowane są wszystkie ustawienia planszy bez kanonicznej redukcji symetrycznej'), and that Q-tables are represented as base-3 integers ('reprezentacja każdej z dziewięciu pozycji jako wartości trójstanowej … a całej planszy jako liczby zapisanej w systemie trójkowym'). However, trainer.py defines USE_SYMMETRY=True (line 1) and uses it in both train_agent and evaluate_agent, enabling 8-fold canonical symmetry. The Q-table keys are 9-character strings (game.py state_key() returns a string, not an integer). The abstract also claims 'symmetry-based state canonicalisation' was implemented. The chapter directly contradicts both the code and the abstract. — Rewrite the symmetry section in 3.2 to state that the implementation enables canonical symmetry reduction (USE_SYMMETRY=True in trainer.py), mapping each board state to the lexicographically smallest among all 8 symmetry transforms. Correct the state representation description from base-3 integer encoding to the 9-character string key format actually used. Ensure consistency with the abstract's claim about symmetry-based canonicalisation."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.4 contains multiple language errors: (1) 'Rozdział~\\\\ref{ch:3.2} zdefiniował' uses 'rozdział' for a subsection — should be 'sekcja' or 'podrozdział'; (2) 'nawet bez redukcji przestrzeni' in 3.2 is awkward — 'redukcji' is repeated unnecessarily, better as 'nawet bez redukowania przestrzeni'; (3) 'podczas których zapisywane są wyniki rozgrywek' — tense inconsistency with surrounding present tense; (4) 'muszą pochodzić wszystkie losowe decyzje' — should be 'pochodzą' or 'wynikają'; (5) 'przy niezmienionych warunkach losowości' in the opening paragraph — 'warunków' should be 'warunkach' (przy + location case); (6) 'na przykład o nowych przeciwników' — should be 'o nowych przeciwnikach' (locative plural after 'o'); (7) 'nauka' in 'W miarę postępu nauki' is a calque — should be 'w miarę postępów uczenia'; (8) 'nabyte' in section 3.3 — missing diacritic, should be 'nabyte'. — Correct: 'Rozdział' → 'Sekcja' (3.3 opening); 'przy niezmienionych warunkach losowości' → 'przy niezmienionych warunkach losowości' (actually 'warunkach' is correct locative — re-check); 'na przykład o nowych przeciwników' → 'na przykład o nowych przeciwnikach'; 'W miarę postępu nauki' → 'W miarę postępów uczenia'; 'nabyte' → 'nabyte'; review all other identified issues for consistent correction."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "The last sentence of section 3.2 (Obsługa symetrii): 'Rozszerzenie systemu o większe plansze uczące ze wzmocnieniem uczyniłoby redukcję symetryczną jeszcze niezbędniejszą' is grammatically broken — 'plansze uczące ze wzmocnieniem uczyniłoby' has no coherent meaning (plansze cannot 'uczyć się ze wzmocnieniem'). — Replace with: 'Rozszerzenie systemu o większe plansze w środowisku uczenia ze wzmocnieniem uczyniłoby redukcję symetryczną jeszcze bardziej niezbędną, gdyż przestrzeń stanów rośnie tam wykładniczo.'"
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.2 'Przydzielanie nagród' describes a symmetric zero-sum reward structure: 'Gracz, który ułoży trzy znaki w jednej linii — zwycięży partię — otrzymuje nagrodę dodatnią. Przeciwnik w tej samej sytuacji otrzymuje nagrodę ujemną, co odzwierciedla charakter gry sumy zerowej' and for draws 'obu graczom przyznawana jest nagroda neutralna.' The code in game.py does not implement this: the step() method always returns the reward from the X-player's perspective (REWARD_WIN=1.0 when X wins, REWARD_LOSS=-1.0 when O wins, REWARD_DRAW=0.5 for draws), and the trainer (trainer.py) only calls agent.update() after the Q-Learning agent's own (X) move, passing this reward directly. The opponent's move result is never fed to any update. Furthermore, the thesis states in 3.4 that the reward for a draw is 0.5, contradicting the 'neutral' description in 3.2. — In section 3.2 'Przydzielanie nagród', describe the actual asymmetric reward convention: rewards are assigned from the perspective of the learning agent (player X), not symmetrically to both players. State that when X wins the reward is +1.0, when O wins the reward is -1.0, and when the game ends in a draw the reward is +0.5. Remove the claim that the scheme 'odzwierciedla charakter gry sumy zerowej' in the context of both players receiving rewards, because the implementation assigns the reward from a single agent's perspective and only that agent receives a Bellman update. The draw reward of 0.5 should be stated here and explained consistently with section 3.4."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Implementacja agentów — RandomAgent: losowy wybór ruchu; QLearningAgent: tablica Q, aktualizacja Bellmana, select_action z epsilon-greedy (konfigurowalna strategia), ewaluacja zachłanna",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.4 describes the Q-table update in the training loop: 'wartość jakościowa Q(s,a) dla pary stan–akcja wybranej w ostatniej turze jest aktualizowana zgodnie z równaniem Bellmana.' This states that only the pair chosen in the last turn is updated. However, the Bellman equation description in section 3.3 says 'Aktualizacja jest wykonywana wyłącznie dla pary (s,a), która została faktycznie wybrana w danym kroku' — implying updates at every step. The actual implementation detail (per-step vs per-episode update) is unclear from this description and the two sections give contradictory impressions about the granularity of updates. — Clarify in section 3.4 whether the Bellman update is applied at every step of the episode or only at the terminal step. If per-step: revise the 3.4 text to say that after each move both players' (s,a) pairs are updated. If per-episode: explain why only the last move is updated and how earlier states receive value information (e.g., through repeated episodes revisiting those states)."
+          ]
+        },
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.3 opening paragraph: 'nabytej' is spelled correctly, but 'Wymiennie w procedurze trenowania i ewaluacji' at the end of section 3.3 is awkward Polish — 'Wymiennie' as an adverb at the start is a calque of English 'Interchangeably'. Natural Polish would be 'Naprzemiennie wykorzystywane w procedurze treningu i ewaluacji' or restructured. — Replace 'Wymiennie w procedurze trenowania i ewaluacji' with 'Naprzemiennie wykorzystywane w procedurze treningu i ewaluacji' or restructure the sentence: 'Oba agenty realizują ten sam interfejs [...], co pozwala na ich wymienne stosowanie w procedurze treningu i ewaluacji.'"
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.4 contains multiple language errors: (1) 'Rozdział~\\\\ref{ch:3.2} zdefiniował' uses 'rozdział' for a subsection — should be 'sekcja' or 'podrozdział'; (2) 'nawet bez redukcji przestrzeni' in 3.2 is awkward — 'redukcji' is repeated unnecessarily, better as 'nawet bez redukowania przestrzeni'; (3) 'podczas których zapisywane są wyniki rozgrywek' — tense inconsistency with surrounding present tense; (4) 'muszą pochodzić wszystkie losowe decyzje' — should be 'pochodzą' or 'wynikają'; (5) 'przy niezmienionych warunkach losowości' in the opening paragraph — 'warunków' should be 'warunkach' (przy + location case); (6) 'na przykład o nowych przeciwników' — should be 'o nowych przeciwnikach' (locative plural after 'o'); (7) 'nauka' in 'W miarę postępu nauki' is a calque — should be 'w miarę postępów uczenia'; (8) 'nabyte' in section 3.3 — missing diacritic, should be 'nabyte'. — Correct: 'Rozdział' → 'Sekcja' (3.3 opening); 'przy niezmienionych warunkach losowości' → 'przy niezmienionych warunkach losowości' (actually 'warunkach' is correct locative — re-check); 'na przykład o nowych przeciwników' → 'na przykład o nowych przeciwnikach'; 'W miarę postępu nauki' → 'W miarę postępów uczenia'; 'nabyte' → 'nabyte'; review all other identified issues for consistent correction."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.3, paragraph on tryb ewaluacyjny: 'Podczas uczenia strategia epsilon-greedy zapewnia eksplorację, jednak przy ocenie osiągniętego agenta należy zmierzyć się z jego najlepszą wiedzą, bez losowych odstępstw.' The phrase 'należy zmierzyć się z jego najlepszą wiedzą' is nonsensical Polish — 'zmierzyć się z' means 'to confront/grapple with', which does not make sense applied to an agent's knowledge during evaluation. — Replace with: 'Podczas uczenia strategia epsilon-greedy zapewnia eksplorację, jednak przy ocenie osiągniętego agenta należy wykorzystać jego całą nabytą wiedzę, bez losowych odstępstw.'"
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Procedura treningu i ewaluacji — Trening: pętla epizodów agent vs. losowy przeciwnik; ewaluacja: n gier po treningu z agentem greedy; rejestracja wyników; powtarzalność ziaren",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.4 describes the Q-learning agent switching roles between X and O across episodes ('przydzielana jest niezależna rola gracza (X lub O)'), states the Q-table is shared for both roles ('tablica Q jest wspólna dla obu ról'), and mentions random role assignment. In the actual code (trainer.py, experiment.py), the Q-learning agent always plays as X (moves first) and the RandomAgent always plays as O. Roles are never swapped, the Q-table stores only X-perspective states, and there is no role assignment mechanism. — Remove the description of role switching and shared Q-table across roles. State that the Q-learning agent consistently plays as X (first player) throughout training and evaluation, while the RandomAgent plays as O. Update the training loop diagram (fig:trening) to reflect the fixed-role structure."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.4 contains multiple language errors: (1) 'Rozdział~\\\\ref{ch:3.2} zdefiniował' uses 'rozdział' for a subsection — should be 'sekcja' or 'podrozdział'; (2) 'nawet bez redukcji przestrzeni' in 3.2 is awkward — 'redukcji' is repeated unnecessarily, better as 'nawet bez redukowania przestrzeni'; (3) 'podczas których zapisywane są wyniki rozgrywek' — tense inconsistency with surrounding present tense; (4) 'muszą pochodzić wszystkie losowe decyzje' — should be 'pochodzą' or 'wynikają'; (5) 'przy niezmienionych warunkach losowości' in the opening paragraph — 'warunków' should be 'warunkach' (przy + location case); (6) 'na przykład o nowych przeciwników' — should be 'o nowych przeciwnikach' (locative plural after 'o'); (7) 'nauka' in 'W miarę postępu nauki' is a calque — should be 'w miarę postępów uczenia'; (8) 'nabyte' in section 3.3 — missing diacritic, should be 'nabyte'. — Correct: 'Rozdział' → 'Sekcja' (3.3 opening); 'przy niezmienionych warunkach losowości' → 'przy niezmienionych warunkach losowości' (actually 'warunkach' is correct locative — re-check); 'na przykład o nowych przeciwników' → 'na przykład o nowych przeciwnikach'; 'W miarę postępu nauki' → 'W miarę postępów uczenia'; 'nabyte' → 'nabyte'; review all other identified issues for consistent correction."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.2 'Przydzielanie nagród' describes a symmetric zero-sum reward structure: 'Gracz, który ułoży trzy znaki w jednej linii — zwycięży partię — otrzymuje nagrodę dodatnią. Przeciwnik w tej samej sytuacji otrzymuje nagrodę ujemną, co odzwierciedla charakter gry sumy zerowej' and for draws 'obu graczom przyznawana jest nagroda neutralna.' The code in game.py does not implement this: the step() method always returns the reward from the X-player's perspective (REWARD_WIN=1.0 when X wins, REWARD_LOSS=-1.0 when O wins, REWARD_DRAW=0.5 for draws), and the trainer (trainer.py) only calls agent.update() after the Q-Learning agent's own (X) move, passing this reward directly. The opponent's move result is never fed to any update. Furthermore, the thesis states in 3.4 that the reward for a draw is 0.5, contradicting the 'neutral' description in 3.2. — In section 3.2 'Przydzielanie nagród', describe the actual asymmetric reward convention: rewards are assigned from the perspective of the learning agent (player X), not symmetrically to both players. State that when X wins the reward is +1.0, when O wins the reward is -1.0, and when the game ends in a draw the reward is +0.5. Remove the claim that the scheme 'odzwierciedla charakter gry sumy zerowej' in the context of both players receiving rewards, because the implementation assigns the reward from a single agent's perspective and only that agent receives a Bellman update. The draw reward of 0.5 should be stated here and explained consistently with section 3.4."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.4 (Pętla treningowa) states: 'Po każdym posunięciu obu graczy wartość jakościowa Q(s,a) dla pary stan–akcja wybranej w tej turze jest aktualizowana zgodnie z równaniem Bellmana, tak że informacja zwrotna z zakończonej partii jest propagowana wstecz do każdego stanu odwiedzonego w epizodzie.' This claims the Q-value is updated after BOTH players' moves. The code in trainer.py shows that agent.update() is called only after the Q-Learning agent's (player X) move — the else-branch for the opponent (player O) calls game.step() without any Q-learning update. The Q-table only ever stores states and actions from X's perspective and is only updated for X's decisions. — Rewrite the sentence to accurately reflect the code: the Q-value Q(s,a) is updated only after the Q-Learning agent's (player X's) move, not after both players' moves. The opponent's move changes the game state but does not trigger a Q-table update. Explain that this is valid because the agent only learns its own policy as X, and the reward from a terminal state is passed through X's last update (the terminal reward feeds into X's update via the Bellman target even if no future state exists)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Parametry eksperymentu — Wartości hyperparameterów (α, γ, budżet treningowy, liczba powtórzeń, ziarna); czynniki: strategie epsilon; uzasadnienie doboru wartości",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.5 ('Parametry eksperymentu') contains only 1 word. This section must present the experimental parameters (alpha, gamma, epsilon values and schedules, number of training and evaluation episodes, random seeds) that are referenced throughout the chapter and needed to understand the experiment in chapter 4. The guidance is 800–1100 words. — Expand section 3.5 to describe all configuration parameters used in the experiment: learning rate alpha, discount factor gamma, epsilon values (initial, final, schedule types), number of training episodes, number of evaluation episodes, number of repetitions and random seeds, and justify the chosen values with reference to the literature (e.g., wang2018monte used similar ranges). Present parameters in a table."
+          ]
+        },
+        {
+          "task_id": "V1_3",
+          "issues": [
+            "Section 3.5 'Parametry eksperymentu' has only 1 word ('...') despite the subject matter — experiment parameters (learning rate, discount factor, epsilon schedules, training budget, number of seeds, evaluation episodes) — needing substantial explanation. This is a critical section for reproducibility and for the reader to understand the experiment design. The content appears to be missing entirely. — Write section 3.5 fully: specify all hyperparameters (learning rate α, discount factor γ, epsilon ranges and schedules for each strategy, training budget in episodes, number of seeds/repetitions, number of evaluation episodes), justify each choice with reference to the literature where possible, and present the parameters in a table for easy reference."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.5 ('Parametry eksperymentu') contains only 1 word. This section must present the experimental parameters (alpha, gamma, epsilon values and schedules, number of training and evaluation episodes, random seeds) that are referenced throughout the chapter and needed to understand the experiment in chapter 4. The guidance is 800–1100 words. — Expand section 3.5 to describe all configuration parameters used in the experiment: learning rate alpha, discount factor gamma, epsilon values (initial, final, schedule types), number of training episodes, number of evaluation episodes, number of repetitions and random seeds, and justify the chosen values with reference to the literature (e.g., wang2018monte used similar ranges). Present parameters in a table."
+          ]
+        },
+        {
+          "task_id": "V2_3",
+          "issues": [
+            "Section 3.5 'Parametry eksperymentu' has only 1 word ('...') despite the subject matter — experiment parameters (learning rate, discount factor, epsilon schedules, training budget, number of seeds, evaluation episodes) — needing substantial explanation. This is a critical section for reproducibility and for the reader to understand the experiment design. The content appears to be missing entirely. — Write section 3.5 fully: specify all hyperparameters (learning rate α, discount factor γ, epsilon ranges and schedules for each strategy, training budget in episodes, number of seeds/repetitions, number of evaluation episodes), justify each choice with reference to the literature where possible, and present the parameters in a table for easy reference."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Eksperyment i wyniki — Protokół eksperymentu, przebieg treningu, wyniki ewaluacji, analiza statystyczna, wykresy",
+      "attempts": 6,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "PDF compilation failed. The LaTeX error 'Undefined control sequence' is in thesis.md#ch4 (Chapter 4), at the text that compiles to: «Podsumowując analizę statystyczną, różnice we wskaźniku zwycięstw między trzema badanymi strategiami eksploracji — stałą, wykładniczo malejącą i liniowo malejącą — mieszczą się w granicach odchylenia ». Fix that passage of the chapter: write Markdown and math only; no preamble or front-matter commands (abstract, language switches, \\documentclass, \\usepackage, \\title). The undefined command is \\minus.\n! Undefined control sequence.\nl.765 ...ku zwycięstw wynosi \\texttt{value} \\minus\n                                                  {} \\texttt{value} i znaczn...\nOutput written on thesis.xdv (40 pages, 975752 bytes).\nTranscript written on thesis.log.\n==============================================================================="
+          ],
+          "sections": [
+            4
+          ],
+          "pdf": true,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Protokół eksperymentu — Sweep po strategiach epsilon; N powtórzeń × M ziaren; metryki (win_rate, draw_rate, loss_rate); agregacja wyników; zapis do results.csv i training_history.csv",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 contains the phrase 'szybciej niż przy stałym ε w późnej fazie, gdzie wartość ε stopniowo dąży do dolnej granicy 0.95.' The value 0.95 is clearly the discount factor γ (from parameters.py GAMMA_DISCOUNT=0.95), not ε_min. The actual ε_min in qlearning_agent.py is 0.01. The thesis itself correctly states ε_min=0.01 in §4.1 for both decay strategies. This creates an internal contradiction and misrepresents the code. Additionally, §4.2 says 'stała wartość ε = 0.1' achieves the 'najniższą końcową średnią nagrotę' (lowest final mean reward), but the evaluation results show constant ε achieves the HIGHEST mean win rate (0.811), contradicting the claim. — Correct '0.95' to '0.01' and remove all references to 'średnia nagroda' (mean reward) in §4.2, as no such metric is tracked in the code or CSV. Revise claims about constant ε performing worse to accurately reflect that it achieves the highest evaluated win rate despite having the lowest training-time performance due to persistent random exploration."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In §4.2 the text states 'Liniaowy spadek ε ... szybciej niż przy stałym ε w późnej fazie, gdzie wartość ε stopniowo dąży do dolnej granicy 0.95.' The value 0.95 is the discount factor γ (GAMMA_DISCOUNT=0.95 in parameters.py), not ε_min. The actual ε_min is 0.01 (defined in qlearning_agent.py _compute_epsilon as _EPSILON_MIN=0.01), and the thesis itself correctly states ε_min=0.01 earlier in §4.1. This is a value swap that contradicts both the code and the rest of the thesis. — Replace '0.95' with '0.01' in this sentence."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In §4.5, the text states 'stała wartość epsilon użyta w niniejszym eksperymentie jest niższa od wartości 0.1 [wang2018assessing] i 0.2 [wang2018assessing] raportowanych przez autorów'. However, the constant epsilon used in this experiment IS exactly 0.1 (hardcoded in qlearning_agent.py _compute_epsilon: 'return 0.1'). The text contradicts both the code and the thesis's own §4.1 which correctly states 'stałej wartości parametru eksploracji ε = 0,1'. — Remove or correct this claim. The constant ε=0.1 is the same as one of the values reported in wang2018assessing. If the intent is to say the range of values explored differs, state this accurately without claiming the constant value itself is 'lower than 0.1'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In §4.5 'Porównanie z literaturą przedmiotu', the text states 'stała wartość epsilon użyta w niniejszym eksperymentie jest niższa od wartości 0.1 [wang2018assessing] i 0.2 [wang2018assessing]'. However, the code in qlearning_agent.py (_compute_epsilon) uses exactly ε=0.1 for the constant strategy, and §4.1 of the thesis correctly states 'stałej wartości parametru eksploracji ε = 0,1'. The constant ε is not 'lower than 0.1' — it IS 0.1. This contradicts both the code and the thesis's own parameter description. — Correct this statement. The constant ε=0.1 used here matches one of the values reported in wang2018assessing. If the point is that a different range of values was explored, state that accurately."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przebieg uczenia — Krzywe zbieżności: win rate w trakcie treningu per strategia epsilon; wpływ strategii na szybkość uczenia; porównanie z oczekiwaniami z literatury",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 makes claims about 'średnia nagroda' (mean reward) and specific reward thresholds (0.5, 1.0) for the training convergence curves, but the implemented figures (training_convergence_*.png from _plot_training_convergence in figures.py) plot only win_rate per episode block, not mean reward. The training_history.csv also does not contain a mean_reward column — it has win_rate, draw_rate, loss_rate only. The text describes figures showing metrics that do not exist in the code or data. — Rewrite the training convergence descriptions in §4.2 to accurately describe the win_rate (and optionally draw_rate/loss_rate) curves actually plotted, removing all references to 'średnia nagroda' and specific reward value thresholds. Base all quantitative claims on the win_rate values from training_history.csv."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In §4.2 the text states 'Liniaowy spadek ε ... szybciej niż przy stałym ε w późnej fazie, gdzie wartość ε stopniowo dąży do dolnej granicy 0.95.' The value 0.95 is the discount factor γ (GAMMA_DISCOUNT=0.95 in parameters.py), not ε_min. The actual ε_min is 0.01 (defined in qlearning_agent.py _compute_epsilon as _EPSILON_MIN=0.01), and the thesis itself correctly states ε_min=0.01 earlier in §4.1. This is a value swap that contradicts both the code and the rest of the thesis. — Replace '0.95' with '0.01' in this sentence."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 describes training convergence curves and makes quantitative claims about 'średnia nagroda' (mean reward) values reaching 0.5, 1.0, etc. However, the code (figures.py _plot_training_convergence) plots only win_rate per episode block, and training_history.csv contains only win_rate, draw_rate, loss_rate — there is no mean reward metric recorded anywhere. The text describes metrics that do not exist in the code or data. — Rewrite the training convergence descriptions in §4.2 to accurately describe the win_rate (and optionally draw_rate/loss_rate) curves that are actually plotted in the figures, removing all references to 'średnia nagroda' and its specific values."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "Section 4.2 describes the exponential decay strategy as having ' Średnia nagroda przekracza poziom 1.0 już w pierwszych blokach epizodów' and claims the win rate reaches a plateau at about 500 episodes. However, the total training budget is exactly 500 episodes, so a plateau 'at about 500 episodes' cannot be meaningfully observed within the training window. Additionally, the training history for exponential decay shows win rates starting around 0.44-0.72 in block 0 and reaching 0.76-0.88 by block 9, but there is no 'mean reward' metric — only win_rate, draw_rate, and loss_rate are recorded. — Remove references to 'średnia nagroda' (mean reward) throughout §4.2, as this metric is not tracked in training_history.csv. Correct the plateau timing claim — exponential decay shows gradual improvement across all 500 episodes rather than a clear plateau at the midpoint. Base all quantitative claims on the win_rate values actually recorded in the CSV."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wyniki końcowe — Tabela win_rate/draw_rate/loss_rate per strategia epsilon ze std_dev; wykresy słupkowe i rozkładów; porównanie Q-Learning vs. Random",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In section 4.3, figures are referenced with file paths instead of proper LaTeX pointers: 'Na Rysunku~[Ryc. figures/win_rate_comparison.png]' and 'Rysunek~[Ryc. figures/win_rate_distribution.png]'. All other figures in the chapter use correct ~\\ref{} syntax (e.g., 'Rysunek~\\ref{fig:protokol}'). — Replace 'Na Rysunku~[Ryc. figures/win_rate_comparison.png]' with the proper \\ref pointer to the corresponding figure label. Replace 'Rysunek~[Ryc. figures/win_rate_distribution.png]' with the proper \\ref pointer to its figure label, consistent with the referencing style used elsewhere in the chapter."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In section 4.3, the text states: 'współczynnik zwycięstw Q-Learningu przekracza 80% przy współczynniku losowego gracza bliskim 33%.' The thesis statement sets the expected random-player win rate at ~33%, but the observed value in the results is 58.0% (std 3.6%). The text does not explain this discrepancy. A 58% win rate for the random player in Tic-Tac-Toe (where the random player goes second and the Q-Learning agent goes first) is significantly higher than the ~33% implied by the success criterion. The text mentions 'strukturalną przewagą wynikającą z drugiej kolejności ruchów na planszy trzy na trzy' but the Q-Learning agent (going first) and the random agent (going second) — it is unclear which entity achieves 58%. — Clarify whose perspective the 58% win rate represents (the random agent or the Q-Learning agent) and explain why the observed random-agent performance differs from the 33% stated in the success criterion. If the 58% belongs to the random agent when it goes first, and the evaluation protocol alternates who moves first, then explain how the alternating protocol and the structural advantage of the first player interact with the observed numbers. Reconcile the observed 58% with the claimed 33% so the reader can assess whether the success criterion was met under the intended conditions."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "The following language errors remain in chapter 4: Section 4.2: 'utravelować' (does not exist in Polish) — 'Harmonogramy malejące […] mogą zamiast tego utravelować węższy zakres odwiedzanych stanów'; also 'apparentnie szybszego wzrostu' — 'apparentnie' is not Polish. Section 4.3: 'wytworzenie situationórw wygrywających' — 'situationórw' is not Polish. Section 4.5: 'stała wartość epsilon użyta w niniejszym eksperymentie jest niższa od wartości 0.1' — 'eksperymentie' is wrong case (should be 'eksperymencie'); also 'ściągaczać' does not appear but 'przeględzie' should be 'przeglądzie'. Section 4.5: 'nie kieruje się żadną strategią kontrolującą' is acceptable but 'kontrolującą' should be 'kontrolującą przebieg partii' — this is fine. Main errors: 'utravelować', 'apparentnie', 'situationórw', 'eksperymentie', 'przeględzie'. — Section 4.2: 'utravelować' → 'ograniczać'; 'apparentnie' → 'pozornie'. Section 4.3: 'wytworzenie situationórw wygrywających' → 'tworzenie sytuacji wygrywających'. Section 4.5: 'eksperymentie' → 'eksperymencie'; 'przeględzie' → 'przeglądzie'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In §4.3, the text claims 'najlepsze wyniki osiągane są przy strategiach o spadku epsilon — malejącym wykładniczo i malejącym liniowo'. However, results.csv shows constant ε has the highest mean win rate (0.811) compared to linear decay (0.802) and exponential decay (0.788). The text later acknowledges that constant achieves the highest score, but the preceding sentence incorrectly attributes the best performance to the decaying strategies. — Correct the sentence to state that the constant ε strategy achieves the highest mean win rate (81.1%), while the decaying strategies achieve comparable but slightly lower results (78.8%–80.2%), all within the range of standard deviation."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Analiza statystyczna i wrażliwość — Porównanie rozkładów win_rate między strategiami; przedziały ufności; analiza wrażliwości na liczbę powtórzeń i ziaren",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V1_4",
+          "issues": [
+            "Multiple sections contain non-Polish words injected into sentences. In 4.2: 'stała wartość ε assurenajmniej korzystny przebieg uczenia' — 'assure' is not a Polish word. In 4.3: 'agenci Q-Learning nie apenas unikają przegranych' — 'apenas' is Spanish/Portuguese, not Polish. In 4.4: 'żadna ze strategii nie assureprzewagi systematycznej' — 'assureprzewagi' is not Polish. In 4.5: 'wszystkie trzy strategie eksploracji assuregwarantowały przekroczenie' — 'assuregwarantowały' is not Polish. Additionally, chapter 2 title contains Chinese characters: 'Podstawy uczenia ze wzmocnieniem i方法 Q-Learning'. — Section 4.2: 'stała wartość ε assurenajmniej korzystny przebieg uczenia' → 'stała wartość ε zapewnia najmniej korzystny przebieg uczenia'. Section 4.3: 'agenci Q-Learning nie apenas unikają przegranych' → 'agenci Q-Learning nie tylko unikają przegranych'. Section 4.4: 'żadna ze strategii nie assureprzewagi systematycznej nad pozostałymi' → 'żadna ze strategii nie zapewnia przewagi systematycznej nad pozostałymi'. Section 4.5: 'wszystkie trzy strategie eksploracji assuregwarantowały przekroczenie poziomu rozwiązania bazowego' → 'wszystkie trzy strategie eksploracji gwarantowały przekroczenie poziomu rozwiązania bazowego'. Chapter 2 title: 'Podstawy uczenia ze wzmocnieniem i方法 Q-Learning' → 'Podstawy uczenia ze wzmocnieniem i metoda Q-Learning'."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Dyskusja wyników — Interpretacja: czy Q-Learning osiąga kryterium sukcesu; wpływ strategii eksploracji; ograniczenia approachu tablicowego; porównanie z literaturą",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "The following language errors remain in chapter 4: Section 4.2: 'utravelować' (does not exist in Polish) — 'Harmonogramy malejące […] mogą zamiast tego utravelować węższy zakres odwiedzanych stanów'; also 'apparentnie szybszego wzrostu' — 'apparentnie' is not Polish. Section 4.3: 'wytworzenie situationórw wygrywających' — 'situationórw' is not Polish. Section 4.5: 'stała wartość epsilon użyta w niniejszym eksperymentie jest niższa od wartości 0.1' — 'eksperymentie' is wrong case (should be 'eksperymencie'); also 'ściągaczać' does not appear but 'przeględzie' should be 'przeglądzie'. Section 4.5: 'nie kieruje się żadną strategią kontrolującą' is acceptable but 'kontrolującą' should be 'kontrolującą przebieg partii' — this is fine. Main errors: 'utravelować', 'apparentnie', 'situationórw', 'eksperymentie', 'przeględzie'. — Section 4.2: 'utravelować' → 'ograniczać'; 'apparentnie' → 'pozornie'. Section 4.3: 'wytworzenie situationórw wygrywających' → 'tworzenie sytuacji wygrywających'. Section 4.5: 'eksperymentie' → 'eksperymencie'; 'przeględzie' → 'przeglądzie'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In section 4.5 under 'Porównanie z literaturą przedmiotu', the text states: 'stała wartość epsilon użyta w niniejszym eksperymentie jest niższa od wartości 0.1 [wang2018assessing] i 0.2 [wang2018assessing]'. However, the thesis uses ε = 0.1 for the constant strategy, which is the same as one of the values reported by wang2018assessing (fixed ε = 0.1). The claim that the thesis uses a lower value than 0.1 is factually incorrect based on the protocol in 4.1. — Correct this statement: the constant strategy in this thesis uses ε = 0.1, the same value as one of the fixed values compared in wang2018assessing. The comparison should note that both works use ε = 0.1 as one of the fixed values, and discuss why results still differ (budget, other parameters)."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In §4.5, the text states 'stała wartość epsilon użyta w niniejszym eksperymentie jest niższa od wartości 0.1 [wang2018assessing] i 0.2 [wang2018assessing] raportowanych przez autorów'. However, the constant epsilon used in this experiment IS exactly 0.1 (hardcoded in qlearning_agent.py _compute_epsilon: 'return 0.1'). The text contradicts both the code and the thesis's own §4.1 which correctly states 'stałej wartości parametru eksploracji ε = 0,1'. — Remove or correct this claim. The constant ε=0.1 is the same as one of the values reported in wang2018assessing. If the intent is to say the range of values explored differs, state this accurately without claiming the constant value itself is 'lower than 0.1'."
+          ]
+        },
+        {
+          "task_id": "V2_4",
+          "issues": [
+            "In §4.5 'Porównanie z literaturą przedmiotu', the text states 'stała wartość epsilon użyta w niniejszym eksperymentie jest niższa od wartości 0.1 [wang2018assessing] i 0.2 [wang2018assessing]'. However, the code in qlearning_agent.py (_compute_epsilon) uses exactly ε=0.1 for the constant strategy, and §4.1 of the thesis correctly states 'stałej wartości parametru eksploracji ε = 0,1'. The constant ε is not 'lower than 0.1' — it IS 0.1. This contradicts both the code and the thesis's own parameter description. — Correct this statement. The constant ε=0.1 used here matches one of the values reported in wang2018assessing. If the point is that a different range of values was explored, state that accurately."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wnioski i kierunki dalszych badań — Odpowiedź na tezę, ograniczenia pracy, pomysły na rozwój",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:qlearning+draw_rate:value}: 0.04092592592592593 -> 0.03888888888888889",
+            "\\ref_csv{results.csv:qlearning+loss_rate:value}: 0.1761111111111111 -> 0.16092592592592592",
+            "\\ref_csv{results.csv:qlearning+win_rate:value}: 0.7829629629629629 -> 0.8001851851851851",
+            "\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=constant:value}: 0.758888888888889 -> 0.8105555555555556"
+          ],
+          "sections": [
+            1,
+            2
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wnioski — Podsumowanie: czy Q-Learning przewyższa gracza losowego; który schemat epsilon jest najlepszy; czy teza została potwierdzona",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "Section 5.1 states: 'wskaźnik zwycięstw agenta losowego (0.580) znacznie przekracza oczekiwaną wartość bliską rozkładowi symetrycznemu' and then explains the asymmetry. However, the success criterion in the thesis_statement specifies 'współczynnik losowego gracza bliskim 33%'. The conclusions chapter acknowledges the criterion was not met but does not clearly state that the success criterion as defined has FAILED — it says 'nie został spełniony w sposób jednoznaczny' which softens the failure. The hypothesis_status is 'potwierdzona' (for the hypothesis that Q-Learning > random), but the thesis_statement's success criterion (win_rate > 0.800 AND random ≈ 33%) was not fully met. The conclusions must honestly state this distinction clearly. — Clarify in section 5.1 that while the main hypothesis (Q-Learning significantly outperforms random) is confirmed (hypothesis_status: potwierdzona), the specific success criterion from the thesis statement (win rate > 0.800 with random player at ~33%) was not satisfied — the Q-Learning aggregate win rate of 0.800 does not strictly exceed 0.800, and the random agent's win rate of 0.58 is far from 33%. State explicitly which parts of the claim were confirmed and which were not."
+          ]
+        },
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "Section 5.1 says the Q-Learning win rate is '0.800' and states it 'pozostaje poniżej tego progu' (below 0.800). The aggregate value from results is 0.8001851851..., which actually EXCEEDS 0.800 (barely). The text incorrectly claims the threshold is not met when the aggregate aggregate win rate (0.8001...) does exceed 0.800. The constant-epsilon strategy reaches 0.811. The text conflates the aggregate (0.8001...) as being below 0.800. — Correct the numerical claim: the aggregate Q-Learning win rate is 0.8002 (rounded from 0.800185...), which marginally exceeds the 0.800 threshold. The text should state that the criterion is technically met in the aggregate (0.8002 > 0.800) but only barely, and the random player's win rate (0.58) is far from the expected ~33%, so the second condition of the success criterion is not satisfied. Alternatively, if the threshold means 'strictly above 0.800', note that the margin is negligible (0.0002) and not robust."
+          ]
+        },
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "Chapter 5 is thin (1024 words total, section 5.1: 520 words, section 5.2: 494 words). While the conclusions do address the thesis statement and acknowledge limitations, the chapter lacks depth in: (1) a clear summary of what was achieved against the original success criterion (win rate > 0.80, random win rate ≈ 33%), (2) explicit comparison with literature values, and (3) the connection to practical applications. The success criterion mentions random agent win rate ≈ 33% but the actual random agent win rate is 0.58 — this discrepancy needs to be addressed: is 0.58 'close to 33%'? It is not. The thesis statement says 'współczynnik losowego gracza bliskim wartości odpowiadającej symetrycznej rozgrywce między dwoma losowymi graczami' — in symmetric random play, each player wins ~33% of games. But the reported random agent win rate is 0.58, which seems inconsistent. This may be because the random agent plays both sides and the metric measures per-agent performance in a specific role, but this needs clarification. — In section 5.1, explicitly address the success criterion: state that the Q-Learning win rate (0.80) meets the threshold of >0.80, and explain what the random agent's 0.58 win rate means in context — clarify whether this is measured from one player's perspective in a symmetric setup, or if there is a role asymmetry. If the random baseline win rate differs from the expected ~33%, explain why (e.g., the random agent plays as one side and draws count differently, or the metric is computed differently than assumed in the thesis statement). Also add a brief comparison with wang2018monte's 86.5%."
+          ]
+        },
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "In §5.1 the thesis states: \"współczynnik zwycięstw Q-Learningu przekraczający 0.800 … nie został spełniony w sposób jednoznaczny. Ogólny wskaźnik zwycięstw agenta uczącego się (0.800) pozostaje poniżej tego progu.\" However, the actual value in results.csv is 0.800185…, which exceeds 0.800. Describing it as 'pozostaje poniżej tego progu' (remains below that threshold) contradicts the number in the CSV. The correct observation is that the margin above 0.800 is only 0.000185, which falls well within the standard deviation of 0.031, making the threshold exceedance not statistically robust — but the text asserts the value is below it, not that the excess is negligible. — Rewrite the passage to state that the overall Q-Learning win rate (0.800185) barely exceeds the 0.800 threshold, with the margin (≈0.0002) well within the inter-run spread (std ≈ 0.031), so the success criterion is met only marginally and not robustly, rather than claiming it is not met."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Ograniczenia i kierunki dalszych badań — Ograniczenia: tylko losowy przeciwnik, tylko 3×3; pomysły: minimax, dueling Q-learning, większe plansze, sieci neuronowe",
+      "attempts": 0,
+      "history": [
+        {
+          "task_id": "V1_5",
+          "issues": [
+            "Chapter 5 is thin (1024 words total, section 5.1: 520 words, section 5.2: 494 words). While the conclusions do address the thesis statement and acknowledge limitations, the chapter lacks depth in: (1) a clear summary of what was achieved against the original success criterion (win rate > 0.80, random win rate ≈ 33%), (2) explicit comparison with literature values, and (3) the connection to practical applications. The success criterion mentions random agent win rate ≈ 33% but the actual random agent win rate is 0.58 — this discrepancy needs to be addressed: is 0.58 'close to 33%'? It is not. The thesis statement says 'współczynnik losowego gracza bliskim wartości odpowiadającej symetrycznej rozgrywce między dwoma losowymi graczami' — in symmetric random play, each player wins ~33% of games. But the reported random agent win rate is 0.58, which seems inconsistent. This may be because the random agent plays both sides and the metric measures per-agent performance in a specific role, but this needs clarification. — In section 5.1, explicitly address the success criterion: state that the Q-Learning win rate (0.80) meets the threshold of >0.80, and explain what the random agent's 0.58 win rate means in context — clarify whether this is measured from one player's perspective in a symmetric setup, or if there is a role asymmetry. If the random baseline win rate differs from the expected ~33%, explain why (e.g., the random agent plays as one side and draws count differently, or the metric is computed differently than assumed in the thesis statement). Also add a brief comparison with wang2018monte's 86.5%."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "V1_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/training_convergence_linear_decay.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/training_convergence_exponential_decay.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/training_convergence_constant.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/win_rate_comparison.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "figures/win_rate_distribution.png": {
+      "kind": "figure",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:parameters.py": {
+      "type": "I",
+      "members": {
+        "parameters.py": "P",
+        "qlearning_agent.py": "C",
+        "trainer.py": "C",
+        "experiment.py": "C",
+        "game.py": "C",
+        "figures.py": "C"
+      },
+      "spec": {
+        "import": "parameters",
+        "symbols": {
+          "ALPHA_LEARNING_RATE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "GAMMA_DISCOUNT": {
+            "kind": "const",
+            "type": "float"
+          },
+          "TRAINING_EPISODES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "EVALUATION_EPISODES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_REPETITIONS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEEDS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "EPSILON_STRATEGY_LEVELS": {
+            "kind": "const",
+            "type": "list[str]"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, int]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          },
+          "METHOD_QLEARNING": {
+            "kind": "const",
+            "type": "str"
+          },
+          "METHOD_RANDOM": {
+            "kind": "const",
+            "type": "str"
+          },
+          "METRIC_WIN_RATE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "METRIC_DRAW_RATE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "METRIC_LOSS_RATE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "SETTING_EPSILON_STRATEGY": {
+            "kind": "const",
+            "type": "str"
+          },
+          "EPISODE_BLOCK_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "REWARD_WIN": {
+            "kind": "const",
+            "type": "float"
+          },
+          "REWARD_LOSS": {
+            "kind": "const",
+            "type": "float"
+          },
+          "REWARD_DRAW": {
+            "kind": "const",
+            "type": "float"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Central parameter store defining Q-learning hyperparameters, training and evaluation budgets, experiment factor levels, smoke overrides, method and metric names, and display labels for tables and figures.\"\"\"\nALPHA_LEARNING_RATE: float = 0.1\nGAMMA_DISCOUNT: float = 0.95\nTRAINING_EPISODES: int = 500\nEVALUATION_EPISODES: int = 200\nN_REPETITIONS: int = 3\nSEEDS: list[int] = [42, 123, 256]\nEPSILON_STRATEGY_LEVELS: list[str] = ['constant', 'exponential_decay', 'linear_decay']\nSMOKE_OVERRIDES: dict[str, int] = {'TRAINING_EPISODES': 30, 'EVALUATION_EPISODES': 10, 'N_REPETITIONS': 1}\nLABELS: dict[str, str] = {'win_rate': 'Wskaźnik zwycięstw', 'draw_rate': 'Wskaźnik remisów', 'loss_rate': 'Wskaźnik porażek', 'qlearning': 'Q-Learning (agent uczący się)', 'random': 'Agent losowy (baseline)', 'constant': 'Stałe epsilon', 'exponential_decay': 'Malejące wykładniczo epsilon', 'linear_decay': 'Malejące liniowo epsilon', 'epsilon_strategy': 'Strategia eksploracji', 'setting': 'Ustawienia eksperymentu', 'method': 'Metoda', 'metric': 'Metryka', 'episode_block': 'Blok epizodów', 'rate': 'Wskaźnik'}\nMETHOD_QLEARNING: str = 'qlearning'\nMETHOD_RANDOM: str = 'random'\nMETRIC_WIN_RATE: str = 'win_rate'\nMETRIC_DRAW_RATE: str = 'draw_rate'\nMETRIC_LOSS_RATE: str = 'loss_rate'\nSETTING_EPSILON_STRATEGY: str = 'epsilon_strategy'\nEPISODE_BLOCK_SIZE: int = 50\nREWARD_WIN: float = 1.0\nREWARD_LOSS: float = -1.0\nREWARD_DRAW: float = 0.5\n"
+      },
+      "fingerprint": null,
+      "observed": [
+        "figures.py"
+      ]
+    },
+    "I:game.py": {
+      "type": "I",
+      "members": {
+        "game.py": "P",
+        "trainer.py": "C",
+        "experiment.py": "C",
+        "tests/test_game.py": "T"
+      },
+      "spec": {
+        "import": "game",
+        "symbols": {
+          "BOARD_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "CELL_EMPTY": {
+            "kind": "const",
+            "type": "str"
+          },
+          "CELL_PLAYER": {
+            "kind": "const",
+            "type": "str"
+          },
+          "CELL_OPPONENT": {
+            "kind": "const",
+            "type": "str"
+          },
+          "TicTacToeGame": {
+            "kind": "class"
+          },
+          "TicTacToeGame.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "use_symmetry"
+            ],
+            "required": [
+              "use_symmetry"
+            ]
+          },
+          "TicTacToeGame.reset": {
+            "kind": "method",
+            "params": [
+              "self"
+            ],
+            "required": []
+          },
+          "TicTacToeGame.legal_actions": {
+            "kind": "method",
+            "params": [
+              "self"
+            ],
+            "required": []
+          },
+          "TicTacToeGame.step": {
+            "kind": "method",
+            "params": [
+              "self",
+              "action"
+            ],
+            "required": [
+              "action"
+            ]
+          },
+          "TicTacToeGame.is_terminal": {
+            "kind": "method",
+            "params": [
+              "self"
+            ],
+            "required": []
+          },
+          "TicTacToeGame.state_key": {
+            "kind": "method",
+            "params": [
+              "self"
+            ],
+            "required": []
+          },
+          "TicTacToeGame.board": {
+            "kind": "attr"
+          },
+          "TicTacToeGame.current_turn": {
+            "kind": "attr"
+          },
+          "TicTacToeGame.game_over": {
+            "kind": "attr"
+          },
+          "TicTacToeGame.player_symbol": {
+            "kind": "attr"
+          },
+          "TicTacToeGame.opponent_symbol": {
+            "kind": "attr"
+          },
+          "TicTacToeGame.use_symmetry": {
+            "kind": "attr"
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "REWARD_DRAW",
+            "REWARD_LOSS",
+            "REWARD_WIN"
+          ]
+        },
+        "packages": [
+          "typing"
+        ],
+        "interface": "\"\"\"Implement the Tic-Tac-Toe game environment with a 9-cell board, string state key, legal-move computation, terminal detection, reward assignment from the Q-learning player's ('X') perspective, and optional symmetry-based state canonicalisation.\"\"\"\nfrom typing import Optional\nfrom parameters import REWARD_WIN, REWARD_LOSS, REWARD_DRAW\nBOARD_SIZE: int = 3\nCELL_EMPTY: str = '.'\nCELL_PLAYER: str = 'X'\nCELL_OPPONENT: str = 'O'\n\nclass TicTacToeGame:\n    \"\"\"Tic-Tac-Toe game environment where the player ('X') always moves first and the opponent ('O') moves second; rewards are always from 'X's perspective; supports optional symmetry-based canonicalisation of state keys to reduce Q-table size.\"\"\"\n    board: list[str]\n    current_turn: str\n    game_over: bool\n    player_symbol: str\n    opponent_symbol: str\n    use_symmetry: bool\n    _winning_lines: list[tuple[int, ...]]\n\n    def __init__(self, use_symmetry: bool):\n        \"\"\"Create a new TicTacToeGame. The player always moves first ('X'). use_symmetry: when True, state_key() returns the lexicographically smallest canonical form among all 8 symmetry transforms (4 rotations × identity/reflection) of the current board, reducing the Q-table size for symmetric positions; when False, state_key() returns the raw board string. The 8 transforms are: identity, 90°-CW, 180°, 270°-CW, horizontal-flip, then those four flipped. _winning_lines is initialised to all 8 lines (3 rows, 3 columns, 2 diagonals) as tuples of flat cell indices in [0, 8]. Initialises the board as empty; call reset() to play.\"\"\"\n        raise NotImplementedError\n\n    def reset(self) -> None:\n        \"\"\"Reset the board to the initial empty state: all 9 cells set to CELL_EMPTY ('.'), current_turn set to player_symbol ('X'), game_over set to False. After reset, legal_actions() returns all 9 actions [0..8] and state_key() returns a string of nine '.' characters (or their canonical form).\"\"\"\n        raise NotImplementedError\n\n    def legal_actions(self) -> list[int]:\n        \"\"\"Return a sorted list of flat indices (int in [0, 8]) for every empty cell on the board. Returns an empty list when the game is terminal (game_over is True). Returns [0, 1, 2, 3, 4, 5, 6, 7, 8] after reset. The list is always sorted in ascending order.\"\"\"\n        raise NotImplementedError\n\n    def step(self, action: int) -> tuple[bool, float, bool]:\n        \"\"\"Place the current player's symbol at the given flat action index (0–8) and advance the turn. Precondition: action must be in legal_actions(); raises ValueError if the game is already over or action is not a legal move. After placing the symbol, check whether the current player has formed any of the 8 winning lines (3 rows, 3 cols, 2 diagonals) to set game_over=True; if the board is full and no winner exists, also set game_over=True (draw). current_turn is flipped after each call (X↔O). Returns (terminal, reward, player_won). terminal is True when game_over becomes True after this move, False otherwise. reward is always from the player X's perspective: REWARD_WIN (1.0) when player X has won (regardless of which symbol just moved), REWARD_LOSS (-1.0) when player O has won, REWARD_DRAW (0.5) when the game ended in a draw (board full, no winner), and 0.0 when the game continues (not terminal). player_won is True if and only if player X ('X') has won, regardless of which symbol just moved; it is False otherwise. The trainer calls step for both players and uses the returned reward directly for Q-learning update without any sign adjustment, because the reward is fixed to X's perspective.\"\"\"\n        raise NotImplementedError\n\n    def is_terminal(self) -> bool:\n        \"\"\"Return True if the game has ended (a win has been detected or the board is full → draw), False otherwise. Mirrors the internal game_over flag. After reset() returns False; after a winning or drawing step returns True.\"\"\"\n        raise NotImplementedError\n\n    def state_key(self) -> str:\n        \"\"\"Return a string representation of the current board state, always from the player's ('X') perspective. The string length equals 9. When use_symmetry is False: the raw board string where each character is CELL_EMPTY ('.'), CELL_PLAYER ('X'), or CELL_OPPONENT ('O'), read in row-major order (index = row*3 + col). When use_symmetry is True: the lexicographically smallest string among all 8 symmetry transforms of the raw board string (identity, 90°-CW, 180°, 270°-CW rotations of the raw board, and each of those four applied to the horizontal mirror of the raw board). Two boards that are rotations or reflections of each other produce the same state_key when use_symmetry is True. The state_key is suitable as a dictionary key for the Q-table.\"\"\"\n        raise NotImplementedError\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:random_agent.py": {
+      "type": "I",
+      "members": {
+        "random_agent.py": "P",
+        "trainer.py": "C",
+        "experiment.py": "C",
+        "tests/test_random_agent.py": "T"
+      },
+      "spec": {
+        "import": "random_agent",
+        "symbols": {
+          "RandomAgent": {
+            "kind": "class"
+          },
+          "RandomAgent.select_action": {
+            "kind": "method",
+            "params": [
+              "self",
+              "legal_actions",
+              "rng"
+            ],
+            "required": [
+              "legal_actions",
+              "rng"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implement a baseline agent that selects uniformly at random among all legal moves, serving as the opponent in training and as the performance baseline in evaluation.\"\"\"\n\n\nimport numpy as np\n\n\nclass RandomAgent:\n    \"\"\"A stateless agent that selects uniformly at random from the list of legal actions, used both as the opponent during Q-learning training and as the baseline for performance comparison.\"\"\"\n    def select_action(self, legal_actions: list[int], rng: np.random.Generator) -> int:\n        \"\"\"Return a single action chosen uniformly at random from legal_actions using the provided rng. Each element of legal_actions has equal probability of being selected. The method maintains no internal state: the agent does not learn or remember past actions. Precondition: legal_actions must be a non-empty list of ints (calling with an empty list raises ValueError). The caller is responsible for passing a seeded np.random.Generator to ensure reproducibility; two calls with the same rng state and the same legal_actions return the same action. Returns an int that is an element of legal_actions.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:qlearning_agent.py": {
+      "type": "I",
+      "members": {
+        "qlearning_agent.py": "P",
+        "trainer.py": "C",
+        "tests/test_qlearning_agent.py": "T"
+      },
+      "spec": {
+        "import": "qlearning_agent",
+        "symbols": {
+          "QLearningAgent": {
+            "kind": "class"
+          },
+          "QLearningAgent.__init__": {
+            "kind": "method",
+            "params": [
+              "self",
+              "epsilon_strategy",
+              "alpha",
+              "gamma",
+              "total_episodes"
+            ],
+            "required": [
+              "epsilon_strategy"
+            ]
+          },
+          "QLearningAgent.select_action": {
+            "kind": "method",
+            "params": [
+              "self",
+              "legal_actions",
+              "rng"
+            ],
+            "required": [
+              "legal_actions",
+              "rng"
+            ]
+          },
+          "QLearningAgent.set_current_state": {
+            "kind": "method",
+            "params": [
+              "self",
+              "state_key"
+            ],
+            "required": [
+              "state_key"
+            ]
+          },
+          "QLearningAgent.update": {
+            "kind": "method",
+            "params": [
+              "self",
+              "state_key",
+              "action",
+              "reward",
+              "next_state_key",
+              "next_legal_actions"
+            ],
+            "required": [
+              "state_key",
+              "action",
+              "reward",
+              "next_state_key",
+              "next_legal_actions"
+            ]
+          },
+          "QLearningAgent.q_table": {
+            "kind": "method",
+            "params": [
+              "self"
+            ],
+            "required": []
+          },
+          "QLearningAgent.set_episode": {
+            "kind": "method",
+            "params": [
+              "self",
+              "episode"
+            ],
+            "required": [
+              "episode"
+            ]
+          },
+          "QLearningAgent.epsilon_strategy": {
+            "kind": "attr"
+          },
+          "QLearningAgent.alpha": {
+            "kind": "attr"
+          },
+          "QLearningAgent.gamma": {
+            "kind": "attr"
+          },
+          "QLearningAgent.total_episodes": {
+            "kind": "attr"
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "ALPHA_LEARNING_RATE",
+            "GAMMA_DISCOUNT",
+            "TRAINING_EPISODES"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Tabular Q-Learning agent with configurable epsilon-greedy exploration (constant, exponential decay, linear decay), Q-table stored as a dictionary, Bellman update, and greedy action selection for exploitation during evaluation.\"\"\"\n\n\nimport numpy as np\nfrom parameters import ALPHA_LEARNING_RATE, GAMMA_DISCOUNT, TRAINING_EPISODES\n\n\nclass QLearningAgent:\n    \"\"\"Tabular Q-Learning agent that maintains a dictionary-based Q-table, selects actions via an epsilon-greedy strategy with a configurable exploration schedule (constant, exponential_decay, linear_decay), and updates Q-values via the Bellman equation after each environment step.\"\"\"\n    epsilon_strategy: str\n    alpha: float = ALPHA_LEARNING_RATE\n    gamma: float = GAMMA_DISCOUNT\n    total_episodes: int = TRAINING_EPISODES\n\n    def __init__(self, epsilon_strategy: str, alpha: float=ALPHA_LEARNING_RATE, gamma: float=GAMMA_DISCOUNT, total_episodes: int=TRAINING_EPISODES):\n        \"\"\"Initialise a QLearningAgent. epsilon_strategy must be one of 'constant', 'exponential_decay', or 'linear_decay' (matching the values in parameters.EPSILON_STRATEGY_LEVELS); raises ValueError for any other string. alpha is the learning rate (float in (0, 1]); gamma is the discount factor (float in [0, 1]); total_episodes is the number of episodes over which the exploration schedule is designed (used to compute the decay rate for decay strategies). The internal Q-table is an empty dict, populated lazily as states are encountered during training. The current episode counter is initialised to 0. The internal current-state field is initialised to None (no state known yet).\"\"\"\n        ...\n\n    def select_action(self, legal_actions: list[int], rng: np.random.Generator) -> int:\n        \"\"\"Select an action from the provided legal_actions list using the agent's epsilon-greedy policy. The agent uses its internal current-state field (previously set via set_current_state or update) to look up Q-values for the greedy choice. With probability epsilon (computed from the current episode progress via the configured strategy), choose a uniformly random action from legal_actions using rng. With probability (1 - epsilon), choose greedily: the action whose state-action Q-value is highest according to the Q-table for the internal current state. If the current state is unknown (None) or no Q-values exist for any action in legal_actions, the greedy choice defaults to the first element of legal_actions. Returns an int that is an element of legal_actions. Raises ValueError if legal_actions is empty.\"\"\"\n        ...\n\n    def set_current_state(self, state_key: str) -> None:\n        \"\"\"Set the agent's internal current-state field to the given state_key string so that select_action can look up Q-values for the epsilon-greedy decision. The state_key must be a string of length 9, consistent with the key format produced by TicTacToeGame.state_key(). This method is called by the trainer before each call to select_action during an episode.\"\"\"\n        ...\n\n    def update(self, state_key: str, action: int, reward: float, next_state_key: str, next_legal_actions: list[int]) -> None:\n        \"\"\"Perform a Q-learning Bellman update: Q(s,a) ← Q(s,a) + alpha * [reward + gamma * max_a' Q(s',a') - Q(s,a)], where s = state_key, a = action, s' = next_state_key. If next_legal_actions is empty (terminal state), the max Q-value term is 0. Q-values for unseen (state, action) pairs are initialised to 0.0 on first access. After the update, set the agent's internal current-state field to next_state_key (for the next select_action call). The state_key and next_state_key strings must be valid keys as produced by TicTacToeGame.state_key(). The action must be an int in legal_actions of the respective state. This method mutates the Q-table in place and returns None.\"\"\"\n        ...\n\n    def q_table(self) -> dict:\n        \"\"\"Return a reference to the internal Q-table dictionary. The dictionary maps state_key (str) to an inner dictionary that maps action (int) to Q-value (float). Each inner dictionary contains only the actions that have been visited at least once. Returns an empty dict if no updates have been performed. The returned dict is the actual internal object (not a copy); mutating it will affect the agent.\"\"\"\n        ...\n\n    def set_episode(self, episode: int) -> None:\n        \"\"\"Set the current episode index (0-based) used by the epsilon-greedy strategy to compute the current exploration rate. For 'constant' strategy, the episode value does not affect epsilon. For 'exponential_decay', epsilon = max(epsilon_min, decay_rate^episode). For 'linear_decay', epsilon = max(epsilon_min, initial_epsilon - slope * episode). The trainer calls this at the beginning of each episode before any select_action calls. epsilon_min is an internal private constant set to 0.01.\"\"\"\n        ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:trainer.py": {
+      "type": "I",
+      "members": {
+        "trainer.py": "P",
+        "experiment.py": "C",
+        "tests/test_trainer.py": "T"
+      },
+      "spec": {
+        "import": "trainer",
+        "symbols": {
+          "USE_SYMMETRY": {
+            "kind": "const",
+            "type": "bool"
+          },
+          "train_agent": {
+            "kind": "func",
+            "params": [
+              "seed",
+              "epsilon_strategy"
+            ],
+            "required": [
+              "seed",
+              "epsilon_strategy"
+            ]
+          },
+          "evaluate_agent": {
+            "kind": "func",
+            "params": [
+              "agent",
+              "n_episodes",
+              "seed"
+            ],
+            "required": [
+              "agent",
+              "n_episodes",
+              "seed"
+            ]
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "EPISODE_BLOCK_SIZE",
+            "TRAINING_EPISODES"
+          ],
+          "game.py": [
+            "TicTacToeGame"
+          ],
+          "random_agent.py": [
+            "RandomAgent"
+          ],
+          "qlearning_agent.py": [
+            "QLearningAgent"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Orchestrate the training loop and evaluation for the Q-Learning agent: run episodes against a random opponent, update the Q-table, record training progress per episode block, and evaluate the trained agent's performance.\"\"\"\n\n\nimport numpy as np\nfrom parameters import TRAINING_EPISODES, EPISODE_BLOCK_SIZE\nfrom game import TicTacToeGame\nfrom random_agent import RandomAgent\nfrom qlearning_agent import QLearningAgent\n\n\nUSE_SYMMETRY: bool = True\n\n\ndef train_agent(seed: int, epsilon_strategy: str) -> tuple[QLearningAgent, list[dict]]:\n    \"\"\"Train a QLearningAgent for TRAINING_EPISODES episodes against a RandomAgent opponent. The QLearningAgent plays as player 'X' (moves first), the RandomAgent plays as 'O'. At the start of each episode, reset the game and call agent.set_episode(episode) to advance the exploration schedule. During each episode, both agents alternate selecting actions: before each player's turn the trainer calls agent.set_current_state(game.state_key()) for the Q-learning agent (and game.state_key() is recorded for the opponent's turn context); the selected action is applied via game.step(). After the Q-learning agent's move, call agent.update(state_key, action, reward, next_state_key, next_legal_actions) to perform the Bellman update using the reward and state information from the game step. The Q-learning agent's update is called after every player-X move; the opponent's move uses game.step() without any Q-learning update. Two calls with the same seed and epsilon_strategy produce identical results (fully deterministic given the seed). The returned tuple is (agent, history) where agent is the fully trained QLearningAgent with a populated Q-table, and history is a list of dicts, one per episode block of size EPISODE_BLOCK_SIZE. Each dict has keys: 'block' (int, 0-based block index), 'start_episode' (int, first episode in block), 'end_episode' (int, last episode in block inclusive), 'win_rate' (float in [0, 1]), 'draw_rate' (float in [0, 1]), 'loss_rate' (float in [0, 1]), computed from the outcomes of all episodes in that block. If TRAINING_EPISODES is not evenly divisible by EPISODE_BLOCK_SIZE, the last block contains the remaining episodes. The history list has len(history) == ceil(TRAINING_EPISODES / EPISODE_BLOCK_SIZE) entries. The game uses USE_SYMMETRY=True for state canonicalisation. Returns (QLearningAgent, list[dict]).\"\"\"\n    ...\n\n\ndef evaluate_agent(agent: QLearningAgent, n_episodes: int, seed: int) -> tuple[float, float, float]:\n    \"\"\"Evaluate the trained agent over n_episodes games against a fresh RandomAgent opponent, using only greedy (exploitation) action selection. A new game and agent copies are not made; the same agent instance is reused. For each episode: reset the game, then run the episode with both agents alternating. For the Q-learning agent, set its current state via set_current_state before each select_action call; epsilon is forced to 0 (pure greedy) by setting the episode to total_episodes via set_episode(total_episodes) so the decay schedule yields minimal epsilon, or by directly using the agent's greedy selection. The opponent is a RandomAgent. After each episode, classify the outcome: win if the agent (X) won, draw if the board is full with no winner, loss otherwise. Two calls with the same seed, agent state, and n_episodes return the same result. Returns a tuple (win_rate, draw_rate, loss_rate), each a float in [0, 1] such that win_rate + draw_rate + loss_rate == 1.0 (up to floating-point rounding). If n_episodes is 0, returns (0.0, 0.0, 0.0). The game uses USE_SYMMETRY=True for state canonicalisation.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment.py": {
+      "type": "I",
+      "members": {
+        "experiment.py": "P"
+      },
+      "spec": {
+        "import": "experiment",
+        "symbols": {
+          "run": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "EPSILON_STRATEGY_LEVELS",
+            "EVALUATION_EPISODES",
+            "METHOD_QLEARNING",
+            "METHOD_RANDOM",
+            "METRIC_DRAW_RATE",
+            "METRIC_LOSS_RATE",
+            "METRIC_WIN_RATE",
+            "N_REPETITIONS",
+            "SEEDS",
+            "SETTING_EPSILON_STRATEGY",
+            "SMOKE_OVERRIDES",
+            "TRAINING_EPISODES"
+          ],
+          "trainer.py": [
+            "evaluate_agent",
+            "train_agent"
+          ],
+          "game.py": [
+            "TicTacToeGame"
+          ],
+          "random_agent.py": [
+            "RandomAgent"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "pandas"
+        ],
+        "interface": "\"\"\"Experiment entrypoint that sweeps all epsilon-strategy levels, trains and evaluates Q-Learning agents for every repetition and seed, evaluates the RandomAgent baseline once per repetition-seed pair, and writes results.csv (aggregated metrics) and training_history.csv (per-block training curves).\"\"\"\n\n\nimport numpy as np\nimport pandas as pd\nfrom parameters import TRAINING_EPISODES, EVALUATION_EPISODES, N_REPETITIONS, SEEDS, EPSILON_STRATEGY_LEVELS, SMOKE_OVERRIDES, METHOD_QLEARNING, METHOD_RANDOM, METRIC_WIN_RATE, METRIC_DRAW_RATE, METRIC_LOSS_RATE, SETTING_EPSILON_STRATEGY\nfrom trainer import train_agent, evaluate_agent\nfrom game import TicTacToeGame\nfrom random_agent import RandomAgent\n\n\ndef run() -> None:\n    \"\"\"Experiment entrypoint. Checks whether the environment variable SMOKE_TEST equals '1'; if so, applies SMOKE_OVERRIDES (keys 'TRAINING_EPISODES', 'EVALUATION_EPISODES', 'N_REPETITIONS') from parameters by assigning to module-level names in the parameters module via setattr so that trainer functions read the reduced budgets. Sweeps over every epsilon-strategy level in EPSILON_STRATEGY_LEVELS (values: 'constant', 'exponential_decay', 'linear_decay'). The experiment has two independent parts. (1) Q-Learning evaluation: for each (epsilon_strategy in EPSILON_STRATEGY_LEVELS, rep_index in range(N_REPETITIONS), seed in SEEDS): trains a QLearningAgent via train_agent(seed + rep_index * 10000, epsilon_strategy) and evaluates it via evaluate_agent(agent, EVALUATION_EPISODES, seed + rep_index * 10000 + 1), recording win_rate, draw_rate, loss_rate for method METHOD_QLEARNING with setting 'epsilon_strategy=<level>'. Also appends each episode-block training record from the returned history (keys: 'block', 'start_episode', 'end_episode', 'win_rate', 'draw_rate', 'loss_rate') with the seed and epsilon_strategy to a training-records list. (2) RandomAgent baseline evaluation (epsilon-strategy independent): for each (rep_index in range(N_REPETITIONS), seed in SEEDS): simulates EVALUATION_EPISODES games of a RandomAgent playing as X (first player) against a separate RandomAgent playing as O (second player), both selecting uniformly among legal moves, recording win_rate, draw_rate, loss_rate for method METHOD_RANDOM. RandomAgent baseline rows are recorded only with an empty setting string (aggregate across all repetitions and seeds), because the random agent's performance does not depend on any epsilon-strategy factor and per-setting rows would be identical duplicates. Writes two files to the workspace root: (1) results.csv with columns method, metric, value, std_dev, n_runs, setting — for method METHOD_QLEARNING: one row per (metric in METRIC_WIN_RATE, METRIC_DRAW_RATE, METRIC_LOSS_RATE) per epsilon_strategy level with value as the mean across all (repetition, seed) combinations for that setting, std_dev as sample standard deviation, n_runs as the total count, setting as 'epsilon_strategy=<level>'; plus one aggregate row per metric with empty setting (mean across all epsilon-strategy levels and all repetitions/seeds); for method METHOD_RANDOM: only aggregate rows per metric with empty setting, value as the mean across all (repetition, seed) combinations, std_dev as sample standard deviation, n_runs as the total count; no per-setting rows exist for METHOD_RANDOM. (2) training_history.csv with columns epsilon_strategy, seed, block, start_episode, end_episode, win_rate, draw_rate, loss_rate — one row per episode block per Q-Learning training run. All randomness is driven by the explicit seeds; two calls to run() with the same parameters and environment produce identical output files. Metrics are METRIC_WIN_RATE ('win_rate'), METRIC_DRAW_RATE ('draw_rate'), METRIC_LOSS_RATE ('loss_rate'). Methods are METHOD_QLEARNING ('qlearning') and METHOD_RANDOM ('random').\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P",
+        "figures/training_convergence_linear_decay.png": "O",
+        "figures/training_convergence_exponential_decay.png": "O",
+        "figures/training_convergence_constant.png": "O",
+        "figures/win_rate_comparison.png": "O",
+        "figures/win_rate_distribution.png": "O"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "plot_results": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {},
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "pandas",
+          "pathlib",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Read results.csv and training_history.csv from the workspace root and produce publication-quality figures in figures/: bar charts comparing win/draw/loss rates per epsilon strategy (qlearning vs random), training convergence curves per epsilon strategy, and distribution plots of win rates across seeds.\"\"\"\n\n\nfrom pathlib import Path\nimport matplotlib\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\nimport seaborn as sns\n\n\n_RESULTS_CSV: str = 'results.csv'\n_TRAINING_CSV: str = 'training_history.csv'\n_FIGURES_DIR: str = 'figures'\n_FIG_WIDTH: float = 10.0\n_FIG_HEIGHT: float = 6.0\n\n\ndef plot_results() -> None:\n    \"\"\"Read 'results.csv' (columns: method, metric, value, std_dev, n_runs, setting) and 'training_history.csv' (columns: epsilon_strategy, seed, block, start_episode, end_episode, win_rate, draw_rate, loss_rate) from the current working directory. Create the directory 'figures/' if it does not exist. Produce the following figures and save them as PNG files inside 'figures/':\n\n    1. 'win_rate_comparison.png' — grouped bar chart comparing win_rate, draw_rate, and loss_rate for each method (qlearning, random) at each epsilon-strategy level found in the setting column. Bars are grouped by setting (epsilon_strategy), with error bars from std_dev. The x-axis shows the epsilon-strategy setting (using LABELS['epsilon_strategy'] for display names of the factor levels), the y-axis shows the rate (0–1). Uses LABELS to map method names and metric names to human-readable legend entries and axis labels.\n\n    2. 'win_rate_distribution.png' — box or violin plot of raw win_rate values across all seeds and repetitions for each epsilon-strategy level, restricted to method=qlearning rows. Shows variability and central tendency per strategy. X-axis uses LABELS display names for the epsilon_strategy factor levels.\n\n    3. 'training_convergence_<strategy>.png' — one figure per epsilon-strategy level found in training_history.csv. X-axis is the 'block' column from training_history.csv, y-axis is win_rate (0–1). Each line represents one seed/repetition run; a thick mean line aggregates across runs. Title includes the epsilon-strategy label from LABELS.\n\n    All human-readable axis labels, legends, and titles are derived from LABELS imported from the parameters module (mapping metric names, method names, and factor-level values to display phrases). Sets seaborn style for consistent aesthetics. If 'results.csv' or 'training_history.csv' is missing, raises FileNotFoundError with a descriptive message. Returns None; all output is written to disk.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "experiment.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "game.py": "C",
+        "parameters.py": "C",
+        "qlearning_agent.py": "C",
+        "random_agent.py": "C",
+        "trainer.py": "C"
+      },
+      "spec": {
+        "entry": "experiment.py:run",
+        "metrics": [
+          "win_rate",
+          "draw_rate",
+          "loss_rate"
+        ],
+        "plots": "figures.py:plot_results",
+        "parameters": "parameters.py"
+      },
+      "fingerprint": "0a6b76876775e6e55f53180970047e84600e83f5361ffd77663809a4ff6057d9",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S",
+        "results.csv": "C"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Motywacja wyboru tematu, cel pracy, teza badawcza, zakres i metodologia, struktura pracy",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie gier skończonych jako pola testowego algorytmów RL, popularność kółka i krzyżyka, cel dydaktyczny i badawczy"
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie celu: sprawdzenie czy Q-Learning naucza dobrego gry; teza o przewadze malejących epsilon nad stałymi; kryterium sukcesu (win rate > 80%)"
+          },
+          {
+            "title": "Zakres i metodologia",
+            "focus": "Metodyka: implementacja gry, agentów, trening, ewaluacja; powtarzalność (ziarna, powtórzenia); narzędzia i pakiety; ograniczenia"
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_csv{results.csv:qlearning+win_rate:value}\": \"0.8001851851851851\"}",
+      "observed": [
+        "results.csv"
+      ]
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "thesis.md#ch2.4": "S",
+        "results.csv": "C",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Podstawy uczenia ze wzmocnieniem i方法 Q-Learning",
+        "focus": "Fundamenty teoretyczne: MDP, funkcja akcji-wartości, równanie Bellmana, algorytm Q-Learning, strategie eksploracji",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Procesy decyzyjne Markowa (MDP)",
+            "focus": "Definicja MDP: stany, akcje, transitions, nagrody, dyskontowanie; representacja dla gier skończonych; kółko i krzyżyk jako MDP"
+          },
+          {
+            "title": "Q-Learning i równanie Bellmana",
+            "focus": "Tablicowa reprezentacja Q(s,a), aktualizacja Bellmana, warstki zbieżności; interpretacja dla gier dwuosobowych o zerowym sumie"
+          },
+          {
+            "title": "Strategie eksploracji epsilon-greedy",
+            "focus": "Stałe vs. malejące epsilon (wykładnicze, liniowe); uzasadnienie eksploracji; przegląd literatury (wang2018monte, wang2018assessing, jamieson2022technique); wang2018monte jako źródło konfiguracji treningowej agenta Q-Learning vs. losowy przeciwnik"
+          },
+          {
+            "title": "Przegląd istniejących badań",
+            "focus": "Dotychczasowe wyniki Q-Learningu w grach planszowych: konwergencja, wpływ budżetu treningowego, porównania z MCTS; luki badawcze; wang2018monte opisuje zbieżność Q-Learningu malejącym epsilon przeciwko losowemu przeciwnikowi"
+          }
+        ]
+      },
+      "fingerprint": "{}",
+      "observed": [
+        "parameters.py",
+        "results.csv"
+      ]
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S",
+        "thesis.md#ch3.5": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Projekt i implementacja systemu",
+        "focus": "Architektura modułowa, implementacja gry, agentów i procedury treningowej; decyzje projektowe",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Architektura systemu",
+            "focus": "Moduły: game, random_agent, qlearning_agent, trainer, experiment, figures, parameters; zależności między modułami; zasada jednego zadania"
+          },
+          {
+            "title": "Implementacja gry w kółko i krzyżyk",
+            "focus": "Reprezentacja stanu (tablica 3×3 → klucz kanoniczny), wykrywanie wygranej/remisu, obliczanie dozwolonych ruchów, przydzielanie nagród; obsługa symetrii"
+          },
+          {
+            "title": "Implementacja agentów",
+            "focus": "RandomAgent: losowy wybór ruchu; QLearningAgent: tablica Q, aktualizacja Bellmana, select_action z epsilon-greedy (konfigurowalna strategia), ewaluacja zachłanna"
+          },
+          {
+            "title": "Procedura treningu i ewaluacji",
+            "focus": "Trening: pętla epizodów agent vs. losowy przeciwnik; ewaluacja: n gier po treningu z agentem greedy; rejestracja wyników; powtarzalność ziaren"
+          },
+          {
+            "title": "Parametry eksperymentu",
+            "focus": "Wartości hyperparameterów (α, γ, budżet treningowy, liczba powtórzeń, ziarna); czynniki: strategie epsilon; uzasadnienie doboru wartości"
+          }
+        ]
+      },
+      "fingerprint": "{}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "thesis.md#ch4.4": "S",
+        "thesis.md#ch4.5": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Eksperyment i wyniki",
+        "focus": "Protokół eksperymentu, przebieg treningu, wyniki ewaluacji, analiza statystyczna, wykresy",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Sweep po strategiach epsilon; N powtórzeń × M ziaren; metryki (win_rate, draw_rate, loss_rate); agregacja wyników; zapis do results.csv i training_history.csv"
+          },
+          {
+            "title": "Przebieg uczenia",
+            "focus": "Krzywe zbieżności: win rate w trakcie treningu per strategia epsilon; wpływ strategii na szybkość uczenia; porównanie z oczekiwaniami z literatury"
+          },
+          {
+            "title": "Wyniki końcowe",
+            "focus": "Tabela win_rate/draw_rate/loss_rate per strategia epsilon ze std_dev; wykresy słupkowe i rozkładów; porównanie Q-Learning vs. Random"
+          },
+          {
+            "title": "Analiza statystyczna i wrażliwość",
+            "focus": "Porównanie rozkładów win_rate między strategiami; przedziały ufności; analiza wrażliwości na liczbę powtórzeń i ziaren"
+          },
+          {
+            "title": "Dyskusja wyników",
+            "focus": "Interpretacja: czy Q-Learning osiąga kryterium sukcesu; wpływ strategii eksploracji; ograniczenia approachu tablicowego; porównanie z literaturą"
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ALPHA_LEARNING_RATE}\": \"0.1\", \"\\\\ref_ast{parameters.py:EPISODE_BLOCK_SIZE}\": \"50\", \"\\\\ref_ast{parameters.py:EPSILON_STRATEGY_LEVELS}\": \"['constant', 'exponential_decay', 'linear_decay']\", \"\\\\ref_ast{parameters.py:EVALUATION_EPISODES}\": \"200\", \"\\\\ref_ast{parameters.py:GAMMA_DISCOUNT}\": \"0.95\", \"\\\\ref_ast{parameters.py:N_REPETITIONS}\": \"3\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[42, 123, 256]\", \"\\\\ref_ast{parameters.py:TRAINING_EPISODES}\": \"500\", \"\\\\ref_csv{results.csv:qlearning+draw_rate:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+draw_rate@epsilon_strategy=constant:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+draw_rate@epsilon_strategy=exponential_decay:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+draw_rate@epsilon_strategy=linear_decay:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+loss_rate:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+loss_rate@epsilon_strategy=constant:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+loss_rate@epsilon_strategy=exponential_decay:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+loss_rate@epsilon_strategy=linear_decay:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+win_rate:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+win_rate:value}\": \"0.8001851851851851\", \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=constant:std_dev}\": \"0.017756063127218735\", \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=constant:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=constant:value}\": \"0.8105555555555556\", \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=exponential_decay:std_dev}\": \"0.035443617196894546\", \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=exponential_decay:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=exponential_decay:value}\": \"0.7883333333333333\", \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=linear_decay:std_dev}\": \"0.035089172119045484\", \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=linear_decay:value:pct}\": null, \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=linear_decay:value}\": \"0.8016666666666667\", \"\\\\ref_csv{results.csv:random+draw_rate:value:pct}\": null, \"\\\\ref_csv{results.csv:random+loss_rate:value:pct}\": null, \"\\\\ref_csv{results.csv:random+win_rate:value:pct}\": null, \"\\\\ref_csv{results.csv:random+win_rate:value}\": \"0.58\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "game.py": "C",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Odpowiedź na tezę, ograniczenia pracy, pomysły na rozwój",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Wnioski",
+            "focus": "Podsumowanie: czy Q-Learning przewyższa gracza losowego; który schemat epsilon jest najlepszy; czy teza została potwierdzona"
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Ograniczenia: tylko losowy przeciwnik, tylko 3×3; pomysły: minimax, dueling Q-learning, większe plansze, sieci neuronowe"
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{game.py:BOARD_SIZE}\": \"3\", \"\\\\ref_ast{parameters.py:N_REPETITIONS}\": \"3\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[42, 123, 256]\", \"\\\\ref_ast{parameters.py:TRAINING_EPISODES}\": \"500\", \"\\\\ref_csv{results.csv:qlearning+draw_rate:value}\": \"0.03888888888888889\", \"\\\\ref_csv{results.csv:qlearning+loss_rate:value}\": \"0.16092592592592592\", \"\\\\ref_csv{results.csv:qlearning+win_rate:value}\": \"0.8001851851851851\", \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=constant:value}\": \"0.8105555555555556\", \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=exponential_decay:value}\": \"0.7883333333333333\", \"\\\\ref_csv{results.csv:qlearning+win_rate@epsilon_strategy=linear_decay:value}\": \"0.8016666666666667\", \"\\\\ref_csv{results.csv:random+draw_rate:value}\": \"0.12944444444444445\", \"\\\\ref_csv{results.csv:random+loss_rate:value}\": \"0.2905555555555555\", \"\\\\ref_csv{results.csv:random+win_rate:value}\": \"0.58\"}",
+      "observed": [
+        "game.py",
+        "parameters.py"
+      ]
+    }
+  },
+  "order": [
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:game.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:game.py",
+      "I:trainer.py"
+    ],
+    [
+      "I:game.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:game.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:game.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:game.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:game.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:game.py",
+      "R:run"
+    ],
+    [
+      "I:parameters.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:figures.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:game.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:qlearning_agent.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:trainer.py"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "R:run"
+    ],
+    [
+      "I:qlearning_agent.py",
+      "I:trainer.py"
+    ],
+    [
+      "I:qlearning_agent.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:qlearning_agent.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:qlearning_agent.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:qlearning_agent.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:qlearning_agent.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:qlearning_agent.py",
+      "R:run"
+    ],
+    [
+      "I:random_agent.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:random_agent.py",
+      "I:trainer.py"
+    ],
+    [
+      "I:random_agent.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:random_agent.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:random_agent.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:random_agent.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:random_agent.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:random_agent.py",
+      "R:run"
+    ],
+    [
+      "I:trainer.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:trainer.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:trainer.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

@@ -1,0 +1,238 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Central module holding every research parameter: Q-learning hyperparameters, training budget, evaluation settings, number of repetitions and seeds, epsilon-strategy factor levels, smoke overrides, and display labels for tables and charts.",
+      "depends_on": [],
+      "provides": [
+        "ALPHA_LEARNING_RATE",
+        "GAMMA_DISCOUNT",
+        "TRAINING_EPISODES",
+        "EVALUATION_EPISODES",
+        "N_REPETITIONS",
+        "SEEDS",
+        "EPSILON_STRATEGY_LEVELS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "METHOD_QLEARNING",
+        "METHOD_RANDOM",
+        "METRIC_WIN_RATE",
+        "METRIC_DRAW_RATE",
+        "METRIC_LOSS_RATE",
+        "SETTING_EPSILON_STRATEGY",
+        "EPISODE_BLOCK_SIZE"
+      ]
+    },
+    {
+      "file": "game.py",
+      "purpose": "Implement the Tic-Tac-Toe game environment with state representation, legal-move computation, reward logic, win/draw/loss detection and optional symmetry-based state canonicalisation.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "TicTacToeGame",
+        "TicTacToeGame.reset() -> None",
+        "TicTacToeGame.legal_actions() -> list[int]",
+        "TicTacToeGame.step(action: int) -> tuple[bool, float, bool]",
+        "TicTacToeGame.is_terminal() -> bool",
+        "TicTacToeGame.state_key() -> str"
+      ]
+    },
+    {
+      "file": "random_agent.py",
+      "purpose": "Implement a baseline agent that selects uniformly at random among all legal moves, serving as the opponent and as the performance baseline.",
+      "depends_on": [
+        "game.py"
+      ],
+      "provides": [
+        "RandomAgent",
+        "RandomAgent.select_action(legal_actions: list[int], rng: np.random.Generator) -> int"
+      ]
+    },
+    {
+      "file": "qlearning_agent.py",
+      "purpose": "Implement the tabular Q-Learning agent with configurable epsilon-greedy exploration strategy (constant, exponential decay, linear decay) as described in wang2018monte, Q-table initialisation, Bellman update, and greedy action selection for exploitation.",
+      "depends_on": [
+        "game.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "QLearningAgent",
+        "QLearningAgent.select_action(legal_actions: list[int], rng: np.random.Generator) -> int",
+        "QLearningAgent.update(state_key: str, action: int, reward: float, next_state_key: str, next_legal_actions: list[int]) -> None",
+        "QLearningAgent.q_table() -> dict"
+      ]
+    },
+    {
+      "file": "trainer.py",
+      "purpose": "Orchestrate the training loop: run episodes between the Q-learning agent (as player) and the random agent (as opponent), collect rewards, update Q-table, and record training progress (win/draw/loss per episode block) returned alongside the trained agent.",
+      "depends_on": [
+        "game.py",
+        "random_agent.py",
+        "qlearning_agent.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "train_agent(seed: int, epsilon_strategy: str) -> tuple[QLearningAgent, list[dict]]",
+        "evaluate_agent(agent: QLearningAgent, n_episodes: int, seed: int) -> tuple[float, float, float]"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Experiment entrypoint: sweep all epsilon-strategy levels, run training and evaluation for each repetition and seed, aggregate final evaluation metrics into results.csv and per-episode-block training records into training_history.csv.",
+      "depends_on": [
+        "parameters.py",
+        "trainer.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv and training_history.csv to produce figures: win/draw/loss rate comparison bar charts, training convergence curves per epsilon strategy, and distribution plots of win rates across seeds.",
+      "depends_on": [],
+      "provides": [
+        "plot_results() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run",
+  "plots": "figures.py:plot_results",
+  "academic_blueprint": {
+    "thesis_title": "Tablicowy uczenie ze wzmocnieniem (Q-Learning) w grze skończonej na przykładzie kółka i krzyżyka",
+    "thesis_statement": "Agent uczący się metodą tabelarycznego Q-Learningu z malejącą strategią eksploracji epsilon-greedy osiąga istotnie wyższy współczynnik zwycięstw przeciwko losowemu przeciwnikowi niż agent losowy, a jakość uczenia jest wrażliwa na wybór strategii eksploracji — kryterium sukcesu: współczynnik zwycięstw Q-Learningu przekracza 80% przy współczynniku losowego gracza bliskim 33%.",
+    "parameters": "parameters.py",
+    "baseline_comparison": "Agent losowy (RandomAgent)选pickujący równomiernie among legal moves jako przeciwnik i rozwiązanie bazowe w porównaniu wydajnościowym",
+    "baseline_source": "wang2018monte",
+    "metrics": [
+      "win_rate",
+      "draw_rate",
+      "loss_rate"
+    ],
+    "hypothesis": {
+      "method": "qlearning",
+      "baseline": "random",
+      "metric": "win_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Motywacja wyboru tematu, cel pracy, teza badawcza, zakres i metodologia, struktura pracy",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie gier skończonych jako pola testowego algorytmów RL, popularność kółka i krzyżyka, cel dydaktyczny i badawczy"
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie celu: sprawdzenie czy Q-Learning naucza dobrego gry; teza o przewadze malejących epsilon nad stałymi; kryterium sukcesu (win rate > 80%)"
+          },
+          {
+            "title": "Zakres i metodologia",
+            "focus": "Metodyka: implementacja gry, agentów, trening, ewaluacja; powtarzalność (ziarna, powtórzenia); narzędzia i pakiety; ograniczenia"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Podstawy uczenia ze wzmocnieniem i方法 Q-Learning",
+        "focus": "Fundamenty teoretyczne: MDP, funkcja akcji-wartości, równanie Bellmana, algorytm Q-Learning, strategie eksploracji",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Procesy decyzyjne Markowa (MDP)",
+            "focus": "Definicja MDP: stany, akcje, transitions, nagrody, dyskontowanie; representacja dla gier skończonych; kółko i krzyżyk jako MDP"
+          },
+          {
+            "title": "Q-Learning i równanie Bellmana",
+            "focus": "Tablicowa reprezentacja Q(s,a), aktualizacja Bellmana, warstki zbieżności; interpretacja dla gier dwuosobowych o zerowym sumie"
+          },
+          {
+            "title": "Strategie eksploracji epsilon-greedy",
+            "focus": "Stałe vs. malejące epsilon (wykładnicze, liniowe); uzasadnienie eksploracji; przegląd literatury (wang2018monte, wang2018assessing, jamieson2022technique); wang2018monte jako źródło konfiguracji treningowej agenta Q-Learning vs. losowy przeciwnik"
+          },
+          {
+            "title": "Przegląd istniejących badań",
+            "focus": "Dotychczasowe wyniki Q-Learningu w grach planszowych: konwergencja, wpływ budżetu treningowego, porównania z MCTS; luki badawcze; wang2018monte opisuje zbieżność Q-Learningu malejącym epsilon przeciwko losowemu przeciwnikowi"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Projekt i implementacja systemu",
+        "focus": "Architektura modułowa, implementacja gry, agentów i procedury treningowej; decyzje projektowe",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Architektura systemu",
+            "focus": "Moduły: game, random_agent, qlearning_agent, trainer, experiment, figures, parameters; zależności między modułami; zasada jednego zadania"
+          },
+          {
+            "title": "Implementacja gry w kółko i krzyżyk",
+            "focus": "Reprezentacja stanu (tablica 3×3 → klucz kanoniczny), wykrywanie wygranej/remisu, obliczanie dozwolonych ruchów, przydzielanie nagród; obsługa symetrii"
+          },
+          {
+            "title": "Implementacja agentów",
+            "focus": "RandomAgent: losowy wybór ruchu; QLearningAgent: tablica Q, aktualizacja Bellmana, select_action z epsilon-greedy (konfigurowalna strategia), ewaluacja zachłanna"
+          },
+          {
+            "title": "Procedura treningu i ewaluacji",
+            "focus": "Trening: pętla epizodów agent vs. losowy przeciwnik; ewaluacja: n gier po treningu z agentem greedy; rejestracja wyników; powtarzalność ziaren"
+          },
+          {
+            "title": "Parametry eksperymentu",
+            "focus": "Wartości hyperparameterów (α, γ, budżet treningowy, liczba powtórzeń, ziarna); czynniki: strategie epsilon; uzasadnienie doboru wartości"
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Eksperyment i wyniki",
+        "focus": "Protokół eksperymentu, przebieg treningu, wyniki ewaluacji, analiza statystyczna, wykresy",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Sweep po strategiach epsilon; N powtórzeń × M ziaren; metryki (win_rate, draw_rate, loss_rate); agregacja wyników; zapis do results.csv i training_history.csv"
+          },
+          {
+            "title": "Przebieg uczenia",
+            "focus": "Krzywe zbieżności: win rate w trakcie treningu per strategia epsilon; wpływ strategii na szybkość uczenia; porównanie z oczekiwaniami z literatury"
+          },
+          {
+            "title": "Wyniki końcowe",
+            "focus": "Tabela win_rate/draw_rate/loss_rate per strategia epsilon ze std_dev; wykresy słupkowe i rozkładów; porównanie Q-Learning vs. Random"
+          },
+          {
+            "title": "Analiza statystyczna i wrażliwość",
+            "focus": "Porównanie rozkładów win_rate między strategiami; przedziały ufności; analiza wrażliwości na liczbę powtórzeń i ziaren"
+          },
+          {
+            "title": "Dyskusja wyników",
+            "focus": "Interpretacja: czy Q-Learning osiąga kryterium sukcesu; wpływ strategii eksploracji; ograniczenia approachu tablicowego; porównanie z literaturą"
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Odpowiedź na tezę, ograniczenia pracy, pomysły na rozwój",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Wnioski",
+            "focus": "Podsumowanie: czy Q-Learning przewyższa gracza losowego; który schemat epsilon jest najlepszy; czy teza została potwierdzona"
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Ograniczenia: tylko losowy przeciwnik, tylko 3×3; pomysły: minimax, dueling Q-learning, większe plansze, sieci neuronowe"
+          }
+        ]
+      }
+    ]
+  }
+}
