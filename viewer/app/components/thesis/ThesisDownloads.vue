@@ -11,9 +11,9 @@ defineProps<{ at: RunRef, latex: boolean, pdf: string | null }>()
 <template>
   <v-card v-if="latex || pdf">
     <v-card-item :title="labels.thesis.downloads.title" :prepend-icon="mdiDownloadOutline" />
-    <v-card-text class="d-flex flex-wrap ga-3">
-      <v-btn v-if="latex" :href="latexApi(at)" download :prepend-icon="mdiFileCodeOutline" variant="tonal" :text="labels.thesis.downloads.latex" />
-      <v-btn v-if="pdf" :href="pdf" target="_blank" :prepend-icon="mdiFilePdfBox" color="primary" variant="flat" :text="labels.thesis.downloads.pdf" />
+    <v-card-text class="d-flex ga-3">
+      <v-btn v-if="latex" class="flex-1-1-0" size="large" :href="latexApi(at)" download :prepend-icon="mdiFileCodeOutline" color="secondary" variant="flat" :text="labels.thesis.downloads.latex" />
+      <v-btn v-if="pdf" class="flex-1-1-0" size="large" :href="pdf" target="_blank" :prepend-icon="mdiFilePdfBox" color="primary" variant="flat" :text="labels.thesis.downloads.pdf" />
     </v-card-text>
   </v-card>
 </template>

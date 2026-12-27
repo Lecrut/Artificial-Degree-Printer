@@ -1,5 +1,6 @@
 import type { RunEvent, TaskSummary } from '../types/run'
 import { count, num, str } from './events'
+import { runParallel } from './live'
 
 const END_EVENTS = new Set(['RUN_END', 'RUN_STOPPED'])
 
@@ -62,5 +63,6 @@ export function summarizeRun(task: string, events: RunEvent[], title: string | n
     rejectedWrites: count(events, 'SPEC_WRITE_REJECTED') + count(events, 'BUILDER_ANSWER_REJECTED'),
     planVersions: count(events, 'PLAN_CHECKED'),
     replans: count(events, 'REPLANNED') + count(events, 'QUEUE_REBUILT') + count(events, 'FINDINGS_ROUTED') + count(events, 'REDESIGN_APPLIED'),
+    parallel: runParallel(events),
   }
 }

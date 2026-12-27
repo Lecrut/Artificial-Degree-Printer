@@ -28,6 +28,7 @@ const stats = computed(() => {
     <v-card-item :title="summary.task">
       <template #append>
         <CommonAblationChip :task="summary.task" class="me-1" />
+        <CommonParallelChip :parallel="summary.parallel" class="me-1" />
         <CommonStatusChip :status="summary.status" />
       </template>
       <v-card-subtitle v-if="summary.started" class="px-0">

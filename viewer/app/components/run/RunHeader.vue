@@ -47,9 +47,10 @@ const crumbs = computed(() => [
           <div class="d-flex flex-wrap align-center ga-2 mt-3">
             <CommonStatusChip :status="summary.status" />
             <CommonAblationChip :task="summary.task" />
+            <CommonParallelChip :parallel="summary.parallel" />
             <span class="text-caption text-medium-emphasis">{{ formatDate(summary.started) }}</span>
             <v-btn :to="{ path: '/compare', query: { runs: runKey(at) } }" :prepend-icon="mdiCompareHorizontal" color="primary" variant="tonal" size="small" :text="labels.nav.compareThis" />
-            <v-btn v-if="latex" :href="latexApi(at)" download :prepend-icon="mdiDownload" variant="tonal" size="small" :text="labels.launch.downloadLatex" />
+            <v-btn v-if="latex" :href="latexApi(at)" download :prepend-icon="mdiDownload" color="secondary" variant="flat" size="small" :text="labels.launch.downloadLatex" />
             <LaunchResumeButton :at="at" :latex="latex" :comments-key="commentsKey(at.task, summary.started)" />
           </div>
         </div>
