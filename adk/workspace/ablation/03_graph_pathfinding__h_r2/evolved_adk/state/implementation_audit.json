@@ -1,0 +1,497 @@
+{
+  "failed": [
+    "baseline.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "baseline.py",
+        "experiment.py",
+        "figures.py",
+        "weighted_astar.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 26,
+      "fingerprint": "c32e9ef4299cfc851490ab2111de2137665fb403fad6e9a70bc98b56fc3d85bf",
+      "imports": [
+        "import math"
+      ],
+      "constants": [
+        "WEIGHT_LEVELS",
+        "GRID_SIZES",
+        "DENSITY_LEVELS",
+        "REPETITIONS",
+        "SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "CARDINAL_COST",
+        "DIAGONAL_COST",
+        "FIGURE_DPI",
+        "FIGURE_FORMAT",
+        "NO_SOLUTION_SENTINEL"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "weighted_astar.py": {
+      "file": "weighted_astar.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 4,
+      "uses": {
+        "parameters.py": [
+          "CARDINAL_COST",
+          "DIAGONAL_COST"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_astar.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 67,
+      "fingerprint": "bf6d6a26ff9370ddc1364bab173f5c3176a504683d12e4caab0817f51a96e740",
+      "imports": [
+        "import math",
+        "import heapq",
+        "from parameters import CARDINAL_COST, DIAGONAL_COST"
+      ],
+      "constants": [
+        "_NEIGHBOUR_OFFSETS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "octile_distance",
+          "signature": "octile_distance(x1: int, y1: int, x2: int, y2: int) -> float",
+          "docstring": "Return the octile distance between two grid points (x1, y1) and (x2, y2).",
+          "calls": [
+            "abs",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "weighted_astar",
+          "signature": "weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[list[tuple[int, int]], int]",
+          "docstring": "Run Weighted A* on an 8-connected grid using the octile distance heuristic scaled by weight (f = g + weight * h_octile). The grid is a 2-D l",
+          "calls": [
+            "closed.add",
+            "g_score.get",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "octile_distance",
+            "path.append",
+            "path.reverse",
+            "set"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "octile_distance": "Takes four integers representing the coordinates of two grid points and returns a non-negative float. It computes the heuristic by calculating the absolute differences in x and y, then returning the sum of the cardinal costs for the full differences plus the incremental cost of diagonal moves for the minimum difference, effectively mixing CARDINAL_COST and DIAGONAL_COST from the parameters module.",
+          "weighted_astar": "Takes a 2D grid, start and goal coordinates, and a weight, returning a tuple containing the path as a list of coordinates and the number of expanded nodes. It employs a Weighted A* algorithm using a min-heap priority queue to explore the 8-connected grid, scoring nodes with f = g + weight * octile_distance; it tracks expansions and reconstructs the path by backtracking from the goal, returning an ",
+          "Class.method": "N/A"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "weighted_astar: The docstring claims to return 'path cost and expanded node count', but the function actually returns the path (list of tuples) and the expanded node count, not the path cost (float).",
+          "weighted_astar: If the start or goal coordinates are outside the grid bounds, the function raises an IndexError rather than handling them gracefully or raising a custom error.",
+          "octile_distance: The implementation adds CARDINAL_COST * (dx + dy) instead of the minimal standard form, which is correct for non-uniform costs but relies entirely on parameters.py for the underlying scale."
+        ]
+      }
+    },
+    "baseline.py": {
+      "file": "baseline.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 22,
+      "uses": {
+        "core.py": [
+          "search_grid"
+        ],
+        "parameters.py": [
+          "NO_SOLUTION_SENTINEL"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_baseline.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "tests/test_baseline.py > test_obstacle_forces_longer_path, line 55: `assert path_cost_blocked != NO_SOLUTION_SENTINEL` -- test_obstacle_forces_longer_path: assert -1.0 != -1.0"
+      ],
+      "parses": true,
+      "lines": 23,
+      "fingerprint": "7e3e4f86604fa085a42662ab9b9a4d324566d75908bc56e42b4feabb8d3d9811",
+      "imports": [
+        "import math",
+        "from core import search_grid",
+        "from parameters import NO_SOLUTION_SENTINEL"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "count_expanding_search_grid",
+          "signature": "count_expanding_search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Delegate to the author's existing Dijkstra search_grid in core.py and return (path_cost, expansion_count).",
+          "calls": [
+            "float",
+            "math.isinf",
+            "search_grid"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "count_expanding_search_grid": "Takes a 2-D integer grid, a start tuple, and a goal tuple, and returns a tuple of (path_cost as float, expansion_count as int). It delegates entirely to core.search_grid(grid, start, goal), then checks whether the returned cost is positive infinity (via equality check or math.isinf); if so it substitutes NO_SOLUTION_SENTINEL (-1.0) for the cost while preserving the expansion count. Otherwise it re"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "count_expanding_search_grid: The test failure (`assert -1.0 != -1.0`) indicates that search_grid itself returns NO_SOLUTION_SENTINEL (-1.0) rather than infinity when the goal is unreachable, so the `math.isinf` guard never fires and the sentinel value passes through unconverted — callers downstream ",
+          "count_expanding_search_grid: If core.search_grid returns -1.0 (the sentinel value) for unreachable goals, the infinity check is dead code and never triggers, meaning the function's sentinel-substitution logic is silently a no-op.",
+          "count_expanding_search_grid: No handling for the case where start equals goal — the docstring promises (0.0, 1) but the function simply forwards to search_grid without any special-case logic, so correctness for that edge case depends entirely on core.search_grid's implementation."
+        ]
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 4,
+      "uses": {
+        "parameters.py": [
+          "DENSITY_LEVELS",
+          "GRID_SIZES",
+          "NO_SOLUTION_SENTINEL",
+          "REPETITIONS",
+          "SEEDS",
+          "SMOKE_OVERRIDES",
+          "WEIGHT_LEVELS"
+        ],
+        "weighted_astar.py": [
+          "weighted_astar"
+        ],
+        "baseline.py": [
+          "count_expanding_search_grid"
+        ],
+        "core.py": [
+          "generate_obstacle_grid"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 61,
+      "fingerprint": "2cf8df3fee6977a6e3f635a0cde84e76d1eee39c07b24145aeef630285a07f7a",
+      "imports": [
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "from parameters import WEIGHT_LEVELS, GRID_SIZES, DENSITY_LEVELS, REPETITIONS, SEEDS, SMOKE_OVERRIDES, NO_SOLUTION_SENTINEL",
+        "from weighted_astar import weighted_astar",
+        "from baseline import count_expanding_search_grid",
+        "from core import generate_obstacle_grid"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run",
+          "signature": "run() -> None",
+          "docstring": "Run the full experiment sweep and write results.csv in the current working directory.",
+          "calls": [
+            "(_df['setting'] != '').astype",
+            "DENSITY_LEVELS.copy",
+            "GRID_SIZES.copy",
+            "_df.sort_values",
+            "_df.sort_values(['_m', '_k', '_s', 'setting']).drop",
+            "_df.to_csv",
+            "_df['method'].map",
+            "_df['metric'].map",
+            "_expansions.setdefault",
+            "_expansions.setdefault('dijkstra', {}).setdefault",
+            "_expansions.setdefault('dijkstra', {}).setdefault(_sk_dp, []",
+            "_expansions.setdefault('weighted_astar', {}).setdefault"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run": "Orchestrates a full experiment sweep over grid sizes, density levels, seeds, repetitions, and (for weighted_astar) weight levels, writing results to results.csv. It iterates all combinations, generating obstacle grids via generate_obstacle_grid and running dijkstra (via count_expanding_search_grid) and weighted_astar (via weighted_astar) on each. Dijkstra results are keyed by 'grid_size=<g>;densit"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run: The setting key for weighted_astar includes ';weight=<wt>' but the planned interface says only 'grid_size' and 'density' are keys of the setting column, so downstream consumers filtering or joining on setting will not find expected rows.",
+          "run: No try/except guards around weighted_astar or count_expanding_search_grid; an unhandled exception from either solver on a particular configuration would abort the entire sweep and produce no results.csv.",
+          "run: SMOKE_OVERRIDES does not override SEEDS, so smoke tests still iterate every seed in SEEDS, potentially making them much slower than intended.",
+          "run: The plan says weight is 'reported per-row only for weighted_astar', implying weight should appear as a separate CSV column or in a structured way; instead it is embedded inside the free-form setting string, making it inaccessible to consumers that parse setting as a fixed schema.",
+          "run: std_dev uses ddof=1 (sample standard deviation); when only one valid measurement exists for a setting the code writes 0.0, which is misleading since the true standard deviation is undefined rather than zero."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "parameters.py": [
+          "FIGURE_DPI",
+          "FIGURE_FORMAT",
+          "LABELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 280,
+      "fingerprint": "31a3e855a0c7644b7078461f203922817cb3627017eb17c965c04fb202d11b34",
+      "imports": [
+        "import os",
+        "import pandas as pd",
+        "import numpy as np",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import seaborn as sns",
+        "from parameters import LABELS, FIGURE_DPI, FIGURE_FORMAT"
+      ],
+      "constants": [
+        "_RESULTS_CSV",
+        "_FIGURES_DIR",
+        "_HEATMAP_FIG_SIZE",
+        "_CURVE_FIG_SIZE",
+        "_SCATTER_FIG_SIZE",
+        "_COLORMAP",
+        "_REQUIRED_COLS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_setting_to_dict",
+          "signature": "_setting_to_dict(setting_str: object) -> dict[str, str]",
+          "docstring": "Parse 'key=value;key=value' into a dict.",
+          "calls": [
+            "k.strip",
+            "pair.split",
+            "pd.isna",
+            "str",
+            "str(setting_str).split",
+            "v.strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_expansions_heatmap",
+          "signature": "_plot_expansions_heatmap(merged: pd.DataFrame, has_setting: bool, ext: str) -> None",
+          "docstring": "Heatmap of expansions ratio (WA* / Dijkstra).",
+          "calls": [
+            "LABELS.get",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "d.get",
+            "exp_df.dropna",
+            "exp_df.pivot_table",
+            "exp_df['density'].unique",
+            "exp_df['grid_size'].unique",
+            "exp_df['setting'].apply",
+            "exp_df['weight'].unique",
+            "fig.savefig",
+            "fig.tight_layout"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_cost_ratio_curve",
+          "signature": "_plot_cost_ratio_curve(merged: pd.DataFrame, has_setting: bool, ext: str) -> None",
+          "docstring": "Line plot of path_cost ratio vs weight.",
+          "calls": [
+            "', '.join",
+            "LABELS.get",
+            "_setting_to_dict",
+            "_setting_to_dict(s).items",
+            "ax.axhline",
+            "ax.get_legend_handles_labels",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "cost_df.dropna",
+            "cost_df.groupby"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_tradeoff_scatter",
+          "signature": "_plot_tradeoff_scatter(merged: pd.DataFrame, has_setting: bool, ext: str) -> None",
+          "docstring": "Scatter: expansions ratio (x) vs cost ratio (y).",
+          "calls": [
+            "LABELS.get",
+            "ax.axhline",
+            "ax.axvline",
+            "ax.fill_between",
+            "ax.get_xlim",
+            "ax.get_ylim",
+            "ax.legend",
+            "ax.scatter",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "d.get",
+            "fig.savefig"
+          ],
+          "raises": []
+        },
+        {
+          "name": "plot",
+          "signature": "plot() -> None",
+          "docstring": "Read results.csv and write three publication-quality figures into figures/.",
+          "calls": [
+            "FileNotFoundError",
+            "ValueError",
+            "_REQUIRED_COLS.issubset",
+            "_plot_cost_ratio_curve",
+            "_plot_expansions_heatmap",
+            "_plot_tradeoff_scatter",
+            "df['setting'].notna",
+            "df['setting'].notna().any",
+            "df[df['method'] == 'dijkstra'].copy",
+            "df[df['method'] == 'weighted_astar'].copy",
+            "os.makedirs",
+            "os.path.isfile"
+          ],
+          "raises": [
+            "FileNotFoundError",
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_setting_to_dict": "Takes a semicolon-delimited setting string (e.g. 'key=value;key=value') and returns a dictionary mapping stripped keys to stripped string values. Returns an empty dict if the input is NaN or falsy. Splits on ';', then on the first '=' per pair, ignoring pairs without '='.",
+          "_plot_expansions_heatmap": "Filters merged data for metric=='expansions', coerces the ratio column to numeric, drops NaN and zero ratios. If settings are present, parses each setting string via _setting_to_dict to extract weight, grid_size, and density, then loops over each grid_size value producing a separate heatmap (pivot: weight rows × density columns, mean aggregation) saved as expansions_heatmap_gs{gs}.{ext}. Without s",
+          "_plot_cost_ratio_curve": "Filters merged data for metric=='path_cost', coerces ratio to numeric, drops NaN and non-positive values. If settings exist, parses settings to extract weight and a descriptive label (all non-weight key=value pairs joined by commas), then groups by that label and plots one line per group (sorted by weight). Without settings, groups by the raw setting column and plots the mean ratio. Draws a dashed",
+          "_plot_tradeoff_scatter": "Merges expansions-ratio and path-cost-ratio data (on 'setting' if present, else on 'metric') into a trade-off DataFrame, coercing both ratio columns to numeric and keeping only positive values. If settings exist and more than one density level is found, plots one scatter series per density level with a legend; otherwise plots all points in a single series. Draws reference lines at x=1 and y=1 and ",
+          "plot": "Reads results.csv from the working directory, validating its existence and that columns method, metric, value are present. Splits the DataFrame into weighted_astar and dijkstra subsets, merges them on metric (and setting if available) with suffixes, then computes ratio = value_wa / value_dij. Delegates to the three private plot functions (heatmap, cost curve, trade-off scatter) passing the merged "
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "plot: planned interface says each figure is saved as figures/<name>.<ext> (single file per figure), but _plot_expansions_heatmap saves one file per grid_size value (expansions_heatmap_gs{gs}.{ext}), potentially producing multiple files not anticipated by callers expecting a single heatmap file.",
+          "plot: planned docstring lists expected columns as 'method, metric, value, std_dev, n_runs, setting' but _REQUIRED_COLS only checks for {'method', 'metric', 'value'}; missing std_dev or n_runs will not trigger an error and may silently produce incomplete figures.",
+          "_plot_tradeoff_scatter: joins expansions and cost on 'metric' when has_setting is False, but both DataFrames at that point have been filtered to a single metric each, producing a one-to-one join on that column only; if multiple rows share the same metric and no setting column exists, the merge produ",
+          "_plot_cost_ratio_curve: in the no-setting branch, groups by cost_df['setting'] which may contain NaN or constant values, yielding a degenerate or uninformative line plot.",
+          "_plot_expansions_heatmap: in the no-setting branch, assigns exp_df['weight'] = 1.0 as a constant and pivots on it, resulting in a single-row heatmap that may not render meaningfully with seaborn."
+        ]
+      }
+    },
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "baseline.py",
+        "experiment.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 42,
+      "fingerprint": "bafc92801aed7badd540b15863462ac0c6ce64720851fd3e36044ee6389268ae",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "A seeded size x size grid: 1 is an obstacle, 0 a free cell; the top row and the right column stay free.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Dijkstra search on the 8-connected grid (straight step 1, diagonal sqrt(2)): (path cost, expanded nodes),",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "math.sqrt",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Creates a seeded `size` × `size` 2D grid of integers (0 or 1), setting each cell to 1 with probability `density` using a local `random.Random` instance. It forcibly clears the entire top row (`grid[0][i] = 0`) and the entire right column (`grid[i][size - 1] = 0`), leaving all other boundaries (left and bottom) subject to random obstacle generation.",
+          "search_grid": "Executes Dijkstra's algorithm on the provided grid using an 8-connected neighborhood, calculating step costs of 1.0 for orthogonal moves and √2 for diagonal moves. It returns a tuple containing the optimal path cost and the number of expanded nodes, returning `(inf, expanded)` if the goal is unreachable due to obstacles or boundaries."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_obstacle_grid: The docstring promises that the top row and right column stay free, implying these are the guaranteed boundaries, but the left and bottom rows/columns remain fully subject to obstacle generation, which could block the start node if it is positioned there."
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "status": "FAIL",
+  "failed_task_id": "D2_1",
+  "failed_node": "experiment_runner.py",
+  "failed_file": "experiment_runner.py",
+  "failed_agent": "seed_coder",
+  "supervisors": {
+    "code_auditor": {
+      "status": "FAIL",
+      "issues": [
+        "Traceback (most recent call last):\n  File \"<string>\", line 55, in <module>\n    fn()\n    ~~^^\n  File \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/ablation/_evolved_adk_state/03_graph_pathfinding__h-evo_r1/workspace/experiment_runner.py\", line 31, in run_experiment\n    seeds_list: list[int] = list(SEEDS)\n                            ~~~~^^^^^^^\nTypeError: 'int' object is not iterable"
+      ]
+    },
+    "pointer_compiler": {
+      "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "verdict": "PASS",
+      "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "issues": []
+    },
+    "metric_registration": {
+      "status": "PASS",
+      "issues": []
+    }
+  },
+  "summary": "Zakończono z brakami: 13 nierozwiązanych ustaleń.",
+  "warnings": [
+    "Parameter experiment_runner.py:_SEED_START is declared but no code uses it.",
+    "Parameter params.py:LABELS is declared but no code uses it.",
+    "Parameter weighted_astar.py:FREE_CELL is declared but no code uses it.",
+    "Parameter weighted_astar.py:OCTILE_K is declared but no code uses it.",
+    "Parameter weighted_astar.py:WEIGHT_NEUTRAL is declared but no code uses it."
+  ],
+  "gaps": [
+    {
+      "kind": "rozdział",
+      "detail": "Brak rozdziału 4."
+    },
+    {
+      "kind": "rozdział",
+      "detail": "Brak rozdziału 5."
+    },
+    {
+      "kind": "ustalenie weryfikacji",
+      "detail": "Traceback (most recent call last):\n  File \"<string>\", line 55, in <module>\n    fn()\n    ~~^^\n  File \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/ablation/_evolved_adk_state/03_graph_pathfinding__h-evo_r1/workspace/experiment_runner.py\", line 31, in run_experiment\n    seeds_list: list[int] = list(SEEDS)\n                            ~~~~^^^^^^^\nTypeError: 'int' object is not iterable"
+    },
+    {
+      "kind": "zadanie",
+      "detail": "T5 (FAILED): Implement experiment_runner.py: Orchestrates the experiment: loads grids via core.generate_obstacle_grid, runs core.search_grid (Dijkstra baseline) and weighted_astar.WeightedAStar.find_path (weighted A*), aggregates metrics into tidy CSV rows and writes results.csv.. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R1_1 (FAILED): Rewrite the seed-handling logic in run_experiment(). Every attempt fails with `TypeError: 'int' object is not iterable` at `seeds = list(SEEDS)`. Root cause: the --smoke override sets `num_seeds` from SMOKE_OVERRIDES but the else-branch or the restructuring still calls list() on an int. Fix: (1) When '--smoke' is in sys.argv, set n_reps=SMOKE_OVERRIDES['N_REPS'] and seeds=list(SEEDS)[:SMOKE_OVERRIDES['SEEDS']]. (2) Otherwise, set n_reps=N_REPS and seeds=list(SEEDS). In both branches, `seeds` must be a list. SEEDS from params.py is list[int]; SMOKE_OVERRIDES['SEEDS'] is an int count. Never assign SMOKE_OVERRIDES['SEEDS'] directly to seeds. Keep the rest of the experiment logic unchanged.\n\nThe last verification of this file reported (all of it must be fixed):\n- Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment_runner.py\", line 63, in run_experiment\nseeds = list(SEEDS)\nTypeError: 'int' object is not iterable"
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R2_1 (FAILED): Fix crash in run_experiment: SMOKE_OVERRIDES['SEEDS'] is 1 (an int, not a list), so list(SEEDS) crashes with TypeError. When --smoke is in sys.argv, replace the SEEDS list entirely: use seeds = SEEDS[:SMOKE_OVERRIDES['SEEDS']] (slice the existing list to get the first N seeds). Previous attempts kept writing list(SEEDS) which fails because SEEDS is already a list but the code treats n_seeds_override as something to pass to list(). Correct pattern: if '--smoke' in sys.argv: seeds = SEEDS[:SMOKE_OVERRIDES['SEEDS']]; n_reps = SMOKE_OVERRIDES['N_REPS'] else: seeds = SEEDS; n_reps = N_REPS. Also ensure config.py is NOT imported (it may not exist) — only import from core, weighted_astar, and params.\n\nThe last verification of this file reported (all of it must be fixed):\n- Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment_runner.py\", line 63, in run_experiment\nseeds = list(SEEDS)\nTypeError: 'int' object is not iterable"
+    },
+    {
+      "kind": "błąd harnessu",
+      "detail": "R2_1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: None"
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D1_1 (FAILED): Implement experiment_runner.py: Orchestrates the experiment: loads grids via core.generate_obstacle_grid, runs core.search_grid (Dijkstra baseline) and weighted_astar.WeightedAStar.find_path (weighted A*), aggregates metrics into tidy CSV rows and writes results.csv.. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "błąd harnessu",
+      "detail": "D1_1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: None"
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R3_1 (FAILED): Fix the smoke-test seed assignment that crashes with TypeError. SMOKE_OVERRIDES['SEEDS'] is an int (1), but the current code does SEEDS[:n_seeds] where n_seeds = SMOKE_OVERRIDES['SEEDS'] — that part is fine — however then n_reps = SMOKE_OVERRIDES['N_REPS'] is also 1, which is correct. The real bug: the code sets seeds = SEEDS[:n_seeds] but then iterates 'for seed in seeds' — the error says seeds is an int. Re-examine the branching: in the --smoke branch, ensure seeds is ALWAYS a list of ints (use SEEDS[:SMOKE_OVERRIDES['SEEDS']]) and n_reps is an int. The previous attempt likely swapped seeds and n_reps or assigned an int to seeds. Verify both variables have the correct types in both branches of the if/else. Everything else in the file is correct; only fix the smoke-override logic.\n\nThe last verification of this file reported (all of it must be fixed):\n- Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment_runner.py\", line 43, in run_experiment\nfor seed in seeds:\n^^^^^\nTypeError: 'int' object is not iterable"
+    },
+    {
+      "kind": "błąd harnessu",
+      "detail": "R3_1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: None"
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D2_1 (FAILED): Implement experiment_runner.py: Orchestrates the experiment: loads grids via core.generate_obstacle_grid, runs core.search_grid (Dijkstra baseline) and weighted_astar.WeightedAStar.find_path (weighted A*), aggregates metrics into tidy CSV rows and writes results.csv.. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "błąd harnessu",
+      "detail": "D2_1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: None"
+    }
+  ]
+}

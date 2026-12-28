@@ -1,0 +1,2250 @@
+{
+  "version": 2,
+  "vertices": {
+    "parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement parameters.py: Hold every research parameter: factor levels, hyperparameter values, smoke overrides, and chart labels used by all other modules.. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "DESIGN",
+          "issues": [
+            "Interface of parameters.py amended by the planner: The experiment is declared to run as a smoke test (1 repetition, 1 seed, 5 rounds, 100 samples, 50 test samples) via SMOKE_OVERRIDES. With only one run per condition and a test set of just 50 samples, accuracy measurements are effectively deterministic (multiples of 0.02), producing accuracy_std = 0 for every method. Increasing SEEDS, NUM_REPETITIONS, N_SAMPLES, and N_TEST_SAMPLES in SMOKE_OVERRIDES so that multiple runs contribute to the standard deviation, while keeping the same names and staying within reasonable smoke-test scope, will allow the measurements to show a difference."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "data_generator.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement data_generator.py: Generate synthetic multiclass data via sklearn.make_classification and partition it among clients using a Dirichlet distribution to control non-IID severity.. Implement every name its interface declares: generate_dataset, dirichlet_partition.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [data_generator.py > generate_dataset]: The docstring states 'The test set is disjoint from the training set (make_classification guarantees this)', but two independent calls to make_classification with the same parameters do NOT produce disjoint sets — they draw independently from the same statistical distribution and will almost certainly share samples. The function does not guarantee disjointness. Fix: Generate a single larger dataset and split it into train and test subsets, or use sklearn's built-in train_test_split on the generated data to guarantee disjointness. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "6e44ccd9795e"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "model.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement model.py: Define the multinomial logistic regression model (weight matrix and bias) with forward pass, softmax, and cross-entropy loss, implemented in pure numpy without any deep learning framework.. Implement every name its interface declares: init_weights, forward, cross_entropy_loss, accuracy.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "client.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement client.py: Implement local training on a single client: run SGD epochs on the local objective, optionally adding a proximal regularisation term that penalises deviation from the global model, and return the updated weights.. Implement every name its interface declares: local_train.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T6"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "server.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement server.py: Implement server-side logic: select participating clients per round, simulate straggler dropout, aggregate client models with data-size-weighted averaging, and compute gradient-disagreement statistics.. Implement every name its interface declares: select_clients, simulate_stragglers, aggregate.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T8",
+          "issues": [
+            "TYPE_ERROR [server.py]: line 50: Incompatible return value type (got \"tuple[ndarray[tuple[Any, ...], dtype[float64]] | Literal[0], ndarray[tuple[Any, ...], dtype[float64]] | Literal[0]]\", expected \"tuple[ndarray[tuple[Any, ...], dtype[Any]], ndarray[tuple[Any, ...], dtype[Any]]]\") (return-value)"
+          ],
+          "version": "f3d1ddb62890"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T8_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "fedavg.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement fedavg.py: Implement the FedAvg algorithm: one communication round consisting of client selection, straggler simulation, local training without proximal term, and weighted aggregation.. Implement every name its interface declares: run_round.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T10",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [fedavg.py > run_round]: Every client is trained with `seed=0`, but the planned interface specifies `seed=round_index_based_or_none`, explicitly stating no deterministic per-call seed is needed. Passing a hardcoded 0 may cause local_train to bypass its intended default behaviour (full-batch GD) and instead use a random subset or initialization, changing the training dynamics. Fix: Pass `seed=None` (or omit the seed argument) to `local_train` as indicated by the planned interface, so that the function uses its default deterministic full-batch GD path. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "ec9157da80f6"
+        },
+        {
+          "task_id": "T10",
+          "issues": [
+            "TYPE_ERROR [fedavg.py]: line 18: Argument \"seed\" to \"local_train\" has incompatible type \"None\"; expected \"int\" (arg-type)"
+          ],
+          "version": "e751b7730237"
+        },
+        {
+          "task_id": "T10",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [fedavg.py > run_round]: Every client is trained with `seed=0`, but the planned interface specifies `seed=round_index_based_or_none`, explicitly stating no deterministic per-call seed is needed. Passing a hardcoded 0 may cause local_train to bypass its intended default behaviour (full-batch GD) and instead use a random subset or initialization, changing the training dynamics. Fix: Pass `seed=None` (or omit the seed argument) to `local_train` as indicated by the planned interface, so that the function uses its default deterministic full-batch GD path. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "ec9157da80f6"
+        },
+        {
+          "task_id": "R1_1",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [fedavg.py > run_round]: Every client is trained with `seed=0`, but the planned interface specifies `seed=round_index_based_or_none`, explicitly stating no deterministic per-call seed is needed. Passing a hardcoded 0 may cause local_train to bypass its intended default behaviour (full-batch GD) and instead use a random subset or initialization, changing the training dynamics. Fix: Pass `seed=None` (or omit the seed argument) to `local_train` as indicated by the planned interface, so that the function uses its default deterministic full-batch GD path. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "b31af3007277"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_1_FIX1"
+      },
+      "files": [],
+      "failures": 4,
+      "debt": []
+    },
+    "fedprox.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement fedprox.py: Implement the FedProx algorithm: one communication round identical to FedAvg but with a fixed proximal term mu that penalises local weight deviation from the global model.. Implement every name its interface declares: run_round.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T12"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "adaptive_fedprox.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement adaptive_fedprox.py: Implement Adaptive FedProx: compute per-round gradient disagreement (mean L2 distance between client local models and the global model) and derive mu adaptively as a scaled, clamped function of that disagreement, so mu decreases when clients agree and increases when drift is large.. Implement every name its interface declares: compute_gradient_disagreement, adaptive_mu, run_round.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [adaptive_fedprox.py > run_round]: The planned interface specifies run_round returns a 4-tuple (W_new, b_new, mu_used, disagreement) and step (7) requires computing post-training gradient disagreement against the pre-round global model. The implementation passes the pre-round global model W (the old model, not the newly aggregated W_new) to compute_gradient_disagreement on line 49, measuring drift from the stale model rather than from the updated model, which misrepresents the disagreement magnitude each round. Fix: Call compute_gradient_disagreement with the newly aggregated model (W_new, b_new) as the reference instead of the pre-round (W, b). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "f951dbad6bff"
+        },
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [adaptive_fedprox.py > run_round]: The planned interface specifies run_round returns a 4-tuple (W_new, b_new, mu_used, disagreement) and step (7) requires computing post-training gradient disagreement against the pre-round global model. The implementation passes the pre-round global model W (the old model, not the newly aggregated W_new) to compute_gradient_disagreement on line 49, measuring drift from the stale model rather than from the updated model, which misrepresents the disagreement magnitude each round. Fix: Call compute_gradient_disagreement with the newly aggregated model (W_new, b_new) as the reference instead of the pre-round (W, b). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT test_fits_code [tests/test_adaptive_fedprox.py > test_run_round_returns_correct_shape_and_type]: run_round is declared to return a 4-tuple (W_new, b_new, mu_used, disagreement) per the planned interface, but this test unpacks only 3 values (`W_new, b_new, mu_used = run_round(...)`). The same 3-value unpacking appears in nearly every other run_round test. These assignments would raise ValueError at runtime, meaning the tests cannot have actually passed. Fix: Unpack all 4 return values in each test (e.g., W_new, b_new, mu_used, disagreement = run_round(...)) and add assertions for the disagreement value where the docstring promises one. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT test_fits_code [tests/test_adaptive_fedprox.py > test_run_round_adaptive_mu_from_mu_prev]: This test calls run_round with keyword argument mu_prev=, but the function's parameter is named disagreement_prev. This would raise TypeError at runtime, so the test cannot have actually passed. Fix: Use the correct parameter name disagreement_prev=0.001 and disagreement_prev=0.5 in the run_round calls. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "4eafa3d0d4e1"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D2_1_FIX2"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "experiment_runner.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement experiment_runner.py: Orchestrate the full experiment: for each Dirichlet alpha level, straggler fraction, and repetition seed, generate data, run federated simulation loops for all methods, record per-round metrics using actual client models from each round, and return a tidy DataFrame.. Implement every name its interface declares: run_experiment.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "R5_1",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________ TestRunExperimentRounds.test_communication_rounds_correct_count ______________________________________________________________________________________________________________________\ntests/test_experiment_runner.py:129: in test_communication_rounds_correct_count\nassert (per_setting['count'] == 1).all()\nE assert np.False_\nE + where np.False_ = all()\nE + where all = 0 5\\n1 5\\n2 5\\n3 5\\n4 5\\n ..\\n445 5\\n446 5\\n447 5\\n448 5\\n449 5\\nName: count, Length: 450, dtype: int64 == 1.all\n____________________________________________________________________________________________________________________ TestRunExperimentDeterminism.test_same_seeds_produce_same_results _______________________________________________________________________________________________________"
+          ],
+          "version": "0ac9291eb7f0"
+        },
+        {
+          "task_id": "R5_1",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________ TestRunExperimentRounds.test_communication_rounds_correct_count ______________________________________________________________________________________________________________________\ntests/test_experiment_runner.py:129: in test_communication_rounds_correct_count\nassert (per_seed_round['count'] == 1).all()\nE assert np.False_\nE + where np.False_ = all()\nE + where all = 0 5\\n1 5\\n2 5\\n3 5\\n4 5\\n ..\\n445 5\\n446 5\\n447 5\\n448 5\\n449 5\\nName: count, Length: 450, dtype: int64 == 1.all\n____________________________________________________________________________________________________________________ TestRunExperimentDeterminism.test_same_seeds_produce_same_results ____________________________________________________________________________________________________"
+          ],
+          "version": "0ac9291eb7f0"
+        },
+        {
+          "task_id": "R5_1",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [experiment_runner.py > _build_dataframe]: The aggregation group_keys are ['method', 'metric', 'dirichlet_alpha', 'straggler_fraction'] but do not include 'mu', so different MU_FIXED_LEVELS for fedprox_fixed are merged together and averaged, instead of producing separate aggregate rows per mu_level as the docstring requires ('FedProx fixed iterates over all values in MU_FIXED_LEVELS as separate mu_level conditions, each producing its own set of rows'). Fix: Include 'mu' in the group_keys list so that aggregates are computed per (method, metric, dirichlet_alpha, straggler_fraction, mu) tuple, keeping each mu_level separate. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [experiment_runner.py > _run_single_method]: The aggregate 'gradient_disagreement' row (communication_round == -2) records the mean of all per-round disagreements (np.mean(round_disagreements)), but the docstring specifies the aggregate value should be 'the mean across seeds of final-round gradient disagreements', i.e. only the last round's disagreement per seed should be stored and then averaged. Fix: Store only round_disagreements[-1] (the final round value) in the per-seed gradient_disagreement row instead of np.mean(round_disagreements), so that the cross-seed aggregation in _build_dataframe averages the final-round values as planned. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT not_the_planned_method [experiment_runner.py > _run_single_method]: Per-seed aggregate rows are appended with communication_round == -2, but the docstring only defines per-round rows (0 to NUM_ROUNDS-1) and aggregate rows (communication_round == _ROUND_AGGREGATE, i.e. -1); the -2 sentinel is an undocumented intermediate that leaks into the DataFrame if anything filters on communication_round >= 0 without excluding -2 or if a consumer inspects all rows. Fix: Either filter out per_seed rows from the output entirely (they are intermediate and already re-aggregated), or document -2 as a valid internal row type; if the intent is to exclude them from output, do so before the final concat in _build_dataframe rather than relying on the communication_round value. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "85028cecc902"
+        },
+        {
+          "task_id": "R7_2",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________ TestRunExperimentRounds.test_communication_rounds_correct_count ______________________________________________________________________________________________________________________\ntests/test_experiment_runner.py:129: in test_communication_rounds_correct_count\nassert counts.max() <= 2\nE assert np.int64(5) <= 2\nE + where np.int64(5) = max()\nE + where max = method metric setting communication_round\\nadapt... 49 5\\nLength: 6750, dtype: int64.max\n____________________________________________________________________________________________________________________ TestRunExperimentDeterminism.test_same_seeds_produce_same_results _____________________________________________________________________________________________________________________\ntests/test_exper"
+          ],
+          "version": "ddd767942b6f"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R10_2"
+      },
+      "files": [],
+      "failures": 7,
+      "debt": []
+    },
+    "run_experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement run_experiment.py: Entrypoint that calls run_experiment() from experiment_runner, computes aggregate metrics (accuracy_std per method per setting) by grouping across repetitions, and writes the tidy results to results.csv.. Implement every name its interface declares: main.",
+      "attempts": 5,
+      "history": [
+        {
+          "task_id": "R9_1",
+          "issues": [
+            "The experiment did not measure every planned level (`mu_fixed` = 0.001, 0.01, 0.1, 0.5, 1.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them.",
+            "Metric 'wall_clock_seconds' was measured but not declared in the plan."
+          ],
+          "version": "d8e295151c2d"
+        },
+        {
+          "task_id": "R9_1",
+          "issues": [
+            "The experiment did not measure every planned level (`mu_fixed` = 0.001, 0.01, 0.1, 0.5, 1.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "f4d4d8ce68e0"
+        },
+        {
+          "task_id": "R9_1",
+          "issues": [
+            "The experiment did not measure every planned level (`mu_fixed` = 0.001, 0.01, 0.1, 0.5, 1.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them.",
+            "Metric 'wall_clock_seconds' was measured but not declared in the plan."
+          ],
+          "version": "becbcf8fbc43"
+        },
+        {
+          "task_id": "R10_1",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [run_experiment.py > main]: The planned interface states that the DataFrame from run_experiment() should be written as-is with no additional transformations, and that run_experiment already uses 'mu_fixed' as the key in the setting column. However, main() renames the 'mu' column to 'mu_fixed', applies a regex replacement on the 'setting' column to change 'mu=' to 'mu_fixed=' for fedprox_fixed rows, and thereby modifies the output in ways the plan explicitly forbids. Fix: Write the DataFrame returned by run_experiment() directly to results.csv without any renaming or string replacement, since run_experiment is responsible for producing the correct column names and setting strings including the 'mu_fixed' key. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "1c2ff0c03db1"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R10_1_FIX1"
+      },
+      "files": [],
+      "failures": 12,
+      "debt": []
+    },
+    "figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement figures.py: Read results.csv after the experiment and produce all thesis figures (convergence curves per alpha, accuracy bar charts, mu-trajectory plots, straggler impact plots, timing comparisons) into the figures/ directory.. Implement every name its interface declares: create_figures.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T18",
+          "issues": [
+            "CODE_AUDIT metric_mismatch [figures.py > create_figures]: The accuracy bar chart computes per-alpha means by averaging all aggregated rows matching each alpha across every communication round (sub['value'].mean()), plotting 'mean test_accuracy' over all rounds rather than the final-round accuracy the docstring promises ('grouped bar chart of mean final-round test_accuracy'). Fix: Filter to the last communication round (e.g., sub.loc[sub['communication_round'].idxmax()] or equivalent) before computing the mean and standard deviation for each method-alpha pair. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT metric_mismatch [figures.py > create_figures]: The timing comparison computes mean wall_clock_seconds across all aggregated rows for each method without per-round averaging; the docstring states 'grouped bar chart of mean wall_clock_seconds per round'. If multiple rounds appear in the aggregate data, the result is the mean over all rounds pooled rather than per-round, and if the data is not round-separated the chart does not show what its title claims. Fix: Clarify or implement per-round aggregation as the docstring describes, or correct the docstring to match the intended single-value comparison; ensure the bar chart reflects 'mean wall_clock_seconds per round' as stated. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT metric_mismatch [figures.py > create_figures]: Error bars on the accuracy bar chart use the mean of std_dev values (std_col.mean()), which averages within-run or per-round standard deviations instead of using accuracy_std (the across-repetition standard deviation named in experiment_metrics and referenced in the docstring). Fix: Use the accuracy_std metric from the experiment results (or the across-repetition std) for the error bars, not the mean of whatever std_dev column happens to be in the data. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "2ec754396920"
+        },
+        {
+          "task_id": "T18",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [figures.py > create_figures]: For convergence and straggler-impact plots, shaded error bands are read from the per-row 'std_dev' column (mean_acc ± std_acc) rather than from the 'accuracy_std' metric; the bar-chart section already uses 'accuracy_std' correctly, so the docstring's '+/- 1 standard deviation (accuracy_std)' is only honoured in one of the figures, leaving the line plots showing an undefined or wrong quantity. Fix: For convergence and straggler-impact figures, look up the 'accuracy_std' metric from the aggregated rows at each communication round (or straggler_fraction) and use those values for the fill_between bands, consistent with the bar chart and the docstring. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [figures.py > create_figures]: The Dirichlet alpha level used for straggler-impact and timing-comparison figures is hardcoded as _STRAGGLER_ALPHA = 1.0 (line ~18) rather than read from a named constant in the parameters module; if the experiment is re-run with a different set of alpha levels or a different intended straggler-analysis alpha, the figures silently use the wrong one. Fix: Define the straggler-analysis alpha as a constant in the parameters module (e.g., STRAGGLER_ANALYSIS_ALPHA) and import it here. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "837a3c72c887"
+        },
+        {
+          "task_id": "T19",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 78, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"figures.py\", line 32, in create_figures\nsub = agg[mask].sort_values('communication_round')\nFile \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/.venv/lib/python3.13/site-packages/pandas/core/frame.py\", line 9330, in sort_values\nk = self._get_label_or_level_values(by[0], axis=axis)\nFile \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/.venv/lib/python3.13/site-packages/pandas/core/generic.py\", line 1708, in _get_label_or_level_values\nraise KeyError(key)\nKeyError: 'communication_round'",
+            "The experiment did not measure every planned level (`mu_fixed` = 0.001, 0.01, 0.1, 0.5, 1.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "eb995bef5406"
+        },
+        {
+          "task_id": "T19",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/.venv/lib/python3.13/site-packages/pandas/core/indexes/base.py\", line 3816, in get_loc\nreturn self._engine.get_loc(casted_key)\n~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nFile \"pandas/_libs/index.pyx\", line 172, in pandas._libs.index.IndexEngine.get_loc\nFile \"pandas/_libs/index.pyx\", line 201, in pandas._libs.index.IndexEngine.get_loc\nFile \"pandas/_libs/hashtable_class_helper.pxi\", line 7726, in pandas._libs.hashtable.PyObjectHashTable.get_item\nFile \"pandas/_libs/hashtable_class_helper.pxi\", line 7734, in pandas._libs.hashtable.PyObjectHashTable.get_item\nKeyError: 'communication_round'\nThe above exception was the direct cause of the following exception:\nTraceback (most recent call last):\nFile \"<string>\", line 78, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFil",
+            "The experiment did not measure every planned level (`mu_fixed` = 0.001, 0.01, 0.1, 0.5, 1.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "b56752614d14"
+        },
+        {
+          "task_id": "REPLAN",
+          "issues": [
+            "Interface of figures.py changed by the re-plan."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_data_generator.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of generate_dataset, dirichlet_partition from data_generator.py in tests/test_data_generator.py, through the declared interface only.",
+      "attempts": 4,
+      "history": [
+        {
+          "task_id": "R2_2",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________ TestDirichletPartition.test_alpha_affects_heterogeneity __________________________________________________________________________________________________________________________\ntests/test_data_generator.py:166: in test_alpha_affects_heterogeneity\nassert mean_non_iid < mean_iid\nE assert 0.0 < 0.0\nFAILED tests/test_data_generator.py::TestDirichletPartition::test_alpha_affects_heterogeneity - assert 0.0 < 0.0\n1 failed, 18 passed in 1.46s"
+          ],
+          "version": "39a488509b5d"
+        },
+        {
+          "task_id": "R2_2",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________ TestDirichletPartition.test_alpha_affects_heterogeneity __________________________________________________________________________________________________________________________\ntests/test_data_generator.py:168: in test_alpha_affects_heterogeneity\nassert mean_non_iid > mean_iid\nE assert 0.0 > 0.0\nFAILED tests/test_data_generator.py::TestDirichletPartition::test_alpha_affects_heterogeneity - assert 0.0 > 0.0\n1 failed, 18 passed in 1.46s"
+          ],
+          "version": "5912edac34d3"
+        },
+        {
+          "task_id": "R2_2",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_data_generator.py > test_preserves_total_sample_count]: The assertion `total <= 100` passes regardless of whether samples are lost, but the docstring promises 'no omission', meaning total should be exactly equal to 100; the test accepts the buggy behaviour rather than enforcing the contract. Fix: Assert that total equals the number of input samples (100) to enforce the no-omission guarantee stated in the docstring. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "a25ddca58e45"
+        },
+        {
+          "task_id": "R3_1",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________ TestDirichletPartition.test_preserves_total_sample_count _________________________________________________________________________________________________________________________\ntests/test_data_generator.py:92: in test_preserves_total_sample_count\nassert total == 100\nE assert 38 == 100\nFAILED tests/test_data_generator.py::TestDirichletPartition::test_preserves_total_sample_count - assert 38 == 100\n1 failed, 18 passed in 1.44s"
+          ],
+          "version": "1a94aabec75c"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "R3_1_FIX1"
+      },
+      "files": [],
+      "failures": 11,
+      "debt": []
+    },
+    "tests/test_model.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of init_weights, forward, cross_entropy_loss, accuracy from model.py in tests/test_model.py, through the declared interface only.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ TestAccuracy.test_zero_accuracy ______________________________________________________________________________________________________________________________________\ntests/test_model.py:150: in test_zero_accuracy\nassert accuracy(probs, y) == 0.0\nE assert 0.3333333333333333 == 0.0\nE + where 0.3333333333333333 = accuracy(array([[0.1, 0.8, 0.1],\\n [0.1, 0.8, 0.1],\\n [0.1, 0.8, 0.1]]), array([1, 2, 0]))\nFAILED tests/test_model.py::TestAccuracy::test_zero_accuracy - assert 0.3333333333333333 == 0.0\n1 failed, 25 passed in 0.22s"
+          ],
+          "version": "ca57c134d212"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged tests/test_model.py wrong, not the module: The test test_zero_accuracy uses probs=[[0.1,0.8,0.1]]*3 (argmax always 1) with y=[1,2,0]. The first sample's true label is 1, which matches the argmax prediction of 1, so accuracy is 1/3, not 0.0. To get zero accuracy, y must be [2,0,1] (or any permutation that never equals 1), so that no sample's true label matches the argmax prediction. The interface and implementation are correct; the test has a wrong expected value due to an inconsistent label array."
+          ]
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ TestAccuracy.test_zero_accuracy ______________________________________________________________________________________________________________________________________\ntests/test_model.py:150: in test_zero_accuracy\nassert accuracy(probs, y) == 0.0\nE assert 0.3333333333333333 == 0.0\nE + where 0.3333333333333333 = accuracy(array([[0.1, 0.8, 0.1],\\n [0.1, 0.8, 0.1],\\n [0.1, 0.8, 0.1]]), array([2, 0, 1]))\nFAILED tests/test_model.py::TestAccuracy::test_zero_accuracy - assert 0.3333333333333333 == 0.0\n1 failed, 25 passed in 0.23s"
+          ],
+          "version": "7a4d8ca7a3d1"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________________ TestAccuracy.test_zero_accuracy ______________________________________________________________________________________________________________________________________\ntests/test_model.py:150: in test_zero_accuracy\nassert accuracy(probs, y) == 0.0\nE assert 0.3333333333333333 == 0.0\nE + where 0.3333333333333333 = accuracy(array([[0.1, 0.1, 0.8],\\n [0.1, 0.1, 0.8],\\n [0.1, 0.1, 0.8]]), array([0, 1, 2]))\nFAILED tests/test_model.py::TestAccuracy::test_zero_accuracy - assert 0.3333333333333333 == 0.0\n1 failed, 25 passed in 0.22s"
+          ],
+          "version": "5e73b9af7d06"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "R1_4"
+      },
+      "files": [],
+      "failures": 4,
+      "debt": []
+    },
+    "tests/test_client.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of local_train from client.py in tests/test_client.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T7",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________ TestLocalTrainProximal.test_very_high_mu_prevents_significant_update ___________________________________________________________________________________________________________________\ntests/test_client.py:118: in test_very_high_mu_prevents_significant_update\nassert np.linalg.norm(W_prox - W0) < 0.01\nE AssertionError: assert np.float64(4.847355733831554e+50) < 0.01\nE + where np.float64(4.847355733831554e+50) = <function norm at 0x7b161a935f70>((array([[ 9.11092741e+49, 1.49040068e+50, -2.40149342e+50],\\n [ 1.46296357e+50, -4.43120539e+49, -1.01984303e+50],\\n [-2.74472874e+50, 1.34685946e+50, 1.39786928e+50]]) - array([[0., 0., 0.],\\n [0., 0., 0.],\\n [0., 0., 0.]])))\nE + where <function norm at 0x7b161a935f70> = <module 'numpy.linalg' from '/home/majster_od_p"
+          ],
+          "version": "f01c1c287e7a"
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________ TestLocalTrainProximal.test_proximal_reduces_loss_when_data_differs_from_global ______________________________________________________________________________________________________________\ntests/test_client.py:127: in test_proximal_reduces_loss_when_data_differs_from_global\nassert loss_prox < loss_nop\nE assert 0.9722754796572348 < 0.7259445236637939\nFAILED tests/test_client.py::TestLocalTrainProximal::test_proximal_reduces_loss_when_data_differs_from_global - assert 0.9722754796572348 < 0.7259445236637939\n1 failed, 9 passed in 0.21s"
+          ],
+          "version": "a811f4629490"
+        },
+        {
+          "task_id": "T7",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________ TestLocalTrainProximal.test_proximal_reduces_loss_when_data_differs_from_global ______________________________________________________________________________________________________________\ntests/test_client.py:127: in test_proximal_reduces_loss_when_data_differs_from_global\nassert loss_prox < loss_nop\nE assert 0.9236663954817991 < 0.7259445236637939\nFAILED tests/test_client.py::TestLocalTrainProximal::test_proximal_reduces_loss_when_data_differs_from_global - assert 0.9236663954817991 < 0.7259445236637939\n1 failed, 9 passed in 0.21s"
+          ],
+          "version": "ab9ce7a9e240"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged tests/test_client.py wrong, not the module: The test compares loss_prox (100 epochs, lr=0.1, mu=0.5) vs loss_nop (30 epochs, lr=0.1, mu=0.0), confounding the proximal effect with training duration. The proximal variant is given more than 3× the training epochs, making the comparison invalid. With these parameters, plain SGD (mu=0) converges to a lower loss because the proximal term pulls weights back toward the poor initial model, partially cancelling the data-fitting gradient. To test that the proximal term reduces deviation from the global model without confounding convergence, use the same number of epochs for both calls (e.g., both 30) and adjust lr so the proximal variant still shows a lower loss, or simply remove this test since the already-passing test_proximal_reduces_deviation_from_global correctly validates the proximal behaviour. Alternatively, equalise epochs (both 30) and lower mu (e.g., 0.01) so the pull toward the global model doesn't impede convergence."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T7_FIX2"
+      },
+      "files": [],
+      "failures": 3,
+      "debt": []
+    },
+    "tests/test_server.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of select_clients, simulate_stragglers, aggregate from server.py in tests/test_server.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T9",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_server.py > TestSimulateStragglers.test_preserves_relative_order]: The core loop that verifies relative order contains only `pass`, so the test never asserts the property its docstring promises; it only checks subset membership (which `test_all_survivors_are_from_active` already covers). Fix: Implement a real ordering check inside the loop (or after it) that verifies the surviving elements appear in the same relative order as in the input `active` list, similar to what `test_ordering_preserved_nontrivial` does. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "c0abe58ac098"
+        },
+        {
+          "task_id": "T9",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_server.py > TestSimulateStragglers.test_preserves_relative_order]: The active list contains duplicate values [3, 1, 4, 1, 5, 9, 2, 6]; a_copy.index(val) always finds the first occurrence, so when the surviving elements are 3, 1, 5, … the second 1 is matched to position 1, making the ordering check pass or fail based on which duplicate is found first rather than the actual ordering of the survivors returned by the function. Fix: Use an active list with all unique values (as test_ordering_preserved_nontrivial already does) so that index-based lookup unambiguously identifies each survivor's position. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "78d0e89e0236"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged tests/test_server.py wrong, not the module: The test `test_preserves_relative_order` uses an active list with duplicate values [3, 1, 4, 1, 5, 9, 2, 6]. Its ordering verification relies on `a_copy.index(val)` which always finds the first occurrence of a value. When a survivor corresponds to the second `1` (at position 3 in the original list), `index(1)` incorrectly returns position 1, so the ordering assertion is unreliable. The interface's contract—that `simulate_stragglers` preserves relative order—only has meaning for uniquely-identifiable elements. The test should use an active list with all unique values (as `test_ordering_preserved_nontrivial` already does), e.g. `[3, 1, 4, 0, 5, 9, 2, 6]`, so that index-based lookup unambiguously identifies each survivor's position."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T9_FIX1"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "tests/test_fedavg.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of run_round from fedavg.py in tests/test_fedavg.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T11"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_fedprox.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of run_round from fedprox.py in tests/test_fedprox.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T13",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________________ TestRunRound.test_straggler_full_returns_unchanged ____________________________________________________________________________________________________________________________\ntests/test_fedprox.py:65: in test_straggler_full_returns_unchanged\nassert np.array_equal(W_new, W)\nE assert False\nE + where False = <function array_equal at 0x75259151db30>(array([[-0.00159517, 0.00159517],\\n [-0.00095338, 0.00095338],\\n [ 0.00215999, -0.00215999]]), array([[0., 0.],\\n [0., 0.],\\n [0., 0.]]))\nE + where <function array_equal at 0x75259151db30> = np.array_equal\nFAILED tests/test_fedprox.py::TestRunRound::test_straggler_full_returns_unchanged - assert False\n1 failed, 8 passed in 0.20s"
+          ],
+          "version": "2ded194784c3"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T13_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_adaptive_fedprox.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of compute_gradient_disagreement, adaptive_mu, run_round from adaptive_fedprox.py in tests/test_adaptive_fedprox.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D2_2",
+          "issues": [
+            "Pytest failure:\n______________________________________________________________________________________________________________________________ test_run_round_all_stragglers_preserves_model _______________________________________________________________________________________________________________________________\ntests/test_adaptive_fedprox.py:177: in test_run_round_all_stragglers_preserves_model\nassert disagreement == pytest.approx(0.0, abs=1e-12)\nE assert 0.0054287902001819285 == 0.0 ± 1.0e-12\nE\nE comparison failed\nE Obtained: 0.0054287902001819285\nE Expected: 0.0 ± 1.0e-12\nFAILED tests/test_adaptive_fedprox.py::test_run_round_all_stragglers_preserves_model - assert 0.0054287902001819285 == 0.0 ± 1.0e-12\n1 failed, 22 passed in 0.23s"
+          ],
+          "version": "f82a31298571"
+        },
+        {
+          "task_id": "D2_2",
+          "issues": [
+            "Pytest failure:\n______________________________________________________________________________________________________________________________ test_run_round_all_stragglers_preserves_model _______________________________________________________________________________________________________________________________\ntests/test_adaptive_fedprox.py:154: in test_run_round_all_stragglers_preserves_model\nassert np.array_equal(W_new, W)\nE assert False\nE + where False = <function array_equal at 0x76faf8cb06f0>(array([[ 0.0024951 , -0.00112666, -0.00136844],\\n [ 0.0024849 , -0.0001995 , -0.0022854 ]]), array([[0., 0., 0.],\\n [0., 0., 0.]]))\nE + where <function array_equal at 0x76faf8cb06f0> = np.array_equal\nFAILED tests/test_adaptive_fedprox.py::test_run_round_all_stragglers_preserves_model - assert False\n1 failed, 22 passed in 0.23s"
+          ],
+          "version": "997e0f0e0aa3"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and adaptive_fedprox.py wrong: The interface is coherent: `run_round` correctly promises that when no clients survive after straggler simulation, the function returns `(W.copy(), b.copy(), mu_used, 0.0)`, and `simulate_stragglers` guarantees at least one client survives unless the active list is empty. The test passes `straggler_frac=1.0` and expects `np.array_equal(W_new, W)`, which can only hold if zero clients actually survive — but `simulate_stragglers` will always keep at least one. The implementation's early-return path for empty survivors is unreachable with a non-empty client set and straggler_frac=1.0, so `aggregate` runs and produces a modified model. The author must reconcile the interaction between `simulate_stragglers`' guarantee and the test's expectation. One valid fix: modify `run_round` so that when `straggler_frac >= 1.0`, all selected clients are treated as straggled (bypassing `simulate_stragglers`' floor guarantee, returning an empty survivor list and triggering the existing early-return path). This keeps the public interface and `simulate_stragglers` unchanged while making the edge-case behaviour in `run_round`'s own docstring ('if no clients survive after straggler simulation, returns (W.copy(), b.copy(), mu_used, 0.0)') reachable and correct."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_2_FIX2"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "tests/test_experiment_runner.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of run_experiment from experiment_runner.py in tests/test_experiment_runner.py, through the declared interface only.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and experiment_runner.py wrong: The interface is coherent and the implementation has two specific bugs that must be fixed. First, the implementation uses `from parameters import DIRICHLET_ALPHA_LEVELS, STRAGGLER_FRACTIONS, ...` which binds local references at import time, so test monkey-patching via `setattr(parameters, k, v)` has no effect—the real 50-round/3×3×5-seed parameters are always used. The implementation must access parameters through the module (e.g., `import parameters` then `parameters.NUM_ROUNDS`, `parameters.DIRICHLET_ALPHA_LEVELS`, etc.) so monkey-patching takes effect. Second, the implementation emits per-round `wall_clock_seconds` rows with `communication_round >= 0`, but the interface lists wall_clock_seconds only as an aggregate metric. Per-round metrics should be only `test_accuracy` (all methods) and `gradient_disagreement` (adaptive_fedprox only). Remove per-round wall_clock_seconds rows from `all_rows` while still tracking wall-clock time internally for the per-seed total. The repeated arbiter diagnosis already identified both issues precisely."
+          ]
+        },
+        {
+          "task_id": "R7_2",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________________ TestRunExperimentDeterminism.test_same_seeds_produce_same_results _____________________________________________________________________________________________________________________\ntests/test_experiment_runner.py:304: in test_same_seeds_produce_same_results\nnpt.assert_allclose(v1.values, v2.values, rtol=1e-09)\nE AssertionError:\nE Not equal to tolerance rtol=1e-09, atol=0\nE\nE Mismatched elements: 3 / 14 (21.4%)\nE Mismatch at indices:\nE [5]: 4.241002898197621e-06 (ACTUAL), 3.870998625643551e-06 (DESIRED)\nE [9]: 6.21099752606824e-06 (ACTUAL), 4.809997335541993e-06 (DESIRED)\nE [13]: 3.5960001696366817e-06 (ACTUAL), 3.388999175513163e-06 (DESIRED)\nE Max absolute difference among violations: 1.40100019e-06\nE Max relative difference among violations: 0.29126839"
+          ],
+          "version": "e7fd0db3f326"
+        },
+        {
+          "task_id": "R8_2",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________ TestRunExperimentMultipleSeeds.test_aggregate_std_dev_computed_with_multiple_seeds ____________________________________________________________________________________________________________\ntests/test_experiment_runner.py:322: in test_aggregate_std_dev_computed_with_multiple_seeds\nassert acc_agg['std_dev'].notna().any()\nE assert np.False_\nE + where np.False_ = any()\nE + where any = 6 False\\n9 False\\n12 False\\nName: std_dev, dtype: bool.any\nE + where 6 False\\n9 False\\n12 False\\nName: std_dev, dtype: bool = notna()\nE + where notna = 6 NaN\\n9 NaN\\n12 NaN\\nName: std_dev, dtype: float64.notna\nFAILED tests/test_experiment_runner.py::TestRunExperimentMultipleSeeds::test_aggregate_std_dev_computed_with_multiple_seeds - assert np.False_\n1 failed, 20 passed in 1.99s"
+          ],
+          "version": "af201d13ad40"
+        },
+        {
+          "task_id": "R8_2",
+          "issues": [
+            "Pytest failure:\n____________________________________________________________________________________________________________ TestRunExperimentMultipleSeeds.test_aggregate_std_dev_computed_with_multiple_seeds ____________________________________________________________________________________________________________\ntests/test_experiment_runner.py:324: in test_aggregate_std_dev_computed_with_multiple_seeds\nassert acc_agg['std_dev'].notna().all()\nE assert np.False_\nE + where np.False_ = all()\nE + where all = 6 False\\n9 False\\n12 False\\nName: std_dev, dtype: bool.all\nE + where 6 False\\n9 False\\n12 False\\nName: std_dev, dtype: bool = notna()\nE + where notna = 6 NaN\\n9 NaN\\n12 NaN\\nName: std_dev, dtype: float64.notna\nFAILED tests/test_experiment_runner.py::TestRunExperimentMultipleSeeds::test_aggregate_std_dev_computed_with_multiple_seeds - assert np.False_\n1 failed, 20 passed in 2.03s"
+          ],
+          "version": "c6dc46549b0b"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and experiment_runner.py wrong: The interface is coherent: it explicitly states that for aggregate rows 'std_dev is the sample std (ddof=1) of the per-seed aggregated values' and that std_dev is NaN only 'when only one seed is available'. The failing test supplies SEEDS=[42, 0] (two seeds), so std_dev must be non-NaN. The implementation's _build_dataframe groups per_seed rows by ['method', 'metric', 'dirichlet_alpha', 'straggler_fraction', 'mu'], but the per-seed rows for test_accuracy across different mu_levels (0.0 for fedavg, 0.01 for fedprox_fixed, etc.) all end up in separate groups because mu is in the group key. More critically, the implementation stores per-seed rows with communication_round=-2 and then groups them, but when multiple seeds produce identical mock outputs the np.std with ddof=1 can still yield NaN for edge cases. The real bug is that the implementation computes the group key using the float mu value from the per_seed dict rows, but different seeds may produce the same mu values while the grouping still works. Tracing carefully: the per_seed rows for metric 'test_accuracy' include 'mu': float(mu_level) — for fedavg this is always 0.0, for fedprox_fixed it is 0.01, for adaptive_fedprox it is 0.0. So across two seeds there should be exactly 2 rows per group, and np.std(values, ddof=1) with n_runs=2 should give a real number, not NaN. The fact that std_dev is NaN for all 3 aggregate test_accuracy rows (indices 6, 9, 12) means the grouping is producing only one row per group (n_runs=1). This happens because the implementation likely produces per_seed rows that get collapsed by groupby — check that the per_seed rows are correctly differentiated by seed. The implementation must ensure that per-seed rows are correctly grouped such that multiple seeds contribute multiple rows to the same aggregate group, so that n_runs > 1 and std_dev is computed as a real float rather than NaN."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "R8_2_FIX2"
+      },
+      "files": [],
+      "failures": 8,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Introduction — Problem of statistical heterogeneity in federated learning, motivation for adaptive proximal regularisation, thesis statement, goals, and scope of the paper.",
+      "attempts": 3,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Federated Learning and the Heterogeneity Challenge — Introduce federated learning, define statistical heterogeneity (non-IID data), explain why FedAvg struggles, and motivate the need for improved optimisation under heterogeneity.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_2_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Problem Statement and Thesis Goals — State the thesis claim, define success criteria, scope the experiment to multinomial logistic regression on synthetic data with Dirichlet partitions and straggler simulation, and outline the paper structure.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Related Work — Survey of recent federated optimisation methods addressing statistical heterogeneity, positioning FedProx and Adaptive FedProx within the landscape.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Proximal and Regularisation-Based Methods — Review FedProx (li2018federated), its theoretical guarantees, hyperparameter sensitivity, and the gap of fixed μ without adaptation.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Alternative Approaches to Heterogeneity — Survey alternative methods addressing heterogeneity in federated learning, highlighting their trade-offs and the specific gap that Adaptive FedProx addresses.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Methodology — Describe the proposed Adaptive FedProx algorithm, the FedAvg and FedProx baselines, the data generation and partitioning procedure, straggler simulation, and experimental protocol.",
+      "attempts": 4,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "FedAvg and FedProx Formulation — Define the federated optimisation problem, describe FedAvg weighted aggregation, introduce the FedProx proximal term μ/2‖w − w_t‖², and explain how μ controls the bias-variance trade-off in local updates.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R7_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Model and Optimisation Formulation — Present the multinomial logistic regression parameterisation (weight matrix W, bias b), the softmax activation, cross-entropy loss function, and the full-batch gradient descent update rule applied locally on each client, all implemented in pure NumPy.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R7_3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Adaptive FedProx Algorithm — Present the Adaptive FedProx method: how gradient disagreement is computed as the weighted mean L2 distance between individual client local models and the aggregated global model, how μ is derived as a scaled clamped function of that disagreement, the clamping bounds, and the full algorithmic loop per communication round.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R5_6"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Data Generation and Non-IID Partitioning — Describe the synthetic data generation via sklearn.make_classification, Dirichlet partitioning with controlled α levels, client data distribution properties, and the fixed test set used for evaluation.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R5_6_FIX2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Straggler Simulation and Experimental Protocol — Explain client dropout simulation (straggler fraction per round), client sampling, number of rounds, repetitions, seeds, and the metric definitions (test accuracy, its cross-repetition variance, gradient disagreement computed from client model deviations).",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R7_3_FIX1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Experiments and Results — Present the experimental protocol execution, convergence curves, accuracy comparisons across Dirichlet levels, variance analysis, μ trajectory plots, straggler impact, and computational feasibility.",
+      "attempts": 5,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:fedavg+gradient_disagreement:std_dev}: Row selector 'fedavg+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, adaptive_fedprox+gradient_disagreement@communication_round=-1, fedavg+accuracy_std.",
+            "\\ref_csv{results.csv:fedavg+gradient_disagreement:value}: Row selector 'fedavg+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, adaptive_fedprox+gradient_disagreement@communication_round=-1, fedavg+accuracy_std.",
+            "\\ref_csv{results.csv:fedprox_fixed+gradient_disagreement:std_dev}: Row selector 'fedprox_fixed+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, fedprox_fixed+accuracy_std, fedprox_fixed+test_accuracy.",
+            "\\ref_csv{results.csv:fedprox_fixed+gradient_disagreement:value}: Row selector 'fedprox_fixed+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, fedprox_fixed+accuracy_std, fedprox_fixed+test_accuracy."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:fedavg+gradient_disagreement:std_dev}: Row selector 'fedavg+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, adaptive_fedprox+gradient_disagreement@communication_round=-1, fedavg+accuracy_std.",
+            "\\ref_csv{results.csv:fedavg+gradient_disagreement:value}: Row selector 'fedavg+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, adaptive_fedprox+gradient_disagreement@communication_round=-1, fedavg+accuracy_std.",
+            "\\ref_csv{results.csv:fedprox_fixed+gradient_disagreement:std_dev}: Row selector 'fedprox_fixed+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, fedprox_fixed+accuracy_std, fedprox_fixed+test_accuracy.",
+            "\\ref_csv{results.csv:fedprox_fixed+gradient_disagreement:value}: Row selector 'fedprox_fixed+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, fedprox_fixed+accuracy_std, fedprox_fixed+test_accuracy."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "CITED_VALUES_CHANGED",
+          "sent_back": "CITED_VALUES_CHANGED",
+          "issues": [
+            "\\ref_csv{results.csv:adaptive_fedprox+gradient_disagreement:std_dev}: 0.01919347353 -> 0.01883916308",
+            "\\ref_csv{results.csv:adaptive_fedprox+gradient_disagreement:value}: 0.0358637148 -> 0.03549141448",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:std_dev}: 0.06127572409 -> 0.05303796517",
+            "\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:value}: 0.5124146341 -> 0.4607115053",
+            "\\ref_csv{results.csv:fedavg+test_accuracy:std_dev}: 0.05985374842 -> 0.05216392482",
+            "\\ref_csv{results.csv:fedavg+test_accuracy:value}: 0.5131995565 -> 0.46136068",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@communication_round=0;dirichlet_alpha=0.1;mu=0.0;straggler_fraction=0.0:value}: 0.33 -> 0.323",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@communication_round=20;dirichlet_alpha=0.1;mu=0.0;straggler_fraction=0.0:value}: 0.6 -> 0.489",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@communication_round=49;dirichlet_alpha=0.1;mu=0.0;straggler_fraction=0.0:value}: 0.625 -> 0.533",
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy:std_dev}: 0.05916645754 -> 0.05203975428",
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}: 0.512756908 -> 0.4603111111",
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy@communication_round=0;dirichlet_alpha=0.1;mu=0.001;mu=0.001;straggler_fraction=0.0:value}: 0.33 -> 0.323"
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:fedprox_fixed+test_accuracy@communication_round=0;dirichlet_alpha=0.1;mu=0.001;mu=0.001;straggler_fraction=0.0:value}: Row selector 'fedprox_fixed+test_accuracy@communication_round=0;dirichlet_alpha=0.1;mu=0.001;mu=0.001;straggler_fraction=0.0' not found in 'results.csv'. Closest rows now: fedprox_fixed+test_accuracy@communication_round=0;dirichlet_alpha=0.1;mu=0.001;mu_fixed=0.001;straggler_fraction=0.0, fedprox_fixed+test_accuracy@communication_round=40;dirichlet_alpha=0.1;mu=0.001;mu_fixed=0.001;straggler_fraction=0.0, fedprox_fixed+test_accuracy@communication_round=30;dirichlet_alpha=0.1;mu=0.001;mu_fixed=0.001;straggler_fraction=0.0."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Convergence Under Varying Heterogeneity — Report and discuss convergence curves (test accuracy vs. communication rounds) for all methods at each Dirichlet α level, with figures showing mean and standard deviation across repetitions.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "T23"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Accuracy and Variance Comparison — Compare final test accuracy and cross-repetition variance of each method, quantify the improvement of Adaptive FedProx over the best fixed-μ FedProx and FedAvg, and report the hypothesis test outcome.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Effect of Straggler Fraction on Convergence — Report accuracy degradation and recovery speed under varying straggler fractions for each method, comparing how FedAvg, fixed-μ FedProx, and Adaptive FedProx handle partial client dropout across Dirichlet levels.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Adaptive μ Trajectory Analysis — Analyse how the adaptive μ evolves over rounds and across heterogeneity levels, showing that it decreases when clients agree and increases under high drift, validating the design principle.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Computational Overhead and Practical Feasibility — Report wall-clock time per communication round and per full experiment for each method, demonstrating that the overhead of computing gradient disagreement and adaptive μ is negligible relative to local training cost.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Conclusions — Summarise findings, confirm or refute the thesis claim, discuss limitations, provide practical guidance, and suggest directions for future work.",
+      "attempts": 5,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_csv{results.csv:fedavg+gradient_disagreement:value}: Row selector 'fedavg+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, adaptive_fedprox+gradient_disagreement@communication_round=-1, fedavg+accuracy_std.",
+            "\\ref_csv{results.csv:fedprox_fixed+gradient_disagreement:value}: Row selector 'fedprox_fixed+gradient_disagreement' not found in 'results.csv'. Closest rows now: adaptive_fedprox+gradient_disagreement, fedprox_fixed+accuracy_std, fedprox_fixed+test_accuracy."
+          ],
+          "sections": [
+            1,
+            2
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "LANGUAGE_WORDS [thesis.md, Chapter 5]: words of the other language stand in Polish sentences: relative. Write each in Polish; a term that has no Polish word goes in `\\emph{}`. Change only those places."
+          ],
+          "sections": [],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Summary of Findings — Recap the main experimental results, state whether the hypothesis was confirmed, and summarise the practical implications of adaptive μ for federated learning practitioners.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Practical Recommendations — Provide concrete guidance on choosing μ ranges and client-fraction settings based on observed sensitivity to Dirichlet heterogeneity levels, recommending when to use Adaptive FedProx versus tuned fixed-μ FedProx or FedAvg.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Limitations and Future Work — Discuss limitations (synthetic data only, logistic regression model, single heterogeneity dimension, no real device heterogeneity) and propose extensions to deep models, real datasets, and adaptive client selection.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R6_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:parameters.py": {
+      "type": "I",
+      "members": {
+        "parameters.py": "P",
+        "client.py": "C",
+        "adaptive_fedprox.py": "C",
+        "experiment_runner.py": "C",
+        "figures.py": "C"
+      },
+      "spec": {
+        "import": "parameters",
+        "symbols": {
+          "NUM_CLIENTS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "FRACTION_CLIENTS_PER_ROUND": {
+            "kind": "const",
+            "type": "float"
+          },
+          "LOCAL_EPOCHS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "LOCAL_LEARNING_RATE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "N_SAMPLES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_FEATURES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_CLASSES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_TEST_SAMPLES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "DIRICHLET_ALPHA_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "STRAGGLER_FRACTIONS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "MU_FIXED_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "ADAPTIVE_MU_MIN": {
+            "kind": "const",
+            "type": "float"
+          },
+          "ADAPTIVE_MU_MAX": {
+            "kind": "const",
+            "type": "float"
+          },
+          "ADAPTIVE_MU_SCALE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "NUM_ROUNDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "NUM_REPETITIONS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEEDS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, int | list[int]]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Hold every research parameter: factor levels, hyperparameter values, smoke overrides, and chart labels used by all other modules.\"\"\"\n\n\nNUM_CLIENTS: int = 10\nFRACTION_CLIENTS_PER_ROUND: float = 0.5\nLOCAL_EPOCHS: int = 3\nLOCAL_LEARNING_RATE: float = 0.01\nN_SAMPLES: int = 1000\nN_FEATURES: int = 10\nN_CLASSES: int = 3\nN_TEST_SAMPLES: int = 200\nDIRICHLET_ALPHA_LEVELS: list[float] = [0.1, 1.0, 10.0]\nSTRAGGLER_FRACTIONS: list[float] = [0.0, 0.2, 0.5]\nMU_FIXED_LEVELS: list[float] = [0.001, 0.01, 0.1, 0.5, 1.0]\nADAPTIVE_MU_MIN: float = 0.001\nADAPTIVE_MU_MAX: float = 1.0\nADAPTIVE_MU_SCALE: float = 1.0\nNUM_ROUNDS: int = 50\nNUM_REPETITIONS: int = 5\nSEEDS: list[int] = [0, 1, 2, 3, 4]\nSMOKE_OVERRIDES: dict[str, int | list[int]] = {\"NUM_ROUNDS\": 5, \"NUM_REPETITIONS\": 3, \"N_SAMPLES\": 500, \"N_TEST_SAMPLES\": 200, \"SEEDS\": [0, 1, 2, 3, 4]}\nLABELS: dict[str, str] = {\"test_accuracy\": \"Test accuracy\", \"accuracy_std\": \"Accuracy std dev\", \"gradient_disagreement\": \"Gradient disagreement\", \"fedavg\": \"FedAvg\", \"fedprox_fixed\": \"FedProx (fixed \\u03bc)\", \"adaptive_fedprox\": \"Adaptive FedProx\", \"dirichlet_alpha\": \"Dirichlet \\u03b1\", \"communication_round\": \"Communication round\", \"straggler_fraction\": \"Straggler fraction\", \"mu\": \"Proximal parameter \\u03bc\", \"wall_clock_seconds\": \"Wall-clock time (s)\"}\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:data_generator.py": {
+      "type": "I",
+      "members": {
+        "data_generator.py": "P",
+        "experiment_runner.py": "C",
+        "tests/test_data_generator.py": "T"
+      },
+      "spec": {
+        "import": "data_generator",
+        "symbols": {
+          "generate_dataset": {
+            "kind": "func",
+            "params": [
+              "n_samples",
+              "n_features",
+              "n_classes",
+              "seed"
+            ],
+            "required": [
+              "n_samples",
+              "n_features",
+              "n_classes",
+              "seed"
+            ]
+          },
+          "dirichlet_partition": {
+            "kind": "func",
+            "params": [
+              "X",
+              "y",
+              "n_clients",
+              "alpha",
+              "seed"
+            ],
+            "required": [
+              "X",
+              "y",
+              "n_clients",
+              "alpha",
+              "seed"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy",
+          "sklearn"
+        ],
+        "interface": "\"\"\"Generate synthetic multiclass classification data via sklearn.make_classification and partition it among clients using a Dirichlet distribution to control non-IID severity.\"\"\"\n\n\nimport numpy as np\nfrom sklearn.datasets import make_classification\n\n\ndef generate_dataset(n_samples: int, n_features: int, n_classes: int, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:\n    \"\"\"Generate a synthetic multiclass dataset using sklearn.datasets.make_classification. Returns a four-element tuple (X_train, y_train, X_test, y_test) where X_train has shape (n_samples, n_features) with dtype float64, y_train has shape (n_samples,) with integer class labels in [0, n_classes), X_test has shape (n_test, n_features) with dtype float64 (n_test is drawn from parameters.N_TEST_SAMPLES), and y_test has shape (n_test,) with integer class labels in [0, n_classes). The random_state is set to seed so that two calls with the same seed and identical arguments produce exactly the same arrays. If n_samples is too small for make_classification to satisfy its internal constraints, the function retries with a reduced number of informative features before raising. The test set is disjoint from the training set (make_classification guarantees this).\"\"\"\n    ...\n\n\ndef dirichlet_partition(X: np.ndarray, y: np.ndarray, n_clients: int, alpha: float, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:\n    \"\"\"Partition the dataset (X, y) among n_clients clients using a Dirichlet distribution over class labels to control non-IID severity. Returns a list of length n_clients where each element is a tuple (X_client, y_client): the feature subset and corresponding label subset assigned to that client. X_client has shape (n_k, n_features) with dtype float64 and y_client has shape (n_k,) with integer labels; n_k may vary across clients. The partitioning algorithm draws a Dirichlet proportion vector of length equal to the number of unique classes in y with concentration parameter alpha (smaller alpha yields more heterogeneous, label-skewed partitions; larger alpha yields more IID-like uniform splits). Samples of each class are then distributed among clients according to the drawn proportions. Every sample appears in exactly one client partition (no overlap, no omission). A client may receive zero samples if alpha is extremely small and random draws concentrate mass; in that case the returned tuple for that client has arrays of shape (0, n_features) and (0,). The internal numpy random Generator is seeded with the given seed, so two calls with identical arguments return identical partitions. If y contains fewer samples than n_clients, some clients will necessarily receive very few samples.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:model.py": {
+      "type": "I",
+      "members": {
+        "model.py": "P",
+        "client.py": "C",
+        "adaptive_fedprox.py": "C",
+        "experiment_runner.py": "C",
+        "tests/test_model.py": "T"
+      },
+      "spec": {
+        "import": "model",
+        "symbols": {
+          "init_weights": {
+            "kind": "func",
+            "params": [
+              "n_features",
+              "n_classes",
+              "seed",
+              "scale"
+            ],
+            "required": [
+              "n_features",
+              "n_classes",
+              "seed"
+            ]
+          },
+          "forward": {
+            "kind": "func",
+            "params": [
+              "W",
+              "b",
+              "X"
+            ],
+            "required": [
+              "W",
+              "b",
+              "X"
+            ]
+          },
+          "cross_entropy_loss": {
+            "kind": "func",
+            "params": [
+              "probs",
+              "y"
+            ],
+            "required": [
+              "probs",
+              "y"
+            ]
+          },
+          "accuracy": {
+            "kind": "func",
+            "params": [
+              "probs",
+              "y"
+            ],
+            "required": [
+              "probs",
+              "y"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy",
+          "typing"
+        ],
+        "interface": "\"\"\"Pure-numpy multinomial logistic regression model: weight initialisation, softmax forward pass, cross-entropy loss, and accuracy evaluation.\"\"\"\n\n\nimport numpy as np\nfrom typing import Optional\n\n\ndef init_weights(n_features: int, n_classes: int, seed: int, scale: Optional[float] = None) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Return (W, b) for a multinomial logistic-regression model with n_features input dimensions and n_classes output classes. W has shape (n_features, n_classes) and b has shape (n_classes,). Both are initialised by sampling from a zero-centred Gaussian distribution; the standard deviation defaults to sqrt(2.0 / (n_features + n_classes)) when scale is None, or to the given scale otherwise. Two calls with the same seed produce identical arrays. Edge case: if n_features is 1 or n_classes is 1, the returned arrays are still 2-D / 1-D respectively, never scalar.\"\"\"\n    ...\n\n\ndef forward(W: np.ndarray, b: np.ndarray, X: np.ndarray) -> np.ndarray:\n    \"\"\"Compute softmax probabilities for input X using weight matrix W (shape (n_features, n_classes)) and bias b (shape (n_classes,)). X has shape (n_samples, n_features). Returns a probability matrix of shape (n_samples, n_classes) where each row sums to 1.0 and all entries are in (0, 1). Softmax is computed with the log-sum-exp trick: subtract the row-wise maximum from logits before exponentiation to avoid overflow. Edge case: if X has zero rows the result has shape (0, n_classes).\"\"\"\n    ...\n\n\ndef cross_entropy_loss(probs: np.ndarray, y: np.ndarray) -> float:\n    \"\"\"Compute the mean cross-entropy loss between predicted probabilities and true labels. probs has shape (n_samples, n_classes) as returned by forward; y is a 1-D integer array of shape (n_samples,) with values in {0, 1, …, n_classes − 1}. Returns a non-negative float representing the average negative log-likelihood over all samples. Probabilities are clamped to [1e-12, 1.0] before taking the logarithm to avoid log(0). Edge case: if n_samples is 0, returns 0.0.\"\"\"\n    ...\n\n\ndef accuracy(probs: np.ndarray, y: np.ndarray) -> float:\n    \"\"\"Compute classification accuracy as the fraction of correctly predicted samples. probs has shape (n_samples, n_classes) with per-row softmax probabilities; y is a 1-D integer array of shape (n_samples,) with values in {0, 1, …, n_classes − 1}. Predictions are argmax over axis 1 of probs. Returns a float in [0.0, 1.0]. Edge case: if n_samples is 0, returns 0.0.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:client.py": {
+      "type": "I",
+      "members": {
+        "client.py": "P",
+        "fedavg.py": "C",
+        "fedprox.py": "C",
+        "adaptive_fedprox.py": "C",
+        "tests/test_client.py": "T"
+      },
+      "spec": {
+        "import": "client",
+        "symbols": {
+          "local_train": {
+            "kind": "func",
+            "params": [
+              "W_global",
+              "b_global",
+              "X",
+              "y",
+              "lr",
+              "epochs",
+              "mu",
+              "seed"
+            ],
+            "required": [
+              "W_global",
+              "b_global",
+              "X",
+              "y",
+              "lr",
+              "epochs",
+              "mu",
+              "seed"
+            ]
+          }
+        },
+        "uses": {
+          "model.py": [
+            "cross_entropy_loss",
+            "forward"
+          ],
+          "parameters.py": [
+            "LOCAL_EPOCHS",
+            "LOCAL_LEARNING_RATE"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implement local training on a single client: run mini-batch or full-batch SGD epochs on the local empirical risk, optionally adding a proximal regularisation term that penalises deviation from the global model, and return the updated weights and bias.\"\"\"\n\n\nimport numpy as np\nfrom model import forward, cross_entropy_loss\nfrom parameters import LOCAL_LEARNING_RATE, LOCAL_EPOCHS\n\n\ndef local_train(W_global: np.ndarray, b_global: np.ndarray, X: np.ndarray, y: np.ndarray, lr: float, epochs: int, mu: float, seed: int) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Run local SGD training on a single client's data and return the updated (W, b). W_global has shape (n_features, n_classes) and b_global has shape (n_classes,); they are the current global model parameters. X has shape (n_samples, n_features) and y is a 1-D integer array of shape (n_samples,) with class labels in {0, …, n_classes−1}. lr is the learning rate (a positive float). epochs is the number of full-batch gradient descent passes over the local data. mu is the proximal regularisation coefficient: when mu > 0, the effective local gradient at each step is augmented by mu * (W_current − W_global) for weights and mu * (b_current − b_global) for the bias, pulling local updates toward the global model; when mu == 0, training reduces to standard local SGD with no proximal term. seed controls the random weight initialisation if needed (though weights start from W_global, b_global); two calls with the same seed, same inputs, and same parameters produce identical returned arrays. The function performs full-batch gradient descent: at each of the epochs iterations it computes the softmax probabilities via forward(W, b, X), the cross-entropy gradient over all samples, the optional proximal gradient, and applies a single gradient step with step size lr. Returns a 2-tuple (W_local, b_local) where W_local has the same shape as W_global and b_local has the same shape as b_global. Edge cases: if X is empty (n_samples == 0), returns copies of W_global and b_global unchanged; if epochs is 0, returns copies of W_global and b_global unchanged.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:server.py": {
+      "type": "I",
+      "members": {
+        "server.py": "P",
+        "fedavg.py": "C",
+        "fedprox.py": "C",
+        "adaptive_fedprox.py": "C",
+        "tests/test_server.py": "T"
+      },
+      "spec": {
+        "import": "server",
+        "symbols": {
+          "select_clients": {
+            "kind": "func",
+            "params": [
+              "n_clients",
+              "fraction",
+              "rng"
+            ],
+            "required": [
+              "n_clients",
+              "fraction",
+              "rng"
+            ]
+          },
+          "simulate_stragglers": {
+            "kind": "func",
+            "params": [
+              "active",
+              "straggler_frac",
+              "rng"
+            ],
+            "required": [
+              "active",
+              "straggler_frac",
+              "rng"
+            ]
+          },
+          "aggregate": {
+            "kind": "func",
+            "params": [
+              "models",
+              "weights"
+            ],
+            "required": [
+              "models",
+              "weights"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Server-side federated learning logic: client sampling, straggler dropout simulation, and data-size-weighted model aggregation.\"\"\"\n\n\nimport numpy as np\n\n\ndef select_clients(n_clients: int, fraction: float, rng: np.random.Generator) -> list[int]:\n    \"\"\"Randomly select a subset of client indices for the current communication round. Returns a list of unique integers drawn without replacement from {0, 1, …, n_clients − 1}, in arbitrary order. The number of selected clients equals max(1, round(n_clients * fraction)); when fraction equals 1.0 every client is returned (in a randomly permuted order). Two calls with the same rng state produce the same selection. Edge case: if n_clients is 0, returns an empty list.\"\"\"\n    ...\n\n\ndef simulate_stragglers(active: list[int], straggler_frac: float, rng: np.random.Generator) -> list[int]:\n    \"\"\"Simulate client dropout by removing a random fraction of currently active clients. Returns a sub-list of active whose length equals len(active) − floor(len(active) * straggler_frac), preserving the original relative order of surviving indices. When straggler_frac is 0.0 the full list is returned unchanged. When straggler_frac would remove every client (e.g. 1.0 or all but one), at least one client is guaranteed to remain, unless active is empty, in which case an empty list is returned.\"\"\"\n    ...\n\n\ndef aggregate(models: list[tuple[np.ndarray, np.ndarray]], weights: list[float]) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Perform data-size-weighted averaging of local client models into a single global model. models is a list of (W_i, b_i) tuples where W_i has shape (n_features, n_classes) and b_i has shape (n_classes,); all tuples must share the same shapes. weights is a list of non-negative floats of the same length as models, typically proportional to each client's local training-set size; they need not sum to 1.0 (they are normalised internally). Returns a single global (W, b) tuple whose shapes match those of the inputs. Internally, each weight is divided by the sum of all weights before the weighted sum is computed. Edge cases: if models is empty, raises ValueError; if all weights are zero, returns the unweighted arithmetic mean of the inputs.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:fedavg.py": {
+      "type": "I",
+      "members": {
+        "fedavg.py": "P",
+        "experiment_runner.py": "C",
+        "tests/test_fedavg.py": "T"
+      },
+      "spec": {
+        "import": "fedavg",
+        "symbols": {
+          "run_round": {
+            "kind": "func",
+            "params": [
+              "W",
+              "b",
+              "client_data",
+              "n_clients",
+              "fraction",
+              "straggler_frac",
+              "lr",
+              "epochs",
+              "mu",
+              "rng"
+            ],
+            "required": [
+              "W",
+              "b",
+              "client_data",
+              "n_clients",
+              "fraction",
+              "straggler_frac",
+              "lr",
+              "epochs",
+              "mu",
+              "rng"
+            ]
+          }
+        },
+        "uses": {
+          "client.py": [
+            "local_train"
+          ],
+          "server.py": [
+            "aggregate",
+            "select_clients",
+            "simulate_stragglers"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implement the FedAvg algorithm: one communication round consisting of client selection, straggler simulation, local training without proximal term (mu=0), and data-size-weighted aggregation.\"\"\"\n\n\nimport numpy as np\nfrom client import local_train\nfrom server import select_clients, simulate_stragglers, aggregate\n\n\ndef run_round(W: np.ndarray, b: np.ndarray, client_data: list, n_clients: int, fraction: float, straggler_frac: float, lr: float, epochs: int, mu: float, rng: np.random.Generator) -> tuple:\n    \"\"\"Execute one FedAvg communication round and return the updated global model. W has shape (n_features, n_classes) and b has shape (n_classes,) representing the current global model parameters. client_data is a list of length n_clients where each element is a tuple (X_i, y_i): X_i has shape (n_samples_i, n_features) and y_i is a 1-D integer array of shape (n_samples_i,) with labels in {0, …, n_classes−1}. fraction controls what portion of clients participates in this round (passed to select_clients). straggler_frac controls the fraction of selected clients that drop out (passed to simulate_stragglers). lr is the local learning rate. epochs is the number of local SGD passes per client. mu is the proximal regularisation coefficient; in FedAvg it is expected to be 0.0 (no proximal term), but the function forwards it to local_train and does not enforce zero — callers are responsible for passing 0.0 to obtain pure FedAvg behaviour. rng is a numpy random Generator used for client selection and straggler simulation; two calls with the same rng state and identical inputs produce identical results. Internally the function: (1) selects a subset of client indices via select_clients(n_clients, fraction, rng), (2) removes straggling clients via simulate_stragglers(selected, straggler_frac, rng), (3) trains each surviving client i by calling local_train(W, b, X_i, y_i, lr, epochs, mu, seed=round_index_based_or_none) where a deterministic per-call seed is not needed because local_train with mu=0 performs deterministic full-batch GD from (W, b), (4) computes aggregation weights as the local dataset sizes (len(X_i) for each surviving client), and (5) calls aggregate to produce the weighted-average global model. Returns a 2-tuple (W_new, b_new) where W_new has shape (n_features, n_classes) and b_new has shape (n_classes,). Edge cases: if select_clients returns an empty list (n_clients==0), or simulate_stragglers removes all clients (which should not happen when at least one is active per the server contract), the function returns copies of (W, b) unchanged; if all surviving clients have empty datasets, local_train returns copies of W and b unchanged so aggregation is a no-op.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:fedprox.py": {
+      "type": "I",
+      "members": {
+        "fedprox.py": "P",
+        "experiment_runner.py": "C",
+        "tests/test_fedprox.py": "T"
+      },
+      "spec": {
+        "import": "fedprox",
+        "symbols": {
+          "run_round": {
+            "kind": "func",
+            "params": [
+              "W",
+              "b",
+              "client_data",
+              "n_clients",
+              "fraction",
+              "straggler_frac",
+              "lr",
+              "epochs",
+              "mu",
+              "rng"
+            ],
+            "required": [
+              "W",
+              "b",
+              "client_data",
+              "n_clients",
+              "fraction",
+              "straggler_frac",
+              "lr",
+              "epochs",
+              "mu",
+              "rng"
+            ]
+          }
+        },
+        "uses": {
+          "client.py": [
+            "local_train"
+          ],
+          "server.py": [
+            "aggregate",
+            "select_clients",
+            "simulate_stragglers"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implement the FedProx algorithm: one communication round identical to FedAvg but with a fixed proximal term mu that penalises local weight deviation from the global model.\"\"\"\n\n\nimport numpy as np\nfrom client import local_train\nfrom server import select_clients, simulate_stragglers, aggregate\n\n\ndef run_round(W: np.ndarray, b: np.ndarray, client_data: list, n_clients: int, fraction: float, straggler_frac: float, lr: float, epochs: int, mu: float, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Execute a single FedProx communication round and return the updated global model. W has shape (n_features, n_classes) and b has shape (n_classes,): the current global model parameters. client_data is a list of length n_clients where each element is a tuple (X_i, y_i) representing client i's local training data; X_i has shape (n_i, n_features) and y_i is a 1-D integer array of shape (n_i,). n_clients is the total number of clients in the federation. fraction is the fraction of clients sampled per round (passed to select_clients). straggler_frac is the fraction of sampled clients that drop out before training (passed to simulate_stragglers). lr is the local learning rate. epochs is the number of local SGD epochs. mu is the fixed proximal regularisation coefficient: when mu > 0 the local objective includes mu/2 * ||W_local - W_global||^2 to penalise deviation from the global model; when mu == 0 the round reduces to standard local training (equivalent to FedAvg). rng is the numpy random Generator used for client selection and straggler simulation; two calls with the same rng state and identical inputs produce identical outputs. The function proceeds as follows: (1) select a subset of client indices via select_clients, (2) simulate straggler dropout via simulate_stragglers, (3) for each surviving client, train locally via local_train passing mu as the proximal coefficient, (4) aggregate the returned local models via data-size-weighted averaging using each client's local sample count as the weight, (5) return the aggregated global (W, b). Returns a 2-tuple (W_new, b_new) where W_new has shape (n_features, n_classes) and b_new has shape (n_classes,). Edge cases: if after straggler simulation no clients remain (client_data is empty or n_clients is 0), returns copies of the input W and b unchanged.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:adaptive_fedprox.py": {
+      "type": "I",
+      "members": {
+        "adaptive_fedprox.py": "P",
+        "experiment_runner.py": "C",
+        "tests/test_adaptive_fedprox.py": "T"
+      },
+      "spec": {
+        "import": "adaptive_fedprox",
+        "symbols": {
+          "compute_gradient_disagreement": {
+            "kind": "func",
+            "params": [
+              "models",
+              "W_global",
+              "b_global",
+              "weights"
+            ],
+            "required": [
+              "models",
+              "W_global",
+              "b_global",
+              "weights"
+            ]
+          },
+          "adaptive_mu": {
+            "kind": "func",
+            "params": [
+              "disagreement"
+            ],
+            "required": [
+              "disagreement"
+            ]
+          },
+          "run_round": {
+            "kind": "func",
+            "params": [
+              "W",
+              "b",
+              "client_data",
+              "n_clients",
+              "fraction",
+              "straggler_frac",
+              "lr",
+              "epochs",
+              "rng",
+              "disagreement_prev"
+            ],
+            "required": [
+              "W",
+              "b",
+              "client_data",
+              "n_clients",
+              "fraction",
+              "straggler_frac",
+              "lr",
+              "epochs",
+              "rng"
+            ]
+          }
+        },
+        "uses": {
+          "client.py": [
+            "local_train"
+          ],
+          "server.py": [
+            "aggregate",
+            "select_clients",
+            "simulate_stragglers"
+          ],
+          "model.py": [
+            "cross_entropy_loss",
+            "forward"
+          ],
+          "parameters.py": [
+            "ADAPTIVE_MU_MAX",
+            "ADAPTIVE_MU_MIN",
+            "ADAPTIVE_MU_SCALE"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implement Adaptive FedProx: derive the proximal parameter mu adaptively from a scaled, clamped function of the previous round's gradient disagreement, and execute one single-pass communication round (client selection, straggler simulation, adaptive-mu derivation, local training, weighted aggregation, and post-training disagreement computation).\"\"\"\n\n\nimport numpy as np\nfrom client import local_train\nfrom server import select_clients, simulate_stragglers, aggregate\nfrom model import forward, cross_entropy_loss\nfrom parameters import ADAPTIVE_MU_MIN, ADAPTIVE_MU_MAX, ADAPTIVE_MU_SCALE\n\n\ndef compute_gradient_disagreement(models: list[tuple[np.ndarray, np.ndarray]], W_global: np.ndarray, b_global: np.ndarray, weights: list[float]) -> float:\n    \"\"\"Compute the weighted mean L2 distance between each participating client's local model and the global model, serving as a measure of gradient disagreement. models is a list of (W_i, b_i) tuples where W_i has shape (n_features, n_classes) and b_i has shape (n_classes,); W_global and b_global have the same shapes and represent the reference global model. weights is a list of non-negative floats (proportional to client training-set sizes), the same length as models; they are normalised internally before computing the weighted average. The L2 distance for client i is sqrt(||W_i - W_global||_F^2 + ||b_i - b_global||^2). Returns a single non-negative float: the weighted mean of all per-client L2 distances. A value of 0.0 means all clients' local models are identical to the reference model. Edge cases: if models is empty, returns 0.0; if all weights are zero, the unweighted arithmetic mean of per-client distances is returned instead.\"\"\"\n    ...\n\n\ndef adaptive_mu(disagreement: float) -> float:\n    \"\"\"Derive the proximal regularisation parameter mu from a gradient disagreement value. The mapping is: mu = clamp(ADAPTIVE_MU_SCALE * disagreement, ADAPTIVE_MU_MIN, ADAPTIVE_MU_MAX), where clamp constrains the result to the closed interval [ADAPTIVE_MU_MIN, ADAPTIVE_MU_MAX]. When disagreement is very small (clients agree), mu is near ADAPTIVE_MU_MIN, providing minimal proximal regularisation; when disagreement is large (high heterogeneity or drift), mu is near ADAPTIVE_MU_MAX, pulling local updates strongly toward the global model. Returns a float in [ADAPTIVE_MU_MIN, ADAPTIVE_MU_MAX]. Negative disagreement values are clamped to ADAPTIVE_MU_MIN. Two calls with the same disagreement value always return the same mu.\"\"\"\n    ...\n\n\ndef run_round(W: np.ndarray, b: np.ndarray, client_data: list[tuple[np.ndarray, np.ndarray]], n_clients: int, fraction: float, straggler_frac: float, lr: float, epochs: int, rng: np.random.Generator, disagreement_prev: float=0.0) -> tuple[np.ndarray, np.ndarray, float, float]:\n    \"\"\"Execute one full Adaptive FedProx communication round and return the updated global model together with the adaptive mu used and the post-training gradient disagreement. W has shape (n_features, n_classes) and b has shape (n_classes,) as the current global model. client_data is a list of length n_clients; each element is a 2-tuple (X_i, y_i) where X_i has shape (n_i, n_features) and y_i is a 1-D integer array of shape (n_i,); the local dataset size n_i is computed internally as len(X_i). fraction controls client sampling (passed to select_clients), straggler_frac controls simulated dropout (passed to simulate_stragglers), lr is the local learning rate, epochs is the number of local SGD passes. disagreement_prev is the gradient-disagreement scalar from the previous round (a non-negative float, initialised to 0.0 by the caller before round 0); it represents how much clients drifted from the global model last round and is fed into adaptive_mu to derive this round's mu. The algorithm proceeds as follows: (1) select a subset of client indices via select_clients; (2) simulate straggler dropout via simulate_stragglers; (3) compute local dataset sizes as len(X_i) for each surviving client; (4) derive the adaptive mu for this round via adaptive_mu(disagreement_prev); (5) for each surviving client, run local training using local_train with the adaptive mu as the proximal parameter, passing seed derived from the current state to ensure determinism given the same rng; (6) aggregate the resulting local models with data-size-weighted averaging via aggregate, using the local dataset sizes as weights; (7) compute the post-training gradient disagreement between the surviving clients' local models (before aggregation) and the pre-round global model (W, b) via compute_gradient_disagreement, using the same data-size weights; this disagreement reflects the drift observed during this round and is returned so the caller can pass it as disagreement_prev in the next round. Returns a 4-tuple (W_new, b_new, mu_used, disagreement) where W_new has the same shape as W, b_new has the same shape as b, mu_used is the float value of the adaptive mu derived in step 4, and disagreement is the non-negative float computed in step 7. The rng parameter is used for client selection and straggler simulation; two calls with the same rng state and identical inputs produce the same output. Edge cases: if client_data contains empty local datasets for all surviving clients, returns (W.copy(), b.copy(), mu_used, 0.0); if no clients survive after straggler simulation, returns (W.copy(), b.copy(), mu_used, 0.0).\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment_runner.py": {
+      "type": "I",
+      "members": {
+        "experiment_runner.py": "P",
+        "run_experiment.py": "C",
+        "tests/test_experiment_runner.py": "T"
+      },
+      "spec": {
+        "import": "experiment_runner",
+        "symbols": {
+          "run_experiment": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "DIRICHLET_ALPHA_LEVELS",
+            "FRACTION_CLIENTS_PER_ROUND",
+            "LOCAL_EPOCHS",
+            "LOCAL_LEARNING_RATE",
+            "MU_FIXED_LEVELS",
+            "NUM_CLIENTS",
+            "NUM_REPETITIONS",
+            "NUM_ROUNDS",
+            "N_CLASSES",
+            "N_FEATURES",
+            "N_SAMPLES",
+            "SEEDS",
+            "STRAGGLER_FRACTIONS"
+          ],
+          "data_generator.py": [
+            "dirichlet_partition",
+            "generate_dataset"
+          ],
+          "model.py": [
+            "accuracy",
+            "forward",
+            "init_weights"
+          ],
+          "fedavg.py": [],
+          "fedprox.py": [],
+          "adaptive_fedprox.py": []
+        },
+        "packages": [
+          "numpy",
+          "pandas",
+          "time"
+        ],
+        "interface": "\"\"\"Orchestrate the full federated learning experiment: iterate over Dirichlet alpha levels, methods, straggler fractions, and repetition seeds, run each method's simulation loop recording per-round test accuracy and (where available) gradient disagreement, and return a tidy DataFrame.\"\"\"\n\n\nimport time\nimport numpy as np\nimport pandas as pd\nfrom parameters import NUM_CLIENTS, FRACTION_CLIENTS_PER_ROUND, LOCAL_EPOCHS, LOCAL_LEARNING_RATE, N_SAMPLES, N_FEATURES, N_CLASSES, DIRICHLET_ALPHA_LEVELS, STRAGGLER_FRACTIONS, MU_FIXED_LEVELS, NUM_ROUNDS, NUM_REPETITIONS, SEEDS\nfrom data_generator import generate_dataset, dirichlet_partition\nfrom model import init_weights, forward, accuracy\nimport fedavg\nimport fedprox\nimport adaptive_fedprox\n\n\n_METHOD_FEDAVG: str = 'fedavg'\n_METHOD_FEDPROX_FIXED: str = 'fedprox_fixed'\n_METHOD_ADAPTIVE_FEDPROX: str = 'adaptive_fedprox'\n_ROUND_AGGREGATE: int = -1\n\n\ndef run_experiment() -> pd.DataFrame:\n    \"\"\"Run the full federated learning experiment and return a tidy results DataFrame. The DataFrame has columns: 'method' (str: one of 'fedavg', 'fedprox_fixed', 'adaptive_fedprox'), 'metric' (str: one of 'test_accuracy', 'accuracy_std', 'gradient_disagreement', 'wall_clock_seconds'), 'value' (float), 'std_dev' (float: NaN for per-round rows; sample standard deviation with ddof=1 across seeds for aggregate rows, NaN when only one seed), 'n_runs' (float: NaN for per-round rows; number of seeds contributing for aggregate rows), 'setting' (str: semicolon-delimited 'key=value' pairs with keys 'dirichlet_alpha', 'straggler_fraction', and 'mu' only for fedprox_fixed rows; empty string for aggregate rows), 'communication_round' (int: 0-based round index from 0 to NUM_ROUNDS-1 for per-round rows, _ROUND_AGGREGATE for aggregate rows). The function iterates over all combinations of alpha in DIRICHLET_ALPHA_LEVELS, straggler_frac in STRAGGLER_FRACTIONS, and seed in SEEDS. For each such combination it: (a) generates data via generate_dataset(N_SAMPLES, N_FEATURES, N_CLASSES, seed) yielding (X_train, y_train, X_test, y_test) and partitions training data via dirichlet_partition(X_train, y_train, NUM_CLIENTS, alpha, seed); (b) initialises the global model via init_weights(N_FEATURES, N_CLASSES, seed); (c) for each method runs a loop of NUM_ROUNDS rounds, calling the method's run_round exactly once per round. The return value of each method's run_round is unpacked as follows: fedavg.run_round returns a 2-tuple (W_new, b_new); fedprox.run_round returns a 2-tuple (W_new, b_new); adaptive_fedprox.run_round returns a 4-tuple (W_new, b_new, mu_used, disagreement) where the caller passes disagreement_prev=0.0 before the first round and disagreement_prev=disagreement (from the previous call's 4th element) in subsequent rounds. Only adaptive_fedprox produces per-round gradient_disagreement values from its run_round return; fedavg and fedprox do not report gradient disagreement and therefore produce no per-round gradient_disagreement rows. After each round the runner evaluates test accuracy by calling forward(W_new, b_new, X_test) followed by accuracy(probs, y_test) on the held-out test set. Wall-clock time per round is recorded via time.monotonic() to measure per-seed total wall-clock time summed over all rounds. For each unique (alpha, straggler_fraction, mu_level, seed, method) the runner produces per-round rows: NUM_ROUNDS rows for metric 'test_accuracy' with per-round test accuracy values. For adaptive_fedprox only, NUM_ROUNDS additional per-round rows for metric 'gradient_disagreement' are produced. Aggregate rows (communication_round == _ROUND_AGGREGATE, setting == '') are produced per (method, alpha, straggler_fraction, mu_level): 'test_accuracy' value is the mean across seeds of final-round (round NUM_ROUNDS-1) test accuracies; 'accuracy_std' value is the mean across seeds of per-seed standard deviations (ddof=1) of the NUM_ROUNDS per-round test accuracies within each seed (0.0 if NUM_ROUNDS == 1); 'gradient_disagreement' value is the mean across seeds of final-round gradient disagreements (only for adaptive_fedprox; this aggregate metric is omitted for fedavg and fedprox_fixed); 'wall_clock_seconds' value is the mean across seeds of per-seed total wall-clock times summed over all rounds. For all aggregate rows std_dev is the sample std (ddof=1) of the per-seed aggregated values and n_runs is the number of seeds used; when only one seed is available std_dev is NaN. The method values written are exactly 'fedavg', 'fedprox_fixed', 'adaptive_fedprox', matching the hypothesis method 'adaptive_fedprox' and baseline 'fedprox_fixed'. FedProx fixed iterates over all values in MU_FIXED_LEVELS as separate mu_level conditions, each producing its own set of rows with 'mu' included in the setting string. Two calls to run_experiment with identical module-level parameters (including any SMOKE_OVERRIDES) produce identical DataFrames.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:run_experiment.py": {
+      "type": "I",
+      "members": {
+        "run_experiment.py": "P"
+      },
+      "spec": {
+        "import": "run_experiment",
+        "symbols": {
+          "main": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "experiment_runner.py": [
+            "run_experiment"
+          ]
+        },
+        "packages": [
+          "pandas"
+        ],
+        "interface": "\"\"\"Entrypoint that runs the full federated learning experiment via experiment_runner.run_experiment and writes the tidy results DataFrame to results.csv in the workspace root.\"\"\"\n\n\nimport pandas as pd\nfrom experiment_runner import run_experiment\n\n\ndef main() -> None:\n    \"\"\"Call run_experiment() to execute the full federated learning simulation across all Dirichlet alpha levels (DIRICHLET_ALPHA_LEVELS), straggler fractions (STRAGGLER_FRACTIONS), mu levels for fedprox_fixed (MU_FIXED_LEVELS), and seeds (SEEDS), running NUM_ROUNDS communication rounds per combination. Write the returned DataFrame directly to results.csv in the workspace root, overwriting any previous file. The DataFrame returned by run_experiment is already fully aggregated; main() performs no additional grouping, aggregation, filtering, or synthesis of metrics. It writes every row from the DataFrame as-is, preserving the columns: method (str, one of 'fedavg', 'fedprox_fixed', 'adaptive_fedprox'), metric (str, one of 'test_accuracy', 'accuracy_std', 'gradient_disagreement', 'wall_clock_seconds'), value (float), std_dev (float, sample standard deviation across seeds with ddof=1 or NaN when only one seed contributes), n_runs (float, number of seeds contributing or NaN for per-round rows), setting (str: for per-round rows a semicolon-delimited string of key=value pairs where keys are dirichlet_alpha, straggler_fraction, and mu_fixed (not mu) for fedprox_fixed; for aggregate rows setting is an empty string), and communication_round (int, 0-based round index for per-round rows or -1 for aggregate rows). Aggregate rows are identified by setting being empty and communication_round being -1. The metrics produced per method are: 'test_accuracy' (mean of per-seed final-round test accuracies), 'accuracy_std' (mean of per-seed within-run standard deviations of per-round test accuracies), 'wall_clock_seconds' (mean of per-seed total wall-clock times), and 'gradient_disagreement' (mean of per-seed final-round weighted mean L2 distance between client local models and global model). For fedprox_fixed, each mu in MU_FIXED_LEVELS is a distinct condition appearing in the setting column with key 'mu_fixed' (e.g. mu_fixed=0.01); aggregation by setting is handled entirely within run_experiment and main does not regroup. The method values in results.csv are exactly 'fedavg', 'fedprox_fixed', and 'adaptive_fedprox', matching the hypothesis method 'adaptive_fedprox' and baseline 'fedprox_fixed'. The metric values written include 'test_accuracy', 'accuracy_std', 'gradient_disagreement', and 'wall_clock_seconds', matching the outline metrics. main() takes no arguments and returns None.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:figures.py": {
+      "type": "I",
+      "members": {
+        "figures.py": "P"
+      },
+      "spec": {
+        "import": "figures",
+        "symbols": {
+          "create_figures": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "DIRICHLET_ALPHA_LEVELS",
+            "LABELS",
+            "MU_FIXED_LEVELS",
+            "STRAGGLER_FRACTIONS"
+          ]
+        },
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "os",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Read results.csv from the workspace root and produce all thesis figures (convergence curves per alpha, accuracy bar charts, mu-trajectory plots, straggler impact plots, timing comparisons) into the figures/ directory.\"\"\"\nimport os\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nfrom parameters import LABELS, DIRICHLET_ALPHA_LEVELS, STRAGGLER_FRACTIONS, MU_FIXED_LEVELS\n\ndef create_figures() -> None:\n    \"\"\"Read results.csv from the workspace root, create the figures/ directory if needed, and produce all thesis figures as PNG files. Uses LABELS from parameters for axis labels and legends. Applies seaborn styling. The DataFrame from results.csv has columns: method, metric, value, std_dev, n_runs, setting, communication_round, mu, dirichlet_alpha, straggler_fraction. Aggregate rows have setting='' and communication_round=-1. Per-round rows have setting='dirichlet_alpha={alpha};straggler_fraction={frac}' and communication_round>=0. The method column has values 'fedavg', 'fedprox_fixed', 'adaptive_fedprox'; the specific fixed-mu value for fedprox_fixed rows is in the 'mu' column. Writes: convergence_alpha{a}.png per alpha level; accuracy_bar_chart.png; mu_trajectory.png; straggler_impact.png; timing_comparison.png. Raises FileNotFoundError if results.csv does not exist.\"\"\"\n    ..."
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "run_experiment.py": "P",
+        "results.csv": "O",
+        "figures.py": "C",
+        "adaptive_fedprox.py": "C",
+        "client.py": "C",
+        "data_generator.py": "C",
+        "experiment_runner.py": "C",
+        "fedavg.py": "C",
+        "fedprox.py": "C",
+        "model.py": "C",
+        "parameters.py": "C",
+        "server.py": "C"
+      },
+      "spec": {
+        "entry": "run_experiment.py:main",
+        "metrics": [
+          "test_accuracy",
+          "accuracy_std",
+          "gradient_disagreement"
+        ],
+        "plots": "figures.py:create_figures",
+        "parameters": "parameters.py"
+      },
+      "fingerprint": "f052320167464c092af7ad43b64d33fec59ebda00fdaa380492282937a8100ae",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Introduction",
+        "focus": "Problem of statistical heterogeneity in federated learning, motivation for adaptive proximal regularisation, thesis statement, goals, and scope of the paper.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Federated Learning and the Heterogeneity Challenge",
+            "focus": "Introduce federated learning, define statistical heterogeneity (non-IID data), explain why FedAvg struggles, and motivate the need for improved optimisation under heterogeneity."
+          },
+          {
+            "title": "Problem Statement and Thesis Goals",
+            "focus": "State the thesis claim, define success criteria, scope the experiment to multinomial logistic regression on synthetic data with Dirichlet partitions and straggler simulation, and outline the paper structure."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ADAPTIVE_MU_MAX}\": \"1.0\", \"\\\\ref_ast{parameters.py:ADAPTIVE_MU_MIN}\": \"0.001\", \"\\\\ref_ast{parameters.py:DIRICHLET_ALPHA_LEVELS}\": \"[0.1, 1.0, 10.0]\", \"\\\\ref_ast{parameters.py:FRACTION_CLIENTS_PER_ROUND}\": \"0.5\", \"\\\\ref_ast{parameters.py:LOCAL_EPOCHS}\": \"3\", \"\\\\ref_ast{parameters.py:NUM_CLIENTS}\": \"10\", \"\\\\ref_ast{parameters.py:NUM_REPETITIONS}\": \"5\", \"\\\\ref_ast{parameters.py:NUM_ROUNDS}\": \"50\", \"\\\\ref_ast{parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{parameters.py:N_SAMPLES}\": \"1000\", \"\\\\ref_ast{parameters.py:N_TEST_SAMPLES}\": \"200\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[0, 1, 2, 3, 4]\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S"
+      },
+      "spec": {
+        "title": "Related Work",
+        "focus": "Survey of recent federated optimisation methods addressing statistical heterogeneity, positioning FedProx and Adaptive FedProx within the landscape.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Proximal and Regularisation-Based Methods",
+            "focus": "Review FedProx (li2018federated), its theoretical guarantees, hyperparameter sensitivity, and the gap of fixed μ without adaptation."
+          },
+          {
+            "title": "Alternative Approaches to Heterogeneity",
+            "focus": "Survey alternative methods addressing heterogeneity in federated learning, highlighting their trade-offs and the specific gap that Adaptive FedProx addresses."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S",
+        "thesis.md#ch3.5": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Methodology",
+        "focus": "Describe the proposed Adaptive FedProx algorithm, the FedAvg and FedProx baselines, the data generation and partitioning procedure, straggler simulation, and experimental protocol.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "FedAvg and FedProx Formulation",
+            "focus": "Define the federated optimisation problem, describe FedAvg weighted aggregation, introduce the FedProx proximal term μ/2‖w − w_t‖², and explain how μ controls the bias-variance trade-off in local updates."
+          },
+          {
+            "title": "Model and Optimisation Formulation",
+            "focus": "Present the multinomial logistic regression parameterisation (weight matrix W, bias b), the softmax activation, cross-entropy loss function, and the full-batch gradient descent update rule applied locally on each client, all implemented in pure NumPy."
+          },
+          {
+            "title": "Adaptive FedProx Algorithm",
+            "focus": "Present the Adaptive FedProx method: how gradient disagreement is computed as the weighted mean L2 distance between individual client local models and the aggregated global model, how μ is derived as a scaled clamped function of that disagreement, the clamping bounds, and the full algorithmic loop per communication round."
+          },
+          {
+            "title": "Data Generation and Non-IID Partitioning",
+            "focus": "Describe the synthetic data generation via sklearn.make_classification, Dirichlet partitioning with controlled α levels, client data distribution properties, and the fixed test set used for evaluation."
+          },
+          {
+            "title": "Straggler Simulation and Experimental Protocol",
+            "focus": "Explain client dropout simulation (straggler fraction per round), client sampling, number of rounds, repetitions, seeds, and the metric definitions (test accuracy, its cross-repetition variance, gradient disagreement computed from client model deviations)."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:DIRICHLET_ALPHA_LEVELS}\": \"[0.1, 1.0, 10.0]\", \"\\\\ref_ast{parameters.py:FRACTION_CLIENTS_PER_ROUND}\": \"0.5\", \"\\\\ref_ast{parameters.py:LOCAL_EPOCHS}\": \"3\", \"\\\\ref_ast{parameters.py:LOCAL_LEARNING_RATE}\": \"0.01\", \"\\\\ref_ast{parameters.py:MU_FIXED_LEVELS}\": \"[0.001, 0.01, 0.1, 0.5, 1.0]\", \"\\\\ref_ast{parameters.py:NUM_CLIENTS}\": \"10\", \"\\\\ref_ast{parameters.py:NUM_REPETITIONS}\": \"5\", \"\\\\ref_ast{parameters.py:NUM_ROUNDS}\": \"50\", \"\\\\ref_ast{parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{parameters.py:N_SAMPLES}\": \"1000\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[0, 1, 2, 3, 4]\", \"\\\\ref_ast{parameters.py:STRAGGLER_FRACTIONS}\": \"[0.0, 0.2, 0.5]\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "thesis.md#ch4.4": "S",
+        "thesis.md#ch4.5": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Experiments and Results",
+        "focus": "Present the experimental protocol execution, convergence curves, accuracy comparisons across Dirichlet levels, variance analysis, μ trajectory plots, straggler impact, and computational feasibility.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Convergence Under Varying Heterogeneity",
+            "focus": "Report and discuss convergence curves (test accuracy vs. communication rounds) for all methods at each Dirichlet α level, with figures showing mean and standard deviation across repetitions."
+          },
+          {
+            "title": "Accuracy and Variance Comparison",
+            "focus": "Compare final test accuracy and cross-repetition variance of each method, quantify the improvement of Adaptive FedProx over the best fixed-μ FedProx and FedAvg, and report the hypothesis test outcome."
+          },
+          {
+            "title": "Effect of Straggler Fraction on Convergence",
+            "focus": "Report accuracy degradation and recovery speed under varying straggler fractions for each method, comparing how FedAvg, fixed-μ FedProx, and Adaptive FedProx handle partial client dropout across Dirichlet levels."
+          },
+          {
+            "title": "Adaptive μ Trajectory Analysis",
+            "focus": "Analyse how the adaptive μ evolves over rounds and across heterogeneity levels, showing that it decreases when clients agree and increases under high drift, validating the design principle."
+          },
+          {
+            "title": "Computational Overhead and Practical Feasibility",
+            "focus": "Report wall-clock time per communication round and per full experiment for each method, demonstrating that the overhead of computing gradient disagreement and adaptive μ is negligible relative to local training cost."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ADAPTIVE_MU_SCALE}\": \"1.0\", \"\\\\ref_ast{parameters.py:DIRICHLET_ALPHA_LEVELS}\": \"[0.1, 1.0, 10.0]\", \"\\\\ref_ast{parameters.py:FRACTION_CLIENTS_PER_ROUND}\": \"0.5\", \"\\\\ref_ast{parameters.py:LOCAL_EPOCHS}\": \"3\", \"\\\\ref_ast{parameters.py:LOCAL_LEARNING_RATE}\": \"0.01\", \"\\\\ref_ast{parameters.py:MU_FIXED_LEVELS}\": \"[0.001, 0.01, 0.1, 0.5, 1.0]\", \"\\\\ref_ast{parameters.py:NUM_CLIENTS}\": \"10\", \"\\\\ref_ast{parameters.py:NUM_REPETITIONS}\": \"5\", \"\\\\ref_ast{parameters.py:NUM_ROUNDS}\": \"50\", \"\\\\ref_ast{parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{parameters.py:N_SAMPLES}\": \"1000\", \"\\\\ref_ast{parameters.py:N_TEST_SAMPLES}\": \"200\", \"\\\\ref_ast{parameters.py:SEEDS}\": \"[0, 1, 2, 3, 4]\", \"\\\\ref_csv{results.csv:adaptive_fedprox+gradient_disagreement:std_dev}\": \"0.01883916308\", \"\\\\ref_csv{results.csv:adaptive_fedprox+gradient_disagreement:value}\": \"0.03549141448\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:std_dev}\": \"0.05303796517\", \"\\\\ref_csv{results.csv:adaptive_fedprox+test_accuracy:value}\": \"0.4607115053\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy:std_dev}\": \"0.05216392482\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy:value}\": \"0.46136068\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@communication_round=0;dirichlet_alpha=0.1;mu=0.0;straggler_fraction=0.0:value}\": \"0.323\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@communication_round=20;dirichlet_alpha=0.1;mu=0.0;straggler_fraction=0.0:value}\": \"0.489\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy@communication_round=49;dirichlet_alpha=0.1;mu=0.0;straggler_fraction=0.0:value}\": \"0.533\", \"\\\\ref_csv{results.csv:fedprox_fixed+test_accuracy:std_dev}\": \"0.05203975428\", \"\\\\ref_csv{results.csv:fedprox_fixed+test_accuracy:value}\": \"0.4603111111\", \"\\\\ref_csv{results.csv:fedprox_fixed+test_accuracy@communication_round=0;dirichlet_alpha=0.1;mu=0.001;mu_fixed=0.001;straggler_fraction=0.0:value}\": \"0.323\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S"
+      },
+      "spec": {
+        "title": "Conclusions",
+        "focus": "Summarise findings, confirm or refute the thesis claim, discuss limitations, provide practical guidance, and suggest directions for future work.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Summary of Findings",
+            "focus": "Recap the main experimental results, state whether the hypothesis was confirmed, and summarise the practical implications of adaptive μ for federated learning practitioners."
+          },
+          {
+            "title": "Practical Recommendations",
+            "focus": "Provide concrete guidance on choosing μ ranges and client-fraction settings based on observed sensitivity to Dirichlet heterogeneity levels, recommending when to use Adaptive FedProx versus tuned fixed-μ FedProx or FedAvg."
+          },
+          {
+            "title": "Limitations and Future Work",
+            "focus": "Discuss limitations (synthetic data only, logistic regression model, single heterogeneity dimension, no real device heterogeneity) and propose extensions to deep models, real datasets, and adaptive client selection."
+          }
+        ]
+      },
+      "fingerprint": "{}",
+      "observed": []
+    }
+  },
+  "order": [
+    [
+      "I:adaptive_fedprox.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:adaptive_fedprox.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:adaptive_fedprox.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:adaptive_fedprox.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:adaptive_fedprox.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:adaptive_fedprox.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:adaptive_fedprox.py",
+      "R:run"
+    ],
+    [
+      "I:client.py",
+      "I:adaptive_fedprox.py"
+    ],
+    [
+      "I:client.py",
+      "I:fedavg.py"
+    ],
+    [
+      "I:client.py",
+      "I:fedprox.py"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:client.py",
+      "R:run"
+    ],
+    [
+      "I:data_generator.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:data_generator.py",
+      "R:run"
+    ],
+    [
+      "I:experiment_runner.py",
+      "I:run_experiment.py"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment_runner.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment_runner.py",
+      "R:run"
+    ],
+    [
+      "I:fedavg.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:fedavg.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:fedavg.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:fedavg.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:fedavg.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:fedavg.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:fedavg.py",
+      "R:run"
+    ],
+    [
+      "I:fedprox.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:fedprox.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:fedprox.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:fedprox.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:fedprox.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:fedprox.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:fedprox.py",
+      "R:run"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:model.py",
+      "I:adaptive_fedprox.py"
+    ],
+    [
+      "I:model.py",
+      "I:client.py"
+    ],
+    [
+      "I:model.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:model.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:model.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:model.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:model.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:model.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:model.py",
+      "R:run"
+    ],
+    [
+      "I:parameters.py",
+      "I:adaptive_fedprox.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:client.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:experiment_runner.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:figures.py"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "R:run"
+    ],
+    [
+      "I:run_experiment.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:run_experiment.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:run_experiment.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:run_experiment.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:run_experiment.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:run_experiment.py",
+      "R:run"
+    ],
+    [
+      "I:server.py",
+      "I:adaptive_fedprox.py"
+    ],
+    [
+      "I:server.py",
+      "I:fedavg.py"
+    ],
+    [
+      "I:server.py",
+      "I:fedprox.py"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:server.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

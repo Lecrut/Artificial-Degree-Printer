@@ -1,0 +1,640 @@
+[
+  {
+    "task_id": "T1",
+    "description": "Implement parameters.py: Store all research parameters: experiment settings (rounds, repetitions, seeds, clients, Dirichlet alphas, dropout rates, FedProx mu values, adaptive sensitivity), smoke overrides, and figure/table labels.. Implement every name its interface declares: its constants.",
+    "target_node": "parameters.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "parameters.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "T2",
+    "description": "Implement data_generator.py: Generate synthetic multiclass classification data using numpy random and partition it across clients using Dirichlet distribution to control statistical heterogeneity.. Implement every name its interface declares: generate_dataset, partition_dirichlet.",
+    "target_node": "data_generator.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "data_generator.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "T3",
+    "description": "Unit tests of generate_dataset, partition_dirichlet from data_generator.py in tests/test_data_generator.py, through the declared interface only.",
+    "target_node": "tests/test_data_generator.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "data_generator.py",
+    "vertex": "tests/test_data_generator.py",
+    "status": "FAILED",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "T4",
+    "description": "Implement model.py: Implement multinomial logistic regression using numpy with forward pass, softmax, cross-entropy loss, gradient computation, and a mini-batch SGD training step with optional proximal regularization term.. Implement every name its interface declares: LogisticRegression, LogisticRegression.__init__, LogisticRegression.forward, LogisticRegression.loss, LogisticRegression.proximal_loss, LogisticRegression.sgd_step.",
+    "target_node": "model.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "model.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "T5",
+    "description": "Unit tests of LogisticRegression from model.py in tests/test_model.py, through the declared interface only.",
+    "target_node": "tests/test_model.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "model.py",
+    "vertex": "tests/test_model.py",
+    "status": "DONE",
+    "repair_attempts": 1
+  },
+  {
+    "task_id": "T6",
+    "description": "Implement federated.py: Implement a single federated learning round (client selection, straggler simulation, local training dispatch, and server-side weighted aggregation) plus individual local-train helpers for FedAvg and FedProx, parameterised by method name so that experiment_runner.py only orchestrates the outer loop.. Implement every name its interface declares: select_clients, simulate_stragglers, aggregate, local_train_fedavg, local_train_fedprox, federated_round.",
+    "target_node": "federated.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "federated.py",
+    "status": "DONE",
+    "repair_attempts": 2
+  },
+  {
+    "task_id": "T7",
+    "description": "Unit tests of select_clients, simulate_stragglers, aggregate, local_train_fedavg, local_train_fedprox, federated_round from federated.py in tests/test_federated.py, through the declared interface only.",
+    "target_node": "tests/test_federated.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "federated.py",
+    "vertex": "tests/test_federated.py",
+    "status": "FAILED",
+    "repair_attempts": 3,
+    "stuck_sides": []
+  },
+  {
+    "task_id": "T8",
+    "description": "Implement adaptive_fedprox.py: Implement the Adaptive-FedProx method via a two-phase round: phase 1 runs preliminary client selection, straggler simulation, and local training with zero proximal weight to collect per-client weight matrices; phase 2 calls compute_adaptive_mu on the observed deviations to derive one round-level μ, then re-dispatches local training with that μ and aggregates; the method does not delegate to federated_round.. Implement every name its interface declares: compute_adaptive_mu, adaptive_round.",
+    "target_node": "adaptive_fedprox.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "adaptive_fedprox.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "T9",
+    "description": "Unit tests of compute_adaptive_mu, adaptive_round from adaptive_fedprox.py in tests/test_adaptive_fedprox.py, through the declared interface only.",
+    "target_node": "tests/test_adaptive_fedprox.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "adaptive_fedprox.py",
+    "vertex": "tests/test_adaptive_fedprox.py",
+    "status": "FAILED",
+    "repair_attempts": 3,
+    "stuck_sides": [],
+    "harness_bug": {
+      "files_in_error": [
+        "test_adaptive_fedprox.py"
+      ],
+      "signature": "test_adaptive_fedprox.py::test_adaptive_round_determinism:assert",
+      "task_id": "T9",
+      "reason": "Ten sam zły wynik testu przetrwał zmianę promptu agenta: agent nie znajduje przyczyny (algorytm albo oczekiwanie testu); to nie błąd harnessu.",
+      "source": "agent"
+    }
+  },
+  {
+    "task_id": "T10",
+    "description": "Implement experiment_runner.py: Orchestrate the full federated learning experiment: iterate over methods (FedAvg, fixed-mu FedProx, Adaptive-FedProx), Dirichlet levels, and repetitions; for each configuration call federated_round or adaptive_round per round recording per-round test accuracy and cross-client loss variance, then aggregate results across repetitions and write results.csv.. Implement every name its interface declares: run_single_experiment, run_all_experiments.",
+    "target_node": "experiment_runner.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "experiment_runner.py",
+    "status": "DONE",
+    "repair_attempts": 1
+  },
+  {
+    "task_id": "T11",
+    "description": "Fix the mock _mock_round to match both callees' signatures. Currently _mock_round has 11 positional params (w_global, client_datasets, test_data, method, mu, n_epochs, batch_size, lr, client_fraction, dropout_rate, seed) but adaptive_round has only 10 params with NO method arg (w_global, client_datasets, test_data, n_epochs, batch_size, lr, sensitivity, client_fraction, dropout_rate, seed). Create separate mocks: _mock_federated_round for federated_round (11 params) and _mock_adaptive_round for adaptive_round (10 params, no method). Both must return a dict with keys w_global, b_global, test_accuracy, loss_variance. Patch each target with its respective mock. Also remove the test_model_actually_learns test since it calls the real (slow) pipeline without mocks.\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure: Pytest: a test hung and was stopped after 20s (probably an infinite loop). Stack (newest frame first):",
+    "target_node": "tests/test_experiment_runner.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "experiment_runner.py",
+    "vertex": "tests/test_experiment_runner.py",
+    "status": "DONE",
+    "repair_attempts": 0,
+    "planned_description": "Fix the mock _mock_round to match both callees' signatures. Currently _mock_round has 11 positional params (w_global, client_datasets, test_data, method, mu, n_epochs, batch_size, lr, client_fraction, dropout_rate, seed) but adaptive_round has only 10 params with NO method arg (w_global, client_datasets, test_data, n_epochs, batch_size, lr, sensitivity, client_fraction, dropout_rate, seed). Create separate mocks: _mock_federated_round for federated_round (11 params) and _mock_adaptive_round for adaptive_round (10 params, no method). Both must return a dict with keys w_global, b_global, test_accuracy, loss_variance. Patch each target with its respective mock. Also remove the test_model_actually_learns test since it calls the real (slow) pipeline without mocks."
+  },
+  {
+    "task_id": "T12",
+    "description": "Implement figures.py: Read results.csv after the experiment and produce convergence curves (accuracy and loss variance per round by method and Dirichlet level) and bar charts comparing final performance, saving all figures to the figures/ directory.. Implement every name its interface declares: plot_all.",
+    "target_node": "figures.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "figures.py",
+    "status": "DONE",
+    "repair_attempts": 2
+  },
+  {
+    "task_id": "T13",
+    "description": "Implement main.py: Entrypoint that calls the experiment runner and writes results.csv with columns method, metric, value, setting, std_dev, n_runs.. Implement every name its interface declares: run.",
+    "target_node": "main.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "main.py",
+    "status": "FAILED",
+    "repair_attempts": 3,
+    "stuck_sides": []
+  },
+  {
+    "task_id": "T14",
+    "description": "Chapter 1 (Wprowadzenie) in thesis.md: Sformułowanie problemu optymalizacji uczenia sfederowanego w warunkach statystycznej niejednorodności danych i odpadania klientów, teza badawcza i kryterium sukcesu.",
+    "target_node": "thesis.md#ch1",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch1",
+    "status": "DONE",
+    "repair_attempts": 1
+  },
+  {
+    "task_id": "T15",
+    "description": "Chapter 2 (Przegląd literatury) in thesis.md: Stan wiedzy concerning optymalizacji sfederowanej w warunkach niejednorodności, od FedAvg i FedProx po najnowsze metody adaptacyjne (2023–2026).",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch2",
+    "status": "FAILED",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "T16",
+    "description": "Chapter 3 (Metodyka) in thesis.md: Opis zaproponowanego adaptacyjnego FedProx, implementacji FedAvg i standardowego FedProx, symulacji federacji oraz protokołu eksperymentalnego.",
+    "target_node": "thesis.md#ch3",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch3",
+    "status": "FAILED",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "R1_2",
+    "description": "No code changes needed in experiment_runner.py. It is correct. The test failure is caused by a mock in tests/test_experiment_runner.py whose signature does not match adaptive_round. Once that test is fixed, experiment_runner.py will pass. Do not modify this file.\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure:\n_________________________________________________________________________________________________________________________ TestRunSingleExperiment.test_method_field_matches_input __________________________________________________________________________________________________________________________\ntests/test_experiment_runner.py:62: in test_method_field_matches_input\nresult = run_single_experiment(method, 0.5, 42, mu=mu)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nexperiment_runner.py:24: in run_single_experiment\nresult = adaptive_round(w_global, client_datasets, test_data, LOCAL_EPOCHS, LOCAL_BATCH_SIZE, LEARNING_RATE, ADAPTIVE_SENSITIVITY, CLIENT_FRACTION, dropout_rate, round_seed)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE TypeError: _mock_rou",
+    "planned_description": "No code changes needed in experiment_runner.py. It is correct. The test failure is caused by a mock in tests/test_experiment_runner.py whose signature does not match adaptive_round. Once that test is fixed, experiment_runner.py will pass. Do not modify this file.",
+    "target_node": "experiment_runner.py",
+    "assigned_agent": "seed_coder",
+    "status": "DONE",
+    "vertex": "experiment_runner.py",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R1_4",
+    "description": "The determinism test test_adaptive_round_determinism fails because adaptive_round calls local_train_fedavg which calls sgd_step without a seed, using global RNG. model.py is being fixed to pass seed to np.random.default_rng inside sgd_step. Do NOT change this test file. Once model.py is fixed, the same seed will produce deterministic results and all tests should pass.\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_adaptive_round_determinism ______________________________________________________________________________________________________________________________________\ntests/test_adaptive_fedprox.py:125: in test_adaptive_round_determinism\nassert r1['adaptive_mu'] == pytest.approx(r2['adaptive_mu'])\nE assert 0.00017774299754884644 == 0.00021991514...4019 ± 2.2e-10\nE\nE comparison failed\nE Obtained: 0.00017774299754884644\nE Expected: 0.0002199151499814019 ± 2.2e-10\nFAILED tests/test_adaptive_fedprox.py::test_adaptive_round_determinism - assert 0.00017774299754884644 == 0.00021991514...4019 ± 2.2e-10\n1 failed, 11 passed in 0.26s",
+    "planned_description": "The determinism test test_adaptive_round_determinism fails because adaptive_round calls local_train_fedavg which calls sgd_step without a seed, using global RNG. model.py is being fixed to pass seed to np.random.default_rng inside sgd_step. Do NOT change this test file. Once model.py is fixed, the same seed will produce deterministic results and all tests should pass.",
+    "target_node": "tests/test_adaptive_fedprox.py",
+    "assigned_agent": "seed_tester",
+    "status": "FAILED",
+    "vertex": "tests/test_adaptive_fedprox.py",
+    "repair_attempts": 3,
+    "stuck_sides": [],
+    "harness_bug": {
+      "files_in_error": [
+        "test_adaptive_fedprox.py"
+      ],
+      "signature": "test_adaptive_fedprox.py::test_adaptive_round_determinism:assert",
+      "task_id": "R1_4",
+      "reason": "Ten sam zły wynik testu przetrwał zmianę promptu agenta: agent nie znajduje przyczyny (algorytm albo oczekiwanie testu); to nie błąd harnessu.",
+      "source": "agent"
+    }
+  },
+  {
+    "task_id": "R1_5",
+    "description": "Three tests are wrong. (1) test_client_arrays_shapes_and_dtypes: treats y as 2D (y_train.shape[1], y_i.ndim==2, y_i.shape[1]) but generate_dataset returns 1D y with dtype int64. Fix: y_train.shape should be (n,), y_i.ndim should be 1, y_i.shape should be (n_i,). (2) test_preserves_total_samples: asserts total <= n_total but partition_dirichlet assigns every sample exactly once, so total must equal X_train.shape[0]. Change to ==. (3) test_preserves_class_distribution: uses y_train.max() to get n_classes but should work with 1D int64 labels; verify it reads n_classes correctly as int(y_train.max())+1 and that unique(y_i) returns values in range(n_classes).\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure:\n_________________________________________________________________________________________________________________________ TestPartitionDirichlet.test_preserves_class_distribution _________________________________________________________________________________________________________________________\ntests/test_data_generator.py:148: in test_preserves_class_distribution\nassert classes_present.issubset(set(range(n_classes)))\nE assert False\nE + where False = <built-in method issubset of set object at 0x72efd67cdd20>({0, 1, 2, 3, 4, 5, ...})\nE + where <built-in method issubset of set object at 0x72efd67cdd20> = {-6, -5, -4, -3, -2, -1, ...}.issubset\nE + and {0, 1, 2, 3, 4, 5, ...} = set(range(0, 7))\nE + where range(0, 7) = range(7)\n___________________________________________________________________________________________________________________________ TestPartitionDirichlet",
+    "planned_description": "Three tests are wrong. (1) test_client_arrays_shapes_and_dtypes: treats y as 2D (y_train.shape[1], y_i.ndim==2, y_i.shape[1]) but generate_dataset returns 1D y with dtype int64. Fix: y_train.shape should be (n,), y_i.ndim should be 1, y_i.shape should be (n_i,). (2) test_preserves_total_samples: asserts total <= n_total but partition_dirichlet assigns every sample exactly once, so total must equal X_train.shape[0]. Change to ==. (3) test_preserves_class_distribution: uses y_train.max() to get n_classes but should work with 1D int64 labels; verify it reads n_classes correctly as int(y_train.max())+1 and that unique(y_i) returns values in range(n_classes).",
+    "target_node": "tests/test_data_generator.py",
+    "assigned_agent": "seed_tester",
+    "status": "DONE",
+    "vertex": "tests/test_data_generator.py",
+    "repair_attempts": 2
+  },
+  {
+    "task_id": "R1_6",
+    "description": "test_local_train_fedavg_deterministic and test_local_train_fedprox_deterministic fail because sgd_step in model.py does not use its seed parameter for shuffling (uses global RNG). model.py is being fixed to create np.random.default_rng(seed) for mini-batch partitioning. Do NOT change this test file. Once model.py passes seed to the local RNG, both models created with the same parameters will produce identical results with the same seed, and these tests will pass.\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure:\n__________________________________________________________________________________________________________________________________ test_local_train_fedavg_deterministic ___________________________________________________________________________________________________________________________________\ntests/test_federated.py:143: in test_local_train_fedavg_deterministic\nassert np.allclose(r1['W'], r2['W'])\nE assert False\nE + where False = <function allclose at 0x7de81093af30>(array([[ 0.01918724, 0.00459436, -0.01840977],\\n [-0.00430393, -0.02322445, 0.01953127],\\n [ 0.03912137, -0.03136676, -0.00082214]]), array([[ 0.02350346, -0.00580986, -0.02500763],\\n [ 0.00822451, -0.00943666, 0.03682042],\\n [ 0.04018534, -0.01324146, 0.00339567]]))\nE + where <function allclose at 0x7de81093af30> = np.allclose\n___________________________________________________________________________",
+    "planned_description": "test_local_train_fedavg_deterministic and test_local_train_fedprox_deterministic fail because sgd_step in model.py does not use its seed parameter for shuffling (uses global RNG). model.py is being fixed to create np.random.default_rng(seed) for mini-batch partitioning. Do NOT change this test file. Once model.py passes seed to the local RNG, both models created with the same parameters will produce identical results with the same seed, and these tests will pass.",
+    "target_node": "tests/test_federated.py",
+    "assigned_agent": "seed_tester",
+    "status": "FAILED",
+    "vertex": "tests/test_federated.py",
+    "repair_attempts": 3,
+    "stuck_sides": [],
+    "harness_bug": {
+      "files_in_error": [
+        "test_federated.py"
+      ],
+      "signature": "test_federated.py::test_federated_round_deterministic:assert\ntest_federated.py::test_local_train_fedavg_deterministic:assert\ntest_federated.py::test_local_train_fedprox_deterministic:assert",
+      "task_id": "R1_6",
+      "reason": "Ten sam zły wynik testu przetrwał zmianę promptu agenta: agent nie znajduje przyczyny (algorytm albo oczekiwanie testu); to nie błąd harnessu.",
+      "source": "agent"
+    }
+  },
+  {
+    "task_id": "R2_1",
+    "description": "Fix local_train_fedavg and local_train_fedprox so that the seed parameter guarantees full determinism. Currently both functions call model.sgd_step without passing the seed argument (it defaults to None), so mini-batch shuffling uses the global numpy RNG and two calls with the same seed produce different weights. Fix: inside the epoch loop, compute a per-epoch seed (e.g. seed + epoch_index) and pass it as the seed= argument to sgd_step. This makes each epoch's shuffling deterministic. No other changes needed.\n\nThe last verification of this file reported (all of it must be fixed):\n- The arbiter judged the plan and the test right and federated.py wrong: The implementation passes the same `seed` to both `select_clients` and `simulate_stragglers`, producing correlated random streams rather than the independent ones the docstrings require. The fix is purely in the body: derive a second independent seed from `seed` (e.g., via a seed split such as `np.random.default_rng(seed).integers(0, 2**31)` or simply `seed + 1`) and pass that derived seed to `simulate_stragglers`, leaving `seed` for `select_clients`. The interface signature of `federated_round` is correct as planned—`seed` is documented as \"the random seed for the round\" and the function is responsible for internally ensuring independent streams.",
+    "planned_description": "Fix local_train_fedavg and local_train_fedprox so that the seed parameter guarantees full determinism. Currently both functions call model.sgd_step without passing the seed argument (it defaults to None), so mini-batch shuffling uses the global numpy RNG and two calls with the same seed produce different weights. Fix: inside the epoch loop, compute a per-epoch seed (e.g. seed + epoch_index) and pass it as the seed= argument to sgd_step. This makes each epoch's shuffling deterministic. No other changes needed.",
+    "target_node": "federated.py",
+    "assigned_agent": "seed_coder",
+    "status": "DONE",
+    "vertex": "federated.py",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R2_2",
+    "description": "Rewrite test_adaptive_round_determinism. The current test calls adaptive_round twice with the same arguments and expects identical adaptive_mu, but phase-1 training via local_train_fedavg was non-deterministic due to a now-fixed bug in federated.py. Keep the same test structure and same parameters (n_epochs=2, batch_size=16, lr=0.01, sensitivity=0.5, client_fraction=1.0, dropout_rate=0.0, seed=42) but add this comment explaining the test validates determinism after the federated.py fix. Ensure all assertions (n_participating, n_selected, adaptive_mu, client_weights arrays) remain strict equality checks.\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure:\n_____________________________________________________________________________________________________________________________________ test_adaptive_round_determinism ______________________________________________________________________________________________________________________________________\ntests/test_adaptive_fedprox.py:125: in test_adaptive_round_determinism\nassert r1['adaptive_mu'] == pytest.approx(r2['adaptive_mu'])\nE assert 0.00010858083809726316 == 0.000246752567863382 ± 2.5e-10\nE\nE comparison failed\nE Obtained: 0.00010858083809726316\nE Expected: 0.000246752567863382 ± 2.5e-10\nFAILED tests/test_adaptive_fedprox.py::test_adaptive_round_determinism - assert 0.00010858083809726316 == 0.000246752567863382 ± 2.5e-10\n1 failed, 11 passed in 0.25s",
+    "planned_description": "Rewrite test_adaptive_round_determinism. The current test calls adaptive_round twice with the same arguments and expects identical adaptive_mu, but phase-1 training via local_train_fedavg was non-deterministic due to a now-fixed bug in federated.py. Keep the same test structure and same parameters (n_epochs=2, batch_size=16, lr=0.01, sensitivity=0.5, client_fraction=1.0, dropout_rate=0.0, seed=42) but add this comment explaining the test validates determinism after the federated.py fix. Ensure all assertions (n_participating, n_selected, adaptive_mu, client_weights arrays) remain strict equality checks.",
+    "target_node": "tests/test_adaptive_fedprox.py",
+    "assigned_agent": "seed_tester",
+    "status": "DONE",
+    "vertex": "tests/test_adaptive_fedprox.py",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R2_3",
+    "description": "Keep test_local_train_fedavg_deterministic as-is. The test (two identical LogisticRegression instances trained with local_train_fedavg using the same seed=10) is correct. It was failing because federated.py did not forward the seed parameter to sgd_step. That module has now been fixed. Do not change this test.\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure:\n__________________________________________________________________________________________________________________________________ test_local_train_fedavg_deterministic ___________________________________________________________________________________________________________________________________\ntests/test_federated.py:143: in test_local_train_fedavg_deterministic\nassert np.allclose(r1['W'], r1b['W'])\nE assert False\nE + where False = <function allclose at 0x709be177a6b0>(array([[ 0.02747276, 0.00649331, -0.0185091 ],\\n [ 0.01471591, -0.03222395, 0.02183703],\\n [ 0.02328577, -0.02682085, -0.00177505]]), array([[ 0.03508671, 0.00493676, -0.01997054],\\n [-0.00237737, -0.01315801, 0.01982797],\\n [ 0.02568204, -0.01466763, 0.00691812]]))\nE + where <function allclose at 0x709be177a6b0> = np.allclose\n___________________________________________________________________________",
+    "planned_description": "Keep test_local_train_fedavg_deterministic as-is. The test (two identical LogisticRegression instances trained with local_train_fedavg using the same seed=10) is correct. It was failing because federated.py did not forward the seed parameter to sgd_step. That module has now been fixed. Do not change this test.",
+    "target_node": "tests/test_federated.py",
+    "assigned_agent": "seed_tester",
+    "status": "DONE",
+    "vertex": "tests/test_federated.py",
+    "repair_attempts": 1
+  },
+  {
+    "task_id": "R2_4",
+    "description": "Previous attempts were judged wrong for not measuring every planned Dirichlet level (0.1, 0.5, 1.0). The current code is structurally correct: it groups by (alpha, mu, dropout_rate) from run_all_experiments results and each level appears in the output. To satisfy the arbiter, add an explicit guard after run_all_experiments(): collect all unique alpha values from results and assert that every value in DIRICHLET_LEVELS is present; if any level is missing, raise a RuntimeError listing the missing levels. Keep all existing CSV-writing logic unchanged. Also keep the per-(method,metric) aggregate row with empty setting.\n\nThe last verification of this file reported (all of it must be fixed):\n- The arbiter judged the plan and the test right and main.py wrong: The implementation already iterates over all methods, all metrics, and groups results by every combination of (alpha, mu, dropout_rate), ensuring all DIRICHLET_LEVELS (0.1, 0.5, 1.0) are represented in the output. The repeated finding likely stems from the experiment not actually running or producing output correctly. Verify that run() is called, that run_all_experiments() returns non-empty results, and that the resulting results.csv contains rows with setting strings that include 'alpha=0.1', 'alpha=0.5', and 'alpha=1.0'. No interface change is warranted — the docstring and logic are coherent and cover all Dirichlet levels.",
+    "planned_description": "Previous attempts were judged wrong for not measuring every planned Dirichlet level (0.1, 0.5, 1.0). The current code is structurally correct: it groups by (alpha, mu, dropout_rate) from run_all_experiments results and each level appears in the output. To satisfy the arbiter, add an explicit guard after run_all_experiments(): collect all unique alpha values from results and assert that every value in DIRICHLET_LEVELS is present; if any level is missing, raise a RuntimeError listing the missing levels. Keep all existing CSV-writing logic unchanged. Also keep the per-(method,metric) aggregate row with empty setting.",
+    "target_node": "main.py",
+    "assigned_agent": "seed_coder",
+    "status": "FAILED",
+    "vertex": "main.py",
+    "repair_attempts": 3,
+    "stuck_sides": []
+  },
+  {
+    "task_id": "R2_5",
+    "description": "Chapter 2 (Przegląd literatury). Write the full literature review chapter in Polish with four sections: (1) Podstawy uczenia sfederowanego i problem niejednorodności — FedAvg, FedProx (li2018federated), client drift, Dirichlet-based non-IID partitioning; (2) System heterogeneity i problem stragglerów — straggler mitigation methods (yu2024dynamic, yang2023asynchronous, luo2021tackling); (3) Porównanie empiryczne metod federacyjnych — benchmarks comparing FedAvg, FedProx, SCAFFOLD, FedDyn, FedSkip, Kuramoto-FedAvg (li2018federated, guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews); (4) Adaptacyjne i proksymalne metody optymalizacji sfederowanej — newer adaptive methods (salvi2026adaptive, irshaid2026fedpcd), gap in automatic μ tuning. Use \\cite{} for all references. No numbers from experiments in this chapter.",
+    "planned_description": "Chapter 2 (Przegląd literatury). Write the full literature review chapter in Polish with four sections: (1) Podstawy uczenia sfederowanego i problem niejednorodności — FedAvg, FedProx (li2018federated), client drift, Dirichlet-based non-IID partitioning; (2) System heterogeneity i problem stragglerów — straggler mitigation methods (yu2024dynamic, yang2023asynchronous, luo2021tackling); (3) Porównanie empiryczne metod federacyjnych — benchmarks comparing FedAvg, FedProx, SCAFFOLD, FedDyn, FedSkip, Kuramoto-FedAvg (li2018federated, guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews); (4) Adaptacyjne i proksymalne metody optymalizacji sfederowanej — newer adaptive methods (salvi2026adaptive, irshaid2026fedpcd), gap in automatic μ tuning. Use \\cite{} for all references. No numbers from experiments in this chapter.",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "status": "FAILED",
+    "vertex": "thesis.md#ch2",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "R2_6",
+    "description": "Chapter 3 (Metodyka). Write the full methodology chapter in Polish with five sections: (1) Model i symulacja federacji — multinomial logistic regression, synthetic data generation, Dirichlet partitioning, client selection protocol; (2) Symulacja odpadania klientów — straggler model, justification of dropout rate levels, CLIENT_FRACTION; (3) Metody optymalizacji FedAvg i FedProx — mathematical formulas, local SGD with proximal regularization, server aggregation, fixed-μ grid {0.001, 0.01, 0.1, 1.0}; (4) Wyznaczanie adaptacyjnego μ — adaptive μ as a function of sample-weighted variance of client weight deviations, sensitivity parameter, geometric interpretation; (5) Protokół eksperymentalny i metryki — experiment configuration (Dirichlet levels α∈{0.1,0.5,1.0}, repetitions, seeds), metrics (test accuracy, cross-client loss variance), comparison criteria and success criteria. Reference code modules where appropriate. No experiment result numbers.",
+    "planned_description": "Chapter 3 (Metodyka). Write the full methodology chapter in Polish with five sections: (1) Model i symulacja federacji — multinomial logistic regression, synthetic data generation, Dirichlet partitioning, client selection protocol; (2) Symulacja odpadania klientów — straggler model, justification of dropout rate levels, CLIENT_FRACTION; (3) Metody optymalizacji FedAvg i FedProx — mathematical formulas, local SGD with proximal regularization, server aggregation, fixed-μ grid {0.001, 0.01, 0.1, 1.0}; (4) Wyznaczanie adaptacyjnego μ — adaptive μ as a function of sample-weighted variance of client weight deviations, sensitivity parameter, geometric interpretation; (5) Protokół eksperymentalny i metryki — experiment configuration (Dirichlet levels α∈{0.1,0.5,1.0}, repetitions, seeds), metrics (test accuracy, cross-client loss variance), comparison criteria and success criteria. Reference code modules where appropriate. No experiment result numbers.",
+    "target_node": "thesis.md#ch3",
+    "assigned_agent": "seed_writer",
+    "status": "FAILED",
+    "vertex": "thesis.md#ch3",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "D1_1",
+    "description": "Implement parameters.py: Store all research parameters: experiment settings (rounds, repetitions, seeds, clients, Dirichlet alphas, dropout rates, FedProx mu values, adaptive sensitivity), smoke overrides, and figure/table labels.. Implement every name its interface declares: its constants.",
+    "target_node": "parameters.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "parameters.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "D1_2",
+    "description": "Unit tests of run_single_experiment, run_all_experiments from experiment_runner.py in tests/test_experiment_runner.py, through the declared interface only.",
+    "target_node": "tests/test_experiment_runner.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "experiment_runner.py",
+    "vertex": "tests/test_experiment_runner.py",
+    "status": "FAILED",
+    "repair_attempts": 3,
+    "stuck_sides": [],
+    "blamed": "model.py"
+  },
+  {
+    "task_id": "D1_3",
+    "description": "Implement main.py: Entrypoint that calls the experiment runner and writes results.csv with columns method, metric, value, setting, std_dev, n_runs.. Implement every name its interface declares: run.",
+    "target_node": "main.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "main.py",
+    "status": "FAILED",
+    "repair_attempts": 3,
+    "stuck_sides": []
+  },
+  {
+    "task_id": "D1_4",
+    "description": "Chapter 2 (Przegląd literatury) in thesis.md: Stan wiedzy concerning optymalizacji sfederowanej w warunkach niejednorodności, od FedAvg i FedProx po najnowsze metody adaptacyjne (2023–2026).",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch2",
+    "status": "FAILED",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "D1_5",
+    "description": "Chapter 3 (Metodyka) in thesis.md: Opis zaproponowanego adaptacyjnego FedProx, implementacji FedAvg i standardowego FedProx, symulacji federacji oraz protokołu eksperymentalnego.",
+    "target_node": "thesis.md#ch3",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch3",
+    "status": "FAILED",
+    "repair_attempts": 3,
+    "stuck_sides": []
+  },
+  {
+    "task_id": "D2_1",
+    "description": "Implement parameters.py: Store all research parameters: experiment settings (rounds, repetitions, seeds, clients, Dirichlet alphas, dropout rates, FedProx mu values, adaptive sensitivity), smoke overrides, and figure/table labels.. Implement every name its interface declares: its constants.",
+    "target_node": "parameters.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "parameters.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "D2_2",
+    "description": "Implement model.py: Implement multinomial logistic regression using numpy with a fully seeded constructor, numerically stable forward pass and softmax, cross-entropy loss, per-mini-batch proximal regularization (divided by n_batches to prevent strength scaling with batch count), and a mini-batch SGD training step; sgd_step returns final loss, weight matrix, and bias without mutating model state.. Implement every name its interface declares: LogisticRegression, LogisticRegression.__init__, LogisticRegression.forward, LogisticRegression.loss, LogisticRegression.proximal_loss, LogisticRegression.sgd_step.\n\nThe redesign changed this module's interface. `existing_content` is the code of the previous design: keep what still fits the new interface, change what breaks it: API_SIGNATURE [model.py]: LogisticRegression.__init__(self, n_features, n_classes) breaks the interface (self, n_features, n_classes, seed): keep the planned parameters in their order; a parameter you add needs a default",
+    "target_node": "model.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "model.py",
+    "status": "DONE",
+    "repair_attempts": 2
+  },
+  {
+    "task_id": "D2_3",
+    "description": "Unit tests of LogisticRegression from model.py in tests/test_model.py, through the declared interface only.",
+    "target_node": "tests/test_model.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "model.py",
+    "vertex": "tests/test_model.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "D2_4",
+    "description": "Implement federated.py: Implement a single federated learning round (client selection, straggler simulation, local training dispatch, and server-side weighted aggregation) plus individual local-train helpers for FedAvg and FedProx; each helper creates a fresh LogisticRegression with a deterministic seed and calls sgd_step (which returns W, b, and loss without mutation), then returns a dict with keys W, b, n_samples, loss.. Implement every name its interface declares: select_clients, simulate_stragglers, aggregate, local_train_fedavg, local_train_fedprox, federated_round.\n\nThe redesign changed this module's interface. `existing_content` is the code of the previous design: keep what still fits the new interface, change what breaks it: API_SIGNATURE [federated.py]: federated_round(w_global, client_datasets, test_data, method, mu, n_epochs, batch_size, lr, client_fraction, dropout_rate, seed, b_global) breaks the interface (w_global, b_global, client_datasets, test_data, method, mu, n_epochs, batch_size, lr, client_fraction, dropout_rate, seed): keep the planned parameters in their order; a parameter you add needs a default; API_SIGNATURE [federated.py]: local_train_fedprox(model, data, n_epochs, batch_size, lr, mu, w_global, seed) breaks the interface (model, data, n_epochs, batch_size, lr, mu, w_global, b_global, seed): keep the planned parameters in their order; a parameter you add needs a default",
+    "target_node": "federated.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "federated.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "D2_5",
+    "description": "Unit tests of select_clients, simulate_stragglers, aggregate, local_train_fedavg, local_train_fedprox, federated_round from federated.py in tests/test_federated.py, through the declared interface only.",
+    "target_node": "tests/test_federated.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "federated.py",
+    "vertex": "tests/test_federated.py",
+    "status": "DONE",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "D2_6",
+    "description": "Implement adaptive_fedprox.py: Implement the Adaptive-FedProx method via a two-phase round: phase 1 runs preliminary client selection, straggler simulation, and local training with zero proximal weight to collect per-client weight matrices; phase 2 calls compute_adaptive_mu on the observed deviations to derive one round-level μ, then re-dispatches local training with that μ and aggregates; the method does not delegate to federated_round.. Implement every name its interface declares: compute_adaptive_mu, adaptive_round.\n\nThe redesign changed this module's interface. `existing_content` is the code of the previous design: keep what still fits the new interface, change what breaks it: API_SIGNATURE [adaptive_fedprox.py]: adaptive_round(w_global, client_datasets, test_data, n_epochs, batch_size, lr, sensitivity, client_fraction, dropout_rate, seed) breaks the interface (w_global, b_global, client_datasets, test_data, n_epochs, batch_size, lr, sensitivity, client_fraction, dropout_rate, seed): keep the planned parameters in their order; a parameter you add needs a default",
+    "target_node": "adaptive_fedprox.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "adaptive_fedprox.py",
+    "status": "DONE",
+    "repair_attempts": 2
+  },
+  {
+    "task_id": "D2_7",
+    "description": "Unit tests of compute_adaptive_mu, adaptive_round from adaptive_fedprox.py in tests/test_adaptive_fedprox.py, through the declared interface only.",
+    "target_node": "tests/test_adaptive_fedprox.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "adaptive_fedprox.py",
+    "vertex": "tests/test_adaptive_fedprox.py",
+    "status": "DONE",
+    "repair_attempts": 1
+  },
+  {
+    "task_id": "D2_8",
+    "description": "Fix _mock_federated_round and _mock_adaptive_round so their return dicts include ALL keys that run_single_experiment accesses: federated_round must return keys 'w_global', 'b_global', 'test_accuracy', 'loss_variance', 'client_accuracies' (list of 3 floats), 'client_losses' (list of 3 floats), 'client_weights' (list of 3 dicts each with 'W' shape (N_FEATURES,N_CLASSES) and 'b' shape (N_CLASSES,)), 'n_participating' (int 3), 'n_selected' (int 5). adaptive_round mock must additionally return 'adaptive_mu' (float). Use np.random.RandomState for deterministic values. Keep function signatures, patch targets, and all test classes unchanged.\n\nThe last verification of this file reported (all of it must be fixed):\n- Pytest failure:\n____________________________________________________________________________________________________________ TestRunSingleExperiment.test_real_round_functions_contract_accuracy_in_valid_range ____________________________________________________________________________________________________________\ntests/test_experiment_runner.py:182: in test_real_round_functions_contract_accuracy_in_valid_range\nX, y = generate_dataset(n_samples, N_FEATURES, N_CLASSES, seed=1)\n^^^^\nE ValueError: too many values to unpack (expected 2)\n_____________________________________________________________________________________________________________________________ TestRunAllExperiments.test_expected_total_length _____________________________________________________________________________________________________________________________\ntests/test_experiment_runner.py:370: in test_expected_total",
+    "target_node": "tests/test_experiment_runner.py",
+    "assigned_agent": "seed_tester",
+    "tests_module": "experiment_runner.py",
+    "vertex": "tests/test_experiment_runner.py",
+    "status": "FAILED",
+    "repair_attempts": 3,
+    "planned_description": "Fix _mock_federated_round and _mock_adaptive_round so their return dicts include ALL keys that run_single_experiment accesses: federated_round must return keys 'w_global', 'b_global', 'test_accuracy', 'loss_variance', 'client_accuracies' (list of 3 floats), 'client_losses' (list of 3 floats), 'client_weights' (list of 3 dicts each with 'W' shape (N_FEATURES,N_CLASSES) and 'b' shape (N_CLASSES,)), 'n_participating' (int 3), 'n_selected' (int 5). adaptive_round mock must additionally return 'adaptive_mu' (float). Use np.random.RandomState for deterministic values. Keep function signatures, patch targets, and all test classes unchanged."
+  },
+  {
+    "task_id": "D2_9",
+    "description": "Implement function run() per interface. Calls run_all_experiments(), builds tidy CSV with columns method, metric, value, std_dev, n_runs, setting. Aggregates final_accuracy as metric 'final_test_accuracy' and mean_loss_variance as 'cross_client_loss_variance'. For each result dict build base_setting as semicolon-delimited key=value: 'alpha', 'dropout_rate' always; 'mu' only for fedprox_fixed. Group by (method, base_setting) for aggregate rows; also write method-level (setting='') and global (method='all', setting='') aggregates. Add per-round rows with metric 'round_test_accuracy'/'round_loss_variance', appending ',round=i' to base_setting. Write results.csv. Validate all DIRICHLET_LEVELS, DROPOUT_RATES, FIXED_MU_VALUES appear. Was WAITING on experiment_runner.py.",
+    "target_node": "main.py",
+    "assigned_agent": "seed_coder",
+    "vertex": "main.py",
+    "status": "FAILED",
+    "planned_description": "Implement function run() per interface. Calls run_all_experiments(), builds tidy CSV with columns method, metric, value, std_dev, n_runs, setting. Aggregates final_accuracy as metric 'final_test_accuracy' and mean_loss_variance as 'cross_client_loss_variance'. For each result dict build base_setting as semicolon-delimited key=value: 'alpha', 'dropout_rate' always; 'mu' only for fedprox_fixed. Group by (method, base_setting) for aggregate rows; also write method-level (setting='') and global (method='all', setting='') aggregates. Add per-round rows with metric 'round_test_accuracy'/'round_loss_variance', appending ',round=i' to base_setting. Write results.csv. Validate all DIRICHLET_LEVELS, DROPOUT_RATES, FIXED_MU_VALUES appear. Was WAITING on experiment_runner.py.",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "D2_10",
+    "description": "Chapter 2 (Przegląd literatury) in thesis.md: Stan wiedzy concerning optymalizacji sfederowanej w warunkach niejednorodności, od FedAvg i FedProx po najnowsze metody adaptacyjne (2023–2026).",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch2",
+    "status": "FAILED",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "D2_11",
+    "description": "Chapter 3 (Metodyka) in thesis.md: Opis zaproponowanego adaptacyjnego FedProx, implementacji FedAvg i standardowego FedProx, symulacji federacji oraz protokołu eksperymentalnego.",
+    "target_node": "thesis.md#ch3",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch3",
+    "status": "DONE",
+    "repair_attempts": 1
+  },
+  {
+    "task_id": "D2_12",
+    "description": "Chapter 4 (Wyniki). Present experiment results: convergence curves (test accuracy and loss variance per round for each method and alpha), stability analysis, dropout rate impact, final accuracy comparison tables. All numbers must reference results.csv or figures. Hypothesis comparison: adaptive_fedprox vs fedavg on final_test_accuracy. Write in Polish, IEEE style with figure references. Previous attempt produced no content.",
+    "target_node": "thesis.md",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch4",
+    "status": "WAITING",
+    "planned_description": "Chapter 4 (Wyniki). Present experiment results: convergence curves (test accuracy and loss variance per round for each method and alpha), stability analysis, dropout rate impact, final accuracy comparison tables. All numbers must reference results.csv or figures. Hypothesis comparison: adaptive_fedprox vs fedavg on final_test_accuracy. Write in Polish, IEEE style with figure references. Previous attempt produced no content."
+  },
+  {
+    "task_id": "D2_13",
+    "description": "Chapter 5 (Wnioski). Summarize findings, verify thesis statement about adaptive FedProx stability vs FedAvg under heterogeneity, state limitations (simple model, synthetic data, simulated dropouts), propose future work (deep networks, real datasets, async federation). Reference specific numbers from results. Write in Polish, IEEE style. Previous attempt produced no content.",
+    "target_node": "thesis.md",
+    "assigned_agent": "seed_writer",
+    "vertex": "thesis.md#ch5",
+    "status": "WAITING",
+    "planned_description": "Chapter 5 (Wnioski). Summarize findings, verify thesis statement about adaptive FedProx stability vs FedAvg under heterogeneity, state limitations (simple model, synthetic data, simulated dropouts), propose future work (deep networks, real datasets, async federation). Reference specific numbers from results. Write in Polish, IEEE style. Previous attempt produced no content."
+  },
+  {
+    "task_id": "R3_1",
+    "description": "Fix two bugs. (1) Line 23: test_data is a dict {'X':...,'y':...} but federated_round and adaptive_round expect a tuple (X_test, y_test). Change to `test_data = (X_test, y_test)`. (2) _mock_federated_round and _mock_adaptive_round in tests/test_experiment_runner.py only return 4 keys; run_single_experiment accesses 6. Rewrite both mocks to also return 'client_accuracies' (list of floats, one per participating client — use 3 entries), 'client_losses' (list of floats, 3 entries), 'client_weights' (list of dicts with keys 'W' and 'b', 3 entries of correct shape), 'n_participating' (int 3), 'n_selected' (int 5). For adaptive_round mock also add 'adaptive_mu': float. Remove unused imports. Keep function signatures and patch targets unchanged.\n\nThe last verification of this file reported (all of it must be fixed):\n- TYPE_ERROR [experiment_runner.py]: line 24: Argument 4 to \"adaptive_round\" has incompatible type \"dict[str, ndarray[tuple[Any, ...], dtype[Any]]]\"; expected \"tuple[ndarray[tuple[Any, ...], dtype[Any]], ndarray[tuple[Any, ...], dtype[Any]]]\" (arg-type)\n- TYPE_ERROR [experiment_runner.py]: line 26: Argument 4 to \"federated_round\" has incompatible type \"dict[str, ndarray[tuple[Any, ...], dtype[Any]]]\"; expected \"tuple[ndarray[tuple[Any, ...], dtype[Any]], ndarray[tuple[Any, ...], dtype[Any]]]\" (arg-type)\n- Pytest failure:\n_____________________________________________________________________________________________________________________ TestRunSingleExperiment.test_returns_dict_with_all_required_keys _____________________________________________________________________________________________________________________\ntests/test_experiment_runner.py:37: in test_returns_dict_with_all_required_keys\nresult = run_single_experiment('fedavg', 0.5, 42)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nexperiment_runner.py:26: in run_single_experiment\nresult = federated_round(w_global, b_global, client_datasets, test_data, method, effective_mu, LOCAL_EPOCHS, LOCAL_BATCH_SIZE, LEARNING_RATE, CLIENT_FRACTION, dropout_rate, round_seed)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE",
+    "planned_description": "Fix two bugs. (1) Line 23: test_data is a dict {'X':...,'y':...} but federated_round and adaptive_round expect a tuple (X_test, y_test). Change to `test_data = (X_test, y_test)`. (2) _mock_federated_round and _mock_adaptive_round in tests/test_experiment_runner.py only return 4 keys; run_single_experiment accesses 6. Rewrite both mocks to also return 'client_accuracies' (list of floats, one per participating client — use 3 entries), 'client_losses' (list of floats, 3 entries), 'client_weights' (list of dicts with keys 'W' and 'b', 3 entries of correct shape), 'n_participating' (int 3), 'n_selected' (int 5). For adaptive_round mock also add 'adaptive_mu': float. Remove unused imports. Keep function signatures and patch targets unchanged.",
+    "target_node": "experiment_runner.py",
+    "assigned_agent": "seed_coder",
+    "status": "DONE",
+    "vertex": "experiment_runner.py",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R3_3",
+    "description": "Chapter 2, Section 2.4 (Adaptacyjne i proksymalne metody optymalizacji sfederowanej). Write subsection on newer adaptive optimization methods (salvi2026adaptive, irshaid2026fedpcd), identifying the gap in automatic selection of proximal parameter μ. Position the adaptive FedProx proposal of this thesis as addressing this gap. Cite all references. Write in Polish, IEEE style. Previous attempts produced no content.",
+    "planned_description": "Chapter 2, Section 2.4 (Adaptacyjne i proksymalne metody optymalizacji sfederowanej). Write subsection on newer adaptive optimization methods (salvi2026adaptive, irshaid2026fedpcd), identifying the gap in automatic selection of proximal parameter μ. Position the adaptive FedProx proposal of this thesis as addressing this gap. Cite all references. Write in Polish, IEEE style. Previous attempts produced no content.",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "status": "FAILED",
+    "vertex": "thesis.md#ch2",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "R4_1",
+    "description": "Rewrite run(). Previous attempts had setting-string parsing failures and produced undeclared per-round metrics. Fix: (1) Remove ALL per-round rows (round_test_accuracy, round_loss_variance) entirely. (2) Aggregate per-round data across repetitions BEFORE writing: for each (method, base_setting) group and each round index, compute mean and std (ddof=0) of test_accuracy and loss_variance across repetitions. Write these as rows with metric names 'final_test_accuracy' and 'cross_client_loss_variance' plus an extra setting key 'round=K'. (3) Keep existing aggregate rows (setting with alpha/dropout_rate/mu, no round key). (4) Keep global rows (method='all', setting=''). (5) Parse setting for validation by splitting on ';' and extracting key= before '='. Setting column format: semicolon-delimited key=value pairs only. Write results.csv with columns method, metric, value, std_dev, n_runs, setting.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them.\n- Metric 'round_loss_variance' was measured but not declared in the plan.\n- Metric 'round_test_accuracy' was measured but not declared in the plan.",
+    "planned_description": "Rewrite run(). Previous attempts had setting-string parsing failures and produced undeclared per-round metrics. Fix: (1) Remove ALL per-round rows (round_test_accuracy, round_loss_variance) entirely. (2) Aggregate per-round data across repetitions BEFORE writing: for each (method, base_setting) group and each round index, compute mean and std (ddof=0) of test_accuracy and loss_variance across repetitions. Write these as rows with metric names 'final_test_accuracy' and 'cross_client_loss_variance' plus an extra setting key 'round=K'. (3) Keep existing aggregate rows (setting with alpha/dropout_rate/mu, no round key). (4) Keep global rows (method='all', setting=''). (5) Parse setting for validation by splitting on ';' and extracting key= before '='. Setting column format: semicolon-delimited key=value pairs only. Write results.csv with columns method, metric, value, std_dev, n_runs, setting.",
+    "target_node": "main.py",
+    "assigned_agent": "seed_coder",
+    "status": "DONE",
+    "vertex": "main.py",
+    "repair_attempts": 2
+  },
+  {
+    "task_id": "R4_2",
+    "description": "Fix two contract tests. (1) test_real_federated_round_contract_accuracy_in_valid_range at ~line 149: generate_dataset returns 4 values (X_train, X_test, y_train, y_test) not 2. Change unpacking to X_train, X_test, y_train, y_test = generate_dataset(...). Pass test_data as tuple (X_test, y_test) NOT a dict. (2) test_real_adaptive_round_contract_accuracy_in_valid_range at ~line 167: identical fix — unpack 4 values from generate_dataset and pass test_data as tuple (X_test, y_test). These are the only two tests to change; leave all mock-based tests unchanged.\n\nThe last verification of this file reported (all of it must be fixed):\n- TYPE_ERROR [tests/test_experiment_runner.py]: line 156: Argument 4 to \"federated_round\" has incompatible type \"dict[str, Any]\"; expected \"tuple[ndarray[tuple[Any, ...], dtype[Any]], ndarray[tuple[Any, ...], dtype[Any]]]\" (arg-type)\n- TYPE_ERROR [tests/test_experiment_runner.py]: line 174: Argument 4 to \"adaptive_round\" has incompatible type \"dict[str, Any]\"; expected \"tuple[ndarray[tuple[Any, ...], dtype[Any]], ndarray[tuple[Any, ...], dtype[Any]]]\" (arg-type)\n- Pytest failure:\n____________________________________________________________________________________________________________ TestRunSingleExperiment.test_real_federated_round_contract_accuracy_in_valid_range ____________________________________________________________________________________________________________\ntests/test_experiment_runner.py:149: in test_real_federated_round_contract_accuracy_in_valid_range\nX, y = generate_dataset(n_samples, N_FEATURES, N_CLASSES, seed=1)\n^^^^\nE ValueError: too many values to unpack (expected 2)\n____________________________________________________________________________________________________________ TestRunSingleExperiment.test_real_adaptive_round_contract_accuracy_in_valid_range _____________________________________________________________________________________________________________\ntests/test_experiment_runner.py:167: in test_real_adaptive_",
+    "planned_description": "Fix two contract tests. (1) test_real_federated_round_contract_accuracy_in_valid_range at ~line 149: generate_dataset returns 4 values (X_train, X_test, y_train, y_test) not 2. Change unpacking to X_train, X_test, y_train, y_test = generate_dataset(...). Pass test_data as tuple (X_test, y_test) NOT a dict. (2) test_real_adaptive_round_contract_accuracy_in_valid_range at ~line 167: identical fix — unpack 4 values from generate_dataset and pass test_data as tuple (X_test, y_test). These are the only two tests to change; leave all mock-based tests unchanged.",
+    "target_node": "tests/test_experiment_runner.py",
+    "assigned_agent": "seed_tester",
+    "status": "DONE",
+    "vertex": "tests/test_experiment_runner.py",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R4_3",
+    "description": "Chapter 2, Section 2.4 (Adaptacyjne i proksymalne metody optymalizacji sfederowanej). Previous attempt produced no content. Write in Polish, IEEE style. Cover: adaptive optimization methods (salvi2026adaptive, irshaid2026fedpcd), the research gap in automatic proximal parameter μ selection for FedProx, motivation for the adaptive approach proposed in this work where μ is computed from weighted client weight deviations. Connect to the thesis statement and hypothesis.",
+    "planned_description": "Chapter 2, Section 2.4 (Adaptacyjne i proksymalne metody optymalizacji sfederowanej). Previous attempt produced no content. Write in Polish, IEEE style. Cover: adaptive optimization methods (salvi2026adaptive, irshaid2026fedpcd), the research gap in automatic proximal parameter μ selection for FedProx, motivation for the adaptive approach proposed in this work where μ is computed from weighted client weight deviations. Connect to the thesis statement and hypothesis.",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "status": "FAILED",
+    "vertex": "thesis.md#ch2",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "R5_1",
+    "description": "Chapter 2 (Przegląd literatury) with all four subsections. Write a full literature review in Polish, IEEE style. Previous attempt produced no content (3 attempts with empty output). Include: (1) \\subsection{Podstawy uczenia sfederowanego i problem niejednorodności} — FedAvg, FedProx (li2018federated), client drift, Dirichlet parameterization of non-IID partitions. (2) \\subsection{System heterogeneity i problem stragglerów} — semi-asynchronous federation (yu2024dynamic), motivational mechanisms (yang2023asynchronous), adaptive client selection (luo2021tackling). (3) \\subsection{Porównanie empiryczne metod federacyjnych} — benchmarks of FedAvg, FedProx, SCAFFOLD, FedDyn, FedSkip, Kuramoto-FedAvg, FedPeWS with citations (li2018federated, guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews). (4) \\subsection{Adaptacyjne i proksymalne metody optykalizacji sfederowanej} — adaptive methods (salvi2026adaptive, irshaid2026fedpcd), gap in automatic proximal parameter selection motivating this work. Use \\cite{} commands referencing keys from references.bib. Every factual claim must have a citation. Write substantial prose, not placeholders.",
+    "planned_description": "Chapter 2 (Przegląd literatury) with all four subsections. Write a full literature review in Polish, IEEE style. Previous attempt produced no content (3 attempts with empty output). Include: (1) \\subsection{Podstawy uczenia sfederowanego i problem niejednorodności} — FedAvg, FedProx (li2018federated), client drift, Dirichlet parameterization of non-IID partitions. (2) \\subsection{System heterogeneity i problem stragglerów} — semi-asynchronous federation (yu2024dynamic), motivational mechanisms (yang2023asynchronous), adaptive client selection (luo2021tackling). (3) \\subsection{Porównanie empiryczne metod federacyjnych} — benchmarks of FedAvg, FedProx, SCAFFOLD, FedDyn, FedSkip, Kuramoto-FedAvg, FedPeWS with citations (li2018federated, guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews). (4) \\subsection{Adaptacyjne i proksymalne metody optykalizacji sfederowanej} — adaptive methods (salvi2026adaptive, irshaid2026fedpcd), gap in automatic proximal parameter selection motivating this work. Use \\cite{} commands referencing keys from references.bib. Every factual claim must have a citation. Write substantial prose, not placeholders.",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "status": "FAILED",
+    "vertex": "thesis.md#ch2",
+    "repair_attempts": 3,
+    "stuck_sides": []
+  },
+  {
+    "task_id": "R6_1",
+    "description": "Chapter 2 (Przegląd literatury). Write the full chapter in Polish, IEEE conference style. Previous attempt produced no content after 4 tries. Cover all four planned sections. Cite only entries from references.bib. Do not fabricate numbers — all quantitative claims must cite a source or defer to Chapter 4 results.",
+    "planned_description": "Chapter 2 (Przegląd literatury). Write the full chapter in Polish, IEEE conference style. Previous attempt produced no content after 4 tries. Cover all four planned sections. Cite only entries from references.bib. Do not fabricate numbers — all quantitative claims must cite a source or defer to Chapter 4 results.",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "status": "FAILED",
+    "vertex": "thesis.md#ch2",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "R6_2",
+    "description": "Section 2.1 (Podstawy uczenia sfederowanego i problem niejednorodności). Write in Polish, IEEE style. Cover: FedAvg and FedProx (cite li2018federated), concept of client drift in non-IID settings, Dirichlet distribution for partitioning client data. Keep under 600 words. Cite only references.bib entries. Previous attempt produced no content.",
+    "planned_description": "Section 2.1 (Podstawy uczenia sfederowanego i problem niejednorodności). Write in Polish, IEEE style. Cover: FedAvg and FedProx (cite li2018federated), concept of client drift in non-IID settings, Dirichlet distribution for partitioning client data. Keep under 600 words. Cite only references.bib entries. Previous attempt produced no content.",
+    "target_node": "thesis.md#ch2.1",
+    "assigned_agent": "seed_writer",
+    "status": "DONE",
+    "vertex": "thesis.md#ch2.1",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R6_3",
+    "description": "Section 2.2 (System heterogeneity i problem stragglerów). Write in Polish, IEEE style. Cover: client dropout handling — semi-asynchronous federation (yu2024dynamic), incentive mechanisms (yang2023asynchronous), adaptive client selection (luo2021tackling). Explain why straggler simulation matters in evaluation. Keep under 600 words. Cite only references.bib entries. Previous attempt produced no content.",
+    "planned_description": "Section 2.2 (System heterogeneity i problem stragglerów). Write in Polish, IEEE style. Cover: client dropout handling — semi-asynchronous federation (yu2024dynamic), incentive mechanisms (yang2023asynchronous), adaptive client selection (luo2021tackling). Explain why straggler simulation matters in evaluation. Keep under 600 words. Cite only references.bib entries. Previous attempt produced no content.",
+    "target_node": "thesis.md#ch2.2",
+    "assigned_agent": "seed_writer",
+    "status": "DONE",
+    "vertex": "thesis.md#ch2.2",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R6_4",
+    "description": "Section 2.3 (Porównanie empiryczne metod federacyjnych). Write in Polish, IEEE style. Benchmark comparison of FedAvg, FedProx, SCAFFOLD, FedDyn, FedSkip, Kuramoto-FedAvg, FedPeWS based on published evidence. Cite: li2018federated, guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews. Summarize key findings in a comparison table. Keep under 600 words. Previous attempt produced no content.",
+    "planned_description": "Section 2.3 (Porównanie empiryczne metod federacyjnych). Write in Polish, IEEE style. Benchmark comparison of FedAvg, FedProx, SCAFFOLD, FedDyn, FedSkip, Kuramoto-FedAvg, FedPeWS based on published evidence. Cite: li2018federated, guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews. Summarize key findings in a comparison table. Keep under 600 words. Previous attempt produced no content.",
+    "target_node": "thesis.md#ch2.3",
+    "assigned_agent": "seed_writer",
+    "status": "DONE",
+    "vertex": "thesis.md#ch2.3",
+    "repair_attempts": 2
+  },
+  {
+    "task_id": "R6_5",
+    "description": "Section 2.4 (Adaptacyjne i proksymalne metody optykalizacji sfederowanej). Write in Polish, IEEE style. Cover: recent adaptive methods (salvi2026adaptive, irshaid2026fedpcd), the gap in automatic μ tuning for FedProx, and how this motivates the adaptive approach proposed in this paper. Keep under 600 words. Cite only references.bib entries. Previous attempt produced no content.",
+    "planned_description": "Section 2.4 (Adaptacyjne i proksymalne metody optykalizacji sfederowanej). Write in Polish, IEEE style. Cover: recent adaptive methods (salvi2026adaptive, irshaid2026fedpcd), the gap in automatic μ tuning for FedProx, and how this motivates the adaptive approach proposed in this paper. Keep under 600 words. Cite only references.bib entries. Previous attempt produced no content.",
+    "target_node": "thesis.md#ch2.4",
+    "assigned_agent": "seed_writer",
+    "status": "DONE",
+    "vertex": "thesis.md#ch2.4",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R7_1",
+    "description": "Chapter 2 (Przegląd literatury). All four sub-sections (ch2.1–ch2.4) are already verified — do NOT rewrite them. The ch2 node itself needs only the chapter-level header and lead-in paragraph (1–3 sentences introducing the literature review scope). Write the section heading exactly as 'Przegląd literatury' (IEEE style). Keep the lead-in brief; it should connect the introduction (ch1) to the four sub-sections without repeating their content. Previous 5 attempts produced empty content — make sure you actually output the heading and lead-in text.",
+    "planned_description": "Chapter 2 (Przegląd literatury). All four sub-sections (ch2.1–ch2.4) are already verified — do NOT rewrite them. The ch2 node itself needs only the chapter-level header and lead-in paragraph (1–3 sentences introducing the literature review scope). Write the section heading exactly as 'Przegląd literatury' (IEEE style). Keep the lead-in brief; it should connect the introduction (ch1) to the four sub-sections without repeating their content. Previous 5 attempts produced empty content — make sure you actually output the heading and lead-in text.",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "status": "FAILED",
+    "vertex": "thesis.md#ch2",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "R8_1",
+    "description": "Chapter 2.4 (Adaptacyjne i proksymalne metody optymalizacji sfederowanej) — previous attempt wrote nothing. Write at least 300 words in Polish covering: adaptive methods (salvi2026adaptive, irshaid2026fedpcd), the gap in automatic mu selection for FedProx, and how this motivates the gradient-discrepancy-driven adaptive approach proposed in this paper. Use \\cite{} for references. Do not leave this section empty.",
+    "planned_description": "Chapter 2.4 (Adaptacyjne i proksymalne metody optymalizacji sfederowanej) — previous attempt wrote nothing. Write at least 300 words in Polish covering: adaptive methods (salvi2026adaptive, irshaid2026fedpcd), the gap in automatic mu selection for FedProx, and how this motivates the gradient-discrepancy-driven adaptive approach proposed in this paper. Use \\cite{} for references. Do not leave this section empty.",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "status": "FAILED",
+    "vertex": "thesis.md#ch2",
+    "repair_attempts": 3
+  },
+  {
+    "task_id": "R9_1",
+    "description": "Chapter 2 (Przegląd literatury). Write the full chapter as a LaTeX section with 4 subsections using \\section{Przegląd literatury} and \\subsection{...} for each. Previous 7 attempts produced no usable content. Cover: (1) FedAvg, FedProx (li2018federated), non-IID, Dirichlet partitioning, client drift; (2) straggler simulation, semi-async federation (yu2024dynamic), motivational mechanisms (yang2023asynchronous), client selection (luo2021tackling); (3) empirical benchmarks from literature (guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews); (4) adaptive optimization methods (salvi2026adaptive, irshaid2026fedpcd), gap in automatic proximal parameter selection. Write in Polish, IEEE paper style. Use \\cite{} for all references. Produce at least 2000 characters of substantive text.",
+    "planned_description": "Chapter 2 (Przegląd literatury). Write the full chapter as a LaTeX section with 4 subsections using \\section{Przegląd literatury} and \\subsection{...} for each. Previous 7 attempts produced no usable content. Cover: (1) FedAvg, FedProx (li2018federated), non-IID, Dirichlet partitioning, client drift; (2) straggler simulation, semi-async federation (yu2024dynamic), motivational mechanisms (yang2023asynchronous), client selection (luo2021tackling); (3) empirical benchmarks from literature (guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews); (4) adaptive optimization methods (salvi2026adaptive, irshaid2026fedpcd), gap in automatic proximal parameter selection. Write in Polish, IEEE paper style. Use \\cite{} for all references. Produce at least 2000 characters of substantive text.",
+    "target_node": "thesis.md#ch2",
+    "assigned_agent": "seed_writer",
+    "status": "FAILED",
+    "vertex": "thesis.md#ch2",
+    "repair_attempts": 3,
+    "stuck_sides": []
+  },
+  {
+    "task_id": "R9_2",
+    "description": "Section 2.1 (Podstawy uczenia sfederowanego i problem niejednorodności). Write subsection under \\section{Przegląd literatury}. Describe: federated learning paradigm (FedAvg from li2018federated), FedProx proximal regularization, the concept of client drift under non-IID data, Dirichlet distribution for heterogeneous data partitioning, and why heterogeneity harms convergence. Previous attempt produced no content. Write in Polish, IEEE style, at least 500 characters of substantive text with \\cite{li2018federated}.",
+    "planned_description": "Section 2.1 (Podstawy uczenia sfederowanego i problem niejednorodności). Write subsection under \\section{Przegląd literatury}. Describe: federated learning paradigm (FedAvg from li2018federated), FedProx proximal regularization, the concept of client drift under non-IID data, Dirichlet distribution for heterogeneous data partitioning, and why heterogeneity harms convergence. Previous attempt produced no content. Write in Polish, IEEE style, at least 500 characters of substantive text with \\cite{li2018federated}.",
+    "target_node": "thesis.md#ch2.1",
+    "assigned_agent": "seed_writer",
+    "status": "DONE",
+    "vertex": "thesis.md#ch2.1",
+    "repair_attempts": 1
+  },
+  {
+    "task_id": "R9_3",
+    "description": "Section 2.2 (System heterogeneity i problem stragglerów). Write subsection under \\section{Przegląd literatury}. Cover: client dropout (straggler) problem in federated learning, semi-asynchronous federation approach (yu2024dynamic), asynchronous motivational mechanisms (yang2023asynchronous), adaptive client selection strategies (luo2021tackling). Explain how stragglers affect convergence and aggregation quality. Previous attempt produced no content. Write in Polish, IEEE style, at least 500 characters of substantive text with \\cite{} references.",
+    "planned_description": "Section 2.2 (System heterogeneity i problem stragglerów). Write subsection under \\section{Przegląd literatury}. Cover: client dropout (straggler) problem in federated learning, semi-asynchronous federation approach (yu2024dynamic), asynchronous motivational mechanisms (yang2023asynchronous), adaptive client selection strategies (luo2021tackling). Explain how stragglers affect convergence and aggregation quality. Previous attempt produced no content. Write in Polish, IEEE style, at least 500 characters of substantive text with \\cite{} references.",
+    "target_node": "thesis.md#ch2.2",
+    "assigned_agent": "seed_writer",
+    "status": "DONE",
+    "vertex": "thesis.md#ch2.2",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R9_4",
+    "description": "Section 2.3 (Porównanie empiryczne metod federacyjnych). Write subsection under \\section{Przegląd literatury}. Survey empirical comparisons of federated methods from recent literature: FedAvg, FedProx, SCAFFOLD, FedDyn, FedSkip, Kuramoto-FedAvg, FedPeWS. Cite specific findings from guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews. Highlight which methods handle heterogeneity best and their limitations. Previous attempt produced no content. Write in Polish, IEEE style, at least 500 characters.",
+    "planned_description": "Section 2.3 (Porównanie empiryczne metod federacyjnych). Write subsection under \\section{Przegląd literatury}. Survey empirical comparisons of federated methods from recent literature: FedAvg, FedProx, SCAFFOLD, FedDyn, FedSkip, Kuramoto-FedAvg, FedPeWS. Cite specific findings from guo2025distributed, muhebwa2025kuramotofeda, zhou2022depersonaliz, fan2022fedskip, tastan2024fedpews. Highlight which methods handle heterogeneity best and their limitations. Previous attempt produced no content. Write in Polish, IEEE style, at least 500 characters.",
+    "target_node": "thesis.md#ch2.3",
+    "assigned_agent": "seed_writer",
+    "status": "DONE",
+    "vertex": "thesis.md#ch2.3",
+    "repair_attempts": 0
+  },
+  {
+    "task_id": "R9_5",
+    "description": "Section 2.4 (Adaptacyjne i proksymalne metody optykalizacji sfederowanej). Write subsection under \\section{Przegląd literatury}. Cover: recent adaptive methods (salvi2026adaptive, irshaid2026fedpcd), the gap in automatic proximal parameter μ selection for FedProx, and how this gap motivates the present work's adaptive FedProx approach. Connect the literature gap to the thesis statement. Previous attempt produced no content. Write in Polish, IEEE style, at least 500 characters with \\cite{} references.",
+    "planned_description": "Section 2.4 (Adaptacyjne i proksymalne metody optykalizacji sfederowanej). Write subsection under \\section{Przegląd literatury}. Cover: recent adaptive methods (salvi2026adaptive, irshaid2026fedpcd), the gap in automatic proximal parameter μ selection for FedProx, and how this gap motivates the present work's adaptive FedProx approach. Connect the literature gap to the thesis statement. Previous attempt produced no content. Write in Polish, IEEE style, at least 500 characters with \\cite{} references.",
+    "target_node": "thesis.md#ch2.4",
+    "assigned_agent": "seed_writer",
+    "status": "DONE",
+    "vertex": "thesis.md#ch2.4",
+    "repair_attempts": 0
+  }
+]

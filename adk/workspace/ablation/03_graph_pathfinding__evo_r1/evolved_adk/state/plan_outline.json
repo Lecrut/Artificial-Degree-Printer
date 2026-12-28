@@ -1,0 +1,205 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Hold all research parameters: grid sizes, obstacle densities, WA* weight levels, number of repetitions, seeds, smoke overrides, and display labels for metrics and methods.",
+      "depends_on": [],
+      "provides": [
+        "GRID_SIZE_LEVELS",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "N_REPEATS",
+        "SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "METRICS"
+      ]
+    },
+    {
+      "file": "heuristic.py",
+      "purpose": "Provide the octile distance heuristic function h_oct(dx, dy) used to estimate the cost from a node to the goal on an 8-connected grid.",
+      "depends_on": [],
+      "provides": [
+        "octile_distance(dx, dy) -> float"
+      ]
+    },
+    {
+      "file": "weighted_astar.py",
+      "purpose": "Implement Weighted A* search on an obstacle grid with octile heuristic and configurable weight w, returning path, path cost, and number of expanded nodes.",
+      "depends_on": [
+        "heuristic.py"
+      ],
+      "provides": [
+        "WeightedAStar",
+        "WeightedAStar.__init__(grid, weight)",
+        "WeightedAStar.search(start, goal) -> tuple"
+      ]
+    },
+    {
+      "file": "experiment_runner.py",
+      "purpose": "Generate grids with the author's core module, run both Dijkstra and Weighted A* on each grid-weight-density-size combination across all repetitions and seeds, aggregate metrics, and write results.csv.",
+      "depends_on": [
+        "core.py",
+        "config.py",
+        "weighted_astar.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv and produce bar and line plots showing expansion ratio and cost ratio as functions of weight, grid density, and grid size.",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment_runner.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+    "thesis_statement": "Tezą jest, że ważony algorytm A* z metryką oktylową przy umiarkowanej wadze (1.2–1.5) rozwija znacznie mniej węzłów niż algorytm Dijkstry (redukcja o ponad 50%) przy jednoczesnym inflacji kosztu ścieżki poniżej 5%, a kompromis między skutecznością a optymalnością zależy od gęstości przeszkód.",
+    "baseline_comparison": "Algorytm Dijkstry zaimplementowany w istniejącym module core.py, uruchamiany na tych samych siatkach i parach punktów start–meta co ważony A*, z porównaniem liczby rozwiniętych węzłów i kosztu znalezionej ścieżki.",
+    "baseline_source": "ananikian2026upath",
+    "parameters": "parameters.py",
+    "metrics": [
+      "expansion_ratio",
+      "cost_ratio"
+    ],
+    "hypothesis": {
+      "method": "weighted_astar",
+      "baseline": "dijkstra",
+      "metric": "expansion_ratio",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Prezentacja problemu wyszukiwania ścieżek na siatkach, sformułowanie tezy i celów artykułu, zakres badań, definicje terminologiczne i struktura artykułu.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja problemu",
+            "focus": "Znaczenie wyszukiwania ścieżek w informatyce, zastosowania na siatkach 8-połączonych w robotyce, grach i planowaniu tras, koszt jednostkowy ruchów prostych i po przekątnej."
+          },
+          {
+            "title": "Definicje i terminologia",
+            "focus": "Precyzyjne definicje: siatka z przeszkodami, węzeł, ścieżka, koszt ścieżki, heurystyka dopuszczalna i spójna, metryka oktylowa — terminy używane konsekwentnie w całym artykule."
+          },
+          {
+            "title": "Cel, teza i zakres badań",
+            "focus": "Sformułowanie tezy o kompromisie wagi WA* (redukcja rozwinięć >50% przy inflacji kosztu <5%), cel eksperymentu, zakres (rozmiary siatek 32–128, gęstości 0.1–0.5, wagi 1.0–10.0)."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd sekcji artykułu: przegląd literatury, metodyka, wyniki, wnioski — mapowanie sekcji na kolejne rozdziały."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy na temat algorytmów wyszukiwania heurystycznego na siatkach, w tym klasyka (Dijkstra, A*), ważony A*, uczone heurystyki i ich ograniczenia.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytm Dijkstry i A* na siatkach",
+            "focus": "Podstawy algorytmów: kolejka priorytetowa, funkcja f(n) = g(n) + h(n), metryka oktylowa jako heurystyka dopuszczalna i spójna, złożoność czasowa O(E log V) na siatkach."
+          },
+          {
+            "title": "Ważony A* (Weighted A*)",
+            "focus": "Modyfikacja f(n) = g(n) + w·h(n), utrata gwarancji optymalności, górna granica suboptymalności (1+w)·C*, wyniki WA* z w=2,5,10 w literaturze (UPath, TransPath) jako punkt odniesienia."
+          },
+          {
+            "title": "Uczone heurystyki (TransPath, UPath)",
+            "focus": "Podejścia uczenia sieciowego do przewidywania koszt-do-celu: TransPath (transformer + korekta), UPath (uniwersalny predyktor korekcji), SLOPE (przycinanie) — osiągnięte redukcje rozwinięć i koszty."
+          },
+          {
+            "title": "Ograniczenia istniejących podejść",
+            "focus": "Wymóg treningu GPU, słaba generalizacja poza rozkładem treningowym, brak systematycznej analizy kompromisu waga–optymalność dla WA* — luka badawcza którą wypełnia niniejsza praca."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badań",
+        "focus": "Opis implementacji modułowej, generatora siatek, algorytmów WA* i Dijkstry, definicji metryk oraz pełnego protokołu eksperymentalnego.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Architektura modułów i implementacja algorytmów",
+            "focus": "Podział na moduły (parameters, heuristic, weighted_astar, experiment_runner), implementacja WA* z heurystyką oktylową, istniejący generator siatek i Dijkstra z core.py."
+          },
+          {
+            "title": "Generator siatek i parametry eksperymentu",
+            "focus": "Losowe siatki z zadanym rozmiarem i gęstością przeszkód, wybór rozmiarów {32,64,128}, gęstości {0.1,0.3,0.5}, wag {1.0,1.2,1.5,2.0,3.0,5.0,10.0}, liczba powtórzeń i ziaren losowości."
+          },
+          {
+            "title": "Definicja metryk i kryteriów oceny",
+            "focus": "Expansion Ratio = rozwinięcia(WA*) / rozwinięcia(Dijkstra), Cost Ratio = koszt(WA*) / koszt(Dijkstra), kryterium sukcesu (redukcja >50% rozwinięć, inflacja <5%), agregacja ze standardową deviacją."
+          },
+          {
+            "title": "Implementacja ważonego A* z heurystyką oktylową",
+            "focus": "Szczegóły algorytmu WA*: wzór heurystyki oktylowej, kolejka priorytetowa, obsługa węzłów z przeszkodami, rekonstrukcja ścieżki, zwracane metryki (ścieżka, koszt, liczba rozwinięć)."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki badań eksperymentalnych",
+        "focus": "Prezentacja i analiza wyników liczby rozwinięć i kosztu ścieżki w zależności od wagi, gęstości i rozmiaru siatki, z analizą statystyczną i porównaniem z literaturą.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wpływ wagi na liczbę rozwinięć węzłów",
+            "focus": "Wykresy i analiza redukcji rozwinięć WA* względem Dijkstry dla różnych wag i gęstości, identyfikacja punktu nasycenia redukcji."
+          },
+          {
+            "title": "Wpływ wagi na koszt ścieżki i kompromis",
+            "focus": "Analiza inflacji kosztu jako funkcji wagi, wyznaczenie optymalnego przedziału wag (1.2–1.5) dla zadanej gęstości przy kryterium <5%."
+          },
+          {
+            "title": "Wpływ rozmiaru siatki na wyniki",
+            "focus": "Czy proporcje redukcji rozwinięć i inflacji kosztu są stabilne na siatkach 32×32, 64×64 i 128×128, czy większe siatki wzmacniają lub słabią efekt."
+          },
+          {
+            "title": "Analiza statystyczna powtarzalności",
+            "focus": "Standardowa dewiacja i rozkład wyników po powtórzeniach i ziarnach, testowanie stabilności kompromisu przy różnych gęstościach, wykresy pudełkowe lub z pasmem niepewności."
+          },
+          {
+            "title": "Porównanie z wynikami literatury",
+            "focus": "Zestawienie uzyskanych redukcji rozwinięć i inflacji kosztu z danymi UPath (WA* w=10: 45% rozwinięć, 109% kosztu) i TransPath — pozycjonowanie wyników WA* jako baseline-u."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Konfrontacja wyników z tezą, ograniczenia badania, implikacje praktyczne i kierunki dalszych prac.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Potwierdzenie tezy i ograniczenia",
+            "focus": "Czy WA* z umiarkowaną wagą (1.2–1.5) spełnia kryterium (>50% redukcji, <5% inflacji), ograniczenia: losowe siatki bez struktury, rozmiar do 128, czas eksperymentu."
+          },
+          {
+            "title": "Wpływ na praktyczne zastosowania",
+            "focus": "Zastosowanie wyników w robotyce, planowaniu tras w grach i systemach nawigacyjnych — kiedy WA* z umiarkowaną wagą jest wystarczający, a kiedy potrzebna jest pełna optymalność."
+          },
+          {
+            "title": "Ograniczenia metodologiczne",
+            "focus": "Jednorodność generatora siatek (brak struktur: korytarzy, labiryntów), brak porównania z uczoną heurystyką, brak pomiaru czasu ściany, rozmiar badanych siatek."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Uczone heurystyki (TransPath, UPath) jako rozszerzenie, siatki dynamiczne i strukturalne, algorytmy dwukierunkowe, implementacja równoległa, eksperymenty na mapach mapach z rzeczywistych danych."
+          }
+        ]
+      }
+    ]
+  }
+}

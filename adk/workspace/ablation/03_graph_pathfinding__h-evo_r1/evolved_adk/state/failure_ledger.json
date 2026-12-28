@@ -1,0 +1,216 @@
+{
+  "failures": [
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"run:TypeError\", \"occurrences\": 2, \"tasks\": [\"R1_1\", \"T5\"], \"examples\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 55, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/ablation/_evolved_adk_state/03_graph_pathfinding__h-evo_r1/workspace/experiment_runner.py\\\", line 64, in run_experiment\\n    seeds = list(SEEDS)\\nTypeError: 'int' object is not iterable\", \"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 55, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/ablation/_evolved_adk_state/03_graph_pathfinding__h-evo_r1/workspace/experiment_runner.py\\\", line 62, in run_experiment\\n    seeds = list(SEEDS)\\nTypeError: 'int' object is not iterable\"], \"roles\": {\"T5\": \"experiment\", \"R1_1\": \"experiment\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 0}, \"figures\": {\"first_try\": 0, \"after_repair\": 1, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 2}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"experiment_runner.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"Traceback (most recent call last):\\n  File \\\"<string>\\\", line 55, in <module>\\n    fn()\\n    ~~^^\\n  File \\\"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/adk/workspace/ablation/_evolved_adk_state/03_graph_pathfinding__h-evo_r1/workspace/experiment_runner.py\\\", line 62, in run_experiment\\n    seeds = list(SEEDS)\\nTypeError: 'int' object is not iterable\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 6, \"cycle_index\": 12, \"task_id\": \"R1_1\", \"target_node\": \"experiment_runner.py\"}",
+      "injected_rule": "When you iterate over or convert to a sequence a value read from the parameters module or specification (such as a list of seeds, levels, sizes or any declared constant), verify from its annotation and docstring that it is actually iterable; a parameter whose annotation is int or float represents a single value (e.g. a count or a seed number) and must not be passed to list(), tuple(), or a for-loop — wrap it with range() or handle it as a scalar, because a declared type annotation is the only reliable source of a constant's shape."
+    },
+    {
+      "agent": "seed_coder",
+      "context": "{\"pattern\": {\"category\": \"audit:metric_mismatch\", \"occurrences\": 2, \"tasks\": [\"D2_1\", \"T4\"], \"examples\": [\"CODE_AUDIT metric_mismatch [figures.py > _plot_aggregate]: Line `sub = sub[sub[\\\"value\\\"] != 0]` silently removes legitimate zero results (e.g., 0 nodes expanded for a trivial path, 0 path cost) from all aggregate bar charts, causing the plotted means to be computed over a biased subset rather than all recorded runs. Fix: Remove the `!= 0` filter so that all recorded values are included in the bar c\", \"CODE_AUDIT metric_mismatch [experiment_runner.py > run_experiment]: When dijkstra_cost is less than _SUBOPTIMALITY_EPS (e.g. zero), the suboptimality_ratio is set to 1.0 instead of being excluded from aggregation. This injects artificial 1.0 values into the suboptimality_ratio mean and std_dev, inflating n_runs and biasing the reported metric, rather than skipping that repetition as the planned be\"], \"roles\": {\"T4\": \"figures\", \"D2_1\": \"experiment\"}, \"role_record\": {\"module\": {\"first_try\": 1, \"after_repair\": 1, \"failed\": 0}, \"figures\": {\"first_try\": 0, \"after_repair\": 2, \"failed\": 0}, \"experiment\": {\"first_try\": 0, \"after_repair\": 0, \"failed\": 6}}}, \"validation_report\": {\"status\": \"FAIL\", \"failed_file\": \"experiment_runner.py\", \"failed_agent\": \"seed_coder\", \"issues\": [\"CODE_AUDIT metric_mismatch [experiment_runner.py > run_experiment]: When dijkstra_cost is less than _SUBOPTIMALITY_EPS (e.g. zero), the suboptimality_ratio is set to 1.0 instead of being excluded from aggregation. This injects artificial 1.0 values into the suboptimality_ratio mean and std_dev, inflating n_runs and biasing the reported metric, rather than skipping that repetition as the planned behavior ('excluded from all metrics for that triple') implies. Fix: Skip (continue) the weighted A* repetitions where dijkstra_cost is below _SUBOPTIMALITY_EPS instead of assigning a fallback ratio of 1.0, so these degenerate cases do not pollute the aggregate statistics. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\", \"CODE_AUDIT setting_outside_parameters [experiment_runner.py > run_experiment]: The seed list is generated as range(42, 42 + N_REPS) using the hardcoded local constant _SEED_START = 42, while the imported SEEDS parameter from params.py (listed in unread_parameters) is never used, so the experiment ignores the configured seed setting. Fix: Read the seed start or seed list from the SEEDS parameter in params.py (or whichever parameter is intended to configure seeds) instead of the hardcoded _SEED_START constant. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\"]}, \"failed_agent\": \"seed_coder\", \"agent_failure_count\": 21, \"cycle_index\": 28, \"task_id\": \"D2_1\", \"target_node\": \"experiment_runner.py\"}",
+      "injected_rule": "When a metric can become degenerate or undefined for a particular run (e.g., a denominator near zero, a zero-value case), skip that run entirely from the aggregation rather than substituting a fallback value, because an injected constant pollutes the mean, standard deviation and run count just as silently as a filtered-out zero — the planned behaviour governs degenerate cases and a convenience substitute overrides it."
+    }
+  ],
+  "category_log": [
+    {
+      "cycle": 1,
+      "agent": "plan_outline",
+      "category": "critic",
+      "task_id": "outline:0"
+    },
+    {
+      "cycle": 1,
+      "agent": "seed_coder",
+      "category": "audit:not_the_planned_method",
+      "task_id": "T2"
+    },
+    {
+      "cycle": 2,
+      "agent": "seed_tester",
+      "category": "harness",
+      "task_id": "T3"
+    },
+    {
+      "cycle": 3,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "T4"
+    },
+    {
+      "cycle": 4,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 5,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 6,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "T5"
+    },
+    {
+      "cycle": 7,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T6"
+    },
+    {
+      "cycle": 8,
+      "agent": "seed_writer",
+      "category": "harness",
+      "task_id": "T7"
+    },
+    {
+      "cycle": 9,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 10,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 11,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "T8"
+    },
+    {
+      "cycle": 12,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 13,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 14,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R1_1"
+    },
+    {
+      "cycle": 15,
+      "agent": "seed_writer",
+      "category": "generic",
+      "task_id": "R1_2"
+    },
+    {
+      "cycle": 16,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 17,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 18,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R2_1"
+    },
+    {
+      "cycle": 19,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "D1_1"
+    },
+    {
+      "cycle": 20,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 21,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 22,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "R3_1"
+    },
+    {
+      "cycle": 23,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 24,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 25,
+      "agent": "seed_coder",
+      "category": "run:ValueError",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 26,
+      "agent": "seed_coder",
+      "category": "run:AttributeError",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 27,
+      "agent": "seed_coder",
+      "category": "run:IndexError",
+      "task_id": "R4_1"
+    },
+    {
+      "cycle": 28,
+      "agent": "seed_coder",
+      "category": "audit:metric_mismatch",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 29,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "D2_1"
+    },
+    {
+      "cycle": 30,
+      "agent": "seed_coder",
+      "category": "run:TypeError",
+      "task_id": "D2_1"
+    }
+  ],
+  "rules": [
+    {
+      "agent": "seed_coder",
+      "rule": "When you iterate over or convert to a sequence a value read from the parameters module or specification (such as a list of seeds, levels, sizes or any declared constant), verify from its annotation and docstring that it is actually iterable; a parameter whose annotation is int or float represents a single value (e.g. a count or a seed number) and must not be passed to list(), tuple(), or a for-loop — wrap it with range() or handle it as a scalar, because a declared type annotation is the only reliable source of a constant's shape.",
+      "category": "run:TypeError",
+      "cycle": 12
+    },
+    {
+      "agent": "seed_coder",
+      "rule": "When a metric can become degenerate or undefined for a particular run (e.g., a denominator near zero, a zero-value case), skip that run entirely from the aggregation rather than substituting a fallback value, because an injected constant pollutes the mean, standard deviation and run count just as silently as a filtered-out zero — the planned behaviour governs degenerate cases and a convenience substitute overrides it.",
+      "category": "audit:metric_mismatch",
+      "cycle": 28
+    }
+  ]
+}

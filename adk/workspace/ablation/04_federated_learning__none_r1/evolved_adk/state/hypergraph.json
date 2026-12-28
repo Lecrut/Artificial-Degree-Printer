@@ -1,0 +1,1461 @@
+{
+  "version": 2,
+  "vertices": {
+    "parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement parameters.py: Holds every research parameter as a named constant: client count, Dirichlet levels, straggler fractions, rounds, repetitions, seeds, FedProx mu values, learning rate, local epochs, batch size, total samples, train fraction, smoke overrides with per-factor smoke levels, factor level lists and display labels.. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "data_generator.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement data_generator.py: Creates synthetic multinomial logistic-regression data (features, labels) and partitions it across clients using a Dirichlet(α) distribution to control non-IID heterogeneity.. Implement every name its interface declares: generate_dataset, partition_noniid.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "client.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement client.py: Implements local training on a single client: performs multiple local epochs of mini-batch SGD on multinomial logistic regression with an optional proximal regularization term μ/2·‖w − w_global‖².. Implement every name its interface declares: train_local.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________ TestTrainLocalReturnStructure.test_return_keys_exact ___________________________________________________________________________________________________________________________\ntests/test_client.py:15: in test_return_keys_exact\nresult = train_local(data, labels, w_global, local_epochs=1,\nclient.py:37: in train_local\nlogits = X_b @ w\n^^^^^^^\nE ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 4 is different from 5)\n_____________________________________________________________________________________________________________________________ TestTrainLocalReturnStructure.test_weights_shape __________________________________________________________________________________________"
+          ],
+          "version": "488b3689e0af"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________ TestTrainLocalReturnStructure.test_return_keys_exact ___________________________________________________________________________________________________________________________\ntests/test_client.py:15: in test_return_keys_exact\nresult = train_local(data, labels, w_global, local_epochs=1,\nclient.py:37: in train_local\nlogits = X_b @ w\n^^^^^^^\nE ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 4 is different from 5)\n_____________________________________________________________________________________________________________________________ TestTrainLocalReturnStructure.test_weights_shape __________________________________________________________________________________________"
+          ],
+          "version": "488b3689e0af"
+        },
+        {
+          "task_id": "T9",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 94, in run_experiment\nresult = run_federation(\nclient_data,\n...<7 lines>...\nseed=r + 1000,\n)\nFile \"server.py\", line 39, in run_federation\nresult = train_local(client_data[i]['data'], client_data[i]['labels'], global_weights, local_epochs, lr, mu, batch_size, client_seed)\nFile \"client.py\", line 31, in train_local\none_hot[np.arange(len(idx)), y_b] = 1.0\n~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\nIndexError: index 2 is out of bounds for axis 1 with size 2"
+          ],
+          "version": "ce0bd92fbc95"
+        },
+        {
+          "task_id": "T9",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 94, in run_experiment\nresult = run_federation(\nclient_data,\n...<7 lines>...\nseed=r + 1000,\n)\nFile \"server.py\", line 39, in run_federation\nresult = train_local(client_data[i]['data'], client_data[i]['labels'], global_weights, local_epochs, lr, mu, batch_size, client_seed)\nFile \"client.py\", line 31, in train_local\none_hot[np.arange(len(idx)), y_b] = 1.0\n~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\nIndexError: index 2 is out of bounds for axis 1 with size 2"
+          ],
+          "version": "ce0bd92fbc95"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "The arbiter judged the plan and the test right and client.py wrong: The implementation fails because n_classes is derived from w_global.shape[1] to allocate the one-hot matrix, but labels contain class indices (e.g. 2) that exceed the bounds of this allocation. In each round of the federation loop, w_global is reset to a zero matrix of shape (n_features, n_classes) determined by the features of the current client, not the global maximum number of classes. When a client with more classes (e.g. 3, indices 0-2) is processed, w_global has only 2 columns from the previous client's features, causing the IndexError. The implementation must determine n_classes from the actual maximum class index in the provided labels (e.g. max(labels) + 1) and use that to allocate the one-hot matrix and, if necessary, adjust the weight matrix to handle the current batch's classes correctly."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T5_FIX1"
+      },
+      "files": [],
+      "failures": 4,
+      "debt": []
+    },
+    "server.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement server.py: Orchestrates federated learning rounds: selects clients, assigns straggler roles, invokes local training, aggregates updates via weighted averaging, and tracks evaluation metrics per round.. Implement every name its interface declares: run_federation.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "D2_3",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 80, in run_experiment\nresult = run_federation(\nclient_data,\n...<7 lines>...\nseed=r,\n)\nFile \"server.py\", line 15, in run_federation\nn_features = client_data[0]['data'].shape[1]\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'tuple' object has no attribute 'shape'"
+          ],
+          "version": "2898c7da6554"
+        },
+        {
+          "task_id": "D2_3",
+          "issues": [
+            "Pytest failure:\n_____________________________________________________________________________________________________________________________ test_straggler_fraction_one_weights_remain_zero ______________________________________________________________________________________________________________________________\ntests/test_server.py:123: in test_straggler_fraction_one_weights_remain_zero\nassert np.allclose(result['final_weights'], 0.0)\nE assert False\nE + where False = <function allclose at 0x7869e49424f0>(array([[ 1.92255322e-03, 1.34292077e-03, -3.26547400e-03],\\n [-7.08796171e-04, 1.45799823e-03, -7.49202062e-04]... [-4.82962512e-03, 1.31425964e-03, 3.51536548e-03],\\n [-2.23610642e-04, 1.45340088e-03, -1.22979023e-03]]), 0.0)\nE + where <function allclose at 0x7869e49424f0> = np.allclose\nFAILED tests/test_server.py::test_straggler_fraction_one_weights_remain_zero - assert False\n1 fai",
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 80, in run_experiment\nresult = run_federation(\nclient_data,\n...<7 lines>...\nseed=r,\n)\nFile \"server.py\", line 42, in run_federation\nresult = train_local(client_data[i]['data'], client_data[i]['labels'], global_weights, local_epochs, lr, mu, batch_size, client_seed)\nFile \"client.py\", line 13, in train_local\nif data.shape[0] == 0:\n^^^^^^^^^^\nAttributeError: 'tuple' object has no attribute 'shape'"
+          ],
+          "version": "4be0c6b79cab"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R4_1"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement experiment.py: Entrypoint that sweeps all factor levels (Dirichlet α × straggler fraction × μ for FedProx; α × straggler fraction for FedAvg), runs repetitions for each condition, applies SMOKE_OVERRIDES when non-empty to shrink the workload, and writes tidy results.csv with method, metric, value, std_dev, n_runs and setting columns; FedAvg rows use setting with alpha and straggler_fraction only, FedProx rows also include mu. Every level declared in the parameters module for each factor (ALPHA_LEVELS, STRAGGLER_LEVELS, MU_LEVELS, SMOKE_ALPHA_LEVELS, SMOKE_MU_LEVELS, SMOKE_STRAGGLER_LEVELS) must appear as a distinct setting value in results.csv. Uses TOTAL_SAMPLES, TRAIN_FRACTION, N_CLIENTS, N_ROUNDS, N_SEEDS, SMOKE_TOTAL_SAMPLES, SMOKE_N_SEEDS and SMOKE_OVERRIDES from parameters. When straggler_fraction is 1.0, at least one non-straggler client is retained per round so that training does not degenerate.. Implement every name its interface declares: run_experiment.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "R4_2",
+          "issues": [
+            "The experiment did not measure every planned level (`mu` = 0.01, 0.5; `alpha` = 1.0; `straggler` = 0.0, 0.2, 0.5; `smoke_alpha` = 0.1, 0.5, 10.0; `smoke_mu` = 0.0, 0.1, 1.0; `smoke_straggler` = 0.0, 0.2, 0.5). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "990ac47b345b"
+        },
+        {
+          "task_id": "R5_1",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 55, in <module>\nfn()\n~~^^\nFile \"experiment.py\", line 61, in run_experiment\nagg_reps[agg_key] = []\n~~~~~~~~^^^^^^^^^\nTypeError: list indices must be integers or slices, not tuple"
+          ],
+          "version": "9d6c87ada207"
+        },
+        {
+          "task_id": "R5_1",
+          "issues": [
+            "The experiment did not measure every planned level (`mu` = 0.01, 0.5; `alpha` = 1.0; `straggler` = 0.0, 0.2, 0.5; `smoke_straggler` = 0.0, 0.2, 0.5). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "86e78484185e"
+        },
+        {
+          "task_id": "R5_1",
+          "issues": [
+            "The experiment did not measure every planned level (`mu` = 0.01, 0.5; `alpha` = 1.0; `straggler` = 0.0, 0.2, 0.5; `smoke_straggler` = 0.0, 0.2, 0.5). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "8529b11f1d2e"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R5_1_FIX2"
+      },
+      "files": [],
+      "failures": 10,
+      "debt": []
+    },
+    "plots.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement plots.py: Reads results.csv and generates publication-quality figures (convergence curves, accuracy-vs-heterogeneity bar charts) saved into figures/.. Implement every name its interface declares: create_plots.",
+      "attempts": 2,
+      "history": [
+        {
+          "task_id": "T8",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [plots.py > create_plots]: The planned interface lists four figures (convergence_test_accuracy, accuracy_vs_alpha, accuracy_vs_straggler, convergence_variance_comparison), but the implementation produces six figures by adding 'accuracy_vs_mu.png' (Figure 4) and 'convergence_variance_comparison.png' (Figure 5, renumbered). The planned interface does not specify an accuracy-vs-mu figure. Fix: Either update the planned interface to document the accuracy_vs_mu figure, or remove it if only four figures are intended. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "e316945fc312"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "Interface of plots.py amended by the arbiter: The implementation adds an 'accuracy_vs_mu.png' figure (grouped bar chart of test_accuracy across MU_LEVELS) which is a natural experimental dimension (MU_LEVELS is imported for this purpose), but the planned interface does not document it. The previous audit flagged this mismatch; rather than removing a useful figure, amend the interface to include the fifth figure."
+          ]
+        },
+        {
+          "task_id": "T9",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 78, in <module>\ngetattr(plots_module, plots_func)()\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nFile \"plots.py\", line 54, in create_plots\nax.errorbar(x_pos, values, yerr=errors, capsize=5,\n~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nmarker='o', linestyle='-', linewidth=2,\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ncolor=sns.color_palette('colorblind', len(methods)))\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFile \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/.venv/lib/python3.13/site-packages/matplotlib/_api/deprecation.py\", line 477, in wrapper\nreturn func(*args, **kwargs)\nFile \"/home/majster_od_prac_dyplomowych/Artificial-Degree-Printer/.venv/lib/python3.13/site-packages/matplotlib/__init__.py\", line 1531, in inner\nreturn func(\nax,\n*map(cbook.sanitize_sequence, args),\n**{k: cbook.sanitize_sequence(v) for k, v",
+            "The experiment did not measure every planned level (`mu` = 0.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "e316945fc312"
+        },
+        {
+          "task_id": "R1_1",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [plots.py > create_plots]: The 'convergence_test_accuracy.png' figure is generated as a scatter/error-bar plot per method (ax.errorbar with fmt='o'), but the planned interface specifies a 'line plot of test_accuracy versus method'. No line is drawn; only discrete points with error bars appear. Fix: Draw a line connecting the data points across methods (e.g., ax.plot or ax.errorbar with fmt='-o' or a connecting line) as specified by the planned interface. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "78b26a040786"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R1_1_FIX1"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "tests/test_data_generator.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of generate_dataset, partition_noniid from data_generator.py in tests/test_data_generator.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T3"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_client.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of train_local from client.py in tests/test_client.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n______________________________________________________________________________________________________________________ TestTrainLocalLearning.test_proximal_term_pulls_toward_global _______________________________________________________________________________________________________________________\ntests/test_client.py:159: in test_proximal_term_pulls_toward_global\nassert dist_near < dist_far\nE assert np.float64(6.907498685035595e+35) < np.float64(0.8901430536756507)\nFAILED tests/test_client.py::TestTrainLocalLearning::test_proximal_term_pulls_toward_global - assert np.float64(6.907498685035595e+35) < np.float64(0.8901430536756507)\n1 failed, 29 passed in 0.24s"
+          ],
+          "version": "6cbac12b72a8"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T5_FIX2"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_server.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of run_federation from server.py in tests/test_server.py, through the declared interface only.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "T7",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_server.py > test_proximal_reduces_weight_drift_vs_fedavg]: The assertion `var_prox <= var_fedavg + 0.5` is satisfied by any implementation because variances are always non-negative: `0 <= var_fedavg + 0.5` is trivially true. The test does not meaningfully verify that the proximal term reduces weight drift or accuracy variance, contradicting its name and the docstring's claim that mu > 0 enables FedProx proximal regularisation. Fix: Replace the tolerance of 0.5 with a strict inequality (e.g., `assert var_prox < var_fedavg`) or use a threshold that is small relative to the expected variance magnitudes so the test actually fails when the proximal term has no effect. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "3c509e38a159"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_2"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "impl",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Problem optymalizacji sfederowanej pod niejednorodnością danych i odpadaniem klientów; cel artykułu, teza i kryterium sukcesu.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Federacyjne uczenie maszynowe: definicja i architektura — Paradygmat FL, topologia klient–serwer, kompromis komunikacja–obliczenia, różnice względem uczenia scentralizowanego i zdecentralizowanego.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kontekst i motywacja — Problem niejednorodności danych (non-IID) i stragglerów w praktycznych systemach federacyjnych — przykłady wdrożeń medycznych, mobilnych i przemysłowych.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Cel, teza i zakres badań — Formuła tezy, kryterium sukcesu, zakres eksperymentu (model, dane syntetyczne, symulacja jednoprocesowa) i struktura artykułu.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd literatury — Stan wiedzy z lat 2018–2026: FedAvg, FedProx, SCAFFOLD, MOON, FedSkip, FedPeWS i inne metody radzenia sobie z niejednorodnością.",
+      "attempts": 3,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Podstawy uczenia sfederowanego — FedAvg jako punkt odniesienia, sformułowanie problemu optymalizacyjnego, podział na systemową i statystyczną niejednorodność.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metody adaptacyjne i proksymalne — FedProx, SCAFFOLD, MOON, FedPBS — mechanizmy redukcji dryfu klienta i gwarancje zbieżności.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Standardy niejednorodności i miary — Podział Dirichleta, label skew, miary niejednorodności (principal angles z morafah2022rethinking), wpływ poziomu α na trudność problemu.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Luki badawcze i kierunek badań — Brak wieloziarnistych porównań FedProx vs FedAvg przy kontrolowanych poziomach niejednorodności i odpadania klientów; luki z suleiman2024optimisation i li2018federated.",
+      "attempts": 2,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "R2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metodyka — Opis algorytmów FedAvg i FedProx, symulacji federacji, generowania danych non-IID i symulacji stragglerów.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{experiment.py:N_STRAGGLER_LEVELS}: Symbol 'N_STRAGGLER_LEVELS' not found in 'experiment.py' Closest existing targets: parameters.py:STRAGGLER_LEVELS, parameters.py:SMOKE_STRAGGLER_LEVELS."
+          ],
+          "sections": [
+            2,
+            4
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Algorytm FedAvg i FedProx — Formuła matematyczna obu metod, rola parametru proksymalnego μ, warunki zbieżności z li2018federated.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Symulacja środowiska federacyjnego — Generowanie syntetycznych danych, podział Dirichleta, symulacja odpadania klientów i agregacja na serwerze.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Implementacja symulacji — Architektura jednoprocesowa, odpowiedzialność modułów (parameters, data_generator, client, server), strategia parametryzacji i realizacja symulacji stragglerów bez rzeczywistego systemu rozproszonego.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Protokół eksperymentu — Czynniki (α, ułamek stragglerów, μ), powtórzenia, ziarna losowości, metryki (test_accuracy, convergence_variance) i kryterium porównania.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_4"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wyniki — Prezentacja wyników eksperymentu: krzywe zbieżności, dokładność końcowa, wariancja między powtórzeniami.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{experiment.py:N_STRAGGLER_LEVELS}: Symbol 'N_STRAGGLER_LEVELS' not found in 'experiment.py' Closest existing targets: parameters.py:STRAGGLER_LEVELS, parameters.py:SMOKE_STRAGGLER_LEVELS.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.0:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.0' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.2:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.5:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.5' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0;straggler_fraction=0.2:value}: Row selector 'fedavg+test_accuracy@alpha=1.0;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.2, fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.5, fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+convergence_variance@alpha=0.1;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+convergence_variance@alpha=0.1;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+convergence_variance@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+convergence_variance@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+convergence_variance@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+convergence_variance@alpha=1.0;mu=0.1;straggler_fraction=0.5:value}: Row selector 'fedprox+convergence_variance@alpha=1.0;mu=0.1;straggler_fraction=0.5' not found in 'results.csv'. Closest rows now: fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.5, fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=0.1;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.5;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=0.1;mu=0.5;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=1.0;mu=0.1;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=1.0;mu=0.1;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.5, fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=10.0;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=10.0;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=1.0;straggler_fraction=0.2."
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{experiment.py:N_STRAGGLER_LEVELS}: Symbol 'N_STRAGGLER_LEVELS' not found in 'experiment.py' Closest existing targets: parameters.py:STRAGGLER_LEVELS, parameters.py:SMOKE_STRAGGLER_LEVELS.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.0:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.0' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.2:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.5:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.5' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0;straggler_fraction=0.2:value}: Row selector 'fedavg+test_accuracy@alpha=1.0;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.2, fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.5, fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+convergence_variance@alpha=0.1;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+convergence_variance@alpha=0.1;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+convergence_variance@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+convergence_variance@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+convergence_variance@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+convergence_variance@alpha=1.0;mu=0.1;straggler_fraction=0.5:value}: Row selector 'fedprox+convergence_variance@alpha=1.0;mu=0.1;straggler_fraction=0.5' not found in 'results.csv'. Closest rows now: fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.5, fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=0.1;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.5;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=0.1;mu=0.5;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=1.0;mu=0.1;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=1.0;mu=0.1;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.5, fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=10.0;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=10.0;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=1.0;straggler_fraction=0.2."
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{experiment.py:N_STRAGGLER_LEVELS}: Symbol 'N_STRAGGLER_LEVELS' not found in 'experiment.py' Closest existing targets: parameters.py:STRAGGLER_LEVELS, parameters.py:SMOKE_STRAGGLER_LEVELS.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.0:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.0' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.2:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.5:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.5' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0;straggler_fraction=0.2:value}: Row selector 'fedavg+test_accuracy@alpha=1.0;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.2, fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.5, fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+convergence_variance@alpha=0.1;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+convergence_variance@alpha=0.1;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+convergence_variance@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+convergence_variance@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+convergence_variance@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+convergence_variance@alpha=1.0;mu=0.1;straggler_fraction=0.5:value}: Row selector 'fedprox+convergence_variance@alpha=1.0;mu=0.1;straggler_fraction=0.5' not found in 'results.csv'. Closest rows now: fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.5, fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=0.1;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.5;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=0.1;mu=0.5;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=1.0;mu=0.1;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=1.0;mu=0.1;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.5, fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=10.0;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=10.0;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=1.0;straggler_fraction=0.2."
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{experiment.py:N_STRAGGLER_LEVELS}: Symbol 'N_STRAGGLER_LEVELS' not found in 'experiment.py' Closest existing targets: parameters.py:STRAGGLER_LEVELS, parameters.py:SMOKE_STRAGGLER_LEVELS.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.0:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.0' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.2:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.5:value}: Row selector 'fedavg+convergence_variance@alpha=1.0;straggler_fraction=0.5' not found in 'results.csv'. Closest rows now: fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.5, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.2, fedavg+convergence_variance@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedavg+test_accuracy@alpha=1.0;straggler_fraction=0.2:value}: Row selector 'fedavg+test_accuracy@alpha=1.0;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.2, fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.5, fedavg+test_accuracy@alpha=10.0;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+convergence_variance@alpha=0.1;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+convergence_variance@alpha=0.1;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+convergence_variance@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+convergence_variance@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+convergence_variance@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+convergence_variance@alpha=1.0;mu=0.1;straggler_fraction=0.5:value}: Row selector 'fedprox+convergence_variance@alpha=1.0;mu=0.1;straggler_fraction=0.5' not found in 'results.csv'. Closest rows now: fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.5, fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+convergence_variance@alpha=10.0;mu=0.1;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=0.1;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.5;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=0.1;mu=0.5;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=0.1;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.1;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=0.5;mu=0.1;straggler_fraction=0.2.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=1.0;mu=0.1;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=1.0;mu=0.1;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.5, fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.0.",
+            "\\ref_csv{results.csv:fedprox+test_accuracy@alpha=10.0;mu=0.01;straggler_fraction=0.2:value}: Row selector 'fedprox+test_accuracy@alpha=10.0;mu=0.01;straggler_fraction=0.2' not found in 'results.csv'. Closest rows now: fedprox+test_accuracy@alpha=10.0;mu=0.1;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=0.0;straggler_fraction=0.2, fedprox+test_accuracy@alpha=10.0;mu=1.0;straggler_fraction=0.2."
+          ],
+          "sections": [
+            1,
+            2,
+            3
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wpływ niejednorodności na dokładność — Porównanie FedAvg i FedProx przy różnych poziomach α Dirichleta, wykresy dokładności vs runda.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wpływ stragglerów i stabilności — Analiza odporności obu metod na odpadanie klientów, wariancja między powtórzeniami (convergence_variance).",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Analiza wrażliwości na parametr μ — Zależność dokładności i wariancji od wartości μ w poszczególnych poziomach niejednorodności, uzasadnienie doboru μ.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wnioski — Odpowiedź na tezę badawczą, ograniczenia badania i kierunki dalszych prac.",
+      "attempts": 3,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Podsumowanie i weryfikacja tezy — Czy FedProx potwierdza przewagę nad FedAvg w zdefiniowanych warunkach; interpretacja wyników w kontekście tezy.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_6"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Porównanie z literaturą przedmiotu — Konfrontacja uzyskanych wyników z wynikami li2018federated, abounassar2026fedpbs i suleiman2024optimisation; spójność i rozbieżności.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_6"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Ograniczenia i dalsze badania — Ograniczenia symulacji (jednoprocesowej, prostego modelu, danych syntetycznych), kierunki rozszerzeń (modele głębsze, rzeczywiste dane, asynchroniczność, adaptacyjne μ).",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_6"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:parameters.py": {
+      "type": "I",
+      "members": {
+        "parameters.py": "P",
+        "server.py": "C",
+        "experiment.py": "C",
+        "plots.py": "C"
+      },
+      "spec": {
+        "import": "parameters",
+        "symbols": {
+          "N_FEATURES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_CLASSES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_CLIENTS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_ROUNDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_SEEDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "LOCAL_EPOCHS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "LEARNING_RATE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "BATCH_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "TOTAL_SAMPLES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "TRAIN_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "MU_VALUE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "MU_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "ALPHA_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "STRAGGLER_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "STRAGGLER_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "SMOKE_ALPHA_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "SMOKE_MU_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "SMOKE_STRAGGLER_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "SMOKE_TOTAL_SAMPLES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SMOKE_N_SEEDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, int]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Holds every research parameter as a named constant: client count, Dirichlet alpha levels, straggler fractions, training rounds, repetitions, seeds, FedProx mu values, learning rate, local epochs, batch size, total samples, train fraction, smoke override workload constants, smoke factor levels, smoke override mapping, and display labels for the federated learning optimization experiment.\"\"\"\n\n\nN_FEATURES: int = 10\nN_CLASSES: int = 3\nN_CLIENTS: int = 10\nN_ROUNDS: int = 50\nN_SEEDS: int = 5\nLOCAL_EPOCHS: int = 1\nLEARNING_RATE: float = 0.01\nBATCH_SIZE: int = 32\nTOTAL_SAMPLES: int = 1000\nTRAIN_FRACTION: float = 0.8\nMU_VALUE: float = 0.1\nMU_LEVELS: list[float] = [0.0, 0.01, 0.1, 0.5, 1.0]\nALPHA_LEVELS: list[float] = [0.1, 0.5, 1.0, 10.0]\nSTRAGGLER_FRACTION: float = 0.2\nSTRAGGLER_LEVELS: list[float] = [0.0, 0.2, 0.5]\nSMOKE_ALPHA_LEVELS: list[float] = [0.1, 0.5, 10.0]\nSMOKE_MU_LEVELS: list[float] = [0.0, 0.1, 1.0]\nSMOKE_STRAGGLER_LEVELS: list[float] = [0.0, 0.2, 0.5]\nSMOKE_TOTAL_SAMPLES: int = 200\nSMOKE_N_SEEDS: int = 2\nSMOKE_OVERRIDES: dict[str, int] = {'TOTAL_SAMPLES': SMOKE_TOTAL_SAMPLES, 'N_SEEDS': SMOKE_N_SEEDS}\nLABELS: dict[str, str] = {'test_accuracy': 'Test accuracy', 'convergence_variance': 'Convergence variance (std of round accuracy)', 'fedprox': 'FedProx', 'fedavg': 'FedAvg', 'mu': 'Proximal regularization (mu)', 'alpha': 'Dirichlet concentration (alpha)', 'straggler_fraction': 'Straggler fraction'}\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:data_generator.py": {
+      "type": "I",
+      "members": {
+        "data_generator.py": "P",
+        "experiment.py": "C",
+        "tests/test_data_generator.py": "T"
+      },
+      "spec": {
+        "import": "data_generator",
+        "symbols": {
+          "generate_dataset": {
+            "kind": "func",
+            "params": [
+              "n_samples",
+              "n_features",
+              "n_classes",
+              "seed"
+            ],
+            "required": [
+              "n_samples",
+              "n_features",
+              "n_classes",
+              "seed"
+            ]
+          },
+          "partition_noniid": {
+            "kind": "func",
+            "params": [
+              "data",
+              "labels",
+              "n_clients",
+              "alpha",
+              "seed"
+            ],
+            "required": [
+              "data",
+              "labels",
+              "n_clients",
+              "alpha",
+              "seed"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Creates synthetic multinomial logistic-regression data (features, labels) and partitions it across clients using a Dirichlet(alpha) distribution to control non-IID heterogeneity.\"\"\"\n\n\nimport numpy as np\nimport numpy.typing as npt\n\n\ndef generate_dataset(n_samples: int, n_features: int, n_classes: int, seed: int) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.int32]]:\n    \"\"\"Generates a synthetic dataset for multinomial logistic regression. For each of n_classes classes a random weight vector of length n_features is drawn from a standard normal distribution. Feature vectors of shape (n_features,) are drawn from a multivariate normal centred at the weight vector of their assigned class, and labels are assigned cyclically so that each class gets approximately n_samples // n_classes samples. Returns a tuple (data, labels) where data is a float64 array of shape (n_samples, n_features) and labels is an int32 array of shape (n_samples,) with values in [0, n_classes). The same seed produces the identical dataset. If n_samples is not evenly divisible by n_classes, the first (n_samples % n_classes) classes receive one extra sample.\"\"\"\n    ...\n\n\ndef partition_noniid(data: npt.NDArray[np.float64], labels: npt.NDArray[np.int32], n_clients: int, alpha: float, seed: int) -> list[tuple[npt.NDArray[np.float64], npt.NDArray[np.int32]]]:\n    \"\"\"Partitions the dataset across n_clients using a Dirichlet(alpha) distribution to control non-IID heterogeneity. First, indices are shuffled with the given seed. Then, for each class, the class's indices are split into n_clients groups by drawing proportions from Dirichlet(vector_of_ones(n_clients) * alpha); the Dirichlet concentration parameter alpha controls the degree of heterogeneity: small alpha (e.g. 0.1) produces highly skewed partitions where some clients hold almost all samples of a class, while large alpha (e.g. 10.0) produces near-uniform partitions. Each client receives a tuple (X, y) where X is a float64 array of shape (n_i, n_features) and y is an int32 array of shape (n_i,) containing the original labels for that client's subset. The returned list has exactly n_clients entries (in client-index order); a client may receive zero samples if the Dirichlet draw assigns it a near-zero proportion for all its classes. The same seed produces the identical partition. If data is empty or labels is empty, returns a list of n_clients empty arrays.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:client.py": {
+      "type": "I",
+      "members": {
+        "client.py": "P",
+        "server.py": "C",
+        "tests/test_client.py": "T"
+      },
+      "spec": {
+        "import": "client",
+        "symbols": {
+          "train_local": {
+            "kind": "func",
+            "params": [
+              "data",
+              "labels",
+              "w_global",
+              "local_epochs",
+              "lr",
+              "mu",
+              "batch_size",
+              "seed"
+            ],
+            "required": [
+              "data",
+              "labels",
+              "w_global",
+              "local_epochs",
+              "lr",
+              "mu",
+              "batch_size",
+              "seed"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implements local training on a single client: performs multiple local epochs of mini-batch SGD on multinomial logistic regression with an optional proximal regularization term mu/2 * ||w - w_global||^2.\"\"\"\n\n\nimport numpy as np\n\n\ndef train_local(data: np.ndarray, labels: np.ndarray, w_global: np.ndarray, local_epochs: int, lr: float, mu: float, batch_size: int, seed: int) -> dict:\n    \"\"\"Performs local_epochs passes of mini-batch SGD over (data, labels) to train multinomial logistic regression weights. The objective is the standard cross-entropy loss augmented by a proximal term (mu/2)*||w - w_global||^2 that penalises deviation from w_global; when mu==0.0 the problem reduces to FedAvg. On each epoch the data is shuffled and split into mini-batches of at most batch_size samples. The gradient of the proximal term is added analytically at each mini-batch update: grad_w += mu*(w - w_global), so the effective update is w -= lr*(grad_CE + mu*(w - w_global)). Returns a dict with exactly the following keys:\n      'weights': np.ndarray of shape (n_features, n_classes) — the updated local weight matrix after all local epochs;\n      'n_samples': int — the number of training samples on this client (len(data));\n      'loss': float — the mean per-sample cross-entropy loss (without the proximal term) evaluated on the client's own data using the final weights.\n    All returned arrays are 2-D with shape (n_samples, n_features) for data and 1-D of length n_samples for labels. w_global has shape (n_features, n_classes) and is never modified (the original array is left intact; a copy is used internally). If data is empty (0 samples), the function returns 'weights' equal to a zero matrix of the same shape as w_global, 'n_samples' equal to 0, and 'loss' equal to 0.0. Two calls with identical arguments and the same seed produce identical results; different seeds produce different mini-batch shuffles and therefore different weight matrices even when data, labels, and hyperparameters are the same.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:server.py": {
+      "type": "I",
+      "members": {
+        "server.py": "P",
+        "experiment.py": "C",
+        "tests/test_server.py": "T"
+      },
+      "spec": {
+        "import": "server",
+        "symbols": {
+          "DEFAULT_N_ROUNDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "DEFAULT_LR": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_LOCAL_EPOCHS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "DEFAULT_BATCH_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "DEFAULT_MU": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_STRAGGLER_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "run_federation": {
+            "kind": "func",
+            "params": [
+              "client_data",
+              "n_rounds",
+              "n_clients",
+              "mu",
+              "straggler_fraction",
+              "lr",
+              "local_epochs",
+              "batch_size",
+              "seed"
+            ],
+            "required": [
+              "client_data"
+            ]
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "BATCH_SIZE",
+            "LEARNING_RATE",
+            "LOCAL_EPOCHS",
+            "MU_VALUE",
+            "N_CLASSES",
+            "N_CLIENTS",
+            "N_FEATURES",
+            "N_ROUNDS",
+            "STRAGGLER_FRACTION"
+          ],
+          "client.py": [
+            "train_local"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Orchestrates federated learning rounds: selects active and straggler clients each round, invokes local training, aggregates weights via sample-weighted averaging, and tracks per-round test accuracy and round-to-round accuracy change for downstream metric computation.\"\"\"\n\n\nimport numpy as np\nfrom parameters import N_CLIENTS, N_FEATURES, N_CLASSES, N_ROUNDS, LOCAL_EPOCHS, LEARNING_RATE, BATCH_SIZE, MU_VALUE, STRAGGLER_FRACTION\nfrom client import train_local\n\n\nDEFAULT_N_ROUNDS: int = N_ROUNDS\nDEFAULT_LR: float = LEARNING_RATE\nDEFAULT_LOCAL_EPOCHS: int = LOCAL_EPOCHS\nDEFAULT_BATCH_SIZE: int = BATCH_SIZE\nDEFAULT_MU: float = MU_VALUE\nDEFAULT_STRAGGLER_FRACTION: float = STRAGGLER_FRACTION\n\n\ndef run_federation(client_data: list, n_rounds: int=DEFAULT_N_ROUNDS, n_clients: int=N_CLIENTS, mu: float=DEFAULT_MU, straggler_fraction: float=DEFAULT_STRAGGLER_FRACTION, lr: float=DEFAULT_LR, local_epochs: int=DEFAULT_LOCAL_EPOCHS, batch_size: int=DEFAULT_BATCH_SIZE, seed: int=0) -> dict:\n    \"\"\"Orchestrates n_rounds of federated learning over n_clients clients and returns per-round metrics plus the final global model. client_data is a list of n_clients dicts, each with keys 'data' (np.ndarray, shape (n_i, n_features)), 'labels' (np.ndarray, shape (n_i,)) and 'test_data' (np.ndarray, shape (n_test_i, n_features)) and 'test_labels' (np.ndarray, shape (n_test_i,)); these are produced upstream by data_generator.partition_noniid and a held-out test split. On every round t (0-indexed): (1) A local RNG seeded with seed + t selects straggler clients — the number selected is int(straggler_fraction * n_clients), which may be 0 when straggler_fraction is 0 or very small. Stragglers are the first indices from the shuffled list of all client indices [0 .. n_clients-1]; the remaining clients are active. (2) For each active client, train_local is called with the client's data and labels, the current global weight matrix (shape (n_features, n_classes), initialised to zeros), local_epochs, lr, mu, batch_size, and a per-client seed derived as seed * 1000 + client_index. Straggler clients are entirely skipped — their local updates are not computed or included. (3) The server aggregates the active clients' weight matrices by sample-weighted average: each client's weight is multiplied by (n_samples_of_client / total_n_samples_of_active_clients) and the results are summed element-wise. When no client is active the global weights remain unchanged for that round. (4) The global accuracy on that round is computed by concatenating every client's test predictions (argmax of test_data @ global_weights) with every client's test labels, then measuring the fraction of correct predictions. This per-round accuracy is appended to 'round_accuracies'. (5) The absolute change |round_accuracies[t] - round_accuracies[t-1]| is appended to 'round_accuracy_deltas' for t >= 1; 'round_accuracy_deltas' has length n_rounds - 1 and is empty when n_rounds == 1. mu == 0.0 makes the entire process equivalent to FedAvg; mu > 0 enables the FedProx proximal regularisation (handled inside client.train_local). Two calls with identical arguments (including seed) are fully deterministic and produce identical results. The returned dict has exactly the following keys: 'final_weights': np.ndarray of shape (n_features, n_classes) — the global weight matrix after all rounds; 'round_accuracies': list[float] of length n_rounds with values in [0.0, 1.0] — global test accuracy after each round; 'round_accuracy_deltas': list[float] of length n_rounds - 1 with values in [0.0, 1.0] — absolute change in global test accuracy between consecutive rounds, empty list when n_rounds == 1. Edge cases: n_rounds == 1 produces a single-element round_accuracies and an empty round_accuracy_deltas; straggler_fraction == 0.0 means every client is active in every round; straggler_fraction == 1.0 means no client participates, so global weights stay at zeros and accuracy reflects the initial random-level prediction; if every client has zero training samples (but may have test samples) the global weights remain zeros throughout.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:experiment.py": {
+      "type": "I",
+      "members": {
+        "experiment.py": "P"
+      },
+      "spec": {
+        "import": "experiment",
+        "symbols": {
+          "RESULTS_CSV_PATH": {
+            "kind": "const",
+            "type": "str"
+          },
+          "run_experiment": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "ALPHA_LEVELS",
+            "BATCH_SIZE",
+            "LEARNING_RATE",
+            "LOCAL_EPOCHS",
+            "MU_LEVELS",
+            "N_CLASSES",
+            "N_CLIENTS",
+            "N_FEATURES",
+            "N_ROUNDS",
+            "N_SEEDS",
+            "SMOKE_ALPHA_LEVELS",
+            "SMOKE_MU_LEVELS",
+            "SMOKE_OVERRIDES",
+            "SMOKE_STRAGGLER_LEVELS",
+            "STRAGGLER_LEVELS",
+            "TOTAL_SAMPLES",
+            "TRAIN_FRACTION"
+          ],
+          "data_generator.py": [
+            "generate_dataset",
+            "partition_noniid"
+          ],
+          "server.py": [
+            "run_federation"
+          ]
+        },
+        "packages": [
+          "itertools",
+          "numpy",
+          "pandas"
+        ],
+        "interface": "\"\"\"Entrypoint that sweeps all factor levels (Dirichlet alpha × straggler fraction × mu for FedProx; alpha × straggler fraction for FedAvg), runs repetitions for each condition, applies smoke overrides from parameters when non-empty, and writes tidy results.csv with method, metric, value, std_dev, n_runs and setting columns.\"\"\"\n\n\nimport itertools\nimport numpy as np\nimport pandas as pd\nfrom parameters import N_FEATURES, N_CLASSES, N_CLIENTS, N_ROUNDS, N_SEEDS, LOCAL_EPOCHS, LEARNING_RATE, BATCH_SIZE, ALPHA_LEVELS, STRAGGLER_LEVELS, MU_LEVELS, SMOKE_ALPHA_LEVELS, SMOKE_MU_LEVELS, SMOKE_STRAGGLER_LEVELS, SMOKE_OVERRIDES, TOTAL_SAMPLES, TRAIN_FRACTION\nfrom data_generator import generate_dataset, partition_noniid\nfrom server import run_federation\n\n\nRESULTS_CSV_PATH: str = 'results.csv'\n\n\ndef run_experiment() -> None:\n    \"\"\"Executes the full federated-learning experiment and writes results.csv to the working directory. Takes no arguments (the harness calls it without any).\n\n    Workload selection: If SMOKE_OVERRIDES is non-empty (contains 'TOTAL_SAMPLES' and 'N_SEEDS'), use SMOKE_TOTAL_SAMPLES as total samples, SMOKE_N_SEEDS as repetitions, and replace the factor levels ALPHA_LEVELS, STRAGGLER_LEVELS and MU_LEVELS with SMOKE_ALPHA_LEVELS, SMOKE_STRAGGLER_LEVELS and SMOKE_MU_LEVELS respectively. If SMOKE_OVERRIDES is empty, use TOTAL_SAMPLES, N_SEEDS, ALPHA_LEVELS, STRAGGLER_LEVELS and MU_LEVELS. Only the applicable set of factor levels (full or smoke) appears in results.csv — the two sets are never mixed.\n\n    Sweep logic:\n    1. For FedProx: iterate over the full Cartesian product of alpha in alpha_levels × straggler_fraction in straggler_levels × mu in mu_levels. Every level in each of the three applicable level lists is thus visited at least once. For FedAvg: iterate over alpha in alpha_levels × straggler_fraction in straggler_levels, running with mu = 0.0. Every level in alpha_levels and straggler_levels is thus visited at least once for FedAvg. Together, every level declared in the applicable factor level lists (ALPHA_LEVELS, STRAGGLER_LEVELS, MU_LEVELS in full mode; SMOKE_ALPHA_LEVELS, SMOKE_STRAGGLER_LEVELS, SMOKE_MU_LEVELS in smoke mode) appears as a distinct setting value in results.csv.\n    2. For each condition, repeat n_seeds times with seed = 0, 1, …, n_seeds − 1. In each repetition:\n       a. Call generate_dataset(total_samples, N_FEATURES, N_CLASSES, seed) to obtain (data, labels).\n       b. Split into train/test via TRAIN_FRACTION: the first int(TRAIN_FRACTION × total_samples) rows form the training set, the remainder the test set.\n       c. Call partition_noniid on the training set with the condition's alpha and seed to obtain per-client (X_train, y_train); call partition_noniid on the test set with the same alpha and a distinct seed offset (seed + 100000) to obtain per-client (X_test, y_test).\n       d. Build client_data: a list of N_CLIENTS dicts, each with keys 'data', 'labels', 'test_data', 'test_labels', drawn from the train and test partitions.\n       e. Call run_federation(client_data, n_rounds=N_ROUNDS, n_clients=N_CLIENTS, mu=mu, straggler_fraction=straggler_fraction, lr=LEARNING_RATE, local_epochs=LOCAL_EPOCHS, batch_size=BATCH_SIZE, seed=seed).\n       f. Extract the final test accuracy as the last element of round_accuracies.\n       g. Compute convergence_variance as the standard deviation (ddof=0, numpy) of round_accuracies.\n    3. Aggregate over repetitions: for each (method, metric, setting) group, value = mean across repetitions, std_dev = population standard deviation (ddof=0, numpy) across repetitions, n_runs = n_seeds.\n\n    Metric names written literally in the 'metric' column: 'test_accuracy' (final-round global test accuracy), 'convergence_variance' (standard deviation of per-round test accuracies across all rounds). Both metrics are measured for both 'fedavg' and 'fedprox'.\n\n    Method values written literally in the 'method' column: 'fedavg' and 'fedprox', matching the hypothesis baseline and method exactly.\n\n    Setting column format: a semicolon-separated string of key=value pairs sorted by key alphabetically. For FedAvg: 'alpha=<value>;straggler_fraction=<value>' (no mu). For FedProx: 'alpha=<value>;mu=<value>;straggler_fraction=<value>'. Conditions varied: Dirichlet alpha (key 'alpha'), straggler fraction (key 'straggler_fraction'), and proximal regularization mu (key 'mu', FedProx only).\n\n    results.csv additionally contains an aggregate row for every (method, metric) pair where the setting column is empty string and value/std_dev are computed across all repetitions and all conditions for that method and metric.\n\n    results.csv columns, in order: method, metric, value, std_dev, n_runs, setting.\n\n    Edge cases: n_seeds = 1 produces std_dev = 0.0 for every row; N_ROUNDS = 1 produces convergence_variance = 0.0; a client may receive zero training samples from partition_noniid but the federation proceeds normally. The function is deterministic: two calls with the same parameters and SMOKE_OVERRIDES produce identical results.csv.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:plots.py": {
+      "type": "I",
+      "members": {
+        "plots.py": "P"
+      },
+      "spec": {
+        "import": "plots",
+        "symbols": {
+          "create_plots": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "parameters.py": [
+            "ALPHA_LEVELS",
+            "LABELS",
+            "MU_LEVELS",
+            "STRAGGLER_FRACTION"
+          ]
+        },
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "os",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Reads results.csv from the workspace root and generates publication-quality figures (convergence curves, accuracy-vs-heterogeneity bar charts) saved into the figures/ directory.\"\"\"\n\n\nimport os\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nfrom parameters import LABELS, MU_LEVELS, ALPHA_LEVELS, STRAGGLER_FRACTION\n\n\ndef create_plots() -> None:\n    \"\"\"Reads 'results.csv' from the current working directory (expected columns: method, metric, value, std_dev, n_runs, setting). Creates the 'figures/' directory if it does not exist. Generates and saves the following publication-quality figures into 'figures/': (1) 'convergence_test_accuracy.png' — line plot of test_accuracy (aggregated rows where setting is empty) versus method, with error bars derived from std_dev; (2) 'accuracy_vs_alpha.png' — grouped bar chart of final test_accuracy for each method across Dirichlet alpha levels parsed from the 'setting' column (key 'alpha'); (3) 'accuracy_vs_straggler.png' — grouped bar chart of final test_accuracy for each method across straggler fraction levels parsed from the 'setting' column (key 'straggler_fraction'); (4) 'accuracy_vs_mu.png' — grouped bar chart of final test_accuracy for each method across FedProx mu levels parsed from the 'setting' column (key 'mu'); (5) 'convergence_variance_comparison.png' — bar chart of convergence_variance per method (aggregate rows). All axis labels and legends use human-readable strings from LABELS in parameters.py. Each figure is saved as a 300 DPI PNG. If results.csv is missing or empty, the function raises FileNotFoundError or returns without producing figures after printing a warning.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "experiment.py": "P",
+        "results.csv": "O",
+        "plots.py": "C",
+        "client.py": "C",
+        "data_generator.py": "C",
+        "parameters.py": "C",
+        "server.py": "C"
+      },
+      "spec": {
+        "entry": "experiment.py:run_experiment",
+        "metrics": [
+          "test_accuracy",
+          "convergence_variance"
+        ],
+        "plots": "plots.py:create_plots",
+        "parameters": "parameters.py"
+      },
+      "fingerprint": "5a2d0aa6d6e05f0310707a83586d66e96bab027a157c08dfd469a18f93cc2f36",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Problem optymalizacji sfederowanej pod niejednorodnością danych i odpadaniem klientów; cel artykułu, teza i kryterium sukcesu.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Federacyjne uczenie maszynowe: definicja i architektura",
+            "focus": "Paradygmat FL, topologia klient–serwer, kompromis komunikacja–obliczenia, różnice względem uczenia scentralizowanego i zdecentralizowanego."
+          },
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Problem niejednorodności danych (non-IID) i stragglerów w praktycznych systemach federacyjnych — przykłady wdrożeń medycznych, mobilnych i przemysłowych."
+          },
+          {
+            "title": "Cel, teza i zakres badań",
+            "focus": "Formuła tezy, kryterium sukcesu, zakres eksperymentu (model, dane syntetyczne, symulacja jednoprocesowa) i struktura artykułu."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "thesis.md#ch2.4": "S",
+        "server.py": "C"
+      },
+      "spec": {
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z lat 2018–2026: FedAvg, FedProx, SCAFFOLD, MOON, FedSkip, FedPeWS i inne metody radzenia sobie z niejednorodnością.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Podstawy uczenia sfederowanego",
+            "focus": "FedAvg jako punkt odniesienia, sformułowanie problemu optymalizacyjnego, podział na systemową i statystyczną niejednorodność."
+          },
+          {
+            "title": "Metody adaptacyjne i proksymalne",
+            "focus": "FedProx, SCAFFOLD, MOON, FedPBS — mechanizmy redukcji dryfu klienta i gwarancje zbieżności."
+          },
+          {
+            "title": "Standardy niejednorodności i miary",
+            "focus": "Podział Dirichleta, label skew, miary niejednorodności (principal angles z morafah2022rethinking), wpływ poziomu α na trudność problemu."
+          },
+          {
+            "title": "Luki badawcze i kierunek badań",
+            "focus": "Brak wieloziarnistych porównań FedProx vs FedAvg przy kontrolowanych poziomach niejednorodności i odpadania klientów; luki z suleiman2024optimisation i li2018federated."
+          }
+        ]
+      },
+      "fingerprint": null,
+      "observed": [
+        "server.py"
+      ]
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Metodyka",
+        "focus": "Opis algorytmów FedAvg i FedProx, symulacji federacji, generowania danych non-IID i symulacji stragglerów.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Algorytm FedAvg i FedProx",
+            "focus": "Formuła matematyczna obu metod, rola parametru proksymalnego μ, warunki zbieżności z li2018federated."
+          },
+          {
+            "title": "Symulacja środowiska federacyjnego",
+            "focus": "Generowanie syntetycznych danych, podział Dirichleta, symulacja odpadania klientów i agregacja na serwerze."
+          },
+          {
+            "title": "Implementacja symulacji",
+            "focus": "Architektura jednoprocesowa, odpowiedzialność modułów (parameters, data_generator, client, server), strategia parametryzacji i realizacja symulacji stragglerów bez rzeczywistego systemu rozproszonego."
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Czynniki (α, ułamek stragglerów, μ), powtórzenia, ziarna losowości, metryki (test_accuracy, convergence_variance) i kryterium porównania."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ALPHA_LEVELS}\": \"[0.1, 0.5, 1.0, 10.0]\", \"\\\\ref_ast{parameters.py:BATCH_SIZE}\": \"32\", \"\\\\ref_ast{parameters.py:LEARNING_RATE}\": \"0.01\", \"\\\\ref_ast{parameters.py:LOCAL_EPOCHS}\": \"1\", \"\\\\ref_ast{parameters.py:MU_LEVELS}\": \"[0.0, 0.01, 0.1, 0.5, 1.0]\", \"\\\\ref_ast{parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{parameters.py:N_CLIENTS}\": \"10\", \"\\\\ref_ast{parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{parameters.py:N_ROUNDS}\": \"50\", \"\\\\ref_ast{parameters.py:N_SEEDS}\": \"5\", \"\\\\ref_ast{parameters.py:STRAGGLER_LEVELS}\": \"[0.0, 0.2, 0.5]\", \"\\\\ref_ast{parameters.py:TOTAL_SAMPLES}\": \"1000\", \"\\\\ref_ast{parameters.py:TRAIN_FRACTION}\": \"0.8\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wyniki",
+        "focus": "Prezentacja wyników eksperymentu: krzywe zbieżności, dokładność końcowa, wariancja między powtórzeniami.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wpływ niejednorodności na dokładność",
+            "focus": "Porównanie FedAvg i FedProx przy różnych poziomach α Dirichleta, wykresy dokładności vs runda."
+          },
+          {
+            "title": "Wpływ stragglerów i stabilności",
+            "focus": "Analiza odporności obu metod na odpadanie klientów, wariancja między powtórzeniami (convergence_variance)."
+          },
+          {
+            "title": "Analiza wrażliwości na parametr μ",
+            "focus": "Zależność dokładności i wariancji od wartości μ w poszczególnych poziomach niejednorodności, uzasadnienie doboru μ."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ALPHA_LEVELS}\": \"[0.1, 0.5, 1.0, 10.0]\", \"\\\\ref_ast{parameters.py:MU_LEVELS}\": \"[0.0, 0.01, 0.1, 0.5, 1.0]\", \"\\\\ref_ast{parameters.py:MU_VALUE}\": \"0.1\", \"\\\\ref_ast{parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{parameters.py:N_ROUNDS}\": \"50\", \"\\\\ref_ast{parameters.py:N_SEEDS}\": \"5\", \"\\\\ref_ast{parameters.py:STRAGGLER_FRACTION}\": \"0.2\", \"\\\\ref_ast{parameters.py:STRAGGLER_LEVELS}\": \"[0.0, 0.2, 0.5]\", \"\\\\ref_ast{parameters.py:TOTAL_SAMPLES}\": \"1000\", \"\\\\ref_csv{results.csv:fedprox+convergence_variance@alpha=0.1;mu=0.0;straggler_fraction=0.2:value}\": null, \"\\\\ref_csv{results.csv:fedprox+convergence_variance@alpha=0.1;mu=1.0;straggler_fraction=0.2:value}\": null, \"\\\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.0;straggler_fraction=0.2:value}\": null, \"\\\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=0.1;straggler_fraction=0.2:value}\": null, \"\\\\ref_csv{results.csv:fedprox+test_accuracy@alpha=0.1;mu=1.0;straggler_fraction=0.2:value}\": null, \"\\\\ref_csv{results.csv:fedprox+test_accuracy@alpha=10.0;mu=0.0;straggler_fraction=0.2:value}\": null, \"\\\\ref_csv{results.csv:fedprox+test_accuracy@alpha=10.0;mu=1.0;straggler_fraction=0.2:value}\": null}",
+      "observed": [
+        "parameters.py"
+      ]
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S",
+        "parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wnioski",
+        "focus": "Odpowiedź na tezę badawczą, ograniczenia badania i kierunki dalszych prac.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Czy FedProx potwierdza przewagę nad FedAvg w zdefiniowanych warunkach; interpretacja wyników w kontekście tezy."
+          },
+          {
+            "title": "Porównanie z literaturą przedmiotu",
+            "focus": "Konfrontacja uzyskanych wyników z wynikami li2018federated, abounassar2026fedpbs i suleiman2024optimisation; spójność i rozbieżności."
+          },
+          {
+            "title": "Ograniczenia i dalsze badania",
+            "focus": "Ograniczenia symulacji (jednoprocesowej, prostego modelu, danych syntetycznych), kierunki rozszerzeń (modele głębsze, rzeczywiste dane, asynchroniczność, adaptacyjne μ)."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{parameters.py:ALPHA_LEVELS}\": \"[0.1, 0.5, 1.0, 10.0]\", \"\\\\ref_ast{parameters.py:LEARNING_RATE}\": \"0.01\", \"\\\\ref_ast{parameters.py:LOCAL_EPOCHS}\": \"1\", \"\\\\ref_ast{parameters.py:MU_LEVELS}\": \"[0.0, 0.01, 0.1, 0.5, 1.0]\", \"\\\\ref_ast{parameters.py:MU_VALUE}\": \"0.1\", \"\\\\ref_ast{parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{parameters.py:N_CLIENTS}\": \"10\", \"\\\\ref_ast{parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{parameters.py:N_ROUNDS}\": \"50\"}",
+      "observed": [
+        "parameters.py"
+      ]
+    }
+  },
+  "order": [
+    [
+      "I:client.py",
+      "I:server.py"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:client.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:client.py",
+      "R:run"
+    ],
+    [
+      "I:data_generator.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:data_generator.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:data_generator.py",
+      "R:run"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:experiment.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:experiment.py",
+      "R:run"
+    ],
+    [
+      "I:parameters.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:plots.py"
+    ],
+    [
+      "I:parameters.py",
+      "I:server.py"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:parameters.py",
+      "R:run"
+    ],
+    [
+      "I:plots.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:plots.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:plots.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:plots.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:plots.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:server.py",
+      "I:experiment.py"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:server.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:server.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

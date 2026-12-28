@@ -1,0 +1,278 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Hold every research parameter: factor levels, hyperparameter values, smoke overrides, and chart labels used by all other modules.",
+      "depends_on": [],
+      "provides": [
+        "DIRICHLET_ALPHA_LEVELS",
+        "NUM_CLIENTS",
+        "NUM_ROUNDS",
+        "NUM_REPETITIONS",
+        "SEEDS",
+        "FRACTION_CLIENTS_PER_ROUND",
+        "STRAGGLER_FRACTIONS",
+        "LOCAL_EPOCHS",
+        "LOCAL_LEARNING_RATE",
+        "MU_FIXED_LEVELS",
+        "ADAPTIVE_MU_MIN",
+        "ADAPTIVE_MU_MAX",
+        "ADAPTIVE_MU_SCALE",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "data_generator.py",
+      "purpose": "Generate synthetic multiclass data via sklearn.make_classification and partition it among clients using a Dirichlet distribution to control non-IID severity.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_dataset(n_samples: int, n_features: int, n_classes: int, seed: int) -> tuple",
+        "dirichlet_partition(X: np.ndarray, y: np.ndarray, n_clients: int, alpha: float, seed: int) -> list"
+      ]
+    },
+    {
+      "file": "model.py",
+      "purpose": "Define the multinomial logistic regression model (weight matrix and bias) with forward pass, softmax, and cross-entropy loss, implemented in pure numpy without any deep learning framework.",
+      "depends_on": [],
+      "provides": [
+        "init_weights(n_features: int, n_classes: int, seed: int) -> tuple",
+        "forward(W: np.ndarray, b: np.ndarray, X: np.ndarray) -> np.ndarray",
+        "cross_entropy_loss(probs: np.ndarray, y: np.ndarray) -> float",
+        "accuracy(probs: np.ndarray, y: np.ndarray) -> float"
+      ]
+    },
+    {
+      "file": "client.py",
+      "purpose": "Implement local training on a single client: run SGD epochs on the local objective, optionally adding a proximal regularisation term that penalises deviation from the global model, and return the updated weights.",
+      "depends_on": [
+        "model.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "local_train(W_global: np.ndarray, b_global: np.ndarray, X: np.ndarray, y: np.ndarray, lr: float, epochs: int, mu: float, seed: int) -> tuple"
+      ]
+    },
+    {
+      "file": "server.py",
+      "purpose": "Implement server-side logic: select participating clients per round, simulate straggler dropout, aggregate client models with data-size-weighted averaging, and compute gradient-disagreement statistics.",
+      "depends_on": [
+        "model.py"
+      ],
+      "provides": [
+        "select_clients(n_clients: int, fraction: float, rng: np.random.Generator) -> list",
+        "simulate_stragglers(active: list, straggler_frac: float, rng: np.random.Generator) -> list",
+        "aggregate(models: list, weights: list) -> tuple"
+      ]
+    },
+    {
+      "file": "fedavg.py",
+      "purpose": "Implement the FedAvg algorithm: one communication round consisting of client selection, straggler simulation, local training without proximal term, and weighted aggregation.",
+      "depends_on": [
+        "client.py",
+        "server.py",
+        "model.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "run_round(W: np.ndarray, b: np.ndarray, client_data: list, n_clients: int, fraction: float, straggler_frac: float, lr: float, epochs: int, mu: float, rng: np.random.Generator) -> tuple"
+      ]
+    },
+    {
+      "file": "fedprox.py",
+      "purpose": "Implement the FedProx algorithm: one communication round identical to FedAvg but with a fixed proximal term mu that penalises local weight deviation from the global model.",
+      "depends_on": [
+        "client.py",
+        "server.py",
+        "model.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "run_round(W: np.ndarray, b: np.ndarray, client_data: list, n_clients: int, fraction: float, straggler_frac: float, lr: float, epochs: int, mu: float, rng: np.random.Generator) -> tuple"
+      ]
+    },
+    {
+      "file": "adaptive_fedprox.py",
+      "purpose": "Implement Adaptive FedProx: compute per-round gradient disagreement (mean L2 distance between client local models and the global model) and derive mu adaptively as a scaled, clamped function of that disagreement, so mu decreases when clients agree and increases when drift is large.",
+      "depends_on": [
+        "client.py",
+        "server.py",
+        "model.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "compute_gradient_disagreement(models: list, W_global: np.ndarray, b_global: np.ndarray, weights: list) -> float",
+        "adaptive_mu(disagreement: float) -> float",
+        "run_round(W: np.ndarray, b: np.ndarray, client_data: list, n_clients: int, fraction: float, straggler_frac: float, lr: float, epochs: int, rng: np.random.Generator) -> tuple"
+      ]
+    },
+    {
+      "file": "experiment_runner.py",
+      "purpose": "Orchestrate the full experiment: for each Dirichlet alpha level, straggler fraction, and repetition seed, generate data, run federated simulation loops for all methods, record per-round metrics using actual client models from each round, and return a tidy DataFrame.",
+      "depends_on": [
+        "parameters.py",
+        "data_generator.py",
+        "model.py",
+        "fedavg.py",
+        "fedprox.py",
+        "adaptive_fedprox.py"
+      ],
+      "provides": [
+        "run_experiment() -> pd.DataFrame"
+      ]
+    },
+    {
+      "file": "run_experiment.py",
+      "purpose": "Entrypoint that calls run_experiment() from experiment_runner, computes aggregate metrics (accuracy_std per method per setting) by grouping across repetitions, and writes the tidy results to results.csv.",
+      "depends_on": [
+        "experiment_runner.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "main() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv after the experiment and produce all thesis figures (convergence curves per alpha, accuracy bar charts, mu-trajectory plots, straggler impact plots, timing comparisons) into the figures/ directory.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "run_experiment.py:main",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Federated Learning Optimization under Statistical Heterogeneity: Adaptive FedProx vs. FedAvg",
+    "thesis_statement": "The claim is that Adaptive FedProx, which dynamically adjusts the proximal parameter μ based on gradient disagreement among clients, achieves higher mean test accuracy and lower variance across repetitions than both FedAvg and FedProx with a fixed μ under Dirichlet non-IID data partitions with straggler clients. Success criterion: Adaptive FedProx shows statistically discernible improvement in mean accuracy over the best fixed-μ FedProx at α = 0.1 (highly heterogeneous) while remaining comparable at α = 10.0 (near-IID).",
+    "baseline_comparison": "FedAvg (no proximal term) and FedProx with fixed μ values selected from {0.001, 0.01, 0.1, 0.5, 1.0}, all evaluated under identical Dirichlet partitions, straggler conditions, and random seeds.",
+    "baseline_source": "li2018federated",
+    "parameters": "parameters.py",
+    "metrics": [
+      "test_accuracy",
+      "accuracy_std",
+      "gradient_disagreement"
+    ],
+    "hypothesis": {
+      "method": "adaptive_fedprox",
+      "baseline": "fedprox_fixed",
+      "metric": "test_accuracy",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Introduction",
+        "focus": "Problem of statistical heterogeneity in federated learning, motivation for adaptive proximal regularisation, thesis statement, goals, and scope of the paper.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Federated Learning and the Heterogeneity Challenge",
+            "focus": "Introduce federated learning, define statistical heterogeneity (non-IID data), explain why FedAvg struggles, and motivate the need for improved optimisation under heterogeneity."
+          },
+          {
+            "title": "Problem Statement and Thesis Goals",
+            "focus": "State the thesis claim, define success criteria, scope the experiment to multinomial logistic regression on synthetic data with Dirichlet partitions and straggler simulation, and outline the paper structure."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Related Work",
+        "focus": "Survey of recent federated optimisation methods addressing statistical heterogeneity, positioning FedProx and Adaptive FedProx within the landscape.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Proximal and Regularisation-Based Methods",
+            "focus": "Review FedProx (li2018federated), its theoretical guarantees, hyperparameter sensitivity, and the gap of fixed μ without adaptation."
+          },
+          {
+            "title": "Alternative Approaches to Heterogeneity",
+            "focus": "Survey alternative methods addressing heterogeneity in federated learning, highlighting their trade-offs and the specific gap that Adaptive FedProx addresses."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Methodology",
+        "focus": "Describe the proposed Adaptive FedProx algorithm, the FedAvg and FedProx baselines, the data generation and partitioning procedure, straggler simulation, and experimental protocol.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "FedAvg and FedProx Formulation",
+            "focus": "Define the federated optimisation problem, describe FedAvg weighted aggregation, introduce the FedProx proximal term μ/2‖w − w_t‖², and explain how μ controls the bias-variance trade-off in local updates."
+          },
+          {
+            "title": "Model and Optimisation Formulation",
+            "focus": "Present the multinomial logistic regression parameterisation (weight matrix W, bias b), the softmax activation, cross-entropy loss function, and the full-batch gradient descent update rule applied locally on each client, all implemented in pure NumPy."
+          },
+          {
+            "title": "Adaptive FedProx Algorithm",
+            "focus": "Present the Adaptive FedProx method: how gradient disagreement is computed as the weighted mean L2 distance between individual client local models and the aggregated global model, how μ is derived as a scaled clamped function of that disagreement, the clamping bounds, and the full algorithmic loop per communication round."
+          },
+          {
+            "title": "Data Generation and Non-IID Partitioning",
+            "focus": "Describe the synthetic data generation via sklearn.make_classification, Dirichlet partitioning with controlled α levels, client data distribution properties, and the fixed test set used for evaluation."
+          },
+          {
+            "title": "Straggler Simulation and Experimental Protocol",
+            "focus": "Explain client dropout simulation (straggler fraction per round), client sampling, number of rounds, repetitions, seeds, and the metric definitions (test accuracy, its cross-repetition variance, gradient disagreement computed from client model deviations)."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Experiments and Results",
+        "focus": "Present the experimental protocol execution, convergence curves, accuracy comparisons across Dirichlet levels, variance analysis, μ trajectory plots, straggler impact, and computational feasibility.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Convergence Under Varying Heterogeneity",
+            "focus": "Report and discuss convergence curves (test accuracy vs. communication rounds) for all methods at each Dirichlet α level, with figures showing mean and standard deviation across repetitions."
+          },
+          {
+            "title": "Accuracy and Variance Comparison",
+            "focus": "Compare final test accuracy and cross-repetition variance of each method, quantify the improvement of Adaptive FedProx over the best fixed-μ FedProx and FedAvg, and report the hypothesis test outcome."
+          },
+          {
+            "title": "Effect of Straggler Fraction on Convergence",
+            "focus": "Report accuracy degradation and recovery speed under varying straggler fractions for each method, comparing how FedAvg, fixed-μ FedProx, and Adaptive FedProx handle partial client dropout across Dirichlet levels."
+          },
+          {
+            "title": "Adaptive μ Trajectory Analysis",
+            "focus": "Analyse how the adaptive μ evolves over rounds and across heterogeneity levels, showing that it decreases when clients agree and increases under high drift, validating the design principle."
+          },
+          {
+            "title": "Computational Overhead and Practical Feasibility",
+            "focus": "Report wall-clock time per communication round and per full experiment for each method, demonstrating that the overhead of computing gradient disagreement and adaptive μ is negligible relative to local training cost."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Conclusions",
+        "focus": "Summarise findings, confirm or refute the thesis claim, discuss limitations, provide practical guidance, and suggest directions for future work.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Summary of Findings",
+            "focus": "Recap the main experimental results, state whether the hypothesis was confirmed, and summarise the practical implications of adaptive μ for federated learning practitioners."
+          },
+          {
+            "title": "Practical Recommendations",
+            "focus": "Provide concrete guidance on choosing μ ranges and client-fraction settings based on observed sensitivity to Dirichlet heterogeneity levels, recommending when to use Adaptive FedProx versus tuned fixed-μ FedProx or FedAvg."
+          },
+          {
+            "title": "Limitations and Future Work",
+            "focus": "Discuss limitations (synthetic data only, logistic regression model, single heterogeneity dimension, no real device heterogeneity) and propose extensions to deep models, real datasets, and adaptive client selection."
+          }
+        ]
+      }
+    ]
+  }
+}

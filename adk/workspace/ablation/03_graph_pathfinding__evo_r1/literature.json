@@ -1,0 +1,898 @@
+[
+ {
+  "key": "kirilenko2022transpath",
+  "title": "TransPath: Learning Heuristics For Grid-Based Pathfinding via Transformers",
+  "author": "Daniil Kirilenko and Anton Andreychuk and Aleksandr Panov and Konstantin Yakovlev",
+  "year": "2022",
+  "methodology": "The paper addresses grid-based pathfinding on 8-connected grids with non-uniform move costs (cardinal cost 1, diagonal cost 2) and proposes learning instance-dependent heuristics via deep neural networks to improve upon instance-independent heuristics like Octile distance. The method comprises two building blocks: (1) a neural network with a convolutional encoder (ResNet blocks), a spatial transformer with positional embeddings, and a convolutional decoder, and (2) a heuristic search algorithm (either Weighted A* or Focal Search) that consumes the network's predictions. The first learned heuristic is a 'correction factor' — the ratio between the instance-independent heuristic value and the perfect cost-to-go heuristic — which is plugged into WA* as per-node weights rather than a single global weight w. The second is a 'path probability' map assigning each cell a probability of lying on the shortest path, used as a secondary heuristic in Focal Search. Ground-truth correction factors are computed via uninformed search from the goal; ground-truth path probability maps are derived from Theta* any-angle paths. Training is supervised (L2 loss) with Adam optimizer, batch size 512, 35 epochs, OneCycleLR scheduler, on 640,000 instances derived from 4,000 maps of size 64×64, augmented by mirroring and rotating. The search algorithm uses Octile distance as the base instance-independent heuristic.",
+  "dataset": "TMP/MP dataset: 4,000 maps of size 64×64 augmented to 64,000 maps, yielding 640,000 problem instances split 8:1:1 for train/val/test, with instances of hardness below 1.05 excluded from test. Compared against A* (optimal baseline), WA* with w=2, Neural A*, and A*+HL (learned perfect heuristic). Metrics: Expansions Ratio (relative to A*), Cost Ratio (relative to optimal), Optimal Found Ratio. Additionally evaluated on an out-of-distribution dataset with different topology and size (Appendix C). An ablation study compares the full transformer model against a CNN-only variant on instances with hardness > 1.5. No explicit mention of number of repetitions per instance beyond the test set size.",
+  "reported_metrics": "The proposed FS+PPM planner reduces the average number of expansions to roughly a quarter of A* while keeping the solution cost within 0.24% of optimal on average. WA*+CF solves more instances optimally than any other planner, while also reducing expansions to about 37% of A*, demonstrating that learning the correction factor rather than the absolute perfect heuristic yields better results. Adding the transformer block significantly improves prediction accuracy and search efficiency over a CNN-only model, especially on harder instances, because it captures long-range dependencies between obstacles. Supervised training on ground-truth correction factor values consistently outperforms end-to-end training with differentiable A*, both in solution quality and speed of training. On out-of-distribution maps with significantly different topology, the learned planners still outperform baselines but all methods degrade substantially, with cost ratios exceeding 105% and optimal found ratios dropping sharply.",
+  "abstract": "Heuristic search algorithms, e.g. A*, are the commonly used tools for pathfinding on grids, i.e. graphs of regular structure that are widely employed to represent environments in robotics, video games etc. Instance-independent heuristics for grid graphs, e.g. Manhattan distance, do not take the obstacles into account and, thus, the search led by such heuristics performs poorly in the obstacle-rich environments. To this end, we suggest learning the instance-dependent heuristic proxies that are supposed to notably increase the efficiency of the search. The first heuristic proxy we suggest to learn is the correction factor, i.e. the ratio between the instance independent cost-to-go estimate and the perfect one (computed offline at the training phase). Unlike learning the absolute values of the cost-to-go heuristic function, which was known before, when learning the correction factor the knowledge of the instance-independent heuristic is utilized. The second heuristic proxy is the path probability, which indicates how likely the grid cell is lying on the shortest path. This heuristic can be utilized in the Focal Search framework as the secondary heuristic, allowing us to preserve the guarantees on the bounded sub-optimality of the solution. We learn both suggested heuristics in a supervised fashion with the state-of-the-art neural networks containing attention blocks (transformers). We conduct a thorough empirical evaluation on a comprehensive dataset of planning tasks, showing t",
+  "claims": [
+   {
+    "id": 3,
+    "number": "4x",
+    "sentence": "the suggested techniques i) reduce the computational effort of the A* up to a factor of 4x while producing the solutions, which costs exceed the costs of the optimal solutions by less than 0.3% on average"
+   },
+   {
+    "id": 4,
+    "number": "0.3%",
+    "sentence": "the suggested techniques i) reduce the computational effort of the A* up to a factor of 4x while producing the solutions, which costs exceed the costs of the optimal solutions by less than 0.3% on average"
+   },
+   {
+    "id": 1,
+    "number": "4",
+    "sentence": "We conduct a thorough empirical evaluation on a comprehensive dataset of planning tasks, showing that the suggested techniques i) reduce the computational effort of the A* up to a factor of $4$x while producing the solutions, which costs exceed the costs of the optimal solutions by less than $0.3$% "
+   },
+   {
+    "id": 2,
+    "number": "0.3",
+    "sentence": "We conduct a thorough empirical evaluation on a comprehensive dataset of planning tasks, showing that the suggested techniques i) reduce the computational effort of the A* up to a factor of $4$x while producing the solutions, which costs exceed the costs of the optimal solutions by less than $0.3$% "
+   }
+  ],
+  "entry_type": "article",
+  "venue": "arXiv preprint",
+  "eprint": "2212.11730",
+  "url": "https://arxiv.org/abs/2212.11730",
+  "tables": [
+   {
+    "id": "T1",
+    "caption": "Table 1: Experimental results. Values before ± indicate the average, while after ± – the standard deviation.",
+    "rows": [
+     "WA*: Optimal Found / Ratio (%) / 100 = 40.66 [T1.1.1]; Cost / Ratio (%) / 100 = 103.52 ±4.85 [T1.1.2]; Expansions / Ratio (%) / 100 = 44.43 ±25.92 [T1.1.3]",
+     "Neural A*: Optimal Found / Ratio (%) / 100 = 29.82 [T1.2.1]; Cost / Ratio (%) / 100 = 104.90 ±6.56 [T1.2.2]; Expansions / Ratio (%) / 100 = 52.30 ±30.47 [T1.2.3]",
+     "A*+HL: Optimal Found / Ratio (%) / 100 = 79.11 [T1.3.1]; Cost / Ratio (%) / 100 = 100.27 ±0.62 [T1.3.2]; Expansions / Ratio (%) / 100 = 80.50 ±74.40 [T1.3.3]",
+     "WA*+CF: Optimal Found / Ratio (%) / 100 = 85.40 [T1.4.1]; Cost / Ratio (%) / 100 = 100.25 ±1.13 [T1.4.2]; Expansions / Ratio (%) / 100 = 36.98 ±21.18 [T1.4.3]",
+     "FS+PPM: Optimal Found / Ratio (%) / 100 = 82.97 [T1.5.1]; Cost / Ratio (%) / 100 = 100.24 ±0.74 [T1.5.2]; Expansions / Ratio (%) / 100 = 26.36 ±21.08 [T1.5.3]",
+     "GBFS+PPM: Optimal Found / Ratio (%) / 100 = 83.02 [T1.6.1]; Cost / Ratio (%) / 100 = 100.25 ±0.90 [T1.6.2]; Expansions / Ratio (%) / 100 = 23.60 ±18.34 [T1.6.3]"
+    ],
+    "cells": {
+     "T1.1.1": "40.66",
+     "T1.1.2": "103.52 ±4.85",
+     "T1.1.3": "44.43 ±25.92",
+     "T1.2.1": "29.82",
+     "T1.2.2": "104.90 ±6.56",
+     "T1.2.3": "52.30 ±30.47",
+     "T1.3.1": "79.11",
+     "T1.3.2": "100.27 ±0.62",
+     "T1.3.3": "80.50 ±74.40",
+     "T1.4.1": "85.40",
+     "T1.4.2": "100.25 ±1.13",
+     "T1.4.3": "36.98 ±21.18",
+     "T1.5.1": "82.97",
+     "T1.5.2": "100.24 ±0.74",
+     "T1.5.3": "26.36 ±21.08",
+     "T1.6.1": "83.02",
+     "T1.6.2": "100.25 ±0.90",
+     "T1.6.3": "23.60 ±18.34"
+    }
+   },
+   {
+    "id": "T2",
+    "caption": "Table 2: Ablation study results. Values before ± indicate the average, while after ± – the standard deviation.",
+    "rows": [
+     "Optimal Found Ratio (%): w/ Trans = 85.22 [T2.1.1]; w/o Trans = 61.74 [T2.1.2]",
+     "Average Cost Ratio (%): w/ Trans = 100.31 ± 1.58 [T2.2.1]; w/o Trans = 101.12 ± 2.19 [T2.2.2]",
+     "Average Expansions Ratio (%): w/ Trans = 16.06 ± 11.57 [T2.3.1]; w/o Trans = 19.65 ± 17.03 [T2.3.2]",
+     "MSE × 10^ -3: w/ Trans = 3.2 [T2.4.1]; w/o Trans = 5.3 [T2.4.2]"
+    ],
+    "cells": {
+     "T2.1.1": "85.22",
+     "T2.1.2": "61.74",
+     "T2.2.1": "100.31 ± 1.58",
+     "T2.2.2": "101.12 ± 2.19",
+     "T2.3.1": "16.06 ± 11.57",
+     "T2.3.2": "19.65 ± 17.03",
+     "T2.4.1": "3.2",
+     "T2.4.2": "5.3"
+    }
+   },
+   {
+    "id": "T3",
+    "caption": "Table 3: Quantitative comparison of different modes of training. Values before ± indicate the average, while after ± – the standard deviation.",
+    "rows": [
+     "Optimal Found Ratio (%): Learning gt cf-values = 85.40 [T3.1.1]; Differentiable A* = 29.15 [T3.1.2]",
+     "Average Cost Ratio (%): Learning gt cf-values = 100.25 ± 1.13 [T3.2.1]; Differentiable A* = 103.04 ± 3.71 [T3.2.2]",
+     "Average Expansions Ratio (%): Learning gt cf-values = 36.98 ± 21.18 [T3.3.1]; Differentiable A* = 48.47 ± 28.50 [T3.3.2]"
+    ],
+    "cells": {
+     "T3.1.1": "85.40",
+     "T3.1.2": "29.15",
+     "T3.2.1": "100.25 ± 1.13",
+     "T3.2.2": "103.04 ± 3.71",
+     "T3.3.1": "36.98 ± 21.18",
+     "T3.3.2": "48.47 ± 28.50"
+    }
+   },
+   {
+    "id": "T4",
+    "caption": "Table 4: Experimental results on out-of-distribution dataset. Values before ± indicate the average, while after ± – the standard deviation.",
+    "rows": [
+     "WA*: Optimal Found / Ratio (%) / 100 = 8.13 [T4.1.1]; Cost / Ratio (%) / 100 = 104.31 ±4.76 [T4.1.2]; Expansions / Ratio (%) / 100 = 57.52 ±30.72 [T4.1.3]",
+     "Neural A*: Optimal Found / Ratio (%) / 100 = 3.24 [T4.2.1]; Cost / Ratio (%) / 100 = 107.10 ±6.77 [T4.2.2]; Expansions / Ratio (%) / 100 = 63.08 ±34.63 [T4.2.3]",
+     "A*+HL: Optimal Found / Ratio (%) / 100 = 29.02 [T4.3.1]; Cost / Ratio (%) / 100 = 101.90 ±2.72 [T4.3.2]; Expansions / Ratio (%) / 100 = 148.94 ±136.95 [T4.3.3]",
+     "WA*+CF: Optimal Found / Ratio (%) / 100 = 10.61 [T4.4.1]; Cost / Ratio (%) / 100 = 106.10 ±5.59 [T4.4.2]; Expansions / Ratio (%) / 100 = 63.64 ±36.31 [T4.4.3]",
+     "FS+PPM: Optimal Found / Ratio (%) / 100 = 18.66 [T4.5.1]; Cost / Ratio (%) / 100 = 105.62 ±5.61 [T4.5.2]; Expansions / Ratio (%) / 100 = 55.06 ±39.57 [T4.5.3]",
+     "GBFS+PPM: Optimal Found / Ratio (%) / 100 = 18.59 [T4.6.1]; Cost / Ratio (%) / 100 = 106.12 ±6.54 [T4.6.2]; Expansions / Ratio (%) / 100 = 54.33 ±47.24 [T4.6.3]"
+    ],
+    "cells": {
+     "T4.1.1": "8.13",
+     "T4.1.2": "104.31 ±4.76",
+     "T4.1.3": "57.52 ±30.72",
+     "T4.2.1": "3.24",
+     "T4.2.2": "107.10 ±6.77",
+     "T4.2.3": "63.08 ±34.63",
+     "T4.3.1": "29.02",
+     "T4.3.2": "101.90 ±2.72",
+     "T4.3.3": "148.94 ±136.95",
+     "T4.4.1": "10.61",
+     "T4.4.2": "106.10 ±5.59",
+     "T4.4.3": "63.64 ±36.31",
+     "T4.5.1": "18.66",
+     "T4.5.2": "105.62 ±5.61",
+     "T4.5.3": "55.06 ±39.57",
+     "T4.6.1": "18.59",
+     "T4.6.2": "106.12 ±6.54",
+     "T4.6.3": "54.33 ±47.24"
+    }
+   }
+  ],
+  "limitation": "The paper explicitly scopes itself to bounded sub-optimal solutions and states that finding optimal solutions is out of scope, yet the thesis topic requires understanding the trade-off between optimality and efficiency, so the guarantees offered (for FS+PPM) or absent (for WA*+CF) are partially alig The out-of-distribution results show severe degradation of all methods, including the proposed ones, indicating the learned heuristics are sensitive to map topology and the claimed performance gains may not generalize beyond the training distribution. The runtime comparison is incomplete because Neural A* runtime is not reported due to implementation differences, making it impossible to assess the full computational cost including neural network inference time versus search time savings. The method requires a trained neural network with substantial GPU hardware and training time, which adds a heavy prerequisite compared to simply tuning the weight parameter in weighted A*, limiting practical applicability for the relatively simple comparison the thesis requires.",
+  "read_in_full": true
+ },
+ {
+  "key": "ananikian2026upath",
+  "title": "UPath: Universal Planner Across Topological Heterogeneity For Grid-Based Pathfinding",
+  "author": "Aleksandr Ananikian and Daniil Drozdov and Konstantin Yakovlev",
+  "year": "2026",
+  "methodology": "The paper addresses grid-based pathfinding on 8-connected grids (cardinal cost 1, diagonal cost √2) and targets the problem that standard admissible heuristics like octile distance are instance-independent and fail to exploit obstacle layout, leading to excessive node expansions. The authors propose UPath, a universal learned heuristic predictor that replaces the octile heuristic in standard A* with a neural-network-predicted correction factor. For each free cell n, the correction factor cf(n) is defined as the ratio of the octile heuristic to the perfect (true shortest-path) heuristic, so cf(n) ∈ (0,1]. The network takes a 2-channel input (obstacle indicator, goal indicator) of shape (2, 64, 64) and outputs a dense correction-factor map using an encoder–transformer–decoder backbone with long skip connections between encoder and decoder blocks. Ground-truth correction factors are computed by running Dijkstra's algorithm from the goal to obtain the perfect cost-to-go, then deriving cf* via the ratio formula; obstacle cells and the goal cell are masked out during training. The loss is standard L2 regression applied only to unmasked free, non-goal cells. Training uses three datasets generated from simple stochastic priors (Uniform with p=0.5, Beta with per-map density drawn from Beta(2,2), and Beta-Figures adding geometric obstacle shapes), deliberately avoiding any specific grid topology. At inference, the predicted cf map is converted to a heuristic via h(n) = cf(n) · h_oct(n)",
+  "dataset": "64×64 grids from the UPF benchmark (20,000 tasks across 10 topologies: Baldur's Gate, Moving Street, TMP, HouseExpo, Perlin, Dcaffo, Rotational Symmetry, Recursive Division, Prim mazes, Masked Pyramid). Also evaluated on 128×128 UPF maps (details in appendix). Baselines: A* with octile heuristic, Weighted A* with w ∈ {2, 5, 10}, and TransPath (a prior learned heuristic solver). Metrics: Optimal Found Ratio (%), Cost Ratio (% of optimal path cost), Expansions Ratio (% of A* octile expansions), and total runtime. Standard errors reported. Number of repetitions not stated. Training: 512,000 tasks per model, 50 epochs, batch size 512, Adam with OneCycleLR on NVIDIA A100.",
+  "reported_metrics": "UPath (Beta+Figures) reduces node expansions by roughly a factor of 2.1 compared to standard A* with octile heuristic while maintaining near-optimal path cost and achieving a substantially higher optimal-solve rate than Weighted A* baselines at comparable expansion levels. Weighted A* achieves comparable expansion reductions only at the cost of drastically lower optimality rates and progressively worse path costs as the weight increases. The prior learned heuristic solver TransPath fails to generalize across the diverse topologies in UPF, expanding more nodes than even vanilla A* and producing the worst path cost inflation among all methods tested. Loss masking of obstacle and goal cells is a critical training component; removing it causes a dramatic collapse in optimal-solve rate and a large increase in expansions.",
+  "abstract": "The performance of search algorithms for grid-based pathfinding, e.g. A*, critically depends on the heuristic function that is used to focus the search. Recent studies have shown that informed heuristics that take the positions/shapes of the obstacles into account can be approximated with the deep neural networks. Unfortunately, the existing learning-based approaches mostly rely on the assumption that training and test grid maps are drawn from the same distribution (e.g., city maps, indoor maps, etc.) and perform poorly on out-of-distribution tasks. This naturally limits their application in practice when often a universal solver is needed that is capable of efficiently handling any problem instance. In this work, we close this gap by designing an universal heuristic predictor: a model trained once, but capable of generalizing across a full spectrum of unseen tasks. Our extensive empirical evaluation shows that the suggested approach halves the computational effort of A* by up to a factor of 2.2, while still providing solutions within 3% of the optimal cost on average altogether on the tasks that are completely different from the ones used for training $\\unicode{x2013}$ a milestone reached for the first time by a learnable solver.",
+  "claims": [
+   {
+    "id": 3,
+    "number": "72.63%",
+    "sentence": "it attains the highest Optimal Found Ratio (72.63%) while keeping solution quality essentially near-optimal (101.1±4.1%) and still reducing search effort by roughly 2.11× on average"
+   },
+   {
+    "id": 4,
+    "number": "101.1",
+    "sentence": "it attains the highest Optimal Found Ratio (72.63%) while keeping solution quality essentially near-optimal (101.1±4.1%) and still reducing search effort by roughly 2.11× on average"
+   },
+   {
+    "id": 5,
+    "number": "4.1%",
+    "sentence": "it attains the highest Optimal Found Ratio (72.63%) while keeping solution quality essentially near-optimal (101.1±4.1%) and still reducing search effort by roughly 2.11× on average"
+   },
+   {
+    "id": 6,
+    "number": "2.11",
+    "sentence": "it attains the highest Optimal Found Ratio (72.63%) while keeping solution quality essentially near-optimal (101.1±4.1%) and still reducing search effort by roughly 2.11× on average"
+   },
+   {
+    "id": 7,
+    "number": "45.1",
+    "sentence": "increasing w improves average expansions (down to 45.1±29.2% at w = 10) but sharply degrades optimality (only 13–32% optimal found) and progressively inflates cost (up to 109.7±11.1%"
+   },
+   {
+    "id": 8,
+    "number": "29.2%",
+    "sentence": "increasing w improves average expansions (down to 45.1±29.2% at w = 10) but sharply degrades optimality (only 13–32% optimal found) and progressively inflates cost (up to 109.7±11.1%"
+   },
+   {
+    "id": 9,
+    "number": "10",
+    "sentence": "increasing w improves average expansions (down to 45.1±29.2% at w = 10) but sharply degrades optimality (only 13–32% optimal found) and progressively inflates cost (up to 109.7±11.1%"
+   },
+   {
+    "id": 10,
+    "number": "13",
+    "sentence": "increasing w improves average expansions (down to 45.1±29.2% at w = 10) but sharply degrades optimality (only 13–32% optimal found) and progressively inflates cost (up to 109.7±11.1%"
+   },
+   {
+    "id": 11,
+    "number": "32%",
+    "sentence": "increasing w improves average expansions (down to 45.1±29.2% at w = 10) but sharply degrades optimality (only 13–32% optimal found) and progressively inflates cost (up to 109.7±11.1%"
+   },
+   {
+    "id": 12,
+    "number": "109.7",
+    "sentence": "increasing w improves average expansions (down to 45.1±29.2% at w = 10) but sharply degrades optimality (only 13–32% optimal found) and progressively inflates cost (up to 109.7±11.1%"
+   },
+   {
+    "id": 13,
+    "number": "11.1%",
+    "sentence": "increasing w improves average expansions (down to 45.1±29.2% at w = 10) but sharply degrades optimality (only 13–32% optimal found) and progressively inflates cost (up to 109.7±11.1%"
+   },
+   {
+    "id": 14,
+    "number": "111.4",
+    "sentence": "TransPath is decisively outperformed on UPF: it expands more nodes than A* on average (111.4±134.3%) and incurs the worst cost inflation (125.9±49.7%"
+   },
+   {
+    "id": 15,
+    "number": "134.3%",
+    "sentence": "TransPath is decisively outperformed on UPF: it expands more nodes than A* on average (111.4±134.3%) and incurs the worst cost inflation (125.9±49.7%"
+   },
+   {
+    "id": 16,
+    "number": "125.9",
+    "sentence": "TransPath is decisively outperformed on UPF: it expands more nodes than A* on average (111.4±134.3%) and incurs the worst cost inflation (125.9±49.7%"
+   },
+   {
+    "id": 17,
+    "number": "49.7%",
+    "sentence": "TransPath is decisively outperformed on UPF: it expands more nodes than A* on average (111.4±134.3%) and incurs the worst cost inflation (125.9±49.7%"
+   },
+   {
+    "id": 18,
+    "number": "77.4%",
+    "sentence": "removing loss masking produces a much larger drop: expansions further rise to 77.4% and the success rate collapses"
+   },
+   {
+    "id": 1,
+    "number": "2.2",
+    "sentence": "Our extensive empirical evaluation shows that the suggested approach halves the computational effort of A* by up to a factor of 2.2, while still providing solutions within 3% of the optimal cost on average altogether on the tasks that are completely different from the ones used for training $\\unicod"
+   },
+   {
+    "id": 2,
+    "number": "3%",
+    "sentence": "Our extensive empirical evaluation shows that the suggested approach halves the computational effort of A* by up to a factor of 2.2, while still providing solutions within 3% of the optimal cost on average altogether on the tasks that are completely different from the ones used for training $\\unicod"
+   }
+  ],
+  "entry_type": "article",
+  "venue": "arXiv preprint",
+  "eprint": "2602.23789",
+  "url": "https://arxiv.org/abs/2602.23789",
+  "tables": [
+   {
+    "id": "T1",
+    "caption": "Table 1: Performance comparison on 64x64 UPF.",
+    "rows": [
+     "A*: Optimal Found / Ratio (%) = 100.00 [T1.1.1]; Cost / Ratio (%) = 100.0 [T1.1.2]; Exp / Ratio (%) = 100.0 [T1.1.3]",
+     "UPath (Uniform): Optimal Found / Ratio (%) = 63.23 [T1.2.1]; Cost / Ratio (%) = 101.1±2.9 [T1.2.2]; Exp / Ratio (%) = 53.8±29.0 [T1.2.3]",
+     "UPath (Beta): Optimal Found / Ratio (%) = 55.24 [T1.3.1]; Cost / Ratio (%) = 105.1±16.2 [T1.3.2]; Exp / Ratio (%) = 45.3±31.9 [T1.3.3]",
+     "UPath (Beta+Fig): Optimal Found / Ratio (%) = 72.63 [T1.4.1]; Cost / Ratio (%) = 101.1±4.1 [T1.4.2]; Exp / Ratio (%) = 47.4±27.7 [T1.4.3]",
+     "WA*, w=2: Optimal Found / Ratio (%) = 32.35 [T1.5.1]; Cost / Ratio (%) = 103.7±4.9 [T1.5.2]; Exp / Ratio (%) = 54.6±30.1 [T1.5.3]",
+     "WA*, w=5: Optimal Found / Ratio (%) = 14.38 [T1.6.1]; Cost / Ratio (%) = 107.9±8.9 [T1.6.2]; Exp / Ratio (%) = 47.3±29.8 [T1.6.3]",
+     "WA*, w=10: Optimal Found / Ratio (%) = 13.40 [T1.7.1]; Cost / Ratio (%) = 109.7±11.1 [T1.7.2]; Exp / Ratio (%) = 45.1±29.2 [T1.7.3]",
+     "TransPath: Optimal Found / Ratio (%) = 32.34 [T1.8.1]; Cost / Ratio (%) = 125.9±49.7 [T1.8.2]; Exp / Ratio (%) = 111.4±134.3 [T1.8.3]"
+    ],
+    "cells": {
+     "T1.1.1": "100.00",
+     "T1.1.2": "100.0",
+     "T1.1.3": "100.0",
+     "T1.2.1": "63.23",
+     "T1.2.2": "101.1±2.9",
+     "T1.2.3": "53.8±29.0",
+     "T1.3.1": "55.24",
+     "T1.3.2": "105.1±16.2",
+     "T1.3.3": "45.3±31.9",
+     "T1.4.1": "72.63",
+     "T1.4.2": "101.1±4.1",
+     "T1.4.3": "47.4±27.7",
+     "T1.5.1": "32.35",
+     "T1.5.2": "103.7±4.9",
+     "T1.5.3": "54.6±30.1",
+     "T1.6.1": "14.38",
+     "T1.6.2": "107.9±8.9",
+     "T1.6.3": "47.3±29.8",
+     "T1.7.1": "13.40",
+     "T1.7.2": "109.7±11.1",
+     "T1.7.3": "45.1±29.2",
+     "T1.8.1": "32.34",
+     "T1.8.2": "125.9±49.7",
+     "T1.8.3": "111.4±134.3"
+    }
+   },
+   {
+    "id": "T2",
+    "caption": "Table 2: Ablation on long skip connections and loss masking.",
+    "rows": [
+     "×: Optimal Found / Ratio (%) = 51.64 [T2.1.2]; Cost / Ratio (%) = 105.7±16.75 [T2.1.3]; Expansions / Ratio (%) = 53.65±31.14 [T2.1.4]",
+     "×: Optimal Found / Ratio (%) = 6.40 [T2.2.2]; Cost / Ratio (%) = 110.6±15.11 [T2.2.3]; Expansions / Ratio (%) = 77.4±36.2 [T2.2.4]"
+    ],
+    "cells": {
+     "T2.1.2": "51.64",
+     "T2.1.3": "105.7±16.75",
+     "T2.1.4": "53.65±31.14",
+     "T2.2.2": "6.40",
+     "T2.2.3": "110.6±15.11",
+     "T2.2.4": "77.4±36.2"
+    }
+   },
+   {
+    "id": "T4",
+    "caption": "Table 4: Performance of the evaluated planners on 128× 128 UPF maps.",
+    "rows": [
+     "A*: Optimal Found / Ratio (%) = 100.00 [T4.1.1]; Length / Ratio (%) = 100.0 [T4.1.2]; Expansions / Ratio (%) = 100.0 [T4.1.3]",
+     "UPath (64x64): Optimal Found / Ratio (%) = 23.84 [T4.2.1]; Length / Ratio (%) = 103.7±7.0 [T4.2.2]; Expansions / Ratio (%) = 48.79±31.3 [T4.2.3]",
+     "UPath (128x128): Optimal Found / Ratio (%) = 54.20 [T4.3.1]; Length / Ratio (%) = 102.4±6.9 [T4.3.2]; Expansions / Ratio (%) = 44.0±28.7 [T4.3.3]",
+     "WA*, w=2: Optimal Found / Ratio (%) = 21.22 [T4.4.1]; Length / Ratio (%) = 104.5±5.3 [T4.4.2]; Expansions / Ratio (%) = 48.2±33.8 [T4.4.3]",
+     "WA*, w=5: Optimal Found / Ratio (%) = 7.17 [T4.5.1]; Length / Ratio (%) = 109.2±9.2 [T4.5.2]; Expansions / Ratio (%) = 41.4±33.4 [T4.5.3]",
+     "WA*, w=10: Optimal Found / Ratio (%) = 6.44 [T4.6.1]; Length / Ratio (%) = 111.02±11.0 [T4.6.2]; Expansions / Ratio (%) = 39.3±32.3 [T4.6.3]"
+    ],
+    "cells": {
+     "T4.1.1": "100.00",
+     "T4.1.2": "100.0",
+     "T4.1.3": "100.0",
+     "T4.2.1": "23.84",
+     "T4.2.2": "103.7±7.0",
+     "T4.2.3": "48.79±31.3",
+     "T4.3.1": "54.20",
+     "T4.3.2": "102.4±6.9",
+     "T4.3.3": "44.0±28.7",
+     "T4.4.1": "21.22",
+     "T4.4.2": "104.5±5.3",
+     "T4.4.3": "48.2±33.8",
+     "T4.5.1": "7.17",
+     "T4.5.2": "109.2±9.2",
+     "T4.5.3": "41.4±33.4",
+     "T4.6.1": "6.44",
+     "T4.6.2": "111.02±11.0",
+     "T4.6.3": "39.3±32.3"
+    }
+   }
+  ],
+  "limitation": "The method requires training a neural network on hundreds of thousands of generated tasks with GPU hardware, making it substantially more complex and resource-intensive than simply tuning a weight parameter in Weighted A*, which the paper acknowledges but does not address in terms of practical acces The correction factor is trained only on simple procedural priors (random noise, basic shapes) and evaluated on diverse topologies; the model's performance on domains with different structural statistics from both training and UPF evaluation is untested.",
+  "read_in_full": true
+ },
+ {
+  "key": "bokan2024slope",
+  "title": "SLOPE: Search with Learned Optimal Pruning-based Expansion",
+  "author": "Davor Bokan and Zlatan Ajanovic and Bakir Lacevic",
+  "year": "2024",
+  "methodology": "The paper addresses the problem of reducing expanded nodes and open-list size in grid-based heuristic search without learning a cost-to-go heuristic. Instead, it learns a model d_ML that estimates a node's normalized distance to the nearest optimal path (called the 'optimality rating'), ranging from 0 (far from optimal) to 1 (on an optimal path). The dataset is generated by running a prolonged Dijkstra backward from the goal to compute optimal cost-to-go, then a forward Dijkstra to find all nodes belonging to any shortest path (the 'optimal path region'), and extending outward m steps to define neighboring regions. A simple CNN (3 convolutional-maxpool blocks plus 3 fully connected layers) is trained via supervised learning to predict the optimality rating from the map image. Two search algorithms are proposed: SLOPE (pruned greedy best-first search), which discards nodes below a fixed threshold and stores them in a backup list activated when the main open list empties; and SLOPEr (recursive pruning search), which discards pruned nodes entirely and recursively restarts the search with a lowered threshold each time the open list empties. Both can be combined with any cost-to-go heuristic (Euclidean or learned). The methods guarantee completeness by converging to classic greedy search as the threshold approaches zero.",
+  "abstract": "Heuristic search is often used for motion planning and pathfinding problems, for finding the shortest path in a graph while also promising completeness and optimal efficiency. The drawback is it's space complexity, specifically storing all expanded child nodes in memory and sorting large lists of active nodes, which can be a problem in real-time scenarios with limited on-board computation. To combat this, we present the Search with Learned Optimal Pruning-based Expansion (SLOPE), which, learns the distance of a node from a possible optimal path, unlike other approaches that learn a cost-to-go value. The unfavored nodes are then pruned according to the said distance, which in turn reduces the size of the open list. This ensures that the search explores only the region close to optimal paths while lowering memory and computational costs. Unlike traditional learning methods, our approach is orthogonal to estimating cost-to-go heuristics, offering a complementary strategy for improving search efficiency. We demonstrate the effectiveness of our approach evaluating it as a standalone search method and in conjunction with learned heuristic functions, achieving comparable-or-better node expansion metrics, while lowering the number of child nodes in the open list. Our code is available at https://github.com/dbokan1/SLOPE.",
+  "entry_type": "article",
+  "venue": "arXiv preprint",
+  "eprint": "2406.04935",
+  "url": "https://arxiv.org/abs/2406.04935",
+  "tables": [
+   {
+    "id": "T2",
+    "caption": "Table 2: Comparison of the relative error of expanded nodes (upper row, %), relative error of the length of the reconstructed paths (middle row, %) and normalized open list sizes (lower row) on 8 datasets and 6 methods. ",
+    "rows": [
+     "alternating gaps: h_ ML = 0.845 [T2.1.2]; SLOPE = 0.265 [T2.1.3]; SLOPE+h_ ML = 0.458 [T2.1.4]; SLOPEr = 0.265 [T2.1.5]; SLOPEr+h_ ML = 0.458 [T2.1.6]; h_ EUC = 340.135 [T2.1.7]",
+     "shifting gaps: h_ ML = 0.360 [T2.2.2]; SLOPE = 0 [T2.2.3]; SLOPE+h_ ML = 0.205 [T2.2.4]; SLOPEr = 0 [T2.2.5]; SLOPEr+h_ ML = 0.205 [T2.2.6]; h_ EUC = 149.871 [T2.2.7]",
+     "single bugtrap: h_ ML = 2.619 [T2.3.2]; SLOPE = 7.909 [T2.3.3]; SLOPE+h_ ML = 2.515 [T2.3.4]; SLOPEr = 3.915 [T2.3.5]; SLOPEr+h_ ML = 17.479 [T2.3.6]; h_ EUC = 56.587 [T2.3.7]",
+     "forest: h_ ML = 13.054 [T2.4.2]; SLOPE = 11.336 [T2.4.3]; SLOPE+h_ ML = 15.030 [T2.4.4]; SLOPEr = 10.277 [T2.4.5]; SLOPEr+h_ ML = 18.923 [T2.4.6]; h_ EUC = 5.410 [T2.4.7]",
+     "bugtrap+forest: h_ ML = 23.323 [T2.5.2]; SLOPE = 41.031 [T2.5.3]; SLOPE+h_ ML = 32.977 [T2.5.4]; SLOPEr = 13.998 [T2.5.5]; SLOPEr+h_ ML = 24.593 [T2.5.6]; h_ EUC = 94.359 [T2.5.7]",
+     "gaps+forest: h_ ML = 26.733 [T2.6.2]; SLOPE = 154.844 [T2.6.3]; SLOPE+h_ ML = 49.641 [T2.6.4]; SLOPEr = 101.068 [T2.6.5]; SLOPEr+h_ ML = 22.317 [T2.6.6]; h_ EUC = 261.243 [T2.6.7]",
+     "maze world: h_ ML = 1.615 [T2.7.2]; SLOPE = 22.739 [T2.7.3]; SLOPE+h_ ML = 1.615 [T2.7.4]; SLOPEr = 16.783 [T2.7.5]; SLOPEr+h_ ML = 1.687 [T2.7.6]; h_ EUC = 44.393 [T2.7.7]",
+     "multiple bugtraps: h_ ML = 130.085 [T2.8.2]; SLOPE = 37.554 [T2.8.3]; SLOPE+h_ ML = 70.075 [T2.8.4]; SLOPEr = 21.742 [T2.8.5]; SLOPEr+h_ ML = 96.046 [T2.8.6]; h_ EUC = 205.722 [T2.8.7]"
+    ],
+    "cells": {
+     "T2.1.2": "0.845",
+     "T2.1.3": "0.265",
+     "T2.1.4": "0.458",
+     "T2.1.5": "0.265",
+     "T2.1.6": "0.458",
+     "T2.1.7": "340.135",
+     "T2.2.2": "0.360",
+     "T2.2.3": "0",
+     "T2.2.4": "0.205",
+     "T2.2.5": "0",
+     "T2.2.6": "0.205",
+     "T2.2.7": "149.871",
+     "T2.3.2": "2.619",
+     "T2.3.3": "7.909",
+     "T2.3.4": "2.515",
+     "T2.3.5": "3.915",
+     "T2.3.6": "17.479",
+     "T2.3.7": "56.587",
+     "T2.4.2": "13.054",
+     "T2.4.3": "11.336",
+     "T2.4.4": "15.030",
+     "T2.4.5": "10.277",
+     "T2.4.6": "18.923",
+     "T2.4.7": "5.410",
+     "T2.5.2": "23.323",
+     "T2.5.3": "41.031",
+     "T2.5.4": "32.977",
+     "T2.5.5": "13.998",
+     "T2.5.6": "24.593",
+     "T2.5.7": "94.359",
+     "T2.6.2": "26.733",
+     "T2.6.3": "154.844",
+     "T2.6.4": "49.641",
+     "T2.6.5": "101.068",
+     "T2.6.6": "22.317",
+     "T2.6.7": "261.243",
+     "T2.7.2": "1.615",
+     "T2.7.3": "22.739",
+     "T2.7.4": "1.615",
+     "T2.7.5": "16.783",
+     "T2.7.6": "1.687",
+     "T2.7.7": "44.393",
+     "T2.8.2": "130.085",
+     "T2.8.3": "37.554",
+     "T2.8.4": "70.075",
+     "T2.8.5": "21.742",
+     "T2.8.6": "96.046",
+     "T2.8.7": "205.722"
+    }
+   },
+   {
+    "id": "T3",
+    "caption": "Table 3: Comparison of results obtained with trained pruning model and ground truth annotations, both standalone and in combination with ML heuristic. We can note ground truth experiments having the best results, further",
+    "rows": [
+     "single bugtrap: h_ ML = 2.619 [T3.1.2]; SLOPE_ ML = 7.909 [T3.1.3]; SLOPE_ ML +h_ ML = 2.515 [T3.1.4]; SLOPE_ GT = 1.296 [T3.1.5]; SLOPE_ GT +h_ ML = 1.919 [T3.1.6]",
+     "forest: h_ ML = 13.054 [T3.2.2]; SLOPE_ ML = 11.336 [T3.2.3]; SLOPE_ ML +h_ ML = 15.030 [T3.2.4]; SLOPE_ GT = 0.085 [T3.2.5]; SLOPE_ GT +h_ ML = 2.891 [T3.2.6]",
+     "multiple bugtraps: h_ ML = 130.085 [T3.3.2]; SLOPE_ ML = 37.554 [T3.3.3]; SLOPE_ ML +h_ ML = 70.075 [T3.3.4]; SLOPE_ GT = 9.813 [T3.3.5]; SLOPE_ GT +h_ ML = 62.790 [T3.3.6]",
+     "gaps+forest: h_ ML = 26.733 [T3.4.2]; SLOPE_ ML = 154.844 [T3.4.3]; SLOPE_ ML +h_ ML = 49.641 [T3.4.4]; SLOPE_ GT = 73.871 [T3.4.5]; SLOPE_ GT +h_ ML = 22.106 [T3.4.6]",
+     "maze world: h_ ML = 1.615 [T3.5.2]; SLOPE_ ML = 22.739 [T3.5.3]; SLOPE_ ML +h_ ML = 1.615 [T3.5.4]; SLOPE_ GT = 6.679 [T3.5.5]; SLOPE_ GT +h_ ML = 1.567 [T3.5.6]"
+    ],
+    "cells": {
+     "T3.1.2": "2.619",
+     "T3.1.3": "7.909",
+     "T3.1.4": "2.515",
+     "T3.1.5": "1.296",
+     "T3.1.6": "1.919",
+     "T3.2.2": "13.054",
+     "T3.2.3": "11.336",
+     "T3.2.4": "15.030",
+     "T3.2.5": "0.085",
+     "T3.2.6": "2.891",
+     "T3.3.2": "130.085",
+     "T3.3.3": "37.554",
+     "T3.3.4": "70.075",
+     "T3.3.5": "9.813",
+     "T3.3.6": "62.790",
+     "T3.4.2": "26.733",
+     "T3.4.3": "154.844",
+     "T3.4.4": "49.641",
+     "T3.4.5": "73.871",
+     "T3.4.6": "22.106",
+     "T3.5.2": "1.615",
+     "T3.5.3": "22.739",
+     "T3.5.4": "1.615",
+     "T3.5.5": "6.679",
+     "T3.5.6": "1.567"
+    }
+   }
+  ],
+  "dataset": "Eight 32×32 grid map domains from the SaIL dataset (alternating gaps, shifting gaps, single bugtrap, forest, bugtrap+forest, gaps+forest, maze world, multiple bugtraps), with 100 test maps per domain. Start is fixed at the lower-left corner and goal at the upper-right. Training uses 320 maps, validation 80. The methods are compared against greedy search with Euclidean heuristic (h_EUC) and greedy search with a learned cost-to-go heuristic (h_ML). Metrics are relative error of expanded nodes and reconstructed path length with respect to the global optimal, and normalized open-list size. No repetitions or confidence intervals are reported. A ground-truth pruning experiment is also conducted on 5 of the 8 domains.",
+  "reported_metrics": "The pruning approach achieves near-zero expanded-node error on simple repetitive map types such as shifting gaps, while performing substantially worse on complex maps like gaps+forest and maze world when using only the Euclidean heuristic. Using ground-truth optimality labels instead of the trained model consistently yields better pruning results, indicating the learned model's estimation errors are a significant bottleneck.",
+  "limitation": "All experiments are conducted on downscaled 32×32 maps rather than full-sized environments, which limits the generalizability of the results to larger and more realistic grids.",
+  "claims": [],
+  "read_in_full": true
+ },
+ {
+  "key": "elela2024deep",
+  "title": "Deep Heuristic Learning for Real-Time Urban Pathfinding",
+  "author": "Mohamed Hussein Abo El-Ela and Ali Hamdi Fergany",
+  "year": "2024",
+  "methodology": "The paper addresses urban pathfinding under dynamic, real-world conditions (traffic congestion, weather changes) where traditional static algorithms like A* and Dijkstra's are insufficient. It proposes two approaches. First, an enhanced A* algorithm that extends the standard f(n) = g(n) + h(n) evaluation by incorporating penalty terms into the heuristic function h(n) based on real-time traffic density and weather severity at each node; constants k_t and k_w control the magnitude of each penalty. Second, the pathfinding problem is reformulated as a deep learning sequence-prediction task: given current traffic and weather state, a neural network predicts the next optimal edge to traverse. Five architectures are benchmarked — MLP (fully connected baseline), GRU and LSTM (for temporal dependencies), Autoencoders (for feature compression and denoising), and Transformers (for long-range attention-based dependencies). Models are trained with Adam optimizer and MSE loss on a combined dataset of historical and real-time traffic and weather records. Evaluation is conducted in a simulated section of Berlin, measuring average travel time and classification metrics (accuracy, precision, F1) against traditional Dijkstra's and standard A*.",
+  "dataset": "A simulated urban environment based on a section of Berlin with real traffic and weather data; the paper does not state the size of the graph (number of nodes or edges) or the number of route instances evaluated. Baselines are standard Dijkstra's algorithm and standard A*. Measures are average travel time in seconds (Table I) and accuracy, precision, F1 score (Table II). The paper does not report the number of repetitions, random seeds, or variance/confidence intervals for any result.",
+  "reported_metrics": "The enhanced A* algorithm with traffic and weather penalties incorporated into the heuristic significantly reduced travel time compared to both Dijkstra's and standard A*. The MLP deep learning model achieved the largest travel time reduction among all methods evaluated, outperforming even the enhanced A*. Among the deep learning architectures, LSTM achieved the shortest travel time, while the Autoencoder performed worst among neural approaches. All deep learning models achieved near-identical classification performance metrics, making it difficult to distinguish them on accuracy alone. The authors identify a trade-off between computational efficiency of A* and the adaptability of neural networks, and suggest a hybrid approach.",
+  "abstract": "This paper introduces a novel approach to urban pathfinding by transforming traditional heuristic-based algorithms into deep learning models that leverage real-time contextual data, such as traffic and weather conditions. We propose two methods: an enhanced A* algorithm that dynamically adjusts routes based on current environmental conditions, and a neural network model that predicts the next optimal path segment using historical and live data. An extensive benchmark was conducted to compare the performance of different deep learning models, including MLP, GRU, LSTM, Autoencoders, and Transformers. Both methods were evaluated in a simulated urban environment in Berlin, with the neural network model outperforming traditional methods, reducing travel times by up to 40%, while the enhanced A* algorithm achieved a 34% improvement. These results demonstrate the potential of deep learning to optimize urban navigation in real time, providing more adaptable and efficient routing solutions.",
+  "claims": [
+   {
+    "id": 3,
+    "number": "34%",
+    "sentence": "the enhanced A* algorithm reduced travel times by up to 34% compared to traditional methods"
+   },
+   {
+    "id": 4,
+    "number": "40%",
+    "sentence": "the neural network-based model provided even greater flexibility, achieving reductions of up to 40%"
+   },
+   {
+    "id": 1,
+    "number": "40%",
+    "sentence": "Both methods were evaluated in a simulated urban environment in Berlin, with the neural network model outperforming traditional methods, reducing travel times by up to 40%, while the enhanced A* algorithm achieved a 34% improvement."
+   },
+   {
+    "id": 2,
+    "number": "34%",
+    "sentence": "Both methods were evaluated in a simulated urban environment in Berlin, with the neural network model outperforming traditional methods, reducing travel times by up to 40%, while the enhanced A* algorithm achieved a 34% improvement."
+   }
+  ],
+  "entry_type": "article",
+  "venue": "arXiv preprint",
+  "eprint": "2411.05044",
+  "url": "https://arxiv.org/abs/2411.05044",
+  "tables": [
+   {
+    "id": "T1",
+    "caption": "TABLE I: Comparative Performance of Pathfinding Algorithms",
+    "rows": [
+     "Autoencoder: Average Travel Time (s) = 7260.00 [T1.1.1]; Improvement (%) = 0.00 [T1.1.2]",
+     "Transformer: Average Travel Time (s) = 7080.00 [T1.2.1]; Improvement (%) = 2.48 [T1.2.2]",
+     "Dijkstra’s: Average Travel Time (s) = 6400.00 [T1.3.1]; Improvement (%) = 11.85 [T1.3.2]",
+     "GRU: Average Travel Time (s) = 6370.00 [T1.4.1]; Improvement (%) = 12.26 [T1.4.2]",
+     "LSTM: Average Travel Time (s) = 6238.00 [T1.5.1]; Improvement (%) = 14.08 [T1.5.2]",
+     "Standard A*: Average Travel Time (s) = 5500.00 [T1.6.1]; Improvement (%) = 24.00 [T1.6.2]",
+     "Heuristic A*: Average Travel Time (s) = 4800.00 [T1.7.1]; Improvement (%) = 34.00 [T1.7.2]",
+     "MLP: Average Travel Time (s) = 4500.00 [T1.8.1]; Improvement (%) = 40.00 [T1.8.2]"
+    ],
+    "cells": {
+     "T1.1.1": "7260.00",
+     "T1.1.2": "0.00",
+     "T1.2.1": "7080.00",
+     "T1.2.2": "2.48",
+     "T1.3.1": "6400.00",
+     "T1.3.2": "11.85",
+     "T1.4.1": "6370.00",
+     "T1.4.2": "12.26",
+     "T1.5.1": "6238.00",
+     "T1.5.2": "14.08",
+     "T1.6.1": "5500.00",
+     "T1.6.2": "24.00",
+     "T1.7.1": "4800.00",
+     "T1.7.2": "34.00",
+     "T1.8.1": "4500.00",
+     "T1.8.2": "40.00"
+    }
+   },
+   {
+    "id": "T2",
+    "caption": "TABLE II: Performance Metrics of Pathfinding Algorithms",
+    "rows": [
+     "Autoencoder: Accuracy = 0.98 [T2.1.1]; Precision = 0.97 [T2.1.2]; F1 Score = 0.97 [T2.1.3]",
+     "Transformer: Accuracy = 0.98 [T2.2.1]; Precision = 0.97 [T2.2.2]; F1 Score = 0.98 [T2.2.3]",
+     "GRU: Accuracy = 0.98 [T2.3.1]; Precision = 0.97 [T2.3.2]; F1 Score = 0.97 [T2.3.3]",
+     "LSTM: Accuracy = 0.98 [T2.4.1]; Precision = 0.97 [T2.4.2]; F1 Score = 0.97 [T2.4.3]",
+     "MLP: Accuracy = 0.98 [T2.5.1]; Precision = 0.96 [T2.5.2]; F1 Score = 0.97 [T2.5.3]"
+    ],
+    "cells": {
+     "T2.1.1": "0.98",
+     "T2.1.2": "0.97",
+     "T2.1.3": "0.97",
+     "T2.2.1": "0.98",
+     "T2.2.2": "0.97",
+     "T2.2.3": "0.98",
+     "T2.3.1": "0.98",
+     "T2.3.2": "0.97",
+     "T2.3.3": "0.97",
+     "T2.4.1": "0.98",
+     "T2.4.2": "0.97",
+     "T2.4.3": "0.97",
+     "T2.5.1": "0.98",
+     "T2.5.2": "0.96",
+     "T2.5.3": "0.97"
+    }
+   }
+  ],
+  "limitation": "The enhanced A* modifies edge costs dynamically rather than adjusting the heuristic's admissibility, which means the optimality guarantee of A* is broken; the paper does not analyze the resulting suboptimality of routes. No repetitions, random seeds, or variance measures are reported for any result, so the differences between methods cannot be tested for significance. The paper claims that MLP and Transformer achieve better accuracy, precision, and F1 scores than traditional methods, yet Table II does not include Dijkstra's or standard A* as rows, so this claim is unsupported by the data presented.",
+  "read_in_full": true
+ },
+ {
+  "key": "ahmadi2024resource",
+  "title": "Resource Constrained Pathfinding with Enhanced Bidirectional A* Search",
+  "author": "Saman Ahmadi and Andrea Raith and Guido Tack and Mahdi Jalili",
+  "year": "2024",
+  "methodology": "The paper addresses the Resource Constrained Shortest Path (RCSP) problem on directed graphs with multiple edge attributes (a primary cost plus resource attributes subject to limits). It proposes RCEBDA*, an enhanced bidirectional A* search that searches forward from the start and backward from the goal simultaneously. The algorithm expands nodes in best-first order by their primary cost f-value, guided by consistent and admissible heuristics computed via multiple rounds of one-to-all Dijkstra searches on the reverse graph. A perimeter bounding strategy allocates half of the critical resource budget to each direction, limiting which nodes are expanded. Three key enhancements over the prior RCBDA* algorithm are introduced: (1) improved initialization through resource-based network reduction that prunes states whose bidirectional lower bounds violate the upper bound, yielding better-informed heuristics; (2) efficient dominance pruning that reduces the dimension of cost-vector comparisons by exploiting the monotonic f-value order of A* and uses lazy dominance checking (delayed until extraction from the queue) to reduce expansions at the cost of a larger queue; and (3) an optimized two-stage path-matching procedure that joins forward and backward non-dominated node lists (X^d and X^d_Dom) while maintaining a set of non-dominated solution paths. A parallel variant (RCEBDA*par) runs both directions concurrently on separate threads.",
+  "abstract": "The classic Resource Constrained Shortest Path (RCSP) problem aims to find a cost optimal path between a pair of nodes in a network such that the resources used in the path are within a given limit. Having been studied for over a decade, RCSP has seen recent solutions that utilize heuristic-guided search to solve the constrained problem faster. Building upon the bidirectional A* search paradigm, this research introduces a novel constrained search framework that uses efficient pruning strategies to allow for accelerated and effective RCSP search in large-scale networks. Results show that, compared to the state of the art, our enhanced framework can significantly reduce the constrained search time, achieving speed-ups of over to two orders of magnitude.",
+  "entry_type": "article",
+  "venue": "arXiv preprint",
+  "eprint": "2412.13888",
+  "url": "https://arxiv.org/abs/2412.13888",
+  "tables": [
+   {
+    "id": "T2",
+    "caption": "Table 2: Runtime statistics of the algorithms (in seconds) with two and three resources. S is the number of solved cases (out of 100), and shows the average slowdown factor of mutually solved cases with respect to a virt",
+    "rows": [
+     "NY / RCBDA*: S / First scenario with two resources (k=3) = 98 [T2.1.2]; tmin / First scenario with two resources (k=3) = 0.37 [T2.1.3]; tavg / First scenario with two resources (k=3) = 153.76 [T2.1.4]; tmax / First scenario with two resources (k=3) = 3600 [T2.1.5]; First scenario with two resources (k=3) = 19.4 [T2.1.6]",
+     "ERCA*: S / First scenario with two resources (k=3) = 97 [T2.2.2]; tmin / First scenario with two resources (k=3) = 1.46 [T2.2.3]; tavg / First scenario with two resources (k=3) = 162.10 [T2.2.4]; tmax / First scenario with two resources (k=3) = 3600 [T2.2.5]; First scenario with two resources (k=3) = 40.0 [T2.2.6]",
+     "RCEBDA*: S / First scenario with two resources (k=3) = 100 [T2.3.2]; tmin / First scenario with two resources (k=3) = 0.20 [T2.3.3]; tavg / First scenario with two resources (k=3) = 1.82 [T2.3.4]; tmax / First scenario with two resources (k=3) = 29.8 [T2.3.5]; First scenario with two resources (k=3) = 1.2 [T2.3.6]",
+     "RCEBDA*par: S / First scenario with two resources (k=3) = 100 [T2.4.2]; tmin / First scenario with two resources (k=3) = 0.21 [T2.4.3]; tavg / First scenario with two resources (k=3) = 1.74 [T2.4.4]; tmax / First scenario with two resources (k=3) = 30.2 [T2.4.5]; First scenario with two resources (k=3) = 1.0 [T2.4.6]",
+     "BAY / RCBDA*: S / First scenario with two resources (k=3) = 100 [T2.5.2]; tmin / First scenario with two resources (k=3) = 0.47 [T2.5.3]; tavg / First scenario with two resources (k=3) = 67.82 [T2.5.4]; tmax / First scenario with two resources (k=3) = 1434.3 [T2.5.5]; First scenario with two resources (k=3) = 8.8 [T2.5.6]",
+     "ERCA*: S / First scenario with two resources (k=3) = 93 [T2.6.2]; tmin / First scenario with two resources (k=3) = 1.62 [T2.6.3]; tavg / First scenario with two resources (k=3) = 290.02 [T2.6.4]; tmax / First scenario with two resources (k=3) = 3600 [T2.6.5]; First scenario with two resources (k=3) = 43.0 [T2.6.6]",
+     "RCEBDA*: S / First scenario with two resources (k=3) = 100 [T2.7.2]; tmin / First scenario with two resources (k=3) = 0.24 [T2.7.3]; tavg / First scenario with two resources (k=3) = 3.12 [T2.7.4]; tmax / First scenario with two resources (k=3) = 51.3 [T2.7.5]; First scenario with two resources (k=3) = 1.1 [T2.7.6]",
+     "RCEBDA*par: S / First scenario with two resources (k=3) = 100 [T2.8.2]; tmin / First scenario with two resources (k=3) = 0.24 [T2.8.3]; tavg / First scenario with two resources (k=3) = 2.43 [T2.8.4]; tmax / First scenario with two resources (k=3) = 33.0 [T2.8.5]; First scenario with two resources (k=3) = 1.0 [T2.8.6]",
+     "COL / RCBDA*: S / First scenario with two resources (k=3) = 90 [T2.9.2]; tmin / First scenario with two resources (k=3) = 0.63 [T2.9.3]; tavg / First scenario with two resources (k=3) = 541.77 [T2.9.4]; tmax / First scenario with two resources (k=3) = 3600 [T2.9.5]; First scenario with two resources (k=3) = 196.1 [T2.9.6]",
+     "ERCA*: S / First scenario with two resources (k=3) = 79 [T2.10.2]; tmin / First scenario with two resources (k=3) = 2.23 [T2.10.3]; tavg / First scenario with two resources (k=3) = 818.82 [T2.10.4]; tmax / First scenario with two resources (k=3) = 3600 [T2.10.5]; First scenario with two resources (k=3) = 95.0 [T2.10.6]",
+     "RCEBDA*: S / First scenario with two resources (k=3) = 100 [T2.11.2]; tmin / First scenario with two resources (k=3) = 0.33 [T2.11.3]; tavg / First scenario with two resources (k=3) = 15.57 [T2.11.4]; tmax / First scenario with two resources (k=3) = 247.9 [T2.11.5]; First scenario with two resources (k=3) = 1.1 [T2.11.6]",
+     "RCEBDA*par: S / First scenario with two resources (k=3) = 100 [T2.12.2]; tmin / First scenario with two resources (k=3) = 0.33 [T2.12.3]; tavg / First scenario with two resources (k=3) = 13.45 [T2.12.4]; tmax / First scenario with two resources (k=3) = 191.8 [T2.12.5]; First scenario with two resources (k=3) = 1.0 [T2.12.6]",
+     "Second scenario with three resources (k=4) / NY / RCBDA*: S / First scenario with two resources (k=3) = 94 [T2.13.2]; tmin / First scenario with two resources (k=3) = 0.50 [T2.13.3]; tavg / First scenario with two resources (k=3) = 368.90 [T2.13.4]; tmax / First scenario with two resources (k=3) = 3600 [T2.13.5]; First scenario with two resources (k=3) = 16.6 [T2.13.6]",
+     "Second scenario with three resources (k=4) / ERCA*: S / First scenario with two resources (k=3) = 88 [T2.14.2]; tmin / First scenario with two resources (k=3) = 2.07 [T2.14.3]; tavg / First scenario with two resources (k=3) = 493.89 [T2.14.4]; tmax / First scenario with two resources (k=3) = 3600 [T2.14.5]; First scenario with two resources (k=3) = 51.4 [T2.14.6]"
+    ],
+    "cells": {
+     "T2.1.2": "98",
+     "T2.1.3": "0.37",
+     "T2.1.4": "153.76",
+     "T2.1.5": "3600",
+     "T2.1.6": "19.4",
+     "T2.2.2": "97",
+     "T2.2.3": "1.46",
+     "T2.2.4": "162.10",
+     "T2.2.5": "3600",
+     "T2.2.6": "40.0",
+     "T2.3.2": "100",
+     "T2.3.3": "0.20",
+     "T2.3.4": "1.82",
+     "T2.3.5": "29.8",
+     "T2.3.6": "1.2",
+     "T2.4.2": "100",
+     "T2.4.3": "0.21",
+     "T2.4.4": "1.74",
+     "T2.4.5": "30.2",
+     "T2.4.6": "1.0",
+     "T2.5.2": "100",
+     "T2.5.3": "0.47",
+     "T2.5.4": "67.82",
+     "T2.5.5": "1434.3",
+     "T2.5.6": "8.8",
+     "T2.6.2": "93",
+     "T2.6.3": "1.62",
+     "T2.6.4": "290.02",
+     "T2.6.5": "3600",
+     "T2.6.6": "43.0",
+     "T2.7.2": "100",
+     "T2.7.3": "0.24",
+     "T2.7.4": "3.12",
+     "T2.7.5": "51.3",
+     "T2.7.6": "1.1",
+     "T2.8.2": "100",
+     "T2.8.3": "0.24",
+     "T2.8.4": "2.43",
+     "T2.8.5": "33.0",
+     "T2.8.6": "1.0",
+     "T2.9.2": "90",
+     "T2.9.3": "0.63",
+     "T2.9.4": "541.77",
+     "T2.9.5": "3600",
+     "T2.9.6": "196.1",
+     "T2.10.2": "79",
+     "T2.10.3": "2.23",
+     "T2.10.4": "818.82",
+     "T2.10.5": "3600",
+     "T2.10.6": "95.0",
+     "T2.11.2": "100",
+     "T2.11.3": "0.33",
+     "T2.11.4": "15.57",
+     "T2.11.5": "247.9",
+     "T2.11.6": "1.1",
+     "T2.12.2": "100",
+     "T2.12.3": "0.33",
+     "T2.12.4": "13.45",
+     "T2.12.5": "191.8",
+     "T2.12.6": "1.0",
+     "T2.13.2": "94",
+     "T2.13.3": "0.50",
+     "T2.13.4": "368.90",
+     "T2.13.5": "3600",
+     "T2.13.6": "16.6",
+     "T2.14.2": "88",
+     "T2.14.3": "2.07",
+     "T2.14.4": "493.89",
+     "T2.14.5": "3600",
+     "T2.14.6": "51.4"
+    }
+   }
+  ],
+  "dataset": "Benchmark instances from the 9th DIMACS Implementation Challenge road networks (three maps: New York, Bay, Colombia; the largest with over 400K nodes and 1M edges). Each map has 20 (start, goal) pairs across five tightness levels, yielding 100 instances per map per scenario, tested in two scenarios with two and three resource constraints (k=3 and k=4). Compared against RCBDA* (improved) and ERCA*. Runtime (in seconds) is the primary measure, along with number of solved cases (out of 100) within a one-hour timeout and average slowdown factor relative to a virtual best oracle. A parallel variant is also evaluated. All experiments run on a single core of an Intel Xeon Platinum 8488C at 2.4 GHz with 32 GB RAM. The number of repetitions per instance is not stated; each instance appears to be run once.",
+  "reported_metrics": "RCEBDA* solves all benchmark instances within the timeout, while RCBDA* and ERCA* fail to solve several instances in both two-resource and three-resource scenarios across all three road networks. RCEBDA* achieves speedups of over two orders of magnitude compared to the baseline RCBDA* on challenging instances, as measured by runtime distributions. The speedup is primarily driven by efficient dominance pruning, followed by the optimized two-stage path-matching strategy, and to a lesser extent by quick dominance pruning. Disabling the state upper-bound pruning during initialization leads to slower performance across all tightness levels, with the effect most pronounced under tight constraints.",
+  "limitation": "The evaluation is restricted to road networks from a single benchmark suite; there is no test on synthetic grids or other graph topologies that might behave differently under the enhanced pruning strategies. Each instance appears to be run only once without reporting variance or confidence intervals, making it difficult to assess the stability of the reported runtimes. No comparison is made with standard unconstrained A* or Dijkstra on the same graphs, so the overhead introduced by the resource-constraint machinery relative to classical shortest-path search is not quantified. The paper focuses on runtime speedups but does not report the number of node expansions explicitly, which would be a more direct and hardware-independent measure of search efficiency.",
+  "claims": [
+   {
+    "id": 1,
+    "number": "100%",
+    "sentence": "while RCEBDA* and RCEBDA*par successfully solved 100% of instances within 20 minutes, RCBDA* and ERCA* were unable to solve several instances of each map in both scenarios within the one-hour timeout"
+   },
+   {
+    "id": 2,
+    "number": "20",
+    "sentence": "while RCEBDA* and RCEBDA*par successfully solved 100% of instances within 20 minutes, RCBDA* and ERCA* were unable to solve several instances of each map in both scenarios within the one-hour timeout"
+   },
+   {
+    "id": 3,
+    "number": "10%",
+    "sentence": "while disabling state upper bounding during initialization results in slower performance across all tightness levels, the impact is more pronounced in tight constraints (10% and 30%), where it leads to an average slowdown exceeding a factor of two"
+   },
+   {
+    "id": 4,
+    "number": "30%",
+    "sentence": "while disabling state upper bounding during initialization results in slower performance across all tightness levels, the impact is more pronounced in tight constraints (10% and 30%), where it leads to an average slowdown exceeding a factor of two"
+   }
+  ],
+  "read_in_full": true
+ },
+ {
+  "key": "xu2025daa",
+  "title": "DAA*: Deep Angular A Star for Image-based Path Planning",
+  "author": "Zhiwei Xu",
+  "year": "2025",
+  "methodology": "The paper addresses path imitation learning on 2D image grids — finding paths that are not merely shortest but also match the smoothness of expert-demonstrated reference paths. The core method, DAA*, extends A* search by adding a Path Angular Freedom (PAF) term to the objective function alongside the standard node prior (cost map) and a heuristic distance (Chebyshev or Euclidean) for path shortening. PAF is defined via cosine similarity of consecutive edge vectors and introduces a learnable trade-off parameter λ ∈ [0,1] between minimizing and maximizing the turn angle at each node, allowing adaptive smoothness. The search proceeds by message-passing: node priors and PAF are propagated from the source outward, and at each step the next node is selected greedily by combining the accumulated cost-to-start, weighted heuristic distance, and the higher-order PAF term (Eq. 6–9). The cost map is learned end-to-end via a CNN or UNet trained with L1 path loss (and optionally PPM loss) against binary reference paths. The method is evaluated on seven datasets spanning binary mazes (MPD, TMPD, CSM, Aug-TMPD), video-game maps (Warcraft, Pokémon), and a real-world drone-view dataset (Stanford Drone Dataset) with human-labelled paths. Baselines include A*, Theta*, Neural A*, a random-walk search variant, and the Transformer-based TransPath. Metrics include shortest path ratio (SPR), path alignment similarity (PSIM), area similarity (ASIM), Chamfer distance, search history (Hist), and explora",
+  "dataset": "7 datasets: 4 maze datasets (MPD 800 maps, TMPD 3200, CSM 3200, Aug-TMPD 512k train), 2 video-game datasets (Warcraft 96×96, Pokémon 320×320 with 4× augmentation), and 1 real-world drone-view dataset (SDD: 8 scenes, ~6800–7300 train samples). Compared against A*, Theta*, Neural A*, random-walk search, and TransPath. Metrics: SPR, PSIM, ASIM, Chamfer distance, Hist, Ep. 3 random seeds; mean and standard deviation reported.",
+  "reported_metrics": "DAA* significantly outperforms Neural A* and TransPath in path similarity to reference paths across all seven datasets, with improvements of 9.0% SPR, 6.9% ASIM, and 3.9% PSIM over Neural A*, and 6.3% SPR, 6.0% PSIM, 3.7% ASIM over TransPath. The PAF trade-off parameter λ is learned adaptively per dataset and takes different values (e.g., 0.33, 0.77, 0.69 for different mazes; 0.28 and 0.32 for video-game maps; 0.1 and 0.17 for drone scenes), confirming that optimal smoothness varies by scenario. DAA* incurs a trade-off between path optimality and search efficiency: search history increases by 0.5%–6.4% on maze and drone datasets compared to Neural A*, but decreases by 10.5%–25.7% on video-game datasets. Training DAA* with only path loss (binary reference paths) rather than PPM loss still achieves competitive path imitation capability, making it more practical since binary paths are easier to obtain than pixel-wise path probability maps. On the Aug-TMPD dataset, the DAA*-weight variant (with 10× weight on path loss over PPM loss) achieves the best overall balance, with higher SPR and similarity than both Neural A* and TransPath.",
+  "abstract": "Path smoothness is often overlooked in path imitation learning from expert demonstrations. In this paper, we introduce a novel learning method, termed deep angular A* (DAA*), by incorporating the proposed path angular freedom (PAF) into A* to improve path similarity through adaptive path smoothness. The PAF aims to explore the effect of move angles on path node expansion by finding the trade-off between their minimum and maximum values, allowing for high adaptiveness for imitation learning. DAA* improves path optimality by closely aligning with the reference path through joint optimization of path shortening and smoothing, which correspond to heuristic distance and PAF, respectively. Throughout comprehensive evaluations on 7 datasets, including 4 maze datasets, 2 video-game datasets, and a real-world drone-view dataset containing 2 scenarios, we demonstrate remarkable improvements of our DAA* over neural A* in path similarity between the predicted and reference paths with a shorter path length when the shortest path is plausible, improving by 9.0% SPR, 6.9% ASIM, and 3.9% PSIM. Furthermore, when jointly learning pathfinding with both path loss and path probability map loss, DAA* significantly outperforms the state-of-the-art TransPath by 6.3% SPR, 6.0% PSIM, and 3.7% ASIM. We also discuss the minor trade-off between path optimality and search efficiency where applicable. Our code and model weights are available at https://github.com/zwxu064/DAAStar.git.",
+  "claims": [
+   {
+    "id": 11,
+    "number": "9.0%",
+    "sentence": "we demonstrate remarkable improvements of our DAA∗ over neural A∗ in path similarity between the predicted and reference paths with a shorter path length when the shortest path is plausible, improving by 9.0% SPR, 6.9% ASIM, and 3.9% PSIM"
+   },
+   {
+    "id": 12,
+    "number": "6.9%",
+    "sentence": "we demonstrate remarkable improvements of our DAA∗ over neural A∗ in path similarity between the predicted and reference paths with a shorter path length when the shortest path is plausible, improving by 9.0% SPR, 6.9% ASIM, and 3.9% PSIM"
+   },
+   {
+    "id": 13,
+    "number": "3.9%",
+    "sentence": "we demonstrate remarkable improvements of our DAA∗ over neural A∗ in path similarity between the predicted and reference paths with a shorter path length when the shortest path is plausible, improving by 9.0% SPR, 6.9% ASIM, and 3.9% PSIM"
+   },
+   {
+    "id": 14,
+    "number": "0.33",
+    "sentence": "The learned of DAA∗-mix for the datasets is 0.33, 0.77, and 0.69 accordingly"
+   },
+   {
+    "id": 15,
+    "number": "0.77",
+    "sentence": "The learned of DAA∗-mix for the datasets is 0.33, 0.77, and 0.69 accordingly"
+   },
+   {
+    "id": 16,
+    "number": "0.69",
+    "sentence": "The learned of DAA∗-mix for the datasets is 0.33, 0.77, and 0.69 accordingly"
+   },
+   {
+    "id": 17,
+    "number": "0.5%",
+    "sentence": "Our DAA∗ perturbs the search by considering both path shortening and smoothing, increasing Hist by 0.5%–6.4% on the maze datasets and SDD while decreasing it by 10.5%–25.7% on the video-game datasets"
+   },
+   {
+    "id": 18,
+    "number": "6.4%",
+    "sentence": "Our DAA∗ perturbs the search by considering both path shortening and smoothing, increasing Hist by 0.5%–6.4% on the maze datasets and SDD while decreasing it by 10.5%–25.7% on the video-game datasets"
+   },
+   {
+    "id": 19,
+    "number": "10.5%",
+    "sentence": "Our DAA∗ perturbs the search by considering both path shortening and smoothing, increasing Hist by 0.5%–6.4% on the maze datasets and SDD while decreasing it by 10.5%–25.7% on the video-game datasets"
+   },
+   {
+    "id": 20,
+    "number": "25.7%",
+    "sentence": "Our DAA∗ perturbs the search by considering both path shortening and smoothing, increasing Hist by 0.5%–6.4% on the maze datasets and SDD while decreasing it by 10.5%–25.7% on the video-game datasets"
+   },
+   {
+    "id": 21,
+    "number": "10",
+    "sentence": "DAA∗-weight uses a higher weight, 10×, on path loss than PPM loss to emphasize the importance of reference path"
+   },
+   {
+    "id": 1,
+    "number": "7",
+    "sentence": "Throughout comprehensive evaluations on 7 datasets, including 4 maze datasets, 2 video-game datasets, and a real-world drone-view dataset containing 2 scenarios, we demonstrate remarkable improvements of our DAA* over neural A* in path similarity between the predicted and reference paths with a shor"
+   },
+   {
+    "id": 2,
+    "number": "4",
+    "sentence": "Throughout comprehensive evaluations on 7 datasets, including 4 maze datasets, 2 video-game datasets, and a real-world drone-view dataset containing 2 scenarios, we demonstrate remarkable improvements of our DAA* over neural A* in path similarity between the predicted and reference paths with a shor"
+   },
+   {
+    "id": 3,
+    "number": "2",
+    "sentence": "Throughout comprehensive evaluations on 7 datasets, including 4 maze datasets, 2 video-game datasets, and a real-world drone-view dataset containing 2 scenarios, we demonstrate remarkable improvements of our DAA* over neural A* in path similarity between the predicted and reference paths with a shor"
+   },
+   {
+    "id": 4,
+    "number": "2",
+    "sentence": "Throughout comprehensive evaluations on 7 datasets, including 4 maze datasets, 2 video-game datasets, and a real-world drone-view dataset containing 2 scenarios, we demonstrate remarkable improvements of our DAA* over neural A* in path similarity between the predicted and reference paths with a shor"
+   },
+   {
+    "id": 5,
+    "number": "9.0%",
+    "sentence": "Throughout comprehensive evaluations on 7 datasets, including 4 maze datasets, 2 video-game datasets, and a real-world drone-view dataset containing 2 scenarios, we demonstrate remarkable improvements of our DAA* over neural A* in path similarity between the predicted and reference paths with a shor"
+   },
+   {
+    "id": 6,
+    "number": "6.9%",
+    "sentence": "Throughout comprehensive evaluations on 7 datasets, including 4 maze datasets, 2 video-game datasets, and a real-world drone-view dataset containing 2 scenarios, we demonstrate remarkable improvements of our DAA* over neural A* in path similarity between the predicted and reference paths with a shor"
+   },
+   {
+    "id": 7,
+    "number": "3.9%",
+    "sentence": "Throughout comprehensive evaluations on 7 datasets, including 4 maze datasets, 2 video-game datasets, and a real-world drone-view dataset containing 2 scenarios, we demonstrate remarkable improvements of our DAA* over neural A* in path similarity between the predicted and reference paths with a shor"
+   },
+   {
+    "id": 8,
+    "number": "6.3%",
+    "sentence": "Furthermore, when jointly learning pathfinding with both path loss and path probability map loss, DAA* significantly outperforms the state-of-the-art TransPath by 6.3% SPR, 6.0% PSIM, and 3.7% ASIM."
+   },
+   {
+    "id": 9,
+    "number": "6.0%",
+    "sentence": "Furthermore, when jointly learning pathfinding with both path loss and path probability map loss, DAA* significantly outperforms the state-of-the-art TransPath by 6.3% SPR, 6.0% PSIM, and 3.7% ASIM."
+   },
+   {
+    "id": 10,
+    "number": "3.7%",
+    "sentence": "Furthermore, when jointly learning pathfinding with both path loss and path probability map loss, DAA* significantly outperforms the state-of-the-art TransPath by 6.3% SPR, 6.0% PSIM, and 3.7% ASIM."
+   }
+  ],
+  "entry_type": "article",
+  "venue": "arXiv preprint",
+  "eprint": "2507.09305",
+  "url": "https://arxiv.org/abs/2507.09305",
+  "tables": [
+   {
+    "id": "T1",
+    "caption": "Table 1: Dataset overview. The amount of MPD maps is on each scene and the one of SDD-inter is averaged on 8 scenes.",
+    "rows": [
+     "MPD: Train = 800 [T1.1.1]",
+     "TMPD: Train = 3,200 [T1.2.1]",
+     "CSM: Train = 3,200 [T1.3.1]",
+     "Pokémon 750 (×4) 125 (×4) 20×20 / SDD-intra: Train = 6,847 [T1.4.1]; Val = 1,478 [T1.4.2]; Test = 1,478 [T1.4.3]",
+     "Pokémon 750 (×4) 125 (×4) 20×20 / SDD-inter: Train = 7,284 [T1.5.1]; Val = 1,040 [T1.5.2]; Test = 1,040 [T1.5.3]",
+     "Pokémon 750 (×4) 125 (×4) 20×20 / Aug-TMPD: Train = 512,000 [T1.6.1]; Val = 64,000 [T1.6.2]; Test = 64,000 [T1.6.3]"
+    ],
+    "cells": {
+     "T1.1.1": "800",
+     "T1.2.1": "3,200",
+     "T1.3.1": "3,200",
+     "T1.4.1": "6,847",
+     "T1.4.2": "1,478",
+     "T1.4.3": "1,478",
+     "T1.5.1": "7,284",
+     "T1.5.2": "1,040",
+     "T1.5.3": "1,040",
+     "T1.6.1": "512,000",
+     "T1.6.2": "64,000",
+     "T1.6.3": "64,000"
+    }
+   },
+   {
+    "id": "T3",
+    "caption": "Table 3: Joint learning with and w/o PPM loss on Aug-TMPD. We highlight learning-based methods for high search efficiency with examples in Fig. 2(b). DAA∗ refers to DAA∗-mix with both PPM loss and path loss, and DAA∗-pat",
+    "rows": [
+     "A∗: SPR = 99.08 [T3.1.1]; PSIM = 52.61 [T3.1.2]; ASIM = 52.96 [T3.1.3]; Hist = 14.59 [T3.1.4]",
+     "Theta∗: SPR = 99.65 [T3.2.1]; PSIM = 51.76 [T3.2.2]; ASIM = 65.18 [T3.2.3]; Hist = 10.53 [T3.2.4]",
+     "Neural A∗: SPR = 90.92 [T3.3.1]; PSIM = 50.61 [T3.3.2]; ASIM = 62.11 [T3.3.3]; Hist = 1.59 [T3.3.4]",
+     "Rand-walk: SPR = 37.22 [T3.4.1]; PSIM = 45.46 [T3.4.2]; ASIM = 54.31 [T3.4.3]; Hist = 6.57 [T3.4.4]",
+     "TransPath: SPR = 90.62 [T3.5.1]; PSIM = 49.78 [T3.5.2]; ASIM = 62.53 [T3.5.3]; Hist = 1.83 [T3.5.4]",
+     "DAA∗: SPR = 87.04 [T3.6.1]; PSIM = 53.38 [T3.6.2]; ASIM = 62.14 [T3.6.3]; Hist = 1.68 [T3.6.4]",
+     "DAA∗-path: SPR = 94.23 [T3.7.1]; PSIM = 56.37 [T3.7.2]; ASIM = 65.44 [T3.7.3]; Hist = 4.02 [T3.7.4]",
+     "DAA∗-mask: SPR = 96.04 [T3.8.1]; PSIM = 54.91 [T3.8.2]; ASIM = 65.87 [T3.8.3]; Hist = 4.02 [T3.8.4]",
+     "DAA∗-weight: SPR = 96.87 [T3.9.1]; PSIM = 55.73 [T3.9.2]; ASIM = 66.20 [T3.9.3]; Hist = 3.66 [T3.9.4]"
+    ],
+    "cells": {
+     "T3.1.1": "99.08",
+     "T3.1.2": "52.61",
+     "T3.1.3": "52.96",
+     "T3.1.4": "14.59",
+     "T3.2.1": "99.65",
+     "T3.2.2": "51.76",
+     "T3.2.3": "65.18",
+     "T3.2.4": "10.53",
+     "T3.3.1": "90.92",
+     "T3.3.2": "50.61",
+     "T3.3.3": "62.11",
+     "T3.3.4": "1.59",
+     "T3.4.1": "37.22",
+     "T3.4.2": "45.46",
+     "T3.4.3": "54.31",
+     "T3.4.4": "6.57",
+     "T3.5.1": "90.62",
+     "T3.5.2": "49.78",
+     "T3.5.3": "62.53",
+     "T3.5.4": "1.83",
+     "T3.6.1": "87.04",
+     "T3.6.2": "53.38",
+     "T3.6.3": "62.14",
+     "T3.6.4": "1.68",
+     "T3.7.1": "94.23",
+     "T3.7.2": "56.37",
+     "T3.7.3": "65.44",
+     "T3.7.4": "4.02",
+     "T3.8.1": "96.04",
+     "T3.8.2": "54.91",
+     "T3.8.3": "65.87",
+     "T3.8.4": "4.02",
+     "T3.9.1": "96.87",
+     "T3.9.2": "55.73",
+     "T3.9.3": "66.20",
+     "T3.9.4": "3.66"
+    }
+   }
+  ],
+  "limitation": "The method requires supervised learning from expert demonstrations (reference paths or PPMs), which limits applicability to scenarios where no such demonstrations exist; the paper does not address zero-shot or unsupervised pathfinding. The heuristic weight parameter is set very small (0.001), following Neural A* conventions, which makes the method heavily reliant on the learned cost map rather than the heuristic, blurring the distinction between classical A* and the deep learning variant. Only 3 random seeds are used for training and evaluation, which provides limited statistical confidence, especially for the small percentage improvements claimed over baselines on some datasets. The paper's primary focus is path imitation learning (similarity to reference paths) rather than classical shortest-path optimality; when the shortest path is the goal, the method's SPR is lower than classical A*, which the authors acknowledge as a minor trade-off.",
+  "read_in_full": true
+ }
+]

@@ -1,0 +1,177 @@
+{
+  "modules": [
+    {
+      "file": "params.py",
+      "purpose": "Holds all research parameters: grid sizes, densities, weight levels, repetitions, seeds, metric labels and smoke overrides.",
+      "depends_on": [],
+      "provides": [
+        "GRID_SIZES_LEVELS",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "N_REPS",
+        "SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "weighted_astar.py",
+      "purpose": "Implements weighted A* pathfinding on an octile grid with configurable weight, straight cost 1 and diagonal cost sqrt(2).",
+      "depends_on": [],
+      "provides": [
+        "WeightedAStar",
+        "WeightedAStar.find_path(grid, start, goal, weight) -> tuple"
+      ]
+    },
+    {
+      "file": "experiment_runner.py",
+      "purpose": "Orchestrates the experiment: loads grids via core.generate_obstacle_grid, runs core.search_grid (Dijkstra baseline) and weighted_astar.WeightedAStar.find_path (weighted A*), aggregates metrics into tidy CSV rows and writes results.csv.",
+      "depends_on": [
+        "core.py",
+        "weighted_astar.py",
+        "params.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and produces bar/line charts comparing nodes expanded, path cost and suboptimality ratio across grid sizes, densities and weights.",
+      "depends_on": [],
+      "provides": [
+        "generate_plots() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment_runner.py:run_experiment",
+  "plots": "figures.py:generate_plots",
+  "academic_blueprint": {
+    "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+    "thesis_statement": "The weighted A* algorithm expands fewer nodes than the Dijkstra baseline while maintaining a suboptimality ratio below a declared threshold across multiple grid configurations, thereby demonstrating a practical trade-off between search efficiency and path optimality.",
+    "baseline_comparison": "The existing Dijkstra implementation in core.search_grid serves as the baseline; both algorithms run on identical grids with identical parameters to compare nodes expanded and path cost.",
+    "baseline_source": "none: the compared methods are the existing project implementation (Dijkstra) and a new weighted A*; no literature baseline reimplementation is needed.",
+    "parameters": "params.py",
+    "metrics": [
+      "nodes_expanded",
+      "path_cost",
+      "suboptimality_ratio"
+    ],
+    "hypothesis": {
+      "method": "weighted_astar",
+      "baseline": "dijkstra",
+      "metric": "nodes_expanded",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem poszukiwania ścieżek na siatkach z przeszkodami, cel artykułu, teza i kryterium sukcesu.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie efektywnego wyszukiwania ścieżek w planowaniu ruchu, robotyce i grach; ograniczenia algorytmów klasycznych."
+          },
+          {
+            "title": "Cel, teza i zakres badań",
+            "focus": "Sformułowanie tezy o przewadze ważonego A* nad Dijkstrą pod względem liczby rozwiniętych węzłów; kryterium sukcesu i granice badania."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd kolejnych rozdziałów i ich zawartości; mapowanie struktury artykułu na reader's guide."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury i algorytmów",
+        "focus": "Algorytmy Dijkstry i A*, metryka oktylowa, pojęcie dopuszczalności heurystyki i ważonego A*.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytm Dijkstry na siatkach ośmierunkowych",
+            "focus": "Zasada działania, koszt kroków prostych i ukośnych, złożoność i właściwości optymalności."
+          },
+          {
+            "title": "Algorytm A* i heurystyki na siatkach",
+            "focus": "Funkcja oceny f(n)=g(n)+h(n), warunek dopuszczalności heurystyki oktylowej, rozszerzenie na ważony A* z parametrem w>1."
+          },
+          {
+            "title": "Ważony algorytm A* — analiza złożoności i właściwości",
+            "focus": "Analiza teoretyczna ważonego A*: górne ograniczenie na koszt ścieżki, zależność między wagą a suboptymalnością, wpływ na liczbę rozwiniętych węzłów."
+          },
+          {
+            "title": "Prace pokrewne: istniejące podejścia do heurystycznego planowania ścieżek",
+            "focus": "Przegląd istniejących metod heurystycznego planowania ścieżek na siatkach, w tym JMP, AnyA* i inne warianty ważonego A*; pozycjonowanie niniejszej pracy."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metoda badawcza",
+        "focus": "Architektura eksperymentu: generator siatek, implementacje obu algorytmów, parametry i protokół pomiaru.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator siatek i konfiguracja eksperymentu",
+            "focus": "Opis modułu generującego siatki z przeszkodami (core.py), zakres rozmiarów, gęstości i ziaren losowości."
+          },
+          {
+            "title": "Implementacja ważonego A* i protokół porównania",
+            "focus": "Budowa modułu weighted_astar.py, heurystyka oktylowa, sposób mierzenia węzłów i kosztu ścieżki, powtarzalność."
+          },
+          {
+            "title": "Metryki pomiarowe i kryterium sukcesu",
+            "focus": "Definicje metryk: liczba rozwiniętych węzłów, koszt ścieżki, współczynnik suboptymalności; uzasadnienie wyboru kryterium sukcesu."
+          },
+          {
+            "title": "Powtarzalność eksperymentu — ziarna losowości i liczba powtórzeń",
+            "focus": "Zapewnienie powtarzalności wyników: ustalenie ziaren losowych, liczba powtórzeń, uśrednianie i rozrzut wyników."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników: liczba rozwiniętych węzłów, koszt ścieżki, współczynnik suboptymalności.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki liczby rozwiniętych węzłów",
+            "focus": "Porównanie efektywności wyszukiwania obu algorytmów na różnych rozmiarach i gęstościach siatek; wykresy."
+          },
+          {
+            "title": "Koszt ścieżki i współczynnik suboptymalności",
+            "focus": "Analiza wpływu wagi na jakość znalezionej ścieżki; wykresy i dyskusja kompromisu."
+          },
+          {
+            "title": "Analiza statystyczna wyników",
+            "focus": "Przedziały ufności, rozrzut między ziarnami, testy statystyczne potwierdzające lub odrzucające różnice między algorytmami."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Konfirmasiacja lub odrzucenie tezy, ograniczenia badania, propozycje dalszych prac.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badawcze na podstawie uzyskanych wyników; stwierdzenie statusu hipotezy."
+          },
+          {
+            "title": "Porównanie z istniejącą literaturą",
+            "focus": "Konfrontacja uzyskanych wyników z wynikami raportowanymi w pracach pokrewne; analiza zgodności i rozbieżności."
+          },
+          {
+            "title": "Ograniczenia i przyszłe rozszerzenia",
+            "focus": "Ograniczenia eksperymentu (jednorodne siatki, statyczne przeszkody), możliwe kierunki dalszych badań."
+          }
+        ]
+      }
+    ]
+  }
+}

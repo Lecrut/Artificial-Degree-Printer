@@ -1,0 +1,1871 @@
+{
+  "version": 2,
+  "vertices": {
+    "academic_blueprint/parameters.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "impl",
+      "description": "Implement academic_blueprint/parameters.py: Holds all research parameters: simulation settings (clients, rounds, repetitions, seeds, Dirichlet levels, straggler fractions, FedProx mu grid, learning rates, local epochs), factor lists for experimental sweeps, smoke overrides for reduced workloads, and metric/method labels used in tables and figures.. Implement every name its interface declares: its constants.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D2_1"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "academic_blueprint/data.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement academic_blueprint/data.py: Generates synthetic multiclass classification data via sklearn.datasets.make_classification, partitions it among clients using Dirichlet distribution with configurable alpha levels, and returns per-client train/val/test splits plus a global test set.. Implement every name its interface declares: generate_dataset, partition_dirichlet, get_client_data, get_global_test_set.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T2",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [academic_blueprint/data.py > partition_dirichlet]: Line `probs = rng.dirichlet(alpha * np.ones(n_clients))` draws a Dirichlet vector of length n_clients, but the docstring states 'draw a probability vector from Dirichlet(alpha * ones(n_classes))', indicating the Dirichlet should operate over class dimensions, not client dimensions. Fix: Clarify whether the Dirichlet dimensionality matches the intended non-IID partitioning semantics (clients) or the docstring (classes) and align the code accordingly. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "a76595a08f76"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "Interface of academic_blueprint/data.py amended by the arbiter: The interface docstring for partition_dirichlet is internally contradictory: the summary says 'Dirichlet distribution … over the class labels' (implying Dirichlet(n_classes)) while the detailed description says 'Dirichlet(alpha * ones(n_classes))'. Both readings are non-standard for non-IID federated partitioning — the standard approach draws one Dirichlet over the clients (n_clients) per class to produce client-level class proportions. The implementation correctly uses Dirichlet(n_clients). The docstring is amended to remove the contradiction and align with the standard and correct semantics."
+          ]
+        },
+        {
+          "task_id": "T3",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________ TestGenerateDataset.test_returns_dict_with_correct_keys __________________________________________________________________________________________________________________________\ntests/test_data.py:14: in test_returns_dict_with_correct_keys\nds = generate_dataset(100, 5, 3, seed=42)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/data.py:11: in generate_dataset\nX, y = make_classification(n_samples=n_samples, n_features=n_features, n_classes=n_classes, class_sep=1.0, shuffle=True, random_state=seed)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n../../../../../../.venv/lib/python3.13/site-packages/sklearn/utils/_param_validation.py:218: in wrapper\nreturn func(*a"
+          ],
+          "version": "5c8709822863"
+        },
+        {
+          "task_id": "T3",
+          "issues": [
+            "Pytest failure:\n_________________________________________________________________________________________________________________________ TestGenerateDataset.test_returns_dict_with_correct_keys __________________________________________________________________________________________________________________________\ntests/test_data.py:14: in test_returns_dict_with_correct_keys\nds = generate_dataset(100, 10, 3, seed=42)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/data.py:11: in generate_dataset\nX, y = make_classification(n_samples=n_samples, n_features=n_features, n_classes=n_classes, class_sep=1.0, shuffle=True, random_state=seed)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n../../../../../../.venv/lib/python3.13/site-packages/sklearn/utils/_param_validation.py:218: in wrapper\nreturn func("
+          ],
+          "version": "5c8709822863"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T3_FIX1"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "academic_blueprint/models.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement academic_blueprint/models.py: Provides local training functions (train_local_fedavg and train_local_fedprox) using sklearn LogisticRegression or numpy-based softmax regression with gradient descent, returning updated model weights after E local epochs.. Implement every name its interface declares: train_local_fedavg, train_local_fedprox, predict_accuracy, compute_loss.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T4",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [academic_blueprint/models.py > compute_loss]: The docstring promises a 'numerically stable log-sum-exp' implementation (subtracting the row-wise logit max and computing log-sum-exp without exponentiating probabilities), but the code calls _softmax (which exponentiates normalized probabilities) and then takes the log of the result. This defeats the numerical-stability purpose: for very large logits the softmax probabilities underflow to zero and are clipped to EPSILON, producing an artificially inflated loss, because the direct log-softmax approach never forms exponentiated normalized values. Fix: Compute the loss directly from logits using log-softmax (subtract the row-wise logit max, take log-sum-exp, subtract) without going through _softmax, matching the docstring's stated numerically-stable method. (the tests pass; this is what they do not check — ke"
+          ],
+          "version": "6ab3b6017f7a"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n__________________________________________________________________________________________________________________ TestComputeLoss.test_higher_confidence_wrong_prediction_increases_loss __________________________________________________________________________________________________________________\ntests/test_models.py:233: in test_higher_confidence_wrong_prediction_increases_loss\nloss_wrong = compute_loss(w_wrong, X, y)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/models.py:61: in compute_loss\nW, b = _unpack_weights(weights, n_features, n_classes)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/models.py:79: in _unpack_weights\nb = weights[n_features * n_classes:].reshape(n_classes)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE ValueError: cannot reshape array of size 2 into shape (3,)\nFAILED tests/test_models.py::TestComputeLoss::test_higher"
+          ],
+          "version": "e31e8ae15e90"
+        },
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n__________________________________________________________________________________________________________________ TestComputeLoss.test_higher_confidence_wrong_prediction_increases_loss __________________________________________________________________________________________________________________\ntests/test_models.py:233: in test_higher_confidence_wrong_prediction_increases_loss\nloss_wrong = compute_loss(w_wrong, X, y)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/models.py:61: in compute_loss\nW, b = _unpack_weights(weights, n_features, n_classes)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/models.py:79: in _unpack_weights\nb = weights[n_features * n_classes:].reshape(n_classes)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE ValueError: cannot reshape array of size 4 into shape (3,)\nFAILED tests/test_models.py::TestComputeLoss::test_higher"
+          ],
+          "version": "e31e8ae15e90"
+        },
+        {
+          "task_id": "D1_4",
+          "issues": [
+            "Traceback (most recent call last):\nFile \"<string>\", line 33, in <module>\nspec.loader.exec_module(module)\n~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\nFile \"<frozen importlib._bootstrap_external>\", line 1027, in exec_module\nFile \"<frozen importlib._bootstrap>\", line 488, in _call_with_frames_removed\nFile \"academic_blueprint/experiment.py\", line 4, in <module>\nfrom academic_blueprint.evaluate import run_with_tuning\nFile \"academic_blueprint/evaluate.py\", line 6, in <module>\nfrom academic_blueprint.models import train_local_fedavg, train_local_fedprox, predict_accuracy, compute_loss\nFile \"academic_blueprint/models.py\", line 5, in <module>\nDEFAULT_SEED: int = SEEDS[0]\n~~~~~^^^\nTypeError: 'int' object is not subscriptable"
+          ],
+          "version": "4f71f281dd21"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D1_4_FIX1"
+      },
+      "files": [],
+      "failures": 5,
+      "debt": []
+    },
+    "academic_blueprint/federation.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement academic_blueprint/federation.py: Implements the server-side federated learning loop: client sampling per round, weighted aggregation (FedAvg-style by sample count), straggler simulation by skipping a configurable fraction of sampled clients, and tracking per-round metrics.. Implement every name its interface declares: ServerState, ServerState.reset, ServerState.update, sample_clients, aggregate, apply_stragglers.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T9",
+          "issues": [
+            "Pytest failure:\n______________________________________________________________________________________________________________________________ TestRunExperiment.test_input_params_preserved _______________________________________________________________________________________________________________________________\ntests/test_evaluate.py:33: in test_input_params_preserved\nresult = run_experiment('fedprox', alpha=0.5, straggler_fraction=0.2, seed=123, mu=0.1)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/evaluate.py:37: in run_experiment\nnew_global = aggregate(updates, sizes, server.global_weights)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/federation.py:39: in aggregate\nupdates_arr = np.stack(updates, axis=0).astype(np.float64)\n^^^^^^^^^^^^^^^^^^^^^^^^^\n../../../../../../.venv/lib/python3.13/site-packages/numpy/"
+          ],
+          "version": "65e6c00f407b"
+        },
+        {
+          "task_id": "T9",
+          "issues": [
+            "Pytest failure:\n______________________________________________________________________________________________________________________________ TestRunExperiment.test_input_params_preserved _______________________________________________________________________________________________________________________________\ntests/test_evaluate.py:33: in test_input_params_preserved\nresult = run_experiment('fedprox', alpha=0.5, straggler_fraction=0.2, seed=123, mu=0.1)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/evaluate.py:37: in run_experiment\nnew_global = aggregate(updates, sizes, server.global_weights)\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/federation.py:39: in aggregate\nupdates_arr = np.stack(updates, axis=0).astype(np.float64)\n^^^^^^^^^^^^^^^^^^^^^^^^^\n../../../../../../.venv/lib/python3.13/site-packages/numpy/"
+          ],
+          "version": "65e6c00f407b"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T9_FIX1"
+      },
+      "files": [],
+      "failures": 2,
+      "debt": []
+    },
+    "academic_blueprint/evaluate.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement academic_blueprint/evaluate.py: Orchestrates a single FL run and cross-seed aggregation: runs the full simulation loop for one configuration (method, Dirichlet alpha, straggler fraction, seed), collects per-round metrics, and provides aggregate_runs that summarizes multiple runs into mean/std for declared metrics plus per-round accuracy means under the metric name 'test_accuracy_per_round'.. Implement every name its interface declares: run_experiment, run_with_tuning, aggregate_runs.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "Import contract violation: academic_blueprint/experiment.py imports METHOD_NAMES from academic_blueprint/parameters.py, which that module does not define. Available in academic_blueprint/parameters.py: ACTIVE_CLIENTS_PER_ROUND, BATCH_SIZE, CLIENT_FRACTION, DIRICHLET_ALPHA_IID, DIRICHLET_LEVELS, FEDPROX_MU_GRID, LABELS, LEARNING_RATE, LOCAL_EPOCHS, METRIC_NAMES, N_CLASSES, N_CLIENTS, N_FEATURES, N_REPETITIONS, N_ROUNDS, N_SAMPLES, SEEDS, SETTINGS_LEVELS, SMOKE_OVERRIDES, STRAGGLER_FRACTIONS, VAL_FRACTION.",
+            "API_MISSING [academic_blueprint/evaluate.py]: the interface declares INITIAL_WEIGHTS_SEED, TUNING_SEED_OFFSET, the file lacks them",
+            "IMPORT_OUTSIDE_SPEC [academic_blueprint/experiment.py]: imports METHOD_NAMES from academic_blueprint/parameters.py; its interface has ACTIVE_CLIENTS_PER_ROUND, BATCH_SIZE, CLIENT_FRACTION, DIRICHLET_ALPHA_IID, DIRICHLET_LEVELS, FEDPROX_MU_GRID, LABELS, LEARNING_RATE, LOCAL_EPOCHS, METRIC_NAMES, N_CLASSES, N_CLIENTS, N_FEATURES, N_REPETITIONS, N_ROUNDS, N_SAMPLES, SEEDS, SETTINGS_LEVELS, SMOKE_OVERRIDES, STRAGGLER_FRACTIONS, VAL_FRACTION"
+          ],
+          "version": "5def98781f1b"
+        },
+        {
+          "task_id": "D2_4",
+          "issues": [
+            "Pytest failure:\n__________________________________________________________________________________________________________________________ TestAggregateRuns.test_single_run_returns_correct_keys __________________________________________________________________________________________________________________________\ntests/test_evaluate.py:187: in test_single_run_returns_correct_keys\nassert expected_keys.issubset(result.keys())\nE AssertionError: assert False\nE + where False = <built-in method issubset of set object at 0x7cb7b1bf3e60>(dict_keys(['method', 'alpha', 'straggler_fraction', 'mu', 'test_accuracy_mean', 'test_accuracy_std_across_seeds', 'client_loss_variance_mean', 'n_runs', 'test_accuracy_per_round']))\nE + where <built-in method issubset of set object at 0x7cb7b1bf3e60> = {'alpha', 'client_loss_variance_mean', 'method', 'mu', 'n_runs', 'per_round_accuracy', ...}.issubset\nE + and "
+          ],
+          "version": "7ccc1f824391"
+        },
+        {
+          "task_id": "D2_4",
+          "issues": [
+            "CODE_AUDIT test_data_leak [academic_blueprint/evaluate.py > run_experiment]: INITIAL_WEIGHTS_SEED is declared as 0 at line 10 but redefined as 7777 at line 140; Python resolves the module-level constant to 7777, so init_rng is seeded with 7777 regardless of the run seed, causing every run to share identical initial global weights and defeating independent-seed evaluation. Fix: Ensure GLOBAL_WEIGHTS_SEED is seeded with the run's own seed (or uses a seed derived from it) so different runs start from different initialisations, and remove the duplicate constant declaration. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT test_data_leak [academic_blueprint/evaluate.py > run_with_tuning]: Because GLOBAL_WEIGHTS_SEED is a fixed constant (7777 after the last declaration wins) rather than derived from the run's seed, tuning runs and the final evaluation run all share the same initial weights; additionally _TUNING_SEED_OFFSET is 10000 (line 9, used by the function) but is redefined as 9000 at line 139, contradicting the plan's documented offset of 9000. Fix: Remove the duplicate GLOBAL_WEIGHTS_SEED and TUNING_SEED_OFFSET declarations, ensure the single remaining GLOBAL_WEIGHTS_SEED produces per-run distinct initialisation (e.g., derive it from the run seed), and align the tuning seed offset with the planned value. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "7ccc1f824391"
+        },
+        {
+          "task_id": "D2_4",
+          "issues": [
+            "CODE_AUDIT setting_outside_parameters [academic_blueprint/evaluate.py > run_experiment]: The module-level constant INITIAL_WEIGHTS_SCALE = 0.01 (line 12) controls the standard deviation of the initial global weight distribution, a numerical setting of the experiment, yet it is not imported from academic_blueprint/parameters.py. Fix: Define INITIAL_WEIGHTS_SCALE in the parameters module and import it in evaluate.py, removing the local constant definition. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT setting_outside_parameters [academic_blueprint/evaluate.py > run_experiment]: The module-level constant GLOBAL_WEIGHTS_SEED = 7777 (line 10) is an experimental seed offset added to each run's seed to derive the initialisation RNG, a numerical setting, yet it is not read from academic_blueprint/parameters.py. Fix: Define GLOBAL_WEIGHTS_SEED in the parameters module and import it in evaluate.py, removing the local constant definition. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT test_data_leak [academic_blueprint/evaluate.py > run_experiment]: Both generate_dataset and partition_dirichlet are called with the same seed (line 38–39), which is expected to produce identical random draws (e.g., from a Generator seeded the same way), causing the Dirichlet client assignment to be applied to the already-generated partition and corrupting the IID vs non-IID data distribution, invalidating every experiment's heterogeneity claim. Fix: Use separate, distinct seeds (or derive a secondary seed) for partition_dirichlet so that the Dirichlet partition random draws do not collide with the dataset generation random draws. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "1345bc1e824a"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "D2_4_FIX2"
+      },
+      "files": [],
+      "failures": 3,
+      "debt": []
+    },
+    "academic_blueprint/experiment.py": {
+      "kind": "entry",
+      "owner": "coder",
+      "state": "failed",
+      "description": "Implement academic_blueprint/experiment.py: Experiment entrypoint: sweeps over all configured conditions (methods, every level of DIRICHLET_LEVELS, every level of STRAGGLER_FRACTIONS, all seeds), calls evaluate.run_with_tuning for each, delegates aggregation through evaluate.aggregate_runs, and writes results.csv with tidy rows (method, metric, value, std_dev, n_runs, setting) covering both composite-condition summaries and per-round convergence data.. Implement every name its interface declares: run.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "R4_1",
+          "issues": [
+            "The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0, 10.0, 100.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "b271f015d254"
+        },
+        {
+          "task_id": "R5_1",
+          "issues": [
+            "The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0, 10.0, 100.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "c8ba04fec57e"
+        },
+        {
+          "task_id": "R5_1",
+          "issues": [
+            "The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0, 10.0, 100.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "c8ba04fec57e"
+        },
+        {
+          "task_id": "R5_1",
+          "issues": [
+            "The experiment did not measure every planned level (`dirichlet` = 0.1, 0.5, 1.0, 10.0, 100.0). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+          ],
+          "version": "8f233617906d"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "R5_1_FIX2"
+      },
+      "files": [],
+      "failures": 10,
+      "debt": []
+    },
+    "academic_blueprint/figures.py": {
+      "kind": "code",
+      "owner": "coder",
+      "state": "verified",
+      "description": "Implement academic_blueprint/figures.py: Reads results.csv after the experiment and produces publication-ready figures into figures/: convergence curves (accuracy vs. rounds with confidence bands), bar charts of final accuracy and variance by condition, and summary comparison tables.. Implement every name its interface declares: plot.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T10",
+          "issues": [
+            "TYPE_ERROR [academic_blueprint/figures.py]: line 153: Argument 1 to \"append\" of \"list\" has incompatible type \"float\"; expected \"int\" (arg-type)"
+          ],
+          "version": "4660e558f3f5"
+        },
+        {
+          "task_id": "T10",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [academic_blueprint/figures.py > _plot_bar_comparison]: The function filters df to aggregate rows only (empty setting string), then attempts to extract 'alpha' and 'straggler_fraction' from those same empty setting strings using _setting_to_dict(s).get('alpha', 0.0) and .get('straggler_fraction', 0.0). Since every filtered row has an empty setting, both keys are absent and all rows collapse into a single group (alpha=0.0, straggler_fraction=0.0). The resulting bar chart shows one condition group instead of the multiple (alpha, straggler_fraction) conditions the docstring promises, making the comparison useless. Fix: Either store the alpha and straggler_fraction information in a companion column or metadata of aggregate rows before filtering, or change the filtering logic to keep per-condition rows that carry the setting keys and use them to group the bar",
+            "CODE_AUDIT not_the_planned_method [academic_blueprint/figures.py > _plot_convergence]: The FedAvg vs FedProx colour is chosen via `sns.color_palette(PALETTE, 2)[0]` for fedavg and `[1]` for everything else, which gives fedavg the first viridis colour and fedprox the second regardless of how many methods exist. The docstring says 'FedAvg lines are dashed and FedProx lines are solid' but does not specify a two-colour scheme hardcoded to palette indices; more critically, the convergence figure's legend only adds a handle the first time a label is seen across all panels, so in multi-method experiments beyond fedavg/fedprox the legend may be incomplete or methods may share a colour. Fix: Build the colour mapping from the full set of distinct method names in the data (e.g., assign one colour per method from the palette) rather than hardcoding indices 0 and 1. (the tests pass; this is what they"
+          ],
+          "version": "b44204ab3abf"
+        },
+        {
+          "task_id": "T10",
+          "issues": [
+            "CODE_AUDIT not_the_planned_method [academic_blueprint/figures.py > _plot_bar_comparison]: The function filters df to aggregate rows only (empty setting string), then attempts to extract 'alpha' and 'straggler_fraction' from those same empty setting strings using _setting_to_dict(s).get('alpha', 0.0) and .get('straggler_fraction', 0.0). Since every filtered row has an empty setting, both keys are absent and all rows collapse into a single group (alpha=0.0, straggler_fraction=0.0). The resulting bar chart shows one condition group instead of the multiple (alpha, straggler_fraction) conditions the docstring promises, making the comparison useless. Fix: Either store the alpha and straggler_fraction information in a companion column or metadata of aggregate rows before filtering, or change the filtering logic to keep per-condition rows that carry the setting keys and use them to group the bar",
+            "CODE_AUDIT not_the_planned_method [academic_blueprint/figures.py > _plot_bar_comparison]: The docstring says to use 'only the aggregate row (empty setting) per method per condition so that per-round and per-mu rows are excluded', but the code filters to rows where setting is NOT empty and contains an 'alpha' key (`not _is_aggregate_row(s) and 'alpha' in _setting_to_dict(s)`). This is the opposite of what the docstring describes: it keeps per-condition rows rather than aggregate rows, and will include per-round or per-mu rows if they also carry an 'alpha' key, producing duplicate or incorrect bars. Fix: Filter to aggregate rows (empty setting) as the docstring states, or revise the docstring to match the intended filtering logic that keeps condition-level rows carrying alpha and straggler_fraction keys while excluding per-round and per-mu rows. (the tests pass; this is what they do not ch"
+          ],
+          "version": "103e8aa0bf63"
+        },
+        {
+          "task_id": "ARBITER",
+          "issues": [
+            "Interface of academic_blueprint/figures.py amended by the arbiter: The _plot_bar_comparison docstring says 'Filters df to rows where metric equals the given metric and setting is empty (aggregate rows only)' and describes using 'only the aggregate row (empty setting) per method per condition'. This is contradictory: aggregate rows have an empty setting and therefore carry no alpha or straggler_fraction information, making per-condition grouping impossible. The correct filtering is to exclude aggregate rows and also exclude rows that contain 'round' or 'mu' keys, keeping only condition-level rows that carry alpha and straggler_fraction. The same contradictory wording propagates into the plot() docstring for figures (2) and (3)."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_coder",
+        "task_id": "T10_FIX2"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "tests/test_data.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of generate_dataset, partition_dirichlet, get_client_data, get_global_test_set from academic_blueprint/data.py in tests/test_data.py, through the declared interface only.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "T3",
+          "issues": [
+            "CODE_AUDIT test_fits_code [tests/test_data.py > TestPartitionDirichlet.test_split_fractions_sum_to_client_total]: The assertion `n_train + n_val + n_test == n_train + n_val + n_test` is a tautology that passes for any implementation; it does not verify that the three splits actually sum to the client's total sample count from the dataset. Fix: Compare against the actual number of samples assigned to that client (e.g., sum of all split sizes across clients equals the dataset size, or pass expected per-client counts and assert equality). (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)",
+            "CODE_AUDIT test_fits_code [tests/test_data.py > TestPartitionDirichlet.test_low_alpha_some_clients_may_be_empty]: The assertion `assert empty_clients >= 0` is always true and does not verify the docstring's claim that 'at least one client should be empty' at very low alpha (0.01). Fix: Assert `empty_clients >= 1` to actually verify the edge-case behavior the test claims to exercise. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+          ],
+          "version": "59fa846d4ef4"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_2"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_models.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of train_local_fedavg, train_local_fedprox, predict_accuracy, compute_loss from academic_blueprint/models.py in tests/test_models.py, through the declared interface only.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "T5",
+          "issues": [
+            "Pytest failure:\n________________________________________________________________________________________________________________________ TestPredictAccuracy.test_random_weights_lower_than_trained ________________________________________________________________________________________________________________________\ntests/test_models.py:196: in test_random_weights_lower_than_trained\nassert acc_trained > acc_random\nE assert 0.66 > 0.68\n__________________________________________________________________________________________________________________________ TestComputeLoss.test_zero_weights_equal_log_n_classes ___________________________________________________________________________________________________________________________\ntests/test_models.py:230: in test_zero_weights_equal_log_n_classes\nloss = compute_loss(w_zero, X, y)\n^^^^^^^^^^^^^^^^^^^^^^^^^^\nacademic_blueprint/models.py:61: "
+          ],
+          "version": "4a56e329ad52"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_3"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_federation.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of ServerState, sample_clients, aggregate, apply_stragglers from academic_blueprint/federation.py in tests/test_federation.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "T7",
+          "issues": [
+            "Pytest failure:\n___________________________________________________________________________________________________________________________________ TestAggregate.test_weighted_average ____________________________________________________________________________________________________________________________________\ntests/test_federation.py:135: in test_weighted_average\nassert np.allclose(result, expected)\nE assert False\nE + where False = <function allclose at 0x7e437ad47970>(array([2.5, 3.5]), array([2.5, 4. ]))\nE + where <function allclose at 0x7e437ad47970> = np.allclose\nFAILED tests/test_federation.py::TestAggregate::test_weighted_average - assert False\n1 failed, 84 passed in 1.57s"
+          ],
+          "version": "319c4b8e8bd4"
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "T7_FIX1"
+      },
+      "files": [],
+      "failures": 1,
+      "debt": []
+    },
+    "tests/test_evaluate.py": {
+      "kind": "test",
+      "owner": "tester",
+      "state": "verified",
+      "description": "Unit tests of run_experiment, run_with_tuning, aggregate_runs from academic_blueprint/evaluate.py in tests/test_evaluate.py, through the declared interface only.",
+      "attempts": 1,
+      "history": [
+        {
+          "task_id": "D2_1",
+          "issues": [
+            "IMPORT_OUTSIDE_SPEC [tests/test_evaluate.py]: imports GLOBAL_WEIGHTS_SEED from academic_blueprint/evaluate.py; its interface has INITIAL_WEIGHTS_SCALE, INITIAL_WEIGHTS_SEED, TUNING_N_SEEDS, TUNING_SEED_OFFSET, aggregate_runs, run_experiment, run_with_tuning"
+          ],
+          "version": "d449acb91156"
+        },
+        {
+          "task_id": "D2_2",
+          "issues": [
+            "IMPORT_OUTSIDE_SPEC [tests/test_evaluate.py]: imports GLOBAL_WEIGHTS_SEED from academic_blueprint/evaluate.py; its interface has INITIAL_WEIGHTS_SCALE, INITIAL_WEIGHTS_SEED, TUNING_N_SEEDS, TUNING_SEED_OFFSET, aggregate_runs, run_experiment, run_with_tuning"
+          ],
+          "version": "d449acb91156"
+        },
+        {
+          "task_id": "PLAN",
+          "issues": [
+            "Interface of academic_blueprint/evaluate.py amended by the planner: The test imports GLOBAL_WEIGHTS_SEED from this module, but the interface does not declare that constant. The implementation already has it defined (set to 0), and the docstring references 'a Generator seeded with INITIAL_WEIGHTS_SEED'. Adding GLOBAL_WEIGHTS_SEED as a declared constant (an alias for the same value used to seed initial weight generation) makes the test's import valid without altering any existing behaviour or public name."
+          ]
+        }
+      ],
+      "last_writer": {
+        "agent": "seed_tester",
+        "task_id": "D2_5"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "results.csv": {
+      "kind": "data",
+      "owner": null,
+      "state": "impl",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "references.bib": {
+      "kind": "bib",
+      "owner": "writer",
+      "state": "verified",
+      "description": "",
+      "attempts": 0,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wprowadzenie — Problem niejednorodności danych w uczeniu sfederowanym, cel artykułu (porównanie FedProx vs FedAvg pod kontrolowanymi warunkami), teza badawcza i kryterium sukcesu.",
+      "attempts": 3,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kontekst i motywacja — Rozprostrzone dane, uczenie sfederowane jako paradygmat, problem niejednorodności statystycznej (non-IID) i stragglerów.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_7"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Cel, teza i zakres artykułu — Formułowanie pytania badawczego, hipotezy (stabilność FedProx przy niejednorodnym podziale Dirichleta), kryterium sukcesu i ograniczenia eksperymentu symulacyjnego.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_7"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch1.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Struktura artykułu — Przegląd struktury artykułu: przegląd literatury, opis metod (FedAvg, FedProx, symulacja), protokół eksperymentalny, wyniki i wnioski — mapowanie sekcji na kolejne rozdziały.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_7"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Przegląd literatury — Stan wiedzy z lat 2018–2026 na temat optymalizacji sfederowanej przy niejednorodności: FedProx, SCAFFOLD, adaptacyjne metody, luki badawcze.",
+      "attempts": 1,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "FedProx i początkowe metody optymalizacji sfederowanej — Analiza pracy li2018federated, termin proksymalny, dowody zbieżności, wyniki eksperymentalne i ograniczenia (dostrojenie μ na teście, brak powtórzeń).",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_8"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Nowoczesne podejścia do niejednorodności statystycznej — Przegląd prac 2022–2026: SCAFFOLD, FedSkip, Kuramoto-FedAvg, FedPeWS, FedPCD — ich osiągnięcia i luki w porównaniu FedProx/FedAvg z wieloma powtórzeniami.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_8"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch2.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Luki badawcze i kierunek niniejszej pracy — Brak statystycznie solidnych porównań FedProx vs FedAvg przy Dirichele i stragglerach; propozycja eksperymentu z tune'owaniem μ na walidacji i wieloma ziarnami.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_8"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Metody — Opis algorytmów FedAvg i FedProx, symulacji federacji, generowania danych niejednorodnych, symulacji stragglerów oraz protokołu eksperymentalnego.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{academic_blueprint/evaluate.py:_TUNING_SEED_OFFSET}: Symbol '_TUNING_SEED_OFFSET' not found in 'evaluate.py' Closest existing targets: academic_blueprint/evaluate.py:TUNING_SEED_OFFSET, academic_blueprint/evaluate.py:TUNING_N_SEEDS.",
+            "\\ref_ast{academic_blueprint/parameters.py:METHOD_NAMES}: Symbol 'METHOD_NAMES' not found in 'parameters.py' Closest existing targets: academic_blueprint/parameters.py:METRIC_NAMES, academic_blueprint/parameters.py:N_SAMPLES."
+          ],
+          "sections": [
+            5
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{academic_blueprint/evaluate.py:_TUNING_SEED_OFFSET}: Symbol '_TUNING_SEED_OFFSET' not found in 'evaluate.py' Closest existing targets: academic_blueprint/evaluate.py:TUNING_SEED_OFFSET, academic_blueprint/evaluate.py:TUNING_N_SEEDS.",
+            "\\ref_ast{academic_blueprint/parameters.py:CLIENT_FRACTION}: no code of the experiment reads CLIENT_FRACTION, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis. Settings of this file the experiment reads: \\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}, \\ref_ast{academic_blueprint/parameters.py:BATCH_SIZE}, \\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}, \\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}, \\ref_ast{academic_blueprint/parameters.py:LABELS}, \\ref_ast{academic_blueprint/parameters.py:LEARNING_RATE}, \\ref_ast{academic_blueprint/parameters.py:LOCAL_EPOCHS}, \\ref_ast{academic_blueprint/parameters.py:METRIC_NAMES}, \\ref_ast{academic_blueprint/parameters.py:N_CLASSES}, \\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}, \\ref_ast{academic_blueprint/parameters.py:N_FEATURES}, \\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}, \\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}, \\ref_ast{academic_blueprint/parameters.py:N_SAMPLES}, \\ref_ast{academic_blueprint/parameters.py:SEEDS}.",
+            "\\ref_ast{academic_blueprint/parameters.py:METHOD_NAMES}: Symbol 'METHOD_NAMES' not found in 'parameters.py' Closest existing targets: academic_blueprint/parameters.py:METRIC_NAMES, academic_blueprint/parameters.py:N_SAMPLES."
+          ],
+          "sections": [
+            1,
+            3,
+            4,
+            5
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{academic_blueprint/evaluate.py:_TUNING_SEED_OFFSET}: Symbol '_TUNING_SEED_OFFSET' not found in 'evaluate.py' Closest existing targets: academic_blueprint/evaluate.py:TUNING_SEED_OFFSET, academic_blueprint/evaluate.py:TUNING_N_SEEDS.",
+            "\\ref_ast{academic_blueprint/parameters.py:CLIENT_FRACTION}: no code of the experiment reads CLIENT_FRACTION, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis. Settings of this file the experiment reads: \\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}, \\ref_ast{academic_blueprint/parameters.py:BATCH_SIZE}, \\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}, \\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}, \\ref_ast{academic_blueprint/parameters.py:LABELS}, \\ref_ast{academic_blueprint/parameters.py:LEARNING_RATE}, \\ref_ast{academic_blueprint/parameters.py:LOCAL_EPOCHS}, \\ref_ast{academic_blueprint/parameters.py:METRIC_NAMES}, \\ref_ast{academic_blueprint/parameters.py:N_CLASSES}, \\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}, \\ref_ast{academic_blueprint/parameters.py:N_FEATURES}, \\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}, \\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}, \\ref_ast{academic_blueprint/parameters.py:N_SAMPLES}, \\ref_ast{academic_blueprint/parameters.py:SEEDS}.",
+            "\\ref_ast{academic_blueprint/parameters.py:METHOD_NAMES}: Symbol 'METHOD_NAMES' not found in 'parameters.py' Closest existing targets: academic_blueprint/parameters.py:METRIC_NAMES, academic_blueprint/parameters.py:N_SAMPLES."
+          ],
+          "sections": [
+            1,
+            3,
+            4,
+            5
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{academic_blueprint/evaluate.py:_TUNING_SEED_OFFSET}: Symbol '_TUNING_SEED_OFFSET' not found in 'evaluate.py' Closest existing targets: academic_blueprint/evaluate.py:TUNING_SEED_OFFSET, academic_blueprint/evaluate.py:TUNING_N_SEEDS.",
+            "\\ref_ast{academic_blueprint/parameters.py:CLIENT_FRACTION}: no code of the experiment reads CLIENT_FRACTION, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis. Settings of this file the experiment reads: \\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}, \\ref_ast{academic_blueprint/parameters.py:BATCH_SIZE}, \\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}, \\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}, \\ref_ast{academic_blueprint/parameters.py:LABELS}, \\ref_ast{academic_blueprint/parameters.py:LEARNING_RATE}, \\ref_ast{academic_blueprint/parameters.py:LOCAL_EPOCHS}, \\ref_ast{academic_blueprint/parameters.py:METRIC_NAMES}, \\ref_ast{academic_blueprint/parameters.py:N_CLASSES}, \\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}, \\ref_ast{academic_blueprint/parameters.py:N_FEATURES}, \\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}, \\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}, \\ref_ast{academic_blueprint/parameters.py:N_SAMPLES}, \\ref_ast{academic_blueprint/parameters.py:SEEDS}.",
+            "\\ref_ast{academic_blueprint/parameters.py:METHOD_NAMES}: Symbol 'METHOD_NAMES' not found in 'parameters.py' Closest existing targets: academic_blueprint/parameters.py:METRIC_NAMES, academic_blueprint/parameters.py:N_SAMPLES."
+          ],
+          "sections": [
+            1,
+            3,
+            4,
+            5
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Algorytm FedAvg — Formuła optymalizacyjna, agregacja ważona liczebnością próbek, lokalne epochs, sampling klientów.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_9"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Algorytm FedProx — Termin proksymalny μ/2‖w−w_t‖², wpływ μ na zbieżność, strategia dostrojenia na zbiorze walidacyjnym z siatki dyskretej.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D1_9"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Generowanie danych syntetycznych i podział Dirichleta — Pipeline generowania danych: sklearn.datasets.make_classification (liczba próbek, cech, klas), podział Dirichleta z parametrem α sterującym niejednorodnością, przydzielanie podzbiorów train/val/test per klient oraz globalny zbiór testowy.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D1_9"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Symulacja środowiska federacyjnego — Jednoprocesowa symulacja: pętla serwer-klienci, losowanie klientów co rundę, symulacja odpadania klientów (straggler), agregacja wag i aktualizacja modelu globalnego.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D1_9"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch3.5": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Protokół eksperymentalny i metryki — Konfiguracje (poziomy Dirichleta, frakcje stragglerów), liczba powtórzeń i ziaren, metryki (średnia dokładność, odchylenie między ziarnami, wariancja strat klienckich), kryterium hipotezy.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D1_9"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wyniki — Prezentacja i analiza wyników eksperymentu: krzywe zbieżności, porównanie dokładności i stabilności, wpływ niejednorodności i stragglerów.",
+      "attempts": 3,
+      "history": [
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}: no code of the experiment reads ACTIVE_CLIENTS_PER_ROUND, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis. Settings of this file the experiment reads: \\ref_ast{academic_blueprint/parameters.py:BATCH_SIZE}, \\ref_ast{academic_blueprint/parameters.py:CLIENT_FRACTION}, \\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}, \\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}, \\ref_ast{academic_blueprint/parameters.py:LABELS}, \\ref_ast{academic_blueprint/parameters.py:LEARNING_RATE}, \\ref_ast{academic_blueprint/parameters.py:LOCAL_EPOCHS}, \\ref_ast{academic_blueprint/parameters.py:METHOD_NAMES}, \\ref_ast{academic_blueprint/parameters.py:N_CLASSES}, \\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}, \\ref_ast{academic_blueprint/parameters.py:N_FEATURES}, \\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}, \\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}, \\ref_ast{academic_blueprint/parameters.py:N_SAMPLES}, \\ref_ast{academic_blueprint/parameters.py:SEEDS}."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}: no code of the experiment reads ACTIVE_CLIENTS_PER_ROUND, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis. Settings of this file the experiment reads: \\ref_ast{academic_blueprint/parameters.py:BATCH_SIZE}, \\ref_ast{academic_blueprint/parameters.py:CLIENT_FRACTION}, \\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}, \\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}, \\ref_ast{academic_blueprint/parameters.py:LABELS}, \\ref_ast{academic_blueprint/parameters.py:LEARNING_RATE}, \\ref_ast{academic_blueprint/parameters.py:LOCAL_EPOCHS}, \\ref_ast{academic_blueprint/parameters.py:METHOD_NAMES}, \\ref_ast{academic_blueprint/parameters.py:N_CLASSES}, \\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}, \\ref_ast{academic_blueprint/parameters.py:N_FEATURES}, \\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}, \\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}, \\ref_ast{academic_blueprint/parameters.py:N_SAMPLES}, \\ref_ast{academic_blueprint/parameters.py:SEEDS}."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}: no code of the experiment reads ACTIVE_CLIENTS_PER_ROUND, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis. Settings of this file the experiment reads: \\ref_ast{academic_blueprint/parameters.py:BATCH_SIZE}, \\ref_ast{academic_blueprint/parameters.py:CLIENT_FRACTION}, \\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}, \\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}, \\ref_ast{academic_blueprint/parameters.py:LABELS}, \\ref_ast{academic_blueprint/parameters.py:LEARNING_RATE}, \\ref_ast{academic_blueprint/parameters.py:LOCAL_EPOCHS}, \\ref_ast{academic_blueprint/parameters.py:METHOD_NAMES}, \\ref_ast{academic_blueprint/parameters.py:N_CLASSES}, \\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}, \\ref_ast{academic_blueprint/parameters.py:N_FEATURES}, \\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}, \\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}, \\ref_ast{academic_blueprint/parameters.py:N_SAMPLES}, \\ref_ast{academic_blueprint/parameters.py:SEEDS}."
+          ],
+          "sections": [
+            1
+          ],
+          "pdf": false,
+          "taken": true
+        },
+        {
+          "task_id": "POINTER_BROKEN",
+          "sent_back": "POINTER_BROKEN",
+          "issues": [
+            "\\ref_ast{academic_blueprint/parameters.py:CLIENT_FRACTION}: no code of the experiment reads CLIENT_FRACTION, so it is not a setting the results depend on. Cite only the settings the experiment uses; a planned setting the code ignores is a finding for the code, not a fact of the thesis. Settings of this file the experiment reads: \\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}, \\ref_ast{academic_blueprint/parameters.py:BATCH_SIZE}, \\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}, \\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}, \\ref_ast{academic_blueprint/parameters.py:LABELS}, \\ref_ast{academic_blueprint/parameters.py:LEARNING_RATE}, \\ref_ast{academic_blueprint/parameters.py:LOCAL_EPOCHS}, \\ref_ast{academic_blueprint/parameters.py:METRIC_NAMES}, \\ref_ast{academic_blueprint/parameters.py:N_CLASSES}, \\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}, \\ref_ast{academic_blueprint/parameters.py:N_FEATURES}, \\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}, \\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}, \\ref_ast{academic_blueprint/parameters.py:N_SAMPLES}, \\ref_ast{academic_blueprint/parameters.py:SEEDS}."
+          ],
+          "sections": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "pdf": false,
+          "taken": true
+        }
+      ],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Krzywe zbieżności i dokładność końcowa — Wykresy dokładności testowej w funkcji rund z pasmem ufności, porównanie FedAvg i FedProx przy różnych poziomach Dirichleta.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_10"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wariancja między powtórzeniami i wpływ stragglerów — Analiza odchylenia standardowego między ziarnami, wpływ frakcji odpadających klientów na stabilność obu metod.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_10"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wpływ dostrojenia parametru μ na zbieżność — Porównanie zachowania FedProx przy różnych wartościach μ z siatki {0.001, 0.01, 0.1, 1.0}: jak wybrany μ wpływa na szybkość zbieżności, dokładność końcową i stabilność między powtórzeniami.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_10"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch4.4": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Weryfikacja hipotezy — Zestawienie z kryterium sukcesu: czy FedProx ma wyższą średnią dokładność i niższą wariancję przy α=0.1, czy różnica maleje przy α→∞.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_10"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5": {
+      "kind": "chapter",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Wnioski — Podsumowanie ustaleń, ograniczenia badania, wnioski dla praktyki uczenia sfederowanego i kierunki dalszych prac.",
+      "attempts": 4,
+      "history": [],
+      "last_writer": null,
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.1": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Ustalenia i ograniczenia — Potwierdzenie lub odrzucenie hipotezy, ograniczenia modelu logistycznego i danych syntetycznych, single-process symulacja.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_11"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.2": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Implikacje wdrożeniowe FedProx versus FedAvg — Rekomendacje praktyczne: kiedy stosować FedProx (wysoka niejednorodność, stragglerzy), jak dobierać μ w rzeczywistych wdrożeniach, koszty obliczeniowe terminu proksymalnego versus korzyści ze stabilności.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_11"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    },
+    "thesis.md#ch5.3": {
+      "kind": "section",
+      "owner": "writer",
+      "state": "verified",
+      "description": "Kierunki dalszych badań — Rozszerzenie na modele głębsze, rzeczywiste zbiory danych, asynchroniczna federacja, adaptacyjne μ online.",
+      "attempts": 0,
+      "history": [],
+      "last_writer": {
+        "agent": "seed_writer",
+        "task_id": "D2_11"
+      },
+      "files": [],
+      "failures": 0,
+      "debt": []
+    }
+  },
+  "edges": {
+    "I:academic_blueprint/parameters.py": {
+      "type": "I",
+      "members": {
+        "academic_blueprint/parameters.py": "P",
+        "academic_blueprint/data.py": "C",
+        "academic_blueprint/models.py": "C",
+        "academic_blueprint/evaluate.py": "C",
+        "academic_blueprint/experiment.py": "C",
+        "academic_blueprint/figures.py": "C"
+      },
+      "spec": {
+        "import": "academic_blueprint.parameters",
+        "symbols": {
+          "N_CLIENTS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_ROUNDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_REPETITIONS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SEEDS": {
+            "kind": "const",
+            "type": "list[int]"
+          },
+          "DIRICHLET_LEVELS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "STRAGGLER_FRACTIONS": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "FEDPROX_MU_GRID": {
+            "kind": "const",
+            "type": "list[float]"
+          },
+          "LEARNING_RATE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "LOCAL_EPOCHS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "BATCH_SIZE": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_SAMPLES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_FEATURES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "N_CLASSES": {
+            "kind": "const",
+            "type": "int"
+          },
+          "CLIENT_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "VAL_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DIRICHLET_ALPHA_IID": {
+            "kind": "const",
+            "type": "float"
+          },
+          "ACTIVE_CLIENTS_PER_ROUND": {
+            "kind": "const",
+            "type": "int"
+          },
+          "SMOKE_OVERRIDES": {
+            "kind": "const",
+            "type": "dict[str, int]"
+          },
+          "METRIC_NAMES": {
+            "kind": "const",
+            "type": "list[str]"
+          },
+          "SETTINGS_LEVELS": {
+            "kind": "const",
+            "type": "dict[str, list]"
+          },
+          "LABELS": {
+            "kind": "const",
+            "type": "dict[str, str]"
+          }
+        },
+        "uses": {},
+        "packages": [],
+        "interface": "\"\"\"Holds all research parameters: simulation settings (clients, rounds, repetitions, seeds, Dirichlet levels, straggler fractions, FedProx mu grid, learning rates, local epochs), factor lists for experimental sweeps, smoke overrides for reduced workloads, and metric/method labels used in tables and figures.\"\"\"\n\n\nN_CLIENTS: int = 20\nN_ROUNDS: int = 30\nN_REPETITIONS: int = 5\nSEEDS: list[int] = [42, 123, 456, 789, 1024]\nDIRICHLET_LEVELS: list[float] = [0.1, 0.5, 1.0, 10.0, 100.0]\nSTRAGGLER_FRACTIONS: list[float] = [0.0, 0.1, 0.2, 0.4]\nFEDPROX_MU_GRID: list[float] = [0.001, 0.01, 0.1, 1.0]\nLEARNING_RATE: float = 0.01\nLOCAL_EPOCHS: int = 5\nBATCH_SIZE: int = 32\nN_SAMPLES: int = 2000\nN_FEATURES: int = 10\nN_CLASSES: int = 3\nCLIENT_FRACTION: float = 0.5\nVAL_FRACTION: float = 0.15\nDIRICHLET_ALPHA_IID: float = 1e6\nACTIVE_CLIENTS_PER_ROUND: int = 10\nSMOKE_OVERRIDES: dict[str, int] = {\"N_ROUNDS\": 5, \"N_REPETITIONS\": 2, \"N_SAMPLES\": 300, \"N_CLIENTS\": 5, \"SEEDS\": [42, 123]}\nMETRIC_NAMES: list[str] = ['test_accuracy_mean', 'test_accuracy_std_across_seeds', 'client_loss_variance_mean', 'test_accuracy_per_round']\nSETTINGS_LEVELS: dict[str, list] = {\"alpha\": DIRICHLET_LEVELS, \"straggler_fraction\": STRAGGLER_FRACTIONS}\nLABELS: dict[str, str] = {\"test_accuracy_mean\": \"Średnia dokładność testowa\", \"test_accuracy_std_across_seeds\": \"Odchylenie standardowe dokładności (między ziarnami)\", \"client_loss_variance_mean\": \"Średnia wariancja straty klienckiej\", \"test_accuracy_per_round\": \"Dokładność testowa w funkcji rund\", \"fedavg\": \"FedAvg\", \"fedprox\": \"FedProx\", \"alpha\": \"Parametr Dirichleta α\", \"straggler_fraction\": \"Frakcja odpadających klientów\", \"mu\": \"Parametr proksymalny μ\", \"method\": \"Metoda\", \"metric\": \"Metryka\", \"value\": \"Wartość\", \"std_dev\": \"Odchylenie standardowe\", \"n_runs\": \"Liczba powtórzeń\", \"setting\": \"Konfiguracja\", \"round\": \"Runda\"}\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:academic_blueprint/data.py": {
+      "type": "I",
+      "members": {
+        "academic_blueprint/data.py": "P",
+        "academic_blueprint/evaluate.py": "C",
+        "tests/test_data.py": "T"
+      },
+      "spec": {
+        "import": "academic_blueprint.data",
+        "symbols": {
+          "generate_dataset": {
+            "kind": "func",
+            "params": [
+              "n_samples",
+              "n_features",
+              "n_classes",
+              "seed"
+            ],
+            "required": [
+              "n_samples",
+              "n_features",
+              "n_classes",
+              "seed"
+            ]
+          },
+          "partition_dirichlet": {
+            "kind": "func",
+            "params": [
+              "dataset",
+              "n_clients",
+              "alpha",
+              "seed"
+            ],
+            "required": [
+              "dataset",
+              "n_clients",
+              "alpha",
+              "seed"
+            ]
+          },
+          "get_client_data": {
+            "kind": "func",
+            "params": [
+              "partition",
+              "client_id"
+            ],
+            "required": [
+              "partition",
+              "client_id"
+            ]
+          },
+          "get_global_test_set": {
+            "kind": "func",
+            "params": [
+              "partition"
+            ],
+            "required": [
+              "partition"
+            ]
+          }
+        },
+        "uses": {
+          "academic_blueprint/parameters.py": [
+            "VAL_FRACTION"
+          ]
+        },
+        "packages": [
+          "numpy",
+          "sklearn"
+        ],
+        "interface": "\"\"\"Generates synthetic multiclass classification data via sklearn.datasets.make_classification, partitions it among clients using Dirichlet distribution with configurable alpha levels, and returns per-client train/val/test splits plus a global test set.\"\"\"\n\n\nimport numpy as np\nfrom sklearn.datasets import make_classification\nfrom academic_blueprint.parameters import VAL_FRACTION\n\n\n_VAL_FRACTION: float = VAL_FRACTION\n\n\ndef generate_dataset(n_samples: int, n_features: int, n_classes: int, seed: int) -> dict:\n    \"\"\"Generate a synthetic multiclass classification dataset using sklearn.datasets.make_classification with class_sep=1.0 and shuffle=True. Returns a dict with keys 'X' (np.ndarray of shape (n_samples, n_features), dtype float64) and 'y' (np.ndarray of shape (n_samples,), dtype int with values in [0, n_classes)). The same seed always produces the same dataset. Edge cases: if n_samples is smaller than n_classes, the call raises ValueError.\"\"\"\n    ...\n\n\ndef partition_dirichlet(dataset: dict, n_clients: int, alpha: float, seed: int) -> list[dict]:\n    \"\"\"Partition the dataset among n_clients clients using a Dirichlet distribution with concentration parameter alpha. Each sample is independently assigned to one client: for each class, draw a probability vector from Dirichlet(alpha * ones(n_clients)) and assign class members to clients according to that vector. Each client receives a train/val/test split where val and test fractions are each VAL_FRACTION (0.15) of the client's samples and train is the remainder; the split within a client is a random shuffle using the given seed. A client may end up with zero samples (especially at low alpha); in that case all three arrays are empty (shape (0, n_features)). Returns a list of n_clients dicts, each with keys 'X_train', 'y_train', 'X_val', 'y_val', 'X_test', 'y_test' (np.ndarray subsets; X arrays shape (n_i, n_features), y arrays shape (n_i,), dtype int). The same seed always produces the same partition. Edge cases: if n_clients <= 0 raises ValueError; if dataset['y'] is empty returns a list of n_clients empty dicts.\"\"\"\n    ...\n\n\ndef get_client_data(partition: list[dict], client_id: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:\n    \"\"\"Return the train/val/test arrays for the client at position client_id in the partition list. Returns a 6-tuple (X_train, y_train, X_val, y_val, X_test, y_test) with dtypes and shapes as stored in the partition. Edge cases: if client_id is out of range [-len(partition), len(partition)) raises IndexError.\"\"\"\n    ...\n\n\ndef get_global_test_set(partition: list[dict]) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Concatenate the test arrays of all clients in the partition to form a global test set. Returns a 2-tuple (X_test_global, y_test_global) where X_test_global is np.ndarray of shape (N_total_test, n_features) and y_test_global is np.ndarray of shape (N_total_test,), dtype int, with rows ordered by client id (client 0's test first, then client 1, etc.). Edge cases: if all clients have empty test sets returns two empty arrays of shape (0, n_features) and (0,).\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:academic_blueprint/models.py": {
+      "type": "I",
+      "members": {
+        "academic_blueprint/models.py": "P",
+        "academic_blueprint/evaluate.py": "C",
+        "tests/test_models.py": "T"
+      },
+      "spec": {
+        "import": "academic_blueprint.models",
+        "symbols": {
+          "EPSILON": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DEFAULT_SEED": {
+            "kind": "const",
+            "type": "int"
+          },
+          "train_local_fedavg": {
+            "kind": "func",
+            "params": [
+              "X",
+              "y",
+              "global_weights",
+              "n_epochs",
+              "lr",
+              "batch_size",
+              "seed"
+            ],
+            "required": [
+              "X",
+              "y",
+              "global_weights"
+            ]
+          },
+          "train_local_fedprox": {
+            "kind": "func",
+            "params": [
+              "X",
+              "y",
+              "global_weights",
+              "mu",
+              "n_epochs",
+              "lr",
+              "batch_size",
+              "seed"
+            ],
+            "required": [
+              "X",
+              "y",
+              "global_weights",
+              "mu"
+            ]
+          },
+          "predict_accuracy": {
+            "kind": "func",
+            "params": [
+              "weights",
+              "X",
+              "y"
+            ],
+            "required": [
+              "weights",
+              "X",
+              "y"
+            ]
+          },
+          "compute_loss": {
+            "kind": "func",
+            "params": [
+              "weights",
+              "X",
+              "y"
+            ],
+            "required": [
+              "weights",
+              "X",
+              "y"
+            ]
+          }
+        },
+        "uses": {
+          "academic_blueprint/parameters.py": [
+            "BATCH_SIZE",
+            "LEARNING_RATE",
+            "LOCAL_EPOCHS"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Provides local model training functions (FedAvg and FedProx variants) for a softmax regression model, plus evaluation helpers (accuracy and cross-entropy loss) used in each round of the federated simulation.\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint.parameters import LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE\n\n\nEPSILON: float = 1e-12\nDEFAULT_SEED: int = 42\n\n\ndef train_local_fedavg(X: np.ndarray, y: np.ndarray, global_weights: np.ndarray, n_epochs: int = LOCAL_EPOCHS, lr: float = LEARNING_RATE, batch_size: int = BATCH_SIZE, seed: int = DEFAULT_SEED) -> np.ndarray:\n    \"\"\"Performs local training on client data using the FedAvg objective (pure cross-entropy loss on local data, no proximal term). Starts from global_weights (a 1-D array of shape (n_features * n_classes + n_classes,) encoding concatenated weight matrix W of shape (n_features, n_classes) followed by bias vector b of shape (n_classes,)). Trains for n_epochs full passes over the local dataset using mini-batch stochastic gradient descent with batch_size samples per minibatch and learning rate lr. A numpy Generator is seeded with seed so that two calls with the same inputs and seed produce identical results. Returns the updated weights as a 1-D ndarray of the same shape as global_weights. Edge cases: if X is empty, returns global_weights unchanged; y must be integer class labels in [0, n_classes).\"\"\"\n    ...\n\n\ndef train_local_fedprox(X: np.ndarray, y: np.ndarray, global_weights: np.ndarray, mu: float, n_epochs: int = LOCAL_EPOCHS, lr: float = LEARNING_RATE, batch_size: int = BATCH_SIZE, seed: int = DEFAULT_SEED) -> np.ndarray:\n    \"\"\"Performs local training on client data using the FedProx objective: cross-entropy loss on local data plus a proximal regularization term (mu/2) * ||w - global_weights||^2, which penalizes deviation from the server model. The global_weights argument serves both as the initialization point and as the reference point for the proximal term. Training uses mini-batch SGD with batch_size samples per minibatch and learning rate lr for n_epochs full passes. A numpy Generator is seeded with seed so that two calls with the same inputs and seed produce identical results. Returns the updated weights as a 1-D ndarray of the same shape as global_weights. When mu=0 this is mathematically equivalent to train_local_fedavg. Edge cases: if X is empty, returns global_weights unchanged.\"\"\"\n    ...\n\n\ndef predict_accuracy(weights: np.ndarray, X: np.ndarray, y: np.ndarray) -> float:\n    \"\"\"Evaluates the softmax classification accuracy of the model defined by weights on dataset X with true labels y. The weights array (shape (n_features * n_classes + n_classes,)) is reshaped into W (n_features, n_classes) and b (n_classes,). For each sample the predicted class is the argmax of X @ W + b (vectorized over all samples). Returns the fraction of correctly classified samples as a float in [0.0, 1.0]. Edge cases: if X is empty, returns 0.0.\"\"\"\n    ...\n\n\ndef compute_loss(weights: np.ndarray, X: np.ndarray, y: np.ndarray) -> float:\n    \"\"\"Computes the mean cross-entropy (log-loss) of the softmax model defined by weights on dataset X with true labels y. The weights array is reshaped identically to predict_accuracy. Softmax probabilities are computed with a numerically stable log-sum-exp (subtracting row-wise max before exponentiation). Adds EPSILON to clip probabilities before taking the logarithm to avoid log(0). Returns the mean cross-entropy loss as a non-negative float; lower is better. Edge cases: if X is empty, returns 0.0.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:academic_blueprint/federation.py": {
+      "type": "I",
+      "members": {
+        "academic_blueprint/federation.py": "P",
+        "academic_blueprint/evaluate.py": "C",
+        "tests/test_federation.py": "T"
+      },
+      "spec": {
+        "import": "academic_blueprint.federation",
+        "symbols": {
+          "DEFAULT_CLIENT_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "MAX_STRAGGLER_FRACTION": {
+            "kind": "const",
+            "type": "float"
+          },
+          "ServerState": {
+            "kind": "class"
+          },
+          "ServerState.reset": {
+            "kind": "method",
+            "params": [
+              "self",
+              "initial_weights"
+            ],
+            "required": [
+              "initial_weights"
+            ]
+          },
+          "ServerState.update": {
+            "kind": "method",
+            "params": [
+              "self",
+              "new_weights",
+              "round_metrics"
+            ],
+            "required": [
+              "new_weights",
+              "round_metrics"
+            ]
+          },
+          "ServerState.global_weights": {
+            "kind": "attr"
+          },
+          "ServerState.round_history": {
+            "kind": "attr"
+          },
+          "sample_clients": {
+            "kind": "func",
+            "params": [
+              "n_clients",
+              "fraction",
+              "rng"
+            ],
+            "required": [
+              "n_clients",
+              "fraction",
+              "rng"
+            ]
+          },
+          "aggregate": {
+            "kind": "func",
+            "params": [
+              "updates",
+              "weights_sizes",
+              "global_weights"
+            ],
+            "required": [
+              "updates",
+              "weights_sizes",
+              "global_weights"
+            ]
+          },
+          "apply_stragglers": {
+            "kind": "func",
+            "params": [
+              "sampled_ids",
+              "straggler_fraction",
+              "rng"
+            ],
+            "required": [
+              "sampled_ids",
+              "straggler_fraction",
+              "rng"
+            ]
+          }
+        },
+        "uses": {},
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Implements server-side federated learning primitives: client sampling, weighted aggregation by sample count, straggler simulation, and a ServerState class tracking global model weights and per-round history for a simulation loop.\"\"\"\n\n\nimport numpy as np\nfrom numpy.typing import NDArray\n\n\nDEFAULT_CLIENT_FRACTION: float = 0.5\nMAX_STRAGGLER_FRACTION: float = 0.5\n\n\nclass ServerState:\n    \"\"\"Tracks the global model state and per-round metric history across a federated learning simulation. Stores the current global weights, a history of weights and metrics per round, and provides reset and update operations.\"\"\"\n    global_weights: NDArray[np.float64]\n    round_history: list[dict[str, float]]\n\n    def reset(self, initial_weights: NDArray[np.float64]) -> None:\n        \"\"\"Resets the server state to the given initial global weights and clears all round history. After calling reset, round_history is an empty list and global_weights is a copy of initial_weights. The caller supplies initial_weights (e.g., zeros or random init); this method does not generate them.\"\"\"\n        ...\n\n    def update(self, new_weights: NDArray[np.float64], round_metrics: dict[str, float]) -> None:\n        \"\"\"Records one completed round: sets global_weights to new_weights (stored as a copy) and appends round_metrics to round_history. The round_metrics dict is expected to carry at least keys 'test_accuracy' (float), 'client_loss_variance' (float), and 'n_active_clients' (float); additional keys are allowed. After the call, len(round_history) equals the number of completed rounds. Calling update before reset raises a RuntimeError.\"\"\"\n        ...\n\n\ndef sample_clients(n_clients: int, fraction: float, rng: np.random.Generator) -> list[int]:\n    \"\"\"Randomly selects a subset of client IDs without replacement. Returns a sorted list of unique integer client IDs in [0, n_clients). The number of selected clients equals int(n_clients * fraction), minimum 1. If fraction >= 1.0, returns all client IDs [0, n_clients). If n_clients is 0, returns an empty list. Two calls with the same rng state return the same selection.\"\"\"\n    ...\n\n\ndef aggregate(updates: list[NDArray[np.float64]], weights_sizes: list[int], global_weights: NDArray[np.float64]) -> NDArray[np.float64]:\n    \"\"\"Computes the weighted average of client model weight arrays, where each client's contribution is weighted by its local sample count relative to the total. Returns an ndarray of the same shape and dtype as global_weights (and each element of updates). If updates is empty, returns global_weights unchanged (the global model is not modified). weights_sizes must have the same length as updates; if all weights_sizes are zero, falls back to unweighted (uniform) average.\"\"\"\n    ...\n\n\ndef apply_stragglers(sampled_ids: list[int], straggler_fraction: float, rng: np.random.Generator) -> list[int]:\n    \"\"\"Simulates client dropout by randomly removing a configurable fraction of sampled clients. Returns a sorted list of client IDs that remain active (i.e., sampled_ids minus the stragglers). The number of removed clients equals int(len(sampled_ids) * straggler_fraction). If straggler_fraction is 0.0, returns sampled_ids unchanged. If straggler_fraction would remove all clients, at least one client is always retained (the last element of the original sampled_ids order). Edge case: if sampled_ids is empty, returns an empty list.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:academic_blueprint/evaluate.py": {
+      "type": "I",
+      "members": {
+        "academic_blueprint/evaluate.py": "P",
+        "academic_blueprint/experiment.py": "C",
+        "tests/test_evaluate.py": "T"
+      },
+      "spec": {
+        "import": "academic_blueprint.evaluate",
+        "symbols": {
+          "TUNING_N_SEEDS": {
+            "kind": "const",
+            "type": "int"
+          },
+          "TUNING_SEED_OFFSET": {
+            "kind": "const",
+            "type": "int"
+          },
+          "GLOBAL_WEIGHTS_SEED": {
+            "kind": "const",
+            "type": "int"
+          },
+          "INITIAL_WEIGHTS_SEED": {
+            "kind": "const",
+            "type": "int"
+          },
+          "INITIAL_WEIGHTS_SCALE": {
+            "kind": "const",
+            "type": "float"
+          },
+          "run_experiment": {
+            "kind": "func",
+            "params": [
+              "method",
+              "alpha",
+              "straggler_fraction",
+              "seed",
+              "mu"
+            ],
+            "required": [
+              "method",
+              "alpha",
+              "straggler_fraction",
+              "seed"
+            ]
+          },
+          "run_with_tuning": {
+            "kind": "func",
+            "params": [
+              "method",
+              "alpha",
+              "straggler_fraction",
+              "seed"
+            ],
+            "required": [
+              "method",
+              "alpha",
+              "straggler_fraction",
+              "seed"
+            ]
+          },
+          "aggregate_runs": {
+            "kind": "func",
+            "params": [
+              "runs"
+            ],
+            "required": [
+              "runs"
+            ]
+          }
+        },
+        "uses": {
+          "academic_blueprint/parameters.py": [
+            "ACTIVE_CLIENTS_PER_ROUND",
+            "BATCH_SIZE",
+            "FEDPROX_MU_GRID",
+            "LEARNING_RATE",
+            "LOCAL_EPOCHS",
+            "N_CLASSES",
+            "N_CLIENTS",
+            "N_FEATURES",
+            "N_ROUNDS",
+            "N_SAMPLES"
+          ],
+          "academic_blueprint/data.py": [
+            "generate_dataset",
+            "get_client_data",
+            "get_global_test_set",
+            "partition_dirichlet"
+          ],
+          "academic_blueprint/models.py": [
+            "compute_loss",
+            "predict_accuracy",
+            "train_local_fedavg",
+            "train_local_fedprox"
+          ],
+          "academic_blueprint/federation.py": [
+            "ServerState",
+            "aggregate",
+            "apply_stragglers",
+            "sample_clients"
+          ]
+        },
+        "packages": [
+          "numpy"
+        ],
+        "interface": "\"\"\"Orchestrates a single federated learning run and cross-seed aggregation: runs the full simulation loop for one configuration (method, Dirichlet alpha, straggler fraction, seed), collects per-round metrics, and provides aggregate_runs that summarizes multiple runs into mean/std for declared metrics plus per-round accuracy means and standard deviations under the metric name 'test_accuracy_per_round'.\"\"\"\n\n\nimport numpy as np\nfrom academic_blueprint.parameters import N_CLIENTS, N_ROUNDS, N_SAMPLES, N_FEATURES, N_CLASSES, LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE, ACTIVE_CLIENTS_PER_ROUND, FEDPROX_MU_GRID\nfrom academic_blueprint.data import generate_dataset, partition_dirichlet, get_client_data, get_global_test_set\nfrom academic_blueprint.models import train_local_fedavg, train_local_fedprox, predict_accuracy, compute_loss\nfrom academic_blueprint.federation import ServerState, sample_clients, aggregate, apply_stragglers\n\n\nTUNING_N_SEEDS: int = 2\nTUNING_SEED_OFFSET: int = 9000\nGLOBAL_WEIGHTS_SEED: int = 7777\nINITIAL_WEIGHTS_SEED: int = 7777\nINITIAL_WEIGHTS_SCALE: float = 0.01\n\n\ndef run_experiment(method: str, alpha: float, straggler_fraction: float, seed: int, mu: float=0.0) -> dict:\n    \"\"\"Orchestrates a single federated learning run for the given configuration and returns a results dictionary. The method parameter selects the local training function: 'fedavg' uses pure cross-entropy local training via train_local_fedavg, 'fedprox' uses proximal-regularised local training via train_local_fedprox with the given mu. Data is generated once via generate_dataset(N_SAMPLES, N_FEATURES, N_CLASSES, seed), then partitioned among N_CLIENTS clients via partition_dirichlet with the given alpha and the same seed. A global test set is formed by concatenating all clients' test splits via get_global_test_set. The simulation loop runs for N_ROUNDS rounds: each round creates a per-round numpy Generator seeded deterministically from (seed, round_index), samples clients via sample_clients(N_CLIENTS, ACTIVE_CLIENTS_PER_ROUND / N_CLIENTS, rng), applies straggler dropout at straggler_fraction via apply_stragglers, trains each active client locally (using the selected training function with LEARNING_RATE, LOCAL_EPOCHS, BATCH_SIZE, and a per-client seed derived from the round rng), aggregates the updated weights via sample-count-weighted average (aggregate), and records per-round metrics. After each round ServerState.update stores global_weights and a metrics dict. Per-round metrics recorded are: 'test_accuracy' (float, global test accuracy of the current global model evaluated on the global test set via predict_accuracy), 'client_loss_variance' (float, np.var of each active client's training loss computed via compute_loss on its own training data; 0.0 if no active clients), 'n_active_clients' (int, number of clients that participated after straggler filtering). Initial global weights are a random vector of shape (N_FEATURES * N_CLASSES + N_CLASSES,) drawn from N(0, INITIAL_WEIGHTS_SCALE) using a Generator seeded with GLOBAL_WEIGHTS_SEED, ensuring reproducible initialisation. Returns a dict with the following keys: 'method' (str), 'alpha' (float), 'straggler_fraction' (float), 'seed' (int), 'mu' (float, the proximal parameter used; 0.0 for FedAvg), 'final_test_accuracy' (float in [0.0, 1.0], global test accuracy of the final round's global model), 'final_client_loss_variance' (float, client loss variance from the last round; 0.0 if no active clients), 'per_round_metrics' (list of N_ROUNDS dicts, each with keys 'round' (int, 0-indexed), 'test_accuracy' (float), 'client_loss_variance' (float), 'n_active_clients' (int)). Two calls with identical arguments produce identical results.\"\"\"\n    ...\n\n\ndef run_with_tuning(method: str, alpha: float, straggler_fraction: float, seed: int) -> dict:\n    \"\"\"Tunes the FedProx proximal parameter mu by sweeping over FEDPROX_MU_GRID and selecting the value that maximises the same evaluation metric reported in results.csv ('final_test_accuracy') averaged across tuning runs. For each mu in FEDPROX_MU_GRID, runs TUNING_N_SEEDS full FL experiments via run_experiment using tuning seeds derived as seed + TUNING_SEED_OFFSET + offset for offsets 0, 1, ..., TUNING_N_SEEDS - 1. TUNING_SEED_OFFSET is 9000, ensuring that tuning seeds (e.g. for base seed=42 with 2 tuning seeds: {9042, 9043}) are numerically far from both the base evaluation seeds {42, 123, 456, 789, 1024} and from any seeds that experiment.py might derive by adding repetition offsets (which uses large offsets of 500000+). Concretely, the maximum tuning seed is max(SEEDS) + 9000 + TUNING_N_SEEDS - 1 = 1024 + 9000 + 1 = 10025, while the minimum repetition-offset evaluation seed is min(SEEDS) + 500000 = 500042, so the two sets are provably disjoint. This offset is applied uniformly to all mu candidates, so it does not correlate any particular data partition with a specific mu value; the only variation across mu candidates comes from the proximal term itself. For each candidate mu the tuning procedure computes the mean of 'final_test_accuracy' across the TUNING_N_SEEDS tuning runs and selects the mu that maximises this mean. For FedAvg (method='fedavg'), mu is fixed at 0.0 and a single run_experiment call is performed with the given seed (no tuning sweep). The selected mu is then used in a final run_experiment call with the original seed (producing a data partition and stochastic trajectory not used during tuning) to produce the returned result. Returns the same dict structure as run_experiment, with the additional key 'tuned_mu' (float, the selected mu value drawn from FEDPROX_MU_GRID; 0.0 for FedAvg) and 'tuning_results' (list of dicts, one per candidate mu considered during tuning; for FedAvg this is a single-element list containing the fixed mu=0.0 candidate). Each element of 'tuning_results' is a dict with keys 'mu' (float, the candidate mu value from FEDPROX_MU_GRID or 0.0 for FedAvg) and 'mean_tuned_accuracy' (float, the mean of 'final_test_accuracy' across the TUNING_N_SEEDS tuning runs for that candidate mu; for FedAvg this equals the final_test_accuracy of the single run). The tuning overhead is bounded by len(FEDPROX_MU_GRID) * TUNING_N_SEEDS full runs plus one final run for FedProx, or a single run for FedAvg.\"\"\"\n    ...\n\n\ndef aggregate_runs(runs: list[dict]) -> dict:\n    \"\"\"Aggregates a list of per-run result dicts (as returned by run_experiment or run_with_tuning, sharing the same method, alpha, and straggler_fraction) into summary statistics and per-round convergence data across repetitions. Returns a dict with the following keys: 'method' (str, consistent across all runs), 'alpha' (float), 'straggler_fraction' (float), 'mu' (float, the mean mu across runs), 'test_accuracy_mean' (float, mean of 'final_test_accuracy' across all runs), 'test_accuracy_std_across_seeds' (float, sample standard deviation (ddof=1) of 'final_test_accuracy' across runs; 0.0 if only one run), 'client_loss_variance_mean' (float, mean of 'final_client_loss_variance' across all runs), 'n_runs' (int, the number of aggregated runs), and 'test_accuracy_per_round' (list of dicts, one per round index from 0 to N_ROUNDS-1 present in the data, each with keys 'round' (int, 0-indexed round number), 'mean_test_accuracy' (float, mean of 'test_accuracy' at that round across all runs), and 'std_test_accuracy' (float, sample standard deviation (ddof=1) of 'test_accuracy' at that round across all runs; 0.0 if only one run contributes to that round)). The key 'test_accuracy_per_round' matches the metric name declared in METRIC_NAMES in parameters.py and is used by experiment.py when writing per-round convergence rows to results.csv (the std_test_accuracy field populates the std_dev column for those rows, enabling confidence bands in convergence plots). The key 'test_accuracy_mean' holds the composite final-accuracy summary metric matching the outline metric of the same name. All input dicts must have consistent 'method', 'alpha', and 'straggler_fraction' values; inconsistent values raise ValueError. If runs is an empty list, raises ValueError.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:academic_blueprint/experiment.py": {
+      "type": "I",
+      "members": {
+        "academic_blueprint/experiment.py": "P"
+      },
+      "spec": {
+        "import": "academic_blueprint.experiment",
+        "symbols": {
+          "REPETITION_SEED_OFFSET": {
+            "kind": "const",
+            "type": "int"
+          },
+          "run": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "academic_blueprint/parameters.py": [
+            "DIRICHLET_LEVELS",
+            "FEDPROX_MU_GRID",
+            "N_REPETITIONS",
+            "SEEDS",
+            "STRAGGLER_FRACTIONS"
+          ],
+          "academic_blueprint/evaluate.py": [
+            "aggregate_runs",
+            "run_with_tuning"
+          ]
+        },
+        "packages": [
+          "os",
+          "pandas"
+        ],
+        "interface": "\"\"\"Experiment entrypoint: sweeps over all configured conditions (methods, every level of DIRICHLET_LEVELS, every level of STRAGGLER_FRACTIONS, all seeds), calls evaluate.run_with_tuning for each, delegates aggregation through evaluate.aggregate_runs, and writes results.csv with tidy rows (method, metric, value, std_dev, n_runs, setting) covering both composite-condition summaries and per-round convergence data.\"\"\"\n\n\nimport os\nimport pandas as pd\nfrom academic_blueprint.parameters import DIRICHLET_LEVELS, STRAGGLER_FRACTIONS, SEEDS, N_REPETITIONS, FEDPROX_MU_GRID\nfrom academic_blueprint.evaluate import run_with_tuning, aggregate_runs\n\n\nREPETITION_SEED_OFFSET: int = 500000\n\n\ndef run() -> None:\n    \"\"\"Entrypoint that executes the full experimental sweep and writes results.csv to the workspace root. The workspace root is resolved as the parent directory of the academic_blueprint package directory, obtained via os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'results.csv'). The function derives the two method names as literal strings: 'fedavg' (the baseline without a proximal term) and 'fedprox' (the proximal-regularised method). The sweep iterates over the Cartesian product of methods x DIRICHLET_LEVELS x STRAGGLER_FRACTIONS x SEEDS. For each (method, alpha, straggler_fraction, base_seed) combination it runs N_REPETITIONS independent experiments via evaluate.run_with_tuning, deriving unique per-repetition seeds as base_seed + rep_index * REPETITION_SEED_OFFSET for rep_index in range(N_REPETITIONS), where REPETITION_SEED_OFFSET = 500000 ensures that evaluation seeds are numerically disjoint from the tuning seeds used inside run_with_tuning (which uses TUNING_SEED_OFFSET = 9000 and produces seeds at most max(SEEDS) + 9000 + TUNING_N_SEEDS - 1, far below the minimum repetition-offset seed min(SEEDS) + REPETITION_SEED_OFFSET). run_with_tuning is called for both methods: for 'fedavg' it internally bypasses tuning (mu fixed at 0.0, single run); for 'fedprox' it sweeps FEDPROX_MU_GRID and selects the best mu. Each call returns a result dict. Results are grouped by (method, alpha, straggler_fraction) into lists of N_REPETITIONS * len(SEEDS) run dicts (all base_seeds x all repetitions), then each group is passed to evaluate.aggregate_runs which returns a summary dict with keys: 'method', 'alpha', 'straggler_fraction', 'mu', 'test_accuracy_mean', 'test_accuracy_std_across_seeds', 'client_loss_variance_mean', 'n_runs', and 'test_accuracy_per_round' (list of dicts with 'round', 'mean_test_accuracy', 'std_test_accuracy'). The aggregate_runs output is decomposed into two row types written to results.csv: (1) composite-condition summary rows with setting='alpha=<alpha_val>;straggler_fraction=<sf_val>' for metrics 'test_accuracy_mean' (value from aggregate_runs key of same name, std_dev=0.0), 'test_accuracy_std_across_seeds' (value from aggregate_runs key of same name, std_dev=0.0), and 'client_loss_variance_mean' (value from aggregate_runs key of same name, std_dev=0.0); n_runs is taken from the aggregate_runs output; (2) per-round convergence rows with setting='alpha=<alpha_val>;straggler_fraction=<sf_val>;round=<r>' for metric 'test_accuracy_per_round' (value is the mean_test_accuracy from each entry of the aggregate_runs 'test_accuracy_per_round' list, std_dev is the corresponding std_test_accuracy from that entry, n_runs from aggregate_runs). Additionally, method-wide aggregate rows with setting='' are written for each method: for each metric 'test_accuracy_mean', 'test_accuracy_std_across_seeds', 'client_loss_variance_mean', the value is the mean of condition-level values across all conditions of that method, std_dev=0.0, and n_runs equals the total number of runs for that method. The conditions varied are: method (fedavg, fedprox), alpha (from DIRICHLET_LEVELS), and straggler_fraction (from STRAGGLER_FRACTIONS). The keys of 'setting' are 'alpha' and 'straggler_fraction' on summary rows, and 'round' additionally on per-round convergence rows. results.csv is a DataFrame with columns: method (str), metric (str), value (float), std_dev (float), n_runs (int), setting (str), written via pandas to_csv. The function returns None.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "I:academic_blueprint/figures.py": {
+      "type": "I",
+      "members": {
+        "academic_blueprint/figures.py": "P"
+      },
+      "spec": {
+        "import": "academic_blueprint.figures",
+        "symbols": {
+          "RESULTS_CSV_PATH": {
+            "kind": "const",
+            "type": "str"
+          },
+          "FIGURES_DIR": {
+            "kind": "const",
+            "type": "str"
+          },
+          "FIG_WIDTH": {
+            "kind": "const",
+            "type": "float"
+          },
+          "FIG_HEIGHT": {
+            "kind": "const",
+            "type": "float"
+          },
+          "DPI": {
+            "kind": "const",
+            "type": "int"
+          },
+          "PALETTE": {
+            "kind": "const",
+            "type": "str"
+          },
+          "plot": {
+            "kind": "func",
+            "params": [],
+            "required": []
+          }
+        },
+        "uses": {
+          "academic_blueprint/parameters.py": [
+            "LABELS"
+          ]
+        },
+        "packages": [
+          "matplotlib",
+          "numpy",
+          "os",
+          "pandas",
+          "seaborn"
+        ],
+        "interface": "\"\"\"Reads results.csv after the experiment and produces publication-ready figures into figures/: convergence curves with confidence bands, bar charts of final accuracy and variance by condition, and a comparison of FedProx accuracy across different proximal-parameter mu values.\"\"\"\n\n\nimport os\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nfrom academic_blueprint.parameters import LABELS\n\n\nRESULTS_CSV_PATH: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\nFIG_WIDTH: float = 6.4\nFIG_HEIGHT: float = 4.8\nDPI: int = 150\nPALETTE: str = 'viridis'\n\n\ndef plot() -> None:\n    \"\"\"Main entrypoint. Creates the figures/ directory if it does not exist, reads results.csv from the workspace root, and writes the following PNG figures into figures/: (1) fig_convergence.png — line plots of test_accuracy_mean vs. round (round extracted from setting key 'round' as integer) for each (method, alpha, straggler_fraction) combination, with a shaded band of +/-1 standard deviation across seeds; FedProx rows used here must contain a 'round' key in the setting and must not contain a 'mu' key, so that per-mu sweeps are excluded; panels are arranged in a grid with one column per ascending distinct alpha value and one row per ascending distinct straggler_fraction value; FedAvg lines are dashed and FedProx lines are solid; axis labels come from LABELS. (2) fig_final_accuracy_bar.png — grouped bar chart comparing test_accuracy_mean by method for each combination of (alpha, straggler_fraction) conditions, using only rows whose setting contains an 'alpha' key and does not contain 'round' or 'mu' keys, so that per-round and per-mu rows are excluded; error bars show std_dev when available; each condition is a group on the x-axis and each method is a colour within the group. (3) fig_variance_bar.png — grouped bar chart comparing test_accuracy_std_across_seeds by method for each combination of conditions, using only rows whose setting contains an 'alpha' key and does not contain 'round' or 'mu' keys; same layout as the final-accuracy bar chart, with the y-axis label from LABELS. (4) fig_mu_comparison.png — line plots of test_accuracy_mean vs. mu (float, from setting key 'mu') for each condition, using only rows whose setting contains a 'mu' key, one line per (alpha, straggler_fraction) combination; a horizontal dashed reference line at the FedAvg aggregate accuracy (row with method 'fedavg' and empty setting, metric 'test_accuracy_mean'); the x-axis shows mu values from FEDPROX_MU_GRID on a log-like scale so that values like 0.001 through 1.0 are evenly spaced. All figure titles, axis labels and legends use the human-readable strings from LABELS; where a needed key is absent the raw metric or method name is used instead. All figures are saved as PNG at DPI equal to the module's DPI constant with dimensions FIG_WIDTH by FIG_HEIGHT inches. If results.csv is missing or empty the function returns without producing any figure. Takes no arguments and returns None.\"\"\"\n    ...\n\n\ndef _load_results(path: str) -> pd.DataFrame:\n    \"\"\"Reads the tidy CSV at the given path and returns a DataFrame with columns method (str), metric (str), value (float), std_dev (float, may be NaN), n_runs (int), setting (str). All rows are kept, including aggregate rows (empty setting string). Raises FileNotFoundError if the file does not exist.\"\"\"\n    ...\n\n\ndef _setting_to_dict(setting_str: str) -> dict[str, str]:\n    \"\"\"Parses a semicolon-delimited setting string (e.g. 'alpha=0.1;straggler_fraction=0.2;round=5;mu=0.01') into a dict mapping each key to its string value. Keys and values are stripped of whitespace. Returns an empty dict if the input is an empty string or NaN.\"\"\"\n    ...\n\n\ndef _is_aggregate_row(setting_str: str) -> bool:\n    \"\"\"Returns True if the setting string is empty or NaN (indicating an aggregate summary row with no specific condition), and False otherwise. Used to filter results for bar charts that compare final summary values rather than per-round or per-mu rows.\"\"\"\n    ...\n\n\ndef _has_key_in_setting(df: pd.DataFrame, key: str) -> pd.DataFrame:\n    \"\"\"Returns a copy of df containing only rows whose setting string contains the given key (e.g. 'mu') with a non-empty value after the equals sign. Used to separate per-mu sweep rows from per-round convergence rows. Rows with an empty setting are excluded.\"\"\"\n    ...\n\n\ndef _plot_convergence(df: pd.DataFrame, path: str) -> None:\n    \"\"\"Produces a convergence-curve figure from df and saves it as PNG at the given path. Filters df to rows where metric equals 'test_accuracy_mean', setting contains a 'round' key, and setting does not contain a 'mu' key, so that per-round data from the main sweep is used and per-mu sweep rows are excluded. The x-axis is the integer round value from setting key 'round'. For each unique combination of (method, alpha, straggler_fraction), the mean value is plotted as a line and the +/-1 std_dev band is drawn as a shaded area. Panels are arranged in a grid: one column per distinct alpha value (ascending order), one row per distinct straggler_fraction value (ascending order). FedAvg lines are dashed, FedProx lines are solid. Uses LABELS for the x-axis label, y-axis label, title and legend entries, falling back to raw strings.\"\"\"\n    ...\n\n\ndef _plot_bar_comparison(df: pd.DataFrame, metric: str, path: str) -> None:\n    \"\"\"Produces a grouped bar chart for the given metric (e.g. 'test_accuracy_mean' or 'test_accuracy_std_across_seeds') and saves it as PNG at the given path. Filters df to rows where metric equals the given metric and setting contains an 'alpha' key and does not contain 'round' or 'mu' keys, so that per-round and per-mu sweep rows and aggregate rows are excluded and only condition-level final summary rows are shown. The x-axis groups by the combination of setting keys alpha and straggler_fraction parsed from the setting string; within each group, bars are coloured by method. If the DataFrame contains a std_dev column with non-NaN values, error bars are drawn. Axis labels and legend entries are taken from LABELS, falling back to the raw metric and method strings.\"\"\"\n    ...\n\n\ndef _plot_mu_comparison(df: pd.DataFrame, path: str) -> None:\n    \"\"\"Produces a figure comparing test_accuracy_mean across different mu values for each condition and saves it as PNG at the given path. Filters df to rows where metric equals 'test_accuracy_mean' and the setting string contains a 'mu' key with a non-empty value, so only per-mu sweep rows are used. The x-axis shows mu values (parsed as float from setting key 'mu'), arranged on a log10 scale so that values spanning orders of magnitude (e.g. 0.001 to 1.0) are evenly spaced. Each line represents one (alpha, straggler_fraction) condition; lines are labelled with alpha and straggler_fraction values. A horizontal dashed reference line shows the FedAvg aggregate mean accuracy (the row with method 'fedavg', metric 'test_accuracy_mean', and empty setting). Axis labels are taken from LABELS where available, falling back to raw strings.\"\"\"\n    ...\n"
+      },
+      "fingerprint": null,
+      "observed": []
+    },
+    "R:run": {
+      "type": "R",
+      "members": {
+        "academic_blueprint/experiment.py": "P",
+        "results.csv": "O",
+        "academic_blueprint/figures.py": "C",
+        "academic_blueprint/data.py": "C",
+        "academic_blueprint/evaluate.py": "C",
+        "academic_blueprint/federation.py": "C",
+        "academic_blueprint/models.py": "C",
+        "academic_blueprint/parameters.py": "C"
+      },
+      "spec": {
+        "entry": "academic_blueprint/experiment.py:run",
+        "metrics": [
+          "test_accuracy_mean",
+          "test_accuracy_std_across_seeds",
+          "client_loss_variance_mean"
+        ],
+        "plots": "academic_blueprint/figures.py:plot",
+        "parameters": "academic_blueprint/parameters.py"
+      },
+      "fingerprint": "1a9adafba19d77067343363a84ced3292325e1b791520b9684eac913ee37e41a",
+      "observed": []
+    },
+    "N:thesis.md#ch1": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch1": "X",
+        "references.bib": "C",
+        "thesis.md#ch1.1": "S",
+        "thesis.md#ch1.2": "S",
+        "thesis.md#ch1.3": "S",
+        "academic_blueprint/parameters.py": "C"
+      },
+      "spec": {
+        "title": "Wprowadzenie",
+        "focus": "Problem niejednorodności danych w uczeniu sfederowanym, cel artykułu (porównanie FedProx vs FedAvg pod kontrolowanymi warunkami), teza badawcza i kryterium sukcesu.",
+        "uses_results": false,
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Rozprostrzone dane, uczenie sfederowane jako paradygmat, problem niejednorodności statystycznej (non-IID) i stragglerów."
+          },
+          {
+            "title": "Cel, teza i zakres artykułu",
+            "focus": "Formułowanie pytania badawczego, hipotezy (stabilność FedProx przy niejednorodnym podziale Dirichleta), kryterium sukcesu i ograniczenia eksperymentu symulacyjnego."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Przegląd struktury artykułu: przegląd literatury, opis metod (FedAvg, FedProx, symulacja), protokół eksperymentalny, wyniki i wnioski — mapowanie sekcji na kolejne rozdziały."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}\": \"10\", \"\\\\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}\": \"[0.1, 0.5, 1.0, 10.0, 100.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}\": \"[0.001, 0.01, 0.1, 1.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}\": \"20\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}\": \"5\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}\": \"30\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_SAMPLES}\": \"2000\", \"\\\\ref_ast{academic_blueprint/parameters.py:SEEDS}\": \"[42, 123, 456, 789, 1024]\", \"\\\\ref_ast{academic_blueprint/parameters.py:STRAGGLER_FRACTIONS}\": \"[0.0, 0.1, 0.2, 0.4]\"}",
+      "observed": [
+        "academic_blueprint/parameters.py"
+      ]
+    },
+    "N:thesis.md#ch2": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch2": "X",
+        "references.bib": "C",
+        "thesis.md#ch2.1": "S",
+        "thesis.md#ch2.2": "S",
+        "thesis.md#ch2.3": "S",
+        "academic_blueprint/parameters.py": "C"
+      },
+      "spec": {
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z lat 2018–2026 na temat optymalizacji sfederowanej przy niejednorodności: FedProx, SCAFFOLD, adaptacyjne metody, luki badawcze.",
+        "uses_results": false,
+        "role": "literature",
+        "sections": [
+          {
+            "title": "FedProx i początkowe metody optymalizacji sfederowanej",
+            "focus": "Analiza pracy li2018federated, termin proksymalny, dowody zbieżności, wyniki eksperymentalne i ograniczenia (dostrojenie μ na teście, brak powtórzeń)."
+          },
+          {
+            "title": "Nowoczesne podejścia do niejednorodności statystycznej",
+            "focus": "Przegląd prac 2022–2026: SCAFFOLD, FedSkip, Kuramoto-FedAvg, FedPeWS, FedPCD — ich osiągnięcia i luki w porównaniu FedProx/FedAvg z wieloma powtórzeniami."
+          },
+          {
+            "title": "Luki badawcze i kierunek niniejszej pracy",
+            "focus": "Brak statystycznie solidnych porównań FedProx vs FedAvg przy Dirichele i stragglerach; propozycja eksperymentu z tune'owaniem μ na walidacji i wieloma ziarnami."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}\": \"[0.1, 0.5, 1.0, 10.0, 100.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}\": \"[0.001, 0.01, 0.1, 1.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}\": \"5\", \"\\\\ref_ast{academic_blueprint/parameters.py:SEEDS}\": \"[42, 123, 456, 789, 1024]\", \"\\\\ref_ast{academic_blueprint/parameters.py:STRAGGLER_FRACTIONS}\": \"[0.0, 0.1, 0.2, 0.4]\", \"\\\\ref_ast{academic_blueprint/parameters.py:VAL_FRACTION}\": \"0.15\"}",
+      "observed": [
+        "academic_blueprint/parameters.py"
+      ]
+    },
+    "N:thesis.md#ch3": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch3": "X",
+        "references.bib": "C",
+        "thesis.md#ch3.1": "S",
+        "thesis.md#ch3.2": "S",
+        "thesis.md#ch3.3": "S",
+        "thesis.md#ch3.4": "S",
+        "thesis.md#ch3.5": "S",
+        "academic_blueprint/parameters.py": "C",
+        "academic_blueprint/evaluate.py": "C"
+      },
+      "spec": {
+        "title": "Metody",
+        "focus": "Opis algorytmów FedAvg i FedProx, symulacji federacji, generowania danych niejednorodnych, symulacji stragglerów oraz protokołu eksperymentalnego.",
+        "uses_results": false,
+        "role": "method",
+        "sections": [
+          {
+            "title": "Algorytm FedAvg",
+            "focus": "Formuła optymalizacyjna, agregacja ważona liczebnością próbek, lokalne epochs, sampling klientów."
+          },
+          {
+            "title": "Algorytm FedProx",
+            "focus": "Termin proksymalny μ/2‖w−w_t‖², wpływ μ na zbieżność, strategia dostrojenia na zbiorze walidacyjnym z siatki dyskretej."
+          },
+          {
+            "title": "Generowanie danych syntetycznych i podział Dirichleta",
+            "focus": "Pipeline generowania danych: sklearn.datasets.make_classification (liczba próbek, cech, klas), podział Dirichleta z parametrem α sterującym niejednorodnością, przydzielanie podzbiorów train/val/test per klient oraz globalny zbiór testowy."
+          },
+          {
+            "title": "Symulacja środowiska federacyjnego",
+            "focus": "Jednoprocesowa symulacja: pętla serwer-klienci, losowanie klientów co rundę, symulacja odpadania klientów (straggler), agregacja wag i aktualizacja modelu globalnego."
+          },
+          {
+            "title": "Protokół eksperymentalny i metryki",
+            "focus": "Konfiguracje (poziomy Dirichleta, frakcje stragglerów), liczba powtórzeń i ziaren, metryki (średnia dokładność, odchylenie między ziarnami, wariancja strat klienckich), kryterium hipotezy."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{academic_blueprint/evaluate.py:GLOBAL_WEIGHTS_SEED}\": \"7777\", \"\\\\ref_ast{academic_blueprint/evaluate.py:INITIAL_WEIGHTS_SCALE}\": \"0.01\", \"\\\\ref_ast{academic_blueprint/evaluate.py:TUNING_N_SEEDS}\": \"2\", \"\\\\ref_ast{academic_blueprint/evaluate.py:TUNING_SEED_OFFSET}\": \"9000\", \"\\\\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}\": \"10\", \"\\\\ref_ast{academic_blueprint/parameters.py:BATCH_SIZE}\": \"32\", \"\\\\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}\": \"[0.1, 0.5, 1.0, 10.0, 100.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}\": \"[0.001, 0.01, 0.1, 1.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:LABELS}\": \"{'test_accuracy_mean': 'Średnia dokładność testowa', 'test_accuracy_std_across_seeds': 'Odchylenie standardowe dokładności (między ziarnami)', 'client_loss_variance_mean': 'Średnia wariancja straty klienckiej', 'test_accuracy_per_round': 'Dokładność testowa w funkcji rund', 'fedavg': 'FedAvg', 'fedprox': 'FedProx', 'alpha': 'Parametr Dirichleta α', 'straggler_fraction': 'Frakcja odpadających klientów', 'mu': 'Parametr proksymalny μ', 'method': 'Metoda', 'metric': 'Metryka', 'value': 'Wartość', 'std_dev': 'Odchylenie standardowe', 'n_runs': 'Liczba powtórzeń', 'setting': 'Konfiguracja', 'round': 'Runda'}\", \"\\\\ref_ast{academic_blueprint/parameters.py:LEARNING_RATE}\": \"0.01\", \"\\\\ref_ast{academic_blueprint/parameters.py:LOCAL_EPOCHS}\": \"5\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}\": \"20\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}\": \"5\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}\": \"30\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_SAMPLES}\": \"2000\", \"\\\\ref_ast{academic_blueprint/parameters.py:SEEDS}\": \"[42, 123, 456, 789, 1024]\", \"\\\\ref_ast{academic_blueprint/parameters.py:STRAGGLER_FRACTIONS}\": \"[0.0, 0.1, 0.2, 0.4]\", \"\\\\ref_ast{academic_blueprint/parameters.py:VAL_FRACTION}\": \"0.15\"}",
+      "observed": [
+        "academic_blueprint/evaluate.py",
+        "academic_blueprint/parameters.py"
+      ]
+    },
+    "N:thesis.md#ch4": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch4": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch4.1": "S",
+        "thesis.md#ch4.2": "S",
+        "thesis.md#ch4.3": "S",
+        "thesis.md#ch4.4": "S",
+        "academic_blueprint/parameters.py": "C",
+        "academic_blueprint/evaluate.py": "C"
+      },
+      "spec": {
+        "title": "Wyniki",
+        "focus": "Prezentacja i analiza wyników eksperymentu: krzywe zbieżności, porównanie dokładności i stabilności, wpływ niejednorodności i stragglerów.",
+        "uses_results": true,
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Krzywe zbieżności i dokładność końcowa",
+            "focus": "Wykresy dokładności testowej w funkcji rund z pasmem ufności, porównanie FedAvg i FedProx przy różnych poziomach Dirichleta."
+          },
+          {
+            "title": "Wariancja między powtórzeniami i wpływ stragglerów",
+            "focus": "Analiza odchylenia standardowego między ziarnami, wpływ frakcji odpadających klientów na stabilność obu metod."
+          },
+          {
+            "title": "Wpływ dostrojenia parametru μ na zbieżność",
+            "focus": "Porównanie zachowania FedProx przy różnych wartościach μ z siatki {0.001, 0.01, 0.1, 1.0}: jak wybrany μ wpływa na szybkość zbieżności, dokładność końcową i stabilność między powtórzeniami."
+          },
+          {
+            "title": "Weryfikacja hipotezy",
+            "focus": "Zestawienie z kryterium sukcesu: czy FedProx ma wyższą średnią dokładność i niższą wariancję przy α=0.1, czy różnica maleje przy α→∞."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{academic_blueprint/evaluate.py:TUNING_N_SEEDS}\": \"2\", \"\\\\ref_ast{academic_blueprint/parameters.py:ACTIVE_CLIENTS_PER_ROUND}\": \"10\", \"\\\\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}\": \"[0.1, 0.5, 1.0, 10.0, 100.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}\": \"[0.001, 0.01, 0.1, 1.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_CLIENTS}\": \"20\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_REPETITIONS}\": \"5\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_ROUNDS}\": \"30\", \"\\\\ref_ast{academic_blueprint/parameters.py:SEEDS}\": \"[42, 123, 456, 789, 1024]\", \"\\\\ref_ast{academic_blueprint/parameters.py:STRAGGLER_FRACTIONS}\": \"[0.0, 0.1, 0.2, 0.4]\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy_mean:value}\": \"0.6216794059835041\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy_std_across_seeds:value}\": \"0.10998110184768344\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy_std_across_seeds@alpha=0.1;straggler_fraction=0.0:value}\": \"0.06427636903083848\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy_std_across_seeds@alpha=0.1;straggler_fraction=0.4:value}\": \"0.09027936031735165\", \"\\\\ref_csv{results.csv:fedprox+test_accuracy_mean:value}\": \"0.6205166152858297\", \"\\\\ref_csv{results.csv:fedprox+test_accuracy_std_across_seeds:value}\": \"0.10853355471758419\"}",
+      "observed": [
+        "academic_blueprint/evaluate.py",
+        "academic_blueprint/parameters.py"
+      ]
+    },
+    "N:thesis.md#ch5": {
+      "type": "N",
+      "members": {
+        "thesis.md#ch5": "X",
+        "references.bib": "C",
+        "results.csv": "C",
+        "thesis.md#ch5.1": "S",
+        "thesis.md#ch5.2": "S",
+        "thesis.md#ch5.3": "S",
+        "academic_blueprint/parameters.py": "C",
+        "academic_blueprint/evaluate.py": "C"
+      },
+      "spec": {
+        "title": "Wnioski",
+        "focus": "Podsumowanie ustaleń, ograniczenia badania, wnioski dla praktyki uczenia sfederowanego i kierunki dalszych prac.",
+        "uses_results": true,
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Ustalenia i ograniczenia",
+            "focus": "Potwierdzenie lub odrzucenie hipotezy, ograniczenia modelu logistycznego i danych syntetycznych, single-process symulacja."
+          },
+          {
+            "title": "Implikacje wdrożeniowe FedProx versus FedAvg",
+            "focus": "Rekomendacje praktyczne: kiedy stosować FedProx (wysoka niejednorodność, stragglerzy), jak dobierać μ w rzeczywistych wdrożeniach, koszty obliczeniowe terminu proksymalnego versus korzyści ze stabilności."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Rozszerzenie na modele głębsze, rzeczywiste zbiory danych, asynchroniczna federacja, adaptacyjne μ online."
+          }
+        ]
+      },
+      "fingerprint": "{\"\\\\ref_ast{academic_blueprint/evaluate.py:TUNING_N_SEEDS}\": \"2\", \"\\\\ref_ast{academic_blueprint/parameters.py:DIRICHLET_LEVELS}\": \"[0.1, 0.5, 1.0, 10.0, 100.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:FEDPROX_MU_GRID}\": \"[0.001, 0.01, 0.1, 1.0]\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_CLASSES}\": \"3\", \"\\\\ref_ast{academic_blueprint/parameters.py:N_FEATURES}\": \"10\", \"\\\\ref_ast{academic_blueprint/parameters.py:STRAGGLER_FRACTIONS}\": \"[0.0, 0.1, 0.2, 0.4]\", \"\\\\ref_csv{results.csv:fedavg+test_accuracy_mean:value}\": \"0.6216794059835041\", \"\\\\ref_csv{results.csv:fedprox+test_accuracy_mean:value}\": \"0.6205166152858297\"}",
+      "observed": [
+        "academic_blueprint/evaluate.py",
+        "academic_blueprint/parameters.py"
+      ]
+    }
+  },
+  "order": [
+    [
+      "I:academic_blueprint/data.py",
+      "I:academic_blueprint/evaluate.py"
+    ],
+    [
+      "I:academic_blueprint/data.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:academic_blueprint/data.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:academic_blueprint/data.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:academic_blueprint/data.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:academic_blueprint/data.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:academic_blueprint/data.py",
+      "R:run"
+    ],
+    [
+      "I:academic_blueprint/evaluate.py",
+      "I:academic_blueprint/experiment.py"
+    ],
+    [
+      "I:academic_blueprint/evaluate.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:academic_blueprint/evaluate.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:academic_blueprint/evaluate.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:academic_blueprint/evaluate.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:academic_blueprint/evaluate.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:academic_blueprint/evaluate.py",
+      "R:run"
+    ],
+    [
+      "I:academic_blueprint/experiment.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:academic_blueprint/experiment.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:academic_blueprint/experiment.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:academic_blueprint/experiment.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:academic_blueprint/experiment.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:academic_blueprint/experiment.py",
+      "R:run"
+    ],
+    [
+      "I:academic_blueprint/federation.py",
+      "I:academic_blueprint/evaluate.py"
+    ],
+    [
+      "I:academic_blueprint/federation.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:academic_blueprint/federation.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:academic_blueprint/federation.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:academic_blueprint/federation.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:academic_blueprint/federation.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:academic_blueprint/federation.py",
+      "R:run"
+    ],
+    [
+      "I:academic_blueprint/figures.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:academic_blueprint/figures.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:academic_blueprint/figures.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:academic_blueprint/figures.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:academic_blueprint/figures.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:academic_blueprint/models.py",
+      "I:academic_blueprint/evaluate.py"
+    ],
+    [
+      "I:academic_blueprint/models.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:academic_blueprint/models.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:academic_blueprint/models.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:academic_blueprint/models.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:academic_blueprint/models.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:academic_blueprint/models.py",
+      "R:run"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "I:academic_blueprint/data.py"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "I:academic_blueprint/evaluate.py"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "I:academic_blueprint/experiment.py"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "I:academic_blueprint/figures.py"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "I:academic_blueprint/models.py"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "N:thesis.md#ch1"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "N:thesis.md#ch2"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "N:thesis.md#ch5"
+    ],
+    [
+      "I:academic_blueprint/parameters.py",
+      "R:run"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch3"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch4"
+    ],
+    [
+      "R:run",
+      "N:thesis.md#ch5"
+    ]
+  ]
+}

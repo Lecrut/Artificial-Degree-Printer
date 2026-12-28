@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <title>Heurystyczna Optymalizacja Ścieżek na Siatkach Przestrzennych: Ważony Algorytm A* z Metryką Oktilową — ADK Thesis Preview</title>
+  <style>
+    body {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      max-width: 920px;
+      margin: 32px auto;
+      padding: 0 24px;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.65;
+    }
+    .paper {
+      background: #ffffff;
+      padding: 44px 52px;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+      border-top: 6px solid #1e3a8a;
+    }
+    h1 { font-size: 1.65rem; margin-bottom: 0.25rem; color: #111827; }
+    h2 { font-size: 1.25rem; margin-top: 1.8rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; color: #1e3a8a; }
+    .subtitle { font-style: italic; color: #475569; margin-bottom: 1.2rem; }
+    .abstract-box {
+      background: #f1f5f9;
+      padding: 16px 20px;
+      border-left: 4px solid #1e3a8a;
+      border-radius: 4px;
+      font-size: 0.95rem;
+      margin: 20px 0;
+    }
+    .evo-banner {
+      background: #ecfdf5;
+      border: 1px solid #10b981;
+      padding: 12px 16px;
+      border-radius: 6px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.88rem;
+      color: #065f46;
+      margin-bottom: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0;
+      font-family: system-ui, sans-serif;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #cbd5e1;
+      text-align: left;
+    }
+    th { background: #0f172a; color: white; }
+    tr.proposed-row { background: #dcfce7; font-weight: 600; }
+    .chart-box { text-align: center; margin: 24px 0; }
+    .chart-box img, img { max-width: 100%; height: auto; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 6px; box-sizing: border-box; }
+    code { background: #e2e8f0; padding: 2px 5px; border-radius: 4px; font-size: 0.86rem; }
+    @page {
+      size: A4;
+      margin: 20mm;
+      @bottom-center {
+        content: "Strona " counter(page);
+        font-size: 9pt;
+        color: #64748b;
+      }
+    }
+    .page-footer {
+      margin-top: 32px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+      text-align: center;
+      font-size: 0.85rem;
+      color: #64748b;
+      font-family: system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="paper">
+    <div class="evo-banner">
+      <strong>ADK Self-Evolution &amp; Verification Status:</strong> PASS &nbsp;|&nbsp;
+      <strong>Events:</strong> BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, AGENT_MUTATED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, HARNESS_BUG_REPORTED, HARNESS_BUG_REPORTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, AGENT_MUTATED, HARNESS_BUG_REPORTED &nbsp;|&nbsp;
+      <strong>PDF Artifact:</strong> <a href="thesis.pdf">thesis.pdf</a> &nbsp;|&nbsp;
+      <strong>LaTeX Source:</strong> <a href="thesis.tex">thesis.tex</a>
+    </div>
+    <h1>Heurystyczna Optymalizacja Ścieżek na Siatkach Przestrzennych: Ważony Algorytm A* z Metryką Oktilową</h1>
+    <div class="subtitle">Heuristic Pathfinding Optimization on Spatial Grids: Weighted Octile A* vs. Dijkstra</div>
+
+    <div class="abstract-box">
+      <p><strong>Teza:</strong> The weighted A* algorithm expands fewer nodes than the Dijkstra baseline while maintaining a suboptimality ratio below a declared threshold across multiple grid configurations, thereby demonstrating a practical trade-off between search efficiency and path optimality.</p>
+    </div>
+
+    <h2>1. Rozdział 1: Wprowadzenie</h2>
+    <p>Poszukiwanie ścieżek na siatkach przestrzennych stanowi fundamentalny podproblem w wielu dziedzinach inżynierii i informatyki. Niezależnie od tego, czy chodzi o wyznaczanie trasy pojazdu autonomicznego w środowisku zabudowanym, wytyczanie kolejek ruchu w systemach logistycznych, planowanie obchodu przeszkód przez robota mobilnego czy generowanie zaciekle optymalnych tras w grach komputerowych — w każdym z tych przypadków konieczne jest znalezienie ścieżki łączącej węzeł startowy z węzłem docelowym w sieci połączeń obarczonej kosztami i ograniczeniami. Reprezentacja przestrzeni jako dwuwymiarowej siatki, na której komórekom przypisuje się koszt przejścia lub blokuje jako niedostępne, pozwala ujednolicić szereg rzeczywistych problemów planowania i uczynić je dostępnymi dla algorytmów grafowych. Mimo prostoty tej reprezentacji, efektywne rozwiązywanie zagadnienia ścieżki pozostaje wyzwaniem zarówno teoretycznym, jak i praktycznym.
+
+### 1.1 Kontekst i motywacja
+Wyznaczenie najkrótszej lub bliskiej najkrótszej ścieżki na siatce z przeszkodami pojawia się w szerokim wachlarzu zastosowań inżynierskich. W robotyce mobilnej planista ścieżki odpowiada za wyznaczenie sekwencji ruchów, której robot ma wykonać od punktu startu do celu, omijając przeszkody statyczne i dynamiczne. W planowaniu ruchu — od ruchu pieszego na obszarach miejskich po koordynację flot mobilnych robotów magazynowych — siatka dyskretna modeluje przestrzeń dostępną dla obiektów, a jakość wyznaczonej trasy wpływa bezpośrednio na czas dotarcia, zużycie energii i bezpieczeństwo operacji. W grach komputerowych i symulatorach interaktywnej rozgrywki wyszukiwanie ścieżki musi zaspokoić rygorystyczne ograniczenia czasowe: operacja planowania wykonywana w każdej klatce animacji powinna zakończyć się w ciągu kilku milisekund, co wyklucza stosowanie algorytmów o nadmiernej złożoności obliczeniowej.
+
+Klasycznym rozwiązaniem zagadnienia ścieżki na grafie ważonym jest algorytm Dijkstry, który gwarantuje znalezienie ścieżki o minimalnym koszcie, lecz wymaga rozwiniecia wszystkich węzłów o koszcie nie większym niż koszt optymalnej ścieżki. W praktyce oznacza to przeszukiwanie coraz to większej części siatki wraz ze wzrostem jej rozmiaru i zbliżaniem się celu do granic obszaru startowego. W przypadkach, gdzie dostępna liczba zasobów obliczeniowych jest ograniczona — jak ma to miejsce w systemach wbudowanych robotów lub w grach wymagających responsywności w czasie rzeczywistym — pełna ekspansja przestrzeni wyszukiwania staje się niemożliwa lub niepożądana. Algorytm A*, rozszerzający Dijkstrę o heurystykę kierującą przeszukiwanie w stronę celu, pozwala ograniczyć liczbę rozwijanych węzłów kosztem ewentualnej suboptymalności znalezionej trasy. Poprzez skalowanie heurystyki współczynnikiem wagowym można sterować stopniem tego kompromisu: waga równa jeden daje algorytm gwarantująco optymalny, lecz wartość większa od jeden przyspiesza wyszukiwanie kosztem długości ścieżki. Wybór odpowiedniej wartości wagi oraz ocena rzeczywistego wpływu na optymalność i wydajność w różnych konfiguracjach siatek stanowią centralny problem niniejszego artykułu.
+
+Siatka dwuwymiarowa z blokowadłymi komórkami i ośmioma dozwolonymi kierunkami ruchu — czterema prostymi i czterema diagonalnymi — wymaga uwzględnienia niejednorodnych kosztów przejścia. Ruch po przekątnej jest tańszy niż odpowiednik dwóch ruchów prostych, co implikuje zastosowanie metryki oktylowej jako heurystyki dopuszczalnej. Właściwe dobranie metryki i wagi jest kluczowe dla osiągnięcia pożądanej równowagi między szybkością a jakością rozwiązania. Artykuł ten podejmuje systematyczne badanie tego zagadnienia, porównując ważony algorytm A* z bazową implementacją algorytmu Dijkstry na seriach siatek o różnej wielkości, gęstości przeszkód i różnych wartościach wagi heurystyki.
+
+### 1.3 Struktura artykułu
+Artykuł został zorganitzowany w pięć rozdziałów, z których każdy realizuje odrębny cel w łańcuchu badawczym — od uwarunkowania problemu przez opis stanu wiedzy, metodologię, wyniki aż po wnioski.
+
+Rozdział~2 przybliża fundamenty teoretyczne wykorzystywane w dalszej części pracy. Przedstawia algorytm Dijkstry wraz z jego złożonością i gwarancjami optymalności, a następnie algorytm A* jako rozszerzenie heurystyczne, ze szczególnym uwzględnieniem pojęcia dopuszczalności heurystyki oraz właściwości ważonego A*. Omówiona zostaje również metryka oktylowa jako funkcja prowadząca szacowanie kosztu dla siatek o ośmiu kierunkach ruchu.
+
+Rozdział~3 opisuje metodologię eksperymentu: architekturę generatora siatek z przeszkodami, implementacje obu algorytmów oraz parametry badawcze — rozmiary siatek, gęstość przeszkód, wartości wagi heurystycznej oraz liczbę powtórzeń i ziaren losowości. Prezentowany jest protokół pomiaru, w tym sposób zbierania danych i zapewnienia powtarzalności badań.
+
+Rozdział~4 zawiera wyniki eksperymentu zaprezentowane w postaci tabel i wykresów. Analiza obejmuje liczbę rozwiniętych węzłów przez oba algorytmy, koszt znalezionych ścieżek oraz współczynnik suboptymalności w zależności od badanych parametrów. Wyniki są konfrontowane z tezą sformułowaną w rozdziale~1.
+
+Rozdział~5 formułuje wnioski wynikające z przeprowadzonych badań, wskazuje ograniczenia metodologii oraz proponuje kierunki dalszych badań, w tym rozszerzenie analizy o algorytmy heurystyczne adapted-domain oraz badanie wpływu struktury przeszkód na skuteczność przeszukiwania.</p>
+    <h2>2. Rozdział 2: Przegląd literatury i algorytmów</h2>
+    <p>Planowanie ścieżek na siatkach z przeszkodami stanowi jeden z fundamentów sztucznej inteligencji i robotyki mobilnej. Wybór algorytmu przeszukiwania decyduje o równowadze między dokładnością znalezionej trasy a zasobami obliczeniowymi potrzebnymi do jej wyznaczenia. Niniejszy rozdział przybliża podstawowe algorytmy użyte w badaniu, metrykę oktylową oraz pojęcia dopuszczalności i ważenia heurystyki, tworząc teoretyczne podstawy dla porównania algorytmu Dijkstry i ważonego algorytmu A* przedstawionego w rozdziałach dalszych.
+
+### 2.1 Algorytm Dijkstry na siatkach ośmierunkowych
+Algorytm Dijkstry jest metodą znajdowania ścieżek o minimalnym koszcie w grafach ważonych, zaproponowaną po raz pierwszy w 1959~r. W kontekście planowania ścieżek na siatkach rozważa się siatkę dwuwymiarową z komórkami reprezentującymi przestrzenie albo swobodne, albo zablokowane przez przeszkody. W ujęciu ośmierunkowym każda komórka siatek łączy się z ośmioma sąsiadami: czterema w kierunkach prostych — północ, południe, wschód i zachód — oraz czterema ukośnymi — północny wschód, połnocny zachód, południowy wschód i południowy zachód. Taki model ruchu odzwierciedla swobodne przemieszczanie się jednostki w płaszczyźnie, w której obroty są dozwolone w pełnych krokach 45-stopniowych.
+
+Kluczowym założeniem kosztowym jest asymetria między ruchami prostymi a ukośnymi. Przejście do sąsiada prostego kosztuje jednostkę, oznaczaną dalej jako $c_{\text{prosty}}$, natomiast ruch po przekątnej do sąsiada ukośnego kosztuje $c_{\text{ukośny}}$. W standardowej formulacji na siatkach jednorodnych, w których odległość euklidesowa między sąsiednimi komórkami prostymi wynosi~1 a między sąsiednimi komórkami ukośnymi wynosi $\sqrt{2}$, przyjmuje się:
+
+\begin{equation}
+c_{\text{prosty}} = 1, \qquad c_{\text{ukośny}} = \sqrt{2} \approx 1{,}4142\text{.}
+\end{equation}
+
+Warto zauważyć, że dwa kolejne kroki po przekątnej — w kierunkach prostopadłych do siebie, na przykład jeden krok na północny wschód i jeden na południowy wschód — prowadzą do tej samej pozycji co dwa kroki proste w kierunkach prostopadłych, ale ich łączny koszt $2\sqrt{2} \approx 2{,}8284$ przewyższa koszt dwóch kroków prostych, równy~2. Tabela~\ref{tab:porownanie_kosztow} zbiera te zależności w formie porównawczej, co pozwala ocenić, kiedy ruch ukośny jest ekonomicznie uzasadniony.
+
+Tabela: Porównanie kosztów ruchów na siatce ośmierunkowej. {#tab:porownanie_kosztow}
+| Typ kroku | Koszt | Odległość euklidesowa |
+|---|---|---|
+| prosty | 1 | 1 |
+| ukośny | $\sqrt{2}$ | $\sqrt{2}$ |
+
+Algorytm Dijkstry działa na zasadzie systematycznego rozszerzania węzłów w kolejności rosnącego kosztu dojścia od węzła startowego. Algorytm utrzymuje kolejkę priorytetową, w której każdy węzeł przechowywany jest wraz z jego dotychczasowym kosztem dojścia, nazywanym dalej $g(n)$. Na początku jedynym węzłem w kolejce jest węzeł startowy z $g = 0$. W każdym kroku z kolejki pobierany jest węzeł o najmniejszej wartości $g$ — węzeł ten zostaje rozwinięty, co oznacza, że jego sąsiedzi otrzymują jako swój koszt dojścia wartość $g$ tego węzła powiększoną o koszt krawędzi łączącej go z rozwijanym węzłem. Jeśli nowo wyznaczony koszt dojścia sąsiada jest mniejszy niż dotychczasowa rejestracja tego sąsiada, koszt ten jest aktualizowany i węzeł trafia do kolejki priorytetowej. Proces kończy się, gdy z kolejki pobierany jest węzeł będący celem; w tym momencie znana jest ścieżka o minimalnym koszcie.
+
+Gwarancja optymalności algorytmu Dijkstry wynika z zachowania monotonności kosztów dojścia w kolejce priorytetowej. Ponieważ każdy koszt krawędzi na siatce jest nieujemny — krok prosty kosztuje $c_{\text{prosty}} = 1 &gt; 0$, a krok ukośny $c_{\text{ukośny}} = \sqrt{2} &gt; 0$ — pierwszy raz wyłonięty z kolejki węzeł docelowy musi mieć koszt mniejszy lub równy kosztowi dowolnej innej ścieżki do tego węzła. W praktyce oznacza to, że algorytm Dijkstry na siatce ośmierunkowej znajduje ścieżkę o minimalnym możliwym koszcie, niezależnie od rozmieszczenia przeszkód na siatce.
+
+Złożoność czasowa algorytmu Dijkstry zależy od strategii realizacji kolejki priorytetowej. Przy użyciu kopiec binarnego (ang.\ binary heap) oraz odwracalnej struktury pomocniczej dla Operacji DecreaseKey złożoność wynosi:
+
+\begin{equation}
+\mathcal{O}\!\bigl((V + E)\log V\bigr)\text{,}
+\end{equation}
+
+
+gdzie $V$ oznacza liczbę wierzchołków (komórek siatki), a $E$ liczbę krawędzi. Na regularnej siatce ośmierunkowej o boku $n$ liczba komórek wynosi $V = n^2$, a każdy węzeł wewnętrzny ma co najwyżej osiem sąsiadów, więc $E = \mathcal{O}(n^2)$. Złożoność upraszcza się do $\mathcal{O}(n^2 \log n)$, co jest znane i efektywne, ale niekorzystne dla dużych siatek, gdy algorytm rozwinąć musi praktycznie każdy dostępny węzeł — stąd Motywacja do zastosowania heurystyki przyspieszającej przeszukiwanie, omówionej w sekcji~2.2.
+
+Schemat~\ref{fig:przebieg_dijkstry} ilustruje przebieg algorytmu Dijkstry na siatce ośmierunkowej: od inicjalizacji przez iteracyjne rozwijanie węzłów w kolejce priorytetowej aż do wyłonienia węzła docelowego.
+
+Schemat: Przebieg algorytmu Dijkstry na siatce ośmierunkowej {#fig:przebieg_dijkstry}
+```diagram
+Inicjalizacja -&gt; Wybór węzła: g minimalne
+Wybór węzła -&gt; Rozwinięcie węzła: sąsiedzi
+Rozwinięcie węzła -&gt; Aktualizacja kosztów:DecreaseKey
+Aktualizacja kosztów -&gt; Kolejka priorytetowa
+Kolejka priorytetowa -&gt; Cel?: węzeł docelowy wyłoniony
+Cel? -&gt; Zakończenie: ścieżka optymalna
+Cel? -&gt; Wybór węzła: kontynuacja przeszukiwania
+```
+
+W niniejszej pracy algorytm Dijkstry pełni rolę punktu odniesienia dla oceny efektywności ważonego algorytmu A*. Jego właściwość gwarantowanej optymalności pozwala traktować koszt ścieżki znalezionej przez Dijkstrę jako dolne ograniczenie kosztu, z którym porównywany jest koszt ścieżek zwracanych przez algorytm heurystyczny. Różnica między tymi kosztami wyrażona jako współczynnik suboptymalności stanowi jedną z głównych metryk eksperymentu opisanych w rozdziale~4.
+
+### 2.2 Algorytm A* i heurystyki na siatkach
+Algorytm Dijkstry gwarantuje optymalność znalezionej ścieżki, lecz rozwinąć musi każdy węzeł o koszcie dojścia nieprzekraczającym kosztu ścieżki optymalnej — w szczególności wszystkie węzły leżące wewnątrz promienia o tym koszcie wokół węzła startowego. Na dużych siatkach rozmiar tej liczby węzłów staje się głównym czynnikiem decydującym o czasie działania. Algorytm A*, wprowadzony po raz pierwszy w latach 60. XX wieku, adresuje ten problem, kierując przeszukiwanie do obszarów prawdopodobnie zawierających tańszą ścieżkę dzięki funkcji oceny łączącej koszt już poniesiony z szacunkiem pozostałym do celu.
+
+W algorytmie A* każdemu węzłowi $n$ przypisywana jest wartość oceny $f$, zdefiniowana jako suma dwóch składników:
+
+\begin{equation}
+f(n) = g(n) + h(n)\text{,}
+\end{equation}
+
+gdzie $g(n)$ oznacza koszt ścieżki od węzła startowego do węzła $n$ znanej na bieżąco — tę samą wielkość, którą posługuje się algorytm Dijkstry — a $h(n)$ jest heurystyczną funkcją oceny szacującą koszt najtańszej ścieżki od węzła $n$ do węzła celu. W kolejce priorytetowej algorytm A* porównuje węzły nie za pomocą samego $g(n)$, lecz wartości $f(n)$, co wyróżnia go na tle Dijkstry i sprawia, że węzły bliższe celowi (pod względem heurystycznego szacunku) mają wyższy priorytet.
+
+Skuteczność algorytmu A* zależy w całości od jakości funkcji heurystycznej $h$. Dwa kluczowe pojęcia — dopuszczalność i monotonność — decydują o tym, czy algorytm zachowa właściwości pożądane w kontekście planowania ścieżek.
+
+\textbf{Dopuszczalność.} Funkcja heurystyczna $h$ jest \emph{dopuszczalna}, jeśli dla każdego węzła $n$ zachodzi:
+
+\begin{equation}
+h(n) \leq h^{*}(n)\text{,}
+\end{equation}
+
+gdzie $h^{*}(n)$ oznacza rzeczywisty koszt najtańszej ścieżki od $n$ do celu. Dopuszczalność oznacza, że heurystyka nigdy nie przeszacowuje kosztu dojścia do celu. Jeśli $h$ jest dopuszczalna, algorytm A* gwarantuje znalezienie ścieżki optymalnej. Intuicyjnie: wartość $f(n)$ nigdy nie jest zawyżona, więc węzeł leżący na ścieżce optymalnej zawsze zostanie rozwinięty, zanim algorytm wyłoni węzeł docelowy.
+
+\textbf{Monotonność.} Funkcja $h$ jest \emph{monotonna} (konsystentna), jeśli dla każdego węzła $n$ i każdego jego sąsiada $n&#x27;$ spełniona jest nierówność trójkąta:
+
+\begin{equation}
+h(n) \leq c(n, n&#x27;) + h(n&#x27;)\text{,}
+\end{equation}
+
+gdzie $c(n, n&#x27;)$ oznacza koszt przejścia od $n$ do $n&#x27;$. Monotonność implikuje dopuszczalność, a dodatkowo zapewnia, że wartość $f$ wzdłuż jakiejkolwiek ścieżki od węzła startowego nie maleje. W konsekwencji każdy węzeł jest rozwijany co najwyżej raz — co eliminuje konieczność implementacji operacji zmniejszenia klucza w kolejce priorytetowej i upraszcza implementację.
+
+\textbf{Metryka oktylowa.} Na siatce ośmierunkowej o kosztach prostych $c_{\text{prosty}} = 1$ i ukośnych $c_{\text{ukośny}} = \sqrt{2}$ naturalną heurystyką jest odległość oktylowa (ang.\ \emph{octile distance}). Niech $|\Delta x|$ i $|\Delta y|$ oznacza odpowiednio różnice współrzędnych poziomej i pionowej między węzłem $n$ a celem, przy czym bez straty ogólności przyjmuje się $|\Delta x| \leq |\Delta y|$. Odległość oktylowa wyraża się wzorem:
+
+\begin{equation}
+h_{\text{oct}}(n) = \sqrt{2}\,|\Delta x| + \bigl(|\Delta y| - |\Delta x|\bigr)\text{,}
+\end{equation}
+
+
+który odpowiada kosztowi $|\Delta x|$ kroków ukośnych (każdy po przekątnej, w kierunku mniejszego z dwóch wymiarów) oraz $|\Delta y| - |\Delta x|$ kroków prostych (wzdłuż drugiego wymiaru). Heurystyka ta odzwierciedla najkrótszą ewentualną ścieżkę bez przeszkód na siatce ośmierunkowej. Dla $|\Delta x| = |\Delta y|$ odległość oktylowa redukuje się do odległości euklidesowej $\sqrt{2}\,|\Delta x|$, natomiast dla $|\Delta x| = 0$ do odległości manhattańskiej $|\Delta y|$. W pozostałych przypadkach leży ona między tymi dwoma klasycznymi metrykami, stanowiąc najtańszy dopuszczalny estymator kosztu na regularnej siatce ośmierunkowej bez przeszkód.
+
+Aby potwierdzić dopuszczalność metryki oktylowej, wystarczy zauważyć, że rzeczywista ścieżka na siatce z przeszkodami między węzłem $n$ a celem nie może być tańsza niż ścieżka bez przeszkód — przeszkody tylko wydłużają trasę, nigdy jej nie skracają. Ponieważ $h_{\text{oct}}$ dokładnie odpowiada kosztowi najtańszej ścieżki bez przeszkód, zachodzi $h_{\text{oct}}(n) \leq h^{*}(n)$ dla każdego węzła $n$, co spełnia warunek dopuszczalności. Monotonność wynika z faktu, że każdy krok na siatce zmniejsza różnicę współrzędnych o co najwyżej jeden, a koszt kroku jest nie mniejszy niż zmniejszenie odległości oktylowej o ten krok.
+
+\textbf{Przejście od A* do ważonego A*.} Dopuszczalna heurystyka oktylowa gwarantuje optymalność, ale nie kontroluje stopnia skupienia przeszukiwania na kierunku celu. W praktyce czasem działa się korzystniej celowo przeszacować heurystykę, akceptując pewien kompromis na korzyść szybkości. Rozszerzenie algorytmu A* o parametr wagi $w &gt; 1$ prowadzi do tzw. ważonego algorytmu A* (ang.\ \emph{weighted A*}), w którym funkcja oceny ma postać:
+
+\begin{equation}
+f_w(n) = g(n) + w \cdot h(n)\text{,}
+\end{equation}
+
+gdzie $w &gt; 1$ steruje stopniem aggressywności przeszukiwania. Dla $w = 1$ ważony algorytm A* redukuje się do klassycznego algorytmu A* z dopuszczalną heurystyką i gwarantuje optymalność. Dla $w &gt; 1$ heurystyka jest celowo przeszacowywana, co sprawia, że algorytm silniej faworyzuje węzły leżące w kierunku celu i rozwija ich mniej, kosztem możliwej suboptymalności znalezionej ścieżki. Parametr $w$ stanowi więc zmienną sterującą kompromisem między licznością rozwijanych węzłów a jakością znalezionej trasy — relację tę szczegółowo analizuje się w sekcji~2.3.
+
+Schemat~\ref{fig:porownanie_kryteriow} porównuje kryterium wyboru węzła w kolejce priorytetowej dla obu rozważanych algorytmów: Dijkstry, opierającej się wyłącznie na koszcie dojścia $g(n)$, oraz ważonego A*, w którym decyduje suma $g(n) + w\,h(n)$.
+
+Schemat: Porównanie kryterium wyboru węzła w Dijkstra i ważony A* {#fig:porownanie_kryteriow}
+```diagram
+Kolejka priorytetowa -&gt; Dijkstra: kryterium g(n)
+Kolejka priorytetowa -&gt; Wag. A*: kryterium g(n) + w h(n)
+Dijkstra -&gt; Węzeł o minimalnym g
+Wag. A* -&gt; Węzeł o minimalnym f
+Węzeł o minimalnym g -&gt; Rozwinięcie węzła
+Węzeł o minimalnym f -&gt; Rozwinięcie węzła
+```</p>
+    <h2>3. Rozdział 3: Metoda badawcza</h2>
+    <p>Aby ocenić, czy ważony algorytm A* rozwija mniej węzłów niż algorytm Dijkstry bez nadmiernego pogorszenia jakości ścieżki, konieczne jest zbudowanie kontrolowanego środowiska eksperymentalnego. Rozdział ten opisuje architekturę eksperymentu w czterech warstwach: generowaniu siatek testowych, implementacji obu algorytmów wyszukiwania, metrykach pomiarowych oraz procedurze zapewniającej powtarzalność wyników. Każda warstwa zostałaby zaprojektowana tak, aby oba algorytmy operowały na dokładnie tych samych danych wejściowych, a różnice w wynikach mogły być przypisane wyłącznie zastosowanej metodzie przeszukiwania.
+
+### 3.1 Generator siatek i konfiguracja eksperymentu
+Istotą prowadzonych badań jest porównanie dwóch algorytmów wyszukiwania ścieżek na tych samych danych wejściowych, co wymaga wygenerowania repertoaru siatek odzwierciedlającego zróżnicowane warunki przestrzenne. Moduł generowania siatek tworzy kwadratowe plansze o boku $n$, na których komórki przyjmują jedną z dwóch wartości: wolna (oznaczona zerem) lub zablokowana przez przeszkodę (oznaczona jedynką). Przeszkody rozmieszczane są losowo z zadanym prawdopodobieństwem $p$, zwanym gęstością siatki. Każdy element macierzy jest niezależnie oznaczany jako przeszkoda z prawdopodobieństwem $p$, a jako pole wolne z prawdopodobieństwem $1-p$.
+
+Aby zapewnić istnienie co najmniej jednej ścieżki między punktem początkowym a końcowym, górny wiersz i prawy kolumna siatki pozostawiane są zawsze wolne od przeszkód. Punkt startowy wybierany jest losowo z górnego wiersza, natomiast punkt docelowy — losowo z prawego kolumny. Obie pozycje ustalane są deterministycznie na podstawie ziarna losowości, co gwarantuje identyczność danych wejściowych przy wielokrotnym uruchomieniach z tym samym parametrem.
+
+Generowanie siatek opiera się na generatorze liczb pseudolosowych biblioteki standardowej języka Python, inicjowanym ziarnem $s$. Dla danego $(n, p, s)$ uzyskana siatka jest zawsze identyczna, co umożliwia wiarygodne porównanie wyników obu algorytmów na dokładnie tych samych konfiguracjach przestrzennych. Ziarno wpływa jednocześnie na rozmieszczenie przeszkód oraz na wybór pozycji startu i celu.
+
+Eksperyment obejmuje następujące poziomy parametrów:
+
+- Rozmiar siatki $n$ z zakresu 20, 50, 100, obejmujący małe, średnie i duże plansze;
+- Gęstość przeszkód $p$ z zakresu 0.1, 0.2, 0.3, reprezentująca od rzadkiego do umiarkowanie gęstego rozproszenia przeszkód;
+- Ziarno losowości $s$ z zakresu 42, 43, 44, 45, 46, zapewniające odrębne, powtarzalne instancje siatek przy tej samej parze $(n, p)$.
+
+Dla każdego zestawu $(n, p)$ uruchamianych jest 5 niezależnych powtórzeń, z których każde odpowiada innemu ziarnu. Łącznie powstaje pełna siatka kombinacji rozmiarów, gęstości i ziaren, co pozwala ocenić zarówno średnią, jak i rozrzut wyników wewnątrz każdej konfiguracji.
+
+Schemat: Generator siatek z przeszkodami {#fig:generator_siatek}
+```diagram
+Ziarno losowania -&gt; Inicjalizacja generatora
+Inicjalizacja generatora -&gt; Umieszczanie przeszkód: gęstość p
+Umieszczanie przeszkód -&gt; Czyszczenie krawędzi: wiersz i kolumna
+Czyszczenie krawędzi -&gt; Wybór punktu startu: górny wiersz
+Wybór punktu startu -&gt; Wybór punktu celu: prawy kolumna
+Wybór punktu celu -&gt; Siatka z przeszkodami
+```
+
+Rysunek~\ref{fig:generator_siatek} przedstawia sekwencję kroków prowadzących od ziarna losowego do ostatecznej postaci siatki gotowej do eksperymentu. Kluczowe znaczenie ma etap czyszczenia krawędzi, który eliminuje możliwość zaistnienia sytuacji, w której punkt startowy lub cel zostałby otoczony przeszkodami od wszystkich stron.
+
+Wszystkie generowane siatki trafiają następnie do obu algorytmów wyszukiwania — bazowej implementacji Dijkstry oraz ważonego A* — które operują na identycznych macierzach, co zapewnia rzetelność porównania. Szczegóły implementacyjne obu algorytmów oraz protokół pomiaru opisano w dalszych podrozdziałach.
+
+### 3.2 Implementacja ważonego A* i protokół porównania
+Algorytm ważonego A* zrealizowano jako odrębną klasę WeightedAStar, której jedyną odpowiedzialnością jest wyznaczenie ścieżki na ośmiokierunkowej siatce z przeszkodami przy zastosowaniu funkcji priorytetowej zależnej od konfigurowalnego współczynnika wagowego. Algorytm operuje na tej samej reprezentacji siatki — dwuwymiarowej liście liczb całkowitych, w której pole wolne oznaczone jest zerem, a pole zablokowane 1 — co eliminuje konieczność tłumaczenia danych między implementacjami i gwarantuje, że oba algorytmy widzą identyczne wejście. Główną procedurą wyszukiwania jest metoda WeightedAStar, przyjmująca siatkę, współrzędne punktu startowego i końcowego oraz wagę, a zwracająca potrójną krotkę: listę kolejnych współrzędnych ścieżki, łączny koszt przejścia oraz liczbę rozwiniętych węzłów.
+
+Koszty ruchu w modelu ośmierunkowym są dwurodzajowe: krok prosty w kierunku pionowym lub poziomym kosztuje 1.0, natomiast krok po przekątnej — 1.4142135623730951, odpowiadający wartości $\sqrt{2}$. Ruch po przekątnej między dwoma komórkami jest dopuszczalny wyłącznie wtedy, gdy obie ortogonalne komórki pośrednie — te współdzielące wiersz oraz kolumnę z sąsiadem ukośnym — są wolne od przeszkód. Reguła ta zapobiega przeciskaniu się przez wąskie przejścia ukośne i jest zgodna z modelem zastosowanym w algorytmie bazowym, dzięki czemu oba algorytmy dysponują dokładnie tym samym zbiorem dozwolonych przejść.
+
+Centralnym elementem odróżniającym ważony A* od czystego A* jest funkcja priorytetowa:
+
+\begin{equation}
+f(n) = g(n) + w \cdot h(n),
+\end{equation}
+
+gdzie $g(n)$ oznacza dotychczasowy koszt dojścia od węzła startowego do $n$ (suma kosztów kroków prostych i przekątnych na dotychczasowej ścieżce), $w$ jest współczynnikiem wagowym przyjmującym wartości z zakresu 1.0, 1.5, 2.0, a $h(n)$ to heurystyka oktylowa — dolna granica kosztu dojścia z węzła $n$ do celu. Waga $w$ musi spełniać warunek $w \geq 1$; wartość jedynkowa współczynnika odpowiada stanowi, w którym heurystyka pozostaje dopuszczalna i algorytm zachowuje się jak czysty A*, znajdując ścieżkę optymalną. Przy $w &gt; 1$ priorytet heurystyczny jest celowo wzmacniany kosztem potencjalnej suboptymalności znalezionej ścieżki, co stanowi przedmiot badań niniejszej pracy.
+
+Heurystyka oktylowa wyraża się wzorem:
+
+\begin{equation}
+\begin{split}
+h(n) = \;&amp; c_s \cdot (\Delta_x + \Delta_y) + (c_d - 2\,c_s) \cdot \min(\Delta_x,\, \Delta_y),
+\end{split}
+\end{equation}
+
+w której $c_s$ to koszt kroku prostego, $c_d$ to koszt kroku przekątnego, a $\Delta_x$ i $\Delta_y$ to bezwzględne różnice współrzędnych wiersza i kolumny między węzłem bieżącym a celem. Stała oktylowa $c_d - 2\,c_s$ odpowiada dodatkowemu kosztowi kroków przekątnych w stosunku do dwóch kroków prostych. Wzór ten wynika z geometrii siatki: każda para ruchów — jeden krok poziomy i jeden pionowy — może zostać zastąpiona jednym krokiem przekątnym, a łączna liczba takich par wynosi $\min(\Delta_x, \Delta_y)$.
+
+Wewnątrz pętli głównej algorytm utrzymuje kolejkę priorytetową strukturą kopcową, w której każdy element opisuje węzeł siatki wraz z jego kosztem dojścia i heurystyką. Wyłanianie z kolejki węzła o najniższym $f(n)$, sprawdzanie, czy jest on już rozszerzony, generowanie sąsiadów, weryfikacja wolności komórek oraz aktualizacja kosztów i dodawanie nowych węzłów do kolejki tworzą standardowy schemat przeszukiwania zachłannego. Licznik rozwiniętych węzłów jest inkrementowany przy każdym wyjęciu węzła z kolejki priorytetowej, niezależnie od tego, czy prowadzi on do znalezienia celu. Algorytm kończy działanie, gdy wyjęty węzeł jest węzłem docelowym lub gdy kolejka pozostaje pusta — w drugim przypadku zwracana jest pusta lista ścieżek i koszt równy zeru.
+
+Schemat: Przebieg algorytmu ważonego A* {#fig:algorytm_wazonego_astar}
+```diagram
+Siatka i punkt startu -&gt; Kolejka priorytetowa: węzeł startowy
+Kolejka priorytetowa -&gt; Wybór węzła: minimalne f(n)
+Wybór węzła -&gt; Cel osiągnięty?: sprawdzenie warunku
+Wybór węzła -&gt; Generacja sąsiadów: osiem kierunków
+Generacja sąsiadów -&gt; Filtracja przeszkód: sąsiedztwo wolne
+Filtracja przeszkód -&gt; Aktualizacja odległości: koszt i heurystyka
+Aktualizacja odległości -&gt; Kolejka priorytetowa: nowe węzły
+Cel osiągnięty? -&gt; Wynik: ścieżka i statystyki
+```
+
+Rysunek~\ref{fig:algorytm_wazonego_astar} ukazuje przepływ sterowania w algorytmie ważonego A*. Kluczowy jest etap aktualizacji odległości, w którym koszt dojścia do sąsiada powiększany jest o wagę heurystyki oktylowej, a nowo odkryty węzeł trafia do kolejki priorytetowej pod kluczem $f(n)$. Pętla ta powtarza się, aż cel zostanie wyjęty z kolejki lub kolejka się opróżni.
+
+Protokół porównania obu algorytmów opiera się na wspólnej procedurze uruchomieniowej, która dla każdego zestawu parametrów $(n, p, s)$ wykonuje następujące kroki. Po wygenerowaniu siatki za pomocą funkcji generate_obstacle_grid wyznaczone zostają pozycje startowa i końcowa przy użyciu tego samego ziarna losowości, które sterowało rozmieszczeniem przeszkód. Następnie uruchamiana jest funkcja search_grid — implementacja algorytmu Dijkstry — która zwraca krotkę $(c_{\text{D}}, k_{\text{D}})$, gdzie $c_{\text{D}}$ oznacza koszt optymalnej ścieżki, a $k_{\text{D}}$ liczbę rozwiniętych węzłów. Dla każdego poziomu wagi $w \in$ 1.0, 1.5, 2.0 wywoływana jest następnie metoda WeightedAStar z parametrem wagowym, zwracając krotkę (ścieżka, $c_{\text{A}}$, $k_{\text{A}}$), w której $c_{\text{A}}$ to koszt znalezionej ścieżki, a $k_{\text{A}}$ to liczba rozwiniętych węzłów.
+
+Poprawność implementacji ważonego A* zweryfikowano zestawem testów jednostkowych obejmujących następujące vlastliwości:
+
+- Zgodność wartości kosztów kroków prostych i przekątnych z oczekiwanymi stałymi, a także wartość stałej oktylowej i wagy neutralnej;
+- Reprezentacja komórek wolnych i zablokowanych;
+- Znalezienie poprawnej ścieżki prostej, ścieżki po przekątnej oraz ścieżki omijającej przeszkodę — łącznie z przypadkiem wąskiego korytarza;
+- Zwrócenie pustej ścieżki i zera przy braku drogi (cel otoczony przeszkodami) oraz przy identycznym punkcie startu i celu;
+- Deterministyczność: dwa wywołania z tymi samymi argumentami dają identyczny wynik;
+- Graniczna suboptymalność: koszt ścieżki ważonego A* nie przekracza $w$-krotności kosztu optymalnego;
+- Monotoniczność: wzrost wagi nie może prowadzić do większej liczby rozwiniętych węzłów niż przy wadze neutralnej;
+- Warunek dopuszczalności ruchu po przekątnej (obaj sąsiedzi ortogonalni muszą być wolni);
+- Ciągłość zwróconej ścieżki (sąsiednie współrzędne różnią się o co najwyżej jeden w wierszu i kolumnie), brak komórek zablokowanych na ścieżce oraz zgodność kosztu z sumą kroków.
+
+Wszystkie zebrane wyniki zapisywane są do ustrukturyzowanego pliku CSV przy wykorzystaniu biblioteki \emph{pandas}, z kolumnami opisującymi metodę, metrykę, wartość uśrednioną, odchylenie standardowe, liczbę ważnych powtórzeń oraz ustawienia eksperymentalne (rozmiar siatki, gęstość, waga). Oddzielenie logiki eksperymentalnej od implementacji algorytmów oraz od generowania wykresów (realizowanych z użyciem bibliotek matplotlib i seaborn) pozwala na niezależną modyfikację każdego z komponentów bez wpływu na pozostałe.
+
+### 3.4 Powtarzalność eksperymentu — ziarna losowości i liczba powtórzeń
+Wiarygodność wyników eksperymentalnych zależy od tego, czy każda instancja siatki jest generowana w sposób w pełni deterministyczny oraz czy procedura pomiarowa obejmuje wystarczającą liczbę niezależnych prób. W prezentowanym badaniu powtarzalność zapewniono na trzech wzajemnie powiązanych poziomach: deterministycznym ziarnie losowości sterującym każdym elementem generowania danych, zdefiniowanej liczbie powtórzeń dla każdej konfiguracji przestrzennej oraz jawnym sposobie agregacji i raportowania rozrzutu wyników.
+
+Każda siatka oraz każda para pozycji start–cel powstaje na podstawie listy ziaren 42, 43, 44, 45, 46. Ziarno jest przekazywane bezpośrednio do generatora liczb pseudolosowych w momencie tworzenia siatki, co sprawia, że rozmieszczenie przeszkód oraz wybór punktu startowego i końcowego są w pełni zdeterminowane przez tę jedną liczbę. Dla danego ziarna $s$ oraz zadanych rozmiaru $n$ i gęstości $p$ łańcuch losowych jest zawsze identyczny — powtórne uruchomienie eksperymentu odtwarza dokładnie te same warunki wejściowe. Lista ziaren została zdefiniowana z góry i nie jest modyfikowana w trakcie prowadzenia pomiarów, co wyklucza przypadkową zmienność danych między uruchomieniami. Ponieważ ziarno wpływa jednocześnie na strukturę przeszkód i na lokalizację punktu startu oraz celu, dwa uruchomienia z tym samym $s$ prowadzą do dosłownie tego samego problemu wyszukiwania — różnica wyników może więc pochodzić wyłącznie od algorytmów, nie z danych.
+
+Dla każdego zestawu parametrów $(n, p)$ uruchamianych jest 5 niezależnych instancji siatek, z których każda odpowiada innemu ziarnu z listy 42, 43, 44, 45, 46. Liczba powtórzeń dobrana została tak, aby pokrywała się z długością listy ziaren, dzięki czemu każde powtórzenie operuje na odrębnej, niepowtarzalnej konfiguracji przestrzennej. Pozwala to oszacować zarówno średnią wartość metryki (np. liczby rozwiniętych węzłów), jak i rozrzut między instancjami — istotny, gdy wyniki silnie zależą od konkretnego rozmieszczenia przeszkód. Każdy pomiar metryk (liczba rozwiniętych węzłów, koszt ścieżki, współczynnik suboptymalności) wykonywany jest osobno dla każdego ziarna, a uzyskane wartości zbierane są w strukturze danych opartej na bibliotece \emph{pandas}, z jawnym zapisem liczby ważnych powtórzeń ($n$\_runs) dla każdego zestawu $(n, p, w)$.
+
+Agregacja wyników przebiega w dwóch krokach. Najpierw, dla danej konfiguracji $(n, p)$ oraz wagi $w$ (dla algorytmu ważonego A*), wyznaczana jest średnia arytmetyczna i odchylenie standardowe mierzonych wielkości spośród wszystkich ważnych powtórzeń. Jeśli w danym zestawie cel okazał się nieosiągalny — tj. algorytm zwrócił pustą ścieżkę — powtórzenie to jest wykluczane z obliczeń dla wszystkich metryk, co zapobiega zniekształceniu statystyk przez wartości skrajne. Po dokonaniu agregacji wewnątrz konfiguracji generowany jest dodatkowy wiersz podsumowujący, uśredniający wyniki ze wszystkich kombinacji $(n, p)$ dla danej pary algorytm–metryka, co pozwala na bezpośrednie porównanie metod w skali całego eksperymentu bez konieczności ręcznej ponownej agregacji danych.
+
+Wyniki wszystkich pomiarów zapisywane są do pliku w formacie CSV z kolumnami opisującymi metodę, metrykę, wartość uśrednioną, odchylenie standardowe, liczbę ważnych powtórzeń oraz ustawienia eksperymentalne — rozmiar siatki, gęstość przeszkód i (dla ważonego A*) wagę. Taka postać danych umożliwia zarówno odtworzenie wykresów, jak i niezależną weryfikację obliczeń statystycznych bez ponownego uruchamiania eksperymentu. Cały tor od ziarna do końcowych statystyk jest odtwarzalny: wystarczy ponownie wywołać procedurę eksperymentalną z niezmienionymi stałymi konfiguracyjnymi, a otrzymane wyniki powinny być identyczne co do wartości. Brak zależności od czasu, kolejności uruchomień czy stanu zewnętrznego środowiska gwarantuje, że ewentualne rozbieżności między wynikami różnych badaczy lub wersji kodu wskazują na rzeczywistą różnicę w implementacji, a nie na niestabilność danych.</p>
+    <h2>4. Braki i ograniczenia realizacji</h2>
+    <p>Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. Wymienia ustalenia, których nie udało się usunąć w budżecie napraw.
+
+1. [rozdział] Brak rozdziału 4.
+2. [rozdział] Brak rozdziału 5.
+3. [ustalenie weryfikacji] Traceback (most recent call last):
+4. [zadanie] T5 (FAILED): Implement experiment runner.py: Orchestrates the experiment: loads grids via core.generate obstacle grid, runs core.search grid (Dijkstra baseline) and weighted astar.WeightedAStar.find path (weighted A*), aggregates metrics i…
+5. [zadanie] R1 1 (FAILED): Rewrite the seed-handling logic in run experiment(). Every attempt fails with TypeError: &#x27;int&#x27; object is not iterable at seeds = list(SEEDS) . Root cause: the --smoke override sets num seeds from SMOKE OVERRIDES but the else…
+6. [zadanie] R2 1 (FAILED): Fix crash in run experiment: SMOKE OVERRIDES[&#x27;SEEDS&#x27;] is 1 (an int, not a list), so list(SEEDS) crashes with TypeError. When --smoke is in sys.argv, replace the SEEDS list entirely: use seeds = SEEDS[:SMOKE OVERRIDES[&#x27;SEEDS&#x27;…
+7. [błąd harnessu] R2 1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: None
+8. [zadanie] D1 1 (FAILED): Implement experiment runner.py: Orchestrates the experiment: loads grids via core.generate obstacle grid, runs core.search grid (Dijkstra baseline) and weighted astar.WeightedAStar.find path (weighted A*), aggregates metrics…
+9. [błąd harnessu] D1 1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: None
+10. [zadanie] R3 1 (FAILED): Fix the smoke-test seed assignment that crashes with TypeError. SMOKE OVERRIDES[&#x27;SEEDS&#x27;] is an int (1), but the current code does SEEDS[:n seeds] where n seeds = SMOKE OVERRIDES[&#x27;SEEDS&#x27;] — that part is fine — however then n…
+11. [błąd harnessu] R3 1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: None
+12. [zadanie] D2 1 (FAILED): Implement experiment runner.py: Orchestrates the experiment: loads grids via core.generate obstacle grid, runs core.search grid (Dijkstra baseline) and weighted astar.WeightedAStar.find path (weighted A*), aggregates metrics…
+13. [błąd harnessu] D2 1: Ten sam błąd przetrwał zmianę promptu agenta; przyczyna leży poza agentem (routing, kontrakt, narzędzie). Pliki: None</p>
+
+    <h2>Tabela Wyników Eksperymentalnych (results.csv)</h2>
+    <table>
+      <thead><tr><th>method</th><th>metric</th><th>value</th><th>std_dev</th><th>n_runs</th><th>setting</th></tr></thead>
+      <tbody><tr><td>dijkstra</td><td>nodes_expanded</td><td>240.64</td><td>96.35346594700162</td><td>25</td><td>grid_size=20;density=0.1</td></tr>
+<tr><td>dijkstra</td><td>nodes_expanded</td><td>216.96</td><td>84.39927961777873</td><td>25</td><td>grid_size=20;density=0.2</td></tr>
+<tr><td>dijkstra</td><td>nodes_expanded</td><td>189.36</td><td>76.36118385672134</td><td>25</td><td>grid_size=20;density=0.3</td></tr>
+<tr><td>dijkstra</td><td>nodes_expanded</td><td>1489.4</td><td>542.4448359049978</td><td>25</td><td>grid_size=50;density=0.1</td></tr>
+<tr><td>dijkstra</td><td>nodes_expanded</td><td>1319.76</td><td>474.50953878715654</td><td>25</td><td>grid_size=50;density=0.2</td></tr>
+<tr><td>dijkstra</td><td>nodes_expanded</td><td>1138.12</td><td>395.3705421500191</td><td>25</td><td>grid_size=50;density=0.3</td></tr>
+<tr><td>dijkstra</td><td>nodes_expanded</td><td>5957.32</td><td>2193.742295165957</td><td>25</td><td>grid_size=100;density=0.1</td></tr>
+<tr><td>dijkstra</td><td>nodes_expanded</td><td>5281.04</td><td>1940.2884214466674</td><td>25</td><td>grid_size=100;density=0.2</td></tr>
+<tr><td>dijkstra</td><td>nodes_expanded</td><td>4589.08</td><td>1697.5515996870317</td><td>25</td><td>grid_size=100;density=0.3</td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>16.622337649086287</td><td>5.100334485098036</td><td>25</td><td>grid_size=20;density=0.1</td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>16.805769106591363</td><td>5.292490846517576</td><td>25</td><td>grid_size=20;density=0.2</td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>17.25096679918781</td><td>5.576738951307974</td><td>25</td><td>grid_size=20;density=0.3</td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>40.97868683519032</td><td>12.886176045479626</td><td>25</td><td>grid_size=50;density=0.1</td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>41.048981207705545</td><td>12.804517746503423</td><td>25</td><td>grid_size=50;density=0.2</td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>41.70506201784767</td><td>12.925353123058409</td><td>25</td><td>grid_size=50;density=0.3</td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>82.38531306277399</td><td>26.02309724573165</td><td>25</td><td>grid_size=100;density=0.1</td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>82.61962763782475</td><td>25.978346172555465</td><td>25</td><td>grid_size=100;density=0.2</td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>83.29913990547196</td><td>26.06245057646515</td><td>25</td><td>grid_size=100;density=0.3</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>54.84</td><td>36.36226615600298</td><td>25</td><td>grid_size=20;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>16.64</td><td>5.534473778056952</td><td>25</td><td>grid_size=20;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>16.2</td><td>4.931531202375181</td><td>25</td><td>grid_size=20;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>49.64</td><td>31.331619811302446</td><td>25</td><td>grid_size=20;density=0.2;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>19.52</td><td>7.4786094964237835</td><td>25</td><td>grid_size=20;density=0.2;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>18.28</td><td>6.575834547796956</td><td>25</td><td>grid_size=20;density=0.2;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>50.76</td><td>35.342076905580974</td><td>25</td><td>grid_size=20;density=0.3;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>24.04</td><td>10.846123731545754</td><td>25</td><td>grid_size=20;density=0.3;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>22.36</td><td>9.46099360532497</td><td>25</td><td>grid_size=20;density=0.3;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>216.28</td><td>110.8240118385903</td><td>25</td><td>grid_size=50;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>41.32</td><td>13.970597696591224</td><td>25</td><td>grid_size=50;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>39.12</td><td>12.567640987870396</td><td>25</td><td>grid_size=50;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>281.84</td><td>151.37177544046975</td><td>25</td><td>grid_size=50;density=0.2;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>54.16</td><td>17.57197769176822</td><td>25</td><td>grid_size=50;density=0.2;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>47.28</td><td>15.98128905939693</td><td>25</td><td>grid_size=50;density=0.2;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>297.08</td><td>165.3188240945356</td><td>25</td><td>grid_size=50;density=0.3;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>82.72</td><td>41.937591728662724</td><td>25</td><td>grid_size=50;density=0.3;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>87.4</td><td>60.5157830652467</td><td>25</td><td>grid_size=50;density=0.3;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>640.96</td><td>399.64088679713444</td><td>25</td><td>grid_size=100;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>80.76</td><td>24.916307912690435</td><td>25</td><td>grid_size=100;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>79.92</td><td>25.562347310057422</td><td>25</td><td>grid_size=100;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>975.28</td><td>570.4630764563119</td><td>25</td><td>grid_size=100;density=0.2;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>104.64</td><td>33.94805443615289</td><td>25</td><td>grid_size=100;density=0.2;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>96.68</td><td>33.997317541241394</td><td>25</td><td>grid_size=100;density=0.2;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>1130.68</td><td>780.5524054155493</td><td>25</td><td>grid_size=100;density=0.3;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>266.6</td><td>219.01141522760864</td><td>25</td><td>grid_size=100;density=0.3;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>170.76</td><td>100.42919097553262</td><td>25</td><td>grid_size=100;density=0.3;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>17.419007204258875</td><td>5.774446889918984</td><td>25</td><td>grid_size=20;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>17.419007204258875</td><td>5.774446889918984</td><td>25</td><td>grid_size=20;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>17.555575746753803</td><td>5.873399776644195</td><td>25</td><td>grid_size=20;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>17.84077343935025</td><td>6.062751507069217</td><td>25</td><td>grid_size=20;density=0.2;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>18.160773439350248</td><td>6.2134875580847275</td><td>25</td><td>grid_size=20;density=0.2;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>18.504204896855327</td><td>6.6780167268998145</td><td>25</td><td>grid_size=20;density=0.2;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>18.82489465456345</td><td>6.760526223078617</td><td>25</td><td>grid_size=20;density=0.3;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>19.27744299452284</td><td>6.856297455329131</td><td>25</td><td>grid_size=20;density=0.3;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>19.343717164502536</td><td>6.925302126425469</td><td>25</td><td>grid_size=20;density=0.3;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>42.05653388042383</td><td>13.337913177229</td><td>25</td><td>grid_size=50;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>42.80967096541367</td><td>13.524546488730326</td><td>25</td><td>grid_size=50;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>43.44163056034261</td><td>13.899629275215622</td><td>25</td><td>grid_size=50;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>44.399679630931445</td><td>14.248731597076542</td><td>25</td><td>grid_size=50;density=0.2;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>45.753304448274086</td><td>14.376777688728074</td><td>25</td><td>grid_size=50;density=0.2;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>46.07898987322332</td><td>14.575742203662186</td><td>25</td><td>grid_size=50;density=0.2;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>47.113708498984764</td><td>15.361202977092695</td><td>25</td><td>grid_size=50;density=0.3;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>48.664490603852784</td><td>14.563452231217884</td><td>25</td><td>grid_size=50;density=0.3;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>50.60958728377156</td><td>15.84552393740886</td><td>25</td><td>grid_size=50;density=0.3;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>83.97865217311919</td><td>26.124925773574507</td><td>25</td><td>grid_size=100;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>86.39002302301766</td><td>26.642734677744556</td><td>25</td><td>grid_size=100;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>88.14531306277401</td><td>28.089068589413404</td><td>25</td><td>grid_size=100;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>87.86425391642629</td><td>27.387370532081324</td><td>25</td><td>grid_size=100;density=0.2;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>92.72886286399229</td><td>28.354679209577874</td><td>25</td><td>grid_size=100;density=0.2;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>95.21385853123341</td><td>31.367454944037608</td><td>25</td><td>grid_size=100;density=0.2;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>94.33702161277661</td><td>31.736914920348443</td><td>25</td><td>grid_size=100;density=0.3;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>102.39387586226898</td><td>34.75439786577455</td><td>25</td><td>grid_size=100;density=0.3;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>106.01994800689336</td><td>37.82546020982573</td><td>25</td><td>grid_size=100;density=0.3;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0394194836251756</td><td>0.041212037324414946</td><td>25</td><td>grid_size=20;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0394194836251756</td><td>0.041212037324414946</td><td>25</td><td>grid_size=20;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0470943249141396</td><td>0.05173087408661803</td><td>25</td><td>grid_size=20;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0519924161400145</td><td>0.0420283624954012</td><td>25</td><td>grid_size=20;density=0.2;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0702881837960048</td><td>0.061636443422092256</td><td>25</td><td>grid_size=20;density=0.2;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0836230251717673</td><td>0.07587081367601123</td><td>25</td><td>grid_size=20;density=0.2;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0765312867406356</td><td>0.061274306224303854</td><td>25</td><td>grid_size=20;density=0.3;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.1069294323468741</td><td>0.06615665685933748</td><td>25</td><td>grid_size=20;density=0.3;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.109899542401987</td><td>0.06959330537211965</td><td>25</td><td>grid_size=20;density=0.3;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0244786882748929</td><td>0.024867333257723473</td><td>25</td><td>grid_size=50;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0430677540834667</td><td>0.02451365181940625</td><td>25</td><td>grid_size=50;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0574415530388261</td><td>0.021837116041173468</td><td>25</td><td>grid_size=50;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0780208358442633</td><td>0.04030666789570175</td><td>25</td><td>grid_size=50;density=0.2;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.1125083865343839</td><td>0.014188431588551669</td><td>25</td><td>grid_size=50;density=0.2;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.1193232748035968</td><td>0.01998854725611591</td><td>25</td><td>grid_size=50;density=0.2;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.1233796025148814</td><td>0.056091824407594734</td><td>25</td><td>grid_size=50;density=0.3;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.1708688701700949</td><td>0.03597875118077457</td><td>25</td><td>grid_size=50;density=0.3;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.211034059841423</td><td>0.06497691717810991</td><td>25</td><td>grid_size=50;density=0.3;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0211129615613814</td><td>0.018135179542607537</td><td>25</td><td>grid_size=100;density=0.1;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0521650971775978</td><td>0.02008480036021521</td><td>25</td><td>grid_size=100;density=0.1;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0681847961444515</td><td>0.012069257702667605</td><td>25</td><td>grid_size=100;density=0.1;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.064587610180063</td><td>0.02449989824942318</td><td>25</td><td>grid_size=100;density=0.2;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.1264655594789075</td><td>0.022502559357908597</td><td>25</td><td>grid_size=100;density=0.2;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.1474969984176138</td><td>0.04370518866969058</td><td>25</td><td>grid_size=100;density=0.2;weight=2.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.1251660923144597</td><td>0.053163524511181705</td><td>25</td><td>grid_size=100;density=0.3;weight=1.0</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.220866957907434</td><td>0.080898782991897</td><td>25</td><td>grid_size=100;density=0.3;weight=1.5</td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.2569269354330022</td><td>0.09775099943857934</td><td>25</td><td>grid_size=100;density=0.3;weight=2.0</td></tr>
+<tr><td>dijkstra</td><td>nodes_expanded</td><td>2269.0755555555556</td><td>2486.7083443473853</td><td>225</td><td></td></tr>
+<tr><td>dijkstra</td><td>path_cost</td><td>46.96843158018664</td><td>32.0957390957766</td><td>225</td><td></td></tr>
+<tr><td>weighted_astar</td><td>nodes_expanded</td><td>183.91703703703703</td><td>351.56486436771166</td><td>675</td><td></td></tr>
+<tr><td>weighted_astar</td><td>path_cost</td><td>52.30906672378282</td><td>36.94307396031947</td><td>675</td><td></td></tr>
+<tr><td>weighted_astar</td><td>suboptimality_ratio</td><td>1.0980849337956486</td><td>0.07775454026712901</td><td>675</td><td></td></tr>
+</tbody>
+    </table>
+
+    <div class="chart-box">
+      <img src="data:image/png;base64," alt="Experimental Comparison Chart" />
+    </div>
+
+    <h2>Zwalidowane Wskaźniki Neuro-Symboliczne (\ref_ast / \ref_csv / \ref_fig)</h2>
+    <ul><li><code>\ref_ast{params.py:GRID_SIZES_LEVELS}</code> &rarr; <strong>[20, 50, 100]</strong></li><li><code>\ref_ast{params.py:DENSITY_LEVELS}</code> &rarr; <strong>[0.1, 0.2, 0.3]</strong></li><li><code>\ref_ast{params.py:SEEDS}</code> &rarr; <strong>[42, 43, 44, 45, 46]</strong></li><li><code>\ref_ast{params.py:N_REPS}</code> &rarr; <strong>5</strong></li><li><code>\ref_ast{weighted_astar.py:WeightedAStar}</code> &rarr; <strong>WeightedAStar</strong></li><li><code>\ref_ast{weighted_astar.py:BLOCKED_CELL}</code> &rarr; <strong>1</strong></li><li><code>\ref_ast{weighted_astar.py:STRAIGHT_COST}</code> &rarr; <strong>1.0</strong></li><li><code>\ref_ast{weighted_astar.py:DIAGONAL_COST}</code> &rarr; <strong>1.4142135623730951</strong></li><li><code>\ref_ast{params.py:WEIGHT_LEVELS}</code> &rarr; <strong>[1.0, 1.5, 2.0]</strong></li><li><code>\ref_ast{core.py:generate_obstacle_grid}</code> &rarr; <strong>generate_obstacle_grid</strong></li><li><code>\ref_ast{core.py:search_grid}</code> &rarr; <strong>search_grid</strong></li></ul>
+
+    <div class="page-footer">
+      Dokument wygenerowany automatycznie przez <strong>Artificial-Degree-Printer (ADK)</strong> &bull; Weryfikacja symboliczna: PASS
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,241 @@
+{
+  "modules": [
+    {
+      "file": "academic_blueprint/parameters.py",
+      "purpose": "Holds all research parameters: simulation settings (clients, rounds, repetitions, seeds, Dirichlet levels, straggler fractions, FedProx mu grid, learning rates, local epochs), factor lists for experimental sweeps, smoke overrides for reduced workloads, and metric/method labels used in tables and figures.",
+      "depends_on": [],
+      "provides": [
+        "N_CLIENTS",
+        "N_ROUNDS",
+        "N_REPETITIONS",
+        "SEEDS",
+        "DIRICHLET_LEVELS",
+        "STRAGGLER_FRACTIONS",
+        "FEDPROX_MU_GRID",
+        "LEARNING_RATE",
+        "LOCAL_EPOCHS",
+        "BATCH_SIZE",
+        "N_SAMPLES",
+        "N_FEATURES",
+        "N_CLASSES",
+        "CLIENT_FRACTION",
+        "VAL_FRACTION",
+        "DIRICHLET_ALPHA_IID",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "METRIC_NAMES",
+        "SETTINGS_LEVELS",
+        "ACTIVE_CLIENTS_PER_ROUND"
+      ]
+    },
+    {
+      "file": "academic_blueprint/data.py",
+      "purpose": "Generates synthetic multiclass classification data via sklearn.datasets.make_classification, partitions it among clients using Dirichlet distribution with configurable alpha levels, and returns per-client train/val/test splits plus a global test set.",
+      "depends_on": [
+        "academic_blueprint/parameters.py"
+      ],
+      "provides": [
+        "generate_dataset(n_samples, n_features, n_classes, seed) -> dict",
+        "partition_dirichlet(dataset, n_clients, alpha, seed) -> list[dict]",
+        "get_client_data(partition, client_id) -> tuple",
+        "get_global_test_set(partition) -> tuple"
+      ]
+    },
+    {
+      "file": "academic_blueprint/models.py",
+      "purpose": "Provides local training functions (train_local_fedavg and train_local_fedprox) using sklearn LogisticRegression or numpy-based softmax regression with gradient descent, returning updated model weights after E local epochs.",
+      "depends_on": [
+        "academic_blueprint/parameters.py"
+      ],
+      "provides": [
+        "train_local_fedavg(X, y, global_weights, n_epochs, lr, batch_size, seed) -> ndarray",
+        "train_local_fedprox(X, y, global_weights, mu, n_epochs, lr, batch_size, seed) -> ndarray",
+        "predict_accuracy(weights, X, y) -> float",
+        "compute_loss(weights, X, y) -> float"
+      ]
+    },
+    {
+      "file": "academic_blueprint/federation.py",
+      "purpose": "Implements the server-side federated learning loop: client sampling per round, weighted aggregation (FedAvg-style by sample count), straggler simulation by skipping a configurable fraction of sampled clients, and tracking per-round metrics.",
+      "depends_on": [
+        "academic_blueprint/parameters.py"
+      ],
+      "provides": [
+        "sample_clients(n_clients, fraction, rng) -> list[int]",
+        "aggregate(updates, weights_sizes, global_weights) -> ndarray",
+        "apply_stragglers(sampled_ids, straggler_fraction, rng) -> list[int]",
+        "ServerState",
+        "ServerState.reset()",
+        "ServerState.update(global_weights)"
+      ]
+    },
+    {
+      "file": "academic_blueprint/evaluate.py",
+      "purpose": "Orchestrates a single FL run and cross-seed aggregation: runs the full simulation loop for one configuration (method, Dirichlet alpha, straggler fraction, seed), collects per-round metrics, and provides aggregate_runs that summarizes multiple runs into mean/std for declared metrics plus per-round accuracy means under the metric name 'test_accuracy_per_round'.",
+      "depends_on": [
+        "academic_blueprint/parameters.py",
+        "academic_blueprint/data.py",
+        "academic_blueprint/models.py",
+        "academic_blueprint/federation.py"
+      ],
+      "provides": [
+        "run_experiment(method, alpha, straggler_fraction, seed, mu) -> dict",
+        "run_with_tuning(method, alpha, straggler_fraction, seed) -> dict",
+        "aggregate_runs(runs) -> dict"
+      ]
+    },
+    {
+      "file": "academic_blueprint/experiment.py",
+      "purpose": "Experiment entrypoint: sweeps over all configured conditions (methods, every level of DIRICHLET_LEVELS, every level of STRAGGLER_FRACTIONS, all seeds), calls evaluate.run_with_tuning for each, delegates aggregation through evaluate.aggregate_runs, and writes results.csv with tidy rows (method, metric, value, std_dev, n_runs, setting) covering both composite-condition summaries and per-round convergence data.",
+      "depends_on": [
+        "academic_blueprint/parameters.py",
+        "academic_blueprint/evaluate.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "academic_blueprint/figures.py",
+      "purpose": "Reads results.csv after the experiment and produces publication-ready figures into figures/: convergence curves (accuracy vs. rounds with confidence bands), bar charts of final accuracy and variance by condition, and summary comparison tables.",
+      "depends_on": [],
+      "provides": [
+        "plot() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "academic_blueprint/experiment.py:run",
+  "plots": "academic_blueprint/figures.py:plot",
+  "academic_blueprint": {
+    "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx versus FedAvg",
+    "thesis_statement": "FedProx z prawidłowo dostrojonym parametrem proksymalnym μ (na zbiorze walidacyjnym) achieves niższą wariancję dokładności testowej między powtórzeniami oraz wyższą średnią dokładność niż FedAvg w warunkach wysokiej niejednorodności danych (Dirichlet α=0.1) przy obecności stragglerów; różnica ta maleje w miarę zbliżania się do rozkładu IID.",
+    "baseline_comparison": "FedAvg (standardowa agregacja ważona liczebnością próbek, bez terminu proksymalnego) — porównywane na tych samych danych, konfiguracji i metrykach co FedProx.",
+    "baseline_source": "li2018federated",
+    "parameters": "academic_blueprint/parameters.py",
+    "metrics": [
+      "test_accuracy_mean",
+      "test_accuracy_std_across_seeds",
+      "client_loss_variance_mean"
+    ],
+    "hypothesis": {
+      "method": "fedprox",
+      "baseline": "fedavg",
+      "metric": "test_accuracy_mean",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem niejednorodności danych w uczeniu sfederowanym, cel artykułu (porównanie FedProx vs FedAvg pod kontrolowanymi warunkami), teza badawcza i kryterium sukcesu.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Rozprostrzone dane, uczenie sfederowane jako paradygmat, problem niejednorodności statystycznej (non-IID) i stragglerów."
+          },
+          {
+            "title": "Cel, teza i zakres artykułu",
+            "focus": "Formułowanie pytania badawczego, hipotezy (stabilność FedProx przy niejednorodnym podziale Dirichleta), kryterium sukcesu i ograniczenia eksperymentu symulacyjnego."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Przegląd struktury artykułu: przegląd literatury, opis metod (FedAvg, FedProx, symulacja), protokół eksperymentalny, wyniki i wnioski — mapowanie sekcji na kolejne rozdziały."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z lat 2018–2026 na temat optymalizacji sfederowanej przy niejednorodności: FedProx, SCAFFOLD, adaptacyjne metody, luki badawcze.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "FedProx i początkowe metody optymalizacji sfederowanej",
+            "focus": "Analiza pracy li2018federated, termin proksymalny, dowody zbieżności, wyniki eksperymentalne i ograniczenia (dostrojenie μ na teście, brak powtórzeń)."
+          },
+          {
+            "title": "Nowoczesne podejścia do niejednorodności statystycznej",
+            "focus": "Przegląd prac 2022–2026: SCAFFOLD, FedSkip, Kuramoto-FedAvg, FedPeWS, FedPCD — ich osiągnięcia i luki w porównaniu FedProx/FedAvg z wieloma powtórzeniami."
+          },
+          {
+            "title": "Luki badawcze i kierunek niniejszej pracy",
+            "focus": "Brak statystycznie solidnych porównań FedProx vs FedAvg przy Dirichele i stragglerach; propozycja eksperymentu z tune'owaniem μ na walidacji i wieloma ziarnami."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metody",
+        "focus": "Opis algorytmów FedAvg i FedProx, symulacji federacji, generowania danych niejednorodnych, symulacji stragglerów oraz protokołu eksperymentalnego.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Algorytm FedAvg",
+            "focus": "Formuła optymalizacyjna, agregacja ważona liczebnością próbek, lokalne epochs, sampling klientów."
+          },
+          {
+            "title": "Algorytm FedProx",
+            "focus": "Termin proksymalny μ/2‖w−w_t‖², wpływ μ na zbieżność, strategia dostrojenia na zbiorze walidacyjnym z siatki dyskretej."
+          },
+          {
+            "title": "Generowanie danych syntetycznych i podział Dirichleta",
+            "focus": "Pipeline generowania danych: sklearn.datasets.make_classification (liczba próbek, cech, klas), podział Dirichleta z parametrem α sterującym niejednorodnością, przydzielanie podzbiorów train/val/test per klient oraz globalny zbiór testowy."
+          },
+          {
+            "title": "Symulacja środowiska federacyjnego",
+            "focus": "Jednoprocesowa symulacja: pętla serwer-klienci, losowanie klientów co rundę, symulacja odpadania klientów (straggler), agregacja wag i aktualizacja modelu globalnego."
+          },
+          {
+            "title": "Protokół eksperymentalny i metryki",
+            "focus": "Konfiguracje (poziomy Dirichleta, frakcje stragglerów), liczba powtórzeń i ziaren, metryki (średnia dokładność, odchylenie między ziarnami, wariancja strat klienckich), kryterium hipotezy."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki",
+        "focus": "Prezentacja i analiza wyników eksperymentu: krzywe zbieżności, porównanie dokładności i stabilności, wpływ niejednorodności i stragglerów.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Krzywe zbieżności i dokładność końcowa",
+            "focus": "Wykresy dokładności testowej w funkcji rund z pasmem ufności, porównanie FedAvg i FedProx przy różnych poziomach Dirichleta."
+          },
+          {
+            "title": "Wariancja między powtórzeniami i wpływ stragglerów",
+            "focus": "Analiza odchylenia standardowego między ziarnami, wpływ frakcji odpadających klientów na stabilność obu metod."
+          },
+          {
+            "title": "Wpływ dostrojenia parametru μ na zbieżność",
+            "focus": "Porównanie zachowania FedProx przy różnych wartościach μ z siatki {0.001, 0.01, 0.1, 1.0}: jak wybrany μ wpływa na szybkość zbieżności, dokładność końcową i stabilność między powtórzeniami."
+          },
+          {
+            "title": "Weryfikacja hipotezy",
+            "focus": "Zestawienie z kryterium sukcesu: czy FedProx ma wyższą średnią dokładność i niższą wariancję przy α=0.1, czy różnica maleje przy α→∞."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Podsumowanie ustaleń, ograniczenia badania, wnioski dla praktyki uczenia sfederowanego i kierunki dalszych prac.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Ustalenia i ograniczenia",
+            "focus": "Potwierdzenie lub odrzucenie hipotezy, ograniczenia modelu logistycznego i danych syntetycznych, single-process symulacja."
+          },
+          {
+            "title": "Implikacje wdrożeniowe FedProx versus FedAvg",
+            "focus": "Rekomendacje praktyczne: kiedy stosować FedProx (wysoka niejednorodność, stragglerzy), jak dobierać μ w rzeczywistych wdrożeniach, koszty obliczeniowe terminu proksymalnego versus korzyści ze stabilności."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Rozszerzenie na modele głębsze, rzeczywiste zbiory danych, asynchroniczna federacja, adaptacyjne μ online."
+          }
+        ]
+      }
+    ]
+  }
+}

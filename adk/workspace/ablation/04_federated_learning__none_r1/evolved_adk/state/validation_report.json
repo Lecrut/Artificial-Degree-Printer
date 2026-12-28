@@ -1,0 +1,63 @@
+{
+  "status": "FAIL",
+  "failed_task_id": "R5_1",
+  "failed_node": "experiment.py",
+  "failed_file": "experiment.py",
+  "failed_agent": "seed_coder",
+  "supervisors": {
+    "code_auditor": {
+      "status": "FAIL",
+      "issues": [
+        "The experiment did not measure every planned level (`mu` = 0.01, 0.5; `alpha` = 1.0; `straggler` = 0.0, 0.2, 0.5; `smoke_straggler` = 0.0, 0.2, 0.5). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+      ]
+    },
+    "pointer_compiler": {
+      "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "verdict": "PASS",
+      "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "issues": []
+    },
+    "metric_registration": {
+      "status": "PASS",
+      "issues": []
+    }
+  },
+  "summary": "Zakończono z brakami: 8 nierozwiązanych ustaleń.",
+  "warnings": [
+    "experiment.py:122:13: F541 [*] f-string without any placeholders\nFound 1 error.\n[*] 1 fixable with `--fix`."
+  ],
+  "gaps": [
+    {
+      "kind": "ustalenie weryfikacji",
+      "detail": "The experiment did not measure every planned level (`mu` = 0.01, 0.5; `alpha` = 1.0; `straggler` = 0.0, 0.2, 0.5; `smoke_straggler` = 0.0, 0.2, 0.5). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "T9 (FAILED): Implement experiment.py: Entrypoint that sweeps all factor levels (Dirichlet α × straggler fraction × method), runs repetitions for each condition, writes tidy results.csv with method, metric, value, std_dev, n_runs and setting columns.. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R3_2 (FAILED): Remove all local constant definitions (TOTAL_SAMPLES, TRAIN_FRACTION, N_STRAGGLER_LEVELS, SMOKE_TOTAL_SAMPLES, SMOKE_ALPHA_LEVELS, SMOKE_MU_LEVELS, SMOKE_N_STRAGGLER_LEVELS, _TOLERANCE) and instead import them from parameters. Replace the hardcoded 'seed + 1000' federation seed with parameters.FEDERATION_SEED_OFFSET. Replace _TOLERANCE with parameters.MU_SKIP_TOLERANCE. Keep RESULTS_CSV_PATH: str = 'results.csv' as a local constant (it is an output path, not an experiment setting). The run_experiment() logic stays the same otherwise — it passes tests, only the constant provenance must change.\n\nThe last verification of this file reported (all of it must be fixed):\n- CODE_AUDIT setting_outside_parameters [experiment.py > run_experiment]: TOTAL_SAMPLES (1000), TRAIN_FRACTION (0.8), and N_STRAGGLER_LEVELS ([0.0, 0.2, 0.5]) are defined as module-level constants in experiment.py rather than read from the parameters module, so the thesis would cite values from the wrong source and changes to those settings in parameters.py would not take effect. Fix: Move TOTAL_SAMPLES, TRAIN_FRACTION, and N_STRAGGLER_LEVELS into parameters.py and import them here alongside the other experiment settings. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)\n- CODE_AUDIT setting_outside_parameters [experiment.py > run_experiment]: The seed offset 1000 added to the data-generation seed (seed=r + 1000) is used in both the fedprox and fedavg loops as a hardcoded number to decorrelate federation RNG from data RNG; this offset is an experiment setting that should be controlled from parameters. Fix: Define a SEED_OFFSET constant in parameters.py and read it here instead of hardcoding 1000. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D1_3 (FAILED): Implement experiment.py: Entrypoint that sweeps all factor levels (Dirichlet α × straggler fraction × μ for FedProx; α × straggler fraction for FedAvg), runs repetitions for each condition, applies SMOKE_OVERRIDES (a dict mapping factor level constant names to their smoke-reduced level lists) when non-empty, and writes tidy results.csv with method, metric, value, std_dev, n_runs and setting columns; FedAvg rows use setting with alpha and straggler_fraction only, FedProx rows also include mu.. Implement every name its interface declares: run_experiment.\n\nThe redesign changed this module's interface. `existing_content` is the code of the previous design: keep what still fits the new interface, change what breaks it: IMPORT_OUTSIDE_SPEC [experiment.py]: imports FEDERATION_SEED_OFFSET, MU_SKIP_TOLERANCE, N_STRAGGLER_LEVELS, SMOKE_N_STRAGGLER_LEVELS, SMOKE_TOTAL_SAMPLES from parameters.py; its interface has ALPHA_LEVELS, BATCH_SIZE, LABELS, LEARNING_RATE, LOCAL_EPOCHS, MU_LEVELS, MU_VALUE, N_CLASSES, N_CLIENTS, N_FEATURES, N_ROUNDS, N_SEEDS, SMOKE_ALPHA_LEVELS, SMOKE_MU_LEVELS, SMOKE_OVERRIDES, SMOKE_STRAGGLER_LEVELS, STRAGGLER_FRACTION, STRAGGLER_LEVELS, TOTAL_SAMPLES, TRAIN_FRACTION"
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D2_3 (FAILED): Implement experiment.py: Entrypoint that sweeps all factor levels (Dirichlet α × straggler fraction × μ for FedProx; α × straggler fraction for FedAvg), runs repetitions for each condition, applies SMOKE_OVERRIDES when non-empty to shrink the workload, and writes tidy results.csv with method, metric, value, std_dev, n_runs and setting columns; FedAvg rows use setting with alpha and straggler_fraction only, FedProx rows also include mu. Every level declared in the parameters module for each factor (ALPHA_LEVELS, STRAGGLER_LEVELS, MU_LEVELS, SMOKE_ALPHA_LEVELS, SMOKE_MU_LEVELS, SMOKE_STRAGGLER_LEVELS) must appear as a distinct setting value in results.csv. Uses TOTAL_SAMPLES, TRAIN_FRACTION, N_CLIENTS, N_ROUNDS, N_SEEDS, SMOKE_TOTAL_SAMPLES, SMOKE_N_SEEDS and SMOKE_OVERRIDES from parameters. When straggler_fraction is 1.0, at least one non-straggler client is retained per round so that training does not degenerate.. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R4_2 (FAILED): In BOTH the FedProx and FedAvg sweep loops the client_data construction uses `zip(train_partitions, train_partitions, test_partitions, test_partitions)` — the first two arguments are both train partitions, so `c_labels` is a tuple instead of an ndarray, causing `AttributeError: 'tuple' object has no attribute 'shape'` in client.py. Fix: unpack train partitions as `(c_data, c_labels)` and test partitions as `(t_c_data, t_c_labels)` inside the loop. The correct pattern is: `for (c_data, c_labels), (t_c_data, t_c_labels) in zip(train_partitions, test_partitions):` followed by `client_data.append({'data': c_data, 'labels': c_labels, 'test_data': t_c_data, 'test_labels': t_c_labels})`. Apply this fix identically in both the FedProx and FedAvg sweep blocks.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`mu` = 0.01, 0.5; `alpha` = 1.0; `straggler` = 0.0, 0.2, 0.5; `smoke_alpha` = 0.1, 0.5, 10.0; `smoke_mu` = 0.0, 0.1, 1.0; `smoke_straggler` = 0.0, 0.2, 0.5). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R5_1 (FAILED): The harness expects results.csv to contain rows with setting containing EVERY level from parameters.py, including smoke levels. Add TWO extra sweeps after existing ones: (1) FedProx sweep over SMOKE_ALPHA_LEVELS × SMOKE_STRAGGLER_LEVELS × SMOKE_MU_LEVELS, setting format 'alpha=0.1;mu=0.0;smoke_mu=0.0;straggler_fraction=0.0' with keys alpha, mu, smoke_mu, straggler_fraction sorted by key; (2) FedAvg sweep over SMOKE_ALPHA_LEVELS × SMOKE_STRAGGLER_LEVELS with mu=0.0, setting format 'alpha=0.1;smoke_alpha=0.1;straggler_fraction=0.0'. Use seed=0, n_seeds=N_SEEDS for both sweeps. Also add the corresponding aggregate rows (empty setting) for these extra data points. Previous attempts only produced full-level rows and missed all smoke-level entries.\n\nThe last verification of this file reported (all of it must be fixed):\n- The experiment did not measure every planned level (`mu` = 0.01, 0.5; `alpha` = 1.0; `straggler` = 0.0, 0.2, 0.5; `smoke_alpha` = 0.1, 0.5, 10.0; `smoke_mu` = 0.0, 0.1, 1.0; `smoke_straggler` = 0.0, 0.2, 0.5). Each level of a factor in the parameters module gets its rows in results.csv with `setting` = `name=level`; run the experiment over all of them."
+    },
+    {
+      "kind": "pdf",
+      "detail": "PDF compilation failed. The LaTeX error 'Missing $ inserted' is in thesis.md#ch2 (Chapter 2), at the text that compiles to: «W środowiskach federacyjnych dane na klientach rzadko tworzą jednorodny, losowy podział populacji — w praktyce rozkłady etykiet i cech różnią się istotnie między urządzeniami. Niekjednorodność statyst». Fix that passage of the chapter: write Markdown and math only; no preamble or front-matter commands (abstract, language switches, \\documentclass, \\usepackage, \\title).\n! Missing $ inserted.\n<inserted text> \n                $\nl.112 ...asy lub skrajnie ich proporcje. Przy α\\to\n                                                  $\\infty$ podział dąży do i...\nOutput written on thesis.xdv (2 pages, 104836 bytes)."
+    }
+  ]
+}
