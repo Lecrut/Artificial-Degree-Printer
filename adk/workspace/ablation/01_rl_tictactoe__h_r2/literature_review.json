@@ -1,0 +1,150 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "Revisiting Regularized Policy Optimization for Stable and Efficient Reinforcement Learning in Two-Player Games",
+   "year": "2026",
+   "key": "ota2026revisiting",
+   "approach": "The paper addresses the problem that search-based RL methods (like AlphaZero) for two-player zero-sum board games require enormous computational resources, and asks whether a pure model-free RL algorithm can achieve stable and competitive learning without any look-ahead search. The method, called KLENT, formulates the game as an MDP with finite action space and terminal rewards (+1 win, -1 loss, 0 draw). It derives a policy update rule that combines reverse KL divergence regularization (to keep policy changes gradual and stabilize self-play against a shifting opponent) with entropy regularization (to maintain exploration and avoid premature convergence). The closed-form optimal policy is obtained analytically from the regularized objective: it is proportional to the exponential of (Q-value plus log-prior-policy) divided by temperature, plus an entropy-scaled additive term. A neural network parameterizes both the policy π_θ(a|s) and the action-value function Q_φ(s,a). Training alternates between a self-play phase (collecting on-policy episodes until a buffer is filled, computing λ-returns for all timesteps) and a fitting phase (updating the policy network to match the analytical optimal policy via cross-entropy loss, and updating the value network to predict λ-returns). The λ-return balances bias and variance for value learning targets. The agent never uses MCTS during training; the analytical policy update replaces the tree-search improvement step. The authors also provide th",
+   "evaluated_on": "Five medium-scale board games (Animal Shogi, Gardner Chess, 9×9 Go, Hex, Othello) from the Pgx library, plus a large-scale experiment on 19×19 Go. Baselines include search-based methods (AlphaZero, TRPO AlphaZero, Gumbel AlphaZero) and model-free methods (DQN, PPO). Performance is measured as win rate against anchored opponents with pretrained checkpoints, plotted against the number of simulator evaluations (a proxy for computational cost). A unified ResNet architecture with 6 residual blocks is used. Additionally, test-time MCTS matches are run with 800 rollouts. Ablation studies compare variants removing KL regularization, entropy regularization, or λ-returns. The number of independent repetitions per configuration is not clearly stated in the main text.",
+   "findings": [
+    {
+     "statement": "KLENT achieves approximately fourfold higher training efficiency than the strongest baseline (Gumbel AlphaZero) on average across five board games, reaching fifty percent win rate with far fewer simulator evaluations.",
+     "quote": "Gumbel AlphaZero required 300 million simulator evaluations to reach an average win rate of 50%, whereas KLENT required only 75 million, representing a fourfold efficiency gain"
+    },
+    {
+     "statement": "The advantage of KLENT over search-based methods is most pronounced in environments with large branching factors, where MCTS evaluation budgets grow, while performance is competitive in low-branching-factor games.",
+     "quote": "in 9x9 Go and Hex, where the factors are 42.3 and 90.6, KLENT shows a clearer advantage. This is consistent with the intuition that larger branching factors increase MCTS simulator-evaluation budgets, whereas KLENT avoids look-ahead search"
+    },
+    {
+     "statement": "The ablation study shows that all three components—reverse KL regularization, entropy regularization, and λ-returns—are necessary; removing any one degrades performance across environments.",
+     "quote": "The results demonstrate the importance of all three techniques for consistently achieving high efficiency in the five environments"
+    },
+    {
+     "statement": "KLENT also achieves strong results when equipped with test-time MCTS, attaining the highest average win rate among all methods in that setting.",
+     "quote": "The results in Table 2 show that KLENT attains high win rates in average even when equipped with test-time MCTS"
+    },
+    {
+     "statement": "In the large-scale 19×19 Go experiment, KLENT maintains competitive learning efficiency compared to AlphaZero despite the much larger state space.",
+     "quote": "We can observe that even in 19x19 Go, KLENT achieves competitive learning compared to AlphaZero"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper only evaluates training efficiency, not asymptotic performance with unlimited compute, so it cannot claim superiority over search-based methods given sufficient resources.",
+     "quote": "While we have shown that KLENT can achieve efficient learning, this does not necessarily mean that it achieves superior asymptotic performance when unlimited computational resources are given",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The experiments are conducted on board games with deep neural networks and self-play; the applicability to simple tabular settings or learning against a fixed random opponent, which is directly relevant to the thesis topic, is not examined.",
+     "quote": "we derive a practical model-free reinforcement learning algorithm based on the regularized policy optimization. We validate the training efficiency of our algorithm through comprehensive experiments on five board games",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The number of independent repetitions and standard deviations for the main learning curves are not explicitly reported in the text, making it difficult to assess statistical reliability of the efficiency claims.",
+     "quote": "We measured the win rates of each agent against anchored opponents with pretrained checkpoints from",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "Reasoning or Pattern Exploitation? Mechanistic Insights from RL-Trained Language Models",
+   "year": "2026",
+   "key": "nagar2026reasoning",
+   "approach": "The paper investigates whether reinforcement learning (RL) training of small language models develops genuine reasoning or superficial pattern exploitation, using Tic-Tac-Toe as a fully analyzable testbed. Three instruction-tuned LLMs (Qwen2.5 0.5B/1.5B, Llama3.2 1B) are post-trained with GRPO on two objectives: predicting legal moves and predicting optimal (minimax-best) moves. States are generated via exhaustive depth-first traversal of all legal Tic-Tac-Toe positions, with two dataset splits (random 80/10/10 and canonical symmetry-controlled). At each training checkpoint (every 300 steps up to 2240), sparse autoencoders (SAEs) trained on a generic corpus are applied to the model's internal activations (resid_post) at selected layers. Board representations are projected via PCA and t-SNE and labeled along seven hypotheses spanning prompt-level features (turn identity, game progression) and high-level abstractions (strategic situation, symmetry class, legality, best-move correctness, line purity). Statistical tests (ANOVA F-statistics, Cramér's V, chi-squared) quantify how cleanly each hypothesis organizes the representation. Causal interventions via activation patching test which layers carry the decision signal. Quantitative evaluation includes robustness tests with ASCII board formats and random symbol substitution.",
+   "evaluated_on": "Exhaustively enumerated Tic-Tac-Toe states (5,478 legal states plus 5,000 illegal states for OOD testing), two data splits (random and symmetry-canonical). Three models tested: Qwen2.5-0.5B, Qwen2.5-1.5B, Llama3.2-1B. Baselines: off-the-shelf (untrained) models and attempted SFT (which failed). Metrics: accuracy on legal/best-move prediction under four input modalities (NL, NL+symbol swap, ASCII, ASCII+swap), AUC from linear probes on raw activations, F-statistics from ANOVA on t-SNE axes, Cramér's V, permutation tests. No explicit repetition count with variance reported for quantitative results.",
+   "findings": [
+    {
+     "statement": "GRPO training dramatically improves quantitative performance over untrained baselines, reaching high accuracy on legal-move prediction and moderate accuracy on best-move prediction in the best-performing model.",
+     "quote": "Across three models, two objectives, two splits and four input modalities, GRPO improves performance over off-the-shelf and SFT baselines, most on natural-language prompts"
+    },
+    {
+     "statement": "Mechanistic analysis shows that RL training primarily amplifies reliance on prompt-level features (whose turn it is, game progression) rather than developing higher-order strategic abstractions like forks, symmetries, or forced wins.",
+     "quote": "models primarily adapt to rely more heavily on information already explicit in the prompt, such as whose turn it is, game progression and board occupancy"
+    },
+    {
+     "statement": "The main representational reorganization occurs in middle layers, where the game-progression axis strengthens substantially while the turn-identity axis weakens, with turn structure re-emerging in late layers for output decoding.",
+     "quote": "We see that H1 turn representation decreases 17× and H2 progression representation increases 8.5× over GRPO training, while H3 and H4 stay at noise level"
+    },
+    {
+     "statement": "Causal activation patching experiments locate the decision-making for move prediction in late layers rather than mid layers, showing that mid-layer reorganization does not directly drive the output.",
+     "quote": "overwriting the residual stream at the answer position with the paired board’s activations flips the prediction to the paired optimum in 66 of 100 pairs at layer 25"
+    },
+    {
+     "statement": "The models fail to develop symmetry-aware abstractions, performing at nearly the same level whether symmetric variants of test boards were seen during training or not.",
+     "quote": "we measure this directly and find the models pick corresponding moves on symmetry-related boards barely half the time"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The study is limited to very small models (0.5–1.5B parameters) and one RL algorithm (GRPO) on one solvable domain, so generalization of conclusions to larger models, other RL methods, or harder reasoning tasks is not established.",
+     "quote": "Our findings are specific to 0.5–1.5B-parameter instruction-tuned models post-trained with GRPO on Tic-Tac-Toe",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The hypothesis set (H1–H7) was pre-specified by the researchers from the game structure, so any abstraction the model develops that falls outside this set would not be detected, meaning negative results are incomplete.",
+     "quote": "An abstraction the model does represent that falls outside this set is not tested for, so our negative results are statements about these seven hypotheses rather than about every abstraction the task allows",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper does not report variance across multiple training seeds or repeated runs for the quantitative results, making it unclear whether the reported accuracies are stable or subject to high variance.",
+     "quote": "varying data composition and initialisation rather than the training seed",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The SFT baseline failed entirely (models repeated prompts rather than learning), so the comparison to supervised learning provides no informative signal about when RL helps over simpler training approaches.",
+     "quote": "Supervised fine-tuning (SFT) was attempted as a baseline but failed, with models repeating the input prompt rather than learning valid continuations",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Wpływ parametrów Q-Learningu (α, γ, ε) na skuteczność uczenia gry w kółko i krzyżyk",
+   "builds_on": "none: żadna z prac nie implementuje tabelarycznego Q-Learningu; baseline to klasyczny losowy gracz (uniform random policy)",
+   "gap": "ota2026revisiting formuluje uczenie w grach dwuosobowych jako MDP z terminalnymi nagrodami i pokazuje, że regularizacja polityki (KL, entropia) znacząco wpływa na stabilność i efektywność uczenia, ale badania prowadzone są wyłącznie na głębokich sieciach neuralnych w skomplikowanych grach planszowyc",
+   "proposal": "Zaimplementować grę kółko i krzyżyk jako środowisko Gymnasium oraz agenta tabelarycznego Q-Learningu uczącego się przeciwko losowemu przeciwnikowi. Przeprowadzić eksperyment porównawczy: wieloczynnikowa analiza wpływu learning rate α ∈ {0.01, 0.1, 0.5}, γ ∈ {0.9, 0.95, 0.99} i strategii eksploracji ",
+   "hypothesis": "Istnieje wąskie pasmo optymalnych wartości α (ok. 0.1–0.5) i wysokiego γ (≥ 0.95), przy których agent osiąga ≥ 90% wygranych/remisów against random w ≤ 5000 epizodów; wartości skrajne (α<0.05 lub γ<0.9) znacznie spowalniają lub uniemożliwiają naukę.",
+   "metric": "Średni win rate vs random opponent (wygrana=1, remis=0.5, przegrana=0) mierzony w oknie 100 gier po zakończonym treningu, oraz liczba epizodów potrzebnych do osiągnięcia progu 0.8 win rate (learning speed)"
+  },
+  {
+   "title": "Porównanie strategii eksploracji w Q-Learningu: ε-greedy vs. softmax Boltzmann vs. optimistic initialization",
+   "builds_on": "none: żadna praca nie implementuje tabelarycznego Q-Learningu w tej grze; baseline to standardowy ε-greedy Q-Learning",
+   "gap": "ota2026revisiting wykazuje, że entropia polityki (regularizacja) jest kluczowym elementem stabilnego uczenia w grach dwuosobowych, a jej usunięcie degraduje wyniki (ablation study). W tabelarycznym Q-Learningu analogiczną rolę odgrywa strategia eksploracji. nagar2026reasoning nie bada wpływu strateg",
+   "proposal": "Zaimplementować cztery warianty eksploracji w tabelarycznym Q-Learningu: (1) ε-greedy z ε=0.1 (baseline), (2) Boltzmann/softmax exploration z temperature T ∈ {0.5, 1.0, 2.0}, (3) optimistic initialization (Q₀=5 dla wszystkich stanów), (4) hybryda optimistic init + ε-greedy. porównać je pod względem ",
+   "hypothesis": "Optimistic initialization przyspieszy uczenie (mniej epizodów do progu 0.8 win rate) w porównaniu z czystym ε-greedy; Boltzmann z niską temperaturą da porównywalną finalną skuteczność ale wolniejszy wstęp.",
+   "metric": "Liczba epizodów potrzebnych do osiągnięcia 0.8 win rate (learning speed) oraz finalny win rate vs random po pełnym treningu (10000 epizodów), uśrednione ≥20 powtórkami"
+  },
+  {
+   "title": "Analiza zbieżności Q-Learningu: stabilność uczenia i wpływ wielkości budżetu treningowego na jakość polityki",
+   "builds_on": "none: żadna praca nie conducted tej analizy w kontekście tabelarycznym; baseline to standardowy ε-greedy Q-Learning z α=0.1, γ=0.95",
+   "gap": "ota2026revisiting nie raportuje wariancji między powtórkami (weakness), co utrudnia ocenę stabilności uczenia. nagar2026reasoning również nie podaje odchyleń standardowych. W odniesieniu do prostego Q-Learningu tabelarycznego nie ma prac analizujących, jak budżet treningowy (liczba epizodów) wpływa ",
+   "proposal": "Przeprowadzić dogłębną analizę zbieżności Q-Learningu: (1) 30 niezależnych uruchomień z różnymi ziarnami, (2) nagrywanie win rate co 50 epizodów przez 20000 epizodów, (3) obliczenie przedziału ufności 95% dla średniej learning curve, (4) analiza stabilności — jak szybko wariancja między uruchomienia",
+   "hypothesis": "Polityka Q-Learningu zbiega do ≥95% optymalności (zgodność z minimax) w ciągu ≤5000 epizodów; po 10000 epizodach odchylenie standardowe win rate między uruchomieniami spada poniżej 5%; budżet 10000 epizodów jest wystarczający i efektywny.",
+   "metric": "Procent zgodności ruchów agenta z optymalną polityką minimax (na wszystkich dostępnych stanach) oraz odchylenie standardowe win rate między 30 uruchomieniami w oknach 1000 epizodów"
+  }
+ ],
+ "direction": {
+  "title": "Wpływ parametrów Q-Learningu (α, γ, ε) na skuteczność uczenia gry w kółko i krzyżyk",
+  "builds_on": "none: żadna z prac nie implementuje tabelarycznego Q-Learningu; baseline to klasyczny losowy gracz (uniform random policy)",
+  "gap": "ota2026revisiting formuluje uczenie w grach dwuosobowych jako MDP z terminalnymi nagrodami i pokazuje, że regularizacja polityki (KL, entropia) znacząco wpływa na stabilność i efektywność uczenia, ale badania prowadzone są wyłącznie na głębokich sieciach neuralnych w skomplikowanych grach planszowyc",
+  "proposal": "Zaimplementować grę kółko i krzyżyk jako środowisko Gymnasium oraz agenta tabelarycznego Q-Learningu uczącego się przeciwko losowemu przeciwnikowi. Przeprowadzić eksperyment porównawczy: wieloczynnikowa analiza wpływu learning rate α ∈ {0.01, 0.1, 0.5}, γ ∈ {0.9, 0.95, 0.99} i strategii eksploracji ",
+  "hypothesis": "Istnieje wąskie pasmo optymalnych wartości α (ok. 0.1–0.5) i wysokiego γ (≥ 0.95), przy których agent osiąga ≥ 90% wygranych/remisów against random w ≤ 5000 epizodów; wartości skrajne (α<0.05 lub γ<0.9) znacznie spowalniają lub uniemożliwiają naukę.",
+  "metric": "Średni win rate vs random opponent (wygrana=1, remis=0.5, przegrana=0) mierzony w oknie 100 gier po zakończonym treningu, oraz liczba epizodów potrzebnych do osiągnięcia progu 0.8 win rate (learning speed)"
+ },
+ "disagreements": []
+}

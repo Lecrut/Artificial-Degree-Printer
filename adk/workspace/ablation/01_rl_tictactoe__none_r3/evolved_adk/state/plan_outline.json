@@ -1,0 +1,277 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Central repository of every research parameter, exploration schedule type constant, factor levels, smoke overrides and display labels used across the project.",
+      "depends_on": [],
+      "provides": [
+        "EPSILON_START",
+        "EPSILON_MIN",
+        "EPSILON_DECAY_RATE",
+        "ALPHA",
+        "GAMMA",
+        "TRAINING_EPISODES",
+        "EVALUATION_EPISODES",
+        "N_REPETITIONS",
+        "RANDOM_SEEDS",
+        "EPSILON_SCHEDULE_TYPES",
+        "EPSILON_SCHEDULE_LEVELS",
+        "EPSILON_VALUE_LEVELS",
+        "SMOKE_TRAINING_EPISODES",
+        "SMOKE_EVALUATION_EPISODES",
+        "SMOKE_N_REPETITIONS",
+        "SMOKE_RANDOM_SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "tic_tac_toe_env.py",
+      "purpose": "Implementation of the tic-tac-toe game environment as a finite Markov Decision Process with state encoding, legal move computation, step logic and terminal-state detection with rewards.",
+      "depends_on": [],
+      "provides": [
+        "TicTacToeEnv",
+        "TicTacToeEnv.reset() -> tuple",
+        "TicTacToeEnv.step(action) -> tuple",
+        "TicTacToeEnv.get_legal_actions() -> list",
+        "TicTacToeEnv.encode_state(state) -> int",
+        "TicTacToeEnv.num_states() -> int",
+        "TicTacToeEnv.num_actions() -> int"
+      ]
+    },
+    {
+      "file": "q_learning_agent.py",
+      "purpose": "Tabular Q-Learning agent with configurable epsilon-greedy exploration schedule (constant or time-decaying), Q-table management and action selection.",
+      "depends_on": [
+        "tic_tac_toe_env.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "QLearningAgent",
+        "QLearningAgent.__init__(env, alpha, gamma, epsilon_schedule, epsilon_start, epsilon_min, epsilon_decay, total_episodes, rng)",
+        "QLearningAgent.select_action(state) -> int",
+        "QLearningAgent.update(state, action, reward, next_state, done) -> None",
+        "QLearningAgent.reset_episode(total_episodes) -> None",
+        "QLearningAgent.get_greedy_policy() -> dict"
+      ]
+    },
+    {
+      "file": "random_agent.py",
+      "purpose": "Baseline agent that selects uniformly at random among legal moves, serving as both the training opponent and the evaluation baseline.",
+      "depends_on": [
+        "tic_tac_toe_env.py"
+      ],
+      "provides": [
+        "RandomAgent",
+        "RandomAgent.__init__(env, rng) -> None",
+        "RandomAgent.select_action(state) -> int"
+      ]
+    },
+    {
+      "file": "trainer.py",
+      "purpose": "Training loop that pits the Q-Learning agent against the random opponent for a specified number of episodes and manages epsilon schedule updates per episode.",
+      "depends_on": [
+        "tic_tac_toe_env.py",
+        "q_learning_agent.py",
+        "random_agent.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "train_agent(env, agent, opponent, num_episodes, rng) -> QLearningAgent",
+        "record_training_progress(agent, opponent, env, num_episodes, checkpoint_interval, rng) -> list"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Evaluation module that runs the trained Q-Learning agent against a random opponent for a large number of episodes and computes win rate, draw rate, loss rate with confidence intervals.",
+      "depends_on": [
+        "tic_tac_toe_env.py",
+        "q_learning_agent.py",
+        "random_agent.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "evaluate_agent(env, agent, opponent, num_episodes, rng) -> dict",
+        "compute_confidence_interval(results, confidence_level) -> tuple"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Experiment entrypoint that sweeps over all epsilon schedule configurations and repetitions, trains and evaluates agents, aggregates results and writes results.csv with method names matching the hypothesis declaration exactly.",
+      "depends_on": [
+        "parameters.py",
+        "tic_tac_toe_env.py",
+        "q_learning_agent.py",
+        "random_agent.py",
+        "trainer.py",
+        "evaluator.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and produces all thesis figures including win rate comparison charts, learning curves, and confidence interval visualizations.",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Tabelaryczna optymalizacja polityki Q-Learning w skończonych środowiskach gry w kółko i krzyżyk",
+    "thesis_statement": "Agent uczący się metodą tabelarycznego Q-Learningu z dynamicznie malejącym rozkładem epsilon-greedy osiągnie istotnie wyższy odsetek wygranych przeciwko losowemu przeciwnikowi niż agent ze stałym epsilon-greedy, przy kryterium sukcesu różnienia co najmniej 5 punktów procentowych przy 95-procentowym przedziale ufności.",
+    "baseline_comparison": "Agent Q-Learning ze stałym rozkładem epsilon-greedy (stałe wartości epsilon) trenowany w tych samych warunkach i ewaluowany przeciwko temu samemu losowemu przeciwnikowi.",
+    "baseline_source": "wang2018monte",
+    "parameters": "parameters.py",
+    "metrics": [
+      "win_rate",
+      "draw_rate",
+      "loss_rate",
+      "training_win_rate"
+    ],
+    "hypothesis": {
+      "method": "q_learning_decaying_epsilon",
+      "baseline": "q_learning_fixed_epsilon",
+      "metric": "win_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Prezentacja problemu uczenia ze wzmocnieniem w grach skończonych, sformułowanie tezy badawczej, celów pracy i zakresu tematycznego.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja badawcza",
+            "focus": "Znaczenie uczenia ze wzmocnieniem we współczesnej informatyce, rola gier jako środowisk testowych algorytmów RL, motivacja wyborem gry w kółko i krzyżyk jako prostego, ale nietrywialnego środowiska."
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie tezy o przewadze dynamicznie malejącego epsilon nad stałym, definicja kryterium sukcesu i metryk oceny, wskazanie granic badania."
+          },
+          {
+            "title": "Zakres i struktura pracy",
+            "focus": "Przegląd rozdziałów pracy, metodologia postępowania experimentalnego, narzędzia implementacyjne i powtarzalność wyników."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Podstawy uczenia ze wzmocnieniem",
+        "focus": "Fundamentalne pojęcia uczenia ze wzmocnieniem niezbędne do zrozumienia zastosowanej metody: Markowowskie procesy decyzyjne, funkcje nagrody, polityki i algorytm Q-Learningu.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Markowowskie procesy decyzyjne",
+            "focus": "Definicja MDP, stan, akcja, funkcja przejścia, dyskontowanie, równanie Bellmana, formalizm środowiska gry w kółko i krzyżyk jako MDP."
+          },
+          {
+            "title": "Uczenie ze wzmocnieniem — podstawowe pojęcia",
+            "focus": "Agent, środowisko, polityka, exploracja a eksploatacja, kompromis explorer-exploiter, rola strategii epsilon-greedy."
+          },
+          {
+            "title": "Tabelaryczny algorytm Q-Learning",
+            "focus": "Algorytm Q-Learningu, aktualizacja Q-valuów, zbieżność w skończonych przestrzeniach stanów, interpretacja macierzy Q i wyprowadzanie polityki."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Przegląd literatury",
+        "focus": "Analiza istniejących badań nad zastosowaniem Q-Learningu w grach planszowych, szczególnie w kółko i krzyżyk, z naciskiem na strategie eksploracji i wyniki zbieżności.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Q-Learning w grach planszowych",
+            "focus": "Wyniki Jamieson2022 nt. treningu Q-Learningu w Tic-Tac-Toe przeciwko różnym przeciwnikom, problemy z brakiem zbieżności przy losowym przeciwniku i sugestie użycia Min-Max."
+          },
+          {
+            "title": "Wpływ strategii eksploracji na zbieżność Q-Learningu",
+            "focus": "Wyniki Wang2018monte i Wang2018assessing o przewadze dynamicznie malejącego epsilon nad stałym, różnice 4-7 p.p., analiza schematów zaniku epsilon i wnioskowanie dla tej pracy."
+          },
+          {
+            "title": "Luka badawcza i kierunek niniejszej pracy",
+            "focus": "Brak systematycznego porównania rozkładów epsilon z wieloma ziarnami i przedziałami ufności w literaturze, propozycja ścisłego badania tego wpływu."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Metodyka badań",
+        "focus": "Opis implementacji środowiska gry, agentów Q-Learning i losowego, procedury treningowej i ewaluacyjnej oraz protokołu eksperymentalnego z parametrami.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Model środowiska gry w kółko i krzyżyk",
+            "focus": "Implementacja planszy, kodowanie stanów, generowanie legalnych ruchów, detekcja stanów końcowych, system nagród (+1 wygrana, 0 remis, -1 przegrana)."
+          },
+          {
+            "title": "Architektura agenta Q-Learning",
+            "focus": "Tabelaryczna reprezentacja Q, aktualizacja Q-valuów regułą Bellmana, strategia epsilon-greedy z parametrami alpha i gamma, implementacja schedule'ów epsilon (stały, liniowo malejący, wykładniczo malejący)."
+          },
+          {
+            "title": "Agent losowy jako rozwiązanie bazowe i przeciwnik treningowy",
+            "focus": "Implementacja losowego przeciwnika, jego rola w treningu i ewaluacji, uzasadnienie wyboru jako baseline."
+          },
+          {
+            "title": "Protokół eksperymentalny",
+            "focus": "Schemat eksperymentu: warunku (typ rozkładu epsilon), powtórzeń z różnymi ziarnami, procedury treningowe i ewaluacyjne, obliczanie metryk i przedziałów ufności, budżet obliczeniowy. Parametry eksperymentu zdefiniowane w module parameters.py: EVALUATION_EPISODES (liczba epizodów ewaluacyjnych produkcyjnych), SMOKE_EVALUATION_EPISODES (liczba epizodów ewaluacyjnych w trybie smoke), RANDOM_SEEDS (lista ziaren dla powtórzeń produkcyjnych), SMOKE_RANDOM_SEEDS (lista ziaren dla trybu smoke)."
+          },
+          {
+            "title": "Narzędzia implementacyjne i zapewnienie powtarzalności",
+            "focus": "Wykorzystane biblioteki Python, zarządzanie ziarnami losowości, struktura modułowa kodu i testy jednostkowe."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wyniki eksperymentalne",
+        "focus": "Prezentacja i analiza wyników eksperymentu: porównanie rozkładów epsilon, zbieżność treningowa, statystyczna istotność różnic i interpretacja wykresów.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki odsetka wygranych po treningu",
+            "focus": "Tabela i wykresy porównujące odsetek wygranych, remisów i przegranych dla każdego wariantu epsilon, przedziały ufności 95%, testy statystyczne istotności różnic."
+          },
+          {
+            "title": "Analiza zbieżności treningowej",
+            "focus": "Wykresy kursu uczenia (training win rate w kolejnych epizodach), tempo zbieżności dla różnych rozkładów epsilon, analiza wpływu długości treningu."
+          },
+          {
+            "title": "Porównanie rozkładów epsilon",
+            "focus": "Bezpośrednie porównanie stałego vs. dynamicznie malejącego epsilon, weryfikacja tezy badawczej, analiza różnic między rozkładem liniowym i wykładniczym."
+          },
+          {
+            "title": "Weryfikacja hipotezy badawczej",
+            "focus": "Zestawienie wyników z sformułowaną hipotezą, ocena czy kryterium sukcesu zostało spełnione, odniesienie do wyników literatury (Wang2018)."
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "title": "Wnioski",
+        "focus": "Podsumowanie osiągnięć, weryfikacja tezy, ograniczenia badań i kierunki dalszych prac.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie wyników i weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badawcze, stopień potwierdzenia tezy o przewadze dynamicznego epsilon, znaczenie praktyczne wyników."
+          },
+          {
+            "title": "Ograniczenia badań",
+            "focus": "Ograniczenie do jednej gry, brak testów przeciwko silniejszym przeciwnikom, rozmiar przestrzeni stanów, jednorodne nagrody, ograniczenia tabelarycznego podejścia."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Propozycje rozszerzeń: testowanie na większych grach, porównanie z Min-Max i MCTS, funkcje aproksymacji, wieloagentowe scenariusze, badanie wpływu funkcji nagrody."
+          }
+        ]
+      }
+    ]
+  }
+}
