@@ -1,0 +1,468 @@
+{
+  "failed": [
+    "core.py",
+    "thesis.md#ch2",
+    "thesis.md#ch2.1",
+    "thesis.md#ch2.2",
+    "thesis.md#ch2.3",
+    "thesis.md#ch2.4",
+    "thesis.md#ch4",
+    "thesis.md#ch4.1",
+    "thesis.md#ch4.2",
+    "thesis.md#ch4.3",
+    "weighted_astar.py"
+  ],
+  "files": {
+    "academic_blueprint.py": {
+      "file": "academic_blueprint.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py",
+        "figures.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 13,
+      "fingerprint": "b4fac2a091ca3384eeb7f06e509287e45fa3bcba2896b29a082b7803e700cb52",
+      "imports": [
+        "from pathlib import Path"
+      ],
+      "constants": [
+        "GRID_SIZE_LEVELS",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "N_SEEDS",
+        "N_REPEATS",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "RESULTS_PATH",
+        "FIGURE_DPI",
+        "SUBOPTIMALITY_THRESHOLD"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "weighted_astar.py": {
+      "file": "weighted_astar.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 13,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_astar.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): The weighted_astar function lacks a stale-entry g"
+      ],
+      "parses": true,
+      "lines": 74,
+      "fingerprint": "539f6f8b6189c3f8fd77ef26c9bb70a4a0fffdf8ea50478661a000eba48e6bd5",
+      "imports": [
+        "from heapq import heappush, heappop",
+        "import math"
+      ],
+      "constants": [
+        "STRAIGHT_COST",
+        "OBSTACLE_VALUE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "octile_distance",
+          "signature": "octile_distance(a: tuple[int, int], b: tuple[int, int]) -> float",
+          "docstring": "Compute the octile distance between two grid coordinates a and b.",
+          "calls": [
+            "abs",
+            "float",
+            "math.sqrt",
+            "max",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "weighted_astar",
+          "signature": "weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float, int]",
+          "docstring": "Run weighted A* search on an 8-connected grid from start to goal.",
+          "calls": [
+            "best_g.get",
+            "float",
+            "heappop",
+            "heappush",
+            "len",
+            "math.sqrt",
+            "octile_distance"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "octile_distance": "Takes two grid coordinates a and b as (row, col) integer tuples and returns the octile distance as a non-negative float. It computes dr = |a[0] - b[0]| and dc = |a[1] - b[1]|, then returns max(dr, dc) + (sqrt(2) - 1) * min(dr, dc), which is the standard octile heuristic for 8-connected grids with unit straight cost and sqrt(2) diagonal cost.",
+          "weighted_astar": "Takes an 8-connected grid (0=passable, 1=obstacle), a start cell, a goal cell, and a weight W >= 1.0, and returns a tuple (path_cost, expanded_nodes). It initializes a priority queue with the start node scored by f = W * h(start), then iterates: pops the lowest-f entry, recomputes f from best_g and skips stale entries (recomputation check), tests for goal, then relaxes all 8 neighbors by pushing n"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "weighted_astar: the stale-entry guard (recomputing _f_rec and comparing to _f popped from the heap) correctly skips stale entries, but it does so AFTER incrementing expanded_nodes, inflating the expanded-node count with entries that are never truly expanded.",
+          "weighted_astar: when start == goal the function returns expanded_nodes = 1, but no node was actually popped from the priority queue in that branch; the count convention (nodes popped vs. nodes visited) is inconsistent with the non-trivial path.",
+          "weighted_astar: the error report mentions a missing stale-entry g-value mechanism; the guard relies on best_g[current] which is always present for any node that was ever pushed, so it never raises KeyError, but callers that assume the function filters all stale nodes before counting may get incorrec"
+        ]
+      }
+    },
+    "experiment_runner.py": {
+      "file": "experiment_runner.py",
+      "kind": "entry",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "core.py": [
+          "generate_obstacle_grid",
+          "search_grid"
+        ],
+        "weighted_astar.py": [
+          "weighted_astar"
+        ],
+        "academic_blueprint.py": [
+          "DENSITY_LEVELS",
+          "GRID_SIZE_LEVELS",
+          "N_REPEATS",
+          "N_SEEDS",
+          "RESULTS_PATH",
+          "SMOKE_OVERRIDES",
+          "WEIGHT_LEVELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 82,
+      "fingerprint": "ca5570a2435731b1c5158eece9d80b831f6f7957a99dda5558a1b7a253f38c3d",
+      "imports": [
+        "import math",
+        "import os",
+        "import random",
+        "import pandas as pd",
+        "from core import generate_obstacle_grid, search_grid",
+        "from weighted_astar import weighted_astar",
+        "from academic_blueprint import GRID_SIZE_LEVELS, DENSITY_LEVELS, WEIGHT_LEVELS, N_REPEATS, N_SEEDS, SMOKE_OVERRIDES, RESULTS_PATH"
+      ],
+      "constants": [
+        "METHOD_DIJKSTRA",
+        "METHOD_WEIGHTED_ASTAR",
+        "METRIC_NODES_EXPANDED",
+        "METRIC_EXPANSION_RATIO",
+        "METRIC_PATH_COST_RATIO",
+        "METRIC_PATH_FOUND"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_pick_start_goal",
+          "signature": "_pick_start_goal(grid: list[list[int]], rng: random.Random) -> tuple[tuple[int, int], tuple[int, int]]",
+          "docstring": "Select a pair of distinct free (non-obstacle) cells from the grid to serve as start and goal positions. grid is a 2D list of integers where ",
+          "calls": [
+            "ValueError",
+            "all_free.append",
+            "len",
+            "preferred.append",
+            "range",
+            "rng.choice",
+            "rng.randrange",
+            "set"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Execute the full experimental sweep and write results.csv to the workspace root (RESULTS_PATH from academic_blueprint). At the start, the fu",
+          "calls": [
+            "_pick_start_goal",
+            "df.groupby",
+            "df.groupby(['method', 'metric'])['value'].agg",
+            "df.groupby(['method', 'metric'])['value'].agg(['mean', 'std'",
+            "float",
+            "generate_obstacle_grid",
+            "grouped['value'].agg",
+            "grouped['value'].agg(['mean', 'std', 'count']).reset_index",
+            "int",
+            "math.isinf",
+            "os.environ.get",
+            "pd.DataFrame"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_pick_start_goal": "Takes a 2D integer grid (0=free, 1=obstacle) and a seeded random.Random instance; returns a tuple of two distinct free cells chosen as start and goal. It first collects cells from the top row and right column (expected to be free by the grid generator) into a preferred list, then appends all remaining interior free cells not already in the preferred set, forming a combined pool. If the pool has fe",
+          "run_experiment": "Reads the EXPERIMENT_SMOKE environment variable to optionally reduce N_REPEATS and N_SEEDS, then iterates over every combination of GRID_SIZE_LEVELS × DENSITY_LEVELS × seeds, generating one grid per seed and sampling a start-goal pair per repeat. For each reachable Dijkstra solution it runs weighted A* for each weight and appends raw rows (method, metric, value, setting) for nodes_expanded, expans"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_experiment: The docstring says std_dev and n_runs should be 'empty string for aggregate rows', but the code computes actual mean/std/count for aggregate rows too—every row has numeric aggregates; the only difference is that the aggregate rows have an empty setting string.",
+          "run_experiment: When weighted A* finds no path (math.isinf(astar_cost)), path_found is recorded as 0.0 and path_cost_ratio as NaN, but the Dijkstra nodes_expanded row is still appended for that weight even though the A* failed; this is intentional per the docstring but means per-condition Dijkstra b",
+          "run_experiment: If all observations for a given (grid_size, density) pair are skipped (unreachable goal on every repeat), the resulting CSV will silently have no rows for that condition, which could mislead downstream analysis that expects a complete grid of conditions.",
+          "run_experiment: The expansion_ratio computation guards against division by zero via 'if expanded_dij > 0 else nan', but if Dijkstra expands zero nodes yet finds a finite path (start == goal), the ratio becomes NaN; the docstring does not mention this edge case."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "academic_blueprint.py": [
+          "FIGURE_DPI",
+          "LABELS",
+          "RESULTS_PATH",
+          "SUBOPTIMALITY_THRESHOLD"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 235,
+      "fingerprint": "fce1a958dcd33774e4ef56649a5d29a1dfc00c85d1081a80d9e78d2205e8c86b",
+      "imports": [
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "from pathlib import Path",
+        "from academic_blueprint import LABELS, RESULTS_PATH, FIGURE_DPI, SUBOPTIMALITY_THRESHOLD"
+      ],
+      "constants": [
+        "_FIG_DIR"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_parse_setting",
+          "signature": "_parse_setting(s: str) -> dict[str, str]",
+          "docstring": "Parse a semicolon-delimited setting string into a dict.",
+          "calls": [
+            "dict",
+            "isinstance",
+            "item.split",
+            "np.isnan",
+            "str",
+            "str(s).split"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_prepare_df",
+          "signature": "_prepare_df(df: pd.DataFrame) -> pd.DataFrame",
+          "docstring": "Expand the setting column into grid_size, density, weight columns.",
+          "calls": [
+            "d.get",
+            "df.copy",
+            "df['setting'].apply",
+            "settings.apply"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_expansion_vs_weight",
+          "signature": "_plot_expansion_vs_weight(df: pd.DataFrame, fig_dir: Path) -> None",
+          "docstring": "Create expansion ratio vs weight subplot figure.",
+          "calls": [
+            "LABELS.get",
+            "ax.errorbar",
+            "ax.plot",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "axes.flatten",
+            "axes_flat[idx].set_visible",
+            "df['setting'].astype",
+            "df[(df['metric'] == 'expansion_ratio') & (df['setting'].asty",
+            "enumerate",
+            "fig.savefig"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_cost_ratio_vs_weight",
+          "signature": "_plot_cost_ratio_vs_weight(df: pd.DataFrame, fig_dir: Path) -> None",
+          "docstring": "Create path cost ratio vs weight subplot figure with suboptimality threshold line.",
+          "calls": [
+            "LABELS.get",
+            "ax.axhline",
+            "ax.errorbar",
+            "ax.plot",
+            "ax.set_title",
+            "ax.set_xlabel",
+            "ax.set_ylabel",
+            "axes.flatten",
+            "axes_flat[idx].set_visible",
+            "df['setting'].astype",
+            "df[(df['metric'] == 'path_cost_ratio') & (df['setting'].asty",
+            "enumerate"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_plot_expansion_summary",
+          "signature": "_plot_expansion_summary(df: pd.DataFrame, fig_dir: Path) -> None",
+          "docstring": "Create a box-plot summary of expansion_ratio across weight levels.",
+          "calls": [
+            "LABELS.get",
+            "ax.boxplot",
+            "ax.legend",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "bp['boxes'][i].set_facecolor",
+            "data.append",
+            "df['setting'].astype",
+            "df[(df['metric'] == 'expansion_ratio') & (df['setting'].asty",
+            "enumerate",
+            "fig.savefig"
+          ],
+          "raises": []
+        },
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Read results.csv and produce all thesis figures into the figures/ directory.",
+          "calls": [
+            "FileNotFoundError",
+            "Path",
+            "_plot_cost_ratio_vs_weight",
+            "_plot_expansion_summary",
+            "_plot_expansion_vs_weight",
+            "_prepare_df",
+            "csv_path.exists",
+            "fig_dir.mkdir",
+            "pd.read_csv"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_parse_setting": "Takes a string `s` expected to be semicolon-delimited key=value pairs (e.g. 'grid_size=256;density=0.5;weight=10'). Returns an empty dict if `s` is None/empty or is a NaN float; otherwise returns a dict mapping each key to its string value by splitting on ';' then '='. Coerces non-string inputs via `str(s)` before splitting.",
+          "_prepare_df": "Takes a pandas DataFrame with an optional 'setting' column and returns a copy with three new columns: `grid_size`, `density`, `weight`. It applies `_parse_setting` to each row's setting string, then extracts the three keys; if the 'setting' column is absent, all three new columns are filled with empty strings.",
+          "_plot_expansion_vs_weight": "Takes a prepared DataFrame and a `Path` to the output directory, filters rows where metric is 'expansion_ratio', coerces grid_size/density/weight to numeric, and groups by (grid_size, density) into subplot panels (up to 3 columns). For each group it plots mean value vs weight with optional error bars from 'std_dev'. Saves the figure as 'expansion_ratio_vs_weight.png' at `FIGURE_DPI`; returns None ",
+          "_plot_cost_ratio_vs_weight": "Structurally identical to `_plot_expansion_vs_weight` but filters on metric 'path_cost_ratio' and additionally draws a horizontal dashed red line at `SUBOPTIMALITY_THRESHOLD` in each panel. Saves the figure as 'path_cost_ratio_vs_weight.png' at `FIGURE_DPI`; returns None silently if the filtered subset is empty.",
+          "_plot_expansion_summary": "Takes a prepared DataFrame and output directory, filters on metric 'expansion_ratio', then builds a single box-plot figure with one box per (method, weight) combination, color-coded by method using the Set2 colormap. Adds tick labels showing method name and weight level, and a legend per method. Saves as 'expansion_ratio_summary.png' at `FIGURE_DPI`; returns None if no valid data remains after fil",
+          "create_figures": "Orchestrator that reads the CSV at `RESULTS_PATH`, raises `FileNotFoundError` if it does not exist, prepares the dataframe via `_prepare_df`, creates a 'figures/' directory, then calls the three private plotting functions in sequence. Returns None."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_plot_expansion_vs_weight: When `has_std` is true, it calls both `ax.plot` and `ax.errorbar` on the same axes, producing duplicate overlapping lines/markers for the same data.",
+          "_plot_cost_ratio_vs_weight: Same dual-plot issue as _plot_expansion_vs_weight — `ax.plot` and `ax.errorbar` both render the means, creating visual duplication.",
+          "_plot_expansion_summary: Zero-valued entries are silently dropped (`vals[vals != 0]`), which may bias the box-plot distribution downward if true zero expansions are a valid outcome.",
+          "_plot_expansion_vs_weight: The `std` column from the pandas aggregation is computed but never used; the code reads from the separate 'std_dev' column instead, making the aggregation wasteful.",
+          "_plot_cost_ratio_vs_weight: The function is never called by `create_figures`'s companion in any pipeline stage visible here, yet `used_by` is empty — no downstream module imports or invokes these functions, so the figures may never be generated in the overall project flow."
+        ]
+      }
+    },
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 1,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): All 48 weighted_astar configurations with weight "
+      ],
+      "parses": true,
+      "lines": 49,
+      "fingerprint": "d9c7a13c1095d087af496b6ec19c1f9579a8bd252297d2d2e2311bcc72952ae5",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "A seeded size x size grid: 1 is an obstacle, 0 a free cell; the top row and the right column stay free.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Dijkstra search on the 8-connected grid (straight step 1, diagonal sqrt(2)): (path cost, expanded nodes),",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "math.sqrt",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Creates a seeded `size`×`size` grid of 0s and 1s using `random.Random(seed)`, where each cell is independently set to 1 (obstacle) with probability `density`. The top row (`grid[0][i]`) and the right column (`grid[i][size-1]`) are forced to 0 (free) afterward. Returns the list-of-lists grid.",
+          "search_grid": "Runs a lazy Dijkstra search on the 8-connected grid with unit straight cost and √2 diagonal cost, using a min-heap that allows stale entries to be re-pushed when a shorter path is found. It returns `(path_cost, expanded_nodes)` when the goal is reached, or `(float('inf'), expanded_nodes)` when the priority queue is exhausted without reaching the goal. Neighbor bounds are checked only against the g"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_obstacle_grid: The top row and right column are forced to 0 (free) but the bottom row and left column may be fully blocked, so callers that place start and goal in those edges may encounter unreachable configurations without warning.",
+          "generate_obstacle_grid: The grid is not guaranteed to have a feasible path from any start to any goal; the density parameter can produce fully enclosed regions, yet the function gives no indication of connectivity.",
+          "search_grid: No obstacle check is performed on the `start` or `goal` cells; if either cell contains 1 (obstacle) in the grid, the search will either silently skip it or fail to enter/exit the cell, producing a wrong cost or 'inf' return.",
+          "search_grid: The lazy-heap Dijkstra re-pushes a neighbor whenever a strictly shorter distance is found, which can cause the same node to be pushed many times, making the worst-case number of heap operations significantly larger than the number of nodes.",
+          "search_grid: Boundary checks use `0 <= nr < n` and `0 <= nc < n` for both dimensions, which is correct only for square grids; a non-square grid (different row/column counts) would cause index errors or skipped cells."
+        ]
+      }
+    }
+  }
+}

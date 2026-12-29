@@ -1,0 +1,209 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Hold every research parameter for the experiment: grid sizes, densities, heuristic weights, repetitions, seeds, metric labels, and smoke overrides.",
+      "depends_on": [],
+      "provides": [
+        "GRID_SIZES_LEVELS = [50, 100, 200]",
+        "DENSITY_LEVELS = [0.1, 0.3, 0.5]",
+        "WEIGHT_LEVELS = [1.0, 1.5, 2.0, 5.0]",
+        "NUM_REPETITIONS = 10",
+        "SEED_BASE = 42",
+        "SEED_MULTIPLIER = 100",
+        "SMOKE_OVERRIDES = {'NUM_REPETITIONS': 2, 'SEED_BASE': 42}",
+        "LABELS = dict for human-readable metric and method names"
+      ]
+    },
+    {
+      "file": "grid_utils.py",
+      "purpose": "Provide grid generation wrappers, validity checks, and a Dijkstra baseline wrapper that build on the existing core module and expose the baseline's expanded-node count.",
+      "depends_on": [
+        "core.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_grid(size, density, seed) -> grid",
+        "pick_start_goal(grid) -> (tuple, tuple)",
+        "validate_path(grid, path) -> bool",
+        "run_dijkstra_baseline(grid, start, goal) -> (path, cost, expansions)"
+      ]
+    },
+    {
+      "file": "octile_heuristic.py",
+      "purpose": "Compute the admissible octile distance heuristic h(n) = max(dx,dy) + (sqrt(2)-1)*min(dx,dy) between two grid positions.",
+      "depends_on": [],
+      "provides": [
+        "octile_distance(a, b) -> float",
+        "is_admissible() -> bool"
+      ]
+    },
+    {
+      "file": "weighted_astar.py",
+      "purpose": "Implement Weighted A* on an 8-connected grid with configurable weight W and octile heuristic, returning path cost and expanded node count.",
+      "depends_on": [
+        "octile_heuristic.py",
+        "grid_utils.py"
+      ],
+      "provides": [
+        "weighted_astar(grid, start, goal, weight) -> (path, cost, expansions)"
+      ]
+    },
+    {
+      "file": "experiment_runner.py",
+      "purpose": "Orchestrate the full experiment: iterate over all factor combinations (size × density × weight × seed), skip unreachable goal pairs (where either method returns cost == inf), run Dijkstra (via grid_utils.run_dijkstra_baseline) and Weighted A*, compute metrics (expansion_count, cost_ratio, optimal_found, path_length) symmetrically for both methods — Dijkstra's cost_ratio and optimal_found are always 1.0 by definition — and write results.csv with tidy rows method,metric,value,std_dev,n_runs,setting.",
+      "depends_on": [
+        "parameters.py",
+        "grid_utils.py",
+        "weighted_astar.py",
+        "core.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv and produce all thesis figures: expansion count by weight/density, cost ratio by weight, optimal-found ratio, and combined trade-off plots.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment_runner.py:run_experiment",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+    "thesis_statement": "Ważony algorytm A* z heurystyką oktylową rozwija istotnie mniej węzłów niż algorytm Dijkstry na siatkach o różnej gęstości i rozmiarze, przy jednoczesnym zachowaniu akceptowalnego kosztu ścieżki (cost ratio ≤ 1.05 dla wag ≤ 2.0). Kryterium sukcesu: średni reduction w liczbie rozwinięć ≥ 20% przy cost ratio ≤ 1.05.",
+    "baseline_comparison": "Istniejąca implementacja Dijkstry (core.search_grid) na tych samych siatkach i para met (start, goal); porównanie liczby rozwiniętych węzłów oraz kosztu znalezionej ścieżki względem optymalnej.",
+    "baseline_source": "none: the author's project already contains the Dijkstra baseline on 8-connected grids; the proposal extends it with Weighted A*, making the baseline the existing code rather than a paper's reimplemented method.",
+    "parameters": "parameters.py",
+    "metrics": [
+      "expansion_count",
+      "cost_ratio",
+      "optimal_found",
+      "path_length"
+    ],
+    "hypothesis": {
+      "method": "weighted_astar",
+      "baseline": "dijkstra",
+      "metric": "expansion_count",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem wyszukiwania ścieżek na siatkach, cel artykułu, teza i zakres badań",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie efektywnego wyszukiwania ścieżek w robotyce i grach, problema skalowania algorytmów na dużych siatkach"
+          },
+          {
+            "title": "Cel, teza i zakres badań",
+            "focus": "Formułacja tezy o przewadze ważonego A* nad Dijkstrą pod względem liczby rozwinięć, kryterium sukcesu, ograniczenia zakresu"
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd rozdziałów artykułu i logicznych zależności między nimi"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Algorytmy Dijkstry i A*, dopuszczalność heurystyk, ważony A* w literaturze przedmiotu, systemy uczenia heurystyk",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytm Dijkstry i wyszukiwanie heurystyczne A*",
+            "focus": "Podstawy algorytmów, złożoność, różnice między Dijkstrą a A*, pojęcie heurystyki dopuszczalnej i spójnej"
+          },
+          {
+            "title": "Ważony algorytm A* i istniejące wyniki",
+            "focus": "Wada ważonego A*, wyniki Holte2019error, porównania z metodami uczącymi się (UPath, TransPath), luka badawcza dla siatek oktylowych"
+          },
+          {
+            "title": "Metryki oceny efektywności wyszukiwania ścieżek",
+            "focus": "Definicja metryk: liczba rozwinięć (expansion count), cost ratio, optimal-found ratio, path length; uzasadnienie wyboru tych metryk w literaturze"
+          },
+          {
+            "title": "Systemy uczenia heurystyk",
+            "focus": "Przegląd metod uczących się heurystyk (TransPath, UPath, SLOPE, Neural A*) jako kontekst — dlaczego proste ważone A* pozostaje istotne jako punkt odniesienia"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badań",
+        "focus": "Opis implementacji, generator siatek, algorytm Dijkstry, ważony A*, parametry eksperymentu, metryki i protokół porównawczy",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator siatek i konfiguracja przeszkód",
+            "focus": "Generator siatek z kontrolowaną gęstością przeszkód (core.generate_obstacle_grid), model sąsiedztwa 8-kierunkowego, koszty ruchów prostych i po przekątnej, wybory pary (start, goal)"
+          },
+          {
+            "title": "Implementacja algorytmu Dijkstry w projekcie bazowym",
+            "focus": "Istniejący moduł core.py, jego interfejs search_grid, model kosztów, sposób pomiaru liczby rozwinięć węzłów dla celów porównawczych"
+          },
+          {
+            "title": "Implementacja ważonego A* z heurystyką oktylową",
+            "focus": "Wzór heurystyki oktylowej h(n) = max(dx,dy) + (√2−1)·min(dx,dy), funkcja priorytetu f(n) = g(n) + W·h(n), dowód dopuszczalności, integracja z istniejącym kodem"
+          },
+          {
+            "title": "Protokół eksperymentu i metryki",
+            "focus": "Czynniki (rozmiar {50,100,200}, gęstość {0.1,0.3,0.5}, waga {1.0,1.5,2.0,5.0}), liczba powtórzeń i ziaren losowości, metryki (expansion_count, cost_ratio, optimal_found, path_length), warunek brzegowy"
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników numerycznych, wykresów porównawczych, konfrontacja z literaturą i analiza stabilności",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wpływ wagi na liczbę rozwinięć i jakość ścieżki",
+            "focus": "Wykresy expansion_count i cost_ratio w funkcji wagi, analiza trade-off między efektywnością a optymalnością, statystyki opisowe"
+          },
+          {
+            "title": "Wpływ gęstości i rozmiaru siatki",
+            "focus": "Jak gęstość przeszkód i rozmiar siatki modulują przewagę wA* nad Dijkstrą, interakcje czynników, optimal_found ratio"
+          },
+          {
+            "title": "Porównanie z wynikami literatury",
+            "focus": "Konfrontacja uzyskanych wyników z doniesieniami Holte2019error (rzeczywista suboptymalność wA*), UPath, TransPath; analiza zgodności i rozbieżności"
+          },
+          {
+            "title": "Stabilność wyników i analiza wariancji",
+            "focus": "Wariancja wyników między ziarnami losowości, przedziały ufności, testy statystyczne istotności różnic między metodami"
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Konkluzje wobec tezy, ograniczenia badania, praktyczne implikacje, kierunki dalszych prac",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Odpowiedź na tezę i ograniczenia",
+            "focus": "Czy kryterium sukcesu zostało spełnione, w jakim zakresie wag i gęstości, ograniczenia metodologiczne (jednokierunkowe wyszukiwanie, stacjonarne siatki)"
+          },
+          {
+            "title": "Wpływ na praktyczne zastosowania",
+            "focus": "Zastosowanie wyników w robotyce mobilnej, planowaniu tras w grach i systemach czasu rzeczywistego; korzyści ważonego A* jako metody bez treningu"
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Uczenie heurystyk sieciowych, siatki 3D, algorytmy dwukierunkowe (WBAE*), hybrydy ważonego A* z uczeniem, praktyczne wdrożenia w czasie rzeczywistym"
+          }
+        ]
+      }
+    ]
+  }
+}

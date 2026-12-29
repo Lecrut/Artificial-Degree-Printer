@@ -1,0 +1,535 @@
+{
+  "failed": [
+    "core.py",
+    "experiment_runner.py",
+    "thesis.md#ch4",
+    "thesis.md#ch4.1",
+    "thesis.md#ch4.2",
+    "thesis.md#ch4.3",
+    "thesis.md#ch4.4",
+    "thesis.md#ch5",
+    "thesis.md#ch5.1",
+    "thesis.md#ch5.2",
+    "thesis.md#ch5.3"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 11,
+      "fingerprint": "9d7539f124eef6f8b722c75097d2b8fb581fca221c360829f2f0506d72dd5c83",
+      "imports": [],
+      "constants": [
+        "GRID_SIZES_LEVELS",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "NUM_REPETITIONS",
+        "SEED_BASE",
+        "SEED_MULTIPLIER",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "grid_utils.py": {
+      "file": "grid_utils.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "core.py": []
+      },
+      "used_by": [
+        "experiment_runner.py",
+        "weighted_astar.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_grid_utils.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 85,
+      "fingerprint": "166e8bdaad5b5723d7fd07e736a51bc481978aba1a2477bd46cf765fae311279",
+      "imports": [
+        "import core",
+        "import heapq",
+        "import math",
+        "import random"
+      ],
+      "constants": [
+        "_MAX_TRIES",
+        "_MOVES"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_grid",
+          "signature": "generate_grid(size: int, density: float, seed: int) -> list[list[int]]",
+          "docstring": "Generate a size×size grid by delegating to core.generate_obstacle_grid(size, density, seed). Returns a 2D list of ints where 1 is an obstacl",
+          "calls": [
+            "core.generate_obstacle_grid"
+          ],
+          "raises": []
+        },
+        {
+          "name": "pick_start_goal",
+          "signature": "pick_start_goal(grid: list[list[int]]) -> tuple[tuple[int, int], tuple[int, int]]",
+          "docstring": "Randomly select a start cell and a goal cell from the free cells (value 0) of the grid. Returns a tuple (start, goal) where each element is ",
+          "calls": [
+            "ValueError",
+            "enumerate",
+            "len",
+            "random.sample"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "validate_path",
+          "signature": "validate_path(grid: list[list[int]], path: list[tuple[int, int]]) -> bool",
+          "docstring": "Check that every cell in path lies within grid bounds, is a free cell (value 0), and that each consecutive pair of cells is a valid 8-connec",
+          "calls": [
+            "abs",
+            "enumerate",
+            "len"
+          ],
+          "raises": []
+        },
+        {
+          "name": "run_dijkstra_baseline",
+          "signature": "run_dijkstra_baseline(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[list[tuple[int, int]], float, int]",
+          "docstring": "Run a Dijkstra search on the 8-connected grid using the same cost model as core.py (straight step cost 1, diagonal step cost sqrt(2)) with p",
+          "calls": [
+            "dist.get",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "math.sqrt",
+            "path.append",
+            "path.reverse",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_grid": "Takes size, density, and seed and returns a 2D list of ints (0 for free, 1 for obstacle) by directly delegating to core.generate_obstacle_grid. It adds no logic of its own; it is a thin wrapper that re-exports the core function's signature and behavior.",
+          "pick_start_goal": "Scans the entire grid via nested list comprehension to collect all cells with value 0 into a free_cells list, then uses random.sample to pick two distinct cells from that list. Raises ValueError if fewer than two free cells exist; randomness depends entirely on the caller's random state since no local seeding is applied.",
+          "validate_path": "Iterates over each cell in path checking bounds (rows and cols from grid dimensions), freeness (value 0), and 8-connectivity with the previous cell (|dr| ≤ 1, |dc| ≤ 1, not both zero). Returns True immediately for an empty path; returns False on the first violating cell or step; returns True only after all cells pass all three checks.",
+          "run_dijkstra_baseline": "Runs Dijkstra's algorithm on an 8-connected grid using a min-heap priority queue with a tie-breaking counter; straight steps cost 1.0, diagonal steps cost sqrt(2). Tracks distances, predecessors, and a visited set; pops nodes from the heap, skips already-visited ones, increments an expansion counter, and stops when the goal is popped. If the goal is unreachable it returns an empty path and math.in"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_dijkstra_baseline: the cost model uses only free-cell traversal cost and does not apply any obstacle penalty or terrain weight, so callers expecting a richer cost model from core.py's conventions may get inconsistent results.",
+          "pick_start_goal: randomness is not seeded locally, making start/goal selection non-deterministic across calls unless the caller manually resets random state, which the docstring acknowledges but experiment_runner.py may not enforce.",
+          "validate_path: an empty path is returned as valid without checking that the start and goal are reachable or consistent with the grid; a caller that passes an empty path as a 'solution' would get True."
+        ]
+      }
+    },
+    "octile_heuristic.py": {
+      "file": "octile_heuristic.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "weighted_astar.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_octile_heuristic.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 16,
+      "fingerprint": "195bf069928d0e085d05687412a067c57cc020727d5644224b3ed61552c3c067",
+      "imports": [
+        "import math"
+      ],
+      "constants": [
+        "SQRT2",
+        "OCTILE_COEFFICIENT"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "octile_distance",
+          "signature": "octile_distance(a: tuple[int, int], b: tuple[int, int]) -> float",
+          "docstring": "Return the octile distance between two grid positions a=(row,col) and b=(row,col) as a non-negative float. The octile distance is computed a",
+          "calls": [
+            "abs",
+            "float",
+            "max",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "is_admissible",
+          "signature": "is_admissible() -> bool",
+          "docstring": "Return True if the octile heuristic is admissible for the 8-connected grid model used in this project (straight cost 1, diagonal cost sqrt(2",
+          "calls": [
+            "abs"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "octile_distance": "Takes two grid positions as (row, col) integer tuples and returns a non-negative float representing the octile distance. It computes the absolute differences dx and dy in rows and columns (cast to float), then returns max(dx, dy) + (sqrt(2) - 1) * min(dx, dy) using the module-level constant OCTILE_COEFFICIENT. No randomness, no loops, no file I/O; purely arithmetic and deterministic.",
+          "is_admissible": "Takes no arguments and returns a bool. It checks whether the absolute difference between OCTILE_COEFFICIENT and (SQRT2 - 1.0) is less than 1e-12, which is a self-consistency check that the precomputed constant matches the formula. Since both constants are derived from the same math.sqrt(2) call at module load, the check will always evaluate to True in practice; it does not perform any spatial or p"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "is_admissible: the 'check' only verifies that OCTILE_COEFFICIENT equals (SQRT2 - 1), which is trivially true by construction; it does not actually test admissibility against any pair of grid positions, so the docstring overstates what the function proves.",
+          "is_admissible: the function has no parameters and returns a constant True, so it provides zero runtime safety; if the cost model were changed (e.g., diagonal cost altered), this function would still return True."
+        ]
+      }
+    },
+    "weighted_astar.py": {
+      "file": "weighted_astar.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {
+        "octile_heuristic.py": [],
+        "grid_utils.py": [
+          "validate_path"
+        ]
+      },
+      "used_by": [
+        "experiment_runner.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_astar.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 100,
+      "fingerprint": "0befc17591a7e545aa4f48b7f9eb701707e2325a9f18a4b0b250b6572e97bce0",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import octile_heuristic",
+        "from grid_utils import validate_path"
+      ],
+      "constants": [
+        "DIAG_COST",
+        "STRAIGHT_COST",
+        "NEIGHBOR_OFFSETS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "weighted_astar",
+          "signature": "weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[list[tuple[int, int]] | None, float, int]",
+          "docstring": "Run Weighted A* on the 8-connected grid and return (path, cost, expansions).",
+          "calls": [
+            "closed_set.add",
+            "float",
+            "g_score.get",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "octile_heuristic.octile_distance",
+            "path.append",
+            "path.reverse",
+            "set"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "weighted_astar": "Takes a 2D integer grid (0=free, 1=blocked), start and goal coordinates, and a heuristic weight W, and returns a tuple of (path, cost, expansions) where path is either None (unreachable or invalid input) or a list of (row, col) tuples from start to goal, cost is a float (0.0 for trivial case, finite for found path, inf for unreachable), and expansions is an integer count of nodes popped from the p"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "weighted_astar: The function imports validate_path from grid_utils but never calls it; the planned interface lists validate_path as a dependency, suggesting it was intended for final path validation but is not used, so callers receive no guarantee that the returned path is valid.",
+          "weighted_astar: The planned docstring specifies tie-breaking by lower h-value (FIFO acceptable but low-h preference improves performance), and the implementation achieves this via heap tuple ordering by h, but the planned interface also mentions 'FIFO is acceptable' - this dual specification creates"
+        ]
+      }
+    },
+    "experiment_runner.py": {
+      "file": "experiment_runner.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 4,
+      "uses": {
+        "parameters.py": [
+          "DENSITY_LEVELS",
+          "GRID_SIZES_LEVELS",
+          "LABELS",
+          "NUM_REPETITIONS",
+          "SEED_BASE",
+          "SMOKE_OVERRIDES",
+          "WEIGHT_LEVELS"
+        ],
+        "grid_utils.py": [],
+        "weighted_astar.py": [],
+        "core.py": []
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): When the goal is unreachable (optimal_cost is inf"
+      ],
+      "parses": true,
+      "lines": 77,
+      "fingerprint": "f6940028123fce1934d9f8ee90b71d03c9a917f8d07d3ad14ea6d98627f8e04b",
+      "imports": [
+        "import itertools",
+        "import os",
+        "import random",
+        "import pandas as pd",
+        "import numpy as np",
+        "from parameters import GRID_SIZES_LEVELS, DENSITY_LEVELS, WEIGHT_LEVELS, NUM_REPETITIONS, SEED_BASE, SEED_MULTIPLIER, SMOKE_OVERRIDES, LABELS",
+        "import grid_utils",
+        "import weighted_astar",
+        "import core"
+      ],
+      "constants": [
+        "CSV_PATH",
+        "_SEED_STRIDE",
+        "_OPTIMALITY_TOLERANCE",
+        "_METRIC_NAMES",
+        "_METHODS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Orchestrate the full experiment and write results.csv to the workspace root.",
+          "calls": [
+            "SMOKE_OVERRIDES.items",
+            "abs",
+            "all_vals.mean",
+            "all_vals.std",
+            "cond_vals.mean",
+            "cond_vals.std",
+            "float",
+            "grid_utils.generate_grid",
+            "grid_utils.pick_start_goal",
+            "grid_utils.run_dijkstra_baseline",
+            "len",
+            "list"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments, returns None; iterates over the full cross-product of grid sizes, densities, weights and repetition seeds (seed = SEED_BASE + r * SEED_MULTIPLIER), generating a grid, picking a start-goal pair, and running both Dijkstra baseline and Weighted A* on each. After skipping combinations where either method reports an infinite cost, it appends per-run records (expansion_count, cost_ra"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_experiment: imports SEED_MULTIPLIER from parameters, but card.uses does not list it among names taken from parameters.py — if SEED_MULTIPLIER is absent the import will raise an ImportError.",
+          "run_experiment: the planned docstring describes 'per-run rows' and 'aggregate rows' but every output row carries std_dev and n_runs (populated or empty-string), so there is no structural distinction between the two groups beyond an empty setting string on aggregates; a consumer filtering on setting=",
+          "run_experiment: when n==1 the std_dev column receives an empty string ('') rather than a numeric NaN or None, causing mixed-type values in a numeric CSV column that downstream analysis tools may fail to parse.",
+          "run_experiment: Dijkstra cost_ratio and optimal_found are hard-coded to 1.0 for every run, which is correct by definition but means these metrics carry zero information for the Dijkstra method; a caller aggregating across methods without filtering would inflate Dijkstra's apparent optimality.",
+          "run_experiment: the card error states that unreachable-goal handling is wrong in the final review; the current code skips both methods when either cost is inf, so no rows are recorded for unreachable goals — if any caller or downstream analysis expects an explicit count of unreachable pairs, this in"
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 2,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 259,
+      "fingerprint": "0e0ec9b41aff21c96433cb22137b5ef659063eae92c21944912934d67bef5449",
+      "imports": [
+        "from pathlib import Path",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import pandas as pd",
+        "import seaborn as sns",
+        "from parameters import LABELS"
+      ],
+      "constants": [
+        "RESULTS_CSV_PATH",
+        "FIGURES_DIR",
+        "METHOD_LABELS",
+        "METRIC_LABELS",
+        "_FIG_WIDTH",
+        "_FIG_HEIGHT",
+        "_PALETTE",
+        "_BAR_WIDTH",
+        "_DPI"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "_parse_setting_col",
+          "signature": "_parse_setting_col(df: pd.DataFrame, key: str) -> pd.Series",
+          "docstring": "Extract a single setting key value from the semicolon-delimited setting column.",
+          "calls": [
+            "df['setting'].apply",
+            "k.strip",
+            "pair.partition",
+            "pd.isna",
+            "row_setting.split",
+            "v.strip"
+          ],
+          "raises": []
+        },
+        {
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Read results.csv and write thesis figures into figures/ directory.",
+          "calls": [
+            "FileNotFoundError",
+            "METHOD_LABELS.get",
+            "METRIC_LABELS.get",
+            "Path",
+            "_filter",
+            "_parse_setting_col",
+            "ax.axhline",
+            "ax.bar",
+            "ax.fill_between",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_title"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_parse_setting_col": "Takes a DataFrame with a 'setting' column (semicolon-delimited key=value pairs) and a key string; returns a pd.Series of extracted values. It applies an inner helper to each row that splits on ';', partitions each pair on '=', and returns the value whose stripped key matches, or an empty string if no match or if the row is NaN/empty.",
+          "generate_figures": "Reads 'results.csv' from the workspace root (raising FileNotFoundError if missing or empty), splits rows into aggregate (empty setting) and detail rows, then uses _parse_setting_col to extract weight, density, size, and seed from each detail row's setting string and converts them to numeric. It then iterates over five figure blocks—expansion_count_by_weight (grouped bar per density facet), expansi"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "generate_figures: Figure 1 call to _filter passes 'expansion_count' as both the method and metric arguments (_filter(agg, 'expansion_count', 'expansion_count')), so it filters on method='expansion_count' which will never match a real method name; the condition guarding this call checks df['metric'] ",
+          "generate_figures: The planned interface declares METHOD_LABELS and METRIC_LABELS as module-level dicts with inline defaults; the implementation imports LABELS from the 'parameters' module and uses LABELS.get, introducing an undeclared dependency and different initialization logic.",
+          "generate_figures: When a metric section's data is empty or lacks required columns, the figure is silently skipped with no warning or log entry, so callers cannot determine which of the five expected figures were actually produced.",
+          "generate_figures: The function relies on columns 'method', 'metric', 'value', 'std_dev', and 'setting' being present in results.csv; no column validation is performed before access, so a malformed CSV will raise an unhandled KeyError.",
+          "generate_figures: Dijkstra baseline reference values for cost_ratio and path_length default to 1.0 (a hardcoded constant) when no Dijkstra rows exist, silently producing a misleading reference line rather than indicating that baseline data is absent."
+        ]
+      }
+    },
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 0,
+      "failures": 1,
+      "uses": {},
+      "used_by": [
+        "experiment_runner.py",
+        "grid_utils.py"
+      ],
+      "tests": [],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): In core.py generate_obstacle_grid, line 9 (grid i"
+      ],
+      "parses": true,
+      "lines": 49,
+      "fingerprint": "d9c7a13c1095d087af496b6ec19c1f9579a8bd252297d2d2e2311bcc72952ae5",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "A seeded size x size grid: 1 is an obstacle, 0 a free cell; the top row and the right column stay free.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Dijkstra search on the 8-connected grid (straight step 1, diagonal sqrt(2)): (path cost, expanded nodes),",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "math.sqrt",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Takes a grid size, an obstacle density in [0,1], and a random seed, and returns an `size×size` 2D list of 0s and 1s. It creates a seeded `random.Random` instance, fills every cell with 1 (obstacle) or 0 (free) based on whether `rng.random() < density`, then forcibly clears the entire top row (`grid[0][i] = 0`) and the entire right column (`grid[i][size-1] = 0`).",
+          "search_grid": "Takes a 2D grid, a start coordinate, and a goal coordinate, and returns a tuple of the shortest path cost (float) and the number of expanded nodes (int). It runs a Dijkstra algorithm using a priority queue over 8-connected neighbors (cardinal cost 1, diagonal cost sqrt(2)), tracking distances and visited sets, returning `(inf, expanded)` if the goal cannot be reached."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_obstacle_grid: The docstring states the 'right column' stays free, but the loop sets `grid[i][size - 1] = 0`, which actually forces the last column (the rightmost one) to be free, leaving the first column (leftmost) potentially blocked. This may mismatch caller expectations if they assume t",
+          "search_grid: The function does not explicitly validate that `start` or `goal` are within grid bounds or are free cells (grid value 0), relying entirely on the caller. If `start` is an obstacle (1), the search will still begin there but may not propagate correctly depending on implementation details.",
+          "generate_obstacle_grid: No check is performed to ensure `start` (0,0) or `goal` (0,size-1) are free after grid generation, which is assumed by the search function's typical usage."
+        ]
+      }
+    }
+  }
+}
