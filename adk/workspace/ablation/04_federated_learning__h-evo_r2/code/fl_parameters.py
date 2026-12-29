@@ -1,0 +1,20 @@
+"""Holds all research parameters for the federated learning experiment: experiment constants, Dirichlet heterogeneity factor levels, FedProx mu values, adaptive proximal scaling and bounds, smoke overrides, and human-readable labels for metrics and methods."""
+N_ROUNDS: int = 50
+N_REPETITIONS: int = 5
+SEEDS: tuple[int, ...] = (42, 123, 7, 999, 2024)
+N_CLIENTS: int = 20
+CLIENT_FRACTION: float = 0.5
+LOCAL_EPOCHS: int = 5
+LOCAL_LR: float = 0.1
+N_FEATURES: int = 10
+N_CLASSES: int = 3
+N_SAMPLES_TOTAL: int = 1000
+STRAGGLER_FRACTION: float = 0.3
+ALPHA_LEVELS: list[float] = [0.01, 0.1, 1.0, 10.0, 100.0]
+MU_LEVELS: list[float] = [0.0, 0.001, 0.01, 0.1, 1.0]
+MU_MIN: float = 0.0
+MU_MAX: float = 1.0
+MU_SCALE_FACTOR: float = 0.5
+SMOKE_OVERRIDES: dict[str, int] = {'N_ROUNDS': 10, 'N_REPETITIONS': 2, 'N_SAMPLES_TOTAL': 300}
+LABELS: dict[str, str] = {'test_accuracy': 'Test Accuracy', 'final_accuracy_std': 'Final Accuracy Std Dev', 'adaptive_fedprox': 'Adaptive FedProx', 'fedprox_fixed': 'FedProx (Fixed mu)', 'fedavg': 'FedAvg', 'alpha': 'Dirichlet alpha', 'mu': 'Proximal Parameter mu'}
+METHOD_NAMES: list[str] = ['fedavg', 'fedprox_fixed', 'adaptive_fedprox']

@@ -1,0 +1,215 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Holds all research parameters — training settings, evaluation settings, factor levels for the exploration-parameter sweep, smoke overrides, and chart labels — so every other module imports them from one place.",
+      "depends_on": [],
+      "provides": [
+        "LEARNING_RATE",
+        "DISCOUNT_FACTOR",
+        "TRAINING_EPISODES",
+        "EVALUATION_EPISODES",
+        "NUM_REPETITIONS",
+        "SEEDS",
+        "EPSILON_INITIAL_LEVELS",
+        "DECAY_SCHEDULE_LEVELS",
+        "DECAY_TOTAL_EPISODES",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "EVAL_INTERVAL"
+      ]
+    },
+    {
+      "file": "game.py",
+      "purpose": "Encapsulates the tic-tac-toe game as a self-contained environment: board state, legal moves, move application, and win/draw/loss detection, without any learning logic.",
+      "depends_on": [],
+      "provides": [
+        "TicTacToe",
+        "TicTacToe.reset() -> int",
+        "TicTacToe.legal_moves() -> list",
+        "TicTacToe.step(int) -> tuple",
+        "TicTacToe.is_terminal() -> bool",
+        "TicTacToe.reward(int) -> int",
+        "TicTacToe.state_key() -> str"
+      ]
+    },
+    {
+      "file": "agents.py",
+      "purpose": "Defines the Q-Learning agent with ε-greedy action selection and configurable ε decay schedules, and the Random agent used as baseline opponent and evaluation baseline.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "QLearningAgent",
+        "QLearningAgent.__init__(str, float, float) -> None",
+        "QLearningAgent.select_action(list, float) -> int",
+        "QLearningAgent.update(int, int, int, float) -> None",
+        "RandomAgent",
+        "RandomAgent.select_action(list, float) -> int"
+      ]
+    },
+    {
+      "file": "trainer.py",
+      "purpose": "Orchestrates the training loop: creates game, Q-Learning agent and random opponent, runs episodes, updates Q-values after each episode, and records win rate at evaluation checkpoints during training.",
+      "depends_on": [
+        "parameters.py",
+        "game.py",
+        "agents.py"
+      ],
+      "provides": [
+        "train_agent(int, float, str, int) -> tuple",
+        "evaluate_agent(QLearningAgent, int, int) -> tuple"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Entrypoint that sweeps the factorial grid of exploration parameters (initial ε × decay schedule), runs train_agent for each configuration and seed, aggregates results into results.csv.",
+      "depends_on": [
+        "parameters.py",
+        "trainer.py"
+      ],
+      "provides": [
+        "run() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and produces figures showing win-rate convergence curves per configuration and a bar chart comparing final converged win rates across exploration schedules.",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Tabelaryczna optymalizacja polityki Q-Learning w skończonych środowiskach gry w kółko i krzyżyk",
+    "thesis_statement": "Agent uczący się metodą tabelarycznego Q-Learningu z zmiennym schedulem eksploracji ε osiąga istotnie wyższy odsetek wygranych (o co najmniej 4 punkty procentowe) przeciwko losowemu przeciwnikowi w porównaniu z agentem o stałym ε, przy tym samym budżecie treningowym.",
+    "baseline_comparison": "Agent Q-Learning ze stałym ε (najlepsza stała wartość ε z badanych), porównywany z agentami o schedulek descendującym (liniowym, wykładniczym, schodkowym) na tych samych danych i metrykach.",
+    "baseline_source": "wang2018monte",
+    "parameters": "parameters.py",
+    "metrics": [
+      "win_rate",
+      "episodes_to_80pct",
+      "mean_reward",
+      "avg_episode_length"
+    ],
+    "hypothesis": {
+      "method": "decaying_epsilon",
+      "baseline": "fixed_epsilon",
+      "metric": "win_rate",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Prezentacja problemu uczenia ze wzmocnieniem w grach skończonych, sformułowanie celu i tezy pracy, zakres i metodyka badań.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja badań",
+            "focus": "Znaczenie gier skończonych jako środowisk testowych algorytmów RL, popularność kółka i krzyżyka, cel praktyczny i dydaktyczny."
+          },
+          {
+            "title": "Cel pracy i postawiona teza",
+            "focus": "Formułacja celu: sprawdzenie zdolności Q-Learningu do nauczenia się gry i porównanie ze statystycznym przeciwnikiem losowym; sformułowanie tezy o przewadze descendującego ε."
+          },
+          {
+            "title": "Zakres i struktura pracy",
+            "focus": "Przegląd rozdziałów, methodology eksperymentu, ograniczenia zakresu (jedna gra, jeden typ agenta)."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Podstawy uczenia ze wzmocnieniem i stan wiedzy",
+        "focus": "Wprowadzenie do paradygmatu RL, przegląd literatury dotyczącej Q-Learningu w grach planszowych, identyfikacja luki badawczej.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Paradygmat uczenia ze wzmocnieniem",
+            "focus": "Podstawowe pojęcia: agent, środowisko, stan, akcja, nagroda, polityka, funkcja wartości; formuła aktualizacji Bellmana dla Q-Learningu."
+          },
+          {
+            "title": "Q-Learning w grach skończonych — przegląd literatury",
+            "focus": "Analiza prac wang2018monte, wang2018assessing i jamieson2022technique: zastosowane metody, wyniki, metryki, wnioski."
+          },
+          {
+            "title": "Luka badawcza i kierunek badań",
+            "focus": "Brak systematycznego badania wpływu parametru eksploracji ε na zbieżność Q-Learningu w kółko i krzyżyk; propozycja eksperymentu replikacyjno-rozszerzającego."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka",
+        "focus": "Opis implementacji gry, agentów, algorytmu treningu, schedulek eksploracji, protokołu eksperymentu i użytych metryk.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Model środowiska gry w kółko i krzyżyk",
+            "focus": "Reprezentacja planszy, dozwolone ruchy, detekcja końca gry, system nagród (+1 wygrana, −1 przegrana, 0 remis)."
+          },
+          {
+            "title": "Architektura agentów Q-Learning i losowego",
+            "focus": "Struktura tabeli Q, strategia ε-greedy, wzór aktualizacji, implementacja agenta losowego jako baseline."
+          },
+          {
+            "title": "Schedule eksploracji ε",
+            "focus": "Definicja schedulek liniowej, wykładniczej i schodkowej; parametry: początkowe ε, całkowity budżet treningowy; uzasadnienie wyboru zakresów wartości."
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Siatka parametrów (iloczyn krzyżowy), liczba powtórzeń i ziaren, interwał ewaluacji, kryterium sukcesu, ograniczenia czasowe."
+          },
+          {
+            "title": "Metryki oceny i kryterium sukcesu",
+            "focus": "Odsetek wygranych, liczba epizodów do osiągnięcia 80% wygranych, średnia nagroda, średnia długość epizodu; definicja kryterium tezy."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników eksperymentu: przebieg uczenia, porównanie schedulek, statystyczna weryfikacja tezy.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Przebieg uczenia — zbieżność polityki",
+            "focus": "Wykresy krzywych odsetka wygranych w funkcji epizodów treningowych dla każdej konfiguracji parametrów; analiza szybkości zbieżności."
+          },
+          {
+            "title": "Porównanie schedulek eksploracji ε",
+            "focus": "Tabela i wykres porównujący skonwergowany odsetek wygranych między schedulekami descendującymi a stałym ε; identyfikacja najlepszej konfiguracji."
+          },
+          {
+            "title": "Weryfikacja tezy i analiza statystyczna",
+            "focus": "Test istotności różnicy między najlepszą scalek a stałym ε, przedziały ufności z wieloziarnowych powtórzeń, potwierdzenie lub odrzucenie tezy."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Podsumowanie osiągnięć, odniesienie do tezy i literatury, ograniczenia badania, propozycje rozszerzeń.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badcze, konfrontacja wyniku z literaturą (wang2018monte: 4–7 pp przewagi), stwierdzenie czy teza została potwierdzona."
+          },
+          {
+            "title": "Ograniczenia badania",
+            "focus": "Jedna gra, jeden przeciwnik (losowy), tabelaryczna reprezentacja, budżet treningowy; wpływ na uogólnienie wyników."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Propozycje: przeciwnik adversarialny, większe plansze, sieci neuronowe (DQN), meta-parametry uczenia, testy na innych grach."
+          }
+        ]
+      }
+    ]
+  }
+}

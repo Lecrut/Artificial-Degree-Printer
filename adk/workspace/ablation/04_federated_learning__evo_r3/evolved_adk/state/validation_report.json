@@ -1,0 +1,61 @@
+{
+  "status": "PASS",
+  "failed_task_id": null,
+  "failed_node": null,
+  "failed_file": null,
+  "failed_agent": null,
+  "supervisors": {
+    "code_auditor": {
+      "status": "PASS",
+      "issues": []
+    },
+    "pointer_compiler": {
+      "status": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "verdict": "PASS",
+      "skipped": "SKIPPED_OUT_OF_EDGE_SCOPE",
+      "issues": []
+    },
+    "metric_registration": {
+      "status": "PASS",
+      "issues": []
+    }
+  },
+  "summary": "Zakończono z brakami: 5 nierozwiązanych ustaleń.",
+  "warnings": [
+    "Parameter data.py:CLIENT_DATA_KEYS is declared but no code uses it.",
+    "Parameter fedprox.py:MIN_MU is declared but no code uses it.",
+    "Parameter figures.py:_FIG_WIDTH is declared but no code uses it.",
+    "Parameter figures.py:_FIG_HEIGHT is declared but no code uses it.",
+    "Parameter figures.py:_BAR_WIDTH is declared but no code uses it.",
+    "Parameter parameters.py:FIGURE_DPI is declared but no code uses it.",
+    "Parameter tests/test_fedavg.py:N_CLASSES is declared but no code uses it.",
+    "Parameter tests/test_fedavg.py:N_CLIENTS is declared but no code uses it.",
+    "Parameter tests/test_fedavg.py:N_SAMPLES is declared but no code uses it.",
+    "Parameter tests/test_fedavg.py:SEED is declared but no code uses it.",
+    "Parameter tests/test_server.py:N_CLASSES is declared but no code uses it.",
+    "tests/test_fedprox.py:67:13: E741 Ambiguous variable name: `l`\ntests/test_model.py:56:5: F841 Local variable `rng` is assigned to but never used\ntests/test_server.py:175:9: F841 Local variable `y_train` is assigned to but never used\nFound 3 errors.\n2 unsafe fixes available with `--fix --unsafe-fixes`.",
+    "CODE_AUDIT setting_outside_parameters [figures.py > _get_figure_dpi]: The fallback default `300` on line 43 (`getattr(parameters, 'FIGURE_DPI', 300)`) silently hard-codes the DPI setting in figures.py; the planned interface specifies 300 DPI and the value should come from parameters.py unconditionally (or at least warn on fallback) rather than embedding a duplicate setting that can drift from the central module. Fix: Either ensure FIGURE_DPI is a mandatory attribute of parameters.py and access it directly (`parameters.FIGURE_DPI`) without a fallback, or if a fallback is needed, raise an error when the attribute is missing so that the experiment does not silently use a value not declared in the plan. (the tests pass; this is what they do not check — keep the planned interface and make the code compute what it claims)"
+  ],
+  "gaps": [
+    {
+      "kind": "zadanie",
+      "detail": "T14 (FAILED): Implement experiment.py: Entrypoint that orchestrates the full experiment: generates data, runs FedAvg and FedProx across Dirichlet levels and straggler fractions with multiple seeds, writes results.csv. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R1_1 (FAILED): Fix run_experiment(): REMOVE the MU_LEVELS loop entirely. The interface specifies that setting uses ONLY two keys: 'dirichlet_alpha' and 'straggler_fraction'. Iterate only over DIRICHLET_LEVELS × STRAGGLER_FRACTIONS × SEEDS. Select a single fixed mu value (e.g., MU_LEVELS[1] = 0.01) to pass to _run_single_config for the adaptive_fedprox method. Do NOT add mu to the setting key string. Do NOT iterate over MU_LEVELS. Do NOT remove MU_LEVELS from imports (it is used for the single mu value). Previous attempts failed because they added mu as a third dimension in the experiment grid, violating the interface contract that defines only two experimental conditions.\n\nThe last verification of this file reported (all of it must be fixed):\n- The arbiter judged the plan and the test right and experiment.py wrong: The interface clearly promises that 'setting' uses only 'dirichlet_alpha' and 'straggler_fraction' keys, that only 'fedavg' and 'adaptive_fedprox' methods are written, and that _run_single_config runs only FedAvg and FedProx with a single mu parameter. The implementation violates all three: it adds 'mu' to the setting key, iterates over MU_LEVELS (creating extra configurations and grouping metrics by mu), and passes different mu values to _run_single_config. The author must remove the MU_LEVELS loop, use only 'dirichlet_alpha' and 'straggler_fraction' in setting keys, select a single mu value (e.g. MU_LEVELS[0]) for the adaptive_fedprox runs, and produce rows whose setting column contains only the two promised keys."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D1_3 (FAILED): Implement experiment.py: Entrypoint that orchestrates the full experiment: generates data, runs FedAvg and FedProx across every combination of Dirichlet levels, mu levels, and straggler fractions with multiple seeds, using per-round straggler simulation and evaluate_global for final metrics, writes results.csv. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "D2_3 (FAILED): Implement experiment.py: Entrypoint that orchestrates the full experiment: generates data, runs FedAvg and FedProx across every combination of Dirichlet levels, mu levels, and straggler fractions with multiple seeds, using per-round straggler simulation and evaluate_global for final metrics, writes results.csv. Implement every name its interface declares: run_experiment."
+    },
+    {
+      "kind": "zadanie",
+      "detail": "R8_1 (FAILED): Add one module-level constant: FIGURE_DPI: int = 300. Place it after the existing CONVERGENCE_THRESHOLD and before SMOKE_OVERRIDES. Do not change any other existing constant, function, or value. This constant is needed by figures.py to read the DPI setting from parameters instead of hard-coding it locally.\n\nThe last verification of this file reported (all of it must be fixed):\n- CODE_AUDIT not_the_planned_method [parameters.py > get_param]: The function uses `getattr(_mod, name, None)` and then checks `value if value is not None else None`. When a module-level constant has the integer value `0` (e.g., a zero-valued parameter), `getattr` returns `0`, which is falsy in Python but not `None`, so the function returns `0` correctly. However, the real issue is that the docstring promises the function allows consumers to 'uniformly reduce workload during a smoke run by passing smoke=True' for any name in SMOKE_OVERRIDES, but the fallback path uses a self-referential `import parameters as _mod` instead of reading from its own module's global namespace directly. This creates a fragile re-import rather than a simple `globals()` lookup, and combined with the redundant `else None` clause (which always returns None when `getattr` already returned None), the function's contra"
+    }
+  ]
+}

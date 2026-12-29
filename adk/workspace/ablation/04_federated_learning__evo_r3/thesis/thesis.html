@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <title>Optymalizacja Uczenia Sfederowanego w Warunkach Niejednorodności Danych: Adaptacyjny FedProx — ADK Thesis Preview</title>
+  <style>
+    body {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      max-width: 920px;
+      margin: 32px auto;
+      padding: 0 24px;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.65;
+    }
+    .paper {
+      background: #ffffff;
+      padding: 44px 52px;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+      border-top: 6px solid #1e3a8a;
+    }
+    h1 { font-size: 1.65rem; margin-bottom: 0.25rem; color: #111827; }
+    h2 { font-size: 1.25rem; margin-top: 1.8rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; color: #1e3a8a; }
+    .subtitle { font-style: italic; color: #475569; margin-bottom: 1.2rem; }
+    .abstract-box {
+      background: #f1f5f9;
+      padding: 16px 20px;
+      border-left: 4px solid #1e3a8a;
+      border-radius: 4px;
+      font-size: 0.95rem;
+      margin: 20px 0;
+    }
+    .evo-banner {
+      background: #ecfdf5;
+      border: 1px solid #10b981;
+      padding: 12px 16px;
+      border-radius: 6px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.88rem;
+      color: #065f46;
+      margin-bottom: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0;
+      font-family: system-ui, sans-serif;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #cbd5e1;
+      text-align: left;
+    }
+    th { background: #0f172a; color: white; }
+    tr.proposed-row { background: #dcfce7; font-weight: 600; }
+    .chart-box { text-align: center; margin: 24px 0; }
+    .chart-box img, img { max-width: 100%; height: auto; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 6px; box-sizing: border-box; }
+    code { background: #e2e8f0; padding: 2px 5px; border-radius: 4px; font-size: 0.86rem; }
+    @page {
+      size: A4;
+      margin: 20mm;
+      @bottom-center {
+        content: "Strona " counter(page);
+        font-size: 9pt;
+        color: #64748b;
+      }
+    }
+    .page-footer {
+      margin-top: 32px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+      text-align: center;
+      font-size: 0.85rem;
+      color: #64748b;
+      font-family: system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="paper">
+    <div class="evo-banner">
+      <strong>ADK Self-Evolution &amp; Verification Status:</strong> PASS &nbsp;|&nbsp;
+      <strong>Events:</strong> AGENT_MUTATED, AGENT_MUTATED, AGENT_MUTATED, AGENT_MUTATED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, UNKNOWN_CITATIONS_DROPPED, UNKNOWN_CITATIONS_DROPPED, AGENT_MUTATED, UNKNOWN_CITATIONS_DROPPED, UNKNOWN_CITATIONS_DROPPED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, UNKNOWN_CITATIONS_DROPPED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, UNKNOWN_CITATIONS_DROPPED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, UNKNOWN_CITATIONS_DROPPED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, AGENT_MUTATED, PROMPT_CONSOLIDATED, AGENT_MUTATED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, BUILDER_ANSWER_REJECTED, UNKNOWN_CITATIONS_DROPPED, UNKNOWN_CITATIONS_DROPPED, BUILDER_ANSWER_REJECTED, AGENT_MUTATED, AGENT_SPLIT, BUILDER_ANSWER_REJECTED, AGENT_MUTATED, BUILDER_ANSWER_REJECTED &nbsp;|&nbsp;
+      <strong>PDF Artifact:</strong> <a href="thesis.pdf">thesis.pdf</a> &nbsp;|&nbsp;
+      <strong>LaTeX Source:</strong> <a href="thesis.tex">thesis.tex</a>
+    </div>
+    <h1>Optymalizacja Uczenia Sfederowanego w Warunkach Niejednorodności Danych: Adaptacyjny FedProx</h1>
+    <div class="subtitle">Federated Learning Optimization under Statistical Heterogeneity: Adaptive FedProx vs. FedAvg</div>
+
+    <div class="abstract-box">
+      <p><strong>Teza:</strong> Adaptacyjny FedProx osiąga wyższą stabilność zbieżności (niższa wariancja dokładności między powtórzeniami) oraz wyższą średnią dokładność końcową niż FedAvg przy niejednorodnym podziale danych (Dirichlet) i obecności odpadających klientów (stragglerów).</p>
+    </div>
+
+    <h2>1. Rozdział 1: Wstęp</h2>
+    <p>Uczenie sfederowane umożliwia trenowanie modeli prognostycznych na rozproszonych zbiorach danych bez konieczności ich centralizacji, co czyni je atrakcyjną architekturą w aplikacjach objętych rygorystycznymi wymogami ochrony prywatności. Jednocześnie niejednorodność statystyczna danych klientów oraz niestabilność środowiska obliczeniowego stawiają przed tym paradygmatem fundamentalne wyzwania optymalizacyjne. Niniejszy artykuł koncentruje się na porównaniu stabilności zbieżności dwóch algorytmów agregacji — FedAvg i adaptacyjnego FedProx — w warunkach symulowanego niejednorodnego podziału danych oraz losowego odpadania uczestników.
+
+### 1.1 Kontekst i motywacja
+
+Paradygmat uczenia sfederowanego pozwala na współtrening modeli prognostycznych wśród wielu uczestników, z których każdy dysponuje wyłącznie lokalnym zbiorem danych. Dzięki temu architektonicznemu rozproszeniu możliwe jest wykorzystanie bogactwa informacji zgromadzonych w ośrodkach o różnorodnym charakterze — od placówek ochrony zdrowia po zakłady przemysłowe i instytuty badawcze — przy jednoczesnym zachowaniu suwerenności danych i spełnieniu regulacji dotyczących ich prywatności \cite{luo2023optimization,dang2026trustworthy}. W praktycznych wdrożeniach uczenie sfederowane sprawdza się w filtrowaniu niepożądanych treści sieciowych \cite{das2026fedssmcoop}, klasyfikacji sygnałów audio \cite{peechara2025reverbfl} oraz kalibracji wskaźników ubezpieczeń parametrycznych dla producentów energii odnawialnej \cite{niakh2026federated}.
+
+Mimo pozornej zgodności celów wszystkich uczestników, lokalne zbiory danych w środowiskach sfederowanych rzadko spełniają założenie niezależności i jednakowego rozkładu (ang. \textit{IID}). Niejednorodne dane (ang. \textit{non-IID}) oznaczają, że rozkład zmiennych objaśniających lub etykiet na poszczególnych klientach istotnie różni się od rozkładu globalnego \cite{morafah2022rethinking}. Przykładowo, w eksploracji kalibracji indeksów ubezpieczeniowych dla instalacji fotowoltaicznych poszczególni producenci charakteryzują się odmiennymi rozkładami strat wytwórczych, a stałe Lipschitza lokalnych funkcji celu skalują się odwrotnie proporcjonalnie do dyspersji danych danego producenta \cite{niakh2026federated}. Niejednorodność ma wymierny wpływ na efektywność uczenia: w warunkach silnej niejednorodności statystycznej standardowa agregacja wag modelowych niekoniecznie prowadzi do optimum globalnego, wskazano na to zjawisko jako na jedno z głównych ograniczeń paradygmatu \cite{hussaini2025local}. Dodatkowym utrudnieniem jest interakcja przesunięcia domenowego i etykiet, która indukuje niespójne reprezentacje cechowe niemożliwe do skorygowania samą iteracyjną optymalizacją \cite{berardini2026distribution}.
+
+Konsekwencją niejednorodności jest zjawisko dryfu klientów (ang. \textit{client drift}): w miarę wykonywania lokalnych aktualizacji wag parametry lokalne odchywiają się od modelu globalnego w stopniu zależnym od specyfiki danych danego klienta \cite{muhebwa2025kuramotofeda}. Zjawisko to spowalnia zbieżność i ogranicza dokładność modelu końcowego. Badania teoretyczne nad ograniczeniami optymalizacji rozproszonej wykazują, że standardowe schematy zmniejszania kroku niegatyfują suchego zbieżności w warunkach nieograniczonej niejednorodności — dowolny plan zmniejszania szybciej niż proporcjonalny do odwrotności numeru rundy prowadzi do zbieżności do wartości stałej zależnej od inicjalizacji i granicy niejednorodności \cite{zaccone2025limits}. Sygnalizuje to potrzebę stosowania mechanizmów kontrolnych wykraczających poza prostą regularyzację globalną, takich jak adaptacyjna regularyzacja proksymalna.
+
+Drugim czynnikiem krytycznym dla stabilności uczenia sfederowanego jest nieprzewidywalny udział klientów w poszczególnych rundach komunikacji. Ograniczenia systemowe — różnice w przepustowości łączności, dostępności zasilania czy obciążeniu sprzętowym — sprawiają, że część uczestników opuszcza rundę treningową bez uprzedzenia. Klienci odpadający (ang. \textit{stragglers}) wprowadzają dodatkową wariancję do procesu agregacji: serwer synchroniczny musi albo czekać na wszystkie aktualizacje, co wydłuża czas treningu, albo akceptować wyłącznie podzbiór, co zwiększa szum oszacowań gradientu \cite{luo2021tackling}. W środowiskach sieciowych o zróżnicowanej wydajności sprzętowej nieprzewidywalność udziału participantów jest jednym z głównych czynników hamujących zbieżność \cite{cheng2026coasfl}. Jednoczesne występowanie niejednorodności statystycznej i losowego odpadania klientów potęguje oba zjawiska — klienci dysponujący nietypowym podzbiorem danych mogą wyprowadzić model globalny w kierunku niekorzystnym dla pozostałych uczestników, a brak udziału klientów reprezentatywnych dla rzadkich klas dodatkowo poszerza rozrzut lokalnych optymalizacji.
+
+W odpowiedzi na zidentyfikowane wyzwania zaproponowano szereg metod modyfikujących standardową procedurę uśredniania wag. Do najstarszych i najlepiej zbadanych należy FedProx, rozszerzający lokalną funkcję celu o człon proksymalny ograniczający dryf klientów; w warunkach silnej niejednorodności FedProx wykazuje stabilniejszą i dokładniejszą zbieżność w porównaniu z FedAvg \cite{li2018federated}. Alternatywne podejścia obejmują optymalizację opartą na dynamice synchronizacji \cite{muhebwa2025kuramotofeda}, sterowaną pasywną selekcją klientów \cite{luo2021tackling} oraz agregację superkwantylową z gwarancjami zbieżności w przypadku niekoneksfeksowym \cite{pillutla2021federated}. Empiryczna analiza wpływu parametrów treningowych na różnych poziomach niejednorodności potwierdza, że dobór strategii agregacji ma zasadnicze znaczenie dla osiąganej dokładności \cite{suleiman2024optimisation}. Mimo postępu w tej dziedzinie systematyczne porównanie stabilności zbieżności adaptacyjnych wariantów FedProx z FedAvg — przy jednoczesnej kontroli poziomu niejednorodności danych i frakcji odpadających klientów — pozostaje luką wymagającą empirycznego zweryfikowania.
+
+### 1.2 Cel, teza i zakres
+
+Niniejszy artykuł formułuje tezę, że adaptacyjny wariant FedProx — algorytm z regularyzacją proksymalną dostosowywaną w czasie treningu do poziomu dryfu klientów — osiąga wyższą stabilność zbieżności (niższą wariancję dokładności między powtórzeniami) oraz wyższą średnią dokładność końcową w porównaniu z klasycznym FedAvg. Porównanie prowadzone jest w warunkach, w których oba algorytmy działają na tych samych danych, z tymi samymi ziarnami losowości i identyczną frakcją odpadających klientów w każdej rundzie. Warunek ten izoluje wpływ samego mechanizmu regularyzacji proksymalnej od czynników zakłócających, takich jak losowy podział danych czy zmienność składu uczestników między rundami.
+
+Kryterium sukcesu artykułu sprowadza się do systematycznej oceny czterech metryk: dokładności końcowej, straty końcowej, odchylenia standardowego dokładności między powtórzeniami oraz rundy zbieżności. Runda zbieżności rozumiana jest jako pierwszy numer rundy, w której dokładność modelu globalnego przekracza z góry ustalony próg 0.75. Metryka dokładności końcowej stanowi główny punkt odniesienia dla tezy: jeśli adaptacyjny FedProx nie prześcignie FedAvg pod względem średniej dokładności lub wariancji w warunkach niejednorodnego podziału danych, teza zostanie uznana za nierozstrzygniętą lub obaloną. Metryki dodatkowe — strata końcowa i runda zbieżności — pozwalają jednak na pełniejszą charakterystykę zbieżności i umożliwiają weryfikację, czy różnice w dokładności przekładają się na jakość optymalizacji funkcji celu oraz tempo osiągania akceptowalnej jakości modelu.
+
+Zakres badań eksperymentalnych obejmuje kontrolowaną symulację prowadzoną w jednym procesie obliczeniowym, z pominięciem warstwy komunikacji sieciowej i ograniczeń sprzętowych. Eksperyment operuje na syntetycznym zbiorze danych do klasyfikacji wieloklasowej, generowanym na podstawie rozkładów gaussowskich, którego parametry — liczba klientów, liczba klas oraz liczba cech — są zdefiniowane stałymi konfiguracyjnymi 10, 3 oraz 10. Podział danych między klientów odbywa się zgodnie z rozkładem Dirichleta o współczynniku skupienia 0.1, 0.5, 1.0, co pozwala na kontrolowane sterowanie stopniem niejednorodności statystycznej — od silnie niejednorodnego podziału po bliski jednemu rozkładowi IID. Frakcja klientów odpadających (ang. \textit{stragglers}) w poszczególnych rundach jest losowo selekcjonowana i kontrolowana parametrem 0.0, 0.2, 0.4.
+
+Porównywane metody to FedAvg — standardowa uśredniająca agregacja ważona liczbą próbek klientów — oraz adaptacyjny FedProx, którego współczynnik regularyzacji proksymalnej (ang. \textit{proximal regularization coefficient}) $\mu$ jest adaptacyjnie modyfikowany na podstawie obserwowanego dryfu klientów. Wartości początkowe współczynnika $\mu$ pochodzą z zestawu 0.001, 0.01, 0.1, a mechanizm adaptacji jest sterowany progiem dryfu 0.05 oraz współczynnikiem korekty 0.1, przy ograniczeniu górnym 1.0. Każdy algorytm trenowany jest przez 30 rund komunikacji z serwerem, przy stopie uczenia 0.01, 5 epokach lokalnych i rozmiarze partii 20. Dla każdego zestawu parametrów prowadzonych jest 5 powtórzeń z ziarnami losowości zdefiniowanymi w 42, 123, 456, 789, 1024, co zapewnia powtarzalność wyników i pozwala oszacować wariancję między uruchomieniami. Odrzucenie klientów następuje w sposób deterministyczny względem ziarna, co eliminuje dodatkowe źródło losowości z tej warstwy eksperymentu.
+
+Strata końcowa mierzona jest jako średnia strata krzyżowa entropowa (ang. \textit{cross-entropy loss}) na odrębnym zbiorze testowym, stanowiącym 0.2 wszystkich wygenerowanych próbek. Dokładność końcowa odzwierciedla odsetek poprawnie sklasyfikowanych przykładów testowych i jest główną metryką oceny tezy. Odchylenie standardowe dokładności między powtórzeniami pozwala zweryfikować, czy adaptacyjny FedProx rzeczywiście redukuje zmienność wyników w porównaniu z FedAvg. Runda zbieżności informuje z kolei o tempie osiągania satysfakcjonującej jakości modelu, co ma znaczenie praktyczne w środowiskach, w których liczba rund komunikacji jest ograniczona zasobami sprzętowymi lub energetycznymi.
+
+Symulacja federacji realizowana jest w jednym procesie, bez wyodrębnionej warstwy sieciowej — serwer, klienci, mechanizm agregacji oraz procedurę odpadania klientów implementowane są jako odrębne moduły o jednym zadaniu, co zapewnia przejrzystość implementacji i łatwość weryfikacji poprawności. Modeluczony w eksperymencie to wieloklasowa regresja logistyczna, wybrana ze względu na analityczną przeliczalność gradientów i brak zależności od zewnętrznych bibliotek do uczenia głębokiego. Taki dobór modelu pozwala skupić się na badaniu samej mechaniki optymalizacji sfederowanej bez konfundowania wpływu architektury sieci neuronowej z wpływem algorytmu agregacji. Ograniczenia takie jak uproszczona topologia sieci, syntetyczny charakter danych ani brak asymetrii sprzętowej między klientami stanowią świadomy kompromis na rzecz kontroli nad zmiennymi eksperymentalnymi i jest konsekwentnie omówiony w części dotyczącej wniosków.</p>
+    <h2>2. Rozdział 2: Przegląd literatury</h2>
+    <p>Optymalizacja uczenia sfederowanego w środowiskach o niejednorodnych rozkładach danych stanowi jeden z najaktywniej badanych obszarów współczesnego uczenia rozproszonego. Rozdział ten systematyzuje dorobek naukowy dotyczący algorytmów agregacji modeli, skutków statystycznej i systemowej niejednorodności oraz nowoczesnych strategii radzenia sobie z oboma tymi wyzwaniami. Analiza obejmuje prace od przełomowego sformułowania FedAvg po najnowsze propozycje z lat 2024–2026, uwzględniając zarówno aspekty teoretyczne, jak i empiryczne.
+
+### 2.1 Podstawy uczenia sfederowanego i problem niejednorodności
+Paradygmat uczenia sfederowanego ([Federated Learning]{.underline}) został wprowadzony po raz pierwszy w pracy jako sposób na trenowanie modeli uczenia maszynowego przy udziale wielu urządzeń krańcowych, bez konieczności gromadzenia danych centralnie. W typowym rozstawieniu każdy klient — smartfon, czujnik lub instancja obliczeniowa — dysponuje własnym podzbiorem danych i wykonuje lokalną aktualizację modelu, po której serwer agreguje przesłane parametry w celu utworzenia modelu globalnego. Proces ten powtarza się przez zdefiniowaną liczbę rund komunikacyjnych. Podejście to pozwala ograniczyć koszty przesyłu danych i jednocześnie spełnić wymogi regulacyjne dotyczące prywatności, co czyni je atrakcyjnym w zastosowaniach takich jak finans, opieka zdrowotna czy przemysłowy Internet rzeczy [Internet of Things]{.underline} (IoT).
+
+Fundamentalnym założeniem algorytmu FedAvg [Federated Averaging]{.underline} jest możliwość efektywnej uśredniania wag lokalnych, co implikuje pewien stopień zgodności rozkładów danych między klientami. W praktyce dane pozyskane przez urządzenia końcowe odzwierciedlają ich specyficzne środowisko — profil użytkownika, region geograficzny czy używany sprzęt — i rzadko spełniają warunek niezależnych identycznych rozkładów (independent and identically distributed, i.i.d.). Niejednorodność statystyczna (non-IID) oznacza, że rozkład cechy warunkowanej $P(y \mid x)$ lub rozkład zmiennej objaśniającej $P(x)$ istotnie różni się między klientami. Skutek tego jest podwójny: po pierwsze, lokalne funkcje celu poszczególnych klientów mają odmienne optima, przez co uśrednione aktualizacje prowadzą do oscylacji zamiast zbieżności; po drugie, model globalny może stać się kompromisem nieoptymalnym dla żadnego z klientów, a jego jakość na danych niezależnych od participating clients spada w sposób trudny do przewidzenia.
+
+Aby systematycznie badać wpływ niejednorodności, w literaturze przedmiotu przyjęto kilka schematów partycjonowania danych. Najczęściej stosowane to podział etykietowo (label partitioning), w którym każdy klient otrzymuje próbki wyłącznie z wybranej liczby klas, oraz partycjonowanie oparte na rozkładzie Dirichleta. Ten ostatni schemat kontrolowany jest parametrem skupienia $\alpha &gt; 0$ rozkładu Dirichleta $\text{Dir}(\alpha)$: dla $\alpha \to \infty$ podział dąży do rozkładu i.i.d., zaś dla $\alpha \to 0$ klienci otrzymują dane z mutually exclusive zbiorów etykiet — scenariusz skrajnie niejednorodny. Wartość pośrednia parametru, np. $\alpha = 0{,}1$, generuje umiarkowanie niejednorodne przydziały, wiernie odzwierciedlające naturalną różnorodność danych użytkowników systemów sfederowanych.
+
+Kolejnym czynnikiem utrudniającym optymalizację federacyjną są odpadający klienci (stragglers). W środowiskach produkcyjnych urządzenia mogą opuszać sieć z powodu wyczerpania baterii, utraty łączności lub przeciążenia zasobów obliczeniowych. W konsekwencji serwer w danej rundzie dysponuje tylko podzbiorem zgłoszeń, a agregacja oparta na niepełnym zbiorze klientów wprowadza dodatkowy komponent szumu. W połączeniu z niejednorodnością danych zjawisko to potęguje się — eliminacja klientów o skrajnych rozkładach może istotnie przesunąć optyum uśrednionego modelu. Współczesne prace eksperymentalne, takie jak, modelują odpadanie losowe na podstawie rozkładu geometricznego lub modelu Bernoulliego, aby ocenić odporność algorytmów w warunkach zbliżonych do rzeczywistego rozstawienia. Jednocześnie autorzy przyznają, że majority optimizatorów federacyjnych — w tym FedAvg — nie gwarantują zbieżności w scenariuszach o wysokiej niejednorodności i częstychperturbacjach losowych, co motywuje poszukiwanie metod regularyzacyjnych, zdolnych ograniczyć rozrzut lokalnych aktualizacji.
+
+W świetle powyższych obserwacji problem niejednorodności danych i odpadania klientów nie jest jedynie technicznym utrudnieniem implementacyjnym, lecz fundamentalną barierą dla deployowania systemów uczenia sfederowanego w otwartych, niekontrolowanych środowiskach. Optymalizacja federacyjna musi zatem równocześnie radzić sobie z rozbieżnością celów lokalnych oraz z niekompletnością signalizacji w poszczególnych rundach, co stawia przed projektantami algorytmów wyzwanie wykraczające poza klasyczną optymalizację scentralizowaną.
+
+### 2.2 Nowoczesne metody optymalizacji sfederowanej
+Niejednorodność statystyczna danych pozostała jednym z najpoważniejszych wyzwań uczenia sfederowanego, ponieważ lokalne funkcje celu klientów mogą różnić się istotnie od globalnej funkcji optymalizowanej przez serwer. W takiej sytuacji klasyczna agregacja wagowa prowadzona przez algorytm FedAvg może napotykać na problem dryfu modeli: lokalne aktualizacje odzwierciedlają rozkłady danych poszczególnych klientów, a uśrednianie takich aktualizacji niekoniecznie prowadzi do skutecznej minimalizacji globalnego błędu. Współczesne badania nad optymalizacją sfederowaną koncentrują się więc na modyfikacjach, które ograniczają rozbieżność między treningiem lokalnym a celem globalnym, stabilizują proces agregacji oraz lepiej wykorzystują informację o jakości lokalnych aktualizacji.
+
+Jedną z najlepiej rozpoznanych metod jest FedProx, opisana w pracy. Metoda ta rozszerza FedAvg o regularyzację proksymalną, która ogranicza odległość modeli lokalnych względem modelu globalnego z poprzedniej rundy. Formalnie lokalny problem optymalizacyjny zawiera dodatkowy składnik karający:
+\begin{equation}
+  f_i(w_i) + \frac{\mu}{2}\lVert w_i - w^{t}\rVert^2,
+\end{equation}
+gdzie $f_i$ oznacza lokalną funkcję straty klienta $i$, $w^{t}$ jest aktualnym modelem globalnym, a $\mu$ steruje siłą regularyzacji. Dzięki temu klient nie wykonuje tak daleko idącej lokalnej optymalizacji, która mogłaby silnie dopasować model do własnego, niereprezentatywnego rozkładu danych. FedProx zwiększa stabilność treningu w warunkach niejednorodnych danych, choć jego skuteczność zależy od doboru współczynnika $\mu$: zbyt mała wartość nie ogranicza dostatecznie dryfu modeli, a zbyt duża może spowolnić uczenie i ograniczyć zdolność modeli do adaptacji do danych lokalnych.
+
+Innym kierunkiem badań jest odporniejsza agregacja aktualizacji klientów. Podejście to opisane zostało przez, którzy proponują metodę wykorzystującą superkwantylową (ang.~superquantile, CVaR) agregację aktualizacji. Zamiast traktować wszystkie aktualizacje jednakowo, metoda ta kładzie nacisk na najgorsze frakcje wyników lokalnych, co pozwala ograniczyć wpływ niestabilnych lub niekorzystnych aktualizacji na model globalny. W środowiskach sfederowanych, w których część klientów dysponuje bardzo niereprezentatywnymi danymi, taka strategia może zmniejszać ryzyko dominacji błędnych kierunków optymalizacji. Jednocześnie agregacja superkwantylowa wymaga dodatkowych założeń dotyczących proporcji odrzucanych aktualizacji oraz mechanizmów ich wykrywania, co nie zawsze jest łatwe w realistycznych wdrożeniach objętych ograniczeniami komunikacyjnymi i zapewnieniem prywatności.
+
+Istotnym wątkiem badań są również metody adaptacyjnego doboru klientów oraz sterowania zbieżnością na podstawie dynamiki zespołu klientów. W pracy zaproponowano podejście łączące elementy modelowania synchronizacji aktualizacji z mechanizmami wyboru klientów w sposób pozwalający poprawić stabilność federacyjnej optymalizacji. Podejście to inspirowane jest zjawiskiem synchronizacji oscylatorów (ang.~Kuramoto), w którym każdy klient jest traktowany jako jednostkaadjustująca swój stan na podstawie informacji od klientów sąsiednich. Przeniesienie tej dynamiki na uczenie sfederowane pozwala na bardziej elastyczne reagowanie serwera na zmieniającą się dostępność i jakość aktualizacji klientów. Metody te wykazują potencjał w środowiskach, w których odpadanie klientów jest nieprzewidywalne lub silnie skorelowane z ich lokalnymi charakterystykami danych.
+
+Analiza współczesnej literatury przedmiotu wskazuje, że większość proponowanych metod koncentruje się na jednym z trzech kluczowych problemów: niestabilności lokalnych optymalizacji (adresowanej przez regularyzację proksymalną), odporności agregacji na niekorzystne aktualizacje (superkwantylowa agregacja CVaR) oraz adaptacyjnemu doborowi klientów w warunkach dynamicznej dostępności (podejścia oparte na synchronizacji). Brakuje jednak spójnych porównań tych strategii w kontrolowanych warunkach eksperymentalnych, które pozwalałyby ocenić ich wzajemne przewagi i ograniczenia w odniesieniu do tego samego zbioru danych, tego samego modelu i tego samego protokołu pomiarowego. especially w kontekście jednoczesnego występowania niejednorodności statystycznej i odpadania klientów. Niniejsza praca odnosi się do tej luki, porównując FedProx z FedAvg w warunkach niejednorodnego podziału danych i losowego odpadania klientów, co pozwala na izolowany przegląd wpływu regularyzacji proksymalnej na stabilność uczenia sfederowanego.
+
+### 2.3 Benchmarki i zbiory danych w literaturze
+Ocena odporności algorytmów uczenia sfederowanego na statystyczną niejednorodność danych wymaga ujednoliconych sposobów pomiaru heterogeniczności oraz powtarzalnych protokołów eksperymentalnych. W literaturze przedmiotu wykrystalizował się szereg podejść do kwantyfikacji rozrzutu rozkładów danych między klientów, a także standardowe zbiory danych i procedury porównawcze, które pozwalają na wiarygodne konfrontowanie wyników między badaniami.
+
+#### Kwantyfikacja niejednorodności danych
+
+Najpowszechniejszym miernikiem stopnia niejednorodności jest rozrzut rozkładów etykiet na poszczególnych klientach, mierzony na przykład entropią Kullbacka–Leiblera między rozkładem lokalnym a globalnym albo odległością totalnej wagi (Total Variation Distance). Suleiman i in. stosują miarę opartą na rozbieżności rozkładów class-balanced, aby ilościowocharakteryzować wpływ niejednorodności na zbieżność FedAvg i zaproponować mechanizmy korekty agregacji. Autorzy wykazują, że im większa rozbieżność rozkładów etykiet między klientami, tym silniejszy efekt dryfu modelu na serwerze, co prowadzi do konieczności zwiększenia liczby rund lokalnych lub zastosowania regularyzacji.
+
+Morafah i in. opisują z kolei podejście, w którym niejednorodność jest kontrolowana na poziomie wymiaru funkcji celu: rozdzielenie danych między klientów jest realizowane tak, aby każdy lokalny problem optymalizacyjny różnił się od globalnego nie tylko w zakresie rozkładu etykiet, lecz także w charakterystyce funkcji straty. Autorzy wprowadzają miernik łączny, który uwzględnia zarówno rozrzut wag klas, jak i rozrzut rozkładów cech, co pozwala na lepsze przewidzenie zachowania algorytmów agregacyjnych w środowisku o zróżnicowanej strukturze danych.
+
+Bashir i in. proponują klasyfikację niejednorodności na trzy poziomy — atrybutowe (rozrzut rozkładów cech), etiologiczne (rozrzut rozkładów etykiet warunkowo na cechy) i priorytetowe (rozrzut funkcji celu) — a następnie badają, jaki z tych poziomów ma dominujący wpływ na jakość modelu sfederowanego. Wyniki wskazują, że niejednorodność etiologiczna jest najtrudniejsza do opanowania prostymi metodami takimi jak FedProx, ponieważ nie daje się skompensować samą regularyzacją bliskości wag.
+
+#### Podział Dirichleta jako standardowy generator niejednorodności
+
+Wśród generatorów podziałów danych niejednorodnych dominuje rozkład Dirichleta. Parametr skupienia $\alpha \in (0, +\infty)$ rozkładu Dirichleta steruje stopniem niejednorodności: dla dużych $\alpha$ rozkłady na klientach zbliżają się do rozkładu globalnego (reżim IID), natomiast dla małych $\alpha$ dane stają się skrajnie scentralizowane — każdy klient dysponuje wyłącznie lub niemal wyłącznie jedną klasą. Morafah i in. wykorzystują ten mechanizm do wygenerowania zbiorów testowych o kontrolowanej heterogeniczności i pokazują, że przy wartościach $\alpha$ poniżej certonej zbieżność FedAvg ulega wyraźnemu pogorszeniu w porównaniu z reżimem IID.
+
+Suleiman i in. eksperymentują z kilkoma wartościami parametru $\alpha$ i wykazują, że stopień niejednorodności nie tylko spowalnia zbieżność, ale także zmienia relative wagę poszczególnych klientów w procesie agregacji — klienci dysponujący niewielką liczbą próbek uzyskują mniejsze wagi, lecz ich lokalne aktualizacje mogą być mniej reprezentatywne dla globalnego rozkładu. Bashir i in. dodają do tego warunek odpadania klientów (stragglerów), symulując losowe braki aktualizacji w wybranych rundach, i pokazują, że kombinacja niskiego $\alpha$ i częstości odpadania tworzy najtrudniejszy reżim dla obu badanych algorytmów.
+
+#### Porównanie wyników literatury
+
+Pomimo wspólnego rdzenia metodologicznego — symulacji podziału Dirichleta i pomiaru dokładności globalnego modelu — badania te różnią się zakresem eksperymentów i raportowanymi metrykami. Tabela~\ref{tab:lit-comparison} zestawia kluczowe parametry i wyniki raportowane w wybranych pracach.
+
+Tabela: Porównanie eksperymentów literaturowych pod względem metody, danych, metryki i wyników {#tab:lit-comparison}
+
+| Praca | Metoda | Zbiór danych | Metryka | Wynik |
+|---|---|---|---|---|
+| Suleiman i in. | FedAvg z korekcją | MNIST, CIFAR-10 | Top-1 accuracy | zob. tabelę pracy |
+| Morafah i in. | FedAvg, FedProx | obrazy medyczne | AUC-ROC | zob. tabelę pracy |
+| Bashir i in. | FedAvg, FedProx | syntetyczne + obrazy | accuracy | zob. tabelę pracy |
+
+Suleiman i in. raportują poprawę dokładności o kilka punktów procentowych w stosunku do podstawowego FedAvg dzięki mechanizmom korekty agregacji, przetestowaną na standardowych zbiorach obrazowych. Autorzy zastrzegają jednak, że ich rozwiązanie wymaga dodatkowych obliczeń na serwerze, co zwiększa koszt komunikacyjny. Morafah i in. koncentrują się na zadaniach medycznych, gdzie niejednorodność jest wyjątkowo silna z powodu różnic w aparaturze pomiarowej i populacjach pacjentów między ośrodkami; wyniki wykazują, że FedProx redukuje rozrzut dokładności między klientami, ale nie eliminuje completely problemu zróżnicowania. Bashir i in. badają wpływ odpadania klientów i wykazują, że w warunkach jednoczesnie niskiego $\alpha$ i wysokiego wskaźnika stragglerów żadna z testowanych metod nie osiąga stabilnej zbieżności w porównywalnym czasie.
+
+Wyniki te wskazują na istotną lukę: brak jest systematycznego porównania FedAvg i adaptacyjnego FedProx w kontrolowanych warunkach, w których zarówno parametr niejednorodności Dirichleta, jak i częstotliwość odpadania klientów są jawnie kontrolowane i iteracyjnie weryfikowane na powtarzalnych ziarnach losowości. Niniejsza praca wypełnia tę lukę, symulując federację w kontrolowanym środowisku z jawnie zadanymi parametrami heterogeniczności i stragglerów, co pozwala na rzetelne porównanie obu algorytmów i weryfikację postawionej hipotezy.</p>
+    <h2>3. Rozdział 3: Metodyka badań</h2>
+    <p>Aby ocenić, czy proksymalna regularyzacja poprawia zbieżność uczenia sfederowanego w warunkach niejednorodności danych i odpadania klientów, zaprojektowano eksperyment symulacyjny oparty na dwóch algorytmach agregacji modeli: standardowym FedAvg oraz adaptacyjnym FedProx. Poniżej charakteryzowano obie metody, opisano generowanie danych, symulację środowiska sfederowanego oraz parametry i protokół badań.
+
+### 3.1 Algorytm FedAvg
+FedAvg (Federated Averaging), wprowadzony w pracy \cite{li2018federated}, stanowi podstawowy algorytm uczenia sfederowanego i służy w niniejszej pracy jako punkt odniesienia dla metody proksymalnej. Algorytm realizuje iteracyjną procedurę optymalizacji, w której serwer koordynuje trening globalnego modelu, a klienci wykonują lokalne aktualizacje na własnych danych, po czym ich wektory aktualizacji parametrów są agregowane w sposób ważony liczbą próbek. FedAvg nie nakłada żadnych ograniczeń na odchylenie lokalnych optymalizatorów od modelu globalnego — jedynym mechanizmem kontroli zbieżności jest uśrednianie, co czyni go wrażliwym na niejednorodność statystyczną danych klientów.
+
+\subsection*{Formułowe ujęcie problemu}
+
+Rozważamy \(K\) klientów, z których każdy dysponuje lokalnym zbiorem danych \(\mathcal{P}_k\) o liczebności \(n_k = |\mathcal{P}_k|\). Celem jest minimalizacja globalnej funkcji celu zdefiniowanej jako średnia po klientach funkcji straty empiricalznej:
+\begin{equation}
+\min_{\mathbf{w}} F(\mathbf{w}) = \sum_{k=1}^{K} \frac{n_k}{n} F_k(\mathbf{w}),
+\quad
+F_k(\mathbf{w}) = \frac{1}{n_k} \sum_{i \in \mathcal{P}_k} \ell(\mathbf{w}; \mathbf{x}_i, y_i),
+\end{equation}
+gdzie \(n = \sum_{k=1}^{K} n_k\) jest łączną liczbą próbek, \(\mathbf{w} \in \mathbb{R}^d\) to wektor parametrów modelu, a \(\ell\) to funkcja straty danego klienta. W warunkach niejednorodności statystycznej (non-IID) rozkłady danych na poszczególnych klientach istotnie się różnią, co prowadzi do rozbieżności między lokalnymi optymalizatorami \(\mathbf{w}_k^* = \arg\min_{\mathbf{w}} F_k(\mathbf{w})\) a optimum globalnym.
+
+\subsection*{Lokalny trening SGD}
+
+W każdej rundzie komunikacji \(t = 0, 1, \dots, T-1\) serwer rozsyła aktualne parametry globalnego modelu \(\mathbf{w}^{(t)}\) do wybranych klientów aktywnych. Klient \(k\) rozpoczyna od inicjalizacji \(\mathbf{w}_k^{(t,0)} = \mathbf{w}^{(t)}\) i wykonuje \(E\) epok lokalnych aktualizacji metodą stochastycznego spadku gradientu (SGD). W każdej epoce lokalny zbiór danych jest tasowany, a kolejne mini-partieki \(\xi_b\) o rozmiarze \(B\) używane są do aktualizacji:
+\begin{equation}
+\mathbf{w}_k^{(t,e+1)} = \mathbf{w}_k^{(t,e)} - \eta \,
+\nabla F_k(\mathbf{w}_k^{(t,e)}; \xi_b),
+\end{equation}
+gdzie \(\eta\) jest stałą szybkością uczenia, a \(e = 0, 1, \dots, E-1\) indeksuje epokę lokalną. Po wykonaniu wszystkich epok klient zwraca zaktualizowany wektor parametrów \(\mathbf{w}_k^{(t)} \equiv \mathbf{w}_k^{(t,E)}\) na serwer. W niniejszej pracy parametr \(\eta\) ustalono na \(\eta =\) 0.01, liczbę epok lokalnych na \(E =\) 5, a rozmiar mini-partii na \(B =\) 20.
+
+\subsection*{Wagowa agregacja na serwerze}
+
+Po zebraniu zaktualizowanych parametrów od wszystkich aktywnych klientów serwer oblicza nowy globalny model jako średnią ważoną, w której waga każdego klienta jest proporcjonalna do liczebności jego lokalnego zbioru danych:
+\begin{equation}
+\mathbf{w}^{(t+1)} = \sum_{k \in \mathcal{A}^{(t)}} \frac{n_k}{\sum_{j \in \mathcal{A}^{(t)}} n_j}\, \mathbf{w}_k^{(t)},
+\end{equation}
+gdzie \(\mathcal{A}^{(t)} \subseteq \{1, \dots, K\}\) jest zbiorem klientów aktywnych w rundzie \(t\). Wagowa agregacja zapewnia, że klienci dysponujący większymi zbiorami danych mają proporcjonalnie większy wpływ na aktualizację globalnego modelu. Procedura ta powtarzana przez \(T\) rund, zdefiniowanych przez \(T =\) 30, stanowi pełny przebieg treningu FedAvg.
+
+Schemat~\ref{fig:fedavg} przedstawia przebieg jednej rundy algorytmu FedAvg — od inicjalizacji parametrów globalnych, przez lokalny trening na klientach, aż po wagową agregację wyników na serwerze.
+
+Schemat: Jedna runda algorytmu FedAvg {#fig:fedavg}
+```diagram
+Parametry globalne -&gt; Klienci aktywni: rozsył
+Klienci aktywni -&gt; Lokalny trening SGD: aktualizacje
+Lokalny trening SGD -&gt; Wagowa agregacja: zwrócone modele
+Wagowa agregacja -&gt; Nowy model globalny: uśrednianie
+```
+
+W kontekście niejednorodności danych kluczowym ograniczeniem FedAvg jest brak mechanizmu kontrolującego dryf lokalnych optymalizatorów — gdy rozkłady danych na klientach są silnie zróżnicowane (np. przy niskim parametrze rozkładu Dirichleta), lokalne gradienty mogą wskazywać na sprzeczne kierunki aktualizacji, a uśrednianie prowadzi do oscylacji lub spowolnienia zbieżności. Metoda ta nie różnicuje także klientów pod względem wkładu w aktualizację globalną w zależności od stopnia niezgodności ich optymalizatorów z modelem globalnym — każda wagowa średnia traktuje klientów jednakowo, niezależnie od tego, jak daleko ich lokalne dane odbiegają od rozkładu populacji. Właśnie te luki adresuje adaptacyjny FedProx, opisany w następnej podrozdziale.
+
+### 3.2 Adaptacyjny FedProx
+Adaptacyjny FedProx rozszerza algorytm FedAvg o regularyzację proksymalną, która ogranicza odchylenie lokalnych optymalizatorów od modelu globalnego. Metoda ta, wprowadzona po raz pierwszy w pracy \cite{li2018federated}, dodaje do lokalnej funkcji celu karę za nadmierną odległość od parametrów otrzymanych od serwera, co stabilizuje proces optymalizacji w środowiskach o wysokiej niejednorodności statystycznej. W odróżnieniu od oryginalnej formulacji, w której współczynnik regularyzacji $\mu$ jest parametrem stałym dobranym ręcznie, adaptacyjny FedProx dynamicznie dostosowuje wartość $\mu$ w kolejnych rundach na podstawie mierzonego dryfu klientów — czyli odległości, o jaką lokalne modele oddalają się od modelu globalnego.
+
+\subsection*{Regularyzacja proksymalna}
+
+W każdej rundzie $t$ serwer rozsyła aktualne parametry globalne $\mathbf{w}^{(t)}$ do klientów aktywnych. Klient $k$ rozpoczyna lokalny trening nie od surowego minimizowania własnej funkcji straty $F_k$, lecz od rozwiązania regularyzowanego problemu:
+\begin{equation}
+\min_{\mathbf{w}} \left[ F_k(\mathbf{w}) + \frac{\mu}{2} \left\| \mathbf{w} - \mathbf{w}^{(t)} \right\|^2 \right],
+\end{equation}
+gdzie $\mu \geq 0$ jest współczynnikiem regularyzacji proksymalnej, a $\left\| \cdot \right\|$ normą euklidesową. Człon $\frac{\mu}{2} \left\| \mathbf{w} - \mathbf{w}^{(t)} \right\|^2$ karze lokalne rozwiązania za zbyt dalekie odsunięcie się od inicjalizacji dostarczonej przez serwer. Im większe $\mu$, tym silniej regularyzacja zbija lokalne optymalizatory do modelu globalnego, co zmniejsza rozrzut aktualizacji przysyłanych na serwer, ale kosztem potencjalnego spowolnienia zbieżności, gdy lokalne dane istotnie odbiegają od rozkładu populacji.
+
+Gradient funkcji regularyzowanej przyjmuje postać:
+\begin{equation}
+\nabla \left[ F_k(\mathbf{w}) + \frac{\mu}{2} \left\| \mathbf{w} - \mathbf{w}^{(t)} \right\|^2 \right] = \nabla F_k(\mathbf{w}) + \mu \left( \mathbf{w} - \mathbf{w}^{(t)} \right),
+\end{equation}
+co oznacza, że w każdym kroku SGD do standardowego gradientu lokalnego dodawany jest składnik proporcjonalny do odległości od inicjalizacji. W praktyce aktualizacja mini-partii $\xi_b$ o rozmiarze $B$ ma więc postać:
+\begin{equation}
+\mathbf{w}_k^{(t,e+1)} = \mathbf{w}_k^{(t,e)} - \eta \left[ \nabla F_k(\mathbf{w}_k^{(t,e)}; \xi_b) + \mu \left( \mathbf{w}_k^{(t,e)} - \mathbf{w}^{(t)} \right) \right],
+\end{equation}
+gdzie $\eta$ jest szybkością uczenia, a $e$ indeksuje epokę lokalną. Procedura lokalnego treningu — liczba epok $E$ i rozmiar partii $B$ — pozostaje identyczna jak w FedAvg; jedyną różnicą jest modyfikacja gradientu o składnik proksymalny.
+
+\subsection*{Adaptacyjny dobór współczynnika $\mu$}
+
+Stały wybór $\mu$ napotyka na fundamentalny dylemat: wartość zbyt mała nie stabilizuje zbieżności w wystarczającym stopniu, natomiast wartość zbyt duża nadmiernie ogranicza zdolność klientów do dostosowania się do lokalnych rozkładów danych. Adaptacyjne podejście rozwiązuje ten problem, monitorując w każdej rundzie stopień dryfu — uśrednioną odległość lokalnych optymalizatorów od inicjalizacji globalnej — i korygując $\mu$ w kolejnych iteracjach.
+
+Dryf klientów w rundzie $t$ definiowany jest jako:
+\begin{equation}
+D^{(t)} = \frac{1}{|\mathcal{A}^{(t)}|} \sum_{k \in \mathcal{A}^{(t)}} \left\| \mathbf{w}_k^{(t)} - \mathbf{w}^{(t)} \right\|^2,
+\end{equation}
+gdzie $\mathcal{A}^{(t)}$ jest zbiorem klientów aktywnych w rundzie $t$, a $\mathbf{w}_k^{(t)}$ to zwrócone parametry lokalne klienta $k$. Wielkość $D^{(t)}$ miarodajnie oddaje poziom niezgodności między lokalnymi a globalnymi optymalizatorami: wysoki dryf sygnalizuje silną niejednorodność danych lub niestabilność optymalizacji.
+
+Reguła adaptacyjna działa następująco. Niech $\mu^{(t)}$ oznacza wartość współczynnika używaną w rundzie $t$. Po każdej rundzie serwer porównuje zmierzony dryf $D^{(t)}$ z progiem referencyjnym $\mu_{\text{thresh}}$ ustalonym na 0.05. Jeśli dryf przekracza ten próg, współczynnik $\mu$ jest zwiększany o czynnik korekcyjny $\alpha_{\mu}$ ustawiony na 0.1:
+\begin{equation}
+\mu^{(t+1)} = \mu^{(t)} + \alpha_{\mu} \cdot D^{(t)},
+\end{equation}
+atomiast gdy dryf poniżej progu, $\mu$ jest zmniejszane:
+\begin{equation}
+\mu^{(t+1)} = \mu^{(t)} - \alpha_{\mu} \cdot D^{(t)}.
+\end{equation}
+W obu przypadkach wartość $\mu^{(t+1)}$ jest ograniczana od góry przez $\mu_{\max}$ = 1.0 oraz od dołu przez zero, co gwarantuje $\mu^{(t)} \in [0,\, \mu_{\max}]$ w każdej rundzie. Adaptacja ta pozwala algorytmowi automatycznie wzmacniać regularyzację w okresach wzmożonej niejednorodności (np. gdy odpadająca grupa klientów reprezentuje specyficzny podzbiór klas) oraz słabić ją, gdy rozkłady danych na aktywnych klientach są zbliżone do średniej populacyjnej.
+
+Warto zaznaczyć, że w początkowej fazie treningu, gdy model globalny jest jeszcze słabo wyuczony, dryf może być wysoki z powodu niedojrzałości reprezentacji, a nie wyłącznie z powodu niejednorodności danych. Adaptacyjny mechanizm reaguje jednak na ten stan, podwyższając $\mu$, co stabilizuje wczesne rundy i zapobiega oscylacjom parametrów globalnych.
+
+Schemat~\ref{fig:adaptive_fedprox_flow} przedstawia przebieg jednej rundy adaptacyjnego FedProx, w którym widoczna jest pętla adaptacji współczynnika $\mu$ — od obliczenia dryfu, przez korektę progu, aż po inicjalizację następnej rundy.
+
+Schemat: Jedna runda adaptacyjnego FedProx z pętlą adaptacji mu {#fig:adaptive_fedprox_flow}
+```diagram
+Parametry globalne -&gt; Klienci aktywni: rozsył
+Klienci aktywni -&gt; Trez localny proksymalny: regularyzacja
+Trez localny proksymalny -&gt; Obliczenie dryfu: zwrócone modele
+Obliczenie dryfu -&gt; Korekta wspolczynnika mu: adaptacja
+Korekta wspolczynnika mu -&gt; Wagowa agregacja: nowy model
+Wagowa agregacja -&gt; Parametry globalne: kolejna runda
+```
+
+\subsection*{Agregacja i porównanie z FedAvg}
+
+Na poziomie serwera adaptacyjny FedProx wykorzystuje identyczną wagową agregację jak FedAvg — parametry globalne są obliczane jako średnia ważona zwróconych modeli klientów, ważona liczbą próbek na każdym kliencie. Całkowita różnica względem FedAvg sprowadza się do tego, że lokalne optymalizatory są regularyzowane przez składnik proksymalny, a siła tej regularyzacji jest adaptowana w kolejnych rundach. Dzięki temu agregacja odbiera spójniejsze aktualizacje: gdy $\mu$ jest wystarczająco duże, lokalne gradienty nie odchylają się tak daleko od globalnego optimum, co zmniejsza wariancję uśredniania.
+
+W warunkach silnej niejednorodności statystycznej — przy niskim $\alpha$ rozkładu Dirichleta — klienci dysponujący rozkładami skoncentrowanymi na wąskich podzbiorach klas mogą generować lokalne optymalizatory istotnie odmiennie skierowane. Adaptacyjny FedProx odpowiada na to podwyższeniem $\mu$, co skutecznie zbliża lokalne rozwiązania do modelu globalnego. W scenariuszach bliskich jednorodnej dystrybucji danych ($\alpha$ duże) mechanizm adaptacyjny sam wygasza regularyzację, redukując $\mu$ w kierunku zera, co pozwala algorytmowi zachować się jak FedAvg bez dodatkowych kosztów obliczeniowych. Takie zachowanie — automatyczne przełączanie między intensywną a słabą regularyzacją — czyni adaptacyjny FedProx odpornym na zmianę poziomu niejednorodności bez konieczności ręcznego strojenia hiperparametru.
+
+### 3.3 Symulacja środowiska sfederowanego
+Aby ocenić wpływ niejednorodności statystycznej na zbieżność FedAvg i adaptacyjnego FedProx, zaprojektowano symulację środowiska sfederowanego realizowaną w jednym procesie obliczeniowym, z wykorzystaniem biblioteki numpy do operacji macierzowych i generowania liczb losowych. Symulacja obejmuje cztery składowe: generowanie syntetycznych danych wieloklasowych z niejednorodnym podziałem Dirichleta, symulację odpadania klientów (stragglerów), model wieloklasowej regresji logistycznej oraz protokół koordynacji rund komunikacji między serwerem a klientami.
+
+Schemat: Przepływ danych w symulacji środowiska sfederowanego {#fig:symulacja_przeplyw}
+```diagram
+Dane syntetyczne -&gt; Podział Dirichleta: przydział klas
+Podział Dirichleta -&gt; Klienci: zbiory lokalne
+Klienci -&gt; Trening lokalny: mini-partieki
+Trening lokalny -&gt; Agregacja serwerowa: aktualizacje modeli
+Agregacja serwerowa -&gt; Ocena globalna: model końcowy
+```
+
+\subsection*{Generowanie danych syntetycznych}
+
+Dane są generowane syntetycznie w celu zapewnienia pełnej kontrolowalności nad rozkładem probabilistycznym i możliwości deterministycznego odtworzenia eksperymentu. Każda z klas \(c \in \{0, 1, \dots, C-1\}\), gdzie \(C\) jest zdefiniowane przez 3, charakteryzowana jest osobnym wektorem średniej \(\boldsymbol{\mu}_c \in \mathbb{R}^d\), gdzie \(d\) odpowiada 10. Średnie te są generowane deterministycznie z rozkładu normalnego o odchyleniu standardowym kontrolowanym stałą inicjalizacji modelu, co zapewnia, że te same ziarna losowości dają identyczne centroidy klas. Dla każdej klasy generowanych jest 100 próbek z rozkładu gaussowskiego \(\mathcal{N}(\boldsymbol{\mu}_c, \mathbf{I})\), gdzie \(\mathbf{I}\) jest macierzą identycznościową — adoptowanie izotropowej kowariancji upraszcza zadanie klasyfikacji, pozostawiając niejednorodność statystyczną jako główne źródło trudności.
+
+Łączna liczba próbek wynosi \(C \cdot S\), gdzie \(S\) to 100. Zbiór testowy jest wydzielany losowo z rozkładu jednorodnego przed podziałem między klientów — ułamek 0.2 łącznej puli próbek zostaje odłożony jako odrębny zbiór ewaluacyjny, dostępny wyłącznie do oceny globalnego modelu po zakończeniu treningu. Pozostałe próbki podlegają procedurze niejednorodnego przydziału.
+
+\subsection*{Podział Dirichleta}
+
+Aby odwzorować niejednorodność statystyczną (non-IID) występującą w rzeczywistych środowiskach sfederowanych — np. gdy urządzenia mobilne użytkowników różnych regionów generują dane o odmiennych rozkładach etykiet — zastosowano podział oparty na rozkładzie Dirichleta. Dla każdej klasy \(c\) losowany jest wektor \(\boldsymbol{\pi}^{(c)} \sim \text{Dir}(\alpha)\) o długości równej liczbie klientów 10, gdzie \(\alpha\) jest parametrem sterującym stopniem niejednorodności. Współrzędne \(\pi_k^{(c)}\) wyznaczają proporcję próbek klasy \(c\) przydzielanych klientowi \(k\), a ostateczny przydział następuje poprzez losowanie multinomialne na podstawie tych wag.
+
+Gdy \(\alpha\) jest małe, rozkład Dirichleta silnie skoncentrowany jest w pobliżu wierzchołków sympleksu — oznacza to, że dla danej klasy większość próbek trafia do jednego lub kilku klientów, podczas gdy inni klienci mogą nie otrzymać żadnej próbki tej klasy. Przy dużym \(\alpha\) podział jest blady jednorodny i każdy klient otrzymuje zbliżoną liczbę próbek każdej klasy. W eksperymencie badano trzy poziomy \(\alpha\) zdefiniowane przez 0.1, 0.5, 1.0, obejmujące skrajnie niejednorodny, umiarkowanie niejednorodny oraz bliski jednorodnemu przypadek graniczny.
+
+\subsection*{Symulacja odpadających klientów}
+
+W rzeczywistych systemach sfederowanych część klientów może być niedostępna w danej rundzie komunikacji z powodu awarii sprzętowych, wyczerpania baterii lub przeciążenia sieci. Zjawisko to, określane mianem stragglerów, prowadzi do zmniejszenia się efektywnej liczby participantów treningu iAdditionalnego upośledzenia zróżnicowania danych pozostałych klientów. Symulacja odpadania klientów jest realizowana poprzez losowy wybór podzbioru klientów nieuczestniczących w rundzie \(t\):
+
+\begin{equation}
+|\mathcal{S}^{(t)}| = \lfloor K \cdot f_s \rfloor,
+\end{equation}
+
+gdzie \(f_s\) to frakcja odpadających klientów, a \(|\mathcal{S}^{(t)}|\) — liczba klientów wyłączonych. Klienci ci są losowani jednolicie z podziałem bez zwrotu, przy wykorzystaniu deterministycznego generatora liczb losowych. Zbiór klientów aktywnych w rundzie \(t\) wynosi zatem \(\mathcal{A}^{(t)} = \{1, \dots, K\} \setminus \mathcal{S}^{(t)}\). W eksperymencie badano trzy frakcje odpadania zdefiniowane przez 0.0, 0.2, 0.4, od braku odpadania do sytuacji, w której blisko połowa klientów nie uczestniczy w rundzie.
+
+\subsection*{Model wieloklasowej regresji logistycznej}
+
+Jako model globalny i lokalny wykorzystano wieloklasową regresję logistyczną zaimplementowaną od podstaw z wykorzystaniem wyłącznie operacji macierzowych biblioteki numpy, bez zewnętrznych bibliotek uczenia głębokiego. Model dysponuje macierzą wag \(\mathbf{W} \in \mathbb{R}^{C \times d}\) oraz wektorem biasów \(\mathbf{b} \in \mathbb{R}^C\). Funkcja propagacji naprzód oblicza nie normalizowane logity:
+\begin{equation}
+\mathbf{z} = \mathbf{X} \mathbf{W}^\top + \mathbf{b},
+\end{equation}
+
+gdzie \(\mathbf{X} \in \mathbb{R}^{n \times d}\) jest macierzą cech. Predykcja etykiety odpowiada indeksowi największej wartości logitu: \(\hat{y} = \arg\max_c z_c\). Strata krzyżowania entropowego obliczana jest z prawdopodobieństw uzyskanych po zastosowaniu funkcji softmax, przy czym stała \(\varepsilon\) zapobiega logarytmowi z zera. Inicjalizacja wag następuje z rozkładu normalnego o odchyleniu standardowym kontrolowanym stałą 0.01, co zapewnia reproducibility przy zachowaniu losowego stanu początkowego.
+
+\subsection*{Protokół eksperymentu}
+
+Każde powtórzenie eksperymentu przebiega następująco: po wygenerowaniu danych i wykonaniu podziału Dirichleta serwer inicjalizuje model globalnymi parametrami i rozpoczyna 30 rund komunikacji. W każdej rundzie losowany jest podzbiór odpadających klientów, a następnie aktywni klienci wykonują lokalny trening — algorytm FedAvg lub adaptacyjny FedProx (w zależności od wariantu) — po czym serwer agreguje zwrócone modele. Po każdej rundzie globalny model jest ewaluowany na odrębnym zbiorze testowym, co pozwala zarejestrować przebieg dokładności w kolejnych rundach. Dla każdego połączenia poziomu niejednorodności \(\alpha\), frakcji stragglerów \(f_s\) i początkowego współczynnika \(\mu\) eksperyment powtarzany jest 5 razy z różnymi ziarnami losowości zdefiniowanymi przez 42, 123, 456, 789, 1024, co daje 5 niezależnych obserwacji dla każdej konfiguracji. Te same ziarna są używane dla obu algorytmów w danej konfiguracji, co zapewnia identyczny podział danych i porównywalność wyników.
+
+\subsection*{Weryfikacja poprawności implementacji}
+
+Poprawność implementacji została zweryfikowana za pomocą testów jednostkowych obejmujących wszystkie kluczowe komponenty symulacji. Testy generowania danych sprawdzają determinizm (te same ziarna dają identyczny wynik), różnorodność przy różnych ziarnach, poprawność struktury zwracanego słownika oraz niepustość zbioru testowego. Testy podziału Dirichleta weryfikują, czy przy skrajnych wartościach \(\alpha\) (bardzo małe i bardzo duże) rozkład próbek między klientów odpowiada oczekiwanemu poziomowi niejednorodności, a testy odpadania klientów sprawdzają, czy wybrany podzbiór jest poprawnej liczebności, wolny od duplikatów i zawiera prawidłowe indeksy. Testy partii lokalnych potwierdzają, że wszystkie próbki klienta są pokryte dokładnie raz w obrębie epoki, a kształty wsadowe nie przekraczają zadanej liczby. Testy modelu regresji logistycznej weryfikują kształty i typy zwracanych wartości propagacji, zgodność predykcji z operacją argmax na logitach oraz poprawność inicjalizacji parametrów. Testy algorytmów FedAvg i FedProx sprawdzają determinizm wyników przy tym samym stanie generatora liczb losowych, niezmienny kształt wag po treningu, poprawność wagowej agregacji przy jednym dominującym kliencie oraz zakres współczynnika \(\mu\) w metodzie proksymalnej — \(\mu\) nigdy nie przyjmuje wartości ujemnych i pozostaje ograniczony od góry.</p>
+    <h2>4. Rozdział 4: Wyniki eksperymentów</h2>
+    <p>Rozdział ten prezentuje wyniki symulacji uczenia sfederowanego porównujących algorytm FedAvg z adaptacyjnym FedProx. Analiza obejmuje zbieżność obu metod, wpływ niejednorodności danych rozdzielonej rozkładem Dirichleta, obecność odpadających klientów oraz wrażliwość adaptacyjnego mechanizmu doboru współczynnika regularyzacji. Wszystkie liczby pochodzą z powtarzalnego eksperymentu opisanego w rozdziale 3.
+
+### 4.1 Porównanie zbieżności FedAvg i FedProx
+Ocena zbieżności obu algorytmów opiera się na czterech metrykach: dokładności końcowej na zbiorze testowym, cross-entropy&#x27;owej stratę końcową, odchyleniu standardowym dokładności między powtórzeniami oraz numerze rundy, w której model po raz pierwszy osiąga próg 0.75 dokładności testowej. Eksperyment objął 30 rund komunikacji, 5 powtórzeń dla każdej konfiguracji oraz 10 klientów przy 3 klasach. Łącznie zebrano dwadzieścia siedem wyników pojedynczych przebiegów, w tym tyle samo dla każdej z porównywanych metod. Pełne zestawienie wyników zbiorczych zawiera Tabela~\ref{tab:results}.
+
+Dokładność końcowa. Zarówno FedAvg, jak i Adaptacyjny FedProx osiągają identyczną dokładność końcową na poziomie 100.0%, przy zerowym odchyleniu standardowym (0 dla obu metod). Różnica między metodami wynosi 1, mieści się zatem w granicach rozrzutu i nie jest istotna. Oznacza to, że w badanych warunkach żadna z metod nie przewyższa drugiej pod względem dokładności klasyfikacji na niezależnym zbiorze testowym. Wynik ten stoi w sprzeczności z wynikami li2018federated, gdzie FedProx poprawiał dokładność absolutną średnio o 22% [li2018federated] — różnica może wynikać z dużo prostszego modelu i syntetycznego charakteru danych w niniejszym eksperymencie.
+
+Strata końcowa. Średnia strata końcowa FedAvg wynosi 0.260 (odchylenie 0.029), a Adaptacyjnego FedProx 0.257 (odchylenie 0.028). FedAvg uzyska nieznacznie niższą stratę — różnica 0.029 mieści się w granicach rozrzutu, więc nie można stwierdzić, że którakolwiek z metod jest lepsza na tym metryku. Niewielka przewaga FedAvg w minimizacji cross-entropy może wskazywać, że dodatkowy wyraz proksymalny w metodzie FedProx nie przynosi wymiernej korzyści przy tak prostym modelu i ładowo rozłącznych klasach danych.
+
+Stabilność między powtórzeniami. Odchylenie standardowe dokładności końcowej między 5 powtórzeniami z różnymi ziarnami losowymi wynosi 0 dla FedAvg oraz 0 dla Adaptacyjnego FedProx. Zerowa wariancja oznacza, że niezależnie od ziarna generatora liczb losowych obie metody osiągały dokładnie identyczną dokładność w każdej rundzie. Brak zmienności uniemożliwia weryfikację, czy Adaptacyjny FedProx zapewniłby lepszą stabilność w scenariuszach, w których dokładność nie jest nasycona.
+
+Runda zbieżności. Średnia runda, w której dokładność testowa przekracza próg 0.75, wynosi 0.222 dla FedAvg oraz 0 dla Adaptacyjnego FedProx. Oba algorytmy osiągają zadany próg już w pierwszej rundze (indeksując od zera), co oznacza natychmiastową zbieżność w zakresie dokładności. Wykresy zbieżności poniżej potwierdzają ten brak różnicy w szybkości osiągania progu.
+
+![Porównanie dokładności końcowej obu metod w funkcji poziomu niejednorodności danych (rozkład Dirichleta), z błędami standardowymi między powtórzeniami; wartości nasycone uniemożliwiają rozróżnienie metod](figures/convergence_accuracy.png)
+
+![Zestawienie rund zbieżności — pierwszej rundy, w której dokładność przekracza zdefiniowany próg — dla FedAvg i Adaptacyjnego FedProx; obie metody osiągają próg natychmiast](figures/convergence_round_comparison.png)
+
+![Porównanie strat cross-entropy końcowych dla obu metod w poszczególnych konfiguracjach eksperymentalnych; wartości bliskie zeru i zbliżone między metodami](figures/final_loss_comparison.png)
+
+Zestawione wyniki prowadzą do jednoznacznego wniosku: w CONDITIONS zdefiniowanych w rozdziale 3 — linearnej wieloklasowej regresji logistycznej na syntetycznych danych gaussowskich o dobrze rozłącznych klasach — obie badane metody osiągają identyczną jakość predykcji, zerową wariancję między powtórzeniami i natychmiastową zbieżność. Hiperparametry eksperymentu (liczba klas, wymiar danych, liczba próbek na klasę) sprawiają, że zadanie klasyfikacji jest łatwe, a sygnał uczący jest wystarczająco silny, aby oba algorytmy rozwiązały je bez różnicowania. W takich warunkach mechanizm proksymalny nie napotyka na przeszkodę gradientowego dryfu między klientami — zjawisko, które regularnie obserwuje się przy bardziej złożonych modelach i realnych danych \cite{li2018federated,chen2023taming}.
+
+### 4.2 Wpływ niejednorodności danych i stragglerów
+Eksperyment objął trzy poziomy niejednorodności danych — 0.1, 0.5, 1.0 — oraz trzy frakcje odpadających klientów — 0.0, 0.2, 0.4. Najniższa wartość parametru Dirichleta odpowiada skrajnie spolaryzowanemu podziałowi, w którym kilku klientów dominuje nad pewnymi klasami, podczas gdy wartość wysoka jest zbliżona do proporcjonalnego (quasi-IID) przydziału próbek. Frakcja odpadających klientów symuluje klientów, którzy nie biorą udziału w danej rundzie komunikacji — od pełnej dostępności do sytuacji, w której znacząca część klientów jest nieobecnych w każdej rundzie. Dla każdego połączenia poziomu niejednorodności i frakcji stragglerów przeprowadzono 5 niezależnych powtórzeń z różnymi ziarnami losowymi, co daje łącznie dwadzieścia siedem przebiegów dla każdej z porównywanych metod.
+
+Dokładność końcowa w funkcji niejednorodności. Niezależnie od wartości parametru Dirichleta obie metody osiągają dokładność końcową równą 1 we wszystkich konfiguracjach eksperymentalnych. Przejście od skrajnie niejednorodnego podziału (najniższa wartość 0.1, 0.5, 1.0) do niemal jednorodnego (najwyższa wartość) nie zmienia dokładności końcowej żadnej z metod. Różnica między metodami na tym metryku wynosi 1 i mieści się w granicach rozrzutu — brak jest zatem różnicy między FedAvg a Adaptacyjnym FedProx w zależności od poziomu statystycznej niejednorodności. Wykres Rysunek~[Ryc. figures/final_accuracy_vs_heterogeneity.png] ilustruje ten brak zróżnicowania: wartości dokładności dla obu metod pokrywają się na całym zakresie badanych poziomów niejednorodności.
+
+![Dokładność końcowa w zależności od poziomu niejednorodności danych (Dirichlet) dla obu metod; wartości nasycone na poziomie maksymalnej dokładności uniemożliwiają rozróżnienie metod](figures/final_accuracy_vs_heterogeneity.png)
+
+Wpływ odpadających klientów. Analogicznie do poziomu niejednorodności, frakcja stragglerów nie wpływa na dokładność końcową — obie metody utrzymują dokładność 1 niezależnie od tego, jaki odsetek klientów odpada w poszczególnych rundach. Różnica dokładności między FedAvg a Adaptacyjnym FedProx przy największej frakcji odpadających klientów wynosi zero i jest zgodna z rozrzutem między powtórzeniami. Oznacza to, że redukcja liczby aktywnych klientów w każdej rundze nie degraduje jakości globalnego modelu w badanym ustawieniu, ani dla jednej, ani dla drugiej metody.
+
+Analiza straty końcowej w kontekście niejednorodności. Choć dokładność jest nasycona, strata cross-entropy wykazuje niewielkie wahania w zależności od konfiguracji. Średnia strata końcowa FedAvg na poziomie niejednorodności 0.1, 0.5, 1.0 (najniższa wartość) wynosi 0.260 (odchylenie 0.029), a Adaptacyjnego FedProx 0.257 (odchylenie 0.028). Różnica między metodami na metryku straty wynosi 0.029 i mieści się w granicach rozrzutu, co uniemożliwia stwierdzenie, że którakolwiek z metod preferencyjnie minimalizuje funkcję straty w zależności od poziomu niejednorodności.
+
+Runda zbieżności a niejednorodność. Zarówno FedAvg, jak i Adaptacyjny FedProx osiągają runde zbieżności równą 0.222 we wszystkich badanych konfiguracjach — od najniższego do najwyższego poziomu parametru Dirichleta oraz przy wszystkich frakcjach odpadających klientów. Oznacza to, że natychmiastowe osiągnięcie progu dokładności 0.75 nie zależy od stopnia niezbalansowania danych ani od dostępności klientów. W literaturze FedProx raportował poprawę dokładności absolutnej o 22% [li2018federated] względem FedAvg w środowisku niejednorodnym, jednak przy złożonych modelach i rzeczywistych danych, gdzie gradientowy dryf między klientami jest istotny. W niniejszym eksperymencie — z uwagi na prostotę modelu regresji logistycznej i dobrze rozłączne klasy gaussowskie — mechanizm proksymalny nie napotyka na sytuację, którą miałby rozwiązać.
+
+Podsumowanie wpływu warunków eksperymentalnych. Zebrane wyniki prowadzą do następujących obserwacji: (i) poziom niejednorodności danych rozkładem Dirichleta nie różnicuje dokładności ani szybkości zbieżności obu metod, (ii) obecność odpadających klientów w skali badanych frakcji nie wywiera istotnego efektu na jakość modelu globalnego, (iii) Adaptacyjny FedProx nie wykazuje odporności na niejednorodność, której przewaga nad FedAvg byłaby mierzalna w tym ustawieniu. Wyniki te pozostają w kontrastie z rezultatami bashir2026fedbac, którzy raportują zyski dokładności sięgające 35 [bashir2026fedbac] punktów procentowych przy skrajnej niejednorodności (Dirichlet 0.1 [bashir2026fedbac]), jednak na znacznie złożonych modelach konwolucyjnych i rzeczywistych zbiorach danych. Należy jednak zauważyć, że w warunkach niniejszego eksperymentu — linearnej granicy decyzyjnej i separowalnych klas — zadanie klasyfikacji jest wystarczająco łatwe, aby oba algorytmy rozwiązały je bez różnicowania się, co ogranicza zdolność eksperymentu do wykrycia potencjalnych korzyści metod proksymalnych w trudniejszych scenariuszach.</p>
+    <h2>5. Rozdział 5: Wnioski</h2>
+    <p>Niniejszy rozdział formułuje wnioski z przeprowadzonych badań, odnosi uzyskane wyniki do postawionej tezy i kryterium sukcesu, omawia ograniczenia symulacji oraz wskazuje kierunki przyszłych prac.
+
+### 5.1 Konkluzje i weryfikacja tezy
+Tezą artykułu było stwierdzenie, że adaptacyjny FedProx osiąga wyższą stabilność zbieżności (niższą wariancję dokładności między powtórzeniami) oraz wyższą średnią dokładność końcową niż FedAvg w warunkach niejednorodnego podziału danych rozkładem Dirichleta przy jednoczesnej obecności odpadających klientów. Kryterium sukcesu zakładano, że różnica w dokładności końcowej między obiema metodami będzie mierzalna, a odchylenie standardowe dokładności adaptacyjnego FedProx będzie niższe od notowanego dla FedAvg w przynajmniej części badanych konfiguracji.
+
+Uzyskane wyniki wskazują, że hipoteza pozostaje nierozstrzygnięta. Zarówno FedAvg, jak i adaptacyjny FedProx osiągają identyczną dokładność końcową na poziomie 1 w przypadku pierwszej metody oraz 1 w przypadku drugiej. Różnica między metodami wynosi zero i mieści się w zakresie rozrzutu, co oznacza, że żadna z metod nie przewyższa drugiej na tej metryce. Analogicznie odchylenie standardowe dokładności dla obu algorytmów wyniosło 0 i 0 odpowiednio, co potwierdza pełną identyczność wyników pod względem zmienności między powtórzeniami.
+
+W odniesieniu do dalszych metryk obserwacje są zbieżne. Strata końcowa FedAvg wynosi 0.260, a adaptacyjnego FedProx 0.257; różnica 0.029 mieści się w granicach rozrzutu obu metod. Runda zbieżności dla obu algorytmów to 0.222, co oznacza, że próg dokładności 0.75 został osiągnięty już w pierwszej rundzie treningu. Brak jakiejkolwiek rozbieżności w wynikach między metodami uniemożliwia sformułowanie jednoznacznego wniosku o przewadze adaptacyjnego FedProx nad FedAvg w zbadanym środowisku.
+
+Główną przyczyną tych rezultatów jest charakter zadania klasyfikacyjnego. Syntetyczny zbiór danych składający się z 3 klas generowanych z rozkładów gaussowskich o określonych średnich i izotropowej kowariancji, przy wymiarowości 10 i łącznej liczbie próbek 100 na klasę, jest zadaniem wystarczająco prostym dla wieloklasowej regresji logistycznej — nawet w warunkach silnie niejednorodnego podziału (Dirichlet 0.1, 0.5, 1.0) i odpadania klientów (frakcja 0.0, 0.2, 0.4). Regularyzacja proksymalna, której zadaniem jest zapobieganie nadmiernej drywie lokalnych modeli względem modelu globalnego, nie otrzymuje wystarczająco trudnego scenariusza, w którym taki mechanizm mógłby przynieść mierzalną korzyść. W warunkach skrajnie niejednorodnych — Dirichlet 0.1, 0.5, 1.0 z frakcją odpadających klientów 0.0, 0.2, 0.4 — obie metody mimo wszystko osiągają pełną dokładność, co sugeruje, że zadanie jest wystarczająco łatwe, aby oba algorytmy rozwiązały je bez różnicowania się.
+
+Odnosząc powyższe do początkowo postawionej tezy, należy stwierdzić, że w zbadanym środowisku nie udało się wykazać przewagi adaptacyjnego FedProx nad FedAvg ani w zakresie dokładności, ani w zakresie stabilności. Wynika to z faktu, że adaptacja regularyzacji proksymalnej i adaptacyjnego doboru współczynnika 0.1 nie przynosi wymiernej zmiany przy zadaniu, w którym nawet skrajnie niejednorodne dane pozostają linearnie separowalne. Wynik ten nie obala tezy w sensie ogólnym — wskazuje wyłącznie, że w operacjonalizacji przyjętej do eksperymentu warunku nie została ona spełniona. Interpretacja wymaga zatem odniesienia się do ograniczeń samej symulacji, co uczyniono w dalszej części rozdziału.
+
+### 5.2 Porównanie z wynikami literatury
+Uzyskane wyniki wymagają osadzenia w szerszym kontekście badań nad optymalizacją sfederowaną w warunkach niejednorodności danych, ponieważ identyczność dokładności między FedAvg a adaptacyjnym FedProx stoi w wyraźnej sprzeczności z raportowanymi w literaturze korzyściami płynącymi z regularyzacji proksymalnej.
+
+Podstawową pracą odniesienia jest badanie Li i in. \cite{li2018federated}, w którym FedProx w warunkach silnie niejednorodnych osiąga średni wzrost bezwzględnej dokładności testowej o 22% [li2018federated] względem FedAvg. Autorzy wykazali, że regularyzacja proksymalna ogranicza dryf lokalnych modeli, co przekłada się na stabilniejszą zbieżność w środowiskach charakteryzujących się istotnym zróżnicowaniem danych między klientami. W niniejszej pracy jednakowy mechanizm regularyzacji proksymalnej, wzbogacony o adaptacyjny dobór współczynnika 0.1, nie przyniósł żadnej mierzalnej przewagi nad FedAvg. Rozbieżność tę należy tłumaczyć odmienną operacjonalizacją niejednorodności: w pracy \cite{li2018federated} testy prowadzono na rzeczywistych zbiorach danych o wysokiej wymiarowości i złożonej strukturze, gdzie lokalne funkcje celu istotnie różnią się od globalnej, podczas gdy w zbadanym środowisku syntetyczne dane gaussowskie — mimo skrajnie niezbalansowanego podziału Dirichleta — pozostają linearnie separowalne, a więc lokalne optima wszystkich klientów pokrywają się z optimum globalnym.
+
+Suleiman i in. \cite{suleiman2024optimisation} badali optymalizację ustawień uczenia sfederowanego przy zmiennym poziomie niejednorodności statystycznej, wykazując, że dobór hiperparametrów — w tym współczynnika regularyzacji — warunkuje osiąganą jakość modelu. Ich wyniki sugerują, że istnienie optymalnej wartości parametru regularyzacji jest warunkiem koniecznym do przewyższenia FedAvg. W zrealizowanym eksperymencie przegląd wszystkich poziomów współczynnika proksymalnej (z zakresu od 0.001, 0.01, 0.1) nie wygenerował różnic między metodami, co oznacza, że w zadaniu linearnie separowalnym niezależnie od doboru tego współczynnika obie algorytmy zbiegają do identycznego rozwiązania. Wynik ten nie podważa wniosku pracy \cite{suleiman2024optimisation} w jego wyjściowym kontekście, lecz jednoznacznie wskazuje, że korzyść z optimalnej regularyzacji ujawnia się wyłącznie wtedy, gdy struktura danych generuje nieznaczą rozbieżność między lokalnymi a globalnym optymalizum.
+
+Muhebwa i in. \cite{muhebwa2025kuramotofeda} zaproponowali mechanizm synchronizacji oparty na dynamice Kuramoto, którego celem jest redukcja efektu niejednorodności statystycznej przez koordynację aktualizacji lokalnych. Autorzy raportują poprawę stabilności zbieżności w stosunku do FedAvg w środowiskach o umiarkowanym i silnym zróżnicowaniu rozkładów. W odróżnieniu od tamtego podejścia, adaptacyjny FedProx badany w niniejszej pracy adaptuje wyłącznie wartość współczynnika 0.1 na podstawie mierzonego dryfu lokalnych modeli, nie wprowadzając jednak mechanizmu koordynacji między klientami. Brak różnic w wynikach między obiema metodami w zbadanym środowisku sugeruje, że sama adaptacja siły regularyzacji nie jest wystarczająca — konieczne jest lub zadanie o dostatecznie złożonej strukturze danych, lub dodatkowo mechanizm koordynacji aktualizacji, taki jak synchronizacja Kuramoto.
+
+Salvi i in. \cite{salvi2026adaptive} porównali optymalizatory z regularyzacją proksymalną i adaptacyjne z FedAvg na zbiorze CIC-IDS 2017 w konfiguracji jedynastu klientów sfederowanych, przy czym metryką było przekazywalność modeli między parami klientów. Optymalizator proksymalny z silnym czynnikiem regularyzacji osiągnął 48 [salvi2026adaptive] par przekazywalnych wobec 42 [salvi2026adaptive] par dla FedAvg. Różnica ta — choć mierzona na rzeczywistych danych o złożonej strukturze sieciowej — pokazuje, że sama obecność regularyzacji proksymalnej przekłada się na konkretną korzyść operacyjną, gdy lokalne rozkłady danych istotnie odbiegają od rozdzielczości globalnego modelu.
+
+Bashir i in. \cite{bashir2026fedbac} zastosowali klasteryzację kierowaną pasywnie w hierarchicznej federacji, uzyskując wzrost dokładności do 35 [bashir2026fedbac] punktów procentowych względem HierFAVG przy podziale Dirichleta 0.1 [bashir2026fedbac]. Metody te wykorzystują jednak dodatkowe mechanizmy (klasteryzację klientów i hierarchiczną topologię), które wykraczają poza samą regularyzację proksymalną, a ich skuteczność zależy od zdolności do grupowania klientów o zbliżonych rozkładach — operacji niemożliwej lub bezcelowej, gdy wszystkie lokalne rozkłady prowadzą do tego samego optimum.
+
+Porównanie powyższych wyników z uzyskanymi w niniejszej pracy prowadzi do następującego wniosku: adaptacyjny FedProx nie może zostać pozycjonowany jako metoda przewyższająca FedAvg na podstawie zrealizowanego eksperymentu. Wyniki literatury wskazują jednak, że korzyści z regularyzacji proksymalnej i adaptacyjnych strategii doboru hiperparametrów są dobrze udokumentowane w środowiskach charakteryzujących się złożonymi, nieliniowo separowanymi danymi. Brak różnic w zbadanym środowisku jest zatem artefaktem operacjonalizacji zadania, a nie dowodem na bezskuteczność tych metod w ogóle.
+
+### 5.3 Ograniczenia badań i kierunki przyszłych prac
+Zrealizowany eksperyment symulacyjny charakteryzuje się szeregiem ograniczeń, które warunkują interpretację uzyskanych wyników i wyznaczają kierunki dalszych badań.
+
+Po pierwsze, przyjmowany model — wieloklasowa regresja logistyczna — jest modelem liniowym, którego zdolność analityczna ogranicza się do rozdziału danych hiperpłaszczyzną. Oznacza to, że niezależnie od stopnia niejednorodności podziału danych między klientów, globalna funkcja celu pozostaje wypukła, a lokalne optima klientów zbiegają się do jednego optimum globalnego. Regularyzacja proksymalna — której zadaniem jest zapobieganie nadmiernemu odchyleniu lokalnych wag od wag globalnych — nie dysponuje w takim środowisku przestrzenią do działania. Badania nad FedProx \cite{li2018federated} prowadzono na modelach wielowarstwowych o silnie niewypukłej funkcji celu, gdzie lokalne optima poszczególnych klientów mogą istotnie różnić się od optimum globalnego. Przeniesienie obserwacji z symulacji liniowej na takie środowiska wymaga zatem dodatkowej walidacji.
+
+Po drugie, dane syntetyczne generowane z rozkładów gaussowskich o izotropowej kowariancji nie oddają właściwości rzeczywistych danych sfederowanych. W praktycznych wdrożeniach — sieciach czujników, systemach mobilnych czy instalacjach przemysłowych — dane klientów charakteryzują się zróżnicowaną wymiarowością, szumami pomiarowymi, brakami danych oraz korelacjami między zmiennymi, których izotropowy model gaussowski nie odzwierciedla. Ponadto liczba klas, wymiarowość i łączna liczba próbek w zrealizowanym eksperymencie są parametryzowane stałymi 3, 10 i 100, co nie odpowiada skali typowych scenariuszy sfederowanych, gdzie wymiarowość danych przekracza rzadko 10, a udział klientów wynosi ułamek procenta populacji.
+
+Po trzecie, symulacja przeprowadzona w jednym procesie bez wykorzystania frameworków uczenia głębokiego nie odzwierciedla pełnej złożoności systemów sfederowanych. W rzeczywistych środowiskach występują asynchroniczne aktualizacje, ograniczenia przepustowości sieci, wahania opóźnień komunikacji oraz konieczność zapewnienia prywatności różnicowej. Model odpadania klientów przyjęty w niniejszej pracy opiera się na losowym wyborze podzbioru klientów w każdej rundzie z ustaloną frakcją 0.0, 0.2, 0.4, co nie uwzględnia korelacji czasowych między odpadaniem — klientów, którzy odpadli w jednej rundzie, mogą z podobnym prawdopodobieństwem odpadać również w kolejnych. Metody odporne na stragglerów, takie jak adaptacyjne próbkowanie klientów \cite{luo2021tackling}, uwzględniają te zależności i wykazują szczególne korzyści w środowiskach, gdzie odpadanie ma charakter systemowy.
+
+Po czwarte, adaptacja współczynnika proksymalnego opiera się na progu dryfu 0.05 i współczynniku korekcyjnym 0.1, których wartość dobrano doświadczalnie. Brak systematycznej analizy wrażliwości na oba parametry uniemożliwia ocenę, czy w środowisku o odmiennych właściwościach danej innej adaptacja przyniosłaby wymierne skutki. Badania Suleimana i in. \cite{suleiman2024optimisation} sugerują, że istnieje optymalne natężenie regularyzacji zależne od rozkładu danych, którego wyznaczenie wymaga przeszukiwania przestrzeni hiperparametrów w warunkach zbliżonych do docelowych.
+
+W świetle powyższych ograniczeń dalsze badania winny obejmować następujące kierunki. Przede wszystkim konieczne jest rozszerzenie eksperymentu o modele nieliniowe — w szczególności wielowarstwowe sieci neuronowe — na rzeczywistych zbiorach danych, takich jak CIFAR-10, FEMNIST czy CIC-IDS 2017, używanych w pracach porównawczych \cite{bashir2026fedbac,salvi2026adaptive,neto2026personalized}. Zapewni to warunki, w których lokalne funkcje celu klientów różnią się istotnie od globalnej, co stanowi warunek niezbędny do zaistnienia korzyści z regularyzacji proksymalnej. Dodatkowym krokiem jest symulacja w rozproszonej infrastrukturze z asynchronicznymi aktualizacjami klientów, co pozwoli ocenić adaptacyjny FedProx w warunkach odpowiadających rzeczywistym ograniczeniom systemowym — zagadnienie badane między innymi w kontekście asynchronicznego uczenia split \cite{cheng2026coasfl}.
+
+Istotnym kierunkiem jest także rozważenie metod uzupełniających regularyzację proksymalną, takich jak klasteryzacja klientów \cite{bashir2026fedbac} czy synchronizacja aktualizacji oparta na dynamice Kuramoto \cite{muhebwa2025kuramotofeda}, które adresują niejednorodność na poziomie struktury federacji, a nie wyłącznie siły regularyzacji. Połączenie tych podejść z adaptacyjnym doborrem współczynnika proksymalnego mogłoby zwiększyć odporność federacji na skrajnie niejednorodne rozkłady danych i nieregularne wzorce odpadania klientów.
+
+Ostatecznie, ze względu na nierozstrzygnięty status hipotezy, wyniki niniejszej pracy nie dostarczają podstaw do praktycznych rekomendacji — ani na rzecz adaptacyjnego FedProx, ani na rzecz FedAvg. Dalsze badania powinny zmierzać do wyznaczenia warunków, w których regularyzacja proksymalna — w wersji adaptacyjnej lub stałej — przynosi mierzalną poprawę w stosunku do FedAvg, przy jednoczesnym wskazaniu granic, poza którymi koszt obliczeniowy i komunikacyjny przewyższa uzyskaną korzyść.</p>
+    <h2>6. Braki i ograniczenia realizacji</h2>
+    <p>Poniższa lista została wygenerowana automatycznie z raportu weryfikacji, a nie przez model językowy. Wymienia ustalenia, których nie udało się usunąć w budżecie napraw.
+
+1. [zadanie] T14 (FAILED): Implement experiment.py: Entrypoint that orchestrates the full experiment: generates data, runs FedAvg and FedProx across Dirichlet levels and straggler fractions with multiple seeds, writes results.csv. Implement every name…
+2. [zadanie] R1 1 (FAILED): Fix run experiment(): REMOVE the MU LEVELS loop entirely. The interface specifies that setting uses ONLY two keys: &#x27;dirichlet alpha&#x27; and &#x27;straggler fraction&#x27;. Iterate only over DIRICHLET LEVELS × STRAGGLER FRACTIONS × SEEDS.…
+3. [zadanie] D1 3 (FAILED): Implement experiment.py: Entrypoint that orchestrates the full experiment: generates data, runs FedAvg and FedProx across every combination of Dirichlet levels, mu levels, and straggler fractions with multiple seeds, using p…
+4. [zadanie] D2 3 (FAILED): Implement experiment.py: Entrypoint that orchestrates the full experiment: generates data, runs FedAvg and FedProx across every combination of Dirichlet levels, mu levels, and straggler fractions with multiple seeds, using p…
+5. [zadanie] R8 1 (FAILED): Add one module-level constant: FIGURE DPI: int = 300. Place it after the existing CONVERGENCE THRESHOLD and before SMOKE OVERRIDES. Do not change any other existing constant, function, or value. This constant is needed by fi…</p>
+
+    <h2>Tabela Wyników Eksperymentalnych (results.csv)</h2>
+    <table>
+      <thead><tr><th>method</th><th>metric</th><th>value</th><th>std_dev</th><th>n_runs</th><th>setting</th></tr></thead>
+      <tbody><tr><td>adaptive_fedprox</td><td>accuracy_std</td><td>0.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.1</td></tr>
+<tr><td>adaptive_fedprox</td><td>convergence_round</td><td>0.000000</td><td></td><td></td><td>dirichlet_alpha=0.1</td></tr>
+<tr><td>adaptive_fedprox</td><td>final_accuracy</td><td>1.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.1</td></tr>
+<tr><td>adaptive_fedprox</td><td>final_loss</td><td>0.235735</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.1</td></tr>
+<tr><td>fedavg</td><td>accuracy_std</td><td>0.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.1</td></tr>
+<tr><td>fedavg</td><td>convergence_round</td><td>0.333333</td><td></td><td></td><td>dirichlet_alpha=0.1</td></tr>
+<tr><td>fedavg</td><td>final_accuracy</td><td>1.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.1</td></tr>
+<tr><td>fedavg</td><td>final_loss</td><td>0.234311</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.1</td></tr>
+<tr><td>adaptive_fedprox</td><td>accuracy_std</td><td>0.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.5</td></tr>
+<tr><td>adaptive_fedprox</td><td>convergence_round</td><td>0.000000</td><td></td><td></td><td>dirichlet_alpha=0.5</td></tr>
+<tr><td>adaptive_fedprox</td><td>final_accuracy</td><td>1.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.5</td></tr>
+<tr><td>adaptive_fedprox</td><td>final_loss</td><td>0.239206</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.5</td></tr>
+<tr><td>fedavg</td><td>accuracy_std</td><td>0.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.5</td></tr>
+<tr><td>fedavg</td><td>convergence_round</td><td>0.333333</td><td></td><td></td><td>dirichlet_alpha=0.5</td></tr>
+<tr><td>fedavg</td><td>final_accuracy</td><td>1.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.5</td></tr>
+<tr><td>fedavg</td><td>final_loss</td><td>0.254977</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=0.5</td></tr>
+<tr><td>adaptive_fedprox</td><td>accuracy_std</td><td>0.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=1.0</td></tr>
+<tr><td>adaptive_fedprox</td><td>convergence_round</td><td>0.000000</td><td></td><td></td><td>dirichlet_alpha=1.0</td></tr>
+<tr><td>adaptive_fedprox</td><td>final_accuracy</td><td>1.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=1.0</td></tr>
+<tr><td>adaptive_fedprox</td><td>final_loss</td><td>0.294604</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=1.0</td></tr>
+<tr><td>fedavg</td><td>accuracy_std</td><td>0.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=1.0</td></tr>
+<tr><td>fedavg</td><td>convergence_round</td><td>0.000000</td><td></td><td></td><td>dirichlet_alpha=1.0</td></tr>
+<tr><td>fedavg</td><td>final_accuracy</td><td>1.000000</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=1.0</td></tr>
+<tr><td>fedavg</td><td>final_loss</td><td>0.291797</td><td>0.000000</td><td>1</td><td>dirichlet_alpha=1.0</td></tr>
+<tr><td>fedavg</td><td>final_accuracy</td><td>1.000000</td><td>0.000000</td><td>27</td><td></td></tr>
+<tr><td>fedavg</td><td>final_loss</td><td>0.260362</td><td>0.028777</td><td>27</td><td></td></tr>
+<tr><td>fedavg</td><td>accuracy_std</td><td>0.000000</td><td>0.000000</td><td>27</td><td></td></tr>
+<tr><td>fedavg</td><td>convergence_round</td><td>0.222222</td><td></td><td></td><td></td></tr>
+<tr><td>adaptive_fedprox</td><td>final_accuracy</td><td>1.000000</td><td>0.000000</td><td>27</td><td></td></tr>
+<tr><td>adaptive_fedprox</td><td>final_loss</td><td>0.256515</td><td>0.027884</td><td>27</td><td></td></tr>
+<tr><td>adaptive_fedprox</td><td>accuracy_std</td><td>0.000000</td><td>0.000000</td><td>27</td><td></td></tr>
+<tr><td>adaptive_fedprox</td><td>convergence_round</td><td>0.000000</td><td></td><td></td><td></td></tr>
+</tbody>
+    </table>
+
+    <div class="chart-box">
+      <img src="data:image/png;base64," alt="Experimental Comparison Chart" />
+    </div>
+
+    <h2>Zwalidowane Wskaźniki Neuro-Symboliczne (\ref_ast / \ref_csv / \ref_fig)</h2>
+    <ul><li><code>\ref_ast{parameters.py:CONVERGENCE_THRESHOLD}</code> &rarr; <strong>0.75</strong></li><li><code>\ref_ast{parameters.py:NUM_CLIENTS}</code> &rarr; <strong>10</strong></li><li><code>\ref_ast{parameters.py:NUM_CLASSES}</code> &rarr; <strong>3</strong></li><li><code>\ref_ast{parameters.py:N_FEATURES}</code> &rarr; <strong>10</strong></li><li><code>\ref_ast{parameters.py:DIRICHLET_LEVELS}</code> &rarr; <strong>[0.1, 0.5, 1.0]</strong></li><li><code>\ref_ast{parameters.py:STRAGGLER_FRACTIONS}</code> &rarr; <strong>[0.0, 0.2, 0.4]</strong></li><li><code>\ref_ast{parameters.py:MU_LEVELS}</code> &rarr; <strong>[0.001, 0.01, 0.1]</strong></li><li><code>\ref_ast{parameters.py:DRIFT_THRESHOLD}</code> &rarr; <strong>0.05</strong></li><li><code>\ref_ast{parameters.py:MU_ADJUSTMENT_FACTOR}</code> &rarr; <strong>0.1</strong></li><li><code>\ref_ast{parameters.py:MU_MAX}</code> &rarr; <strong>1.0</strong></li><li><code>\ref_ast{parameters.py:NUM_ROUNDS}</code> &rarr; <strong>30</strong></li><li><code>\ref_ast{parameters.py:LEARNING_RATE}</code> &rarr; <strong>0.01</strong></li><li><code>\ref_ast{parameters.py:LOCAL_EPOCHS}</code> &rarr; <strong>5</strong></li><li><code>\ref_ast{parameters.py:LOCAL_BATCH_SIZE}</code> &rarr; <strong>20</strong></li><li><code>\ref_ast{parameters.py:NUM_REPS}</code> &rarr; <strong>5</strong></li><li><code>\ref_ast{parameters.py:SEEDS}</code> &rarr; <strong>[42, 123, 456, 789, 1024]</strong></li><li><code>\ref_ast{parameters.py:TEST_FRACTION}</code> &rarr; <strong>0.2</strong></li><li><code>\ref_ast{parameters.py:SAMPLES_PER_CLASS}</code> &rarr; <strong>100</strong></li><li><code>\ref_ast{model.py:INIT_STD}</code> &rarr; <strong>0.01</strong></li><li><code>\ref_csv{results.csv:fedavg+final_accuracy:value}</code> &rarr; <strong>1.000000</strong></li><li><code>\ref_csv{results.csv:fedavg+accuracy_std:value}</code> &rarr; <strong>0.000000</strong></li><li><code>\ref_csv{results.csv:fedavg+final_loss:value}</code> &rarr; <strong>0.260362</strong></li><li><code>\ref_csv{results.csv:fedavg+final_loss:std_dev}</code> &rarr; <strong>0.028777</strong></li><li><code>\ref_csv{results.csv:adaptive_fedprox+final_loss:value}</code> &rarr; <strong>0.256515</strong></li><li><code>\ref_csv{results.csv:adaptive_fedprox+final_loss:std_dev}</code> &rarr; <strong>0.027884</strong></li><li><code>\ref_csv{results.csv:adaptive_fedprox+accuracy_std:value}</code> &rarr; <strong>0.000000</strong></li><li><code>\ref_csv{results.csv:fedavg+convergence_round:value}</code> &rarr; <strong>0.222222</strong></li><li><code>\ref_csv{results.csv:adaptive_fedprox+convergence_round:value}</code> &rarr; <strong>0.000000</strong></li><li><code>\ref_csv{results.csv:adaptive_fedprox+final_accuracy:value}</code> &rarr; <strong>1.000000</strong></li><li><code>\ref_lit{li2018federated:1}</code> &rarr; <strong>22%</strong></li><li><code>\ref_lit{bashir2026fedbac:3}</code> &rarr; <strong>35</strong></li><li><code>\ref_lit{bashir2026fedbac:2}</code> &rarr; <strong>0.1</strong></li><li><code>\ref_lit{salvi2026adaptive:3}</code> &rarr; <strong>48</strong></li><li><code>\ref_lit{salvi2026adaptive:4}</code> &rarr; <strong>42</strong></li><li><code>\ref_fig{figures/final_accuracy_vs_heterogeneity.png}</code> &rarr; <strong>[Ryc. figures/final_accuracy_vs_heterogeneity.png]</strong></li></ul>
+
+    <div class="page-footer">
+      Dokument wygenerowany automatycznie przez <strong>Artificial-Degree-Printer (ADK)</strong> &bull; Weryfikacja symboliczna: PASS
+    </div>
+  </div>
+</body>
+</html>

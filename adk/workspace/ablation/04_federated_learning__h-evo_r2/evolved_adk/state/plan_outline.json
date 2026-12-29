@@ -1,0 +1,243 @@
+{
+  "modules": [
+    {
+      "file": "fl_parameters.py",
+      "purpose": "Holds all research parameters: experiment constants (rounds, repetitions, seeds, client count, straggler fraction), Dirichlet heterogeneity factor levels, FedProx mu values, adaptive proximal scaling factor and bounds, smoke overrides, and human-readable labels for metrics and methods.",
+      "depends_on": [],
+      "provides": [
+        "N_ROUNDS",
+        "N_REPETITIONS",
+        "SEEDS",
+        "N_CLIENTS",
+        "CLIENT_FRACTION",
+        "LOCAL_EPOCHS",
+        "LOCAL_LR",
+        "N_FEATURES",
+        "N_CLASSES",
+        "N_SAMPLES_TOTAL",
+        "STRAGGLER_FRACTION",
+        "ALPHA_LEVELS",
+        "MU_LEVELS",
+        "MU_MIN",
+        "MU_MAX",
+        "MU_SCALE_FACTOR",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "METHOD_NAMES"
+      ]
+    },
+    {
+      "file": "synthetic_data.py",
+      "purpose": "Generates a synthetic multi-class logistic-regression dataset and partitions it across clients using a Dirichlet distribution to control the degree of statistical heterogeneity.",
+      "depends_on": [
+        "fl_parameters.py"
+      ],
+      "provides": [
+        "generate_data(n_features, n_classes, n_samples) -> tuple",
+        "partition_dirichlet(X, y, n_clients, alpha) -> list"
+      ]
+    },
+    {
+      "file": "local_model.py",
+      "purpose": "Implements multinomial logistic regression (weights + bias, softmax, cross-entropy loss) and a local SGD training loop with an optional FedProx proximal regularization term.",
+      "depends_on": [],
+      "provides": [
+        "LogisticModel",
+        "LogisticModel.forward(X) -> list",
+        "LogisticModel.predict(X) -> list",
+        "LogisticModel.loss(X, y, weights) -> float",
+        "train_local(model, X, y, local_epochs, lr, global_weights, mu) -> list"
+      ]
+    },
+    {
+      "file": "server.py",
+      "purpose": "Implements server-side aggregation logic: weighted FedAvg averaging, client sampling, and straggler selection for each communication round; aggregate returns global_weights unchanged when all client sizes are zero (no crash).",
+      "depends_on": [],
+      "provides": [
+        "select_clients(n_clients, fraction, rng) -> list",
+        "select_stragglers(active_clients, fraction, rng) -> list",
+        "aggregate(client_weights, client_sizes) -> list"
+      ]
+    },
+    {
+      "file": "fl_engine.py",
+      "purpose": "Orchestrates the federated learning simulation loop for FedAvg (mu=0) and FedProx with fixed mu, managing client selection, straggler simulation, local training, aggregation, and per-round accuracy tracking.",
+      "depends_on": [
+        "fl_parameters.py",
+        "synthetic_data.py",
+        "local_model.py",
+        "server.py"
+      ],
+      "provides": [
+        "run_federation(mu_value, alpha, seed, client_data) -> dict"
+      ]
+    },
+    {
+      "file": "adaptive_prox.py",
+      "purpose": "Implements the proposed adaptive FedProx method where the proximal parameter mu_t is dynamically adjusted each round based on a normalized client-weight divergence metric computed on the server, clipped to a configurable range; local training uses train_local directly and the run function accepts X_test and y_test explicitly.",
+      "depends_on": [
+        "fl_parameters.py",
+        "local_model.py",
+        "server.py"
+      ],
+      "provides": [
+        "compute_mu_adaptive(global_weights, client_weights_list, client_sizes_list) -> float",
+        "run_adaptive_federation(client_data, X_test, y_test, alpha, seed) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Experiment entrypoint that generates data, runs FedAvg, FedProx with every fixed mu level, and Adaptive FedProx across all Dirichlet heterogeneity levels and repetitions, writing tidy results to results.csv with setting columns for alpha and mu.",
+      "depends_on": [
+        "fl_parameters.py",
+        "synthetic_data.py",
+        "fl_engine.py",
+        "adaptive_prox.py"
+      ],
+      "provides": [
+        "main() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv and produces publication-quality figures into figures/: convergence curves (accuracy vs. rounds per method per heterogeneity level), bar charts (final accuracy and std across heterogeneity levels), and direct method-vs-method comparison plots.",
+      "depends_on": [],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:main",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Optymalizacja uczenia sfederowanego w warunkach niejednorodności danych: adaptacyjny FedProx w porównaniu z FedAvg",
+    "thesis_statement": "Adaptacyjny FedProx z parametrem proksymalnym μ_t sterowanym medianą odległości wag klientów od wagi globalnej osiąga porównywalną lub lepszą dokładność testową niż FedAvg oraz FedProx ze stałym μ w warunkach niejednorodnego podziału danych (Dirichlet), przy jednoczesnym obecności odpadających klientów, bez konieczności ręcznego strojenia parametru μ.",
+    "baseline_comparison": "FedAvg (μ=0) oraz FedProx ze stałym, najlepiej ustawionym μ (wybieranym z dyskretnego zbioru wartości) na tych samych danych, z tą samą liczbą klientów i odpadaniem klientów, porównywane na dokładność testową i stabilności zbieżności.",
+    "baseline_source": "li2018federated",
+    "parameters": "fl_parameters.py",
+    "metrics": [
+      "test_accuracy",
+      "final_accuracy_std"
+    ],
+    "hypothesis": {
+      "method": "adaptive_fedprox",
+      "baseline": "fedprox_fixed",
+      "metric": "test_accuracy",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem uczenia sfederowanego pod niejednorodnością danych, cel artykułu, teza i kryterium sukcesu, struktura artykułu.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Uczenie sfederowane jako paradygmat, wyzwanie niejednorodności danych (non-IID), odpadający klienci (stragglers)."
+          },
+          {
+            "title": "Cel, teza i zakres",
+            "focus": "Sformułowanie tezy: adaptacyjny μ_t w FedProx pokonuje FedAvg i stałe μ; zakres eksperymentu, ograniczenia symulacji."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przewodnik po kolejnych rozdziałach artykułu i ich zawartości."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Stan wiedzy z lat 2018–2026: metody optymalizacji sfederowanej pod heterogeniczność, podejścia do odpadających klientów, luki badawcze.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "FedAvg i problemy z niejednorodnością danych",
+            "focus": "FedAvg jako punkt odniesienia, zjawisko dryfu klientów, wpływ Dirichleta na zbieżność."
+          },
+          {
+            "title": "FedProx i metody proksymalne",
+            "focus": "FedProx (Li 2018), parametr μ, gwarancje zbieżności, problem ręcznego strojenia μ."
+          },
+          {
+            "title": "Nowoczesne podejścia do radzenia sobie z heterogenicznością",
+            "focus": "Kuramoto-FedAvg, FedSkip, SCAFFOLD, adaptacyjne próbkowanie klientów, luki w badaniach."
+          },
+          {
+            "title": "Symulacja odpadających klientów w literaturze",
+            "focus": "Podejścia do obsługi stragglerów w literaturze: akceptacja częściowej pracy (li2018), kodowane gradienty (schlegel2021), invariant dropout (wang2023)."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka",
+        "focus": "Opis modelu, symulacji federacji, wszystkich trzech metod (FedAvg, stałe i adaptacyjne FedProx), danych syntetycznych i protokołu eksperymentu.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Model i symulacja uczenia sfederowanego",
+            "focus": "Regresja logistyczna, podział danych Dirichletem, agregacja wagowa — implementacja w jednym procesie."
+          },
+          {
+            "title": "Symulacja odpadania klientów",
+            "focus": "Model stragglerów: frakcja odpadających klientów wybiorcza losowo w każdej rundzie, wpływ na agregację i zbieżność."
+          },
+          {
+            "title": "FedProx ze stałym parametrem proksymalnym",
+            "focus": "Formuła FedProx, regularyzacja proksymalna, wybór wartości μ z siatki, porównanie z FedAvg (μ=0)."
+          },
+          {
+            "title": "Adaptacyjny FedProx",
+            "focus": "Formuła adaptacji μ_t: mediana odległości Euklidesowych wag klientów, normalizacja, clipowanie; uzasadnienie metryki."
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Liczba rund, powtórzeń, ziaren losowości, poziomy α Dirichleta, frakcja stragglerów, metryki oceny."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki",
+        "focus": "Wyniki eksperymentu: krzywe zbieżności, dokładność końcowa, stabilność między powtórzeniami, bezpośrednie porównanie metod.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Krzywe zbieżności i dokładność końcowa",
+            "focus": "Wykresy dokładności testowej w funkcji rund dla każdej metody i poziomu heterogeniczności, analiza wizualna."
+          },
+          {
+            "title": "Stabilność i wrażliwość na heterogeniczność",
+            "focus": "Odchylenie standardowe między powtórzeniami, wpływ α Dirichleta i stragglerów na wyniki metod."
+          },
+          {
+            "title": "Porównanie metod na wykresach",
+            "focus": "Bezpośrednie porównanie adaptive_fedprox vs fedprox_fixed vs fedavg na wspólnych wykresach dla każdego poziomu α."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Odpowiedź na tezę, pozycjonowanie wyników względem literatury, ograniczenia i kierunki dalszych badań.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Czy adaptacyjne μ_t potwierdza hipotezę; podsumowanie głównych wyników liczbowych."
+          },
+          {
+            "title": "Porównanie z istniejącymi metodami",
+            "focus": "Pozycjonowanie uzyskanych wyników względem metod z literatury (FedAvg, SCAFFOLD, Kuramoto-FedAvg) w kontekście dokładności i stabilności."
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Jednomodulowy model, syntetyczne dane, brak frameworków FL; propozycje rozszerzeń: większe modele, rzeczywiste zbiory danych, asynchroniczna federacja."
+          }
+        ]
+      }
+    ]
+  }
+}

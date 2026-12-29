@@ -1,0 +1,168 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "A Technique to Create Weaker Abstract Board Game Agents via Reinforcement Learning",
+   "year": "2022",
+   "key": "jamieson2022technique",
+   "approach": "The paper addresses the problem of training Q-learning agents for abstract board games and creating deliberately weaker versions of those agents for human play. The authors use tabular Q-learning with the standard Bellman update equation, setting the learning rate to 0.4 and the discount factor to 0.9. A learning agent is trained against various teaching agents: its own Q-learning twin (self-play), a deterministic Min-Max agent, a non-deterministic Min-Max agent, and (for Tic-Tac-Toe only) a purely random agent. Training proceeds over a large number of episodes, and after each training epoch the agent's performance is evaluated by playing 100 games. Two convergence criteria are defined: convergence-until-fully-solved (Convergence-FS), where the agent achieves perfect play verified over 5000 extra trials, and convergence-until-stable (Convergence-ST), where the win/draw/loss ratio stabilizes within a fluctuation of one over 20 trials. To create weaker agents, the authors snapshot the Q-matrix at various fractions of the total training epochs needed for convergence (e.g., the snapshot at N/2 yields a 50% agent). The Ludii General Game System platform is used for implementation. Finally, the authors design round-robin tournaments among Q-100, Q-50, deterministic Min-Max, non-deterministic Min-Max, and random agents, with a methodology for determining the number of games needed per match-up for stable results.",
+   "evaluated_on": "Three abstract board games of increasing state-space complexity: Tic-Tac-Toe (log10 complexity ~4, 765 distinct states), Nine-Men's Morris (log10 complexity ~10), and Mancala (log10 complexity ~13). Baselines include deterministic Min-Max, non-deterministic Min-Max, random agents, and Q-learning twins. Measures are win/draw/loss ratios from round-robin tournaments (100 games per match-up for Tic-Tac-Toe and Nine-Men's Morris, 115 for Mancala) and total tournament points (3 for a win, 1 for a draw). The paper reports convergence epochs and tournament outcome tables but does not report the number of independent repetitions of the full experiment or confidence intervals over multiple runs.",
+   "findings": [
+    {
+     "statement": "A deterministic Min-Max teaching agent produces the fastest convergence to fully solved play in all three games, significantly outperforming self-play and other teaching agents.",
+     "quote": "We can see that the Deterministic Min-Max agent is the best teaching agent as it provides clearer guidance to the learning agent, but we also see that using a converged Q-learning agent has similar results"
+    },
+    {
+     "statement": "In round-robin tournaments, the fully converged Q-learning agent performs on par with Min-Max agents and significantly better than weaker snapshot agents and random agents across all three games.",
+     "quote": "Table 7 shows that a fully converged Q-Learning (Q-100) agent is a \"good\" agent and performs almost on par with deterministic Min-Max agent and non-deterministic Min-Max agent"
+    },
+    {
+     "statement": "As the state-space complexity of the game increases, the number of training episodes needed for convergence also increases substantially across all teaching agent types.",
+     "quote": "Also, notice how the increase in state-space complexity results in longer training times"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper reports no error bars, confidence intervals, or multiple independent runs of the full training procedure, so it is unclear how stable the reported convergence numbers and tournament results are across different random seeds.",
+     "quote": "The number of iterations, denoted by N in algorithm 1, must be fairly substantial and we will show results n the next section of how we determine N experimentally",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The convergence numbers reported in the tables are described as approximate and rounded (e.g., 'approximately eight thousand games'), which reduces the precision of the training efficiency comparisons between teaching agents.",
+     "quote": "reaches convergence-FS point after approximately eight thousand games",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The snapshot method for creating weaker agents is proposed without validation against human players or any measured comparison of agent quality, making the practical utility of the approach unverified.",
+     "quote": "we do not have conclusive data on if this approach is best, and we leave this as future work where an experiment would need to be created where different approaches to snapshots could be compared",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The tournament evaluation uses only 100 games per match-up and does not account for variance in the results, so the reported win/draw/loss ratios may not be statistically robust, particularly for the weaker agents.",
+     "quote": "the number of trials for the tournament of Tic-Tac-Toe can be determined by the Maximum of this and the total number of trials required to set up a Tic-Tac-Toe tournament is thus, N_ trialsTTT = 100",
+     "said_by": "reader"
+    }
+   ],
+   "reported": []
+  },
+  {
+   "title": "Monte Carlo Q-learning for General Game Playing",
+   "year": "2018",
+   "key": "wang2018monte",
+   "approach": "The paper addresses how well classical tabular Q-learning performs in General Game Playing (GGP) and how to speed up its convergence. It starts with a baseline ε-greedy Q-learning player, where ε is dynamically decreased from 0.5 to 0 over a pre-set number of learning matches (rather than fixed), and the agent maintains a Q(s,a) table updated via the standard Q-learning rule: Q(s,a) ← Q(s,a) + α[R(s,a) + γ max Q(s',a') − Q(s,a)]. For two-player zero-sum games, a separate Q-table is maintained per role, and the update is applied at the end of each match. The agent is evaluated by its win rate against a purely random opponent. The paper then enhances Q-learning by inserting a time-limited Monte Carlo Search (MCS) inside the Q-learning loop: when the Q-table has no entry for a given (state, action) pair, MCS performs random playouts from the current state to estimate action values, filling the table faster with good actions. The MCS-enhanced player (QMPlayer) thus combines MCS lookahead with the learned Q-table, relying more on MCS early in training and more on the Q-table later. Finally, the Q-learning players are compared against a basic MCTS player on Tic-Tac-Toe.",
+   "evaluated_on": "Three small-board games: Tic-Tac-Toe (standard 3×3, plus 4×4 and 5×5 variants), 3×3 Hex, and 4×4 Connect Four. The main opponent is a Random player; MCTS is also used as a comparison player. Results are averaged over 5 experiments. The measures are win rate during and after training, and convergence win rate. The number of learning matches is varied (5000–50000) to study convergence speed. For the MCTS comparison, 100 matches are played with a 10-second time limit for MCTS and 50 ms MCS time limit for QMPlayer.",
+   "findings": [
+    {
+     "statement": "Tabular Q-learning converges in Tic-Tac-Toe against a random opponent, reaching a win rate that levels off at approximately 86.5% after sufficient training matches (30000+), with decreasing variance as training increases.",
+     "quote": "Overall, as the total learning match increases, the win rate of QPlayer becomes higher until leveling off around 86.5%"
+    },
+    {
+     "statement": "Dynamically decreasing the exploration rate ε during training outperforms a fixed ε, yielding a higher final win rate against the random player.",
+     "quote": "We see that the final win rate of dynamically decreasing is 4% higher than fixed =0.1 and 7% higher than fixed =0.2"
+    },
+    {
+     "statement": "Adding Monte Carlo Search inside the Q-learning loop (QMPlayer) improves both the early win rate and the converged win rate compared to plain Q-learning, achieving at least 87.5% after 50000 training matches.",
+     "quote": "Overall, QMPlayer achieves a better performance than QPlayer with the higher convergence win rate (at least 87.5% after training 50000 matches"
+    },
+    {
+     "statement": "As board size increases, Q-learning convergence slows and for larger boards it does not achieve convergence within the tested training budget.",
+     "quote": "The results show that with the increase of game board size, QPlayer performs worse and for larger boards does not achieve convergence"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The opponent is always a purely random player, so the win rates do not reveal whether the Q-learning agent can handle an adversarial or even moderately skilled opponent.",
+     "quote": "then make it play the game with Random player for 1.5 × total learning match matches",
+     "said_by": "reader"
+    },
+    {
+     "statement": "Only five repetitions are used to average results, and the paper acknowledges high variance especially at lower training budgets, so the reported converged win rates may carry substantial uncertainty.",
+     "quote": "QPlayer has the most unstable performance (the largest variance in 5 experiments) and only wins around 55% matches after training 5000 matches",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The table-based Q-learning approach is inherently limited to small games, as the authors themselves note, and the paper does not demonstrate applicability to any game of practical complexity.",
+     "quote": "Our Q-learning is table-based, limiting it to small games. Even with the MCS enhancement, convergence of QM-learning does not yet allow its direct use in larger games",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The MCS-enhanced QMPlayer still cannot reach perfect play and remains inferior to MCTS, and the paper does not quantify the additional computational cost of MCS lookahead in a rigorous way beyond an upper-bound formula.",
+     "quote": "QMPlayer will spend slightly more time (at most is search~time~limit× number of (state action) pairs) in training than QPlayer",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "title": "Assessing the Potential of Classical Q-learning in General Game Playing",
+   "year": "2018",
+   "key": "wang2018assessing",
+   "approach": "The paper addresses the question of whether classical table-based Q-learning can be effective in General Game Playing (GGP), where a single agent must learn to play multiple games described in a Game Description Language (GDL). The method starts with standard Q-learning: the agent maintains a Q-table of state-action values, updated via the Q-learning rule after each match, and selects actions using an ε-greedy strategy during training against a random opponent. The paper's first enhancement, called 'Dynamic', replaces the fixed ε with a time-dependent decreasing schedule controlled by a parameter ℓ, so that exploration diminishes over a pre-set number of matches while exploitation increases, following a piecewise-linear decay function from an initial value to zero. The second enhancement, QM-learning, inserts a time-limited Monte Carlo Search (MCS) lookahead into Q-learning: whenever the Q-table has no entry for the current state-action pair, instead of playing randomly (as in the baseline), the agent performs a short random playout to the end of the game (limited to 50 ms) to estimate a better action, effectively adding the playout and backup stages of MCTS inside the Q-learning loop. Rewards are assigned as zero for non-terminal states and via the GGP getGoal() function for terminal states, exploiting the two-player zero-sum structure. The Q-table is updated only at the end of each complete match (offline Q-learning), not after every move.",
+   "evaluated_on": "Three two-player zero-sum games played through the GGP framework: Tic-Tac-Toe (3×3, 4×4, 5×5 boards), 3×3 Hex, and 4×4 Connect Four. The baseline opponent is a Random player that selects uniformly among legal moves. The baseline learner is the TD(λ)-based Q-player from Banerjee & Stone (IJCAI 2007) with specific parameters. The main metric is win rate against the Random player tracked over the course of training matches (up to 50,000 matches for the main experiments). The QM-learning experiments are run for 5 rounds (repetitions) at various ℓ values, while most earlier experiments appear to be single runs. No confidence intervals or statistical tests are reported.",
+   "findings": [
+    {
+     "statement": "Classical table-based Q-learning converges to a high win rate against a random opponent in small GGP games such as Tic-Tac-Toe, demonstrating that the method is applicable in this setting.",
+     "quote": "We find that Q-learning converges to a high win rate in GGP"
+    },
+    {
+     "statement": "Adding a Monte Carlo Search lookahead to Q-learning (QM-learning) consistently improves both convergence speed and final win rate compared to plain Q-learning, especially in the early stages of training.",
+     "quote": "Overall, QMPlayer achieves a better performance than QPlayer with the higher convergence win rate (at least 87.5% after training 50000 matches"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The method is restricted to small games due to the tabular representation, and even with the MCS enhancement the authors acknowledge it remains unsuitable for larger games, which the paper itself admits but does not resolve.",
+     "quote": "Our Q-learning is table-based, limiting it to small games. Even with the MCS enhancement, convergence of QM-learning does not yet allow its direct use in larger games",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1,
+    2
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Wpływ parametru eksploracji ε na zbieżność i skuteczność tabelarycznego Q-Learningu w grze w kółko i krzyżyk",
+   "builds_on": "wang2018monte",
+   "gap": "wang2018monte and wang2018assessing show that dynamically decreasing ε from 0.5 to 0 outperforms fixed ε by up to 7 percentage points in final win rate against a random opponent, yet neither paper systematically isolates the effect of the exploration schedule (initial ε, decay rate, total budget) on",
+   "proposal": "Reimplement tabular ε-greedy Q-learning (standard Bellman update, reward +1 win / -1 loss / 0 draw against a random opponent) and evaluate it across a factorial grid of exploration parameters: initial ε ∈ {0.1, 0.2, 0.3, 0.5}, decay schedule ∈ {linear, exponential, step}, total training budget varie",
+   "hypothesis": "A linearly or exponentially decaying ε schedule will yield a higher converged win rate and faster convergence (fewer episodes to reach ≥80% win rate) than any single fixed ε, reproducing and extending the 4-7 pp advantage reported by wang2018monte with statistical confidence.",
+   "metric": "Converged win rate against random opponent (%), and number of training episodes to first reach 80% win rate"
+  },
+  {
+   "title": "Analiza wpływu strategii nagradzania na skuteczność Q-Learningu w grze w kółko i krzyżyk",
+   "builds_on": "wang2018monte",
+   "gap": "All three reviewed papers use a fixed reward scheme: +1 for win, -1 (or 0) for loss/draw, applied at end of match. wang2018monte explicitly assigns reward zero for non-terminal states and terminal reward only. jamieson2022technique uses the same. None investigates whether alternative reward structur",
+   "proposal": "Reimplement the baseline ε-greedy Q-learning agent. Then define 4-5 alternative reward schemes: (A) baseline: +1 win, 0 draw, -1 loss; (B) draw-asymmetric: +1 win, +0.3 draw, -1 loss; (C) shaping: +0.1 for first-move center, +0.05 for corner, baseline terminal rewards; (D) length-normalized: termina",
+   "hypothesis": "Schemes with mild intermediate shaping (C) or draw-asymmetric rewards (B) will converge faster (reach 80% win rate in fewer episodes) than the sparse baseline (A), without significantly lowering the final converged win rate.",
+   "metric": "Converged win rate against random opponent (%) and number of training episodes to reach 80% win rate"
+  }
+ ],
+ "direction": {
+  "title": "Wpływ parametru eksploracji ε na zbieżność i skuteczność tabelarycznego Q-Learningu w grze w kółko i krzyżyk",
+  "builds_on": "wang2018monte",
+  "gap": "wang2018monte and wang2018assessing show that dynamically decreasing ε from 0.5 to 0 outperforms fixed ε by up to 7 percentage points in final win rate against a random opponent, yet neither paper systematically isolates the effect of the exploration schedule (initial ε, decay rate, total budget) on",
+  "proposal": "Reimplement tabular ε-greedy Q-learning (standard Bellman update, reward +1 win / -1 loss / 0 draw against a random opponent) and evaluate it across a factorial grid of exploration parameters: initial ε ∈ {0.1, 0.2, 0.3, 0.5}, decay schedule ∈ {linear, exponential, step}, total training budget varie",
+  "hypothesis": "A linearly or exponentially decaying ε schedule will yield a higher converged win rate and faster convergence (fewer episodes to reach ≥80% win rate) than any single fixed ε, reproducing and extending the 4-7 pp advantage reported by wang2018monte with statistical confidence.",
+  "metric": "Converged win rate against random opponent (%), and number of training episodes to first reach 80% win rate"
+ },
+ "disagreements": [
+  {
+   "papers": [
+    "wang2018monte",
+    "jamieson2022technique"
+   ],
+   "statement": "wang2018monte reports a converged win rate of approximately 86.5% for plain tabular Q-learning against a random opponent in Tic-Tac-Toe (suggesting it does not reach perfect play), while jamieson2022technique reports that a fully converged Q-learning agent achieves perfect play and performs 'almost ",
+   "why": "The discrepancy likely stems from differing convergence criteria and evaluation protocols. wang2018monte measures win rate over a finite evaluation set after a fixed training budget (50000 matches) and may not have trained to full convergence, or may use different reward scales, exploration schedule"
+  }
+ ]
+}
