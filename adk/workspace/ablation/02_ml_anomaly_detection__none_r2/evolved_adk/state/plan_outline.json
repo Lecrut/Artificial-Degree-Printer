@@ -1,0 +1,232 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Holds every research parameter for the experiment: data generation settings, anomaly types, detector hyperparameters, experiment repetitions, seeds, factor levels for the anomaly_fraction sweep, smoke overrides and display labels.",
+      "depends_on": [],
+      "provides": [
+        "N_CHANNELS",
+        "BASELINE_LENGTH",
+        "N_REPETITIONS",
+        "SEEDS",
+        "N_ANOMALY_FRACTIONS",
+        "ANOMALY_FRACTION_LEVELS",
+        "ANOMALY_TYPES",
+        "RSE_N_SUBSPACES",
+        "RSE_SUBSPACE_DIM",
+        "ZSCORE_THRESHOLD",
+        "AAG_N_CLUSTERS",
+        "AAG_TC_THRESHOLD",
+        "AAG_MERGE_STOP_PCT",
+        "SMOKE_OVERRIDES",
+        "LABELS",
+        "FIGURE_DPI",
+        "FIGURE_FORMAT"
+      ]
+    },
+    {
+      "file": "data_generator.py",
+      "purpose": "Generates synthetic multi-channel physiological telemetry data (respiratory and cardiac sinusoidal components, slow trend, Gaussian noise) and injects three types of anomalies (amplitude shift, variance change, signal dropout) on random channel subsets with known ground-truth labels.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_dataset(seed, n_channels, baseline_length, anomaly_fraction, anomaly_types) -> tuple"
+      ]
+    },
+    {
+      "file": "baseline_detector.py",
+      "purpose": "Implements the AAG (Agglomerative Attribute Grouping) baseline detector from Bacher 2021: performs agglomerative subspace analysis using multi-attribute information-theoretic distance (d_MA) to identify correlated attribute subspaces, pairs each with a per-subspace Z-score detector, and aggregates anomaly flags by union voting across identified subspaces.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "AAGDetector",
+        "AAGDetector.fit(train_data) -> None",
+        "AAGDetector.predict(data) -> list"
+      ]
+    },
+    {
+      "file": "rse_detector.py",
+      "purpose": "Implements the proposed Random Subspace Ensemble (RSE) anomaly detector: builds an ensemble of per-subspace Z-score detectors on random channel subsets, aggregates their anomaly scores via median, and thresholds the aggregated score for final detection, calibrated on training data to ensure non-trivial detection performance.",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "RSEDetector",
+        "RSEDetector.fit(train_data) -> None",
+        "RSEDetector.predict(data) -> list"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Evaluates detectors by computing point-wise precision, recall and F1-score from predicted vs. ground-truth anomaly labels, and supports multi-repetition aggregation (mean and standard deviation across seeds).",
+      "depends_on": [],
+      "provides": [
+        "compute_metrics(y_true, y_pred) -> dict",
+        "aggregate_results(all_metrics) -> dict"
+      ]
+    },
+    {
+      "file": "experiment.py",
+      "purpose": "Entrypoint module that orchestrates the full experiment: for each repetition and each anomaly-fraction level, generates data, fits and evaluates both detectors, collects metrics, aggregates across repetitions, and writes results.csv with required public names and correct iteration over all ANOMALY_FRACTION_LEVELS.",
+      "depends_on": [
+        "parameters.py",
+        "data_generator.py",
+        "baseline_detector.py",
+        "rse_detector.py",
+        "evaluator.py"
+      ],
+      "provides": [
+        "METHOD_AAG",
+        "METHOD_RSE",
+        "RESULTS_FILENAME",
+        "SETTING_ANOMALY_FRACTION_KEY",
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Reads results.csv after the experiment and produces figures (F1 comparison bar chart, variance comparison, F1 vs anomaly fraction line plot) into the figures/ directory.",
+      "depends_on": [],
+      "provides": [
+        "generate_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "experiment.py:run_experiment",
+  "plots": "figures.py:generate_figures",
+  "academic_blueprint": {
+    "thesis_title": "Odporna detekcja anomalii w wielokanałowej telemetrii fizjologicznej: komitety losowych podprzestrzeni",
+    "thesis_statement": "Komitet detektorów działających na losowych podprzestrzeniach kanałów z medianową agregacją score'ów (RSE) wykrywa anomalie w wielokanałowej telemetrii fizjologicznej skuteczniej (wyższy F1-score) i bardziej stabilnie (niższe odchylenie standardowe między powtórzeniami) niż metoda AAG oparta na aglomeracyjnej analizie podprzestrzeni atrybutów, przy anomaliiach występujących na podziorze kanałów.",
+    "baseline_comparison": "AAG (Agglomerative Attribute Grouping, Bacher 2021): aglomeracyjna analiza podprzestrzeni atrybutów z miarą d_MA, identyfikacja skorelowanych podprzestrzeni i wykrywanie anomalii metodą głosu unii. Porównywany z RSE na tych samych danych, z tymi samymi metrykami (F1-score, precision, recall) i rozrzutem między powtórzeniami.",
+    "baseline_source": "bacher2021nonparametri",
+    "parameters": "parameters.py",
+    "metrics": [
+      "f1_score",
+      "precision",
+      "recall",
+      "f1_std"
+    ],
+    "hypothesis": {
+      "method": "rse",
+      "baseline": "aag",
+      "metric": "f1_score",
+      "better": "higher"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Postawienie problemu detekcji anomalii w telemetrii fizjologicznej, sformułowanie tezy i kryterium sukcesu, zakres pracy i struktura.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja problemu",
+            "focus": "Znaczenie detekcji anomalii w monitorowaniu fizjologicznym, wyzwania wielokanałowej telemetrii, potrzeba odpornych i stabilnych metod."
+          },
+          {
+            "title": "Cel pracy i teza badawcza",
+            "focus": "Sformułowanie tezy o przewadze komitetu losowych podprzestrzeni nad AAG, kryterium sukcesu (F1-score), zakres eksperymentów."
+          },
+          {
+            "title": "Struktura pracy",
+            "focus": "Krótki przegląd rozdziałów i ich zawartości."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd metod detekcji anomalii",
+        "focus": "Stan wiedzy na temat metod detekcji anomalii w danych wielowymiarowych i szeregach czasowych, w tym podejścia oparte na podprzestrzeniach i komitety.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Metody statystyczne detekcji anomalii",
+            "focus": "Z-score, IQR, MCD, PCA — klasyczne podejścia i ich ograniczenia w wielowymiarowych danych."
+          },
+          {
+            "title": "Detekcja anomalii w podprzestrzeniach",
+            "focus": "AAG (Bacher 2021), SOD, iForest — analiza podprzestrzeni atrybutów, anomalie ukryte w wymiarach, miara d_MA i aglomeracja."
+          },
+          {
+            "title": "Komitety detektorów w detekcji anomalii",
+            "focus": "Feature Bagging, RandNet, BAE, RoSAE, LENS — idea zespołowa, agregacja score'ów, zalety i wady."
+          },
+          {
+            "title": "Detekcja anomalii w szeregach czasowych wielowymiarowych",
+            "focus": "TranAD, AD-NEv, CLEANet, ARTA — metody głębokie i hybrydowe dla telemetrii, wnioski z mTSBench."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka badawcza",
+        "focus": "Opis proponowanej metody RSE, rozwiązania bazowego AAG, generatora danych syntetycznych i protokołu eksperymentu.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Generator syntetycznej telemetrii fizjologicznej",
+            "focus": "Model danych: składowe cykliczne (oddech, tętno), trend, szum; typy anomalii (skok amplitudy, zmiana wariancji, dropout) i ich wstrzykiwanie na podziorze kanałów."
+          },
+          {
+            "title": "Detektor bazowy: AAG — aglomeracyjna analiza podprzestrzeni",
+            "focus": "Algorytm AAG, miara d_MA (odległość Rokhlina + informacja wzajemna), aglomeracyjna klasterizacja podprzestrzeni, reguła przycinania TC, detektory w podprzestrzeniach, głosowanie unii."
+          },
+          {
+            "title": "Proponowany detektor: komitet losowych podprzestrzeni (RSE)",
+            "focus": "Budowa komitetu, losowy wybór podzbiorów kanałów, detektory bazowe w podprzestrzeniach, medianowa agregacja score'ów, wyznaczanie progu."
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Powtórzenia z ziarnami losowymi, warstwy ułamka zanomaliowanych kanałów, metryki (F1, precision, recall, odchylenie standardowe F1), akceptacja czasowa eksperymentu."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentów",
+        "focus": "Prezentacja i analiza wyników numerycznych i graficznych, porównanie RSE z AAG, ocena rozrzutu między powtórzeniami.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki detekcji: porównanie F1-score",
+            "focus": "Tabela i wykres F1 dla obu detektorów, wartości średnie i odchylenia standardowe, warianty bezwzględne i względne."
+          },
+          {
+            "title": "Wpływ ułamka zanomaliowanych kanałów",
+            "focus": "Analiza zależności F1 od wielkości podprzestrzeni anomalii, identyfikacja scenariuszy przewagi RSE nad AAG."
+          },
+          {
+            "title": "Stabilność wyników między powtórzeniami",
+            "focus": "Porównanie rozrzutu F1 między ziarnami losowymi, interpretacja niższego/większego odchylenia w kontekście losowości podprzestrzeni."
+          },
+          {
+            "title": "Precision i recall w kontekście medycznym",
+            "focus": "Analiza precision (bez fałszywych alarmów) i recall (czułość) dla obu metod, implikacje dla telemetrii fizjologicznej."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski i kierunki dalszych badań",
+        "focus": "Odpowiedź na tezę badawczą, ograniczenia pracy, propozycje rozszerzeń.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Odpowiedź na tezę i podsumowanie wyników",
+            "focus": "Konfrontacja wyników z tezą, potwierdzenie lub obalenie, kluczowe obserwacje."
+          },
+          {
+            "title": "Ograniczenia badań",
+            "focus": "Syntetyczny charakter danych, prostota detektorów, rozmiar eksperymentu, brak danych rzeczywistych."
+          },
+          {
+            "title": "Kierunki dalszych badań",
+            "focus": "Wykorzystanie danych rzeczywistych (MIT-BIH), bardziej zaawansowane detektory bazowe, adaptacyjne progi, kontekst temporalny."
+          }
+        ]
+      }
+    ]
+  }
+}

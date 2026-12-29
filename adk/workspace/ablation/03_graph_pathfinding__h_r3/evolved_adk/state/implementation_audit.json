@@ -1,0 +1,412 @@
+{
+  "failed": [
+    "evaluator.py",
+    "weighted_astar.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "evaluator.py",
+        "figures.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 19,
+      "fingerprint": "010d78ffd5327994bfc6ddb939b61e8b8e7257e98b98aeffa86341e9573db7f7",
+      "imports": [],
+      "constants": [
+        "GRID_SIZES",
+        "DENSITY_LEVELS",
+        "WEIGHT_LEVELS",
+        "NUM_REPEATS",
+        "NUM_SEEDS",
+        "SEEDS",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "grid_env.py": {
+      "file": "grid_env.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {
+        "core.py": [
+          "generate_obstacle_grid"
+        ]
+      },
+      "used_by": [
+        "evaluator.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_grid_env.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 21,
+      "fingerprint": "815790e6cc8a415740af01a4fd98332dcfd8add27f1b04e7bad71b66f01388ba",
+      "imports": [
+        "from core import generate_obstacle_grid"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_grid",
+          "signature": "generate_grid(size: int, density: float, seed: int) -> list[list[int]]",
+          "docstring": "Generate a size x size grid with obstacle density and return it as a list of lists of ints (1 = obstacle, 0 = free cell). Delegates to core.",
+          "calls": [
+            "generate_obstacle_grid"
+          ],
+          "raises": []
+        },
+        {
+          "name": "find_start_goal",
+          "signature": "find_start_goal(grid: list[list[int]]) -> tuple[tuple[int, int], tuple[int, int]]",
+          "docstring": "Scan the grid (list of lists of ints, 0 = free, 1 = obstacle) and return (start, goal) as ((row, col), (row, col)) where start is the first ",
+          "calls": [
+            "ValueError",
+            "enumerate"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_grid": "Accepts an integer size, a float density, and an integer seed, and returns a size×size grid as a list of lists of ints (1 for obstacle, 0 for free). It is a thin wrapper that delegates entirely to core.generate_obstacle_grid(size, density, seed), adding no logic or post-processing.",
+          "find_start_goal": "Accepts a grid (list of lists of ints) and returns a tuple ((start_row, start_col), (goal_row, goal_col)) identifying the first and last free cells (value 0) in row-major order. It iterates every cell with a nested loop over enumerate, recording the first free cell encountered as start and continuously updating goal to the most recent free cell. Raises ValueError if no free cell is found in the en"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "find_start_goal: The docstring claims start is in the 'top-left region' and goal in the 'bottom-right region', but the function simply picks the first and last free cell in row-major order, which may not correspond to visually top-left or bottom-right positions depending on obstacle placement in the"
+        ]
+      }
+    },
+    "weighted_astar.py": {
+      "file": "weighted_astar.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 3,
+      "failures": 2,
+      "uses": {},
+      "used_by": [
+        "evaluator.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_weighted_astar.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "code_bug -- FINAL_REVIEW: the reviewer of the whole thesis found results only a defect of the code explains — the method stays, the code computing it is wrong (its tests pass, so check what this module returns and what its callers assume it returns): On siatkach 32×32 przy gęstości 0.1, wagi 1.1, 1."
+      ],
+      "parses": true,
+      "lines": 142,
+      "fingerprint": "3926b049a428a4e274c517418e5178c60e55fbec7741303831d75eb3ca5ceeb2",
+      "imports": [
+        "import heapq"
+      ],
+      "constants": [
+        "DIAG_COST",
+        "CARD_COST",
+        "SQRT2_MINUS_1"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "octile_heuristic",
+          "signature": "octile_heuristic(dx: int, dy: int) -> float",
+          "docstring": "Compute the octile distance heuristic between two grid positions given their coordinate differences dx = |x_goal - x_current| and dy = |y_go",
+          "calls": [
+            "abs",
+            "max",
+            "min"
+          ],
+          "raises": []
+        },
+        {
+          "name": "weighted_astar",
+          "signature": "weighted_astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> tuple[float | None, int, list[tuple[int, int]]]",
+          "docstring": "Run Weighted A* on an 8-connected grid from start to goal.",
+          "calls": [
+            "closed.add",
+            "float",
+            "g_score.get",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "octile_heuristic",
+            "path.append",
+            "path.reverse",
+            "set"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "octile_heuristic": "Takes two integers dx and dy (coordinate differences), takes their absolute values, and returns max(dx,dy) + SQRT2_MINUS_1 * min(dx,dy) as a float. This is the standard admissible octile distance for 8-connected grids with cardinal cost 1.0 and diagonal cost sqrt(2). Uses only abs, max, min and the module-level constant SQRT2_MINUS_1.",
+          "weighted_astar": "Takes a 2-D grid (0=passable, 1=obstacle), a start tuple, a goal tuple, and a weight >= 1.0, and runs Weighted A* with the priority f(n)=g(n)+w*h_octile(n). It uses a min-heap open set with a tie-breaking counter, a g_score dictionary, a came_from dictionary for path reconstruction, and a closed set; nodes are popped, checked against closed and a stale-entry guard, then expanded (incrementing the "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "weighted_astar: The card's error note says the returned cost does not match what callers (evaluator.py) assume, on 32×32 grids at density 0.1 with weight 1.1; the stale-entry guard `if g > g_score.get(node, float('inf')): continue` silently discards duplicates without incrementing expanded, which is",
+          "weighted_astar: Diagonal movement does not check corner-cutting (i.e., whether the two adjacent cardinal cells are also passable); on grids where the caller assumes no corner-cutting, the algorithm can cut through diagonal gaps that should be impassable, yielding lower path cost and fewer expanded n",
+          "weighted_astar: When no path exists the function returns (None, expanded, []) where expanded is the total number of nodes fully explored; if the caller expects expanded to be 0 when cost is None, or expects cost and expanded to have a consistent relationship, the returned expanded value on failure p",
+          "weighted_astar: The heuristic weight is applied only to the octile heuristic value, not baked into the move costs, so with w > 1.0 the returned cost is the true path cost (not w * optimal), which may differ from what a caller comparing costs across weight levels assumes."
+        ]
+      }
+    },
+    "evaluator.py": {
+      "file": "evaluator.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {
+        "grid_env.py": [
+          "find_start_goal",
+          "generate_grid"
+        ],
+        "weighted_astar.py": [
+          "weighted_astar"
+        ],
+        "core.py": [
+          "search_grid"
+        ],
+        "parameters.py": [
+          "DENSITY_LEVELS",
+          "GRID_SIZES",
+          "NUM_REPEATS",
+          "SEEDS",
+          "SMOKE_OVERRIDES",
+          "WEIGHT_LEVELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "new_experiment -- FINAL_REVIEW: the reviewer of the whole thesis found that the work cannot support its claim as built: Rozdział 4 i 5 konfrontują wyniki ważonego A* (WA*) z osiągnięciami uczonego A* (TransPath: 4× redukcja rozszerzeń, <0.3% wzrost kosztu; UPath: 2.2× redukcja, ~3% wzrost kosztu). T"
+      ],
+      "parses": true,
+      "lines": 56,
+      "fingerprint": "f42249ca3badcb8237c1e6eb9060167375c79a5badc79f0142bb5360fab4c04b",
+      "imports": [
+        "import csv",
+        "import os",
+        "import numpy as np",
+        "from grid_env import generate_grid, find_start_goal",
+        "from weighted_astar import weighted_astar",
+        "from core import search_grid",
+        "from parameters import GRID_SIZES, DENSITY_LEVELS, WEIGHT_LEVELS, NUM_REPEATS, SEEDS, SMOKE_OVERRIDES"
+      ],
+      "constants": [
+        "_RESULTS_FILE"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Entrypoint for the full experimental sweep. Iterates over every combination of grid size from GRID_SIZES, obstacle density from DENSITY_LEVE",
+          "calls": [
+            "SMOKE_OVERRIDES.get",
+            "csv.DictWriter",
+            "defaultdict",
+            "find_start_goal",
+            "float",
+            "generate_grid",
+            "grouped.items",
+            "grouped[key].append",
+            "len",
+            "math.isinf",
+            "np.array",
+            "np.median"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments; iterates over the Cartesian product of GRID_SIZES × DENSITY_LEVELS × WEIGHT_LEVELS × repetitions (NUM_REPEATS or its smoke override), generating a grid per repetition with a seed from the SEEDS list, running both search_grid (Dijkstra) and weighted_astar on the same grid, skipping instances where either algorithm fails, and computing per-instance expansion_ratio and cost_ratio."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "run_experiment: Dijkstra's expansion_ratio and cost_ratio are hardcoded to 1.0 rather than computed from raw Dijkstra expanded counts and cost, so raw baseline values are never recorded in the CSV and cannot be independently verified by downstream analysis.",
+          "run_experiment: the variable 'wt' from WEIGHT_LEVELS is used inside the (gs, dn, rep) loop but the grid is not regenerated per weight level, meaning the same grid is searched multiple times with different weights but all entries share the same setting string that includes the weight, inflating the a",
+          "run_experiment: when a grid is fully blocked (both algorithms fail), the instance is silently skipped and no failure/success count is recorded, so the denominator of total attempted instances is lost and n_runs only reflects successes.",
+          "run_experiment: the per-(method,metric) overall rows are written after all per-setting rows, but the plan's docstring does not specify row ordering, and a consumer expecting the overall row first would misread the file."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {
+        "parameters.py": [
+          "DENSITY_LEVELS",
+          "LABELS",
+          "WEIGHT_LEVELS"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 77,
+      "fingerprint": "71e122b4213b6beb01d6473137a32dec55a0264f8c90c6fe4cedb67ce16baf2f",
+      "imports": [
+        "import matplotlib",
+        "import matplotlib.pyplot as plt",
+        "import seaborn as sns",
+        "import pandas as pd",
+        "import os",
+        "from parameters import LABELS, DENSITY_LEVELS, WEIGHT_LEVELS"
+      ],
+      "constants": [
+        "RESULTS_PATH",
+        "FIGURES_DIR"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "create_figures",
+          "signature": "create_figures() -> None",
+          "docstring": "Read results.csv from RESULTS_PATH, create the FIGURES_DIR directory if it does not exist, and produce publication-quality PNG figures insid",
+          "calls": [
+            "FileNotFoundError",
+            "LABELS.get",
+            "ValueError",
+            "ax.bar",
+            "ax.grid",
+            "ax.legend",
+            "ax.set_axisbelow",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel",
+            "df.dropna"
+          ],
+          "raises": [
+            "FileNotFoundError",
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "create_figures": "Reads results.csv from RESULTS_PATH, filters to rows with method=='weighted_astar' and a non-empty setting string, parses density and weight from semicolon-delimited key=value pairs, then creates FIGURES_DIR if absent and produces a grouped bar chart PNG for each metric ('expansion_ratio' and 'cost_ratio') with weight levels on the x-axis, bars grouped by density level coloured via the viridis col"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "create_figures: the docstring says the y-axis shows 'median expansion_ratio' but also implies aggregation; the code uses .median() on the 'value' column while the column is named 'value' generically (filtered by metric beforehand), which is consistent but the std_dev used for error bars is taken via",
+          "create_figures: imports (pandas, os, matplotlib, pyplot) are duplicated — imported at module level and again inside the function body; the inner import overrides but is redundant.",
+          "create_figures: the planned interface says figures show a trade-off between expansion ratio and cost ratio; the code silently skips a metric (via 'continue') if its filtered metric_df is empty, producing no file and no warning for that metric.",
+          "create_figures: the module-level docstring says figures show trade-offs across weight levels and obstacle densities generally, but the code hard-filters to method=='weighted_astar' only, excluding 'dijkstra' or any other method without documentation in the planned interface's docstring beyond 'e.g.'",
+          "create_figures: LABELS.get('density', 'Density') and LABELS.get('weight', 'Weight') are used for legend title and x-axis label respectively, but LABELS is described in parameters.py for metric labels ('expansion_ratio', 'cost_ratio'); if LABELS does not contain keys 'density' or 'weight', the fallba"
+        ]
+      }
+    },
+    "core.py": {
+      "file": "core.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 1,
+      "uses": {},
+      "used_by": [
+        "evaluator.py",
+        "grid_env.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 47,
+      "fingerprint": "d5c1b97145550b0e9ba903fd328e0880a53d766f894a7382bd31e6fc11b932ba",
+      "imports": [
+        "import heapq",
+        "import math",
+        "import random",
+        "import config"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_obstacle_grid",
+          "signature": "generate_obstacle_grid(size: int=config.GRID_SIZE, density: float=config.OBSTACLE_DENSITY, seed: int=config.SEED) -> list[list[int]]",
+          "docstring": "A seeded size x size grid: 1 is an obstacle, 0 a free cell; the top row and the right column stay free.",
+          "calls": [
+            "random.Random",
+            "range",
+            "rng.random"
+          ],
+          "raises": []
+        },
+        {
+          "name": "search_grid",
+          "signature": "search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]",
+          "docstring": "Dijkstra search on the 8-connected grid (straight step 1, diagonal sqrt(2)).",
+          "calls": [
+            "float",
+            "heapq.heappop",
+            "heapq.heappush",
+            "len",
+            "math.sqrt",
+            "set",
+            "visited.add"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_obstacle_grid": "Creates a seeded size×size 2D integer list where each cell is independently set to 1 (obstacle) with probability `density` or 0 (free) using `random.Random(seed)`. After generation, it forcibly clears the entire top row (`grid[0][i] = 0`) and the entire rightmost column (`grid[i][size-1] = 0`) to guarantee free cells at those boundaries.",
+          "search_grid": "Executes a Dijkstra search over an 8-connected grid using a min-heap, applying a step cost of 1.0 for orthogonal moves and √2 for diagonal moves. It returns a tuple containing the optimal path cost to the goal (or `float('inf')` if unreachable) and the total count of nodes expanded (popped and processed) from the priority queue, without reconstructing the path."
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_obstacle_grid: The forced clearing of the top row and right column does not guarantee that the `start` and `goal` coordinates passed to `search_grid` are free cells, potentially causing immediate failure if start or goal are set on obstacles elsewhere.",
+          "generate_obstacle_grid: Obstacles are generated on the leftmost column and bottom row (unlike the top row and right column), creating potential unidirectional barriers that could block paths if the start is near the right edge and goal near the left.",
+          "search_grid: The `expanded` counter increments for every unique node popped from the queue, meaning its value scales with the number of reachable nodes rather than the path length, which may skew complexity measurements if the goal is far but the explored region is large."
+        ]
+      }
+    }
+  }
+}

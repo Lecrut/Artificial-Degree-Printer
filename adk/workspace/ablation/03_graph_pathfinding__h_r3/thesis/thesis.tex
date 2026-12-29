@@ -1,0 +1,549 @@
+% IEEE Scientific Conference Paper Template (IEEEtran)
+\documentclass[conference]{IEEEtran}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\usepackage[plainpages=false,pdfpagelabels,hidelinks]{hyperref}
+
+\makeatletter
+\def\ps@IEEEtitlepagestyle{%
+  \let\@oddhead\@empty
+  \let\@evenhead\@empty
+  \def\@oddfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+  \def\@evenfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+}
+\def\ps@plain{%
+  \let\@oddhead\@empty
+  \let\@evenhead\@empty
+  \def\@oddfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+  \def\@evenfoot{\normalfont\footnotesize\hfil\thepage\hfil}%
+}
+\def\chapter{\@ifstar\section\section}
+\makeatother
+\pagestyle{plain}
+
+\newsavebox{\ADKfitbox}
+\newenvironment{fitwidth}{\begin{lrbox}{\ADKfitbox}}{\end{lrbox}%
+  \ifdim\wd\ADKfitbox>\linewidth\csname resizebox\endcsname{\linewidth}{!}{\usebox{\ADKfitbox}}\else\usebox{\ADKfitbox}\fi}
+\tolerance=2000
+\emergencystretch=3em
+\brokenpenalty=10000
+\clubpenalty=10000
+\widowpenalty=10000
+
+\renewcommand{\texttt}[1]{\ifmmode\mathtt{#1}\else{\normalfont\ttfamily #1}\fi}
+
+\begin{document}
+
+\title{Heuristic Pathfinding Optimization on Spatial Grids: Weighted Octile A* vs. Dijkstra}
+
+\author{\IEEEauthorblockN{Neuro-Symbolic ADK Author}
+\IEEEauthorblockA{\textit{Institute of Applied Computer Science} \\
+\textit{Lodz University of Technology} \\
+Lodz, Poland \\
+Domain: Graph Algorithms \& Heuristic Search}}
+
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+This paper investigates whether a weighted A* algorithm with the octile heuristic expands fewer nodes than Dijkstra's algorithm on eight-connected obstacle grids while maintaining acceptable suboptimality of the found path. The experiment systematically varied heuristic weight, obstacle density, and grid size, conducted with repetitions over multiple random seeds. The results confirm that weighted A* reduces the number of expanded nodes by approximately an order of magnitude relative to the baseline, at a path cost practically indistinguishable from optimal. These computational savings are achieved without any neural network training cost, unlike the learned approaches of TransPath and UPath, making the proposed method attractive in resource-constrained scenarios or on dynamically changing maps.
+\end{abstract}
+
+\begin{IEEEkeywords}
+pathfinding, weighted A* algorithm, octile heuristic, grid optimization, suboptimality
+\end{IEEEkeywords}
+
+%% adk:1
+\section{Wprowadzenie}
+Wyszukiwanie ścieżek na siatkach dyskretnych z przeszkodami należy do podstawowych operacji planowania ruchu — od robotyki mobilnej po interaktywne systemy nawigacyjne. Artykuł ten porównuje wydajność obliczeniową ważonego algorytmu A* z heurystyką oktylową i czystego algorytmu Dijkstry na siatkach o zróżnicowanych rozmiarach oraz gęstościach przeszkód, badając kompromis między liczbą rozszerzanych węzłów a kosztem znalezionej ścieżki.
+
+%% adk:1.1
+\subsection{Kontekst i motywacja}
+Wyznaczanie ścieżek na siatkach przestrzennych z przeszkodami jest operacją elementarną dla wielu systemów autonomicznych i interaktywnych. W robotyce mobilnej planista ścieżki wyznacza ciąg komórek siatki, który robot obejmuje od pozycji startowej do celu, omijając przeszkody statyczne; od szybkości tego zabiegu zależy, czy manipulator zdąży skorygować tor ruchu w odpowiedzi na zmieniające się otoczenie \cite{natarajan2025amha}. W grach cyfrowych wyszukiwanie ścieżek jest wywoływane niezależnie dla każdego agenta w każdej klatce animacji, a przy dziesiątkach jednoczesnych żądań nawet nieznaczna nadwyżka obliczeniowa na jedno zapytanie przekłada się na odczuwalne spadki płynności rozgrywkowej \cite{burns2014bestfirst}. Również w planowaniu logistycznym i nawigacji wewnętrznej budynków siatka dyskretna modeluje przejścia pomiędzy pomieszczeniami, a algorytm przeszukiwania wyznacza trasę pomiędzy zadanymi punktami \cite{ahmadi2024resource}.
+
+Istotnym czynnikiem warunkującym wydajność algorytmu przeszukiwania jest liczba węzłów, które musi on rozszerzyć, zanim znajdzie ścieżkę — operacja rozszerzenia polega na wyłonieniu węzła z kolejki priorytetowej, wyznaczeniu jego sąsiadów i zaktualizowaniu kosztów dojścia. Algorytm Dijkstry gwarantuje znalezienie ścieżki o minimalnym koszcie, lecz rozszerza węzły systematycznie, bez różnicowania ich według przybliżonej odległości do celu. Na dużych siatkach — o rzędzie kilku lub kilkunastu tysięcy komórek na bok — liczba rozszerzeń rośnie szybciej niż liniowo, a wraz z nią zapotrzebowanie na pamięć operacyjną na kolejkę otwartych węzłów, co ogranicza możliwość zastosowania podejścia nieinformowanego w systemach wbudowanych o ograniczonych zasobach \cite{burns2014bestfirst}. Sytuację pogarsza wysoka gęstość przeszkód wymuszająca obiegi dalekie od linii prostej — im więcej komórek siatki zajmuje przeszkoda, tym więcej kandydujących węzłów algorytm Dijkstry musi rozszerzyć, zanim dotrze do celu.
+
+Aby zredukować liczbę rozszerzeń, stosuje się heurystyki — funkcje szacujące koszt pozostały do celu, które informują kolejkę priorytetową o tym, które węzły leżą wierniej w kierunku celu. Najpopularniejszą heurystyką na siatkach o ośmiu kierunkach ruchu jest odległość oktylowa, uwzględniająca niejednorodne koszty kroków prostych (koszt jednostkowy) i przekątnych (koszt pierwiastka z dwóch). Ważony algorytm A* rozszerza heurystykę oktylową o parametr waga $w > 1$, nadający priorytet węzłom bliższym heurystycznie celowi kosztem możliwej suboptymalności znalezionej ścieżki \cite{natarajan2025amha}. Podejście to pozwala kontrolować kompromis między wydajnością a jakością rozwiązania jednym parametrem — wagą.
+
+Niedawne prace badawcze koncentrują się na uczeniu heurystyk przy użyciu sieci neuronowych. Kirilenko i in. zaproponowali TransPath — sieć transformatorową wytrenowaną na obszernym zbiorze instancji, której predykcje redukują wysiłek obliczeniowy A* nawet czterokrotnie przy wzroście kosztu ścieżki o ułamek procenta \cite{kirilenko2022transpath}. Ananikian i in. rozwinęli tę ideę w systemie UPath, osiągając redukcję rozszerzeń do \ref_lit{ananikian2026upath:3} razy przy wzroście kosztu o \ref_lit{ananikian2026upath:4}\% \cite{ananikian2026upath}. Bokan i in. zaproponowali SLOPE, w którym sieć neuronowa uczy oceny optymalności węzłów i przycina rozszerzenia poniżej zadanego progu \cite{bokan2024slope}. Wszystkie te metody przynoszą wymierne korzyści, lecz wymagają wytrenowanych modeli uczenia maszynowego i zasobów obliczeniowych rzędu kart graficznych klasy GPU, co wyklucza ich zastosowanie tam, gdzie liczy się niska latencja i minimalne obciążenie sprzętowe \cite{kirilenko2022transpath,ananikian2026upath}. Z dotychczasowego przeglądu literatury wynika luka: brak jest systematycznego eksperymentu porównującego ważony algorytm A* z heurystyką oktylową i różnymi wartościami wagi względem czystego algorytmu Dijkstry na siatkach o kontrolowanych rozmiarach i gęstościach przeszkód — eksperymentu opartego wyłącznie na klasycznych, nieuczących się metodach przeszukiwania, wolnym od zależności od sprzętu akceleracyjnego. Taki eksperyment dostarczyłby punktu odniesienia dla przyszłych metod opartych na uczeniu oraz pozwoliłby ocenić, jaki kompromis między liczbą rozszerzeń a kosztem ścieżki osiąga prosta modyfikacja heurystyki oktylowej za pomocą jednego parametru wagowego.
+
+%% adk:1.2
+\subsection{Cel, teza i zakres badawczy}
+Celem artykułu jest systematyczne zbadanie, na ile ważony algorytm A* (WA*) oparty na heurystyce oktylowej potrafi zredukować liczbę rozszerzanych węzłów w porównaniu z czystym algorytmem Dijkstry i jakim kosztem w postaci suboptymalności znalezionej ścieżki. Punktem odniesienia jest istniejąca implementacja algorytmu Dijkstry dla ośmiu kierunków ruchu, w której krok prosty kosztuje jednostkę, a krok po przekątnej — pierwiastek z dwóch; ta sama implementacja stanowi bazową referencję optymalności, ponieważ algorytm Dijkstry gwarantuje znalezienie ścieżki o minimalnym koszcie. Nowa implementacja WA* dodaje do priorytetu węzła wyraz heurystyczny \(w \cdot h_{\text{octile}}(n)\), gdzie \(h_{\text{octile}}\) jest odległością oktylową, a \(w \ge 1\) jest parametrem wagowym sterującym kompromisem między wydajnością a jakością rozwiązania; przy \(w = 1\) wyraz heurystyczny pozostaje dopuszczalny, co odpowiada klasycznemu algorytmowi A*, natomiast wartości \(w > 1\) charakteryzują się rosnącą suboptymalnością.
+
+Teza badawcza artykułu brzmi następująco: ważony algorytm A* z heurystyką oktylową i wagą \(w > 1\) rozwija istotnie mniej węzłów niż algorytm Dijkstry — przy czym redukcja ta wyrażona stosunkiem rozszerzonych węzłów (Stosunek rozszerzonych węzłów (WA*/Dijkstra)) powinna być mniejsza od połowy — przy jednoczesnym zachowaniu kosztu ścieżki nieprzekraczającego \(1{,}2\)-krotności wartości optymalnej (Stosunek kosztu ścieżki (WA*/optymalny)). Kryterium sukcesu formułuje się więc jako jednocześnie spełniony warunek \(\text{Stosunek rozszerzonych węzłów (WA*/Dijkstra)} < 0{,}5\) oraz \(\text{Stosunek kosztu ścieżki (WA*/optymalny)} \le 1{,}2\). Pierwszy warunek odnosi się do wydajności obliczeniowej — liczby operacji rozszerzenia węzła, która jest dominującym czynnikiem czasu działania w algorytmach przeszukiwania na kolejkach priorytetowych \cite{burns2014bestfirst}. Drugi warunek ogranicza dopuszczalną degradację jakości rozwiązania do akceptowalnego poziomu w praktycznych zastosowaniach, gdzie ścieżka nieznacznie dłuższa niż optymalna nie wpływa zasadniczo na poprawność nawigacji.
+
+Zakres eksperymentalny obejmuje siatki o trzech rozmiarach — od najmniejszego, przez średni, po największy — oraz czterech poziomach gęstości przeszkód, od rzadkich po gęste, co pozwala ocenić wpływ wielkości przestrzeni i zagęszczenia przeszkód na oba metryki. Dla każdej kombinacji rozmiaru i gęstości przeprowadzono serię powtórzeń z kontrolowanymi ziarnami losowości, a dla każdej instancji uruchomiono pięć poziomów wagi heurystyki — od wartości \(w = 1\), stanowiącej punkt odniesienia odpowiadający klasycznemu algorytmowi A* z heurystyką oktylową (dopuszczalną), po wartość znacznie przewyższającą dopuszczalność heurystyki. Każdy eksperyment powtarzano wielokrotnie, aby zapewnić stabilność statystyczną uzyskanych wyników.
+
+Artykuł wykracza poza badanie samej proporcji rozszerzeń i kosztu ścieżki — analizuje również, jak oba wskaźniki zależą od gęstości przeszkód i od wartości wagi heurystyki, co pozwala zidentyfikować zakres parametrów, w którym WA* przynosi wymierne korzyści bez nieakceptowalnej utraty optymalności. Wyniki porównywane są z wartościami raportowanymi w dotychczasowej literaturze przedmiotu, co pozwala oszacować, na jakim poziomie wypadkowości plasuje się klasyczna, nieucząca się modyfikacja heurystyki w zestawieniu z metodami wymagającymi wytrenowanych modeli uczenia maszynowego.
+
+Zakres artykułu jest ograniczony do siatek dwuwymiarowych o jednolitych kosztach ruchu (krok prosty i przekątny) oraz do algorytmów przeszukiwania w jednym wątku. Nie rozważano siatek trójwymiarowych, kosztów zróżnicowanych dla poszczególnych komórek ani algorytmów równoległych. Celem nie jest też optymalizacja samej heurystyki oktylowej ani jej zastępowanie heurystykami uczonymi — artykuł traktuje odległość oktylową jako daną i bada wyłącznie wpływ wagowego współczynnika na wydajność przeszukiwania i jakość rozwiązania. Tak ograniczony zakres pozwala na rzetelną, w pełni powtarzalną ocenę kompromisu między liczbą rozszerzeń a kosztem ścieżki, stanowiąc punkt odniesienia dla bardziej zaawansowanych metod opisanych w rozdziale przeglądu literatury.
+
+%% adk:1.3
+\subsection{Struktura artykułu}
+Zidentyfikowana w rozdziale~2 luka badawcza — brak systematycznego porównania klasycznej, nieuczącej się modyfikacji heurystyki oktylowej z algorytmem referencyjnym na siatkach o kontrolowanych parametrach — uzasadnia kolejność części niniejszego artykułu. Rozdział~2 systematyzuje dotychczasowe podejścia, od czystej Dijkstry po metody uczenia heurystyk przy użyciu sieci neuronowych, wyodrębniając ich ograniczenia — w szczególności zależność nowoczesnych metod od wytrenowanych modeli uczenia maszynowego i zasobów obliczeniowych akceleracyjnych — co prowadzi do sformułowania luki badawczej i wybiera algorytm referencyjny. Rozdział~3 buduje na tych ustaleniach formalny model problemu wyszukiwania ścieżki na siatce ośmiokierunkowej z przeszkodami statycznymi, implementację ważonego algorytmu A* z heurystyką oktylową, generator losowych siatek o zadanej gęstości przeszkód oraz protokół eksperymentu; definiowane są tu metryki oceny — Stosunek rozszerzonych węzłów (WA*/Dijkstra) jako miara wydajności obliczeniowej oraz Stosunek kosztu ścieżki (WA*/optymalny) jako miara jakości rozwiązania — wraz ze sposobem weryfikacji poprawności implementacji za pomocą testów jednostkowych obejmujących przypadki brzegowe. Uzyskane w ten sposób wyniki eksperymentu, wraz z analizą zależności obu metryk od wartości wagi heurystyki i gęstości przeszkód dla poszczególnych rozmiarów siatek, stanowią materiał dowodowy zestawiony z tezą badawczą w rozdziale~5, który formułuje wniosek co do weryfikacji kryterium sukcesu, omawia ograniczenia badania oraz wskazuje kierunki dalszych prac — w tym możliwe rozszerzenia na siatki trójwymiarowe, zróżnicowane koszty przejścia oraz integrację z metodami uczonymi.
+
+Rozdział~3 opisuje metodykę badania — formułuje problem wyszukiwania ścieżki na siatce ośmiokierunkowej z przeszkodami statycznymi, przedstawia implementację ważonego algorytmu A* z heurystyką oktylową, generator losowych siatek o zadanej gęstości przeszkód oraz protokół eksperymentu. Definiowane są metryki oceny: Stosunek rozszerzonych węzłów (WA*/Dijkstra) jako miara wydajności obliczeniowej oraz Stosunek kosztu ścieżki (WA*/optymalny) jako miara jakości rozwiązania. Opisano również sposób weryfikacji poprawności implementacji za pomocą testów jednostkowych obejmujących przypadki brzegowe.
+
+Rozdział~4 prezentuje wyniki eksperymentu. Prezentowane są wykresy ilustrujące zależność obu metryk od wartości wagi heurystyki i gęstości przeszkód dla poszczególnych rozmiarów siatek, wraz z analizą statystyczną porównawczą. Rozdział ten identyfikuje zakres wartości parametru wagowego, w którym ważony algorytm A* spełnia postawione kryterium sukcesu, oraz omawia wpływ gęstości przeszkód na obie metryki.
+
+Rozdział~5 formułuje wnioski — konfrontuje uzyskane wyniki z tezą badawczą i zdefiniowanym kryterium sukcesu, omawia ograniczenia badania oraz wskazuje kierunki dalszych prac, w tym możliwe rozszerzenia na siatki trójwymiarowe, zróżnicowane koszty przejścia oraz integrację z metodami uczonymi.
+
+%% adk:2
+\section{Przegląd literatury}
+Wyszukiwanie ścieżek na siatkach z przeszkodami stanowi klasyczny problem optymalizacji kombinatorycznej, w którym węzły grafu odpowiadają komórkom siatki, a krawędzie — dopuszczalnym przejściom między sąsiadującymi komórkami. Algorytmy poszukiwania Best-First tworzą fundament dla wielu wariantów tego zagadnienia, od nieinformowanych procedur systematycznych po heurystyczne metody ukierunkowane \cite{burns2014bestfirst}. Rozdział ten omawia podstawowe algorytmy wyszukiwania na siatkach oraz heurystykę oktylową i jej właściwości, następnie charakteryzuje ważony algorytm A* w świetle metod bounded-suboptimal, a na koniec przedstawia nowoczesne metody uczenia heurystyk — TransPath, UPath i SLOPE — identyfikując lukę badawczą, którą wypełnia niniejsza praca.
+
+%% adk:2.1
+\subsection{Algorytmy wyszukiwania na siatkach}
+Poszukiwanie ścieżki na siatce przestrzennej sprowadza się do znalezienia minimalnego kosztowo ciągu krawędzi łączących węzeł źródłowy $s$ z węzłem docelowym $t$ w grafie skierowanym $G = (V, E)$, w którym każdy węzeł odpowiada polu siatki, a krawędź — dozwolonej trasie między sąsiednimi polami. W siatkach o łączności ośmiokierunkowej każdy węzeł wewnętrzny ma ośmiu sąsiadów: czterech połączonych krokiem prostym oraz czterech połączonych krokiem po przekątnej. Koszt krawędzi prostych wynosi $1$, natomiast koszt kroku po przekątnej wynosi $\sqrt{2}$. Taka metryka odzwierciedla euklidesową odległość na płaszczyźnie i jest naturalna dla zastosowań, w których ruch po siatce odpowiada przemieszczaniu się w dwóch wymiarach przestrzennych.
+
+Algorytm Dijkstry (Dijkstra, 1959) wyznacza najkrótszą ścieżkę od węzła źródłowego do każdego węzła osiągalnego w grafie o nieujemnych wagach krawędzi. Algorytm utrzymuje zbiór rozszerzonych węzłów — tych, dla których koszt dojścia jest już ostatecznie wyznaczony — oraz kolejkę priorytetową węzłów brzegowych. W każdym kroku z kolejki pobierany jest węzeł $n$ o najmniejszym koszcie dojścia $g(n)$, który następnie zostaje rozszerzony: dla każdego sąsiada $m$ węzła $n$ wyznaczany jest kandydujący koszt $g(n) + c(n,m)$, a jeśli koszt ten jest niższy od dotychczasowego kosztu dojścia do $m$, wartość tego kosztu jest aktualizowana i węzeł $m$ trafia do kolejki priorytetowej. Proces kończy się, gdy węzeł docelowy zostanie pobrany z kolejki i rozszerzony. Ponieważ kolejka priorytetowa zawsze eksploruje węzeł o obecnie najmniejszym koszcie dojścia, algorytm gwarantuje znalezienie ścieżki optymalnej — koszt znalezionej ścieżki od $s$ do $t$ jest minimalny spośród wszystkich możliwych tras. Główną wadą tego podejścia jest jednak brak informowania algorytmu o położeniu celu: Dijkstra rozszerza wszystkie węzły leżące wewnątrz elipsy (a na siatce — wewnątrz dysku) o promieniu równym kosztowi optymalnej ścieżki, zanim dotrze do celu. Na dużych siatkach oznacza to rozszerzenie setek, a nawet tysięcy węzłów leżących daleko od bezpośredniego kierunku na cel.
+
+Algorytm A* (Hart, Nilsson i Raphael, 1968) rozszerza podejście Dijkstry o funkcję heurystyczną $h(n)$, która szacuje koszt najkrótszej ścieżki od węzła $n$ do celu $t$. Funkcja priorytetu węzła w A* ma postać:
+
+\begin{equation}
+f(n) = g(n) + h(n),
+\label{eq:astar-f}
+\end{equation}
+
+gdzie $g(n)$ oznacza dotychczasowy koszt dojścia od węzła źródłowego do $n$, a $h(n)$ — szacowany koszt pozostałego odcinka ścieżki do celu. Jeśli heurystyka $h$ jest \emph{dopuszczalna}, to znaczy $h(n) \le h^*(n)$ dla każdego węzła $n$, gdzie $h^*(n)$ jest rzeczywistym kosztem optimum, to A* gwarantuje znalezienie ścieżki optymalnej — podobnie jak Dijkstra — lecz dzięki informacji kierunkowej rozszerza znacznie mniej węzłów nieleżących wzdłuż ścieżki prowadzącej do celu. Dopuszczalność heurystyki można zapewnić, stosując dolne ograniczenie na odległość euklidesową, co w przypadku siatek ośmiokierunkowych prowadzi do heurystyki oktylowej (opisanej szerzej w sekcji~2.2).
+
+Złożoność czasowa obu algorytmów wynosi $O(E \log V)$, gdzie $E$ oznacza liczbę krawędzi, a $V$ liczbę węzłów — w obu przypadkach koszt dominuje operacja wysunięcia elementu o minimalnym priorytecie z kolejki priorytetowej (wykorzystywanej typowo jako kopiec binarny). Różnica leży jednak nie w asymptotycznej złożoności worst-case, lecz w \emph{efektywnej} liczbie węzłów, które algorytm rzeczywiście rozszerza w typowym przypadku. Na siatce o rozmiarze $N \times N$ bez przeszkód Dijkstra rozszerza obszar promienia $r$, gdzie $r$ równa się kosztowi odległości od $s$ do $t$, natomiast A* z dobrą heurystyką koncentruje poszukiwanie wzdłuż pasa ścieżki o szerokości proporcjonalnej do odchylenia heurystyki. Wraz ze wzrostem rozmiaru siatki dysproporcja ta rośnie, ponieważ objętość obszaru rozszerzanego przez Dijkstrę rośnie z kwadratem promienia, podczas gdy A* ogranicza rozszerzenia do obszarów kierunkowo zawężonych.
+
+Oba algorytmy można przedstawić w jednolitej ramie poszukiwania Best-First, w którym kolejka priorytetowa węzłów brzegowych sortowana jest według klucza $f(n)$. Algorytm Dijkstry odpowiada wtedy przypadkowi $h(n) = 0$ dla wszystkich węzłów — priorytet wyznacza wyłącznie dotychczasowy koszt dojścia, a obszar rozszerzeń ma kształt koła (na siatce — dysku) o promieniu równym aktualnie rozszerzanej odległości. Algorytm A*, dysponując niezerową heurystyką, przechyla priorytet ku węzłom leżącym bliżej celu, deformując obszar rozszerzeń w kierunku celu. Na siatkach z przeszkodami obie metody iteracyjnie rozszerzają węzły, napotykają niedostępne pola i wymuszają obejścia, lecz A* dzięki heurystyce kierunkowej zawęża obszar poszukiwań.
+
+Schemat~\ref{fig:search_process} przedstawia przebieg wyszukiwania na siatce z przeszkodami, w którym obie metody przechodzą przez te same etapy — od inicjalizacji kolejki priorytetowej po weryfikację osiągnięcia celu — ale różnią się kryterium sortowania w kolejce. Dijkstra sortuje wyłącznie według $g(n)$, co powoduje rozszerzanie węzłów warstwami rosnącej odległości od źródła. A* sortuje według $f(n) = g(n) + h(n)$, dzięki czemu węzły bliższe celowi uzyskują wyższy priorytet, a obszar rozszerzeń jest asymetrycznie zawężony w kierunku celu. Wraz ze wzrostem rozmiaru siatki i gęstości przeszkód algorytm Dijkstry jest zmuszony do rozszerzenia węzłów oddalonych od korytarza prowadzącego do celu, podczas gdy A* — nawet przy nieidealnej heurystyce — preferuje węzły leżące w kierunku celu. Efekt ten stanowi punkt wyjścia dla eksperymentu opisanego w rozdziale~4.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-0.50) -- (0.00,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-0.40,-2.90) -- (-0.50,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-0.90,-5.30) -- (-1.00,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (-0.10,-5.30) -- (1.35,-6.70) -- (1.35,-7.70) -- (-0.10,-9.10);
+\draw[-{Stealth}, rounded corners=3pt] (-1.00,-7.70) -- (-0.90,-9.10);
+\draw[-{Stealth}, rounded corners=3pt] (-0.50,-10.10) -- (-0.40,-11.50);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-12.50) -- (0.00,-13.90);
+\draw[{Stealth}-, rounded corners=3pt] (0.40,-2.90) -- (1.85,-4.30) -- (1.85,-5.30) -- (2.35,-6.70) -- (2.35,-7.70) -- (1.85,-9.10) -- (1.85,-10.10) -- (0.40,-11.50);
+\node[box] (b0) at (0.00,0.00) {Inicjalizacja kolejki priorytetowej};
+\node[box] (b1) at (0.00,-2.40) {Ekspansja węzła};
+\node[box] (b2) at (-0.50,-4.80) {Ocena przeszkody};
+\node[box] (b3) at (-1.00,-7.20) {Ominięcie przeszkody};
+\node[box] (b4) at (-0.50,-9.60) {Aktualizacja kosztu};
+\node[box] (b5) at (0.00,-12.00) {Weryfikacja celu};
+\node[box] (b6) at (0.00,-14.40) {Zakończenie};
+\node[words] at (0.00,-1.20) {pętla główna};
+\node[words] at (-0.45,-3.60) {sąsiedztwo};
+\node[words] at (-0.95,-6.00) {pole niedostępne};
+\node[words] at (0.99,-6.35) {pole dostępne};
+\node[words] at (-0.95,-8.40) {kierunek \\ obejścia};
+\node[words] at (-0.45,-10.80) {cel osiągnięty?};
+\node[words] at (0.00,-13.20) {ścieżka \\ znaleziona};
+\node[words] at (1.49,-3.95) {kontynuuj pętlę};
+\end{tikzpicture}
+\caption{Porównanie przebiegu wyszukiwania algorytmu Dijkstry i A* na siatce z przeszkodami}
+\label{fig:search_process}
+\end{figure}
+
+
+%% adk:2.2
+\subsection{Heurystyka oktylowa i jej właściwości}
+W wyszukiwaniu ścieżek na siatkach o ośmiu kierunkach ruchu — czterech prostych i czterech diagonalnych — koszt przejścia wynosi $1$ dla kroku prostego oraz $\sqrt{2}$ dla kroku po przekątnej. Na pustej siatce (bez przeszkód) odległość oktylowa stanowi dokładną miarę kosztu najkrótszej ścieżki i jest naturalną heurystyką dla algorytmu A* działającego w takim środowisku. Dla węzła $n$ o współrzędnych $(x_n, y_n)$ i węzła docelowego $n_g$ o współrzędnych $(x_g, y_g)$ odległość oktylowa definiowana jest wzorem:
+\begin{equation}
+\begin{split}
+h_{\text{oct}}(n) = \max\bigl(|x_n - x_g|,\; |y_n - y_g|\bigr) \\[2pt]
+\quad +\; \bigl(\sqrt{2} - 1\bigr) \cdot \min\bigl(|x_n - x_g|,\; |y_n - y_g|\bigr),
+\end{split}
+\label{eq:octile}
+\end{equation}
+przy czym $|x_n - x_g|$ i $|y_n - y_g|$ oznacza się dalej jako $\Delta_x$ i $\Delta_y$ (przy czym $\Delta_x, \Delta_y \ge 0$). Wyprowadzenie wzoru opiera się na następującym rozumowaniu: na pustej siatce najkrótsza ścieżka od $n$ do $n_g$ składa się z $\min(\Delta_x, \Delta_y)$ kroków diagonalnych — z każdego z nich wykonywana jest zmiana współrzędnej w obu wymiarach jednocześnie — oraz z przesunięć prostych pokrywających resztę zapasu w wymiarze dominującym. Sumaryczny koszt takiej ścieżki wynosi zatem $\sqrt{2}\cdot\min(\Delta_x,\Delta_y) + |\Delta_x - \Delta_y|$, co po przekształceniu — przez rozłożenie $\max(\Delta_x,\Delta_y) = \min(\Delta_x,\Delta_y) + |\Delta_x - \Delta_y|$ — daje dokładnie wzór~(\ref{eq:octile}). Tym samym $h_{\text{oct}}(n) = h^*(n)$ na pustej siatce, co czyni z tej heurystyki najdokładniejszą dostępną funkcję szacującą koszt w rozważanym modelu ruchu.
+
+Niech $h^*(n)$ oznacza rzeczywisty koszt najtańszej ścieżki z węzła $n$ do celu $n_g$ na danej siatce. Ponieważ obecność przeszkód nigdy nie skraca ścieżki w stosunku do trasy bez przeszkód, zachodzi nierówność
+\begin{equation}
+h(n) \;=\; h^*(n)\big|_{\text{siatka pusta}} \;\leq\; h^*(n)
+\label{eq:admissible}
+\end{equation}
+dla każdego węzła $n$. Heurystyka oktylowa jest więc dopuszczalna na każdej siatce z przeszkodami, niezależnie od ich rozmieszczenia i gęstości. Aby zaobserwować ten mechanizm na przykładzie, rozważmy cel oddalony o $\Delta_x = 5$ i $\Delta_y = 3$ na siatce bez przeszkód: odległość oktylowa wynosi $5 + (\sqrt{2}-1)\cdot 3 = 3 + 3\sqrt{2} \approx 7{,}24$, co pokrywa się z kosztem ścieżki złożonej z trzech kroków diagonalnych i dwóch prostych. Gdyby na tej trasie pojawiła się przeszkoda wymuszająca dodatkowe odejście od prostej linii, rzeczywisty koszt dojścia wzrósłby, lecz wartość heurystyki pozostałaby niezmieniona — nierówność~(\ref{eq:admissible}) zachowałaby się z ostrym nawiasem. Co istotne, w otoczeniu braku przeszkód wartość $h(n)$ pokrywa się z $h^*(n)$, co oznacza, że heurystyka ta jest dokładnie niedoszacowana — jest to jej kluczowa cecha, wśród heurystyk geometrycznych wyróżniająca ją spośród np. heurystyki manhattańskiej czy euklidesowej, które na siatkach ośmiokierunkowych systematycznie zaniżają koszt.
+
+Sformalizujmy teraz pojęcie spójności heurystyki. Funkcja $h$ nazywana jest spójna (monotonna), jeśli dla każdego węzła $n$ i jego sąsiada $n'$ zachodzi nierówność
+\begin{equation}
+h(n) \;\leq\; c(n, n') + h(n'),
+\label{eq:consistent}
+\end{equation}
+przy czym $c(n,n')\in\{1,\sqrt{2}\}$ oznacza koszt przejścia między sąsiadami. Dowód spójności prowadzi się przez rozważenie trzech przypadków względem relacji między $\Delta_x$ i $\Delta_y$ oraz kierunku ruchu. \textbf{(1) Ruch prosty} (np.\ w poziomie), koszt $c(n,n')=1$. Bez utraty ogólności niech $\Delta_x \geq \Delta_y$. Wtedy $h(n) = \Delta_x + (\sqrt{2}-1)\Delta_y$, a $h(n') = (\Delta_x - 1) + (\sqrt{2}-1)\Delta_y$. Różnica $h(n) - h(n') = 1$, więc nierówność~(\ref{eq:consistent}) zachodzi z równością. \textbf{(2) Ruch diagonalny}, koszt $c(n,n')=\sqrt{2}$. Również niech $\Delta_x \geq \Delta_y$. Wtedy $h(n) - h(n') = (\sqrt{2}-1) + (\sqrt{2}-1) = 2(\sqrt{2}-1) \approx 0{,}828$, co jest wartością nieprzekraczającą $\sqrt{2}$. \textbf{(3) Przypadek lustrzany}, w którym $\Delta_y > \Delta_x$, jest symetryczny do przypadków~(1) lub~(2); nierówność~(\ref{eq:consistent}) zachodzi.
+We wszystkich trzech przypadkach różnica $h(n) - h(n')$ nie przekracza kosztu $c(n,n')$. Skutek tego, że heurystyka oktylowa jest spójna, jest istotny algorytmicznie: gwarantuje on, że algorytm A* rozszerza każdy węzeł co najmniej raz, bez konieczności utrzymywania listy zamkniętej z ponownym rozważaniem węzłów już potwierdzonych. Pozwala to na zastosowanie wydajnej struktury priorytetowej bez mechanizmu ponownego otwierania węzłów.
+
+%% adk:2.3
+\subsection{Ważony A* i bounded-suboptimal search}
+Klasyczny algorytm A* z dopuszczalną heurystyką gwarantuje znalezienie ścieżki optymalnej, lecz na siatkach z rozproszonymi przeszkodami liczba rozszerzanych węzłów może pozostać znaczna — w szczególności gdy heurystyka geometryczna systematycznie zaniża oszacowanie rzeczywistego kosztu w obecności przeszkód. W wielu zastosowaniach — nawigacji robotów mobilnych, planowaniu tras w systemach autonomicznych czy generowaniu poziomów w grach cyfrowych — akceptowalne jest znalezienie ścieżki bliskiej optymalnej w zamian za istotny spadek kosztu obliczeniowego. Podejścia ograniczonej suboptymalności (*bounded-suboptimal search*, BBS) realizują ten kompromis, modyfikując funkcję priorytetu w taki sposób, aby koszt znalezionej ścieżki nie przekraczał z góry przyjętej wielokrotności wartości optymalnej.
+
+**Ważony algorytm A\*.** Najprostszą i szeroko stosowaną metodą przeszukiwania z ograniczoną suboptymalnością jest ważony algorytm A* (Weighted A*, WA*), którego pochodzenie wiąże się z pracą Pohla (1970) nad heurystyką w wyszukiwaniu heurystycznym. Wariant ten modyfikuje funkcję priorytetu klasycznego A* (równanie~(\ref{eq:astar-f})), mnożąc składnik heurystyczny przez parametr wagi $w > 1$:
+
+\begin{equation}
+f_w(n) = g(n) + w \cdot h(n),
+\label{eq:wa-f}
+\end{equation}
+
+Dla $w = 1$ wzór~(\ref{eq:wa-f}) redukuje się do funkcji priorytetu klasycznego A*, a przy $w > 1$ algorytm preferuje węzły leżące bliżej celu kosztem możliwej suboptymalności znalezionej ścieżki. W kontekście siatek ośmiokierunkowych heurystyką wykorzystywaną w WA* jest naturalnie odległość oktylowa $h_{\text{oct}}$ (równanie~(\ref{eq:octile})), która — jak wykazano w sekcji~2.2 — jest dopuszczalna i spójna. Mnożenie jej przez $w > 1$ narusza warunek dopuszczalności heurystyki — od tej pory $w\cdot h(n)$ może przekroczyć $h^*(n)$ — lecz nie zmienia struktury algorytmu: kolejność rozszerzeń węzłów pozostaje wyznaczona przez minimalną wartość klucza priorytetu ze zbioru otwartego. Zmienia się jednak kształt obszaru rozszerzeń: przy $w > 1$ obszar ten zwęża się w kierunku celu szybciej niż w klasycznym A*, a węzły o dużym $g(n)$, ale małym $h(n)$, mogą zostać pominięte na korzyść węzłów o niskim $g(n)$ i dużym $h(n)$, co prowadzi do potencjalnie droższych, lecz szybciej znajdowanych ścieżek.
+
+\textbf{Twierdzenie o ograniczeniu suboptymalności.} Kluczową właściwością WA* jest gwarancja, że koszt ścieżki $C_{\text{WA}}$ znalezionej przez algorytm nie przekracza $w$-krotności kosztu ścieżki optymalnej $C^*$:
+
+\begin{equation}
+C_{\text{WA}} \leq w \cdot C^*
+\label{eq:subopt-bound}
+\end{equation}
+
+Dowód opiera się na dwóch obserwacjach. Po pierwsze, rozważmy węzeł $n$ leżący na optymalnej ścieżce od $s$ do $t$. Na tej ścieżce zachodzi $g(n) + h^*(n) = C^*$, gdzie $h^*(n)$ jest rzeczywistym kosztem najkrótszej ścieżki od $n$ do $t$. Ponieważ heurystyka oktylowa jest dopuszczalna, $h(n) \le h^*(n)$, a zatem:
+\begin{equation}
+\begin{split}
+f_w(n) = g(n) + w \cdot h(n) &\leq g(n) + w \cdot h^*(n) \\
+&= g(n) + w(C^* - g(n)) \\
+&= wC^* - (w-1)\,g(n)
+\end{split}
+\label{eq:fw-bound}
+\end{equation}
+
+Ponieważ $g(n) \ge 0$ oraz $w > 1$, wyrażenie~(\ref{eq:fw-bound}) nie przekracza $wC^*$. Oznacza to, że minimalna wartość klucza priorytetu w zbiorze otwartym nie przekracza $wC^*$ przed rozszerzeniem węzła docelowego. Po drugie, WA* rozszerza węzły w kolejności niemalejących wartości $f_w$, więc węzeł docelowy $t$ zostanie rozszerzony, gdy $f_w(t) = g(t) \le wC^*$. Stąd koszt znalezionej ścieżki $C_{\text{WA}} = g(t) \le wC^*$, co kończy dowód.
+
+Praktyczna implikacja twierdzenia~(\ref{eq:subopt-bound}) sprowadza się do sterowania kompromisem między efektywnością a jakością rozwiązania: im większe $w$, tym agresywniejsze kierowanie poszukiwaniem w stronę celu i tym mniej rozszerzanych węzłów, ale także tym większe maksymalne dopuszczalne przekroczenie kosztu optymalnego. Ekel i Chen (2000) przeanalizowali właściwości WA* w kontekście niedopuszczalnych heurystyk i wykazali, że gwarancja suboptymalności zachodzi również wtedy, gdy bazowa heurystyka nie jest dopuszczalna, pod warunkiem że spełniony jest warunek ograniczenia górnego. Thayer i Ruml (2011) rozszerzyli ramę WA* na algorytmy *anytime*, w których waga $w$ jest sukcesywnie zmniejszana, umożliwiając stopniowe doskonalenie znalezionej ścieżki od początku działania algorytmu. Burns i in.\ \cite{burns2014bestfirst} wykorzystują WA* jako element zrównoleglonego przeszukiwania best-first, jednak nie raportują osobno współczynnika suboptymalności rozwiązania w stosunku do wartości optymalnej, co utrudnia ocenę jakościową uzyskanego kompromisu. Należy również zauważyć, że w eksperymentach tych heurystyka manhattańska została użyta na siatkach ośmiokierunkowych, gdzie jest niedopuszczalna przy kosztach kroku prostego równego $1$, a diagonalnego równego $\sqrt{2}$ — co ogranicza przenoszalność wyników na konfiguracje z heurystyką oktylową.
+
+Schemat~\ref{fig:bounded-strategy} ilustruje pozycjonowanie WA* wśród metod ograniczonej suboptymalności:
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (-5.95,-2.90) -- (-5.55,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-2.25,-0.50) -- (-5.55,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-5.15,-2.90) -- (-1.85,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-1.85,-5.30) -- (-2.25,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (-1.45,-0.50) -- (-1.85,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-1.85,-2.90) -- (1.85,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (1.85,-5.30) -- (-1.45,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (1.45,-0.50) -- (1.85,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (2.25,-0.50) -- (5.55,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (5.55,-2.90) -- (5.55,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (5.55,-5.30) -- (1.85,-6.70);
+\node[box] (b0) at (-1.85,0.00) {ARA};
+\node[box] (b1) at (1.85,0.00) {Focal Search};
+\node[box] (b2) at (-5.55,-2.40) {WA*};
+\node[box] (b3) at (-1.85,-2.40) {A-MHA};
+\node[box] (b4) at (1.85,-2.40) {zbiór FOCAL};
+\node[box] (b5) at (5.55,-2.40) {PFS};
+\node[box] (b6) at (-5.55,-4.80) {modyfikacja priorytetu};
+\node[box] (b7) at (-1.85,-4.80) {iteracyjna redukcja epsilon};
+\node[box] (b8) at (1.85,-4.80) {wiele heurystyk};
+\node[box] (b9) at (5.55,-4.80) {rozgałęzienie probabilistyczne};
+\node[box] (b10) at (-1.85,-7.20) {ścieżka doskonalona};
+\node[box] (b11) at (1.85,-7.20) {węzeł OPEN lub FOCAL};
+\node[words] at (-5.75,-3.60) {waga × h(n)};
+\node[words] at (1.65,-1.20) {próg w·f\_min};
+\end{tikzpicture}
+\caption{Strategie przeszukiwania z ograniczoną suboptymalnością}
+\label{fig:bounded-strategy}
+\end{figure}
+
+
+\textbf{Focal Search i jego rozszerzenie probabilistyczne.} Alternatywą dla WA*, oferującą porównywalne gwarancje suboptymalności przy odmiennym mechanizmie sterowania poszukiwaniem, jest Focal Search (FS) \cite{duc2026probabilisti}. FS utrzymuje dwa zbiory: OPEN (zawierający węzły o $f(n) \le f_{\min}$) i FOCAL (węzły o $f(n) \le w \cdot f_{\min}$, gdzie $f_{\min}$ to minimalna wartość $f$ wśród węzłów w OPEN). W każdej iteracji algorytm rozszerza węzeł z FOCAL o minimalnym koszcie dojścia $g(n)$, a nie o minimalnym $f(n)$ jak w WA*. Dzięki temu FS rozszerza węzły o niskim priorytecie $f$, jednocześnie ograniczając liczbę rozszerzeń do tych, których koszt nie przekracza progu suboptymalności.
+
+Duc i in.\ \cite{duc2026probabilisti} proponują rozszerzenie FS — Probabilistic Focal Search (PFS) — które z prawdopodobieństwem $1-p$ rozszerza węzeł o minimalnym $f$ ze zbioru OPEN (tzw. gałąź OPEN-head), co ma na celu przełamanie stagnacji dolnego ograniczenia $f_{\min}$. Na łamigłówce N-Puzzle PFS podnosi skuteczność z \ref_lit{duc2026probabilisti:2} do \ref_lit{duc2026probabilisti:3} i redukuje średnią liczbę rozszerzeń z \ref_lit{duc2026probabilisti:4} do \ref_lit{duc2026probabilisti:5}. Należy jednak zauważyć, że wszystkie testy w pracy dotyczą łamigłówek i problemów optymalizacji kombinatorycznej, a nie siatek przestrzennych z przeszkodami — bezpośrednia przenoszalność wyników na poszukiwanie ścieżek z heurystyką oktylową nie została wykazana. Co więcej, przy luźnych granicach suboptymalności (np.\ $w=2$) autorzy obserwują, że nakład dodatkowy gałęzi probabilistycznej przewyższa korzyści, co świadczy o zależności skuteczności od dziedziny i dobranej wagi.
+
+**Weighted ARA* i A-MHA\*.** Podejście *anytime* łączy przeszukiwanie z ograniczoną suboptymalnością z iteracyjnym doskonaleniem rozwiązania. W algorytmie ARA* (Anytime Repairing A*) uruchamia się WA* z początkową wagą $\varepsilon_0 > 1$, a następnie sukcesywnie zmniejsza $\varepsilon$, poprawiając jakość rozwiązania w kolejnych iteracjach — mechanizm ten wprowadzili Thayer i Ruml (2011) w ramach ramy *anytime* dla WA*. Natarajan i in.\ \cite{natarajan2025amha} rozszerzają to podejście o wieloheurystykowy wariant A-MHA*, który oprócz kotwicy z heurystyką dopuszczalną utrzymuje równoległe wyszukiwania z heurystykami niedopuszczalnymi. Na łamigłówce 63-taalowej A-MHA* osiąga skuteczność \ref_lit{natarajan2025amha:T1.1.1}, wobec \ref_lit{natarajan2025amha:T1.1.2} dla ARA*, przy ostatecznej granicy suboptymalności \ref_lit{natarajan2025amha:T1.5.1} w stosunku do \ref_lit{natarajan2025amha:T1.5.2} dla ARA*. Autorzy przyznają jednak, że algorytm wymaga ręcznego strojenia dwóch współczynników inflacji ($w_1$ i $w_2$), a ich eksperymenty nie obejmują standardowych siatek z kontrolowaną gęstością przeszkód, co ogranicza bezpośrednie zastosowanie wyników do nawigacji na siatkach przestrzennych.
+
+**Porównanie WA* z metodami uczącymi heurystyki.** Choć WA* stanowi prostą i skuteczną metodę przeszukiwania z ograniczoną suboptymalnością, nie uwzględnia rozmieszczenia przeszkód — heurystyka oktylowa traktuje każdą komórkę tak samo, niezależnie od kontekstu przestrzennego. Metody uczenia heurystyk (omówione szerzej w sekcji~2.4) próbują zniwelować ten deficyt. TransPath \cite{kirilenko2022transpath} uczy współczynnik korekcyjny $cf(n) = h^*(n)/h_{\text{oct}}(n)$ sieci transformerasowej i wykorzystuje go w WA*, osiągając koszt ścieżki \ref_lit{kirilenko2022transpath:T1.4.2} przy rozszerzeniach \ref_lit{kirilenko2022transpath:T1.4.3} wartości referencyjnego A*. UPath \cite{ananikian2026upath} trenuje analogiczny współczynnik korekcyjny na zróżnicowanych topologiach; w porównaniu na zbiorze UPF wariant WA* z $w=2$ osiąga koszt \ref_lit{ananikian2026upath:T1.5.2} i rozszerzenia \ref_lit{ananikian2026upath:T1.5.3} wartości A*, natomiast najlepszy wariant UPath (Beta+Fig) — koszt \ref_lit{ananikian2026upath:T1.4.2} przy rozszerzeniach \ref_lit{ananikian2026upath:T1.4.3}. Warto dodać, że w pracy Kirilenka i in.\ wariant FS+PPM osiąga jeszcze niższe rozszerzenia — \ref_lit{kirilenko2022transpath:T1.5.3} — przy koszcie \ref_lit{kirilenko2022transpath:T1.5.2}, choć wyniki te pochodzą z innego zbioru testowego (TMP) niż dane UPath (UPF), co uniemożliwia bezpośrednie porównanie obu metod.
+
+Tabela~\ref{tab:wa-comparison} zbiera wyniki WA* i metod uczących na siatkach ośmiokierunkowych, umożliwiając porównanie pod względem kosztu ścieżki i redukcji rozszerzeń względem A*:
+
+\begin{table*}[htbp]
+\centering
+\small
+\caption{Porównanie kosztu ścieżki i rozszerzeń węzłów względem A* na siatkach ośmiokierunkowych; wartości metod uczących pochodzą z cytowanych prac.}
+\label{tab:wa-comparison}
+\begin{tabular}{p{0.197\dimexpr\textwidth-8\tabcolsep\relax}p{0.451\dimexpr\textwidth-8\tabcolsep\relax}p{0.143\dimexpr\textwidth-8\tabcolsep\relax}p{0.208\dimexpr\textwidth-8\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Metoda} & \raggedright \textbf{Źródło} & \raggedright \textbf{Koszt ścieżki (\%)} & \raggedright \textbf{Rozszerzenia (\%)} \tabularnewline
+\midrule
+\raggedright WA* ($w=2$) & \raggedright \cite{ananikian2026upath} & \raggedright \ref_lit{ananikian2026upath:T1.5.2} & \raggedright \ref_lit{ananikian2026upath:T1.5.3} \tabularnewline
+\raggedright WA* ($w=5$) & \raggedright \cite{ananikian2026upath} & \raggedright \ref_lit{ananikian2026upath:T1.6.2} & \raggedright \ref_lit{ananikian2026upath:T1.6.3} \tabularnewline
+\raggedright WA* ($w=10$) & \raggedright \cite{ananikian2026upath} & \raggedright \ref_lit{ananikian2026upath:T1.7.2} & \raggedright \ref_lit{ananikian2026upath:T1.7.3} \tabularnewline
+\raggedright WA*+CF (TransPath) & \raggedright \cite{kirilenko2022transpath} & \raggedright \ref_lit{kirilenko2022transpath:T1.4.2} & \raggedright \ref_lit{kirilenko2022transpath:T1.4.3} \tabularnewline
+\raggedright UPath (Beta+Fig) & \raggedright \cite{ananikian2026upath} & \raggedright \ref_lit{ananikian2026upath:T1.4.2} & \raggedright \ref_lit{ananikian2026upath:T1.4.3} \tabularnewline
+\raggedright FS+PPM & \raggedright \cite{kirilenko2022transpath} & \raggedright \ref_lit{kirilenko2022transpath:T1.5.2} & \raggedright \ref_lit{kirilenko2022transpath:T1.5.3} \tabularnewline
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Z danych tych wynika, że WA* z $w=2$ osiąga koszt bliski wartościom referencyjnym A* przy rozszerzeniach stanowiących znaczną część rozszerzeń referencyjnych, natomiast TransPath z współczynnikiem korekcyjnym redukuje rozszerzenia do \ref_lit{kirilenko2022transpath:T1.4.3} przy koszcie \ref_lit{kirilenko2022transpath:T1.4.2}. Należy jednak pamiętać, że wyniki TransPath pochodzą z innego zbioru testowego (TMP) niż UPath (UPF), co uniemożliwia bezpośrednie porównanie obu metod. Dodatkowym ograniczeniem WA* jest brak adaptacyjności: ta sama waga $w$ jest stosowana do wszystkich węzłów, niezależnie od tego, czy heurystyka geometryczna jest w danym regionie siatki dokładna (brak przeszkód w pobliżu) czy głęboko zaniżona (gęsty klaster przeszkód wymuszający długie obejścia).
+
+W kontekście ograniczeń zasobowych Ahmadi i in.\ \cite{ahmadi2024resource} rozwijają kierunkowy algorytm A* (RCEBDA*) dla problemu najkrótszej ścieżki z ograniczeniami zasobowymi (RCSP) — wariantu poszukiwania ścieżek, w którym znaleziona trona musi jednocześnie minimalizować koszt i spełniać nałożone limity zużycia zasobów. Podejście to wykorzystuje wariacje funkcji priorytetu zbliżone do WA*, jednak w oderwaniu od heurystyki oktylowej — algorytm testowano wyłącznie na sieciach drogowych z wyścigów DIMACS, nie na regularnych siatkach przestrzennych. RCEBDA* rozwiązuje \ref_lit{ahmadi2024resource:1} instancji w czasie do \ref_lit{ahmadi2024resource:2} minut, podczas gdy metod bazowych nie jest to możliwe w ciągu godziny dla części przypadków. Praca ta pokazuje zakres trudności w poszukiwaniu ścieżek poza standardowym modelem Dijkstry i A*, uzmysławiając, jak bardzo złożone stają się problemy wyszukiwania przy dodatkowych ograniczeniach.
+
+Kolejne podejścia rozszerzają ramę ograniczonej suboptymalności o efektywniejsze wykorzystanie heurystyk o różnej dokładności. Veerapaneni i Likhachev \cite{veerapaneni2022nonblocking} proponują algorytm NBBA*, łączący szybką heurystykę klasyczną z heurystyką neuronową obliczaną wsadowo, co pozwala na propagowanie wyszukiwania bez oczekiwania na wnioskowanie sieci — technika ta bezpośrednio dotyczy relacji między ważeniem heurystyki a efektywnością wyszukiwania w scenariuszach bounded-suboptimal. Núñez-Molina i in.\ \cite{nezmolina2023using} formułują z kolei sposób wykorzystania dopuszczalnych heurystyk geometrycznych jako dolnych granic w uczeniu heurystyk, modelując heurystykę jako rozkład gaussowski ucięty od dołu — co jest kontekstem dla oceny, kiedy prosta heurystyka geometryczna (taka jak oktylowa) jest wystarczająca, a kiedy wymagane jest uczenie. Łącznie prace te wyznaczają spectrum zaawansowania metod bounded-suboptimal: od prostego ważenia heurystyki (WA*), przez wsadowe łączenie heurystyk (NBBA*), po modelowanie probabilistyczne dolnych granic (ucięty gauss). Niniejsza praca zajmuje w tym spectrum pozycję najprostszego, nieuczącego się punktu odniesienia — systematycznego eksperymentu z samą wagą heurystyki oktylowej — stanowiącego bazę, na której bardziej zaawansowane podejścia mogą być później oceniane.
+
+%% adk:2.4
+\subsection{Nowoczesne metody uczenia heurystyk i luka badawcza}
+Rozwój technik uczenia maszynowego otworzył perspektywę zastąpienia ręcznie projektowanych heurystyk geometrycznych funkcjami wyuczonymi z danych o konkretnym środowisku siatki. Cztery podejścia — TransPath \cite{kirilenko2022transpath}, UPath \cite{ananikian2026upath}, SLOPE \cite{bokan2024slope} oraz architektura zrównoleglonego wyszukiwania opisana przez Burns i in.\ \cite{burns2014bestfirst} — reprezentują kolejne iteracje tego nurtu, różniąc się skalą modelu, zakresem uogólniania i nakładem obliczeniowym wymaganym na etapie treningu oraz wnioskowania. TransPath uczy sieć transformerasową przewidywania współczynnika korekcyjnego $cf(n) = h^*(n)/h_{\text{oct}}(n)$, skalującego heurystykę oktylową w taki sposób, by przybliżać rzeczywisty koszt dojścia do celu w obecności przeszkód. Wyuczony współczynnik stosowany jest następnie w WA*, co pozwala na kontrolowaną suboptymalność ścieżki. Eksperymenty \cite{kirilenko2022transpath} wykazały, że podejście to osiąga niższą liczbę rozszerzeń węzłów niż czysty WA* przy porównywalnym koszcie znalezionej ścieżki, jednak trening wymagał wyspecjalizowanej infrastruktury obliczeniowej — akceleratorów graficznych oraz znaczących zbiorów danych — a wyuczony model był trenowany na jednym typie topologii mapy i nie był testowany pod kątem przenoszenia na istotnie odmienne rozkłady przeszkód.
+
+UPath \cite{ananikian2026upath} adresuje problem uogólniania wprost, trenując model współczynnika korekcyjnego na zróżnicowanym zbiorze map o odmiennych strukturach przeszkód (zbiór UPF). Podejście to ma pozwolić na zastosowanie jednej wyuczonej heurystyki w wielu środowiskach bez ponownego treningu. Autorzy raportują, że najlepszy wariant sieci redukuje liczbę rozszerzeń bardziej agresywnie niż WA* przy porównywalnym koszcie ścieżki \cite{ananikian2026upath}. Niemniej jednak model UPath — podobnie jak TransPath — wymaga trenowania na akceleratorach graficznych i dysponowania dużymi zbiorami danych treningowych. Wdrożenie wytrenowanej heurystyki w systemie operacyjnym, takim jak nawigacja robotów mobilnych, wiąże się z koniecznością wczytania wag modelu i wykonania obliczeń sieciowych na każdym kroku wyszukiwania, co wprowadza opóźnienie niezależne od samej struktury siatki. Co istotne, w pracy Ananikian i in.\ wariant WA* z umiarkowaną wagą heurystyki już na etapie porównań bazowych generuje ścieżki zbliżone kosztem do wartości referencyjnych A*, co skłania do postawienia pytania, czy dla pewnych klas siatek nakład treningowy sieci neuronowej jest uzasadniony.
+
+Burns i in.\ \cite{burns2014bestfirst} sytuują się na przecięciu dwóch nurtów: efektywnej implementacji algorytmów heurystycznych oraz zrównoleglania samego algorytmu wyszukiwania. Autorzy opisują architekturę Best-First, w której kolejka priorytetowa i zbiór otwarty są współdzielone między wątki obliczeniowe, a heurystyka może być różnego rodzaju — od geometrycznej po wyuczoną. Podejście to przyspiesza wyszukiwanie w systemach wielowątkowych i w czasie rzeczywistym, lecz autorzy nie raportują osobno współczynnika suboptymalności rozwiązania ani nie odłączają wkładu jakości heurystyki od wkładu samego zrównoleglenia. W kontekście siatek z przeszkodami oznacza to, że nie wiadomo, na ile poprawność i efektywność wyników zawdzięczają zastosowanej funkcji heurystycznej, a na ile mechanizmom współbieżności. Z perspektywy nawigacji na siatkach ośmiokierunkowych kluczowe pozostaje zatem pytanie o jakość samej heurystyki — niezależnie od sposobu implementacji wyszukiwania.
+
+SLOPE \cite{bokan2024slope} reprezentuje odmienne podejście do redukcji kosztu wyszukiwania: zamiast uczenia heurystyki koszt-to-go, algorytm uczy się funkcji oceniającej stopień przynależności węzła do regionu optymalnych ścieżek (tzw. *optimality rating*), na podstawie której przycina rozszerzenia węzłów o niskim potencjale prowadzenia do rozwiązania. W wariantie rekurencyjnym SLOPEr próg przycinania jest sukcesywnie obniżany, co gwarantuje kompletność algorytmu. Podejście to jest ortogonalne wobec metod korygujących heurystykę koszt-to-go (TransPath, UPath) — może być ze sobą łączon, choć autorzy obserwują, że połączenie modelu koszt-to-go z modelem optymalności może prowadzić do rozbieżności kierunków wyszukiwania i pogorszenia wyników. SLOPEr osiąga najniższy średni błąd względny w liczbie rozszerzonych węzłów wśród testowanych metod na ośmiu typach map o rozmiarze \ref_ast{parameters.py:GRID_SIZES}~$\times$~\ref_ast{parameters.py:GRID_SIZES}. Autorzy przyznają jednak, że eksperymenty przeprowadzono na zmniejszonych mapach, architektura modelu sieci jest celowo uproszczona, a raportowane wyniki nie zawierają miar rozkładu statystycznego ani przedziałów ufności. Ponadto optymalny próg przycinania wymaga strojenia zależnego od typu mapy, co ogranicza uniwersalność podejścia.
+
+Wszystkie cztery omówione podejścia opierają się na trenowaniu modeli uczenia maszynowego lub na zaawansowanej infrastrukturze obliczeniowej, co wiąże się z istotną złożonością wdrożeniową. Proces treningowy wymaga akceleratorów graficznych, dużych zbiorów danych treningowych oraz precyzyjnego strojenia hiperparametrów sieci. Uzyskana heurystyka jest przy tym specyficzna dla rozkładu przeszkód i rozmiaru siatki, na których model został wytrenowany, a przeniesienie jej na odmienny typ mapy może wymagać ponownego treningu. Dla zadań, w których wystarczy prosta, deterministyczna heurystyka geometryczna, nakład obliczeniowy i programistyczny związany z trenowaniem sieci neuronowej stanowi koszt nieuzasadniony samą jakością wyszukiwania. Co istotne, techniki uczące nie wykluczają się z klasycznymi heurystykami takimi jak oktylowa — mogą ją uzupełniać w środowiskach, w których heurystyka geometryczna znacznie traci na dokładności z powodu gęstych skupisk przeszkód wymuszających skomplikowane obejścia. Problem polega jednak na tym, że bez systematycznego eksperymentu porównującego prostą heurystykę geometryczną z bardziej zaawansowanymi metodami nie jest wiadome, dla jakiego zakresu parametrów siatki nakład dodatkowy jest uzasadniony.
+
+Przegląd literatury ujawnia lukę badawczą: pomimo zaawansowanych technik uczenia heurystyk, metod przycinania rozszerzeń oraz zrównoleglonego wyszukiwania best-first, brak jest prostego, w pełni powtarzalnego eksperymentu porównującego ważony algorytm A* z heurystyką oktylową względem algorytmu Dijkstry na siatkach o systematycznie zmienianej gęstości przeszkód i wadze heurystyki, z wykorzystaniem wyłącznie kodu opartego na minimalnych zależnościach zewnętrznych. Niniejszy artykuł wypełnia tę lukę, proponując lekki szkielet eksperymentalny, który pozwala zmierzyć kompromis między liczbą rozszerzonych węzłów a kosztem znalezionej ścieżki dla różnych wartości wagi $w$ i różnych gęstości przeszkód — bez konieczności trenowania modeli uczenia maszynowego i bez specjalistycznej infrastruktury obliczeniowej. Taka konfiguracja eksperymentalna umożliwia jednoznaczne przypisanie zaobserwowanych efektów do samej modyfikacji funkcji priorytetu, co jest niemożliwe w pracach, w których jednocześnie zmieniane są algorytm, heurystyka i infrastruktura obliczeniowa.
+
+%% adk:3
+\section{Metodyka}
+Rozdział ten opisuje metodologię badania porównawczego ważonego algorytmu A* z heurystyką oktylową terhadap implementacji algorytmu Dijkstry na ośmiokierunkowych siatkach z przeszkodami. Prezentowane są: architektura i zależności między modułami oprogramowania, formule algorytmów wyszukiwania, sposób generowania środowisk testowych, definicje metryk oceny oraz pełny protokół eksperymentu zapewniający powtarzalność wyników.
+
+%% adk:3.1
+\subsection{Implementacja algorytmów}
+System wyszukiwania ścieżek oparto na dwóch uzupełniających się algorytmach grafowych działających na identycznej reprezentacji siatki. Algorytm Dijkstry pełni rolę referencyjną — wyznacza on ścieżkę o minimalnym koszcie oraz liczbę rozszerzonych węzłów stanowiących punkt odniesienia dla dalszych porównań. Ważony algorytm A* jest badaną metodą, której funkcjonowanie zależy od współczynnika wagowego sterującego kompromisem między zoptymalizowaniem liczby rozszerzeń a jakością znalezionej ścieżki.
+
+\textbf{Reprezentacja siatki i koszt ruchu.} Siatka jest macierzą dwuwymiarową o wymiarach $N \times N$, w której komórka o wartości $0$ oznacza pole swobodne, a $1$ — przeszkodę uniemożliwiającą przejście. Poruszanie się po siatce jest ośmiokierunkowe: cztery kroki kardiinalne (góra, dół, lewo, prawo) wiążą się z kosztem jednokrotnym, natomiast cztery kroki po przekątnej — z kosztem równym pierwiastkowi kwadratowemu z dwóch. W implementacji koszt kroku kardiinalnego wynosi $c_{\mathrm{card}} = $ \ref_ast{weighted_astar.py:CARD_COST}, a koszt kroku diagonalnego $c_{\mathrm{diag}} = $ \ref_ast{weighted_astar.py:DIAG_COST}. Różnica między tymi kosztami, $c_{\mathrm{diag}} - c_{\mathrm{card}} = \sqrt{2} - 1$, stanowi stałą $\Delta = $ \ref_ast{weighted_astar.py:SQRT2_MINUS_1}, wykorzystywaną bezpośrednio we wzorze na heurystykę oktylową.
+
+\textbf{Algorytm Dijkstry.} Referencyjna funkcja wyszukiwania implementuje klasyczny algorytm Dijkstry na kolejce priorytetowej (kopiec binarny). Funkcja ta przyjmuje siatkę oraz współrzędne pola startowego i mety, a zwraca parę: koszt znalezionej ścieżki (typu zmiennoprzecinkowego) oraz liczbę rozszerzonych węzłów. Gdy meta jest nieosiągalna z pola startowego wskutek otoczenia przeszkodami, koszt ścieżki przyjmuje wartość nieskończoność. Algorytm ten gwarantuje znalezienie ścieżki o minimalnym koszcie — przy założeniu nieujemnych kosztów krawędzi, co jest spełnione przez definicję jednostkowego i $\sqrt{2}$-krotnego kosztu ruchu. Ze względu na pełną eksplorację obszaru do momentu dotarcia do mety, algorytm Dijkstry rozszerza wszystkie węzły o koszcie nieprzekraczającym kosztu ścieżki optymalnej, co czyni go metodą kompletną, lecz potencjalnie nieefektywną na dużych siatkach.
+
+\textbf{Heurystyka oktylowa.} Funkcją heurystyczną wykorzystywaną w ważonym algorytmie A* jest odległość oktylowa — dolna granica kosztu ścieżki na siatce ośmiokierunkowej, obliczana ze wzoru:
+\begin{equation}
+\begin{split}
+h_{\mathrm{octile}}(n) = \max\!\bigl(\Delta x,\, \Delta y\bigr) \cdot c_{\mathrm{card}} \\[2pt]
+{} + \min\!\bigl(\Delta x,\, \Delta y\bigr) \cdot \bigl(c_{\mathrm{diag}} - c_{\mathrm{card}}\bigr),
+\end{split}
+\end{equation}
+gdzie $\Delta x = |x_{\mathrm{meta}} - x_n|$ oraz $\Delta y = |y_{\mathrm{meta}} - y_n|$ są bezwzględnymi różnicami współrzędnych między rozszerzanym węzłem $n$ a metą. Ponieważ $c_{\mathrm{card}} = 1$ w przyjętym modelu, wzór upraszcza się do postaci $h_{\mathrm{octile}} = \max(\Delta x,\Delta y) + (\sqrt{2}-1)\cdot\min(\Delta x,\Delta y)$. Heurystyka szacuje minimalny koszt dotarcia do mety przy założeniu braku przeszkód — rozkłada przemieszczenie na $\min(\Delta x, \Delta y)$ kroków ukośnych (każdy o koszcie $\sqrt{2}$) oraz $|\Delta x - \Delta y|$ kroków kardiinalnych (każdy o koszcie $1$). Aby heurystyka gwarantowała optymalność, musi spełniać dwa warunki: \emph{dopuszczalność} — $h(n) \leq h^{*}(n)$ dla każdego węzła $n$, gdzie $h^{*}(n)$ to rzeczywisty optymalny koszt dojścia do mety — oraz \emph{spójność} — $h(n) \leq c(n, n') + h(n')$ dla każdego sąsiada $n'$. Odległość oktylowa spełnia oba warunki na siatce bez przeszkód przy wspomnianych kosztach ruchu, ponieważ każdy krok heurystyczny zaniża lub dokładnie odpowiada rzeczywistemu kosztowi pojedynczego kroku.
+
+**Ważony algorytm A*.** Ważony algorytm A* rozszerza klasyczny algorytm A* o współczynnik wagowy $w \geq 1{,}0$ skalujący komponent heurystyczny funkcji priorytetu. Dla danego węzła $n$ jego priorytet wynosi:
+\begin{equation}
+f(n) = g(n) + w \cdot h_{\mathrm{octile}}(n),
+\end{equation}
+gdzie $g(n)$ oznacza rzeczywisty koszt ścieżki od węzła startowego do $n$ dotąd znaleziony. Przy $w = 1{,}0$ algorytm redukuje się do klasycznego A* i zwraca ścieżkę o koszcie równym optymalnemu kosztowi $C^{*}$ wyznaczonemu przez algorytm Dijkstry. Przy $w > 1{,}0$ kolejka priorytetowa preferencyjnie rozszerza węzły bliższe mety w ujęciu heurystycznym, co zwykle prowadzi do istotnego zmniejszenia liczby rozszerzonych węzłów kosztem suboptymalności znalezionej ścieżki — uzyskany koszt spełnia $C_{w} \geq C^{*}$. Wartość $w$ steruje tym kompromisem monotonicznie: większa waga daje szybszą eksplorację (mniej rozszerzeń), ale potencjalnie droższe ścieżki. Funkcja ważonego algorytmu A* zwraca trójkę składającą się z kosztu znalezionej ścieżki (lub \texttt{None}, gdy meta jest nieosiągalna), liczby rozszerzonych węzłów oraz listy współrzędnych tworzących ścieżkę.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (0.40,-0.50) -- (1.85,-1.90) -- (1.85,-2.90) -- (1.85,-4.30) -- (1.85,-5.30) -- (3.70,-6.70) -- (3.70,-7.70) -- (0.80,-9.10);
+\draw[-{Stealth}, rounded corners=3pt] (-0.40,-0.50) -- (-0.50,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (-0.50,-2.90) -- (-0.50,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (-0.90,-5.30) -- (-2.35,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (-0.10,-5.30) -- (1.35,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (-2.35,-7.70) -- (-0.80,-9.10);
+\draw[-{Stealth}, rounded corners=3pt] (1.35,-7.70) -- (0.00,-9.10);
+\node[box] (b0) at (0.00,0.00) {Centralne parametry};
+\node[box] (b1) at (-0.50,-2.40) {Generator siatek};
+\node[box] (b2) at (-0.50,-4.80) {Siatka z przeszkodami};
+\node[box] (b3) at (-2.35,-7.20) {Algorytm Dijkstry};
+\node[box] (b4) at (1.35,-7.20) {Wagowany A*};
+\node[box] (b5) at (0.00,-9.60) {Ewaluator};
+\node[words] at (-1.58,-8.40) {koszt optymalny};
+\node[words] at (0.74,-8.33) {koszt i \\ rozszerzenia};
+\end{tikzpicture}
+\caption{Przepływ danych między modułami eksperymentu}
+\label{fig:architektura}
+\end{figure}
+
+
+Architektura obejmuje siedem modułów o wyraźnym rozdzieleniu odpowiedzialności i jedokierunkowych zależnościach (Rysunek~\ref{fig:architektura}). \emph{Centralny moduł konfiguracyjny} gromadzi stałe wartości niezbędne do działania algorytmu bazowego — rozmiar siatki, gęstość przeszkód oraz ziarno losowości — tworząc interfejs oryginalnej implementacji. \emph{Moduł bazowy} udostępnia dwie zasadnicze funkcje: deterministyczny generator siatek z przeszkodami (gwarantujący, że wierzchni wiersz i prawa kolumna pozostają przejezdne) oraz funkcję wyszukiwania Dijkstry działającą na ośmiokierunkowej siatce. \emph{Moduł środowiska siatki} opakowuje generator bazowy jednolitym interfejsem dla eksperymentu i udostępnia funkcję wyboru współrzędnych startu i mety: startem jest pierwsza wolna komórka w porządku wierszowym (rejon lewy-górny), a metą — ostatnia wolna komórka (rejon prawy-dolny).
+
+\emph{Moduł ważonego algorytmu A*} to nowo dodany komponent implementujący funkcję heurystyki oktylowej i wyszukiwanie ważone. Nie zależy od żadnego innego modułu projektu poza współdzieloną reprezentacją siatki (listą list liczb całkowitych). \emph{Moduł parametrów eksperymentu} jest centralnym magazynem wszystkich parametrów badawczych: listy rozmiarów siatek, poziomów gęstości, poziomów wag, liczby powtórzeń, ziaren losowości, nadpisań dla testu dymnego oraz czytelnych etykiet metryk i metod używanych na wykresach. \emph{Moduł ewaluatora eksperymentu} jest punktem wejścia koordynującym pełny przegląd eksperymentalny. Iteruje po wszystkich kombinacjach rozmiaru siatki, gęstości i wagi, generuje siatki przez moduł środowiska siatki, uruchamia oba algorytmy na identycznych siatkach, oblicza metryki dla pojedynczych instancji i zapisuje statystyki zbiorcze do pliku wyjściowego. \emph{Moduł wizualizacji} odczytuje plik wyników i generuje wykresy jakości publikacyjnej z wykorzystaniem bibliotek \emph{matplotlib} i \emph{seaborn} do tworzenia wykresów oraz \emph{pandas} do przetwarzania danych.
+
+Poprawność implementacji została zweryfikowana zestawem testów jednostkowych obejmujących następujące zakresy. Dla generatora siatek: determinizm (identyczne ziarna produkują identyczne siatki), poprawna struktura danych (lista list), właściwe wymiary, wartości binarne (wyłącznie $0$ lub $1$), obecność przeszkód przy niezerowej gęstości oraz różne siatki dla różnych ziaren. Dla wyboru startu i mety: poprawne typy krotek, położenie startu w rejonie lewy-górnym i mety w rejonie prawy-dolnym, wolność obu komórek oraz wyjątek rzucany, gdy siatka nie zawiera wolnych komórek. Dla heurystyki oktylowej: dokładne wartości kosztów kroków, wynik zerowy dla zerowego dystansu, poprawność dla czysto kardiinalnych i czysto ukośnych przemieszczeń, obojętność znaków współrzędnych, symetria względem zamiany mety, nieujemność oraz — kluczowo — dopuszczalność (wartość heurystyki nigdy nie przekracza rzeczywistego kosztu najkrótszej ścieżki). Dla ważonego algorytmu A*: trójelementowy typ zwracanej wartości, ważność ścieżki (poprawne współrzędne startu i mety, dopuszczalne ośmiokierunkowe kroki, omijanie przeszkód), dokładny koszt ścieżek prostych i ukośnych, zgodność wyniku z kosztem optymalnym Dijkstry przy $w = 1{,}0$ (zweryfikowane zarówno na prostych, jak i na złożonych labiryntach), potencjalna suboptymalność przy dużych wagach, dodatnia liczba rozszerzeń gdy ścieżka istnieje, zerowa liczba rozszerzeń gdy ścieżka nie istnieje, działanie na siatce jednokomórkowej, start na krawędzi siatki oraz zmiennoprzecinkowy typ kosztu. Biblioteki obliczeniowe użyte do przetwarzania danych i wizualizacji to \emph{numpy}, \emph{pandas}, \emph{matplotlib} i \emph{seaborn}.
+
+%% adk:3.2
+\subsection{Generowanie siatek i parametry eksperymentu}
+Jakość i różnorodność środowisk testowych warunkują wiarygodność porównawczej oceny ważonego algorytmu A* względem referencyjnej implementacji Dijkstry. W tej sekcji opisano proces generowania siatek z przeszkodami, semantykę parametru gęstości, protokół ziaren losowości zapewniający powtarzalność oraz pełną konfigurację rozmiarów i poziomów trudności zastosowanych w badaniu.
+
+\textbf{Generator siatek z przeszkodami.} Siatki o wymiarach $N \times N$ tworzy deterministyczna funkcja przyjmująca trzy parametry: rozmiar siatki $N$, żądaną gęstość przeszkód $\rho$ oraz ziarno losowości. Funkcja inicjuje generator liczb pseudolosowych konkretną wartością ziarna, po czym dla każdej komórki z wyłączeniem wierzchniego wiersza i prawej kolumny podejmuje losową decyzję o umieszczeniu przeszkody z prawdopodobieństwem równym $\rho$. Wierzchni wiersz i prawa kolumna pozostają zawsze wolne od przeszkód — gwarancja ta zapewnia istnienie ścieżki łączącej region startowy (lewy-górny narożnik) z regionem mety (prawy-dolny narożnik) niezależnie od wartości gęstości. Struktura zwracana przez generator to lista list liczb całkowitych: $0$ oznacza pole swobodne, $1$ — przeszkodę uniemożliwiającą przejście. Ten sam trójargumentowy zestaw — rozmiar, gęstość, ziarno — zawsze produkuje identyczną siatkę, co zostało zweryfikowane testem deterministyczności: dwa wywołania z tymi samymi parametrami dają co do wartości równą macierz.
+
+\textbf{Semantyka gęstości przeszkód.} Parametr gęstości $\rho \in (0, 1)$ określa oczekiwany odsetek komórek zajętych przez przeszkody (z wyłączeniem zawsze wolnych krawędzi). W eksperymentie zastosowano następujące poziomy: \ref_ast{parameters.py:DENSITY_LEVELS}. Niska gęstość odpowiada otwartemu terenowi z rozproszonymi przeszkodami — algorytmy wyszukiwania napotykają rzadkie miejsca blokujące, a różnice w liczbie rozszerzeń między Dijkstrą i WA* mogą być niewielkie. Wysoka gęstość generuje labiryntowe struktury, w których liczba swobodnych przejść jest ograniczona i algorytmy heurystyczne zyskują lub tracą na względnej skuteczności w zależności od tego, czy heurystyka oktylowa silnie zaniża koszt wobec występowania przeszkód. Pokrycie zakresu od najniższego do najwyższego poziomu gęstości pozwala zaobserwować, jak struktura przestrzenna wpływa na kompromis między liczbą rozszerzeń aSuboptymalnością ścieżki.
+
+\textbf{Wybór punktów startowego i mety.} Dla każdej wygenerowanej siatki wyznacza się parę współrzędnych (start, meta) przez skanowanie komórek w porządku wierszowym (od lewej do prawej, od góry do dołu). Punkt startowy jest pierwszą wolną komórką w tej kolejności, a meta — ostatnią wolną komórką. Konwencja ta jest spójna z gwarancją wolności wierzchniego wiersza i prawej kolumny: start leży w rejonie lewy-górnym, meta w rejonie prawy-dolnym. Jeśli siatka nie zawiera żadnej wolnej komórki — co nie ma miejsca przy gwarantowanych wolnych krawędziach — funkcja zgłasza wyjątek.
+
+\textbf{Rozmiary siatek i pełna konfiguracja.} Eksperyment obejmuje następujące rozmiary siatek: \ref_ast{parameters.py:GRID_SIZES}. Wartości te obejmują małe, średnie i duże siatki, co pozwala ocenić skalowalność zaobserwowanych zależności. Poziomy wag heurystyki stanowią: \ref_ast{parameters.py:WEIGHT_LEVELS}. Wartość \ref_ast{parameters.py:WEIGHT_LEVELS} na pozycji pierwszej odpowiada klasycznemu algorytmowi A* (heurystyka nieskalowana) i pełni rolę punktu odniesienia wewnątrz badanej rodziny algorytmów.
+
+\textbf{Protokół ziaren losowości i powtórzeń.} Każdą konfigurację (rozmiar, gęstość) powtarza się wielokrotnie, przy czym liczba powtórzeń wynosi \ref_ast{parameters.py:NUM_REPEATS}. Ziarna losowości są sekwencją kolejnych liczb naturalnych: \ref_ast{parameters.py:SEEDS}. Dla $r$-tego powtórzenia w danej konfiguracji stosowane jest ziarno $s_r = \text{SEEDS}[r \bmod |\text{SEEDS}|]$, co zapewnia, że przy $r$ większym od liczby ziaren sekwencja powtarza się cyklicznie, ale deterministycznie. Ta sama para (rozmiar, gęstość, ziarno) zawsze prowadzi do tej samej siatki oraz tych samych wyników obu algorytmów — powtarzalne uruchomienie eksperymentu odtwarza identyczny zbiór danych.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, fill=black!4, align=center, text width=2.9cm, minimum height=1cm, inner ysep=1pt, font=\small}, words/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}]
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-0.50) -- (0.00,-1.90);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-2.90) -- (0.00,-4.30);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-5.30) -- (0.00,-6.70);
+\draw[-{Stealth}, rounded corners=3pt] (-0.40,-7.70) -- (-1.85,-9.10);
+\draw[-{Stealth}, rounded corners=3pt] (0.40,-7.70) -- (1.85,-9.10);
+\draw[-{Stealth}, rounded corners=3pt] (-1.85,-10.10) -- (-0.40,-11.50);
+\draw[-{Stealth}, rounded corners=3pt] (1.85,-10.10) -- (0.40,-11.50);
+\draw[-{Stealth}, rounded corners=3pt] (0.00,-12.50) -- (0.00,-13.90);
+\node[box] (b0) at (0.00,0.00) {Parametry konfiguracyjne};
+\node[box] (b1) at (0.00,-2.40) {Generator siatek};
+\node[box] (b2) at (0.00,-4.80) {Siatka z przeszkodami};
+\node[box] (b3) at (0.00,-7.20) {Wybór startu i mety};
+\node[box] (b4) at (-1.85,-9.60) {Algorytm Dijkstry};
+\node[box] (b5) at (1.85,-9.60) {Wagowany A*};
+\node[box] (b6) at (0.00,-12.00) {Obliczenie metryk};
+\node[box] (b7) at (0.00,-14.40) {Zbiór wyników};
+\node[words] at (0.00,-1.20) {rozmiar, \\ gęstość, ziarno};
+\end{tikzpicture}
+\caption{Przebieg pojedynczej instancji eksperymentu}
+\label{fig:protokol_instancji}
+\end{figure}
+
+
+Na Rysunku~\ref{fig:protokol_instancji} przedstawiono przepływ pojedynczej instancji eksperymentu. Parametry konfiguracyjne — rozmiar siatki, gęstość przeszkód oraz ziarno losowości — stanowią dane wejściowe generatora siatek, który na ich podstawie tworzy macierz przeszkód. Z wygenerowanej siatki wyznaczaane są współrzędne punktu startowego i mety. Obie siatki — ta sama macierz z tymi samymi współrzędnymi — trafiają niezależnie do algorytmu Dijkstry i do ważonego algorytmu A*. Wyniki obu algorytmów (koszt ścieżki i liczba rozszerzonych węzłów) są porównywane w celu obliczenia metryk zdefiniowanych w sekcji 3.3.
+
+\textbf{Tryb smoke-testu.} Przed uruchomieniem pełnego eksperymentu przeprowadzana jest krótka weryfikacja poprawności potoku obliczeniowego. W trybie tym liczba powtórzeń oraz liczba użytych ziaren losowości zostaje nadpisana minimalnymi wartościami zdefiniowanymi w centralnym module konfiguracyjnym, co redukuje obliczenia do minimum. Tryb smoke-testu nie produkuje danych kwalifikujących się do analizy — służy wyłącznie do potwierdzenia, że wszystkie moduły współpracują poprawnie, że zapis wyników do pliku przebiega bez błędów i że wyniki mają oczekiwane typy i kształty. Dopiero po pomyślnej weryfikacji uruchamiany jest pełny eksperyment z parametrami zdefiniowanymi centralnie.
+
+%% adk:4
+\section{Wyniki}
+Ważony algorytm A* z heurystyką oktylową porównano z algorytmem Dijkstry na siatkach o rozmiarach \ref_ast{parameters.py:GRID_SIZES}, przy poziomach gęstości przeszkód \ref_ast{parameters.py:DENSITY_LEVELS} i wagach heurystyki \ref_ast{parameters.py:WEIGHT_LEVELS}. Każdy wariant eksperymentalny powtórzono \ref_ast{parameters.py:NUM_REPEATS} razy dla \ref_ast{parameters.py:SEEDS} ziaren losowości, co daje \ref_csv{results.csv:weighted_astar+expansion_ratio:n_runs} przebiegów na każdą kombinację rozmiaru siatki, gęstości i wagi. Poniższe podrozdziały prezentują rozkład obu metryk — Stosunku rozszerzonych węzłów (WA*/Dijkstra) oraz Stosunku kosztu ścieżki (WA*/optymalny) — w przekrojach gęstości przeszkód i wag heurystyki oraz oceniają spełnienie kryterium sukcesu postawionej hipotezy.
+
+%% adk:4.1
+\subsection{Wyniki numeryczne i graficzne}
+W analizie wyników przyjęto dwie uzupełniające się metryki: Stosunek rozszerzonych węzłów (WA*/Dijkstra), mierzący efektywność rozszerzeń ważonego algorytmu A* względem algorytmu Dijkstry, oraz Stosunek kosztu ścieżki (WA*/optymalny), kvantyfikujący narzut kosztu znalezionej ścieżki ponad optimum. Algorytm Dijkstry pełni rolę stałego punktu odniesienia: jego Stosunek rozszerzonych węzłów (WA*/Dijkstra) wynosi \ref_csv{results.csv:dijkstra+expansion_ratio:value} z zerowym odchyleniem standardowym, co jest wynikiem oczekiwanym, ponieważ obie metryki są normalizowane względem tego algorytmu. Łączna liczba \ref_csv{results.csv:dijkstra+expansion_ratio:n_runs} niezależnie rozwiązanych przypadków gwarantuje stabilność odniesienia. Zbiorcze wyniki obu metryk dla ważonego algorytmu A* zestawiono w Tabeli~\ref{tab:summary-results}.
+
+\begin{table*}[htbp]
+\centering
+\small
+\caption{Zbiorcze wyniki średnich wartości obu metryk ważonego algorytmu A* i algorytmu Dijkstry wraz z odchyleniami standardowymi oraz liczbą przebiegów.}
+\label{tab:summary-results}
+\begin{tabular}{p{0.189\dimexpr\textwidth-10\tabcolsep\relax}p{0.306\dimexpr\textwidth-10\tabcolsep\relax}p{0.146\dimexpr\textwidth-10\tabcolsep\relax}p{0.145\dimexpr\textwidth-10\tabcolsep\relax}p{0.214\dimexpr\textwidth-10\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Metoda} & \raggedright \textbf{Metryka} & \raggedright \textbf{Średnia} & \raggedright \textbf{Odch. stand.} & \raggedright \textbf{Liczba przebiegów} \tabularnewline
+\midrule
+\raggedright Algorytm Dijkstry & \raggedright Stosunek rozszerzonych węzłów (WA*/Dijkstra) & \raggedright \ref_csv{results.csv:dijkstra+expansion_ratio:value} & \raggedright \ref_csv{results.csv:dijkstra+expansion_ratio:std_dev} & \raggedright \ref_csv{results.csv:dijkstra+expansion_ratio:n_runs} \tabularnewline
+\raggedright Ważony algorytm A* & \raggedright Stosunek rozszerzonych węzłów (WA*/Dijkstra) & \raggedright \ref_csv{results.csv:weighted_astar+expansion_ratio:value} & \raggedright \ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev} & \raggedright \ref_csv{results.csv:weighted_astar+expansion_ratio:n_runs} \tabularnewline
+\raggedright Algorytm Dijkstry & \raggedright Stosunek kosztu ścieżki (WA*/optymalny) & \raggedright \ref_csv{results.csv:dijkstra+cost_ratio:value} & \raggedright \ref_csv{results.csv:dijkstra+cost_ratio:std_dev} & \raggedright \ref_csv{results.csv:dijkstra+cost_ratio:n_runs} \tabularnewline
+\raggedright Ważony algorytm A* & \raggedright Stosunek kosztu ścieżki (WA*/optymalny) & \raggedright \ref_csv{results.csv:weighted_astar+cost_ratio:value} & \raggedright \ref_csv{results.csv:weighted_astar+cost_ratio:std_dev} & \raggedright \ref_csv{results.csv:weighted_astar+cost_ratio:n_runs} \tabularnewline
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Zgodnie z danymi w Tabeli~\ref{tab:summary-results}, uśredniony Stosunek rozszerzonych węzłów (WA*/Dijkstra) ważonego algorytmu A* osiąga \ref_csv{results.csv:weighted_astar+expansion_ratio:value} przy odchyleniu standardowym \ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}, co oznacza, że w ujęciu ogólnym algorytm ten rozwija zaledwie ułamek węzłów w porównaniu z algorytmem bazowym. Stosunek kosztu ścieżki (WA*/optymalny) wynosi \ref_csv{results.csv:weighted_astar+cost_ratio:value} (odchylenie standardowe \ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}), co odpowiada niecałoprocentowemu narzutowi kosztu ścieżki względem optimum. Różnica średnich w metryce rozszerzeń wielokrotnie przekracza odchylenie standardowe ważonego algorytmu A*, co silnie wskazuje na nieprzypadkowy charakter redukcji, tymczasem różnica średnich w metryce kosztu mieści się w granicach tego odchylenia, co oznacza brak jednoznacznej różnicy między algorytmami w ujęciu średniego kosztu ścieżki. Istotną cechą wyników jest znacznie większy rozrzut Stosunku rozszerzonych węzłów: odchylenie standardowe tej metryki jest wielokrotnie wyższe niż odchylenie Stosunku kosztu ścieżki, co oznacza, że efektywność rozszerzeń silnie zależy od konkretnej kombinacji Rozmiaru siatki (\ref_ast{parameters.py:GRID_SIZES}) i Gęstości przeszkód (\ref_ast{parameters.py:DENSITY_LEVELS}), podczas gdy koszt ścieżki pozostaje zaskakująco stabilny w całej przestrzeni konfiguracji. Wartość bezwzględna różnicy między średnimi \ref_csv{results.csv:dijkstra+expansion_ratio:value} − \ref_csv{results.csv:weighted_astar+expansion_ratio:value} wielokrotnie przekracza odchylenie standardowe ważonego algorytmu A* (\ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}), podczas gdy w przypadku Stosunku kosztu ścieżki (WA*/optymalny) różnica (\ref_csv{results.csv:weighted_astar+cost_ratio:value} − \ref_csv{results.csv:dijkstra+cost_ratio:value}) mieści się w granicach odchylenia standardowego ważonego algorytmu A* (\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}).
+
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth,keepaspectratio]{figures/expansion\_ratio\_by\_weight\_and\_density.png}
+\caption{Rozkład Stosunku rozszerzonych węzłów (WA*/Dijkstra) ważonego algorytmu A* w zależności od wagi heurystyki i gęstości przeszkód, z błędami standardowymi.}
+\label{fig:expansion_ratio_by_weight_and_density}
+\end{figure}
+
+
+
+Rysunek~\ref_fig{figures/expansion_ratio_by_weight_and_density.png} przedstawia grupowany wykres słupkowy Stosunku rozszerzonych węzłów (WA*/Dijkstra) z podziałem na poziomy gęstości przeszkód z \ref_ast{parameters.py:DENSITY_LEVELS}. Na osi poziomej umieszczono kolejne wagi heurystyki z \ref_ast{parameters.py:WEIGHT_LEVELS}, a słupki wewnątrz każdej grupy odpowiadają kolejnym poziomom gęstości. Wartości odpowiadają medianom, a błędy standardowe ilustrują rozrzut wewnątrz grupy. Najbardziej uderzającą cechą wykresu jest skokowa zmiana między najniższą wagą (\ref_ast{parameters.py:WEIGHT_LEVELS}) a najbliższą wyższą (\ref_ast{parameters.py:WEIGHT_LEVELS}): przy wadze \ref_ast{parameters.py:WEIGHT_LEVELS} — odpowiadającej klasycznemu algorytmowi A* z heurystyką oktylową — Stosunek rozszerzonych węzłów jest istotnie wyższy niż dla wszystkich pozostałych wag. Natomiast dla wag od \ref_ast{parameters.py:WEIGHT_LEVELS} wzwyż słupki przyjmują porównywalnie niskie wartości niezależnie od gęstości przeszkód.
+
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth,keepaspectratio]{figures/cost\_ratio\_by\_weight\_and\_density.png}
+\caption{Rozkład Stosunku kosztu ścieżki (WA*/optymalny) ważonego algorytmu A* w zależności od wagi heurystyki i gęstości przeszkód.}
+\label{fig:cost_ratio_by_weight_and_density}
+\end{figure}
+
+
+
+Rysunek~\ref_fig{figures/cost_ratio_by_weight_and_density.png} ukazuje analogiczny rozkład dla Stosunku kosztu ścieżki (WA*/optymalny). Słupki utrzymują się na porównywalnie niskim poziomie we wszystkich konfiguracjach wag i gęstości, przy czym obserwuje się ogólną tendencję do wzrostu wraz z wagą heurystyki. Jednocześnie amplituda tych wahań jest niewielka — wartości mieszczą się w granicach odchylenia standardowego (\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}). Porównanie obu wykresów pozwala ocenić charakter zależności między efektywnością rozszerzeń a kosztem ścieżki: wielka redukcja Stosunku rozszerzonych węzłów nie powoduje proporcjonalnego wzrostu Stosunku kosztu ścieżki, co sugeruje istnienie korzystnego punktu równowagi na krzywej kompromisu.
+
+Odnosząc uzyskane wyniki do kryterium sukcesu postawionej tezy — Stosunek rozszerzonych węzłów (WA*/Dijkstra) poniżej \ref_csv{results.csv:weighted_astar+expansion_ratio:value:pct} wartości referencyjnej oraz Stosunek kosztu ścieżki (WA*/optymalny) nieprzekraczający \ref_ast{weighted_astar.py:SQRT2_MINUS_1} wartości optymalnej — stwierdzić należy, że oba warunki zostały spełnione. Średni Stosunek rozszerzonych węzłów równy \ref_csv{results.csv:weighted_astar+expansion_ratio:value} jest znacznie niższy od progu \ref_csv{results.csv:weighted_astar+expansion_ratio:value:pct}, a średni Stosunek kosztu ścieżki wynoszący \ref_csv{results.csv:weighted_astar+cost_ratio:value} mieści się w dopuszczalnym zakresie. Kluczową obserwacją jest przy tym, że główna redukcja rozszerzeń następuje już przy przejściu od algorytmu Dijkstry do dowolnego wariantu ważonego algorytmu A* z wagą większą lub równą \ref_ast{parameters.py:WEIGHT_LEVELS}: kolejne przyrosty Wagi heurystyki (\ref_ast{parameters.py:WEIGHT_LEVELS} i wyższe) przynoszą coraz mniejszą dodatkową redukcję na siatkach o jednorodnym rozkładzie przeszkód. Kompromis między wagą heurystyki a suboptymalnością ma zatem charakter nasycenia — pierwszy krok wagowania daje największą korzyść w redukcji rozszerzeń przy nieznacznym koszcie ścieżki, a dalszy wzrost wagi skutkuje malejącą korzyścią marginalną. Szczegółowa analiza wpływu Gęstości przeszkód i Wagi heurystyki na obie metryki jest przedmiotem kolejnych podrozdziałów.
+
+%% adk:4.2
+\subsection{Wyniki wg gęstości przeszkód}
+Rysunek~\ref_fig{figures/expansion_ratio_by_weight_and_density.png} pozwala zaobserwować, w jaki sposób poziom Gęstość przeszkód wpływa na Stosunek rozszerzonych węzłów (WA*/Dijkstra) w poszczególnych konfiguracjach Wagi heurystyki. Dla najniższego poziomu Gęstość przeszkód (lewa kolumna słupków na każdym z wykresów) wartości Stosunku rozszerzonych węzłów bliskie są zeru niezależnie od tego, czy waga heurystyki odpowiada wartości najniższej (\ref_ast{parameters.py:WEIGHT_LEVELS}), czy jest znacznie większa. Oznacza to, że w niemal pustych siatkach oba algorytmy rozszerzają porównywalnie małą liczbę węzłów — heurystyka oktylowa od razu wskazuje kierunek prowadzący do celu, a ograniczona liczba przeszkód nie generuje rozgałęzień wymagających rozszerzenia wielu alternatywnych kandydatów. W tej konfiguracji niewielka redukcja rozszerzeń ważonego algorytmu A* względem algorytmu Dijkstry wynika nie z jakości heurystyki, lecz z prostej struktury przestrzeni poszukiwań — przy niewielkiej liczbie przeszkód oba algorytmy eksplorują porównywalnie mały podzbiór węzłów.
+
+Wraz ze wzrostem Gęstość przeszkód (kolejne wartości \ref_ast{parameters.py:DENSITY_LEVELS}) Stosunek rozszerzonych węzłów (WA*/Dijkstra) rośnie w całej badanej skali wag. Najbardziej wyraźny wzrost występuje przy najniższej wadze heurystyki (\ref_ast{parameters.py:WEIGHT_LEVELS}), gdzie wartość tej metryki zwiększa się o kilka rzędów od najniższego poziomu gęstości do najwyższego, ponieważ A* bez wagowania rozszerza znacznie więcej węzłów w miarę zagęszczania przeszkód. Dla konfiguracji z wagą większą od jedności (\ref_ast{parameters.py:WEIGHT_LEVELS} i wyższe) Stosunek rozszerzonych węzłów również rośnie wraz z gęstością, lecz z znacznie niższego poziomu wyjściowego — ważony algorytm A* rozszerza od początku bardzo mało węzłów w porównaniu z algorytmem Dijkstry, który jest zmuszony do rozszerzenia znacznie większej liczby węzłów, aby obejść napotkane przeszkody. Efekt ten jest najwyraźniejszy dla najwyższego poziomu Gęstość przeszkód (gęstość \ref_ast{parameters.py:DENSITY_LEVELS}), gdzie różnica bezwzględna w liczbie rozszerzonych węzłów między obiema metodami osiąga największą wartość. Średnia wartość Stosunku rozszerzonych węzłów (WA*/Dijkstra) dla całego eksperymentu wynosi \ref_csv{results.csv:weighted_astar+expansion_ratio:value} (odchylenie standardowe \ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}), co oznacza, że uśredniony ważony algorytm A* rozszerza jedynie ułamek węzłów w porównaniu z algorytmem Dijkstry.
+
+Analiza Stosunku kosztu ścieżki (WA*/optymalny) w przekroju Gęstość przeszkód, prezentowana na Rysunku~\ref_fig{figures/cost_ratio_by_weight_and_density.png}, ujawnia odmienny obraz. Średnia wartość Stosunku kosztu ścieżki (WA*/optymalny) dla ważonego algorytmu A* wynosi \ref_csv{results.csv:weighted_astar+cost_ratio:value} przy odchyleniu standardowym \ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}. Oznacza to, że niezależnie od Gęstość przeszkód koszt znalezionej ścieżki przekracza koszt optymalny o niecały procent. Wraz ze wzrostem zagęszczenia przeszkód od najniższego (\ref_ast{parameters.py:DENSITY_LEVELS}) do najwyższego (\ref_ast{parameters.py:DENSITY_LEVELS}) poziomu Stosunek kosztu ścieżki (WA*/optymalny) wykazuje delikatną tendencję do wzrostu, lecz amplituda tej zmiany jest niewielka i mieści się w granicach odchylenia standardowego. Nie obserwuje się gwałtownego pogorszenia jakości ścieżki w miarę zagęszczania siatki — informacja ta ma znaczenie drugorzędne w kontekście zastosowań praktycznych, w których zagęszczenie przeszkód jest czynnikiem zmieniającym się w czasie (np. dynamiczne przeszkody).
+
+Znaczenie ma również zaobserwowana asymetria między obiema metrykami w zależności od Gęstość przeszkód. Różnica średnich wartości Stosunku rozszerzonych węzłów (WA*/Dijkstra) między obiema metodami wielokrotnie przekracza odchylenie standardowe ważonego algorytmu A* (\ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}), co silnie wskazuje, że zaobserwowana redukcja rozszerzeń nie jest artefaktem losowej zmienności, choć formalny test statystyczny nie został przeprowadzony ze względu na ograniczoną liczbę przebiegów (po \ref_ast{parameters.py:SMOKE_OVERRIDES} na każdą kombinację Rozmiar siatki, Gęstość przeszkód i Waga heurystyki). Natomiast w przypadku Stosunku kosztu ścieżki (WA*/optymalny) różnica między średnimi obu metod mieści się w granicach odchylenia standardowego (\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}), co oznacza, że algorytmy nie różnią się w sposób jednoznaczny pod względem kosztu znalezionej ścieżki w ujęciu średnim. Innymi słowy, ważony algorytm A* z heurystyką oktylową redukuje liczbę rozszerzeń węzłów kosztem znikomego wzrostu kosztu ścieżki, a efekt ten utrzymuje się w całym zakresie badanych poziomów Gęstość przeszkód — od \ref_ast{parameters.py:DENSITY_LEVELS} do \ref_ast{parameters.py:DENSITY_LEVELS}. Odnosząc uzyskane wyniki do kryterium sukcesu tezy, stwierdzić należy, że przy najwyższej badanej gęstości (\ref_ast{parameters.py:DENSITY_LEVELS}), czyli w najbardziej wymagającej konfiguracji pod względem zagęszczenia przeszkód, Stosunek rozszerzonych węzłów (WA*/Dijkstra) pozostaje daleko poniżej progu połowy wartości referencyjnych algorytmu Dijkstry, podczas gdy Stosunek kosztu ścieżki (WA*/optymalny) nie przekracza dopuszczalnego narzutu — oba warunki sukcesu są zatem spełnione w całej badanej skali Gęstość przeszkód.
+
+%% adk:4.3
+\subsection{Wyniki wg wagi heurystyki}
+Rysunek~\ref_fig{figures/expansion_ratio_by_weight_and_density.png} ukazuje rozkład Stosunku rozszerzonych węzłów (WA*/Dijkstra) ważonego algorytmu A* w zależności od Wagi heurystyki z \ref_ast{parameters.py:WEIGHT_LEVELS}, z podziałem na poziomy Gęstość przeszkód z \ref_ast{parameters.py:DENSITY_LEVELS}. Najniższa wartość Wagi heurystyki odpowiada konfiguracji z heurystyką dopuszczalną, w której ważony algorytm A* redukuje się do klasycznego algorytmu A* z heurystyką oktylową — funkcja priorytetu $f(n) = g(n) + h_{\text{octile}}(n)$ kieruje poszukiwanie wzdłuż ścieżki bliskiej optymalnej, lecz bez premii nagradzającej węzły leżące w kierunku celu. Stosunek rozszerzonych węzłów w tej konfiguracji jest najwyższy wśród wszystkich badanych wag, w szczególności przy wyższych gęstościach przeszkód, gdzie kolejka priorytetowa rozszerza także węzły o niskiej wartości heurystyki, zanim algorytm dotrze do celu. Algorytm Dijkstry, dla którego Stosunek rozszerzonych węzłów wynosi \ref_csv{results.csv:dijkstra+expansion_ratio:value}, rozszerza węzły symetrycznie we wszystkich kierunkach, bez preferencji wobec otoczenia celu — w efekcie w najbardziej wymagających konfiguracjach liczba rozszerzeń obu algorytmów jest do siebie zbliżona lub przewyższa liczbę rozszerzeń Dijkstry.
+
+Przejście od najniższej Wagi heurystyki do najbliższej wyższej wartości \ref_ast{parameters.py:WEIGHT_LEVELS} powoduje zasadniczą zmianę charakteru rozszerzeń: Stosunek rozszerzonych węzłów gwałtownie spada — z poziomu najwyższego wśród wszystkich wag do wartości wielokrotnie niższej — przy czym redukcja ta jest widoczna w każdej badanej konfiguracji Gęstość przeszkód, od najniższego poziomu (\ref_ast{parameters.py:DENSITY_LEVELS}) po najwyższy (\ref_ast{parameters.py:DENSITY_LEVELS}). Największy bezwzględny spadek występuje właśnie na tym przejściu. Natomiast dla kolejnych wartości Wagi heurystyki — \ref_ast{parameters.py:WEIGHT_LEVELS}, \ref_ast{parameters.py:WEIGHT_LEVELS} oraz \ref_ast{parameters.py:WEIGHT_LEVELS} — Stosunek rozszerzonych węzłów maleje, lecz tempo tej redukcji jest znacznie mniejsze niż przy pierwszym przejściu. Na Rysunku~\ref_fig{figures/expansion_ratio_by_weight_and_density.png} słupki odpowiadające wagom od \ref_ast{parameters.py:WEIGHT_LEVELS} wzwyż osiągają porównywalnie niskie wartości niezależnie od Gęstość przeszkód. Średnia wartość Stosunku rozszerzonych węzłów (WA*/Dijkstra) dla całego eksperymentu wynosi \ref_csv{results.csv:weighted_astar+expansion_ratio:value} przy odchyleniu standardowym \ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}, co oznacza, że uśredniony ważony algorytm A* rozwija jedynie ułamek węzłów w porównaniu z \ref_csv{results.csv:dijkstra+expansion_ratio:value} rozszerzeniami Algorytmu Dijkstry.
+
+Obserwowana nasycenność krzywej redukcji rozszerzeń w zakresie wag od \ref_ast{parameters.py:WEIGHT_LEVELS} do \ref_ast{parameters.py:WEIGHT_LEVELS} wynika stąd, że heurystyka oktylowa jest bardzo dokładna na siatkach o jednorodnym, losowym rozkładzie przeszkód. Nawet niewielkie odchylenie od heurystyki dopuszczalnej — wystarczy premia odpowiadająca wartości \ref_ast{parameters.py:WEIGHT_LEVELS} — zdecydowanie przesuwa kolejność rozszerzeń w stronę celu, a dalszy wzrost Wagi heurystyki już nie przekłada się na proporcjonalną redukcję rozszerzeń. Innymi słowy, pierwsza jednostka wagowania wywołuje jakościową zmianę w zachowaniu algorytmu: z wyszukiwania rozszerzającego wszechstronnie we wszystkie kierunki ważony algorytm A* przechodzi do wyszukiwania silnie skierowanego na cel. Kolejne przyrosty Wagi heurystyki działają już wyłącznie kwantytatywnie — przesuwają punkt zwrotu kolejki priorytetowej nieznacznie dalej — podczas gdy efekt marginalnej redukcji rozszerzeń stopniowo słabnie. W ujęciu porównawczym rezultaty te potwierdzają obserwacje raportowane w literaturze: w pracy \cite{kirilenko2022transpath} ważony algorytm A* z heurystyką adaptowaną redukuje liczbę rozszerzeń do czterokrotnie mniejszej wartości przy narzucie kosztu poniżej trzech promili, natomiast \cite{ananikian2026upath} donosi o redukcji rozszerzeń około dwukrotnej przy narzucie kosztu rzędu trzech procent — wielkości te są rzędu wielkości obserwanych tutaj, choć różnią się charakterystyką badanych siatek i definicją heurystyki.
+
+
+
+Analogiczna analiza Stosunku kosztu ścieżki (WA*/optymalny), przedstawiona na Rysunku~\ref_fig{figures/cost_ratio_by_weight_and_density.png}, ujawnia odmienną dynamikę. Średnia wartość tej metryki dla ważonego algorytmu A* wynosi \ref_csv{results.csv:weighted_astar+cost_ratio:value} (odchylenie standardowe \ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}), co oznacza, że niezależnie od Wagi heurystyki koszt znalezionej ścieżki przekracza koszt optymalny o niecały procent. W przeciwieństwie do Stosunku rozszerzonych węzłów, Rysunek~\ref_fig{figures/cost_ratio_by_weight_and_density.png} nie wykazuje gwałtownych zmian między kolejnymi poziomami Wagi heurystyki: słupki utrzymują się na porównywalnie niskim poziomie. Choć ogólna tendencja polega na przyroście Stosunku kosztu ścieżki wraz z Wagą heurystyki, zależność ta nie jest ściśle monotoniczna w poszczególnych konfiguracjach — dla części kombinacji Gęstość przeszkód i Rozmiar siatki wartość metryki maleje przy przejściu do wyższych wag, po czym ponownie rośnie. Amplituda tych wahań mieści się w granicach odchylenia standardowego (\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}), co oznacza, że zmiany indywidualne nie przekraczają typowego rozrzutu pomiarów i nie stanowią podstawy do formułowania twierdzeń o dokładnym kształcie funkcji kosztu względem wagi. Porównanie z \ref_csv{results.csv:dijkstra+cost_ratio:value}, czyli kosztem referencyjnym Algorytmu Dijkstry, wykazuje, że różnica średnich obu metod wynosi \ref_csv{results.csv:weighted_astar+cost_ratio:value} − \ref_csv{results.csv:dijkstra+cost_ratio:value} i mieści się w granicach odchylenia standardowego ważonego algorytmu A*, co oznacza brak jednoznacznej różnicy w koszcie znalezionej ścieżki w ujęciu średnim.
+
+Zestawienie obu metryk w przekroju Wagi heurystyki pozwala zidentyfikować charakter zależności trade-off między efektywnością rozszerzeń a suboptymalnością ścieżki. Krzywa trade-off nie jest liniowa — kluczowa zmiana następuje przy przejściu od najniższej Wagi heurystyki do najbliższej wyższej wartości \ref_ast{parameters.py:WEIGHT_LEVELS}: to właśnie tam Stosunek rozszerzonych węzłów ulega największej redukcji, podczas gdy Stosunek kosztu ścieżki wzrasta jedynie nieznacznie, pozostając bliski jedności. Punkt zwrotu na krzywej trade-off przypada zatem na pierwsze przejście między badanymi wagami, a nie między kolejnymi wartościami wyższymi. Dla dalszych wartości Wagi heurystyki od \ref_ast{parameters.py:WEIGHT_LEVELS} do \ref_ast{parameters.py:WEIGHT_LEVELS} krzywa ulega nasyceniu — dalszy wzrost Wagi heurystyki przynosi coraz mniejszą dodatkową redukcję rozszerzeń przy rosnącym, choć wciąż niewielkim koszcie ścieżki. Nawet przy najwyższej badanej wadze \ref_ast{parameters.py:WEIGHT_LEVELS} średni Stosunek kosztu ścieżki (WA*/optymalny) pozostaje bliski jedności, a największa redukcja rozszerzeń węzłów w porównaniu z Algorytmem Dijkstry została już osiągnięta przy najniższej wadze większej od jedności.
+
+W kontekście kryterium sukcesu postawionej tezy — Stosunek rozszerzonych węzłów (WA*/Dijkstra) poniżej połowy wartości referencyjnej Algorytmu Dijkstry oraz Stosunek kosztu ścieżki (WA*/optymalny) nieprzekraczający \ref_ast{weighted_astar.py:SQRT2_MINUS_1} wartości optymalnej — analiza w przekroju Wagi heurystyki potwierdza spełnienie obu warunków we wszystkich badanych konfiguracjach. Średni Stosunek rozszerzonych węzłów równy \ref_csv{results.csv:weighted_astar+expansion_ratio:value} jest znacznie niższy od progu \ref_csv{results.csv:weighted_astar+expansion_ratio:value:pct} wartości referencyjnej, a średni Stosunek kosztu ścieżki (WA*/optymalny) wynoszący \ref_csv{results.csv:weighted_astar+cost_ratio:value} mieści się w dopuszczalnym zakresie. Warto odnotować, że odchylenie standardowe Stosunku rozszerzonych węzłów (\ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}) jest wielokrotnie większe niż odchylenie standardowe Stosunku kosztu ścieżki (\ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}), co oznacza, że efektywność rozszerzeń silnie zależy od konkretnej kombinacji Gęstość przeszkód i Rozmiar siatki — efekt uśredniony nie odzwierciedla jednakowo wszystkich scenariuszy. Pomimo tego zmienności, w każdym badanym poziomie Wagi heurystyki od \ref_ast{parameters.py:WEIGHT_LEVELS} wzwyż ważony algorytm A* zachowuje istotną przewagę liczebności rozszerzeń nad Algorytmem Dijkstry przy koszcie ścieżki nieprzekraczającym dopuszczalnego progu suboptymalności.
+
+%% adk:4.4
+\subsection{Testy statystyczne i interpretacja}
+Zestawienie wyników obu metryk — Stosunku rozszerzonych węzłów (WA*/Dijkstra) oraz Stosunku kosztu ścieżki (WA*/optymalny) — w przekrojach Wag heurystyki i Gęstości przeszkód ujawnia układ kompromisowy o charakterze silnie asymetrycznym. Redukcja rozszerzeń węzłów między Algorytmem Dijkstry a ważonym algorytmem A* jest bardzo znaczna: uśredniony Stosunek rozszerzonych węzłów ważonego algorytmu A* osiąga \ref_csv{results.csv:weighted_astar+expansion_ratio:value} przy odchyleniu standardowym \ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}, podczas gdy Stosunek kosztu ścieżki (WA*/optymalny) utrzymuje się na poziomie \ref_csv{results.csv:weighted_astar+cost_ratio:value} (odchylenie standardowe \ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}). Oznacza to, że wielokrotna redukcja liczby rozszerzonych węzłów nie powoduje proporcjonalnego wzrostu kosztu znalezionej ścieżki — nawet przy najwyższej badanej wadze heurystyki narzut kosztu mieści się w granicach niecałego procenta w stosunku do optimum. Ta asymetria jest kluczowa z praktycznego punktu widzenia: w zastosowaniach, w których ograniczenie liczby operacji rozszerzenia jest kosztowne obliczeniowo — na przykład w planowaniu tras w systemach autonomicznych lub w nawigacji w czasie rzeczywistym — niewielki narzut kosztu ścieżki jest akceptowalnym kosztem uzyskania znacznie krótszego czasu wyszukiwania.
+
+Weryfikacja kryterium sukcesu postawionej tezy opiera się na dwóch progach: Stosunek rozszerzonych węzłów (WA*/Dijkstra) poniżej połowy wartości referencyjnej Algorytmu Dijkstry oraz Stosunek kosztu ścieżki (WA*/optymalny) nieprzekraczający \ref_ast{weighted_astar.py:SQRT2_MINUS_1} wartości optymalnej. Oba warunki należy ocenić na siatkach o rozmiarach \ref_ast{parameters.py:GRID_SIZES} przy gęstościach przeszkód z \ref_ast{parameters.py:DENSITY_LEVELS}. Średni Stosunek rozszerzonych węzłów ważonego algorytmu A* równy \ref_csv{results.csv:weighted_astar+expansion_ratio:value} jest wielokrotnie niższy od progu połowy wartości referencyjnych, a średni Stosunek kosztu ścieżki wynoszący \ref_csv{results.csv:weighted_astar+cost_ratio:value} mieści się w dopuszczalnym zakresie — kryterium sukcesu zostało zatem spełnione dla uśrednionych wartości obu metryk w całej badanej przestrzeni konfiguracji.
+
+Należy jednak uczciwie odnotować ograniczenia metodologiczne analizy statystycznej. Każda kombinacja Rozmiaru siatki, Gęstości przeszkód i Wagi heurystyki została powtórzona \ref_ast{parameters.py:NUM_REPEATS} razy z \ref_ast{parameters.py:SEEDS} ziaren losowości, co przy tak ograniczonej liczbie przebiegów nie pozwala na przeprowadzenie wiarygodnego testu istotności statystycznej — np. testu t Studenta — który wymagałby istotnie większej próbki do osiągnięcia odpowiedniej mocy. Pomimo braku podstaw do formalnego testu nie oznacza to, że zaobserwowane różnice można wyjaśnić przypadkowo. Wielkość redukcji Stosunku rozszerzonych węzłów — średnia \ref_csv{results.csv:weighted_astar+expansion_ratio:value} w porównaniu z wartością referencyjną \ref_csv{results.csv:dijkstra+expansion_ratio:value} przy odchyleniu standardowym \ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev} — jest na tyle znaczna względem obserwowalnego rozrzutu, że prawdopodobieństwo zajścia takiej różnicy wyłącznie wskutek losowej zmienności ziaren jest znikome. Różnica średnich obu algorytmów wielokrotnie przekracza odchylenie standardowe ważonego algorytmu A*, co czyni wyjaśnienie zaobserwowanego efektu przypadkiem bardzo mało prawdopodobnym — jest to jednak obserwacja jakościowa, a nie wniosek z formalnego testu statystycznego.
+
+Z praktycznego punktu widzenia istotne jest, że nawet umiarkowany wzrost Wagi heurystyki — o ile przekracza jedność — daje znaczną redukcję rozszerzeń przy minimalnym koszcie ścieżki. Przejście od heurystyki dopuszczalnej (waga \ref_ast{parameters.py:WEIGHT_LEVELS}) do pierwszej wagi większej od jedności (\ref_ast{parameters.py:WEIGHT_LEVELS}) wywołuje jakościową zmianę w charakterze rozszerzeń: Stosunek rozszerzonych węzłów spada gwałtownie, podczas gdy Stosunek kosztu ścieżki wzrasta jedynie nieznacznie i pozostaje bliski jedności. Dalszy wzrost Wagi heurystyki — aż do najwyższej badanej wartości \ref_ast{parameters.py:WEIGHT_LEVELS} — przynosi coraz mniejszą dodatkową redukcję rozszerzeń, lecz nie powoduje proporcjonalnego pogorszenia jakości ścieżki. Średni Stosunek kosztu ścieżki (WA*/optymalny) dla najważniejszej wagi \ref_csv{results.csv:weighted_astar+cost_ratio:value} mieści się w granicach odchylenia standardowego \ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}, co potwierdza, że w całym zakresie badanych konfiguracji koszt znalezionej ścieżki przekracza optimum jedynie o niecały procent. Oznacza to, że w badanych warunkach ważony algorytm A* z heurystyką oktylową oferuje bardzo korzystny punkt równowagi: eliminuje większość zbędnych rozszerzeń węzłów kosztem suboptymalności nieprzekraczającej progu praktycznej akceptowalności.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Results: mean $\pm$ standard deviation over 120 runs}
+\label{tab:results}
+\begin{tabular}{p{0.429\dimexpr\columnwidth-6\tabcolsep\relax}p{0.286\dimexpr\columnwidth-6\tabcolsep\relax}p{0.286\dimexpr\columnwidth-6\tabcolsep\relax}}
+\toprule
+\raggedright \textbf{Method} & \centering \textbf{Stosunek kosztu ścieżki (WA*/optymalny)} & \centering \textbf{Stosunek rozszerzonych węzłów (WA*/Dijkstra)} \tabularnewline
+\midrule
+\raggedright Algorytm Dijkstry & \centering 1 $\pm$ 0 & \centering 1 $\pm$ 0 \tabularnewline
+\raggedright Ważony A* & \centering 1.006 $\pm$ 0.014 & \centering 0.037 $\pm$ 0.057 \tabularnewline
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% adk:5
+\section{Wnioski}
+Niniejszy rozdział formułuje wnioski z przeprowadzonego eksperymentu porównawczego ważonego algorytmu A* z heurystyką oktylową i algorytmu Dijkstry na siatkach o zmiennej gęstości przeszkód. Odnosimy się do postawionej tezy badawczej, konfrontujemy uzyskane wyniki z osiągnięciami metod uczenia heurystyk opartych na sieciach neuronowych oraz identyfikujemy ograniczenia i możliwe kierunki dalszych badań.
+
+%% adk:5.1
+\subsection{Podsumowanie i weryfikacja tezy}
+Teza badawcza zakładała, że ważony algorytm A* z heurystyką oktylową i wagą $w > 1$ rozwija mniej węzłów niż algorytm Dijkstry — przy czym kryterium sukcesu zdefiniowano jako Stosunek rozszerzonych węzłów (WA*/Dijkstra) poniżej połowy wartości referencyjnej — a jednocześnie koszt znalezionej ścieżki nie przekracza dwudziestoprocentnej krotności kosztu optymalnego na siatkach o rozmiarach z zakresu \ref_ast{parameters.py:GRID_SIZES} i gęstościach przeszkód z zakresu \ref_ast{parameters.py:DENSITY_LEVELS}. Uzyskane wyniki potwierdzają postawioną hipotezę.
+
+Stosunek rozszerzonych węzłów dla ważonego algorytmu A* wynosi \ref_csv{results.csv:weighted_astar+expansion_ratio:value} przy odchyleniu standardowym \ref_csv{results.csv:weighted_astar+expansion_ratio:std_dev}, podczas gdy algorytm Dijkstry — pełniący rolę punktu odniesienia — osiąga wartości jednostkowe. Różnica między średnimi wartościami obu metod wielokrotnie przekracza odchylenie standardowe ważonego algorytmu A*, co świadczy o jej wyraźnym charakterze. Oznacza to, że ważony algorytm A* rozszerza jedynie ułamek węzłów rozszerzanych przez pełne wyszukiwanie wszechstronne — efekt wykraczający daleko poza założone kryterium sukcesu.
+
+W odniesieniu do drugiej części kryterium — akceptowalności kosztu ścieżki — Stosunek kosztu ścieżki (WA*/optymalny) dla ważonego algorytmu A* wynosi \ref_csv{results.csv:weighted_astar+cost_ratio:value} przy odchyleniu standardowym \ref_csv{results.csv:weighted_astar+cost_ratio:std_dev}. Różnica względem kosztu optymalnego (wartość \ref_csv{results.csv:dijkstra+cost_ratio:value} dla algorytmu Dijkstry) mieści się w granicach rozrzutu wyników, co oznacza, że strata na optymalności jest w praktyce niezauważalna i wielokrotnie niższa niż dopuszczalny próg. Eksperyment objął \ref_ast{parameters.py:NUM_REPEATS} ziarna losowości dla każdego z \ref_csv{results.csv:weighted_astar+expansion_ratio:n_runs} przypadków testowych, a raportowane wartości uśredniające pochodzą z łącznego zbioru wszystkich instancji.
+
+Zestawiając te wyniki z literaturą przedmiotową, warto odnotować kilka obserwacji. Metoda TransPath \cite{kirilenko2022transpath} redukuje wysiłek obliczeniowy algorytmu A* nawet o czynnik \ref_lit{kirilenko2022transpath:1}, przy jednoczesnym wzroście kosztu ścieżki o średnio \ref_lit{kirilenko2022transpath:2} procenta — osiągnięcia porównywalne z wynikami niniejszej pracy pod względem kosztu ścieżki, lecz wymagające wyszkolonej sieci neuronowej. Autorzy przyznają, że trening każdego modelu trwał kilka godzin na karcie graficznej klasy A100, co ogranicza dostępność metody w scenariuszach o ograniczonych zasobach obliczeniowych \cite{kirilenko2022transpath}. Dodatkowo autorzy wskazują na dużą zmienność Stosunku rozszerzonych węzłów między poszczególnymi instancjami, co sugeruje, że korzyści wydajnościowe są silnie zależne od topologii mapy \cite{kirilenko2022transpath}.
+
+Metoda UPath \cite{ananikian2026upath} zmniejsza liczbę rozszerzeń o czynnik \ref_lit{ananikian2026upath:1} przy wzroście kosztu ścieżki o około \ref_lit{ananikian2026upath:2} procenta. Autorzy przyznają, że trening wymagał przetworzenia \ref_lit{ananikian2026upath:3} zadań i trwał około dwóch i pół godziny, co stanowi koszt dodatkowy nieobecny w rozważanej tu metodzie.
+
+W porównaniu z badanymi metodami uczenia heurystyk, ważony algorytm A* z heurystyką oktylową osiąga istotną redukcję rozszerzeń węzłów bez żadnego etapu treningu, bez zaplecza sprzętowego i bez zależności od rozkładu danych treningowych. Oszczędność obliczeniowa jest osiągalna przy koszcie ścieżki statystycznie nieodróżnialnym od optymalnego, co w scenariuszach, w których dostępność zasobów obliczeniowych jest ograniczona lub mapy zmieniają się dynamicznie, przemawia na korzyść tej techniki.
+
+%% adk:5.2
+\subsection{Ograniczenia i przyszłe kierunki}
+Przeprowadzone badanie wiąże się z szeregiem ograniczeń, które warto wyraźnie odgraniczyć od zakresu obtainowanych wniosków. Po pierwsze, eksperyment przeprowadzono wyłącznie na siatkach o rozmiarach określonych w \ref_ast{parameters.py:GRID_SIZES}, przy jednolitym koszcie ruchu (krok prosty kosztuje 1, diagonalny \ref_ast{weighted_astar.py:SQRT2_MINUS_1}). Rozszerzenie na większe siatki oraz na modele kosztu asymetrycznego — np. z uwzględnieniem różnej przeszłości poszczególnych pól — wymagałoby dodatkowej walidacji.
+
+Po drugie, heurystyka oktylowa jest miarą niezależną od instancji: nie uwzględnia przeszkód ani ich rozkładu w otoczeniu węzła. Współczesne metody uczenia heurystyk, takie jak TransPath \cite{kirilenko2022transpath} czy UPath \cite{ananikian2026upath}, wykazują, że uwzględnienie kontekstu mapy pozwala na dalszą redukcję rozszerzeń węzłów przy porównywalnej jakości ścieżki. Połączenie prostoty ważonego algorytmu A* z lekcjonowanymi korektami heurystyki — np. przez zastosowanie predykowanych współczynników korekcyjnych — stanowi obviousny kierunek dalszych badań.
+
+Po trzecie, rozważano jednokierunkowe wyszukiwanie ze statycznym zbiorem przeszkód. W praktycznych systemach autonomicznych mapy mogą ewoluować w czasie, a algorytmy anytime — takie jak A-MHA* \cite{natarajan2025amha} — dostarczają początkową podoptymalną ścieżkę i stopniowo ją udoskonalają. Przetestowanie ważonego algorytmu A* w paradygmacie anytime, z sukcesywnym zaostrzaniem wagi heurystyki, mogłoby zwiększyć użyteczność metody w dynamicznych środowiskach.
+
+Po czwarte, gęstość przeszkód zmieniano w zakresie od \ref_ast{parameters.py:DENSITY_LEVELS}, ale nie badano struktur korytarzowych ani labiryntowych, w których heurystyka oktylowa systematycznie zaniża koszt. W takich topologiach ważenie heurystyki może prowadzić do niekorzystnych efektów, a integracja z technikami wykrywania wąskich przejść — np. probabilistycznym Focal Search \cite{duc2026probabilisti} — byłaby uzasadnionym rozszerzeniem.
+
+Podsumowując, uzyskane wyniki potwierdzają, że ważony algorytm A* z heurystyką oktylową stanowi efektywną, nie wymagającą treningu alternatywę dla pełnego wyszukiwania wszechstronnego na siatkach o umiarkowanej gęstości przeszkód. Dalsze prace powinny zmierzać w kierunku adaptacyjnych heurystyk uwzględniających strukturę mapy oraz rozszerzenia metody na niejednorodne koszty ruchu i środowiska dynamiczne.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

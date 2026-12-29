@@ -1,0 +1,610 @@
+{
+  "failed": [
+    "experiment.py",
+    "rse_detector.py"
+  ],
+  "files": {
+    "parameters.py": {
+      "file": "parameters.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "baseline_detector.py",
+        "data_generator.py",
+        "experiment.py",
+        "rse_detector.py"
+      ],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 47,
+      "fingerprint": "9a4fce2167a899b6d06b50e04668f42afcbe56e61aece932b456f3568416fd3f",
+      "imports": [],
+      "constants": [
+        "N_CHANNELS",
+        "BASELINE_LENGTH",
+        "N_REPETITIONS",
+        "SEEDS",
+        "N_ANOMALY_FRACTIONS",
+        "ANOMALY_FRACTION_LEVELS",
+        "ANOMALY_TYPES",
+        "RSE_N_SUBSPACES",
+        "RSE_SUBSPACE_DIM",
+        "ZSCORE_THRESHOLD",
+        "AAG_N_CLUSTERS",
+        "AAG_TC_THRESHOLD",
+        "AAG_MERGE_STOP_PCT",
+        "FIGURE_DPI",
+        "FIGURE_FORMAT",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ],
+      "classes": [],
+      "functions": [],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {},
+        "matches_interface": null,
+        "suspicious": []
+      }
+    },
+    "data_generator.py": {
+      "file": "data_generator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 3,
+      "uses": {
+        "parameters.py": [
+          "ANOMALY_TYPES"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_data_generator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 64,
+      "fingerprint": "2dbb0f9d413d0e00ce83ed6f4a0c6dddcb3e9f7b669b1baf05446265d0ca0a57",
+      "imports": [
+        "from typing import Any",
+        "import numpy as np",
+        "from parameters import ANOMALY_TYPES"
+      ],
+      "constants": [
+        "DEFAULT_RESPIRATORY_FREQ",
+        "DEFAULT_CARDIAC_FREQ",
+        "DEFAULT_TREND_SLOPE_RANGE",
+        "DEFAULT_NOISE_STD",
+        "AMPLITUDE_SHIFT_MIN_SCALE",
+        "AMPLITUDE_SHIFT_MAX_SCALE",
+        "VARIANCE_CHANGE_MIN_SCALE",
+        "VARIANCE_CHANGE_MAX_SCALE",
+        "SIGNAL_DROPOUT_FRACTION",
+        "ANOMALY_REGION_MIN_LENGTH",
+        "ANOMALY_REGION_MAX_FRACTION"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_dataset",
+          "signature": "generate_dataset(seed: int, n_channels: int, baseline_length: int, anomaly_fraction: float, anomaly_types: list[str]) -> tuple[np.ndarray, np.ndarray]",
+          "docstring": "Generates a synthetic multi-channel physiological telemetry dataset and returns a 2-tuple (data, labels).",
+          "calls": [
+            "ValueError",
+            "int",
+            "max",
+            "np.arange",
+            "np.empty",
+            "np.random.default_rng",
+            "np.sin",
+            "np.zeros",
+            "range",
+            "rng.choice",
+            "rng.integers",
+            "rng.normal"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_dataset": "Accepts a seed, number of channels, baseline length, anomaly fraction, and list of anomaly type names, returning a 2-tuple of float64 ndarray of shape (baseline_length, n_channels) and an int ndarray of shape (baseline_length,) with binary labels. It validates inputs, creates a seeded RNG, then loops over each channel to build a clean signal from two sinusoids, a linear trend, and additive Gaussia"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "generate_dataset: noise_stds[ch] is drawn from rng.uniform(0.0, DEFAULT_NOISE_STD), so some channels can have zero or near-zero noise; variance_change on such channels produces a nearly-zero segment that is barely distinguishable from signal_dropout, yet both are labelled 1—this is consistent with t",
+          "generate_dataset: SIGNAL_DROPOUT_FRACTION is defined as a module-level constant (0.5) but is never referenced in the function body; signal_dropout replaces the entire segment with zeros regardless of any fraction.",
+          "generate_dataset: the planned interface describes variance_change as replacing the segment with 'zero-mean Gaussian noise whose standard deviation equals the original channel noise std multiplied by a factor'; the implementation matches, but the clean signal component is completely discarded (replac",
+          "generate_dataset: unknown strings in anomaly_types are silently ignored (no else/raise branch), so a typo in a caller-supplied anomaly type name produces a labelled anomaly region with no actual data modification."
+        ]
+      }
+    },
+    "baseline_detector.py": {
+      "file": "baseline_detector.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 7,
+      "uses": {
+        "parameters.py": [
+          "AAG_MERGE_STOP_PCT",
+          "AAG_N_CLUSTERS",
+          "AAG_TC_THRESHOLD",
+          "ZSCORE_THRESHOLD"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_baseline_detector.py",
+          "state": "written"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 137,
+      "fingerprint": "bd0b02009eb4eb665cffbe67976574ebcebd778e6ec673c83fcca30cf7fee8ba",
+      "imports": [
+        "import numpy as np",
+        "from scipy.spatial.distance import squareform",
+        "from scipy.stats import rankdata",
+        "from parameters import AAG_N_CLUSTERS, AAG_TC_THRESHOLD, AAG_MERGE_STOP_PCT, ZSCORE_THRESHOLD"
+      ],
+      "constants": [
+        "_MIN_SUBSPACE_SIZE",
+        "_DEFAULT_MU"
+      ],
+      "classes": [
+        {
+          "name": "AAGDetector",
+          "bases": [],
+          "attributes": [
+            "n_clusters: int",
+            "tc_threshold: float",
+            "merge_stop_pct: float",
+            "subspaces: list[list[int]] | None = None",
+            "subspace_stats: dict[int, tuple] | None = None"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "_compute_entropy",
+          "signature": "_compute_entropy(values: np.ndarray, n_bins: int=16) -> float",
+          "docstring": "Computes the Shannon entropy of an equi-depth binned array.",
+          "calls": [
+            "counts.sum",
+            "float",
+            "len",
+            "np.histogram",
+            "np.linspace",
+            "np.log2",
+            "np.quantile",
+            "np.sum",
+            "np.unique"
+          ],
+          "raises": []
+        },
+        {
+          "name": "_compute_mutual_info",
+          "signature": "_compute_mutual_info(a: np.ndarray, b: np.ndarray, n_bins: int=16) -> float",
+          "docstring": "Estimates normalized mutual information between a and b via a 2D contingency table.",
+          "calls": [
+            "(rankdata(a) * n_bins / n).astype",
+            "(rankdata(b) * n_bins / n).astype",
+            "float",
+            "joint_probs.sum",
+            "joint_probs.sum(axis=1).reshape",
+            "len",
+            "max",
+            "min",
+            "np.arange",
+            "np.clip",
+            "np.histogram2d",
+            "np.log2"
+          ],
+          "raises": []
+        },
+        {
+          "name": "AAGDetector.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Fits the AAG detector on training data.",
+          "calls": [
+            "_compute_mutual_info",
+            "fcluster",
+            "int",
+            "labels.max",
+            "len",
+            "linkage",
+            "max",
+            "merge_heights.max",
+            "min",
+            "np.isnan",
+            "np.mean",
+            "np.std"
+          ],
+          "raises": []
+        },
+        {
+          "name": "AAGDetector.predict",
+          "signature": "predict(self, data: np.ndarray) -> list[int]",
+          "docstring": "Predicts anomaly labels for each sample in data.",
+          "calls": [
+            "labels.tolist",
+            "len",
+            "np.abs",
+            "np.any",
+            "np.zeros",
+            "range"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "_compute_entropy": "Takes a 1-D numpy array and a bin count (default 16), computes equi-depth bin edges via quantiles, extends the outer edges to avoid boundary exclusions, deduplicates via np.unique, then histograms the values into those bins and returns the Shannon entropy in bits (base-2). Returns 0.0 for empty arrays or when at most two unique edges exist. Does not normalize by log(n_bins).",
+          "_compute_mutual_info": "Takes two 1-D arrays and a bin count, ranks both via scipy's rankdata, maps ranks into integer bins in [0, n_bins-1], builds a 2D contingency table via np.histogram2d, then computes joint entropy H(a,b) from the nonzero joint probabilities and marginal entropies H(a), H(b) from row and column sums. Returns the normalized MI: (H(a) + H(b) - H(a,b)) divided by min(H(a), H(b)), clamped to [0, +inf) w",
+          "AAGDetector.fit": "Takes train_data of shape (n_samples, n_channels), computes per-channel mean and std (with epsilon smoothing), then builds a symmetric d_MA distance matrix where each off-diagonal entry is 1 - (Spearman_rho + normalized_MI) / 2, computed by a double loop over all channel pairs. Performs average-linkage hierarchical clustering on the condensed distance matrix, determines the number of clusters by a",
+          "AAGDetector.predict": "Takes data of shape (n_samples, n_channels), iterates over stored subspaces, computes per-channel absolute Z-scores using stored mean/std, and flags a subspace as anomalous for a sample when any channel's absolute Z-score exceeds ZSCORE_THRESHOLD. Applies union voting: a sample is labelled 1 if any subspace flags it, else 0. Returns a list of length n_samples of int 0/1. If subspaces is None or em"
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "_compute_mutual_info: The docstring says MI is 'normalized to [0,1]' (as stated in the planned interface), but the code divides by min(H(a), H(b)), which can yield values exceeding 1.0 when H(a,b) < 0 (impossible) or when the ratio is not bounded; there is no clamping to 1.0.",
+          "_compute_mutual_info: A dead-code branch guarded by 'if False' computes an alternative h_a that is never executed; this is unreachable and wastes readability but does not affect behavior.",
+          "AAGDetector.fit: The tc_cutoff/cluster-count logic counts how many merge heights above stop_height are >= tc_threshold times the first such height, then adds 1; this does not directly correspond to 'at most n_clusters clusters' as the plan states — the computed n_clusters may exceed AAG_N_CLUSTERS s",
+          "AAGDetector.predict: The planned docstring says the subspace score is 'the mean of absolute Z-scores across that subspace's channels', but the code does not compute a mean — it uses np.any on the raw Z-scores directly, skipping the averaging step entirely.",
+          "AAGDetector.fit: The fallback pairing logic pairs channels as [0,1], [2,3], [4,5], … which may leave the last channel unpaired when n_channels is odd, silently dropping it."
+        ]
+      }
+    },
+    "rse_detector.py": {
+      "file": "rse_detector.py",
+      "kind": "code",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 2,
+      "failures": 3,
+      "uses": {
+        "parameters.py": [
+          "RSE_N_SUBSPACES",
+          "RSE_SUBSPACE_DIM",
+          "ZSCORE_THRESHOLD"
+        ]
+      },
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_rse_detector.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [
+        "Method 'rse' is exactly 0 in every run (std_dev 0) for f1_score, precision, recall, f1_std: it measures nothing. Find the cause in the module of this method (a detector that never flags, a model that never predicts) and fix it there, not by changing how the number is written."
+      ],
+      "parses": true,
+      "lines": 43,
+      "fingerprint": "57dd47eab804767839a8ed0928d1cf1dda1a22060fc8e99640956190c2b4bc9d",
+      "imports": [
+        "import numpy as np",
+        "from parameters import RSE_N_SUBSPACES, RSE_SUBSPACE_DIM, ZSCORE_THRESHOLD"
+      ],
+      "constants": [
+        "RSE_AGGREGATION_PERCENTILE"
+      ],
+      "classes": [
+        {
+          "name": "RSdetector",
+          "bases": [],
+          "attributes": [
+            "n_subspaces: int",
+            "subspace_dim: int",
+            "zscore_threshold: float",
+            "aggregation_percentile: float",
+            "random_state: int"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "RSdetector.__init__",
+          "signature": "__init__(self, n_subspaces: int=RSE_N_SUBSPACES, subspace_dim: int=RSE_SUBSPACE_DIM, threshold: float=ZSCORE_THRESHOLD, aggregation_percentile: float=RSE_AGGREGATION_PERCENTILE, random_state: int=0)",
+          "docstring": "Initialises the RSE detector. Parameters n_subspaces, subspace_dim, threshold, aggregation_percentile and random_state are stored as instanc",
+          "calls": [],
+          "raises": []
+        },
+        {
+          "name": "RSdetector.fit",
+          "signature": "fit(self, train_data: np.ndarray) -> None",
+          "docstring": "Fits the detector on clean training data of shape (n_train, n_channels). Steps: (1) compute per-channel mean and standard deviation from tra",
+          "calls": [
+            "ValueError",
+            "np.maximum",
+            "np.mean",
+            "np.random.default_rng",
+            "np.std",
+            "range",
+            "rng.choice"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "RSdetector.predict",
+          "signature": "predict(self, data: np.ndarray) -> list[int]",
+          "docstring": "Predicts binary anomaly labels for data of shape (n_samples, n_channels). For each observation: (1) compute per-channel absolute Z-score usi",
+          "calls": [
+            "RuntimeError",
+            "enumerate",
+            "hasattr",
+            "np.abs",
+            "np.empty",
+            "np.median",
+            "np.percentile"
+          ],
+          "raises": [
+            "RuntimeError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "RSdetector.__init__": "Stores five parameters (n_subspaces, subspace_dim, threshold, aggregation_percentile, random_state) as instance attributes. No randomness or computation is performed; all random channel-subset selection is deferred to fit.",
+          "RSdetector.fit": "Accepts training data of shape (n_train, n_channels), raises ValueError if subspace_dim >= n_channels, computes per-channel mean and standard deviation (with a 1e-12 epsilon floor on std), and selects n_subspaces random channel subsets (each without replacement, independently across subsets) using np.random.default_rng seeded with self.random_state. Stores the statistics and subspace index arrays ",
+          "RSdetector.predict": "Accepts data of shape (n_samples, n_channels), raises RuntimeError if fit has not been called. Computes per-channel absolute Z-scores, then for each subspace takes the median of the absolute Z-scores restricted to that subspace's channels, aggregates across subspaces via np.percentile at the aggregation_percentile (default 50th), and returns a list of binary labels (1 if aggregated score strictly "
+        },
+        "matches_interface": true,
+        "suspicious": [
+          "RSdetector.__init__: The planned interface does not include a random_state parameter, but the implementation adds it with default 0; callers relying on the planned signature will not know they can control reproducibility.",
+          "RSdetector.predict: Every observed metric is exactly 0 with std_dev 0, indicating that the aggregated score never exceeds zscore_threshold for any test sample; the cause is likely that the threshold is too high relative to the median-of-medians distribution produced by aggregating many subspaces, or",
+          "RSdetector.predict: The docstrings in both the module-level and class-level comments in source say 'top-K mean' aggregation while the plan and actual code use percentile (default 50th = median); these stale docstrings contradict the implementation and could mislead maintainers."
+        ]
+      }
+    },
+    "evaluator.py": {
+      "file": "evaluator.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [
+        "experiment.py"
+      ],
+      "tests": [
+        {
+          "file": "tests/test_evaluator.py",
+          "state": "verified"
+        }
+      ],
+      "errors": [],
+      "parses": true,
+      "lines": 34,
+      "fingerprint": "0dd4c9a3dbd75b7027ea7e5797b43ce52cf22191e72687ff077c5dfe12b2549d",
+      "imports": [
+        "from typing import Optional"
+      ],
+      "constants": [],
+      "classes": [],
+      "functions": [
+        {
+          "name": "compute_metrics",
+          "signature": "compute_metrics(y_true: list[int], y_pred: list[int]) -> dict[str, float]",
+          "docstring": "Computes point-wise precision, recall and F1-score for binary anomaly detection. Both y_true and y_pred are lists of binary labels (0 = norm",
+          "calls": [
+            "ValueError",
+            "len",
+            "sum",
+            "zip"
+          ],
+          "raises": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "aggregate_results",
+          "signature": "aggregate_results(all_metrics: list[dict[str, float]]) -> dict[str, float]",
+          "docstring": "Aggregates per-repetition metric dicts into mean and standard deviation. Each element of all_metrics is a dict produced by compute_metrics w",
+          "calls": [
+            "len",
+            "sum"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "compute_metrics": "Takes two equal-length lists of binary labels (y_true, y_pred) and returns a dict with keys 'precision', 'recall', and 'f1_score', each a float in [0.0, 1.0]. It first checks length equality (raising ValueError if they differ), returns all-zero metrics for empty inputs, then counts true positives, false positives, and false negatives via a single zip iteration over both lists, and computes precisi",
+          "aggregate_results": "Takes a list of per-repetition metric dicts (each with keys 'precision', 'recall', 'f1_score') and returns a dict with six keys: '<metric>_mean' and '<metric>_std' for each of the three metrics, all floats. It returns all-zero values for an empty input list; otherwise it iterates over the three metric keys, collects values across repetitions, computes the arithmetic mean, and computes population s"
+        },
+        "matches_interface": true,
+        "suspicious": []
+      }
+    },
+    "experiment.py": {
+      "file": "experiment.py",
+      "kind": "entry",
+      "state": "failed",
+      "implemented": true,
+      "attempts": 4,
+      "failures": 12,
+      "uses": {
+        "parameters.py": [
+          "ANOMALY_FRACTION_LEVELS",
+          "ANOMALY_TYPES",
+          "BASELINE_LENGTH",
+          "N_ANOMALY_FRACTIONS",
+          "N_CHANNELS",
+          "N_REPETITIONS",
+          "SEEDS",
+          "SMOKE_OVERRIDES"
+        ],
+        "data_generator.py": [
+          "generate_dataset"
+        ],
+        "baseline_detector.py": [
+          "AAGDetector"
+        ],
+        "rse_detector.py": [
+          "RSdetector"
+        ],
+        "evaluator.py": [
+          "aggregate_results",
+          "compute_metrics"
+        ]
+      },
+      "used_by": [],
+      "tests": [],
+      "errors": [
+        "The arbiter judged the plan and the test right and experiment.py wrong: The interface correctly specifies iterating over all ANOMALY_FRACTION_LEVELS. The repeated failure occurs because the implementation applies SMOKE_OVERRIDES (which contains 'N_ANOMALY_FRACTIONS': 2) unconditionally in run_experi"
+      ],
+      "parses": true,
+      "lines": 71,
+      "fingerprint": "1e093c1d7b8b94d44f97da4d5b2d925875649e9e217124bc3171c930a9b3fcf5",
+      "imports": [
+        "import parameters as params",
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "from parameters import N_CHANNELS, BASELINE_LENGTH, N_REPETITIONS, SEEDS, N_ANOMALY_FRACTIONS, ANOMALY_FRACTION_LEVELS, ANOMALY_TYPES, SMOKE_OVERRIDES",
+        "from data_generator import generate_dataset",
+        "from baseline_detector import AAGDetector",
+        "from rse_detector import RSdetector",
+        "from evaluator import compute_metrics, aggregate_results"
+      ],
+      "constants": [
+        "RESULTS_FILENAME",
+        "SETTING_ANOMALY_FRACTION_KEY",
+        "METHOD_RSE",
+        "METHOD_AAG",
+        "_METRICS"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "run_experiment",
+          "signature": "run_experiment() -> None",
+          "docstring": "Orchestrates the full anomaly-detection experiment and writes results.csv in the workspace root.",
+          "calls": [
+            "AAGDetector",
+            "RSdetector",
+            "aag.fit",
+            "aag.predict",
+            "aggregate_results",
+            "all_metrics.extend",
+            "compute_metrics",
+            "df.astype",
+            "df.to_csv",
+            "df['n_runs'].astype",
+            "df['value'].astype",
+            "generate_dataset"
+          ],
+          "raises": []
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "run_experiment": "Takes no arguments and returns None. It resolves the seed list from params.SEEDS (expanding a scalar base if needed), then optionally truncates seeds and anomaly-fraction levels based on SMOKE_OVERRIDES keys read unconditionally. For each anomaly-fraction level and each seed, it generates a dataset via generate_dataset, splits it in half for training and evaluation, fits AAGDetector and RSdetector"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "run_experiment: SMOKE_OVERRIDES truncation is applied unconditionally with no guard distinguishing smoke vs. full runs, so the full experiment is always truncated to the subset defined in SMOKE_OVERRIDES rather than iterating over all ANOMALY_FRACTION_LEVELS.",
+          "run_experiment: std_dev column is cast to str via df.astype({'std_dev': str}), which may lose numeric formatting or produce unexpected string representations in the CSV.",
+          "run_experiment: the aggregate-row value for the 'f1_std' metric duplicates the same agg['f1_score_std'] into both the 'value' and 'std_dev' columns, which is semantically odd—a standard deviation of a standard deviation is not the same quantity."
+        ]
+      }
+    },
+    "figures.py": {
+      "file": "figures.py",
+      "kind": "code",
+      "state": "verified",
+      "implemented": true,
+      "attempts": 1,
+      "failures": 0,
+      "uses": {},
+      "used_by": [],
+      "tests": [],
+      "errors": [],
+      "parses": true,
+      "lines": 90,
+      "fingerprint": "d07e5e4ef5c65c75ccebe6719ab786cedaccf3eccf941999bdca0242bfc8b2ae",
+      "imports": [
+        "import os",
+        "import numpy as np",
+        "import pandas as pd",
+        "import matplotlib",
+        "import matplotlib.pyplot as plt"
+      ],
+      "constants": [
+        "RESULTS_PATH",
+        "FIGURES_DIR",
+        "METHOD_RSE",
+        "METHOD_AAG"
+      ],
+      "classes": [],
+      "functions": [
+        {
+          "name": "generate_figures",
+          "signature": "generate_figures() -> None",
+          "docstring": "Reads results.csv from the current working directory and produces at least three figures saved as PNG files inside the figures/ directory: (",
+          "calls": [
+            "(m_rows['value'] == 0).all",
+            "FileNotFoundError",
+            "LABELS.get",
+            "any",
+            "ax.bar",
+            "ax.get_lines",
+            "ax.legend",
+            "ax.plot",
+            "ax.set_xlabel",
+            "ax.set_xticklabels",
+            "ax.set_xticks",
+            "ax.set_ylabel"
+          ],
+          "raises": [
+            "FileNotFoundError"
+          ]
+        }
+      ],
+      "lacks_planned": [],
+      "behavior": {
+        "functions": {
+          "generate_figures": "Reads results.csv from the current working directory (raising FileNotFoundError if missing or empty), creates a figures/ directory, and produces up to three PNG images: a grouped bar chart of mean F1-score with error bars (f1_comparison.png), a bar chart of F1 standard deviation (f1_variance.png), and a line plot of F1 versus anomaly fraction for both methods (f1_vs_anomaly_fraction.png). It impor"
+        },
+        "matches_interface": false,
+        "suspicious": [
+          "generate_figures: The planned interface declares no dependency on a 'parameters' module (FIGURE_DPI, FIGURE_FORMAT, LABELS), but the function imports them at runtime; if parameters.py does not export these names the call will raise ImportError, which is not declared in the planned raises list.",
+          "generate_figures: The planned interface specifies output files as .png, but the actual file extension is taken from the externally supplied FIGURE_FORMAT constant, which may differ (e.g. .svg), causing a caller expecting .png to fail.",
+          "generate_figures: Raises FileNotFoundError even when the file exists but contains no plottable (non-zero) data, conflating 'file not found' with 'file present but useless'; a caller catching FileNotFoundError to decide whether to re-run the experiment may loop indefinitely.",
+          "generate_figures: The anomaly_fraction values are extracted from the 'setting' column via regex 'anomaly_fraction=([^;]+)'; if the setting string uses a different delimiter or format, the extraction silently yields NaN and the row is skipped or crashes on astype(float).",
+          "generate_figures: The planned interface specifies the output directory as 'figures/' but the actual directory name is controlled by the FIGURES_DIR constant; a mismatch is possible if the constant is changed without updating the plan."
+        ]
+      }
+    }
+  }
+}

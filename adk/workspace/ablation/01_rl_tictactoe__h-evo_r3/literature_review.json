@@ -1,0 +1,123 @@
+{
+ "state_of_the_art": [
+  {
+   "title": "Sample-Efficient Reinforcement Learning for Linearly-Parameterized MDPs with a Generative Model",
+   "year": "2021",
+   "key": "wang2021sampleeffici",
+   "approach": "The paper addresses the sample complexity of reinforcement learning in discounted infinite-horizon MDPs under a feature-based linear transition model, where the probability transition kernel is expressed as a linear combination of K known feature functions over state-action pairs. Two algorithms are studied: (1) a model-based approach that collects N samples from each of K anchor state-action pairs, constructs an empirical transition kernel via the linear model decomposition, builds an empirical MDP, and then runs a planning algorithm (e.g., value iteration) to extract a policy; and (2) vanilla Q-learning that, in each iteration, draws samples from each anchor state-action pair and applies a standard Q-learning update rule using an empirical Bellman operator built from the linear transition model. The authors prove that the model-based approach achieves an ε-optimal policy with sample complexity scaling linearly in K (feature dimension) and independent of |S| and |A|, matching the minimax lower bound. For vanilla Q-learning, they prove an ε-accurate Q-function is obtained with sample complexity scaling as K(1-γ)^{-4}, which is tight for vanilla Q-learning but sub-optimal compared to the minimax rate. The proofs rely on leave-one-out analysis for the model-based method and Freedman's inequality for the Q-learning concentration argument.",
+   "evaluated_on": "Purely theoretical paper: no empirical experiments or datasets. The analysis applies to abstract discounted infinite-horizon MDPs with finite state and action spaces under a linear transition model with K features and anchor state-action pairs. Comparisons are made against prior theoretical sample complexity bounds (e.g., Azar et al., Shi et al., Yan et al.) rather than empirical baselines.",
+   "findings": [
+    {
+     "statement": "Both algorithms are stable under model misspecification, meaning approximate satisfaction of the linear transition model still yields meaningful guarantees.",
+     "quote": "This shows that the model-based method is stable vis-a-́vis model misspecification"
+    },
+    {
+     "statement": "The linear transition model strictly generalizes the tabular setting (where K equals |S|×|A|), recovering classical results as a special case.",
+     "quote": "This example is a sanity check of Definition 1, which also shows that our results (Theorem 1 and 2) can recover previous results on tabular MDP by taking K= S × A"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The analysis assumes access to a generative model (fresh samples from any chosen state-action pair), which is an unrealistic assumption for many practical learning scenarios.",
+     "quote": "We assume access to a generative model that provides us with independent samples from M",
+     "said_by": "reader"
+    }
+   ],
+   "reported": [
+    6,
+    7,
+    8,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "title": "Federated Offline Reinforcement Learning: Collaborative Single-Policy Coverage Suffices",
+   "year": "2024",
+   "key": "woo2024federated",
+   "approach": "The paper addresses offline reinforcement learning in a federated setting where multiple agents hold local datasets collected by sub-optimal behavior policies and must collaboratively learn a near-optimal policy without sharing raw data. The core setting is episodic finite-horizon tabular MDPs with S states, A actions, and horizon H. The authors propose FedLCB-Q, a federated variant of tabular Q-learning that interleaves local updates at agents with periodic pessimistic aggregation at a central server. Each agent maintains a local Q-table and updates it using its own offline episodes with a novel learning-rate schedule that decays slowly with respect to global visitation counts but rapidly within each local update round. At scheduled synchronization points, agents send their local Q-tables to a central server, which aggregates them via importance averaging (assigning smaller weights to less-frequently updated entries) and subtracts a global pessimism penalty computed from aggregated visitation counters. The aggregated Q-function is broadcast back to all agents. The penalty term shrinks as the collective dataset covers a state-action pair more, relaxing the coverage burden on any single agent. Theoretical analysis provides a sample complexity upper bound showing linear speedup in the number of agents M, requiring only that agents collectively cover the optimal policy's visitation distribution. A communication complexity analysis shows that exponential synchronization schedules",
+   "evaluated_on": "The paper is purely theoretical; no experiments are conducted on any dataset or environment. There are no empirical evaluations, no baselines in the experimental sense, and no numerical results from simulations. Comparisons are made at the level of sample complexity upper bounds in a comparison table (Table 1) against existing theoretical bounds for model-based and model-free offline RL algorithms. The table compares bounds in terms of S, A, H, M, and concentrability coefficients, with logarithmic factors and burn-in costs hidden.",
+   "findings": [
+    {
+     "statement": "FedLCB-Q achieves linear speedup in the number of agents for offline RL in finite-horizon tabular MDPs, requiring only collective rather than individual coverage of the optimal policy's state-action distribution.",
+     "quote": "FedLCB-Q finds an -optimal policy, as long as the total number of samples per agent T=KH exceeds"
+    },
+    {
+     "statement": "The sample complexity bound nearly matches the single-agent counterpart with centralized data access, up to polynomial factors of the horizon length.",
+     "quote": "the performance of FedLCB-Q is near-optimal up to polynomial factors of H^ 3 even when compared with the single-agent counterpart assuming shared access to all agents’ datasets"
+    },
+    {
+     "statement": "Under exponential synchronization schedules, FedLCB-Q requires only O(H) communication rounds to achieve the target accuracy, nearly independent of state space size, number of episodes, or number of agents.",
+     "quote": "FedLCB-Q requires only O (H) aggregations to achieve the target accuracy under appropriate synchronization schedules"
+    },
+    {
+     "statement": "The key design choices enabling pessimism in the federated setting are importance averaging at the server, a global penalty based on aggregated visitation counters, and a novel learning rate schedule that decays rapidly during local updates but slowly with global progress.",
+     "quote": "Learning rates rescaling. Local updates without synchronization increase the deviation of local Q-estimates, and this increases the variance of the global Q-estimate at aggregation"
+    }
+   ],
+   "weaknesses": [
+    {
+     "statement": "The paper provides only theoretical results with no empirical validation through simulations or experiments on any concrete environment or dataset.",
+     "quote": "Offline RL , also known as batch RL, addresses the challenge of learning a near-optimal policy using offline datasets collected a priori, without further interactions with an environment",
+     "said_by": "reader"
+    },
+    {
+     "statement": "The sample complexity bound has a suboptimal dependence on horizon length H compared to the known minimax lower bound, leaving a gap of polynomial factors in H.",
+     "quote": "Although our sample complexity bound is nearly optimal with respect to most salient problem parameters, such as state space size and single-policy concentrability coefficient, it falls short of optimality in terms of horizon length compared to the minimax sample complexity lower bound in the single-agent setting",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The analysis is restricted to episodic finite-horizon tabular MDPs and does not extend to infinite-horizon settings or function approximation, limiting applicability to many practical problems.",
+     "quote": "Extending episodic tabular MDPs, it would be interesting to broaden our analysis framework to encompass other RL settings, including, the infinite-horizon setting and the integration of function approximation",
+     "said_by": "authors"
+    },
+    {
+     "statement": "The paper assumes all agents operate on the same MDP without perturbations, which may not hold in realistic federated deployment scenarios.",
+     "quote": "Our work focuses on a scenario in which agents collect datasets from a common MDP without any disturbances. Yet, in real-world scenarios, some agents may possess datasets collected from perturbed MDPs",
+     "said_by": "authors"
+    }
+   ],
+   "reported": [
+    1
+   ]
+  }
+ ],
+ "directions": [
+  {
+   "title": "Analiza wpływu hiperparametrów Q-Learningu na szybkość zbieżności i jakość gry w kółko i krzyżyk",
+   "builds_on": "none: oba papiery są czysto teoretyczne i nie podają konkretnej implementacji ani wartości hyperparametrów do reimplementacji; baselineem jest standardowy losowy gracz",
+   "gap": "Oba papierze (wang2021sampleeffici, woo2024federated) opisują teoretyczne granice złożoności próbkowej tablicowego Q-Learningu, lecz żaden nie prowadzi empirycznej analizy tego, jak konkretna wartość współczynnika learning rate α, dyskonta γ czy liczba epizodów treningowych wpływa na zbieżność i jak",
+   "proposal": "Implementacja tablicowego Q-Learningu (offline, online) w grze w kółko i krzyżyk z systematycznym badaniem wpływu hiperparametrów: learning rate α ∈ {0.01, 0.05, 0.1, 0.3, 0.5, 0.9}, γ ∈ {0.9, 0.95, 0.99, 1.0}, liczba epizodów treningowych ∈ {1k, 5k, 10k, 50k}. Dla każdego combination z 5 ziaren los",
+   "hypothesis": "Istnieje broadło wartości α i γ, przy których agent osiąga ≥95% wygranych lub remisów przeciwko losowemu graczowi w ≤10 000 epizodów treningowych; parametry zbyt małe α lub zbyt agresywne γ opóźniają zbieżność.",
+   "metric": "Win rate (procent wygranych + remisów) agenta Q-Learning przeciwko losowemu graczowi w 10 000 epizodów ewaluacyjnych"
+  },
+  {
+   "title": "Porównanie strategii eksploracji (ε-greedy vs. softmax vs. optimistic initialization) w Q-Learningu w kółko i krzyżyk",
+   "builds_on": "none: papiery nie oferują konkretnego eksperymentalnego baseline'u; baselineem jest standardowy Q-Learning z ε-greedy (ε=0.1)",
+   "gap": "wang2021sampleeffici i woo2024federated nie badają wpływ strategii eksploracji na szybkość nauki i zbieżność tablicowego Q-Learningu. Obie prace zakładają pewne podejście do eksploracji bez empirycznej weryfikacji. Brak prac, które porównywałyby różne strategie eksploracji w pełnej przestrzeni stanó",
+   "proposal": "Trzy warianty Q-Learningu: (1) ε-greedy z ε ∈ {0.05, 0.1, 0.2} z wygaszaniem ε → 0.01, (2) Boltzmann/softmax eksploracja z temperature T ∈ {0.5, 1.0, 2.0} schodzącą wykładniczo, (3) optimistic initialization (Q₀=+5 dla wszystkich par stan-ruch). Każdy wariant trenowany przez 10 000 epizodów × 5 ziar",
+   "hypothesis": "Optimistic initialization i wygaszany ε-greedy prowadzą do szybszej zbieżności i pełniejszego pokrycia przestrzeni stanów niż stały softmax; wszystkie trzy strategie osiągają ≥95% skuteczności po wystarczającym treningu.",
+   "metric": "Win rate (procent wygranych i remisów) agenta ewaluowanego greedy przeciwko losowemu graczowi w 10 000 gier"
+  },
+  {
+   "title": "Weryfikacja empiryczna granicy próbkowej tablicowego Q-Learningu w skończonym MDP gry w kółko i krzyżyk",
+   "builds_on": "none: paper jest teoretyczny i nie można go reimplementować w sensie algorytmicznym; jego rola to źródło granicy teoretycznej do porównania z eksperymentem",
+   "gap": "wang2021sampleeffici podaje górną granicę złożoności próbkowej Q-Learningu jako O(K/(1-γ)⁴), lecz w czysto teoretycznym ujęciu — nie weryfikuje, czy w rzeczywistym, małym MDP konkretna liczba epizodów wystarczy do osiągnięcia ε-optymalnej polityki. Tic-tac-toe (~765Reachable stanów) pozwala policzyć",
+   "proposal": "Implementacja tablicowego Q-Learningu w tic-tac-toe z wieloma poziomami budżetu treningowego (od 100 do 100 000 epizodów, logarytmicznie). Dla każdego budżetu × 10 ziaren: trening, potem ewaluacja polityki greedy przez 5000 gier. Zbudowanie krzywej uczenia (win rate vs. liczba epizodów) z przedziała",
+   "hypothesis": "Krzywa uczenia ma charakter sigmoidalny; punkt zbieżności (≥95% win rate) następuje znacznie wcześniej niż sugeruje pesymistyczna granica O(K/(1-γ)⁴), co potwierdza, że w małych MDP tablicowy Q-Learning jest wysoce sample-efficient.",
+   "metric": "Liczba epizodów treningowych potrzebna do osiągnięcia 95% win rate w oknie 5000 gier ewaluacyjnych (punkt zbieżności)"
+  }
+ ],
+ "direction": {
+  "title": "Analiza wpływu hiperparametrów Q-Learningu na szybkość zbieżności i jakość gry w kółko i krzyżyk",
+  "builds_on": "none: oba papiery są czysto teoretyczne i nie podają konkretnej implementacji ani wartości hyperparametrów do reimplementacji; baselineem jest standardowy losowy gracz",
+  "gap": "Oba papierze (wang2021sampleeffici, woo2024federated) opisują teoretyczne granice złożoności próbkowej tablicowego Q-Learningu, lecz żaden nie prowadzi empirycznej analizy tego, jak konkretna wartość współczynnika learning rate α, dyskonta γ czy liczba epizodów treningowych wpływa na zbieżność i jak",
+  "proposal": "Implementacja tablicowego Q-Learningu (offline, online) w grze w kółko i krzyżyk z systematycznym badaniem wpływu hiperparametrów: learning rate α ∈ {0.01, 0.05, 0.1, 0.3, 0.5, 0.9}, γ ∈ {0.9, 0.95, 0.99, 1.0}, liczba epizodów treningowych ∈ {1k, 5k, 10k, 50k}. Dla każdego combination z 5 ziaren los",
+  "hypothesis": "Istnieje broadło wartości α i γ, przy których agent osiąga ≥95% wygranych lub remisów przeciwko losowemu graczowi w ≤10 000 epizodów treningowych; parametry zbyt małe α lub zbyt agresywne γ opóźniają zbieżność.",
+  "metric": "Win rate (procent wygranych + remisów) agenta Q-Learning przeciwko losowemu graczowi w 10 000 epizodów ewaluacyjnych"
+ },
+ "disagreements": []
+}

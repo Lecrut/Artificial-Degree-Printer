@@ -1,0 +1,291 @@
+{
+  "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+  "thesis_statement": "Celem jest sprawdzenie, czy ważony algorytm A* (wA*) z metryką oktylową rozwija mniej węzłów niż algorytm Dijkstry na siatkach 8-połączonych, oraz jaki jest koszt tego podejścia w postaci nieoptymalności znalezionej ścieżki (C/C*). Kryterium sukcesu: dla wag W ≤ 1.5 wA* rozwija istotnie mniej węzłów niż Dijkstra (o co najmniej 20% mniej średnio) przy stosunku kosztów C/C* ≤ 1.1; dla wag W ≥ 3 obserwuje się wzrost C/C* powyżej 1.5 przy dalszym zmniejszeniu liczby węzłów.",
+  "baseline_comparison": "Porównanie z algorytmem Dijkstry zaimplementowanym w istniejącym projekcie autora (core.py, search_grid), na tych samych siatkach i parach punktów start–cel; oba algorytmy używają tego samego modelu kosztów ruchu (krok prosty = 1, po przekątnej = √2).",
+  "baseline_source": "none: autorski projekt udostępnia generator siatek i algorytm Dijkstry jako gotową implementację bazową; porównanie dotyczy wA* w odniesieniu do tej implementacji, nie reimplementacji Dijkstry z literatury.",
+  "parameters": "parameters.py",
+  "metrics": [
+    "nodes_expanded",
+    "cost_ratio",
+    "path_length",
+    "success_rate"
+  ],
+  "hypothesis": {
+    "method": "weighted_astar",
+    "baseline": "dijkstra",
+    "metric": "nodes_expanded",
+    "better": "lower"
+  },
+  "planned_chapters": [
+    {
+      "index": 1,
+      "title": "Wprowadzenie",
+      "focus": "Postawienie problemu wyszukiwania ścieżek na siatkach z przeszkodami, sformułowanie celu badawczego i tezy, zakres pracy oraz krótki przegląd wybranych prac z literatury przedmiotu.",
+      "role": "introduction",
+      "sections": [
+        {
+          "title": "Problem wyszukiwania ścieżek na siatkach przestrzennych",
+          "focus": "Definicja problemu: siatka 8-połączona z przeszkodami, koszt ruchu, poszukiwanie ścieżki od punktu startu do celu; znaczenie w robotyce, grach i planowaniu tras."
+        },
+        {
+          "title": "Cel, teza i zakres pracy",
+          "focus": "Sformułowanie tezy o kompromisie między wydajnością a optymalnością wA*, kryterium sukcesu, zakres eksperymentu (rozmiary siatek, gęstości, wagi) i granice badania."
+        },
+        {
+          "title": "Struktura artykułu",
+          "focus": "Krótki przegląd sekcji artykułu i streszczenie wkładu: implementacja wA*, protokół eksperymentalny i analiza kompromisu wydajność–optymalność."
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "title": "Przegląd literatury",
+      "focus": "Charakterystyka algorytmów Dijkstry i A*, metryki oktylowej, ważonego A* i granic nieoptymalności; analiza istniejących prac empiricalnych (holte2019error, kirilenko2022transpath, ananikian2026upath) i identyfikacja luki badawczej w domenie siatek przestrzennych.",
+      "role": "literature",
+      "sections": [
+        {
+          "title": "Algorytm Dijkstry i jego zastosowanie w planowaniu ścieżek",
+          "focus": "Zasada działania algorytmu Dijkstry na grafach ważonych, złożoność, brak heurystyki, gwarancja optymalności; rola jako metoda odniesienia."
+        },
+        {
+          "title": "Algorytm A* i metryka oktylowa",
+          "focus": "Funkcja priorytetowa A*, pojęcie heurystyki dopuszczalnej i spójnej, wzór metryki oktylowej na siatkach 8-połączonych, dowód dopuszczalności."
+        },
+        {
+          "title": "Ważony algorytm A* i granica nieoptymalności",
+          "focus": "Warianta f(n) = g(n) + W·h(n), teoretyczna granica C/C* ≤ W, wyniki holte2019error o luźności tej granicy, kontekst pracy na siatkach."
+        },
+        {
+          "title": "Nowoczesne podejścia do heurystycznego planowania na siatkach",
+          "focus": "Uczenie heurystyk (TransPath, UPath, SLOPE), wielorozdzielczość (MRA*), poszukiwanie dwukierunkowe — uzasadnienie wyboru prostego wA* jako badania fundamentalnego."
+        },
+        {
+          "title": "Benchmarki empiryczne i metodologia porównawcza w planowaniu ścieżek",
+          "focus": "Jak prace TransPath, UPath i SLOPE konfigurowują eksperymenty: wybór metryk, liczebność prób, sposób raportowania odstępstw; uzasadnienie adoptowanych w niniejszej pracy procedur pomiarowych i doboru parametrów eksperymentalnych."
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "title": "Metoda badawcza",
+      "focus": "Opis architektury projektu, implementacji obu algorytmów (Dijkstra i wA*), generatora siatek, protokołu eksperymentu, metryk i sposobu agregacji wyników.",
+      "role": "method",
+      "sections": [
+        {
+          "title": "Architektura implementacji i istniejący projekt",
+          "focus": "Moduły projektu (config.py, core.py), generator siatek z przeszkodami, bazowa implementacja Dijkstry; rola nowych modułów (octile.py, weighted_astar.py, experiment_runner.py)."
+        },
+        {
+          "title": "Implementacja ważonego algorytmu A*",
+          "focus": "Funkcja priorytetowa, kolejka priorytetowa, obsługa zbioru zamkniętego, re-otwieranie węzłów, rekonstrukcja ścieżki; różnice względem Dijkstry."
+        },
+        {
+          "title": "Protokół eksperymentu i metryki",
+          "focus": "Parametry: rozmiary siatek {50,100,200}, gęstości {0.1–0.4}, wagi W {1.0–5.0}, 10 powtórzeń; metryki: liczba rozwiniętych węzłów, C/C*, długość ścieżki, wskaźnik sukcesu; powtarzalność ziaren losowości."
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "title": "Wyniki eksperymentu",
+      "focus": "Prezentacja i analiza wyników liczbowych oraz wykresów: wpływ wagi i gęstości na liczbę węzłów i stosunek kosztów, potwierdzenie lub obalenie tezy.",
+      "role": "experiments",
+      "sections": [
+        {
+          "title": "Wyniki liczby rozwiniętych węzłów",
+          "focus": "Porównanie rozkładów i średnich liczby węzłów dla obu algorytmów w zależności od rozmiaru siatki, gęstości przeszkód i wagi W; analiza wykresów."
+        },
+        {
+          "title": "Wyniki stosunku kosztów C/C* i długości ścieżek",
+          "focus": "Rozkład stosunku kosztów ścieżki wA* do Dijkstry; wpływ wagi i gęstości na nieoptymalność; porównanie z teoretyczną granicą W."
+        },
+        {
+          "title": "Kompromis między wydajnością a optymalnością",
+          "focus": "Analiza wykresu Pareto (węzły vs C/C*), wybór wag akceptowalnych, dyskusja praktycznych implikacji doboru W."
+        },
+        {
+          "title": "Analiza wskaźnika sukcesu",
+          "focus": "Wskaźniki sukcesu obu algorytmów w zależności od gęstości, rozmiaru siatki i wagi; identyfikacja progów, przy których planowanie staje się niewykonalne."
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "title": "Wnioski",
+      "focus": "Podsumowanie tego, czy teza została potwierdzona, ograniczenia badania, porównanie z literaturą i kierunki dalszych prac.",
+      "role": "conclusions",
+      "sections": [
+        {
+          "title": "Podsumowanie i weryfikacja tezy",
+          "focus": "Odpowiedź na pytanie badawcze: czy wA* oszczędza węzły kosztem akceptowalnej nieoptymalności; status hipotezy (potwierdzona/obalona/nierozstrzygnięta)."
+        },
+        {
+          "title": "Ograniczenia i kierunki dalszych badań",
+          "focus": "Ograniczenia: zakres rozmiarów i gęstości, brak heurystyk uczenych, statyczne przeszkody; pomysły na przyszłość (JPS, wielopoziomowe A*, adaptacyjne wagi)."
+        },
+        {
+          "title": "Implikacje praktyczne i rozważania wdrożeniowe",
+          "focus": "Kiedy i gdzie wdrażać wA* w robotyce lub sztucznej inteligencji gier; operacyjne kompromisy doboru wagi; integracja z istniejącymi stosami nawigacyjnymi."
+        }
+      ]
+    }
+  ],
+  "entrypoint": "experiment_runner.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "interfaces": {
+    "parameters.py": "\"\"\"Hold every research parameter — grid sizes, obstacle densities, weight levels, repetitions, seeds, metric labels, smoke overrides and human-readable table/chart labels — as named constants imported by all other modules.\"\"\"\n\n\nfrom typing import Any, Dict, List\n\n\nGRID_SIZES: list[int] = [50, 100, 200]\nDENSITY_LEVELS: list[float] = [0.1, 0.2, 0.3, 0.4]\nWEIGHT_LEVELS: list[float] = [1.0, 1.2, 1.5, 2.0, 3.0, 5.0]\nN_REPEATS: int = 10\nSEEDS: list[int] = [42, 43, 44, 45, 46, 47, 48, 49, 50, 51]\nSTART_FRACTION: float = 0.1\nGOAL_FRACTION: float = 0.9\nSMOKE_OVERRIDES: dict[str, Any] = {'GRID_SIZES': [20], 'N_REPEATS': 2, 'SEEDS': [42]}\nLABELS: dict[str, str] = {'dijkstra': 'Dijkstra', 'weighted_astar': 'WA*', 'nodes_expanded': 'Liczba rozwiniętych węzłów', 'cost_ratio': 'Stosunek kosztów C/C*', 'path_length': 'Długość ścieżki', 'success_rate': 'Wskaźnik sukcesu'}\nRESULTS_FILENAME: str = 'results.csv'\nFIGURES_DIR: str = 'figures'\nSMOKE_RESULTS_FILENAME: str = 'results_smoke.csv'\n",
+    "octile.py": "\"\"\"Provide the octile-distance heuristic function used as the admissible estimate by the Weighted A* algorithm.\"\"\"\n\n\nimport math\n\n\ndef octile_distance(r1: int, c1: int, r2: int, c2: int) -> float:\n    \"\"\"Return the octile distance between two grid coordinates (r1, c1) and (r2, c2) as a float in [0, inf). Octile distance is the optimal cost on an 8-connected grid where a cardinal step costs 1 and a diagonal step costs sqrt(2). It is computed as (dx + dy) + (sqrt(2) - 2) * min(dx, dy), where dx = abs(r1 - r2) and dy = abs(c1 - c2). When one coordinate is identical (dx == 0 or dy == 0) the result is the Manhattan distance. When the two points are the same the result is 0.0. The function is symmetric: octile_distance(r1, c1, r2, c2) == octile_distance(r2, c2, r1, c1). Coordinates are integer row/column indices; no validation is performed on bounds. The function is deterministic: two calls with the same arguments always return the same float. This heuristic is admissible and consistent on grids with cardinal cost 1 and diagonal cost sqrt(2), making it suitable for A* and Weighted A*.\"\"\"\n    ...\n",
+    "baseline_dijkstra.py": "\"\"\"Wrap core.search_grid (Dijkstra on 8-connected grids) and return a structured result dict comparable to the Weighted A* result, adding success detection for blocked endpoints.\"\"\"\n\n\nimport core\n\n\ndef run(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> dict[str, object]:\n    \"\"\"Run Dijkstra's algorithm on an 8-connected grid (cardinal step cost 1, diagonal step cost sqrt(2)) via core.search_grid and return a result dict with the same keys as Weighted A*, enabling direct comparison.\n\n    Before delegating, check whether start or goal is an obstacle cell (grid value 1). If either is blocked, return early with: cost = math.inf, path_cost = math.inf, nodes_expanded = 0, success = False.\n\n    If both endpoints are free (grid value 0), delegate to core.search_grid(grid, start, goal) which returns (path_cost, nodes_expanded). If path_cost is math.inf the goal is unreachable: success = False. Otherwise success = True.\n\n    Returns a dict with exactly these keys:\n    - \"cost\" (float): total path cost; the movement-cost sum (cardinal = 1, diagonal = sqrt(2)), which for a grid equals the path_length metric. math.inf when unreachable or blocked.\n    - \"path_cost\" (float): identical to \"cost\". math.inf when unreachable or blocked.\n    - \"nodes_expanded\" (int): non-negative number of grid cells expanded by Dijkstra. 0 when the search was not run due to blocked endpoints.\n    - \"success\" (bool): True when a finite-cost path from start to goal was found; False otherwise.\n\n    Edge cases: if start == goal and both are free, core.search_grid returns (0.0, 1). An empty grid raises IndexError (propagated). grid is never mutated. No randomness: deterministic for a given (grid, start, goal).\"\"\"\n    ...\n",
+    "weighted_astar.py": "\"\"\"Implement Weighted A* with priority function f(n) = g(n) + W * octile(n, goal) on 8-connected grids with cardinal cost 1 and diagonal cost sqrt(2), returning a structured result comparable to the Dijkstra baseline.\"\"\"\n\n\nimport math\nimport heapq\nfrom octile import octile_distance\n\n\nCARDINAL_COST: float = 1.0\nDIAGONAL_COST: float = 1.4142135623730951\nDEFAULT_WEIGHT: float = 1.0\n\n\ndef run(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int], weight: float) -> dict:\n    \"\"\"Run Weighted A* on an 8-connected grid from start to goal with the given weight factor W. The priority function is f(n) = g(n) + W * octile_distance(n, goal), where g(n) is the cost so far (cardinal step costs CARDINAL_COST, diagonal step costs DIAGONAL_COST) and octile_distance is the admissible heuristic from octile.py. The algorithm uses a min-heap priority queue and a closed set; when a node is re-reached with a lower g-value it is re-opened (updated in the open set). The grid is a list of lists of int where 0 means free and 1 means obstacle; diagonal movement between two cells is allowed only if both cardinal neighbours of the diagonal (the cell sharing the row and the cell sharing the column) are free, preventing corner-cutting. Coordinates are (row, col) tuples with row in [0, len(grid)) and col in [0, len(grid[0])). Returns a dict with exactly the following keys: 'nodes_expanded' (int, the number of nodes popped from the open set and expanded), 'path' (list[tuple[int, int]] or None, the sequence of (row, col) coordinates from start to goal inclusive, or None if no path was found), 'path_cost' (float or None, the sum of movement costs along the path, or None if no path was found), 'success' (bool, True if a path was found, False otherwise). The nodes_expanded count includes the start node and the goal node when reached. When weight == 1.0 the algorithm is standard A* and guarantees an optimal path; when weight > 1.0 the returned path_cost may exceed the optimal cost C*, with the theoretical bound path_cost <= weight * C*. If start or goal is an obstacle cell the function returns {'nodes_expanded': 0, 'path': None, 'path_cost': None, 'success': False}. If start == goal and that cell is free the function returns {'nodes_expanded': 1, 'path': [start], 'path_cost': 0.0, 'success': True}. The function is deterministic: two calls with the same grid, start, goal and weight always return the same result. No randomness or seed is involved.\"\"\"\n    ...\n",
+    "experiment_runner.py": "\"\"\"Orchestrate the full experiment: iterate over all grid sizes, densities, weights and seeds, generate grids via core.generate_obstacle_grid, run Dijkstra (baseline) and Weighted A* on each grid, aggregate metrics into results.csv (tidy format: method, metric, value, std_dev, n_runs, setting), writing results_smoke.csv when results_smoke.csv exists (smoke mode).\"\"\"\n\n\nimport math\nimport itertools\nimport os\nimport random\nimport pandas as pd\nimport core\nimport baseline_dijkstra\nimport weighted_astar\nfrom parameters import GRID_SIZES, DENSITY_LEVELS, WEIGHT_LEVELS, N_REPEATS, SEEDS, START_FRACTION, GOAL_FRACTION, SMOKE_OVERRIDES, RESULTS_FILENAME, SMOKE_RESULTS_FILENAME\n\n\ndef run_experiment() -> None:\n    \"\"\"Run the full experiment and write the results file.\n\n    Detects smoke mode: if the file named by SMOKE_RESULTS_FILENAME ('results_smoke.csv') exists in the working directory, run in smoke mode; otherwise run in full mode. In smoke mode, override GRID_SIZES, N_REPEATS and SEEDS with the corresponding values from SMOKE_OVERRIDES; leave DENSITY_LEVELS and WEIGHT_LEVELS at their full values. In full mode, use every parameter as declared in parameters.py.\n\n    For each (seed in seeds), generate a fresh grid via core.generate_obstacle_grid(size=grid_size, density=density, seed=seed), which produces a size×size grid with random obstacles (0 = free, 1 = obstacle). Choose start and goal deterministically: start = (int(START_FRACTION * size), int(START_FRACTION * size)) and goal = (int(GOAL_FRACTION * size), int(GOAL_FRACTION * size)), clipped to [0, size - 1]. If start or goal falls on an obstacle, scan in expanding row-major order (starting from the intended coordinate, moving row by row left-to-right and top-to-bottom across the entire grid) until a free cell is found; if no free cell exists, record this combination as a failure for all methods and skip to the next repetition.\n\n    For each combination (grid_size × density × seed), run the baseline Dijkstra via baseline_dijkstra.run(grid, start, goal) exactly once and record per-repetition: nodes_expanded (int from result['nodes_expanded']), cost_ratio = 1.0, path_length = float(result['path_cost']) if success else math.nan, success_rate = 1.0 if result['success'] else 0.0. The method name is 'dijkstra'. The baseline has no weight parameter so it is run once per grid, not once per weight level.\n\n    For each combination (grid_size × density × weight × seed), run Weighted A* via weighted_astar.run(grid, start, goal, weight=weight) and record per-repetition: nodes_expanded (int from result['nodes_expanded']), cost_ratio = float(result['path_cost']) / optimal_path_cost if result['success'] and the baseline was successful with finite path cost else math.nan, path_length = float(result['path_cost']) if result['success'] else math.nan, success_rate = 1.0 if result['success'] else 0.0. The method name is 'weighted_astar'. The optimal_path_cost is the baseline Dijkstra's path_cost for the same grid (same seed, grid_size, density).\n\n    Aggregate across seeds for each (method, metric, setting): compute the mean (as value) and sample standard deviation (ddof=1, as std_dev; 0.0 if fewer than 2 observations) across per-repetition values, skipping NaN entries. n_runs is the number of non-NaN observations for that metric in that setting.\n\n    For each method and metric, also compute an overall aggregate row across all settings (all grid sizes, densities, weights combined): value = mean, std_dev = sample std dev, n_runs = total count.\n\n    Write results.csv in the working directory (or SMOKE_RESULTS_FILENAME in smoke mode) using pandas with columns: method (str), metric (str), value (float), std_dev (float), n_runs (int), setting (str). One row per method, metric and setting combination, plus one aggregate row per method and metric with an empty setting string. The setting encodes every condition that is varied for that method as a semicolon-joined key=value string, for example 'grid_size=100;density=0.2;weight=1.5' for weighted_astar or 'grid_size=100;density=0.2' for dijkstra. The baseline (dijkstra) never has weight in its setting. The numeric value of each key is formatted via repr().\n\n    Conditions varied and setting keys: grid_size (int, from GRID_SIZES), density (float, from DENSITY_LEVELS), weight (float, from WEIGHT_LEVELS, only for weighted_astar). The method values written to the method column are 'dijkstra' and 'weighted_astar', matching the baseline and method of the outline hypothesis. The metric values are 'nodes_expanded', 'cost_ratio', 'path_length', 'success_rate', matching the outline metrics.\n\n    No plots are produced by this function; figures are handled by the separate plots module. No randomness is introduced beyond core.generate_obstacle_grid seeded by the seed parameter. Two invocations with the same parameters and grids produce identical results.\"\"\"\n    ...\n",
+    "figures.py": "\"\"\"Read results.csv after the experiment and produce publication-ready figures into figures/ with error bars across repetitions.\"\"\"\n\n\nimport os\nimport numpy as np\nimport pandas as pd\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nfrom parameters import DENSITY_LEVELS, WEIGHT_LEVELS, LABELS, RESULTS_FILENAME, FIGURES_DIR\n\n\ndef create_figures() -> None:\n    \"\"\"Read results.csv (the tidy CSV written by experiment_runner.py with columns method, metric, value, std_dev, n_runs, setting) and produce exactly four publication-ready figures into FIGURES_DIR ('figures'), creating the directory if it does not exist. The four figures are: (1) nodes_expanded.png — a grouped bar chart of mean nodes_expanded by obstacle density for each weight level (weighted_astar method only, grouped by weight), with error bars representing one standard deviation across repetitions; (2) cost_ratio.png — a grouped bar chart of mean cost_ratio (C/C*) by weight level for each obstacle density (weighted_astar method only), with error bars; (3) pareto.png — a scatter plot of mean nodes_expanded (y-axis) vs. mean cost_ratio (y-axis or x-axis per density) for weighted_astar, coloured and grouped by weight level, showing the Pareto trade-off between node expansions and sub-optimality; (4) success_rate.png — a grouped bar chart of success_rate by density for each weight level, with error bars. Each figure uses the human-readable label from LABELS for axes and legends (e.g. LABELS['nodes_expanded'] for the y-axis of figure 1, LABELS['cost_ratio'] for figure 2, LABELS['success_rate'] for figure 4). Methods in legends use LABELS values ('Dijkstra', 'WA*'). Setting keys parsed from the 'setting' column include 'density' and 'weight' (semicolon-separated key=value pairs). For figure 1 the x-axis is density, bars are grouped by weight. For figure 2 the x-axis is weight, bars are grouped by density. For figure 3 each point is one (density, weight) combination for weighted_astar; x-axis is cost_ratio, y-axis is nodes_expanded, colour or marker encodes weight. For figure 4 the x-axis is density, bars are grouped by weight. Figures are saved as PNG at 300 dpi inside FIGURES_DIR. If results.csv does not exist, raises FileNotFoundError. If results.csv is empty (no data rows), raises ValueError with a descriptive message. The function takes no arguments; it is the harness-callable plots entrypoint.\"\"\"\n    ...\n",
+    "core.py": "import heapq\nimport math\nimport random\n\nimport config\n\n\ndef generate_obstacle_grid(\n    size: int = config.GRID_SIZE, density: float = config.OBSTACLE_DENSITY, seed: int = config.SEED\n) -> list[list[int]]:\n    \"\"\"A seeded size x size grid: 1 is an obstacle, 0 a free cell; the top row and the right column stay free.\"\"\"\n    rng = random.Random(seed)\n    grid = [[1 if rng.random() < density else 0 for _ in range(size)] for _ in range(size)]\n    for i in range(size):\n        grid[0][i] = 0\n        grid[i][size - 1] = 0\n    return grid\n\n\ndef search_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> tuple[float, int]:\n    \"\"\"Dijkstra search on the 8-connected grid (straight step 1, diagonal sqrt(2)): (path cost, expanded nodes),\n    or (inf, expanded nodes) when the goal is unreachable.\"\"\"\n    n = len(grid)\n    pq: list[tuple[float, tuple[int, int]]] = [(0.0, start)]\n    dist: dict[tuple[int, int], float] = {start: 0.0}\n    visited: set[tuple[int, int]] = set()\n    expanded = 0\n    neighbors = [\n        (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),\n        (-1, -1, math.sqrt(2.0)), (-1, 1, math.sqrt(2.0)), (1, -1, math.sqrt(2.0)), (1, 1, math.sqrt(2.0)),\n    ]\n    while pq:\n        d, curr = heapq.heappop(pq)\n        if curr in visited:\n            continue\n        visited.add(curr)\n        expanded += 1\n        if curr == goal:\n            return d, expanded\n        cr, cc = curr\n        for dr, dc, cost in neighbors:\n            nr, nc = cr + dr, cc + dc\n            if 0 <= nr < n and 0 <= nc < n and grid[nr][nc] == 0:\n                nxt, nxt_d = (nr, nc), d + cost\n                if nxt not in dist or nxt_d < dist[nxt]:\n                    dist[nxt] = nxt_d\n                    heapq.heappush(pq, (nxt_d, nxt))\n    return float(\"inf\"), expanded\n"
+  },
+  "literature_recon": {
+    "citation_source": "arxiv",
+    "available_citation_keys": [
+      "holte2019error",
+      "hansen2011anytime",
+      "kirilenko2022transpath",
+      "ananikian2026upath",
+      "bokan2024slope",
+      "sakaue2022sample",
+      "tov2026mitigating",
+      "du2020multiresolut",
+      "shperberg2025bidirectiona",
+      "veerapaneni2022effective",
+      "p2013multiagent",
+      "jain2025graph",
+      "wang2026vikpath",
+      "ahmadi2024resource"
+    ]
+  },
+  "research_direction": {
+    "title": "Systematyczny pomiar kompromisu między wydajnością a optymalnością ważonego A* z metryką oktylową w zależności od wagi i parametrów siatki",
+    "builds_on": "none: autorski projekt udostępnia generator siatek i algorytm Dijkstry jako implementację bazową; porównanie dotyczy wA* zaimplementowanego w tym samym kodzie",
+    "gap": "Zadanie badawcze (ile węzłów oszczędza wA* i jakim kosztem w optymalności) pozostaje otwarte dla siatek przestrzennych: holte2019error bada rozkład C/C* wyłącznie w domenach planowania automatycznego i sam zaznacza, że nietypowe wyniki spoza IPC sugerują silną zależność od domeny, a brak mu pomiaru ",
+    "proposal": "Rozszerzyć istniejący projekt o moduł important pathfinding implementing Weighted A* z priorytetem f(n) = g(n) + W × octile(n, goal), korzystając z istniejącego generatora siatek. Eksperyment: siatki o rozmiarach {50, 100, 200} × gęstościach przeszkód {0.1, 0.2, 0.3, 0.4} × wagach W ∈ {1.0, 1.2, 1.5",
+    "hypothesis": "Dla niskich wag (W ≤ 1.5) wA* rozwija istotnie mniej węzłów niż Dijkstra przy C/C* bliskim 1.0; dla dużych wag (W ≥ 3) oszczędność węzłów rośnie, ale C/C* przekracza 1.5 i gęstość przeszkód wzmacnia nieoptymalność (potwierdzając wniosek holte2019error o luźności granicy W, w domenie siatek).",
+    "metric": "Number of expanded nodes (relative to Dijkstra) and solution cost ratio C/C*"
+  },
+  "thesis_type": "paper",
+  "language": "pl",
+  "template_name": "paper_ieee",
+  "template_certain": true,
+  "table_of_contents": {
+    "chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Postawienie problemu wyszukiwania ścieżek na siatkach z przeszkodami, sformułowanie celu badawczego i tezy, zakres pracy oraz krótki przegląd wybranych prac z literatury przedmiotu.",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Problem wyszukiwania ścieżek na siatkach przestrzennych",
+            "focus": "Definicja problemu: siatka 8-połączona z przeszkodami, koszt ruchu, poszukiwanie ścieżki od punktu startu do celu; znaczenie w robotyce, grach i planowaniu tras."
+          },
+          {
+            "title": "Cel, teza i zakres pracy",
+            "focus": "Sformułowanie tezy o kompromisie między wydajnością a optymalnością wA*, kryterium sukcesu, zakres eksperymentu (rozmiary siatek, gęstości, wagi) i granice badania."
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd sekcji artykułu i streszczenie wkładu: implementacja wA*, protokół eksperymentalny i analiza kompromisu wydajność–optymalność."
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Charakterystyka algorytmów Dijkstry i A*, metryki oktylowej, ważonego A* i granic nieoptymalności; analiza istniejących prac empiricalnych (holte2019error, kirilenko2022transpath, ananikian2026upath) i identyfikacja luki badawczej w domenie siatek przestrzennych.",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytm Dijkstry i jego zastosowanie w planowaniu ścieżek",
+            "focus": "Zasada działania algorytmu Dijkstry na grafach ważonych, złożoność, brak heurystyki, gwarancja optymalności; rola jako metoda odniesienia."
+          },
+          {
+            "title": "Algorytm A* i metryka oktylowa",
+            "focus": "Funkcja priorytetowa A*, pojęcie heurystyki dopuszczalnej i spójnej, wzór metryki oktylowej na siatkach 8-połączonych, dowód dopuszczalności."
+          },
+          {
+            "title": "Ważony algorytm A* i granica nieoptymalności",
+            "focus": "Warianta f(n) = g(n) + W·h(n), teoretyczna granica C/C* ≤ W, wyniki holte2019error o luźności tej granicy, kontekst pracy na siatkach."
+          },
+          {
+            "title": "Nowoczesne podejścia do heurystycznego planowania na siatkach",
+            "focus": "Uczenie heurystyk (TransPath, UPath, SLOPE), wielorozdzielczość (MRA*), poszukiwanie dwukierunkowe — uzasadnienie wyboru prostego wA* jako badania fundamentalnego."
+          },
+          {
+            "title": "Benchmarki empiryczne i metodologia porównawcza w planowaniu ścieżek",
+            "focus": "Jak prace TransPath, UPath i SLOPE konfigurowują eksperymenty: wybór metryk, liczebność prób, sposób raportowania odstępstw; uzasadnienie adoptowanych w niniejszej pracy procedur pomiarowych i doboru parametrów eksperymentalnych."
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metoda badawcza",
+        "focus": "Opis architektury projektu, implementacji obu algorytmów (Dijkstra i wA*), generatora siatek, protokołu eksperymentu, metryk i sposobu agregacji wyników.",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Architektura implementacji i istniejący projekt",
+            "focus": "Moduły projektu (config.py, core.py), generator siatek z przeszkodami, bazowa implementacja Dijkstry; rola nowych modułów (octile.py, weighted_astar.py, experiment_runner.py)."
+          },
+          {
+            "title": "Implementacja ważonego algorytmu A*",
+            "focus": "Funkcja priorytetowa, kolejka priorytetowa, obsługa zbioru zamkniętego, re-otwieranie węzłów, rekonstrukcja ścieżki; różnice względem Dijkstry."
+          },
+          {
+            "title": "Protokół eksperymentu i metryki",
+            "focus": "Parametry: rozmiary siatek {50,100,200}, gęstości {0.1–0.4}, wagi W {1.0–5.0}, 10 powtórzeń; metryki: liczba rozwiniętych węzłów, C/C*, długość ścieżki, wskaźnik sukcesu; powtarzalność ziaren losowości."
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki eksperymentu",
+        "focus": "Prezentacja i analiza wyników liczbowych oraz wykresów: wpływ wagi i gęstości na liczbę węzłów i stosunek kosztów, potwierdzenie lub obalenie tezy.",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki liczby rozwiniętych węzłów",
+            "focus": "Porównanie rozkładów i średnich liczby węzłów dla obu algorytmów w zależności od rozmiaru siatki, gęstości przeszkód i wagi W; analiza wykresów."
+          },
+          {
+            "title": "Wyniki stosunku kosztów C/C* i długości ścieżek",
+            "focus": "Rozkład stosunku kosztów ścieżki wA* do Dijkstry; wpływ wagi i gęstości na nieoptymalność; porównanie z teoretyczną granicą W."
+          },
+          {
+            "title": "Kompromis między wydajnością a optymalnością",
+            "focus": "Analiza wykresu Pareto (węzły vs C/C*), wybór wag akceptowalnych, dyskusja praktycznych implikacji doboru W."
+          },
+          {
+            "title": "Analiza wskaźnika sukcesu",
+            "focus": "Wskaźniki sukcesu obu algorytmów w zależności od gęstości, rozmiaru siatki i wagi; identyfikacja progów, przy których planowanie staje się niewykonalne."
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Podsumowanie tego, czy teza została potwierdzona, ograniczenia badania, porównanie z literaturą i kierunki dalszych prac.",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Odpowiedź na pytanie badawcze: czy wA* oszczędza węzły kosztem akceptowalnej nieoptymalności; status hipotezy (potwierdzona/obalona/nierozstrzygnięta)."
+          },
+          {
+            "title": "Ograniczenia i kierunki dalszych badań",
+            "focus": "Ograniczenia: zakres rozmiarów i gęstości, brak heurystyk uczenych, statyczne przeszkody; pomysły na przyszłość (JPS, wielopoziomowe A*, adaptacyjne wagi)."
+          },
+          {
+            "title": "Implikacje praktyczne i rozważania wdrożeniowe",
+            "focus": "Kiedy i gdzie wdrażać wA* w robotyce lub sztucznej inteligencji gier; operacyjne kompromisy doboru wagi; integracja z istniejącymi stosami nawigacyjnymi."
+          }
+        ]
+      }
+    ]
+  }
+}

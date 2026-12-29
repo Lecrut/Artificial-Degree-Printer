@@ -1,0 +1,193 @@
+{
+  "modules": [
+    {
+      "file": "parameters.py",
+      "purpose": "Central repository for all research parameters: grid sizes, obstacle densities, WA* weight levels, number of repetitions, seeds, metric labels, and smoke-test overrides",
+      "depends_on": [],
+      "provides": [
+        "GRID_SIZES = [64]",
+        "DENSITY_LEVELS = [0.1, 0.2, 0.3, 0.4]",
+        "WEIGHT_LEVELS = [1.0, 1.1, 1.25, 1.5, 2.0]",
+        "NUM_REPEATS = 10",
+        "SEEDS = list(range(10))",
+        "SMOKE_OVERRIDES",
+        "LABELS"
+      ]
+    },
+    {
+      "file": "grid_env.py",
+      "purpose": "Provide a uniform interface to grid generation and coordinate representation for the experiment, wrapping the existing core.py generator",
+      "depends_on": [
+        "core.py",
+        "parameters.py"
+      ],
+      "provides": [
+        "generate_grid(size, density, seed) -> tuple",
+        "find_start_goal(grid) -> tuple"
+      ]
+    },
+    {
+      "file": "weighted_astar.py",
+      "purpose": "Implement Weighted A* pathfinding on 8-connected grids with configurable octile heuristic weight w, returning the path cost, number of expanded nodes, and the path itself",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "octile_heuristic(dx, dy) -> float",
+        "weighted_astar(grid, start, goal, weight) -> tuple"
+      ]
+    },
+    {
+      "file": "evaluator.py",
+      "purpose": "Orchestrate the full experimental sweep: for each grid configuration and weight level, generate grids, run Dijkstra (baseline via core.search_grid) and Weighted A*, compute per-instance metrics, and aggregate over repetitions and seeds into results.csv",
+      "depends_on": [
+        "grid_env.py",
+        "weighted_astar.py",
+        "parameters.py",
+        "core.py"
+      ],
+      "provides": [
+        "run_experiment() -> None"
+      ]
+    },
+    {
+      "file": "figures.py",
+      "purpose": "Read results.csv and produce publication-quality figures showing the trade-off between expansion ratio and cost ratio across weight levels and obstacle densities",
+      "depends_on": [
+        "parameters.py"
+      ],
+      "provides": [
+        "create_figures() -> None"
+      ]
+    }
+  ],
+  "entrypoint": "evaluator.py:run_experiment",
+  "plots": "figures.py:create_figures",
+  "academic_blueprint": {
+    "thesis_title": "Heurystyczna optymalizacja ścieżek na siatkach przestrzennych: ważony algorytm A* z metryką oktylową",
+    "thesis_statement": "Weighted A* z heurystyką oktylową i wagą w > 1.0 rozwija istotnie mniej węzłów niż algorytm Dijkstry (Expansion Ratio < 0.5) przy koszcie ścieżki nieprzekraczającym 1.2× wartości optymalnej na siatkach 64×64 o gęstościach przeszkód od 0.1 do 0.4.",
+    "baseline_comparison": "Existing Dijkstra implementation in core.py (8-connected grid, step cost 1 for cardinal moves, sqrt(2) for diagonal moves) applied to the same grids with identical start and goal positions",
+    "baseline_source": "none: the baseline is the author's existing Dijkstra implementation in core.py; no literature paper's method is reimplemented",
+    "parameters": "parameters.py",
+    "metrics": [
+      "expansion_ratio",
+      "cost_ratio"
+    ],
+    "hypothesis": {
+      "method": "weighted_astar",
+      "baseline": "dijkstra",
+      "metric": "expansion_ratio",
+      "better": "lower"
+    },
+    "planned_chapters": [
+      {
+        "index": 1,
+        "title": "Wprowadzenie",
+        "focus": "Problem wyszukiwania ścieżek na siatkach z przeszkodami, cel artykułu (porównanie WA* z heurystyką oktylową vs. Dijkstra), teza badawcza i kryterium sukcesu, zakres pracy",
+        "role": "introduction",
+        "sections": [
+          {
+            "title": "Kontekst i motywacja",
+            "focus": "Znaczenie efektywnego wyszukiwania ścieżek w planowaniu ruchu, zastosowania w robotyce i grach, wyzwanie dużych przestrzeni siatkowych z przeszkodami"
+          },
+          {
+            "title": "Cel, teza i zakres badawczy",
+            "focus": "Sformułowanie tezy: WA* z wagą redukuje liczbę rozszerzeń węzłów kosztem suboptymalności; kryterium sukcesu (expansion_ratio < 0.5 przy cost_ratio ≤ 1.2) i granice zakresu"
+          },
+          {
+            "title": "Struktura artykułu",
+            "focus": "Krótki przegląd rozdziałów artykułu i ich zawartości — roadmap guide reader through the paper"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Przegląd literatury",
+        "focus": "Algorytmy Dijkstry i A*, heurystyka oktylowa, ważony A* i bounded-suboptimal search, metody uczenia heurystyk (TransPath, UPath, SLOPE), luki w badaniach",
+        "role": "literature",
+        "sections": [
+          {
+            "title": "Algorytmy wyszukiwania na siatkach",
+            "focus": "Dijkstra i A* — formuły priorytetów, kolejność rozszerzeń węzłów, złożoność czasowa i przestrzenna, porównanie zachowania na siatkach 8-kierunkowych z przeszkodami"
+          },
+          {
+            "title": "Heurystyka oktylowa i jej właściwości",
+            "focus": "Wzór h_octile(n) = max(|dx|,|dy|) + (√2−1)·min(|dx|,|dy|), dowód dopuszczalności i spójności, porównanie z heurystyką Manhattana i euklidesową na siatkach o niejednorodnych kosztach ruchu"
+          },
+          {
+            "title": "Ważony A* i bounded-suboptimal search",
+            "focus": "Formuła WA* f(n)=g(n)+w·h(n), twierdzenie o ograniczeniu suboptymalności (cost ≤ w·optimal), porównanie z Focal Search, Weighted ARA*, i innymi podejściami bounded-suboptimal"
+          },
+          {
+            "title": "Nowoczesne metody uczenia heurystyk i luka badawcza",
+            "focus": "TransPath, UPath, SLOPE — uczenie heurystyk przez sieci neuronowe, wymagania GPU, problemy z generalizacją; paralelizacja A*; luka: brak prostego, powtarzalnego eksperymentu WA* vs Dijkstra na siatkach o kontrolowanej gęstości"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Metodyka",
+        "focus": "Opis implementacji WA* z heurystyką oktylową, generator siatek, protokół eksperymentu, metryki i parametry",
+        "role": "method",
+        "sections": [
+          {
+            "title": "Implementacja algorytmów",
+            "focus": "Opis WA* (f(n)=g(n)+w·h_octile(n)), wzór heurystyki oktylowej, istniejący Dijkstra z core.py, struktura modułów i ich zależności"
+          },
+          {
+            "title": "Generowanie siatek i parametry eksperymentu",
+            "focus": "Proces generowania siatek z przeszkodami (core.generate_obstacle_grid), semantyka gęstości, protokół ziaren losowości, rozmiary siatek, konfiguracja smoke-testu"
+          },
+          {
+            "title": "Metryki i procedura statystyczna",
+            "focus": "Definicje expansion_ratio i cost_ratio, sposób agregacji wyników (mediana, odchylenie standardowe), procedura testowania hipotezy lub przedziałów ufności"
+          },
+          {
+            "title": "Protokół eksperymentu",
+            "focus": "Siatki 64×64, gęstości {0.1–0.4}, wagi {1.0–2.0}, 10 powtórzeń per konfiguracja, 10 ziaren losowości, zapis wyników do results.csv, zapewnienie powtarzalności"
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Wyniki",
+        "focus": "Prezentacja i analiza wyników eksperymentu: wykresy expansion_ratio i cost_ratio vs. waga i gęstość, obserwacje kluczowe",
+        "role": "experiments",
+        "sections": [
+          {
+            "title": "Wyniki numeryczne i graficzne",
+            "focus": "Tabele i wykresy z results.csv: rozkład expansion_ratio i cost_ratio per waga i gęstość, mediany i odchylenia standardowe"
+          },
+          {
+            "title": "Wyniki wg gęstości przeszkód",
+            "focus": "Expansion_ratio i cost_ratio rozbite per poziom gęstości (0.1, 0.2, 0.3, 0.4), analiza wpływu zagęszczenia na efektywność WA* vs Dijkstra"
+          },
+          {
+            "title": "Wyniki wg wagi heurystyki",
+            "focus": "Expansion_ratio i cost_ratio rozbite per poziom wagi w (1.0, 1.1, 1.25, 1.5, 2.0), identyfikacja punktu zwrotu (inflection point) na krzywej trade-off"
+          },
+          {
+            "title": "Testy statystyczne i interpretacja",
+            "focus": "Istotność różnic między WA* a Dijkstra, przedziały ufności lub testy nieparametryczne, interpretacja trade-off: dla jakich wag i gęstości WA* redukuje rozszerzenia kosztem akceptowalnej suboptymalności"
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Wnioski",
+        "focus": "Potwierdzenie lub odrzucenie tezy, ograniczenia badania, kierunki dalszych prac",
+        "role": "conclusions",
+        "sections": [
+          {
+            "title": "Podsumowanie i weryfikacja tezy",
+            "focus": "Czy WA* spełnia kryterium sukcesu (expansion_ratio < 0.5, cost_ratio ≤ 1.2); porównanie z wnioskami literatury (TransPath, UPath) w kontekście prostoty metody"
+          },
+          {
+            "title": "Ograniczenia i przyszłe kierunki",
+            "focus": "Ograniczenia: stały rozmiar siatek, brak uczenia heurystyk, jednorodny koszt ruchu; propozycje: większe siatki, heurystyki szkolone, algorytmy anytime, koszt asymetryczny"
+          }
+        ]
+      }
+    ]
+  }
+}
