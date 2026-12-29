@@ -4,6 +4,7 @@ import type { LoadedCall, TraceRow } from '#shared/utils/calls'
 import { parseJsonLines } from '#shared/utils/json'
 import { runEnd } from '#shared/utils/summary'
 import { readAgentPrompt } from './agentPrompts'
+import { lruCache } from './lru'
 import { readEvents } from './runBundle'
 import { runPath } from './runLayout'
 import type { RunSource } from './sources/types'
@@ -13,7 +14,7 @@ async function readTrace(source: RunSource, task: string): Promise<TraceRow[]> {
 }
 
 // A commit's trace (up to ~12 MB) is parsed once; files on disk are read again, they may still grow.
-const parsedCommits = new Map<string, Promise<LoadedCall[]>>()
+const parsedCommits = lruCache<LoadedCall[]>(8)
 
 async function parse(source: RunSource, task: string): Promise<LoadedCall[]> {
   const [events, rows] = await Promise.all([readEvents(source, task), readTrace(source, task)])
@@ -23,9 +24,7 @@ async function parse(source: RunSource, task: string): Promise<LoadedCall[]> {
 
 function load(source: RunSource, task: string): Promise<LoadedCall[]> {
   if (source.kind !== 'git') return parse(source, task)
-  const key = `${source.ref}:${task}`
-  if (!parsedCommits.has(key)) parsedCommits.set(key, parse(source, task))
-  return parsedCommits.get(key)!
+  return parsedCommits(`${source.ref}:${task}`, () => parse(source, task))
 }
 
 export async function listCalls(source: RunSource, task: string): Promise<AgentCallSummary[]> {

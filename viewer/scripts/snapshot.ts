@@ -1,6 +1,7 @@
 // Packs the git history the local viewer serves into .snapshot/*.json for the deployed viewer (ARCHITECTURE.md §13).
-// Needs the local viewer running (`bun run dev`); a commit never changes, so a run already packed is not read again.
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+// Needs the local viewer running (`bun run dev`); a commit never changes, and a run it left unchanged keeps its pack (`runPackKey`), so nothing
+// is packed twice.
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import type { AgentCallDetail, AgentCallSummary } from '../shared/types/calls'
 import type { Changelog } from '../shared/types/changelog'
 import type { CommitSummary, RunBundle } from '../shared/types/run'
@@ -44,7 +45,9 @@ async function packRun(sha: string, task: string): Promise<RunPack> {
 
 function save(key: string, pack: unknown): number {
   const text = JSON.stringify(pack)
-  writeFileSync(`${OUT}/${key}.json`, text)
+  // Renamed when whole: a job killed halfway must not leave a broken pack for the next one to keep.
+  writeFileSync(`${OUT}/${key}.tmp`, text)
+  renameSync(`${OUT}/${key}.tmp`, `${OUT}/${key}.json`)
   return text.length
 }
 
@@ -55,8 +58,9 @@ async function main() {
   const keep = new Set([INDEX_PACK])
   console.log(`index: ${(save(INDEX_PACK, index) / 1e6).toFixed(2)} MB`)
   for (const commit of history) {
-    for (const { task } of commit.tasks) {
-      const key = runPackKey(commit.sha, task)
+    for (const { task, tree } of commit.tasks) {
+      const key = runPackKey(task, tree!)
+      if (keep.has(key)) continue
       keep.add(key)
       if (existsSync(`${OUT}/${key}.json`)) continue
       console.log(`${commit.short} ${task}: ${(save(key, await packRun(commit.sha, task)) / 1e6).toFixed(2)} MB`)

@@ -30,11 +30,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      # a commit never changes: runs packed by an earlier deploy are not read again
-      - uses: actions/cache@v4
+      # a run that did not change keeps its pack: those packed by an earlier deploy are not read again
+      - uses: actions/cache/restore@v4
         with:
           path: viewer/.snapshot
-          key: snapshot-${{ github.run_id }}
+          key: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: snapshot-
       - name: Install
         working-directory: viewer
@@ -45,8 +45,14 @@ jobs:
           ADK_HISTORY_REFS: HEAD origin/cloud-runs
         run: |
           bun run dev > dev.log 2>&1 &
-          for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:3100/api/history && break; sleep 5; done
-          bun run snapshot || { cat dev.log; exit 1; }
+          for _ in $(seq 60); do curl -fsS -m 300 -o /dev/null http://127.0.0.1:3100/api/history && break; sleep 5; done
+          bun run snapshot || { free -m; tail -n 200 dev.log; exit 1; }
+      # also after a failure: the next deploy goes on from what is packed
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: viewer/.snapshot
+          key: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Generate and deploy
         working-directory: viewer
         env:

@@ -3,8 +3,11 @@ import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { ablationOf } from '#shared/utils/ablation'
 import { EXPERIMENT_NAME } from '#shared/utils/experiment'
+import { limiter } from './limit'
 
 const run = promisify(execFile)
+// The history asks for hundreds of files at once: a process each, all together, choked the deploy's machine (29.12).
+const limited = limiter(16)
 
 /** The repository the viewer reads: the parent of `viewer/` unless ADK_REPO says otherwise. */
 export const REPO_ROOT = resolve(process.env.ADK_REPO ?? resolve(process.cwd(), '..'))
@@ -27,7 +30,7 @@ export async function git(args: string[]): Promise<string | null> {
 /** The same, as bytes (images and PDFs from a commit). */
 export async function gitBuffer(args: string[]): Promise<Buffer | null> {
   try {
-    const { stdout } = await run('git', args, { cwd: REPO_ROOT, maxBuffer: 256 * 1024 * 1024, encoding: 'buffer' })
+    const { stdout } = await limited(() => run('git', args, { cwd: REPO_ROOT, maxBuffer: 256 * 1024 * 1024, encoding: 'buffer' }))
     return stdout
   }
   catch {
